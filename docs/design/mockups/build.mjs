@@ -34,6 +34,7 @@ const P = {
   sidebar: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M9.5 4.5v15M5.5 8h1.5M5.5 11h1.5"/>',
   chevron: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
   flash: '<path d="M9 3h6l-1 6h-4zM10 9h4v12h-4z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6"/>',
   camera: '<rect x="3.5" y="7" width="17" height="12.5" rx="3"/><circle cx="12" cy="13.2" r="3.4"/><path d="M8.5 7l1.4-2.5h4.2L15.5 7"/>',
 };
 const icon = (name, size = 20, sw = 1.8, extra = '') =>
@@ -693,6 +694,188 @@ ${items.map((it, i) => frame(i, it)).join('')}`;
   return page(name, Math.round(w), Math.round(h), 'dark', body, '', false);
 }
 
+// ── Richtung D: schlicht, Struktur statt Effekte ──
+const dPal = {
+  dark: { bg: '#0A0A0B', surface: '#121214', raised: '#18181B', border: '#242428', fg: '#EDEDEF', fg2: '#8E8E95', fg3: '#5C5C63' },
+  light: { bg: '#FAFAFA', surface: '#FFFFFF', raised: '#F3F3F4', border: '#E5E5E8', fg: '#111113', fg2: '#6B6B72', fg3: '#A3A3A9' },
+};
+const dAccent = { dark: '#FF6A1F', light: '#E5530A' };
+
+function dCss(v, mode) {
+  const p = dPal[mode];
+  const acc = v === 'd2' ? dAccent[mode] : p.fg;
+  return `:root{--accent:${acc};--on-accent:${mode === 'dark' && v === 'd1' ? p.bg : '#fff'}}
+body.${mode}{--label:${p.fg};--label2:${p.fg2};--label3:${p.fg3};--edge:${p.border};background:${p.bg};letter-spacing:-.011em}
+.d-bg{position:absolute;inset:0;background:${p.bg}}
+.d-line{height:1px;background:${p.border}}
+.d-sec{font-size:13px;font-weight:600;color:${p.fg2}}
+.d2 .d-sec{font-family:${mono};font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:${p.fg3}}
+.d-group{position:absolute}
+.d2 .d-group{background:${p.surface};border:1px solid ${p.border};border-radius:14px;overflow:hidden}
+.d-row{display:flex;align-items:center;gap:14px;padding:0 16px;height:58px}
+.d-row+.d-row{border-top:1px solid ${p.border}}
+.d1 .d-row{padding:0 4px}
+.d-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none;background:${p.raised};border:1px solid ${p.border};color:${p.fg}}
+.d-app{background:${mode === 'dark' ? p.fg : p.fg};color:${p.bg};border:none}
+.d2 .d-app{background:${p.raised};color:var(--accent);border:1px solid ${p.border}}
+.d-name{font-size:16px;font-weight:600}
+.d-sub{font-size:13px;color:${p.fg2};margin-top:1px}
+.d-status{font-size:13px;color:${p.fg2};display:flex;align-items:center;gap:7px}
+.d-dot{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.d-dot.off{background:transparent;box-shadow:inset 0 0 0 1.5px ${p.fg3}}
+.d-kbd{display:inline-flex;align-items:center;height:22px;padding:0 7px;border:1px solid ${p.border};border-radius:6px;font-family:${mono};font-size:11.5px;color:${p.fg2}}
+.d1 .d-kbd{display:none}
+.d-n{display:none}.d2 .d-n{display:inline;color:var(--accent);margin-right:6px}
+.d-field{display:flex;align-items:center;gap:10px;background:${p.surface};border:1px solid ${p.border};border-radius:14px;padding:0 14px;font-size:16px;color:${p.fg2}}
+.d-btn{display:flex;align-items:center;justify-content:center;background:${p.surface};border:1px solid ${p.border};border-radius:14px;color:${p.fg}}
+.d-micro{font-family:${mono};font-size:11px;letter-spacing:.06em;color:${p.fg3}}
+.d1 .d-micro{display:none}
+.d1-only{display:none}.d1 .d1-only{display:block}
+.d-panel{background:${p.surface}!important;border:1px solid ${p.border}!important;border-radius:14px;overflow:hidden}
+.d-track{height:3px;border-radius:2px;background:${p.border};overflow:hidden}.d-track i{display:block;height:100%;background:var(--accent)}`;
+}
+
+const dSetup = [['widget', 'Widgets', 'Schritte, Mini-App', 'Bereit', true], ['watch', 'Watch', 'Schritte als Komplikation', 'Verbunden', true], ['keyboard', 'Tastatur', 'In Einstellungen aktivieren', 'Aus', false]];
+
+function dSystemBar(trail, w, { top = 54, left = 20, right = 20 } = {}) {
+  return `<div style="position:absolute;left:${left}px;right:${right}px;top:${top}px;height:40px;display:flex;align-items:center;gap:8px;font-size:14px">
+  <span style="display:flex">${logo(16)}</span><span style="font-weight:600">Orbit</span><span style="color:var(--label3)">/</span><span style="color:var(--label2)">${trail}</span>
+  <span style="flex:1"></span>
+  <span style="display:flex;align-items:center;gap:5px;color:var(--label2)">${icon('watch', 16)}<i class="d-dot"></i></span>
+  <span style="color:var(--label2);display:flex;margin-left:10px">${icon('gear', 17)}</span>
+</div>
+<div class="d-line" style="position:absolute;left:0;width:${w}px;top:${top + 40}px"></div>`;
+}
+
+function dDock(w, placeholder, bottom = 30) {
+  return `<div style="position:absolute;left:16px;right:16px;bottom:${bottom}px;display:flex;gap:8px">
+  <span class="d-btn" style="width:52px;height:52px">${icon('home', 21)}</span>
+  <div class="d-field" style="flex:1;height:52px">${icon('search', 18)}<span style="flex:1">${placeholder}</span><span class="d-kbd">/</span></div>
+</div>`;
+}
+
+function dStepsCard(v, x, y, wd, ht, big = 44, panel = false) {
+  return `<div class="d-group${panel ? ' d-panel' : ''}" style="left:${x}px;top:${y}px;width:${wd}px;height:${ht}px;${v === 'd1' && !panel ? '' : 'padding:' + (panel ? 18 : 16) + 'px'}">
+  <div style="display:flex;align-items:center;gap:12px"><span class="d-icon d-app">${icon('walk', 20, 2)}</span>
+    <div style="flex:1"><div class="d-name">Schritte</div><div class="d-micro" style="margin-top:2px">HEALTH · STAND 20:38</div><div class="d-sub d1-only">Stand 20:38</div></div>
+    <span style="color:var(--label3)">${icon('chevron', 18)}</span></div>
+  <div style="display:flex;align-items:baseline;gap:8px;margin-top:${ht > 170 ? 30 : 18}px"><span class="num" style="font-size:${big}px;font-weight:600;letter-spacing:-.035em">6.843</span><span style="font-size:15px;color:var(--label2)">/ 10.000</span><span style="flex:1"></span><span style="font-size:15px;color:var(--label2)">68 %</span></div>
+  <div class="d-track" style="margin-top:12px"><i style="width:68.4%"></i></div>
+</div>`;
+}
+
+function dNewRow(v, x, y, wd) {
+  return `<div class="d-group" style="left:${x}px;top:${y}px;width:${wd}px"><div class="d-row">
+  <span class="d-icon" style="border-style:dashed;background:transparent">${icon('plus', 18, 1.8)}</span>
+  <div style="flex:1"><div class="d-name">Neue Mini-App</div><div class="d-sub">Im Launcher beschreiben</div></div><span class="d-kbd">/neu</span></div></div>`;
+}
+
+function dSetupGroup(x, y, wd) {
+  return `<div class="d-group" style="left:${x}px;top:${y}px;width:${wd}px">${dSetup.map(([ic, n, sub, st, on]) => `<div class="d-row">
+  <span class="d-icon">${icon(ic, 18)}</span><div style="flex:1;min-width:0"><div class="d-name">${n}</div><div class="d-sub">${sub}</div></div>
+  <span class="d-status"><i class="d-dot${on ? '' : ' off'}"></i>${st}</span></div>`).join('')}</div>`;
+}
+
+function homeOuterD(v, mode) {
+  const w = 402, h = 874, x = v === 'd1' ? 20 : 16, W = w - 2 * x;
+  const body = `<div class="${v}" style="position:absolute;inset:0"><div class="d-bg"></div>
+${statusBar()}
+${dSystemBar('Übersicht', w)}
+<div style="position:absolute;left:20px;top:116px">
+  <div style="font-size:30px;font-weight:600;letter-spacing:-.025em">Guten Abend</div>
+  <div style="font-size:15px;color:var(--label2);margin-top:4px">Samstag, 12. Dezember · noch 3.157 Schritte</div>
+</div>
+<div class="d-sec" style="position:absolute;left:20px;top:200px"><span class="d-n">01</span>Mini-Apps</div>
+${dStepsCard(v, x, 226, W, v === 'd1' ? 132 : 162)}
+${v === 'd1' ? `<div class="d-line" style="position:absolute;left:20px;right:20px;top:372px"></div>` : ''}
+${dNewRow(v, x, v === 'd1' ? 380 : 400, W)}
+<div class="d-sec" style="position:absolute;left:20px;top:${v === 'd1' ? 470 : 486}px"><span class="d-n">02</span>System</div>
+${dSetupGroup(x, v === 'd1' ? 496 : 512, W)}
+<div style="position:absolute;left:20px;top:${v === 'd1' ? 690 : 710}px;font-size:12px;color:var(--label3)">Orbit 0.1.0 (1)</div>
+${dDock(w, 'Öffnen, fragen, erstellen')}
+<div class="homebar"></div></div>`;
+  return page(`home-outer-${v}-${mode}`, w, h, mode, body, dCss(v, mode), false);
+}
+
+function homeInnerD(v, mode) {
+  const w = 1000, h = 704, side = 236, right = w - 64;
+  const mx = side + 32, mw = right - 32 - mx;
+  const nav = (ic, label, { sel, trail = '', app } = {}) => `<div style="display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:9px;font-size:14.5px;position:relative;${sel ? 'background:var(--sel);font-weight:600' : 'color:var(--label)'}">${sel && v === 'd2' ? '<i style="position:absolute;left:-12px;top:9px;width:2px;height:18px;border-radius:1px;background:var(--accent)"></i>' : ''}<span style="display:flex;color:${app ? 'var(--accent)' : 'var(--label2)'}">${icon(ic, 17, app ? 2 : 1.8)}</span><span style="flex:1">${label}</span>${trail}</div>`;
+  const pw = (mw - 24) / 3;
+  const body = `<div class="${v}" style="position:absolute;inset:0;--sel:${dPal[mode].raised}"><div class="d-bg"></div>
+${sideStatus()}
+<div style="position:absolute;left:0;top:0;bottom:0;width:${side}px;border-right:1px solid var(--edge);background:${v === 'd2' ? dPal[mode].surface : 'transparent'};padding:18px 12px;display:flex;flex-direction:column;gap:2px">
+  <div style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;padding:0 10px 18px">${logo(17)}Orbit</div>
+  ${nav('home', 'Übersicht', { sel: true })}
+  <div class="d-sec" style="padding:18px 10px 6px">Mini-Apps</div>
+  ${nav('walk', 'Schritte', { app: true, trail: '<span class="num" style="font-size:12.5px;color:var(--label2)">6.843</span>' })}
+  ${nav('plus', 'Neue Mini-App')}
+  <div class="d-sec" style="padding:18px 10px 6px">System</div>
+  ${nav('widget', 'Widgets')}
+  ${nav('watch', 'Watch', { trail: '<i class="d-dot"></i>' })}
+  ${nav('keyboard', 'Tastatur', { trail: '<i class="d-dot off"></i>' })}
+  <div style="flex:1"></div>
+  <div style="font-size:12px;color:var(--label3);padding:0 10px">Orbit 0.1.0 (1)</div>
+</div>
+<div style="position:absolute;left:${side + 24}px;right:${w - right + 16}px;top:12px;height:40px;display:flex;align-items:center;gap:8px;font-size:14px">
+  <span style="color:var(--label2)">Übersicht</span><span style="flex:1"></span>
+  <div class="d-field" style="width:340px;height:36px;font-size:14px;border-radius:10px">${icon('search', 16)}<span style="flex:1">Öffnen, fragen, erstellen</span><span class="d-kbd">/</span></div>
+  <span style="flex:1"></span><span style="color:var(--label2)">Sa, 12. Dezember</span>
+</div>
+<div class="d-line" style="position:absolute;left:${side}px;width:${right - side}px;top:64px"></div>
+<div style="position:absolute;left:${mx}px;top:96px">
+  <div style="font-size:32px;font-weight:600;letter-spacing:-.025em">Guten Abend</div>
+  <div style="font-size:15px;color:var(--label2);margin-top:4px">Noch 3.157 Schritte bis zum Tagesziel.</div>
+</div>
+<div class="d-sec" style="position:absolute;left:${mx}px;top:184px"><span class="d-n">01</span>Mini-Apps</div>
+${dStepsCard(v, mx, 210, mw - 236, 186, 56, true)}
+<div class="d-group" style="left:${right - 32 - 224}px;top:210px;width:224px;height:186px;border:1px dashed var(--edge);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;background:transparent">
+  <span class="d-icon" style="background:transparent;border-style:dashed">${icon('plus', 18)}</span><div class="d-name">Neue Mini-App</div><div class="d-sub">Im Launcher beschreiben</div><span class="d-kbd">/neu</span></div>
+<div class="d-sec" style="position:absolute;left:${mx}px;top:428px"><span class="d-n">02</span>System</div>
+${dSetup.map(([ic, n, sub, st, on], i) => `<div class="d-group" style="left:${mx + i * (pw + 12)}px;top:454px;width:${pw}px;height:118px;padding:16px;background:${dPal[mode].surface};border:1px solid var(--edge);border-radius:14px">
+  <span class="d-icon" style="width:32px;height:32px">${icon(ic, 17)}</span>
+  <div class="d-name" style="margin-top:12px">${n}</div>
+  <div class="d-sub">${sub}</div><span class="d-status" style="position:absolute;top:18px;right:16px"><i class="d-dot${on ? '' : ' off'}"></i>${st}</span></div>`).join('')}
+</div>`;
+  return page(`home-inner-${v}-${mode}`, w, h, mode, body, dCss(v, mode), false);
+}
+
+function stepsD(v, mode) {
+  const w = 402, h = 874, p = dPal[mode];
+  const acc = v === 'd2' ? dAccent[mode] : p.fg;
+  const body = `<div class="${v}" style="position:absolute;inset:0"><div class="d-bg"></div>
+${statusBar()}
+${dSystemBar('Schritte', w)}
+<div style="position:absolute;left:12px;right:16px;top:102px;height:40px;display:flex;align-items:center;gap:4px;font-size:15px;color:var(--label2)">
+  ${icon('back', 20, 2)}<span>Übersicht</span><span style="flex:1"></span>
+  <span class="d-btn" style="width:36px;height:36px;border-radius:10px">${icon('widget', 17)}</span>
+  <span class="d-btn" style="width:36px;height:36px;border-radius:10px;margin-left:6px">${icon('more', 18)}</span>
+</div>
+<div style="position:absolute;left:20px;right:20px;top:152px;display:flex;align-items:center;gap:14px">
+  <span class="d-icon d-app" style="width:48px;height:48px;border-radius:13px">${icon('walk', 26, 2)}</span>
+  <div><div style="font-size:26px;font-weight:600;letter-spacing:-.02em">Schritte</div><div style="font-size:13px;color:var(--label2);margin-top:2px">Deine Schritte heute und dein Tagesziel.</div></div>
+</div>
+<div class="d-line" style="position:absolute;left:20px;right:20px;top:222px"></div>
+<div style="position:absolute;left:24px;right:24px;top:246px;display:flex;flex-direction:column;align-items:center;gap:26px">
+  <div style="font-size:15px;font-weight:500;color:var(--label2)">Heute, Samstag</div>
+  <div style="position:relative;width:228px;height:228px">
+    <svg width="228" height="228" viewBox="0 0 228 228" style="transform:rotate(-90deg)"><circle cx="114" cy="114" r="106" fill="none" stroke="${p.border}" stroke-width="8"/><circle cx="114" cy="114" r="106" fill="none" stroke="${acc}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 106 * 0.684} 999"/></svg>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px">
+      <span style="color:var(--label2)">${icon('walk', 22, 2)}</span>
+      <span class="num" style="font-size:46px;font-weight:600;letter-spacing:-.035em">6.843</span>
+      <span style="font-size:14px;color:var(--label2)">von 10.000</span></div></div>
+  <div style="align-self:stretch;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:16px;font-weight:600">68 % vom Tagesziel</span><span style="font-size:13px;color:var(--label2)">Stand 20:38</span></div>
+    <div class="d-track"><i style="width:68.4%"></i></div>
+  </div>
+</div>
+<div class="d-group" style="left:16px;right:16px;top:650px;${v === 'd1' ? 'border-top:1px solid var(--edge);border-bottom:1px solid var(--edge)' : ''}"><div class="d-row">
+  <span class="d-icon">${icon('widget', 18)}</span><div style="flex:1"><div class="d-name">Als Widget und auf der Watch</div><div class="d-sub">Klein, Mittel, Sperrbildschirm, Komplikation</div></div><span style="color:var(--label3)">${icon('chevron', 18)}</span></div></div>
+${dDock(w, 'Schritte ändern …')}
+<div class="homebar"></div></div>`;
+  return page(`miniapp-steps-${v}-${mode}`, w, h, mode, body, dCss(v, mode), false);
+}
+
 const outerB = homeOuter('dark');
 const innerB = inner('dark');
 const outerC = ['nacht', 'glut', 'papier'].map(homeOuterC);
@@ -702,7 +885,17 @@ const innerBC = homeInnerBC();
 const textB = 'Atmosphärischer Horizont, Glas, Mono-Labels und Slash-Befehle.';
 const textC = 'Kachelwerk: gleichmäßige Abstände, klare Rahmen, fokussierte Kachel, Launcher, Mono durchgehend, Themen.';
 const textBC = 'Horizont-Kopf von B mit dem Kachelraster, den Rahmen und der Leiste von C.';
+const outerD = ['d1', 'd2'].map((v) => homeOuterD(v, 'dark'));
+const innerD = ['d1', 'd2'].map((v) => homeInnerD(v, 'dark'));
+const textD1 = 'Reines Schwarz-Weiß, keine Rahmen um Gruppen, nur Typografie und Haarlinien.';
+const textD2 = 'Ein Signal-Orange, nummerierte Mono-Labels, Gruppen als Panels mit Haarlinie.';
+const textBCs = 'Zum Vergleich: Horizont-Kopf, Glas und Kachelraster.';
 const pages = [
+  compare('compare-outer-d', 'Orbit · Richtung D · äußeres Display', 'D1 und D2 im Vergleich zu B+C, gleicher Inhalt', [[outerD[0].name, 'D1 · Monochrom', textD1], [outerD[1].name, 'D2 · Signal', textD2], [outerBC.name, 'B+C · Horizont-Kacheln', textBCs]], 402, 874, 0.8, 3),
+  compare('compare-inner-d', 'Orbit · Richtung D · inneres Display (1000 × 704 pt)', 'D1 und D2 im Vergleich zu B+C, rechts die System-Statusspalte', [[innerD[0].name, 'D1 · Monochrom', textD1], [innerD[1].name, 'D2 · Signal', textD2], [innerBC.name, 'B+C · Horizont-Kacheln', textBCs]], 1000, 704, 0.5, 3),
+  ...outerD, ...innerD,
+  homeOuterD('d1', 'light'), homeOuterD('d2', 'light'), homeInnerD('d1', 'light'), homeInnerD('d2', 'light'),
+  stepsD('d2', 'dark'), stepsD('d2', 'light'),
   compare('compare-outer-dark', 'Orbit · äußeres Display', 'Drei Varianten, gleicher Inhalt', [[outerB.name, 'B · Horizont-Konsole', textB], [outerC[0].name, 'C · Kachelwerk', textC], [outerBC.name, 'B+C · Horizont-Kacheln', textBC]], 402, 874, 0.8, 3),
   compare('compare-inner-dark', 'Orbit · inneres Display (1000 × 704 pt)', 'Drei Varianten, gleicher Inhalt, rechts die System-Statusspalte', [[innerB.name, 'B · Horizont-Konsole', textB], [innerC.name, 'C · Kachelwerk', textC], [innerBC.name, 'B+C · Horizont-Kacheln', textBC]], 1000, 704, 0.5, 3),
   compare('compare-themes-c', 'Orbit · Variante C mit drei Themen', 'Ein Thema färbt App, Widgets und Watch gleich. Wechsel per /thema.', outerC.map((p, i) => [p.name, ['Nacht', 'Glut', 'Papier'][i], ['kühles Blau, dunkel', 'warmes Orange, dunkel', 'Violett auf Papier, hell'][i]]), 402, 874, 0.8, 3),
@@ -730,7 +923,7 @@ function findChrome() {
   throw new Error('Kein Chrome gefunden: Pfad als Argument oder CHROME setzen.');
 }
 const chrome = findChrome();
-for (const p of pages) {
+for (const p of pages.filter((p) => !process.env.ONLY || p.name.includes(process.env.ONLY))) {
   const out = join(pngDir, `${p.name}.png`);
   const scale = p.w > 800 ? 2 : 3;
   execFileSync(chrome, ['--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files',

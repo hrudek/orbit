@@ -1,4 +1,4 @@
-# Orbit: Designrichtung „Horizont-Konsole“
+# Orbit: Designrichtungen
 
 Orbit ist ein persönliches Betriebssystem in einer App. Es hält kleine Mini-Apps (JSON, gezeichnet vom
 festen Komponentenkatalog, siehe `docs/miniapp-format.md`) und zeigt sie als lebende Kacheln, Widgets und
@@ -8,9 +8,64 @@ Dieses Dokument beschreibt die visuelle Richtung, die Informationsarchitektur f�
 inneres Display) und Apple Watch sowie einen Umsetzungsplan für SwiftUI. Die Werte stehen in
 [`tokens.json`](tokens.json), die Mockups in [`mockups/`](mockups/).
 
+## Neue Richtung D: „Schlicht“ (aktueller Vorschlag)
+
+B, C und B+C haben noch nicht überzeugt. D lässt jede Wirkung weg: kein Wallpaper, kein Glas, keine
+Verläufe, keine Sterne. Das „OS über iOS“-Gefühl soll allein aus Struktur und Konsistenz entstehen.
+
+![Äußeres Display: D1, D2, B+C](mockups/png/compare-outer-d.png)
+![Inneres Display: D1, D2, B+C](mockups/png/compare-inner-d.png)
+
+| | D1 · Monochrom | D2 · Signal (Empfehlung) |
+|---|---|---|
+| Farbe | nur Graustufen. Fortschritt in Weiß bzw. Schwarz | Graustufen und ein Signal-Orange (`#FF6A1F` dunkel, `#E5530A` hell) für Fortschritt, aktive Zustände und die Abschnittsnummern |
+| Gruppen | ohne Rahmen, getrennt nur durch Haarlinien und Abstand | Panels mit 1-pt-Haarlinie, Radius 14 |
+| Labels | Abschnittstitel in der Systemschrift | Mono-Labels mit Nummer (`01 MINI-APPS`, `02 SYSTEM`), Kürzel `/neu` und `/` sichtbar |
+
+Empfehlung: **D2**. Bei gleicher Ruhe trägt die eine Akzentfarbe Zustand und Fortschritt, und die Panels
+lesen sich auf dem breiten Display besser. D1 bleibt die Rückfalloption, falls auch das Orange zu laut ist.
+
+### Das OS-Gerüst
+- **Systemleiste** unter der iOS-Statusleiste: Orbit-Marke, Pfad (`Orbit / Übersicht`, `Orbit / Schritte`),
+  rechts der Watch-Zustand und die Einstellungen. Auf dem inneren Display ist das die Kopfzeile neben der
+  Seitenleiste.
+- **Launcher als Haupteingang**: unten ein festes Feld „Öffnen, fragen, erstellen“ mit Home-Knopf, innen
+  zentral in der Kopfzeile. Darin werden Mini-Apps geöffnet, Fragen gestellt und neue Mini-Apps beschrieben.
+- **Mini-Apps als eigene Objekte**: Jede Mini-App hat ein App-Symbol (Kachel mit Haarlinie), einen Namen
+  und eine Datenquelle (`HEALTH · STAND 20:38`). Beim Öffnen gibt es immer denselben Fensterkopf: zurück,
+  Symbol und Name, Beschreibung, rechts „Als Widget“ und „Mehr“. Unten sitzt der Launcher, eingeschränkt
+  auf die App („Schritte ändern …“).
+- **System als eigener Bereich**: Widgets, Watch und Tastatur stehen unter „System“, jeweils mit einem
+  einheitlichen Zustandspunkt (gefüllt = aktiv, Ring = aus).
+- **Seitenleiste innen**: aus der heutigen NavigationSplitView entwickelt. Übersicht oben, dann
+  Mini-Apps (Schritte mit Live-Zahl, Neue Mini-App), dann System (Widgets, Watch, Tastatur), unten die Version.
+
+![Schritte geöffnet (D2)](mockups/png/miniapp-steps-d2-dark.png)
+
+### Woher die Haltung kommt
+Kurz recherchiert (Dezember 2026). Nicht jede Seite ließ sich automatisiert lesen. Was nicht belegt ist,
+steht als Eindruck da.
+- **Anomaly / opencode** (opencode.ai): knappe, textgeführte Sprache, Befehle in Codeblöcken, eigene
+  Monoschrift. Übernommen: der Launcher mit Slash-Kürzeln und Mono nur für technische Mikro-Labels.
+- **Linear** (linear.app): nummerierte Stufen („1. Intake, 2. Plan …“), kleine Pillen-Tags, kurze
+  Überschriften, ein einziges Aktionspaar. Übernommen: nummerierte Abschnitte (`01`, `02`), Kürzel-Pillen,
+  eine Hauptaktion pro Bildschirm.
+- **Vercel** (vercel.com, Geist-Designsystem): dichte, gruppierte Listen, Haarlinien, fast nur Schwarz und
+  Weiß. Übernommen: Listen in Panels mit 1-pt-Linie und neutrale Graustufen.
+- **SpaceX** (spacex.com) und **xAI / Grok** (x.ai/grok): Die Seiten waren automatisiert nicht lesbar
+  (JavaScript bzw. HTTP 403). Eindruck aus der bekannten Gestaltung: Schwarz, viel Leerraum, große Zahlen,
+  ein einziges Eingabefeld als Mittelpunkt. Übernommen: die große Schrittzahl als einziges „Bild“ und das
+  Eingabefeld im Zentrum.
+- **Teenage Engineering**: Zurückhaltung mit genau einer Signalfarbe (Orange). Daher in D2 genau ein Akzent.
+
+Bewusst weggelassen: dekorative Verläufe, Leuchten, Sterne, Glas und Wallpaper. Bewegung nur mit Zweck:
+Zahlen zählen (`contentTransition(.numericText())`), Mini-Apps öffnen per `navigationTransition(.zoom)`
+aus ihrer Kachel.
+
+## Frühere Runde: Richtung B
+
 ![Äußeres Display: B, C, B+C](mockups/png/compare-outer-dark.png)
 
-## Entscheidung: Richtung B
 
 | | A · Dämmerung | B · Horizont-Konsole (gewählt) |
 |---|---|---|
@@ -274,6 +329,7 @@ Headless-Chrome nach `mockups/png/` (3× für Telefon-Bildschirme, 2× für brei
 ```sh
 node docs/design/mockups/build.mjs            # sucht Playwrights chrome-headless-shell
 node docs/design/mockups/build.mjs /pfad/zu/chrome
+ONLY=-d2 node docs/design/mockups/build.mjs    # nur Seiten, deren Name den Text enthält
 ```
 
 Die Icons sind eigene Nachzeichnungen der Bedeutung der SF Symbols. In der App werden die echten SF
@@ -287,7 +343,10 @@ Einzelbilder der Varianten:
 - C: `home-outer-c-nacht.png`, `home-outer-c-glut.png`, `home-outer-c-papier.png`,
   `home-inner-c-nacht.png`
 - B+C: `home-outer-bc-dark.png`, `home-inner-bc-dark.png`
-- Vergleiche: `compare-outer-dark.png`, `compare-inner-dark.png`, `compare-themes-c.png`
+- D: `home-outer-d1-dark.png`, `home-outer-d2-dark.png`, `home-outer-d1-light.png`,
+  `home-outer-d2-light.png`, `home-inner-d1-dark.png`, `home-inner-d2-dark.png`, `home-inner-d1-light.png`,
+  `home-inner-d2-light.png`, `miniapp-steps-d2-dark.png`, `miniapp-steps-d2-light.png`
+- Vergleiche: `compare-outer-d.png`, `compare-inner-d.png`, `compare-outer-dark.png`, `compare-inner-dark.png`, `compare-themes-c.png`
 
 Die Mockups zeigen nur, was die App heute hat bzw. mit PR #3 bekommt: die Mini-App Schritte, das
 allgemeine Mini-App-Widget und die Bereiche Widgets, Watch und Tastatur. Der KI-Entwurf „Schritte-Prozent“

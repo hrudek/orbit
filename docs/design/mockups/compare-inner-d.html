@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Orbit – compare-inner-d</title>
+<style>:root{--w:1700px;--h:602px;--accent:#B9A6FF}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:var(--w);height:var(--h);overflow:hidden;background:#000}
+body{font-family:-apple-system,"SF Pro Text","Inter","Liberation Sans",sans-serif;-webkit-font-smoothing:antialiased;color:var(--label);letter-spacing:-.01em}
+.num{font-family:"SF Pro Rounded","SF Pro Display","Inter","Liberation Sans",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.screen{position:relative;width:var(--w);height:var(--h);overflow:hidden}
+.wall{position:absolute;inset:0}
+.dark{--on-accent:#140F33;--label:#F6F3FF;--label2:rgba(236,232,255,.66);--label3:rgba(236,232,255,.42);--glass:rgba(255,255,255,.09);--glass-strong:rgba(30,28,70,.42);--edge:rgba(255,255,255,.16);--hi:rgba(255,255,255,.22);--shade:0 12px 32px rgba(4,4,24,.38);--track:rgba(255,255,255,.12);--key:rgba(255,255,255,.16);--key2:rgba(255,255,255,.08)}
+.light{--on-accent:#fff;--label:#1C1836;--label2:rgba(28,24,54,.6);--label3:rgba(28,24,54,.38);--glass:rgba(255,255,255,.42);--glass-strong:rgba(255,255,255,.6);--edge:rgba(255,255,255,.75);--hi:rgba(255,255,255,.9);--shade:0 12px 32px rgba(60,40,110,.16);--track:rgba(28,24,54,.08)}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi),var(--shade)}
+.glass.strong{background:var(--glass-strong)}
+.status{position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:6px 34px 0 46px;font-weight:600;font-size:17px;z-index:5}
+.status .r{display:flex;gap:7px;align-items:center}
+.bars{display:flex;gap:2px;align-items:flex-end}.bars i{display:block;width:3px;background:currentColor;border-radius:1px}
+.batt{width:26px;height:12.5px;border:1.2px solid currentColor;border-radius:4px;opacity:.9;padding:1.5px}.batt i{display:block;height:100%;width:72%;background:currentColor;border-radius:2px}
+.homebar{position:absolute;bottom:8px;left:50%;width:140px;height:5px;margin-left:-70px;border-radius:3px;background:var(--label);opacity:.85;z-index:5}
+.circle{display:flex;align-items:center;justify-content:center;border-radius:50%}
+.badge{display:flex;align-items:center;justify-content:center;border-radius:50%;color:var(--t);background:color-mix(in srgb,var(--t) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t) 38%,transparent);position:relative}
+.cap{font-size:13px;font-weight:600;color:var(--label2);letter-spacing:.02em}
+.sec{font-size:13px;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.06em}
+.tile{position:absolute;border-radius:26px;padding:14px 16px;overflow:hidden}
+.tile .head{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.tile .val{font-size:30px;font-weight:700;margin-top:10px;line-height:1}
+.tile .val small{font-size:15px;font-weight:600;color:var(--label2);margin-left:4px;letter-spacing:0}
+.tile .sub{font-size:13px;color:var(--label2);margin-top:5px}
+.tile::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--t) 22%,transparent),transparent 60%);pointer-events:none}
+.bar{height:8px;border-radius:4px;background:color-mix(in srgb,var(--t) 18%,transparent);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--t) 75%,#fff),var(--t))}
+.field{display:flex;align-items:center;gap:10px;border-radius:999px;padding:0 8px 0 18px;font-size:17px}
+.field .ph{flex:1;min-width:0;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.field{min-width:0}
+.tile .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spark{color:var(--accent)}
+.caret{display:inline-block;width:2px;height:21px;background:var(--accent);vertical-align:-4px;margin-left:1px;border-radius:1px}
+.mono{font-family:"SF Mono","JetBrains Mono","Liberation Mono",monospace;letter-spacing:0}
+.idx,.kbd,.only-crisp{display:none}
+.crisp .idx{display:block;position:absolute;top:15px;right:16px;font-family:"SF Mono","Liberation Mono",monospace;font-size:11px;color:var(--label3)}
+.crisp .kbd{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:7px;border:1px solid var(--edge);font-family:"SF Mono","Liberation Mono",monospace;font-size:12px;color:var(--label2)}
+.crisp .only-crisp{display:initial}
+.crisp .sec,.crisp .cap{font-family:"SF Mono","Liberation Mono",monospace;font-size:11.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase}
+.crisp.dark{--glass:rgba(10,10,28,.36);--edge:rgba(255,255,255,.13);--hi:rgba(255,255,255,.1);--shade:0 1px 0 rgba(0,0,0,.2)}
+.crisp.light{--glass:rgba(255,255,255,.5);--edge:rgba(28,24,54,.1);--hi:rgba(255,255,255,.8);--shade:0 1px 0 rgba(60,40,110,.06)}
+.crisp .tile{border-radius:20px}
+.calm.dark .glass{background:rgba(255,255,255,.05)}
+.calm.light .glass{background:rgba(255,255,255,.72)}
+.crisp .tile::before{display:none}
+.crisp .glass{-webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%)}
+</style></head>
+<body class="dark"><div class="screen"><div style="position:absolute;inset:0;background:#0d0e16"></div>
+<div style="position:absolute;left:60px;top:36px"><div style="font-size:24px;font-weight:800">Orbit · Richtung D · inneres Display (1000 × 704 pt)</div><div style="font-size:15px;color:var(--label2);margin-top:4px">D1 und D2 im Vergleich zu B+C, rechts die System-Statusspalte</div></div>
+<div style="position:absolute;left:60px;top:120px;width:500px;height:352px;border-radius:18px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.45)">
+<iframe src="home-inner-d1-dark.html" width="1000" height="704" style="border:0;transform:scale(0.5);transform-origin:0 0"></iframe></div>
+<div style="position:absolute;left:60px;width:500px;top:490px"><div style="font-size:18px;font-weight:700">D1 · Monochrom</div><div style="font-size:13.5px;color:var(--label2);margin-top:4px;line-height:1.45">Reines Schwarz-Weiß, keine Rahmen um Gruppen, nur Typografie und Haarlinien.</div></div><div style="position:absolute;left:600px;top:120px;width:500px;height:352px;border-radius:18px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.45)">
+<iframe src="home-inner-d2-dark.html" width="1000" height="704" style="border:0;transform:scale(0.5);transform-origin:0 0"></iframe></div>
+<div style="position:absolute;left:600px;width:500px;top:490px"><div style="font-size:18px;font-weight:700">D2 · Signal</div><div style="font-size:13.5px;color:var(--label2);margin-top:4px;line-height:1.45">Ein Signal-Orange, nummerierte Mono-Labels, Gruppen als Panels mit Haarlinie.</div></div><div style="position:absolute;left:1140px;top:120px;width:500px;height:352px;border-radius:18px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.45)">
+<iframe src="home-inner-bc-dark.html" width="1000" height="704" style="border:0;transform:scale(0.5);transform-origin:0 0"></iframe></div>
+<div style="position:absolute;left:1140px;width:500px;top:490px"><div style="font-size:18px;font-weight:700">B+C · Horizont-Kacheln</div><div style="font-size:13.5px;color:var(--label2);margin-top:4px;line-height:1.45">Zum Vergleich: Horizont-Kopf, Glas und Kachelraster.</div></div></div></body></html>
