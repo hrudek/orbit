@@ -1,44 +1,156 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
-struct PlaceholderEntry: TimelineEntry {
-    let date: Date
-}
+struct MiniAppWidget: Widget {
+    static let kind = "MiniApp"
 
-struct PlaceholderProvider: TimelineProvider {
-    func placeholder(in context: Context) -> PlaceholderEntry {
-        PlaceholderEntry(date: .now)
-    }
-
-    func getSnapshot(in context: Context, completion: @escaping (PlaceholderEntry) -> Void) {
-        completion(PlaceholderEntry(date: .now))
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<PlaceholderEntry>) -> Void) {
-        completion(Timeline(entries: [PlaceholderEntry(date: .now)], policy: .never))
-    }
-}
-
-struct OrbitPlaceholderWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "OrbitPlaceholder", provider: PlaceholderProvider()) { _ in
-            VStack(spacing: 6) {
-                Image(systemName: "circle.hexagongrid")
-                    .font(.title)
-                Text("Orbit")
-                    .font(.headline)
-            }
-            .containerBackground(.fill.tertiary, for: .widget)
+        AppIntentConfiguration(kind: Self.kind, intent: SelectMiniAppIntent.self, provider: MiniAppProvider()) { entry in
+            MiniAppWidgetView(entry: entry)
         }
-        .configurationDisplayName("Orbit")
-        .description("Platzhalter, bis Mini-Apps eigene Widgets liefern.")
-        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular])
+        .configurationDisplayName("Mini-App")
+        .description("Zeigt eine deiner Mini-Apps.")
+        .supportedFamilies([
+            .systemSmall, .systemMedium, .systemLarge,
+            .accessoryCircular, .accessoryRectangular, .accessoryInline,
+        ])
     }
 }
 
 @main
 struct OrbitWidgetBundle: WidgetBundle {
     var body: some Widget {
-        OrbitPlaceholderWidget()
+        MiniAppWidget()
+    }
+}
+
+// MARK: - Configuration
+
+struct SelectMiniAppIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource { "Mini-App wählen" }
+    static var description: IntentDescription { "Welche Mini-App das Widget zeigt." }
+
+    @Parameter(title: "Mini-App")
+    var miniApp: MiniAppEntity?
+
+    init() {}
+}
+
+struct MiniAppEntity: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Mini-App" }
+    static var defaultQuery: MiniAppQuery { MiniAppQuery() }
+
+    let id: String
+    let name: String
+    let symbol: String
+
+    init(_ manifest: MiniAppManifest) {
+        id = manifest.id
+        name = manifest.name
+        symbol = manifest.symbol
+    }
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)", image: .init(systemName: symbol))
+    }
+}
+
+struct MiniAppQuery: EntityQuery {
+    func entities(for identifiers: [MiniAppEntity.ID]) async throws -> [MiniAppEntity] {
+        MiniAppCatalog.load().filter { identifiers.contains($0.id) }.map(MiniAppEntity.init)
+    }
+
+    func suggestedEntities() async throws -> [MiniAppEntity] {
+        MiniAppCatalog.withWidgets().map(MiniAppEntity.init)
+    }
+
+    func defaultResult() async -> MiniAppEntity? {
+        MiniAppCatalog.withWidgets().first.map(MiniAppEntity.init)
+    }
+}
+
+enum MiniAppCatalog {
+    static func load() -> [MiniAppManifest] {
+        let store = MiniAppStore.shared
+        store.installBuiltins(from: MiniAppStore.builtinURLs(in: .main))
+        return store.all()
+    }
+
+    static func withWidgets() -> [MiniAppManifest] {
+        load().filter { !$0.widgets.families.isEmpty }
+    }
+
+    static func manifest(for configuration: SelectMiniAppIntent) -> MiniAppManifest? {
+        let all = withWidgets()
+        guard let id = configuration.miniApp?.id else { return all.first }
+        return all.first { $0.id == id }
+    }
+}
+
+// MARK: - Timeline
+
+struct MiniAppEntry: TimelineEntry {
+    let date: Date
+    let manifest: MiniAppManifest?
+    let snapshot: DataSnapshot
+}
+
+struct MiniAppProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> MiniAppEntry {
+        MiniAppEntry(date: .now, manifest: MiniAppCatalog.withWidgets().first, snapshot: DataSnapshot())
+    }
+
+    func snapshot(for configuration: SelectMiniAppIntent, in context: Context) async -> MiniAppEntry {
+        let now = Date.now
+        var snapshot = SnapshotStore.shared.load()
+        if context.isPreview, snapshot.points.isEmpty {
+            snapshot.merge(DataSnapshot.steps(6_843, at: now))
+        }
+        return MiniAppEntry(date: now, manifest: MiniAppCatalog.manifest(for: configuration), snapshot: snapshot)
+    }
+
+    func timeline(for configuration: SelectMiniAppIntent, in context: Context) async -> Timeline<MiniAppEntry> {
+        let now = Date.now
+        let manifest = MiniAppCatalog.manifest(for: configuration)
+        let snapshot = SnapshotStore.shared.load()
+        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
+        let entries = [now, midnight].map { MiniAppEntry(date: $0, manifest: manifest, snapshot: snapshot) }
+        return Timeline(entries: entries, policy: .after(min(now.addingTimeInterval(30 * 60), midnight)))
+    }
+}
+
+// MARK: - View
+
+struct MiniAppWidgetView: View {
+    let entry: MiniAppEntry
+    @Environment(\.widgetFamily) private var widgetFamily
+
+    var body: some View {
+        if let manifest = entry.manifest, let family = MiniAppWidgetFamily(widgetFamily) {
+            MiniAppWidgetContent(manifest: manifest, family: family, context: DataContext(snapshot: entry.snapshot, date: entry.date))
+                .widgetURL(OrbitShared.miniAppURL(id: manifest.id))
+                .containerBackground(for: .widget) {
+                    MiniAppWidgetBackground(tint: manifest.tintColor)
+                }
+        } else {
+            Label("Keine Mini-App", systemImage: "circle.hexagongrid")
+                .font(.caption)
+                .containerBackground(.fill.tertiary, for: .widget)
+        }
+    }
+}
+
+extension MiniAppWidgetFamily {
+    init?(_ family: WidgetFamily) {
+        switch family {
+        case .systemSmall: self = .systemSmall
+        case .systemMedium: self = .systemMedium
+        case .systemLarge: self = .systemLarge
+        case .accessoryCircular: self = .accessoryCircular
+        case .accessoryRectangular: self = .accessoryRectangular
+        case .accessoryInline: self = .accessoryInline
+        default: return nil
+        }
     }
 }
