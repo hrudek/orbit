@@ -117,7 +117,7 @@ class EntitlementTests(unittest.TestCase):
         self.assertEqual(required['com.apple.developer.icloud-container-identifiers'], [ICLOUD])
         self.assertEqual(required['com.apple.developer.icloud-services'], ['CloudKit'])
         self.assertEqual(required['aps-environment'], 'production')
-        self.assertEqual(required['com.apple.developer.nfc.readersession.formats'], ['NDEF', 'TAG'])
+        self.assertEqual(required['com.apple.developer.nfc.readersession.formats'], ['TAG'])
         for key in ('healthkit', 'healthkit.background-delivery', 'siri', 'homekit',
                     'usernotifications.time-sensitive', 'networking.wifi-info'):
             self.assertIs(required[f'com.apple.developer.{key}'], True, key)
