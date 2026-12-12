@@ -10,7 +10,7 @@ Ziele: `Orbit` (App), `OrbitWidgets`, `OrbitKeyboard`, `OrbitWatch` (watchOS-App
 ## Mini-Apps
 
 Mini-Apps sind JSON-Manifeste, kein kompilierter Code: Format in [`docs/miniapp-format.md`](docs/miniapp-format.md), JSON Schema in [`docs/miniapp.schema.json`](docs/miniapp.schema.json).
-Eingebaute Mini-Apps liegen als `Shared/MiniApps/<id>.miniapp.json` bei und landen beim ersten Start in der App Group. Das Widget „Mini-App“ zeigt jede Mini-App, die Widget-Layouts mitbringt.
+Eingebaute Mini-Apps liegen als `Orbit/MiniApps/<id>.miniapp.json` der App bei; die App installiert sie beim Start in die App Group, das Widget liest nur von dort. Das Widget „Mini-App“ zeigt jede Mini-App, die Widget-Layouts mitbringt.
 
 ## CI
 

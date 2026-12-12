@@ -24,7 +24,7 @@ struct ContentView: View {
                 }
             }
         } detail: {
-            if let app = selection.flatMap { model.manifest(id: $0) } {
+            if let selection, let app = model.manifest(id: selection) {
                 MiniAppScreen(app: app, snapshot: model.snapshot) {
                     widgetPreview = app
                 }

@@ -68,6 +68,7 @@ targets:
     sources:
       - OrbitTests
       - Shared
+      - Orbit/MiniApps
     info:
       path: OrbitTests/Info.plist
       properties:

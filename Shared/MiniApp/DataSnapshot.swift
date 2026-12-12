@@ -62,13 +62,16 @@ public enum DataValue: Codable, Hashable, Sendable {
 public struct DataPoint: Codable, Hashable, Sendable {
     public var value: DataValue
     public var updatedAt: Date
-    /// After this the value no longer holds (e.g. today's steps at midnight) and reads as missing.
+    /// After this the value no longer holds (e.g. today's steps at midnight).
     public var expiresAt: Date?
+    /// What the key reads after `expiresAt` (today's steps: 0); without it the value reads as missing.
+    public var expiredValue: DataValue?
 
-    public init(_ value: DataValue, updatedAt: Date, expiresAt: Date? = nil) {
+    public init(_ value: DataValue, updatedAt: Date, expiresAt: Date? = nil, expiredValue: DataValue? = nil) {
         self.value = value
         self.updatedAt = updatedAt
         self.expiresAt = expiresAt
+        self.expiredValue = expiredValue
     }
 }
 
@@ -86,9 +89,10 @@ public struct DataSnapshot: Codable, Hashable, Sendable {
         let dayStart = calendar.startOfDay(for: date)
         let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? date.addingTimeInterval(86_400)
         return [
-            DataKey.stepsToday: DataPoint(.number(steps), updatedAt: date, expiresAt: nextDay),
+            DataKey.stepsToday: DataPoint(.number(steps), updatedAt: date, expiresAt: nextDay, expiredValue: .number(0)),
             DataKey.stepsGoal: DataPoint(.number(goal), updatedAt: date),
-            DataKey.stepsProgress: DataPoint(.number(goal > 0 ? steps / goal : 0), updatedAt: date, expiresAt: nextDay),
+            DataKey.stepsProgress: DataPoint(.number(goal > 0 ? steps / goal : 0), updatedAt: date, expiresAt: nextDay,
+                                             expiredValue: .number(0)),
             DataKey.stepsUpdated: DataPoint(.date(date), updatedAt: date),
         ]
     }
@@ -118,7 +122,7 @@ public struct DataContext: Sendable {
         }
         guard let point = snapshot.points[key] else { return nil }
         if let expiresAt = point.expiresAt, date >= expiresAt {
-            return nil
+            return point.expiredValue
         }
         return point.value
     }

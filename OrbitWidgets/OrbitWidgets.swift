@@ -72,9 +72,7 @@ struct MiniAppQuery: EntityQuery {
 
 enum MiniAppCatalog {
     static func load() -> [MiniAppManifest] {
-        let store = MiniAppStore.shared
-        store.installBuiltins(from: MiniAppStore.builtinURLs(in: .main))
-        return store.all()
+        MiniAppStore.shared.all()
     }
 
     static func withWidgets() -> [MiniAppManifest] {
@@ -116,7 +114,7 @@ struct MiniAppProvider: AppIntentTimelineProvider {
         let snapshot = SnapshotStore.shared.load()
         let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
         let entries = [now, midnight].map { MiniAppEntry(date: $0, manifest: manifest, snapshot: snapshot) }
-        return Timeline(entries: entries, policy: .after(min(now.addingTimeInterval(30 * 60), midnight)))
+        return Timeline(entries: entries, policy: .after(midnight))
     }
 }
 

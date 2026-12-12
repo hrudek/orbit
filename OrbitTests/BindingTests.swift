@@ -61,6 +61,15 @@ struct BindingTests {
         #expect(context.format(steps, as: .number) == "6.843")
     }
 
+    @Test func stepsFromAnEarlierDayReadAsZero() {
+        var tomorrow = DataContext(snapshot: DataSnapshot(points: DataSnapshot.steps(6_843, at: now)),
+                                   date: now, locale: Fixtures.german, timeZone: Fixtures.berlin)
+        tomorrow.date = now.addingTimeInterval(86_400)
+        #expect(TextTemplate.render("{health.steps.today:number} Schritte", in: tomorrow) == "0 Schritte")
+        #expect(tomorrow.fraction(value: .binding(DataKey.stepsToday), goal: .binding(DataKey.stepsGoal)) == 0)
+        #expect(TextTemplate.render("{health.steps.progress:percent}", in: tomorrow) == "0\u{00A0}%")
+    }
+
     @Test func stepPointsExpireAtTheNextMidnight() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = Fixtures.berlin

@@ -12,7 +12,7 @@ enum Fixtures {
         Bundle(for: BundleMarker.self).url(forResource: "steps.miniapp", withExtension: "json")!
         #else
         URL(filePath: #filePath).resolvingSymlinksInPath().deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "Shared/MiniApps/steps.miniapp.json")
+            .appending(path: "Orbit/MiniApps/steps.miniapp.json")
         #endif
     }
 
