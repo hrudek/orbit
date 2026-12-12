@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
-import { wallpapers, wallpaperBC } from './wallpapers.mjs';
+import { wallpapers, wallpaperBC, bergsee } from './wallpapers.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pngDir = join(here, 'png');
@@ -879,43 +879,155 @@ ${dDock(w, 'Schritte ändern …')}
   return page(`miniapp-steps-${v}-${mode}`, w, h, mode, body, dCss(v, mode), false);
 }
 
-const outerB = homeOuter('dark');
-const innerB = inner('dark');
-const outerC = ['nacht', 'glut', 'papier'].map(homeOuterC);
-const innerC = homeInnerC('nacht');
-const outerBC = homeOuterBC();
-const innerBC = homeInnerBC();
-const textB = 'Atmosphärischer Horizont, Glas, Mono-Labels und Slash-Befehle.';
-const textC = 'Kachelwerk: gleichmäßige Abstände, klare Rahmen, fokussierte Kachel, Launcher, Mono durchgehend, Themen.';
-const textBC = 'Horizont-Kopf von B mit dem Kachelraster, den Rahmen und der Leiste von C.';
-const outerD = ['d1', 'd2'].map((v) => homeOuterD(v, 'dark'));
-const innerD = ['d1', 'd2'].map((v) => homeInnerD(v, 'dark'));
-const textD1 = 'Reines Schwarz-Weiß, keine Rahmen um Gruppen, nur Typografie und Haarlinien.';
-const textD2 = 'Ein Signal-Orange, nummerierte Mono-Labels, Gruppen als Panels mit Haarlinie.';
-const textBCs = 'Zum Vergleich: Horizont-Kopf, Glas und Kachelraster.';
-const outerWP = wallpapers.map((wp) => homeOuterBC(wp));
-const innerWP = wallpapers.map((wp) => homeInnerBC(wp));
-const pages = [
-  compare('compare-wallpaper-outer', 'Orbit · B+C mit sechs Hintergründen · äußeres Display', 'Gleiche Struktur, nur der Hintergrund wechselt. Alle Motive sind selbst erzeugtes SVG.', wallpapers.map((wp, i) => [outerWP[i].name, wp.name, wp.text]), 402, 874, 0.6, 6),
-  compare('compare-wallpaper-inner', 'Orbit · B+C mit sechs Hintergründen · inneres Display (1000 × 704 pt)', 'Gleiche Struktur, rechts die System-Statusspalte', wallpapers.map((wp, i) => [innerWP[i].name, wp.name, wp.text]), 1000, 704, 0.5, 3),
-  ...outerWP, ...innerWP,
-  compare('compare-outer-d', 'Orbit · Richtung D · äußeres Display', 'D1 und D2 im Vergleich zu B+C, gleicher Inhalt', [[outerD[0].name, 'D1 · Monochrom', textD1], [outerD[1].name, 'D2 · Signal', textD2], [outerBC.name, 'B+C · Horizont-Kacheln', textBCs]], 402, 874, 0.8, 3),
-  compare('compare-inner-d', 'Orbit · Richtung D · inneres Display (1000 × 704 pt)', 'D1 und D2 im Vergleich zu B+C, rechts die System-Statusspalte', [[innerD[0].name, 'D1 · Monochrom', textD1], [innerD[1].name, 'D2 · Signal', textD2], [innerBC.name, 'B+C · Horizont-Kacheln', textBCs]], 1000, 704, 0.5, 3),
-  ...outerD, ...innerD,
-  homeOuterD('d1', 'light'), homeOuterD('d2', 'light'), homeInnerD('d1', 'light'), homeInnerD('d2', 'light'),
-  stepsD('d2', 'dark'), stepsD('d2', 'light'),
-  compare('compare-outer-dark', 'Orbit · äußeres Display', 'Drei Varianten, gleicher Inhalt', [[outerB.name, 'B · Horizont-Konsole', textB], [outerC[0].name, 'C · Kachelwerk', textC], [outerBC.name, 'B+C · Horizont-Kacheln', textBC]], 402, 874, 0.8, 3),
-  compare('compare-inner-dark', 'Orbit · inneres Display (1000 × 704 pt)', 'Drei Varianten, gleicher Inhalt, rechts die System-Statusspalte', [[innerB.name, 'B · Horizont-Konsole', textB], [innerC.name, 'C · Kachelwerk', textC], [innerBC.name, 'B+C · Horizont-Kacheln', textBC]], 1000, 704, 0.5, 3),
-  compare('compare-themes-c', 'Orbit · Variante C mit drei Themen', 'Ein Thema färbt App, Widgets und Watch gleich. Wechsel per /thema.', outerC.map((p, i) => [p.name, ['Nacht', 'Glut', 'Papier'][i], ['kühles Blau, dunkel', 'warmes Orange, dunkel', 'Violett auf Papier, hell'][i]]), 402, 874, 0.8, 3),
-  outerB, homeOuter('light'),
-  steps('dark'),
-  command('dark'),
-  inner('light'), innerB,
-  widgets('dark'),
-  lock('dark'),
-  watch(),
-  ...outerC, innerC, outerBC, innerBC,
-];
+// ── E · Bergsee: Landschaft im Vordergrund, UI schwebt leicht darüber ──
+const eCss = (night) => `
+.e{--fg:${night ? '#F3F1FF' : '#1D1934'};--fg2:${night ? 'rgba(238,236,255,.72)' : 'rgba(29,25,52,.62)'};--fg3:${night ? 'rgba(238,236,255,.46)' : 'rgba(29,25,52,.42)'};
+--panel:${night ? 'rgba(20,24,56,.52)' : 'rgba(255,255,255,.62)'};--panel2:${night ? 'rgba(30,34,72,.68)' : 'rgba(255,255,255,.82)'};
+--line:${night ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.75)'};--shadow:${night ? '0 12px 32px rgba(0,0,20,.35)' : '0 12px 32px rgba(70,50,120,.16)'};
+--sel:${night ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.92)'};--acc:${night ? '#B9A6FF' : '#6A4DF0'};--ok:${night ? '#5BE39A' : '#1FA463'};color:var(--fg)}
+.e .fr{background:var(--panel);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);border:1px solid var(--line);box-shadow:var(--shadow)}
+.e .fr2{background:var(--panel2);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);border:1px solid var(--line);box-shadow:var(--shadow)}
+.e .ek{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;font-family:${mono};font-size:11.5px;color:var(--fg2);background:${night ? 'rgba(255,255,255,.08)' : 'rgba(29,25,52,.06)'}}
+.e .nav{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:10px;font-size:14.5px;color:var(--fg)}
+.e .nav.sel{background:var(--sel);font-weight:600;box-shadow:${night ? 'none' : '0 1px 3px rgba(70,50,120,.12)'}}
+.e .nav .ic{color:var(--fg2)}
+.e .esec{font-size:12px;font-weight:600;color:var(--fg3);padding:16px 10px 6px;display:flex;justify-content:space-between;align-items:center}
+.e .app{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex:none}
+.e .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
+.e .dot.off{background:transparent;box-shadow:inset 0 0 0 1.5px var(--fg3)}
+.e .clock{font-family:"SF Pro Display","Inter","Liberation Sans",sans-serif;font-weight:700;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums;color:var(--fg)}
+`;
+
+const eApp = {
+  steps: `<span class="app" style="background:linear-gradient(160deg,#6BE59B,#1FAE6A);color:#fff;box-shadow:0 4px 12px rgba(31,174,106,.3)">${icon('walk', 28, 2.1)}</span>`,
+  neu: (night) => `<span class="app" style="background:${night ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.9)'};color:var(--acc);border:1.5px dashed ${night ? 'rgba(255,255,255,.3)' : 'rgba(106,77,240,.35)'}">${icon('plus', 24, 2)}</span>`,
+  all: `<span class="app" style="background:linear-gradient(160deg,#4A4670,#2B2848);color:#fff">${icon('grid', 24, 1.9)}</span>`,
+};
+const eDock = (night) => `<div class="fr" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:24px">${eApp.steps}${eApp.neu(night)}<i style="width:1px;height:34px;background:${night ? 'rgba(255,255,255,.16)' : 'rgba(29,25,52,.12)'}"></i>${eApp.all}</div>`;
+
+function eStepsWidget(night, x, y, wd) {
+  const g = night ? '#5BE39A' : '#1FA463';
+  return `<div class="fr" style="position:absolute;left:${x}px;top:${y}px;width:${wd}px;height:76px;border-radius:20px;padding:12px 14px;display:flex;align-items:center;gap:12px">
+  <div style="position:relative;width:50px;height:50px;flex:none">${ring(50, 6, 0.684, g, { glow: false })}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${g}">${icon('walk', 18, 2.2)}</span></div>
+  <div style="min-width:0"><div style="font-size:12px;font-weight:600;color:var(--fg2)">Schritte</div>
+  <div class="num" style="font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:1px">6.843</div>
+  <div style="font-size:12px;color:var(--fg2)">68 % von 10.000</div></div></div>`;
+}
+
+const eSetup = [['widget', 'Widgets', 'Bereit', true], ['watch', 'Watch', 'Verbunden', true], ['keyboard', 'Tastatur', 'Aus', false]];
+
+function homeOuterE(night) {
+  const w = 402, h = 874, mode = night ? 'dark' : 'light';
+  const body = `<div class="e" style="position:absolute;inset:0">${bergsee(w, h, { night, hy: h * 0.6, sunX: 0.74, sunH: 0.26, ampScale: 0.55 })}
+${statusBar()}
+<div style="position:absolute;left:20px;right:16px;top:56px;height:34px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600">
+  ${logo(18)}Orbit<span style="flex:1"></span>
+  <span class="fr" style="display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:15px;font-size:12.5px;font-weight:500;color:var(--fg2);box-shadow:none"><i class="dot"></i>Watch</span>
+</div>
+<div style="position:absolute;left:0;right:0;top:118px;text-align:center">
+  <div class="clock" style="font-size:88px">20:41</div>
+  <div style="font-size:16px;font-weight:600;margin-top:8px">Samstag, 12. Dezember</div>
+</div>
+<div class="fr2" style="position:absolute;left:20px;right:20px;top:258px;height:50px;border-radius:16px;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;font-size:16px;color:var(--fg2)">${icon('search', 19)}<span style="flex:1">Öffnen, fragen, erstellen</span><span class="ek">/</span></div>
+${eStepsWidget(night, 20, 324, 186)}
+<div class="fr" style="position:absolute;left:16px;right:16px;top:676px;height:62px;border-radius:20px;display:flex;align-items:center;padding:0 6px">
+  ${eSetup.map(([ic, n, st, on], i) => `${i ? `<i style="width:1px;height:30px;background:${night ? 'rgba(255,255,255,.14)' : 'rgba(29,25,52,.1)'}"></i>` : ''}<div style="flex:1;display:flex;align-items:center;gap:9px;padding:0 10px"><span style="color:var(--fg2);display:flex">${icon(ic, 19)}</span><div><div style="font-size:13.5px;font-weight:600">${n}</div><div style="font-size:11.5px;color:var(--fg2);display:flex;align-items:center;gap:5px;margin-top:1px"><i class="dot${on ? '' : ' off'}" style="width:6px;height:6px"></i>${st}</div></div></div>`).join('')}
+</div>
+<div style="position:absolute;left:0;right:0;bottom:30px;display:flex;justify-content:center">${eDock(night)}</div>
+<div class="homebar" style="background:var(--fg)"></div></div>`;
+  return page(`home-outer-e-${night ? 'nacht' : 'hell'}`, w, h, mode, body, eCss(night), false);
+}
+
+function homeInnerE(night) {
+  const w = 1000, h = 704, mode = night ? 'dark' : 'light', side = 236, right = w - 64;
+  const cx = side + (right - side) / 2;
+  const nav = (ic, label, { sel, trail = '', app } = {}) => `<div class="nav${sel ? ' sel' : ''}">${app || `<span class="ic" style="display:flex">${icon(ic, 18)}</span>`}<span style="flex:1">${label}</span>${trail}</div>`;
+  const mini = `<span style="width:22px;height:22px;border-radius:6px;background:linear-gradient(160deg,#6BE59B,#1FAE6A);color:#fff;display:flex;align-items:center;justify-content:center">${icon('walk', 14, 2.2)}</span>`;
+  const st = (s, on) => `<span style="font-size:12px;color:var(--fg2);display:flex;align-items:center;gap:6px"><i class="dot${on ? '' : ' off'}"></i>${s}</span>`;
+  const body = `<div class="e" style="position:absolute;inset:0">${bergsee(w, h, { night, hy: h * 0.62, sunX: 0.8, sunH: 0.64 })}
+${sideStatus()}
+<div class="fr" style="position:absolute;left:0;top:0;bottom:0;width:${side}px;border-radius:0;border-width:0 1px 0 0;box-shadow:none;padding:16px 12px;display:flex;flex-direction:column;gap:2px">
+  <div style="display:flex;align-items:center;gap:9px;padding:2px 8px 14px;font-size:17px;font-weight:700">${logo(22)}Orbit<span style="flex:1"></span><span style="color:var(--fg2);display:flex">${icon('sidebar', 18)}</span></div>
+  <div class="fr2" style="height:36px;border-radius:10px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;font-size:14px;color:var(--fg2);margin-bottom:10px;box-shadow:none">${icon('search', 16)}<span style="flex:1">Suchen</span><span class="ek">/</span></div>
+  ${nav('home', 'Übersicht', { sel: true })}
+  <div class="esec">Mini-Apps<span style="display:flex">${icon('plus', 14, 2)}</span></div>
+  ${nav('walk', 'Schritte', { app: mini, trail: '<span class="num" style="font-size:12.5px;color:var(--fg2)">6.843</span>' })}
+  ${nav('plus', 'Neue Mini-App')}
+  <div class="esec">Einrichtung</div>
+  ${nav('widget', 'Widgets', { trail: st('Bereit', true) })}
+  ${nav('watch', 'Watch', { trail: st('Verbunden', true) })}
+  ${nav('keyboard', 'Tastatur', { trail: st('Aus', false) })}
+  <div style="flex:1"></div>
+  <div style="height:1px;background:${night ? 'rgba(255,255,255,.12)' : 'rgba(29,25,52,.1)'};margin:0 6px 10px"></div>
+  <div style="display:flex;align-items:center;gap:10px;padding:0 8px"><span class="fr2" style="width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;box-shadow:none;color:var(--fg2)">${icon('person', 17)}</span><div style="flex:1"><div style="font-size:13.5px;font-weight:600">iPhone Duo</div><div style="font-size:11.5px;color:var(--fg3)">Orbit 0.1.0 (1)</div></div><span style="color:var(--fg2);display:flex">${icon('gear', 17)}</span></div>
+</div>
+${eStepsWidget(night, side + 20, 18, 196)}
+<span class="fr" style="position:absolute;right:${w - right + 16}px;top:20px;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:15px;font-size:12.5px;font-weight:500;color:var(--fg2);box-shadow:none"><i class="dot"></i>Watch verbunden</span>
+<div style="position:absolute;left:${side}px;width:${right - side}px;top:104px;text-align:center">
+  <div class="clock" style="font-size:108px">20:41</div>
+  <div style="font-size:18px;font-weight:600;margin-top:10px">Samstag, 12. Dezember</div>
+</div>
+<div class="fr2" style="position:absolute;left:${cx - 230}px;width:460px;top:276px;height:52px;border-radius:16px;display:flex;align-items:center;gap:10px;padding:0 12px 0 16px;font-size:16px;color:var(--fg2)">${icon('search', 19)}<span style="flex:1">Öffnen, fragen, erstellen</span><span class="ek">/</span></div>
+<div style="position:absolute;left:${side}px;width:${right - side}px;bottom:22px;display:flex;justify-content:center">${eDock(night)}</div>
+</div>`;
+  return page(`home-inner-e-${night ? 'nacht' : 'hell'}`, w, h, mode, body, eCss(night), false);
+}
+
+// Ältere Runden (A–D, C-Themen, sechs Hintergründe): nur mit ALL=1, um das Repo schlank zu halten.
+function archivePages() {
+  const outerB = homeOuter('dark');
+  const innerB = inner('dark');
+  const outerC = ['nacht', 'glut', 'papier'].map(homeOuterC);
+  const innerC = homeInnerC('nacht');
+  const outerBC = homeOuterBC();
+  const innerBC = homeInnerBC();
+  const textB = 'Atmosphärischer Horizont, Glas, Mono-Labels und Slash-Befehle.';
+  const textC = 'Kachelwerk: gleichmäßige Abstände, klare Rahmen, fokussierte Kachel, Launcher, Mono durchgehend, Themen.';
+  const textBC = 'Horizont-Kopf von B mit dem Kachelraster, den Rahmen und der Leiste von C.';
+  const outerD = ['d1', 'd2'].map((v) => homeOuterD(v, 'dark'));
+  const innerD = ['d1', 'd2'].map((v) => homeInnerD(v, 'dark'));
+  const textD1 = 'Reines Schwarz-Weiß, keine Rahmen um Gruppen, nur Typografie und Haarlinien.';
+  const textD2 = 'Ein Signal-Orange, nummerierte Mono-Labels, Gruppen als Panels mit Haarlinie.';
+  const textBCs = 'Zum Vergleich: Horizont-Kopf, Glas und Kachelraster.';
+  const outerWP = wallpapers.map((wp) => homeOuterBC(wp));
+  const innerWP = wallpapers.map((wp) => homeInnerBC(wp));
+  return [
+    compare('compare-wallpaper-outer', 'Orbit · B+C mit sechs Hintergründen · äußeres Display', 'Gleiche Struktur, nur der Hintergrund wechselt. Alle Motive sind selbst erzeugtes SVG.', wallpapers.map((wp, i) => [outerWP[i].name, wp.name, wp.text]), 402, 874, 0.6, 6),
+    compare('compare-wallpaper-inner', 'Orbit · B+C mit sechs Hintergründen · inneres Display (1000 × 704 pt)', 'Gleiche Struktur, rechts die System-Statusspalte', wallpapers.map((wp, i) => [innerWP[i].name, wp.name, wp.text]), 1000, 704, 0.5, 3),
+    ...outerWP, ...innerWP,
+    compare('compare-outer-d', 'Orbit · Richtung D · äußeres Display', 'D1 und D2 im Vergleich zu B+C, gleicher Inhalt', [[outerD[0].name, 'D1 · Monochrom', textD1], [outerD[1].name, 'D2 · Signal', textD2], [outerBC.name, 'B+C · Horizont-Kacheln', textBCs]], 402, 874, 0.8, 3),
+    compare('compare-inner-d', 'Orbit · Richtung D · inneres Display (1000 × 704 pt)', 'D1 und D2 im Vergleich zu B+C, rechts die System-Statusspalte', [[innerD[0].name, 'D1 · Monochrom', textD1], [innerD[1].name, 'D2 · Signal', textD2], [innerBC.name, 'B+C · Horizont-Kacheln', textBCs]], 1000, 704, 0.5, 3),
+    ...outerD, ...innerD,
+    homeOuterD('d1', 'light'), homeOuterD('d2', 'light'), homeInnerD('d1', 'light'), homeInnerD('d2', 'light'),
+    stepsD('d2', 'dark'), stepsD('d2', 'light'),
+    compare('compare-outer-dark', 'Orbit · äußeres Display', 'Drei Varianten, gleicher Inhalt', [[outerB.name, 'B · Horizont-Konsole', textB], [outerC[0].name, 'C · Kachelwerk', textC], [outerBC.name, 'B+C · Horizont-Kacheln', textBC]], 402, 874, 0.8, 3),
+    compare('compare-inner-dark', 'Orbit · inneres Display (1000 × 704 pt)', 'Drei Varianten, gleicher Inhalt, rechts die System-Statusspalte', [[innerB.name, 'B · Horizont-Konsole', textB], [innerC.name, 'C · Kachelwerk', textC], [innerBC.name, 'B+C · Horizont-Kacheln', textBC]], 1000, 704, 0.5, 3),
+    compare('compare-themes-c', 'Orbit · Variante C mit drei Themen', 'Ein Thema färbt App, Widgets und Watch gleich. Wechsel per /thema.', outerC.map((p, i) => [p.name, ['Nacht', 'Glut', 'Papier'][i], ['kühles Blau, dunkel', 'warmes Orange, dunkel', 'Violett auf Papier, hell'][i]]), 402, 874, 0.8, 3),
+    outerB, homeOuter('light'),
+    steps('dark'),
+    command('dark'),
+    inner('light'), innerB,
+    widgets('dark'),
+    lock('dark'),
+    watch(),
+    ...outerC, innerC, outerBC, innerBC,
+  ];
+}
+
+const abendsee = wallpapers.find((wp) => wp.key === 'abendsee');
+function finalPages() {
+  const outerE = [homeOuterE(false), homeOuterE(true)], innerE = [homeInnerE(false), homeInnerE(true)];
+  const outerA = homeOuterBC(abendsee), innerA = homeInnerBC(abendsee);
+  const tH = 'Helle, gemalte Dämmerung. Die UI schwebt als helles Milchglas über der Landschaft.';
+  const tN = 'Dieselbe Szene zur blauen Stunde, dunkles Milchglas, für den dunklen Modus.';
+  const tA = 'Zum Vergleich: B+C-Kacheln über dem Hintergrund Abendsee.';
+  return [
+    compare('compare-e-outer', 'Orbit · E Bergsee · äußeres Display', 'E hell und E Nacht im Vergleich zu B+C mit Abendsee, gleicher Inhalt', [[outerE[0].name, 'E · Bergsee hell', tH], [outerE[1].name, 'E · Bergsee Nacht', tN], [outerA.name, 'B+C · Abendsee', tA]], 402, 874, 0.8, 3),
+    compare('compare-e-inner', 'Orbit · E Bergsee · inneres Display (1000 × 704 pt)', 'E hell und E Nacht im Vergleich zu B+C mit Abendsee, rechts die System-Statusspalte', [[innerE[0].name, 'E · Bergsee hell', tH], [innerE[1].name, 'E · Bergsee Nacht', tN], [innerA.name, 'B+C · Abendsee', tA]], 1000, 704, 0.5, 3),
+    ...outerE, ...innerE, outerA, innerA,
+  ];
+}
+const pages = process.env.ALL ? [...finalPages(), ...archivePages()] : finalPages();
 
 function findChrome() {
   if (process.argv[2]) return process.argv[2];

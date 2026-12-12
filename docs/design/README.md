@@ -1,4 +1,4 @@
-# Orbit: Designrichtungen
+# Orbit: Designrichtungen (aktuell: E · Bergsee)
 
 Orbit ist ein persönliches Betriebssystem in einer App. Es hält kleine Mini-Apps (JSON, gezeichnet vom
 festen Komponentenkatalog, siehe `docs/miniapp-format.md`) und zeigt sie als lebende Kacheln, Widgets und
@@ -8,15 +8,55 @@ Dieses Dokument beschreibt die visuelle Richtung, die Informationsarchitektur f�
 inneres Display) und Apple Watch sowie einen Umsetzungsplan für SwiftUI. Die Werte stehen in
 [`tokens.json`](tokens.json), die Mockups in [`mockups/`](mockups/).
 
-## Hintergründe für B+C (aktuelle Runde)
+## Variante E · Bergsee (aktueller Vorschlag)
+
+Wunsch: noch näher an die ruhige, helle Seen-Stimmung des ursprünglichen Bezugsbilds, aber als eigenes
+Orbit-Design. Die Landschaft steht im Vordergrund und ist auf dem ganzen Bildschirm sichtbar, auch außen.
+Die Bedienelemente liegen als leichtes Milchglas darüber.
+
+![Äußeres Display: E hell, E Nacht, B+C Abendsee](mockups/png/compare-e-outer.png)
+![Inneres Display: E hell, E Nacht, B+C Abendsee](mockups/png/compare-e-inner.png)
+
+**Hintergrund „Bergsee“** (`bergsee()` in `mockups/wallpapers.mjs`, selbst erzeugtes SVG, fester Seed):
+- Himmel in Lavendel und Pfirsich, tief stehende, weich leuchtende Sonne, zwei Dunstschleier.
+- Sieben Bergketten in Luftperspektive: Je weiter hinten eine Kette ist, desto heller und unschärfer ist
+  sie. Zwischen den Ketten liegt Talnebel, und durch die hinteren Ketten fallen weiche Lichtstrahlen.
+- Ein stiller See mit unscharfer Spiegelung, einer Glitzerbahn unter der Sonne und feinen Wellenlinien.
+- Dunkle Nadelwälder rahmen das Bild links und rechts, in zwei Tiefen. Dazu kommen Filmkorn und eine
+  weiche Vignette.
+- **Nacht**: dieselbe Szene zur blauen Stunde, mit Mond statt Sonne, wenigen Sternen und kühlerem Nebel.
+  Sie ist für den dunklen Modus gedacht.
+
+**Bedienung über der Landschaft**:
+- Systemebene: außen eine schlanke Leiste mit der Orbit-Marke und dem Watch-Chip. Innen eine helle
+  Milchglas-Seitenleiste mit den Bereichen der heutigen NavigationSplitView: Übersicht, Mini-Apps
+  (Schritte, Neue Mini-App), Einrichtung (Widgets, Watch, Tastatur mit Zustand) und unten das Gerät mit
+  der Version.
+- Große Uhr mit Datum, darunter das Startfeld „Öffnen, fragen, erstellen“ mit dem `/`-Kürzel.
+- Schritte als kompaktes Widget (Ring und Zahl) statt einer großen Karte.
+- Dock mit Schritte, Neue Mini-App und „Alle Mini-Apps“.
+- Außen sitzt die Einrichtung als kompakte Zeile über dem Dock.
+- Milchglas hell: Weiß mit 62 % Deckkraft (Feld 82 %), 24 pt Unschärfe, dunkle Schrift, weiche Schatten.
+  Nacht: dunkles Indigo mit 52 % Deckkraft.
+
+Einschätzung: E trifft die gewünschte Stimmung deutlich besser als B+C. Das Bild trägt die Atmosphäre,
+die UI bleibt leicht und lesbar. B+C mit Abendsee bleibt als dichtere, technischere Alternative im
+Vergleich. In SwiftUI wird die Szene als `Canvas` mit festem Seed gezeichnet und je Größe und Modus
+gecacht. Das Milchglas entsteht mit `.glassEffect` bzw. `.background(.ultraThinMaterial)`.
+
+**Schlank gehalten**: Im Repo liegen nur noch die Bilder der finalen Kandidaten (E hell, E Nacht,
+B+C Abendsee und die beiden Vergleiche). Alle älteren Runden (A–D, C-Themen, sechs Hintergründe) erzeugt
+`ALL=1 node docs/design/mockups/build.mjs` jederzeit neu.
+
+## Hintergründe für B+C (vorige Runde)
 
 B+C „Horizont-Kacheln“ gefällt, der Planet-Horizont mit Sternen noch nicht. Die Struktur bleibt deshalb
 genau gleich, nur der Hintergrund wechselt. Alle sechs Motive sind selbst erzeugtes SVG
 (`mockups/wallpapers.mjs`): Mittelpunktverschiebung für Bergkämme, Catmull-Rom-Kurven, Gaußsche
 Unschärfe, `feTurbulence` für Filmkorn. Es werden keine fremden Bilder verwendet.
 
-![Äußeres Display mit sechs Hintergründen](mockups/png/compare-wallpaper-outer.png)
-![Inneres Display mit sechs Hintergründen](mockups/png/compare-wallpaper-inner.png)
+_Äußeres Display mit sechs Hintergründen: `compare-wallpaper-outer.png` (mit `ALL=1` erzeugen)_
+_Inneres Display mit sechs Hintergründen: `compare-wallpaper-inner.png` (mit `ALL=1` erzeugen)_
 
 | Name | Motiv | Wirkung |
 |---|---|---|
@@ -45,8 +85,8 @@ Er wird einmal pro Größe gerendert und gecacht. Das Filmkorn ist eine kleine g
 B, C und B+C haben noch nicht überzeugt. D lässt jede Wirkung weg: kein Wallpaper, kein Glas, keine
 Verläufe, keine Sterne. Das „OS über iOS“-Gefühl soll allein aus Struktur und Konsistenz entstehen.
 
-![Äußeres Display: D1, D2, B+C](mockups/png/compare-outer-d.png)
-![Inneres Display: D1, D2, B+C](mockups/png/compare-inner-d.png)
+_Äußeres Display: D1, D2, B+C: `compare-outer-d.png` (mit `ALL=1` erzeugen)_
+_Inneres Display: D1, D2, B+C: `compare-inner-d.png` (mit `ALL=1` erzeugen)_
 
 | | D1 · Monochrom | D2 · Signal (Empfehlung) |
 |---|---|---|
@@ -72,7 +112,7 @@ lesen sich auf dem breiten Display besser. D1 bleibt die Rückfalloption, falls 
 - **Seitenleiste innen**: aus der heutigen NavigationSplitView entwickelt. Übersicht oben, dann
   Mini-Apps (Schritte mit Live-Zahl, Neue Mini-App), dann System (Widgets, Watch, Tastatur), unten die Version.
 
-![Schritte geöffnet (D2)](mockups/png/miniapp-steps-d2-dark.png)
+_Schritte geöffnet (D2): `miniapp-steps-d2-dark.png` (mit `ALL=1` erzeugen)_
 
 ### Woher die Haltung kommt
 Kurz recherchiert (Dezember 2026). Nicht jede Seite ließ sich automatisiert lesen. Was nicht belegt ist,
@@ -96,7 +136,7 @@ aus ihrer Kachel.
 
 ## Frühere Runde: Richtung B
 
-![Äußeres Display: B, C, B+C](mockups/png/compare-outer-dark.png)
+_Äußeres Display: B, C, B+C: `compare-outer-dark.png` (mit `ALL=1` erzeugen)_
 
 
 | | A · Dämmerung | B · Horizont-Konsole (gewählt) |
@@ -361,26 +401,20 @@ Headless-Chrome nach `mockups/png/` (3× für Telefon-Bildschirme, 2× für brei
 ```sh
 node docs/design/mockups/build.mjs            # sucht Playwrights chrome-headless-shell
 node docs/design/mockups/build.mjs /pfad/zu/chrome
-ONLY=-d2 node docs/design/mockups/build.mjs    # nur Seiten, deren Name den Text enthält
+ALL=1 node docs/design/mockups/build.mjs       # auch alle älteren Runden
+ONLY=bc- node docs/design/mockups/build.mjs    # nur Seiten, deren Name den Text enthält
 ```
 
 Die Icons sind eigene Nachzeichnungen der Bedeutung der SF Symbols. In der App werden die echten SF
 Symbols verwendet (`figure.walk`, `drop`, `moon`, `scope`, `checklist`, `hourglass`, `sparkles`,
 `square.grid.2x2`). Die Schrift in den PNGs ist ein Ersatz, weil SF Pro auf Linux fehlt.
 
-Einzelbilder der Varianten:
-- B: `home-outer-dark.png`, `home-outer-light.png`, `home-inner-dark.png`, `home-inner-light.png`,
-  `miniapp-steps-dark.png`, `command-ai-dark.png`, `widgets-home-dark.png`, `lockscreen-dark.png`,
-  `watch-dark.png`
-- C: `home-outer-c-nacht.png`, `home-outer-c-glut.png`, `home-outer-c-papier.png`,
-  `home-inner-c-nacht.png`
-- B+C: `home-outer-bc-dark.png`, `home-inner-bc-dark.png`
-- D: `home-outer-d1-dark.png`, `home-outer-d2-dark.png`, `home-outer-d1-light.png`,
-  `home-outer-d2-light.png`, `home-inner-d1-dark.png`, `home-inner-d2-dark.png`, `home-inner-d1-light.png`,
-  `home-inner-d2-light.png`, `miniapp-steps-d2-dark.png`, `miniapp-steps-d2-light.png`
-- B+C mit Hintergründen: `home-outer-bc-<name>.png` und `home-inner-bc-<name>.png` für abendsee,
-  polarlicht, hoehenlinien, duenenkamm, nebelwald, farbfeld
-- Vergleiche: `compare-wallpaper-outer.png`, `compare-wallpaper-inner.png`, `compare-outer-d.png`, `compare-inner-d.png`, `compare-outer-dark.png`, `compare-inner-dark.png`, `compare-themes-c.png`
+Im Repo liegen (`mockups/png/`):
+- Vergleiche: `compare-e-outer.png`, `compare-e-inner.png`
+- E: `home-outer-e-hell.png`, `home-outer-e-nacht.png`, `home-inner-e-hell.png`, `home-inner-e-nacht.png`
+- B+C mit Abendsee: `home-outer-bc-abendsee.png`, `home-inner-bc-abendsee.png`
+
+Mit `ALL=1` entstehen zusätzlich alle älteren Bilder (A–D, C-Themen, sechs Hintergründe).
 
 Die Mockups zeigen nur, was die App heute hat bzw. mit PR #3 bekommt: die Mini-App Schritte, das
 allgemeine Mini-App-Widget und die Bereiche Widgets, Watch und Tastatur. Der KI-Entwurf „Schritte-Prozent“

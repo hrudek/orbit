@@ -172,7 +172,7 @@ function nebelwald(w, h, hy, p) {
       const y = yAt(Math.max(0, Math.min(w - 1, x))) + 2, ht = th * (0.6 + r() * 0.8), wd = ht * 0.3;
       trees += `M${f(x - wd / 2)} ${f(y)} L${f(x)} ${f(y - ht)} L${f(x + wd / 2)} ${f(y)} Z `;
     }
-    out += `<path d="${fillTo(pts, w, h)} ${trees}" fill="${c}"/>`;
+    out += `<path d="${fillTo(pts, w, h)}" fill="${c}"/><path d="${trees}" fill="${c}"/>`;
     if (i < cols.length - 1) out += `<rect x="0" y="${f(base - S * 0.12)}" width="${w}" height="${f(S * 0.2)}" fill="url(#${p}m)" opacity="${0.75 - i * 0.12}"/>`;
   });
   return `<defs>${lin(`${p}s`, [[0, '#0A141B'], [0.5, '#1B3039'], [0.85, '#58767A'], [1, '#9BB3AE']])}
@@ -212,5 +212,137 @@ ${wp.fn(w, h, hy, p)}
 <rect width="${w}" height="${h}" fill="url(#${p}_fq)"/>
 <rect width="${w}" height="${h}" fill="url(#${p}_fv)"/>
 <rect width="${w}" height="${h}" filter="url(#${p}_fn)" opacity="${wp.grain}" style="mix-blend-mode:overlay"/>
+</svg>`;
+}
+
+// ── E · Bergsee: gemalte Seenlandschaft, hell (Dämmerung) und Nacht (blaue Stunde) ──
+const hx = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, t) => '#' + hx(a).map((v, i) => Math.round(v + (hx(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
+
+function pine(x, y, ht) {
+  const wd = ht * 0.4, tiers = 6, step = ht / tiers;
+  let l = '';
+  for (let j = 1; j <= tiers; j++) {
+    const yy = y - ht + step * j, ww = wd * (j / tiers) * 0.5 + wd * 0.06;
+    l += ` L${f(x - ww * 0.42)} ${f(yy - step * 0.18)} L${f(x - ww)} ${f(yy)}`;
+  }
+  return `M${f(x)} ${f(y - ht)}${l} L${f(x - wd * 0.08)} ${f(y)} L${f(x + wd * 0.08)} ${f(y)}${mirror(x, y, ht, wd, tiers, step)} Z`;
+}
+function mirror(x, y, ht, wd, tiers, step) {
+  let s = '';
+  for (let j = tiers; j >= 1; j--) {
+    const yy = y - ht + step * j, ww = wd * (j / tiers) * 0.5 + wd * 0.06;
+    s += ` L${f(x + ww)} ${f(yy)} L${f(x + ww * 0.42)} ${f(yy - step * 0.18)}`;
+  }
+  return s;
+}
+
+// Bergkette: spitze Gipfel (Dreiecksprofile) plus feine Kammstruktur.
+function peaks(r, w, base, amp, count) {
+  const pk = Array.from({ length: count }, () => ({ x: r() * w * 1.2 - w * 0.1, hgt: amp * (0.35 + r() * 0.65), wd: w * (0.05 + r() * 0.12), sk: 0.7 + r() * 0.6 }));
+  const det = ridge(r, w, 0, amp * 0.5, 0.62, 8);
+  const pts = [];
+  for (let i = 0; i < det.length; i++) {
+    const x = det[i][0];
+    let m = amp * 0.08;
+    for (const q of pk) {
+      const dx = x - q.x, k = dx < 0 ? q.wd : q.wd * q.sk;
+      m = Math.max(m, q.hgt * (1 - Math.abs(dx) / k));
+    }
+    pts.push([x, base - m + det[i][1] * (0.25 + 0.75 * m / amp)]);
+  }
+  return pts;
+}
+
+// Uferwald: Bäume entlang einer Kurve von (x0,y0) nach (x1,y1), nach vorn größer.
+function bank(r, x0, y0, x1, y1, h, color, scale, w) {
+  let trees = '', edge = [];
+  const n = 60;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, e = t * t;
+    edge.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * e]);
+  }
+  const fill = `M${f(x0)} ${f(h + 20)} ` + edge.map(([x, y]) => `L${f(x)} ${f(y)}`).join(' ') + ` L${f(x1 < x0 ? w + 20 : -20)} ${f(h + 20)} L${f(x0)} ${f(h + 20)} Z`;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, [ex, ey] = edge[i];
+    const cnt = 2 + Math.floor(t * 3);
+    for (let k = 0; k < cnt; k++) {
+      const ht = h * scale * (0.035 + 0.2 * t * t) * (0.65 + r() * 0.6);
+      const dx = (r() - 0.5) * 30 * (0.3 + t);
+      const dy = r() * ht * 0.35;
+      trees += pine(ex + dx, ey + dy + 2, ht) + ' ';
+    }
+  }
+  return `<path d="${fill}" fill="${color}"/><path d="${trees}" fill="${color}"/>`;
+}
+
+export function bergsee(w, h, { night = false, hy, sunX = 0.64, sunH = 0.56, ampScale = 1 } = {}) {
+  const p = `bs${uid++}`, r = rng(41), S = hy, sunY = hy - S * sunH;
+  const C = night
+    ? { sky: [[0, '#0A1130'], [0.45, '#1C2652'], [0.8, '#3E3F74'], [1, '#6C6290']], sun: '#E4E9FF', sunR: 0.022, glow: '#8E9AE0', glowA: 0.35,
+        far: '#5A5A8C', near: '#1B2047', mist: '#7E7DB0', mistA: 0.45, lake: [[0, '#5B5688'], [0.3, '#2B2F5E'], [1, '#0B0F2A']],
+        pine: '#060918', back: '#121838', shore: '#151B3E', spark: '#DCE3FF', rays: 0, vig: '#000000', vigA: 0.45 }
+    : { sky: [[0, '#A6ACD6'], [0.35, '#C6BCDD'], [0.72, '#EACDD2'], [1, '#F8DCC4']], sun: '#FFF8E8', sunR: 0.05, glow: '#FFE2BC', glowA: 0.9,
+        far: '#D5C2D9', near: '#6A5F93', mist: '#F7E2D8', mistA: 0.6, lake: [[0, '#F4D9CB'], [0.22, '#D2BBD2'], [1, '#776EA2']],
+        pine: '#332E5A', back: '#5C5488', shore: '#5D5587', spark: '#FFF6E4', rays: 1, vig: '#4A3E78', vigA: 0.28 };
+  const N = 7;
+  let mtn = '', defs = '';
+  for (let i = 0; i < N; i++) {
+    const t = i / (N - 1);
+    const base = hy - S * (0.2 - 0.19 * t) * ampScale, amp = S * (0.36 - 0.24 * t) * ampScale;
+    const pts = peaks(r, w, base, amp, Math.round(w / 90) + 3);
+    const blur = (1 - t) * 1.4;
+    defs += `<filter id="${p}f${i}" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="${f(blur)}"/></filter>`;
+    mtn += `<path d="${fillTo(pts, w, hy + 1)}" fill="${mix(C.far, C.near, Math.pow(t, 1.15))}"${blur > 0.2 ? ` filter="url(#${p}f${i})"` : ''}/>`;
+    if (i === 2 && C.rays) mtn += `<g filter="url(#${p}ray)" opacity=".9">${Array.from({ length: 9 }, (_, k) => {
+      const x = w * (sunX - 0.35 + k * 0.085 + (r() - 0.5) * 0.03), wd = w * (0.012 + r() * 0.02);
+      return `<path d="M${f(sunX * w)} ${f(sunY)} L${f(x)} ${f(hy)} L${f(x + wd)} ${f(hy)} Z" fill="${C.sun}" opacity="${f(0.07 + r() * 0.08)}"/>`;
+    }).join('')}</g>`;
+    if (i < N - 1) mtn += `<rect x="0" y="${f(base - S * 0.1)}" width="${w}" height="${f(hy - base + S * 0.1)}" fill="url(#${p}m)" opacity="${f(C.mistA * (1 - t * 0.6))}"/>`;
+  }
+  const shoreTrees = Array.from({ length: Math.round(w / 3) }, (_, i) => pine(i * 3 + r() * 2, hy + 1, 3 + r() * 6 * (0.5 + Math.abs(i * 3 / w - sunX))) ).join(' ');
+  const L = h - hy;
+  let spark = '';
+  for (let i = 0; i < 110; i++) {
+    const q = Math.pow(r(), 1.25), y = hy + 2 + q * L * 0.9, spread = 8 + q * w * 0.16;
+    const len = 3 + r() * (10 + q * 30);
+    spark += `<rect x="${f(sunX * w + (r() - 0.5) * 2 * spread - len / 2)}" y="${f(y)}" width="${f(len)}" height="${f(0.7 + q * 1.4)}" rx=".6" fill="${C.spark}" opacity="${f((night ? 0.18 : 0.35) + r() * 0.45 * (1 - q * 0.6))}"/>`;
+  }
+  let ripples = '';
+  for (let i = 0; i < 40; i++) {
+    const q = Math.pow(r(), 1.4), y = hy + 3 + q * L, len = 20 + r() * w * 0.25;
+    ripples += `<rect x="${f(r() * w - len / 2)}" y="${f(y)}" width="${f(len)}" height="${f(0.6 + q)}" fill="${C.spark}" opacity="${f(0.05 + r() * 0.08)}"/>`;
+  }
+  const stars = night ? Array.from({ length: 36 }, () => `<circle cx="${f(r() * w)}" cy="${f(r() * S * 0.45)}" r="${f(0.4 + r() * 0.7)}" fill="#fff" opacity="${f(0.25 + r() * 0.45)}"/>`).join('') : '';
+  const sr = Math.min(w, h) * C.sunR;
+  const scene = `<rect width="${w}" height="${f(hy + 1)}" fill="url(#${p}s)"/>
+${stars}
+<circle cx="${f(sunX * w)}" cy="${f(sunY)}" r="${f(Math.max(w, h) * 0.55)}" fill="url(#${p}g)"/>
+<circle cx="${f(sunX * w)}" cy="${f(sunY)}" r="${f(sr)}" fill="${C.sun}" opacity=".95" filter="url(#${p}sb)"/>
+<g filter="url(#${p}haze)" opacity="${night ? 0.1 : 0.55}"><ellipse cx="${f(w * 0.25)}" cy="${f(S * 0.32)}" rx="${f(w * 0.4)}" ry="${f(S * 0.025)}" fill="#fff"/><ellipse cx="${f(w * 0.8)}" cy="${f(S * 0.22)}" rx="${f(w * 0.35)}" ry="${f(S * 0.02)}" fill="#fff"/></g>
+${mtn}`;
+  return `<svg class="wall" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="position:absolute;inset:0">
+<defs>${lin(`${p}s`, C.sky)}${lin(`${p}l`, C.lake)}
+${lin(`${p}m`, [[0, C.mist, 0], [0.7, C.mist, 0.85], [1, C.mist, 0.95]])}
+<radialGradient id="${p}g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${C.glow}" stop-opacity="${C.glowA}"/><stop offset=".12" stop-color="${C.glow}" stop-opacity="${f(C.glowA * 0.45)}"/><stop offset=".45" stop-color="${C.glow}" stop-opacity="${f(C.glowA * 0.12)}"/><stop offset="1" stop-color="${C.glow}" stop-opacity="0"/></radialGradient>
+<filter id="${p}sb" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="${f(sr * 0.25)}"/></filter>
+<filter id="${p}ray" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
+<filter id="${p}haze" x="-20%" y="-100%" width="140%" height="300%"><feGaussianBlur stdDeviation="${f(S * 0.02)}"/></filter>
+<filter id="${p}rb" x="0" y="0" width="100%" height="100%"><feGaussianBlur stdDeviation="0.8 3"/></filter>
+<filter id="${p}n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="9" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+<radialGradient id="${p}v" cx=".5" cy=".45" r=".8"><stop offset=".6" stop-color="${C.vig}" stop-opacity="0"/><stop offset="1" stop-color="${C.vig}" stop-opacity="${C.vigA}"/></radialGradient>
+<clipPath id="${p}c"><rect x="0" y="${f(hy)}" width="${w}" height="${f(L)}"/></clipPath>${defs}</defs>
+${scene}
+<rect x="0" y="${f(hy)}" width="${w}" height="${f(L)}" fill="url(#${p}l)"/>
+<g clip-path="url(#${p}c)"><g transform="translate(0 ${f(2 * hy)}) scale(1 -1)" opacity="${night ? 0.4 : 0.5}" filter="url(#${p}rb)">${scene}</g></g>
+<ellipse cx="${f(sunX * w)}" cy="${f(hy + L * 0.35)}" rx="${f(w * 0.07)}" ry="${f(L * 0.4)}" fill="${C.glow}" opacity="${night ? 0.12 : 0.35}" filter="url(#${p}haze)"/>
+${ripples}${spark}
+<path d="${shoreTrees}" fill="${C.shore}" opacity=".85"/>
+${bank(r, -10, hy + L * 0.04, w * 0.3, h + 10, h, C.back, 0.7, w)}
+${bank(r, w + 10, hy - S * 0.02, w * 0.74, h + 10, h, C.back, 0.7, w)}
+${bank(r, -10, hy + L * 0.3, w * 0.2, h + 30, h, C.pine, 0.95, w)}
+${bank(r, w + 10, hy + L * 0.18, w * 0.84, h + 30, h, C.pine, 0.95, w)}
+<rect width="${w}" height="${h}" fill="url(#${p}v)"/>
+<rect width="${w}" height="${h}" filter="url(#${p}n)" opacity=".12" style="mix-blend-mode:overlay"/>
 </svg>`;
 }
