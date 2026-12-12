@@ -13,6 +13,12 @@ final class OrbitModel {
     /// Screenshots and demos: sample data, no permission prompts (launch argument `-OrbitDemoData YES`).
     let demoMode: Bool
     let steps = StepCounter()
+    /// Built-in mini-apps: not deletable, restorable after an AI edit.
+    let builtins: [String: MiniAppManifest]
+    let apiKeys: any APIKeyStore = KeychainAPIKeyStore()
+    let aiSettings = AISettings()
+    /// The default provider has a key.
+    private(set) var aiReady = false
 
     @ObservationIgnored private let miniAppStore = MiniAppStore.shared
     @ObservationIgnored private let snapshotStore = SnapshotStore.shared
@@ -21,10 +27,68 @@ final class OrbitModel {
 
     private init() {
         demoMode = UserDefaults.standard.bool(forKey: "OrbitDemoData")
-        miniAppStore.installBuiltins(from: MiniAppStore.builtinURLs(in: .main))
+        let builtinURLs = MiniAppStore.builtinURLs(in: .main)
+        builtins = Dictionary(builtinURLs.compactMap { try? MiniAppManifest.decode(Data(contentsOf: $0)) }.map { ($0.id, $0) },
+                              uniquingKeysWith: { first, _ in first })
+        miniAppStore.installBuiltins(from: builtinURLs)
         miniApps = miniAppStore.all()
         snapshot = snapshotStore.load()
         steps.publish = { [weak self] points in self?.publish(points) }
+        refreshAIStatus()
+    }
+
+    // MARK: Mini-apps
+
+    /// Saves a generated or edited mini-app; the widget picker reads the store on its next query.
+    func save(_ manifest: MiniAppManifest) throws {
+        try miniAppStore.save(manifest)
+        miniAppsChanged()
+    }
+
+    func delete(id: String) throws {
+        guard builtins[id] == nil else { return }
+        try miniAppStore.delete(id: id)
+        miniAppsChanged()
+    }
+
+    /// Puts the bundled copy back over an AI edit of a built-in mini-app.
+    func restoreBuiltin(id: String) throws {
+        guard let builtin = builtins[id] else { return }
+        try miniAppStore.save(builtin)
+        miniAppsChanged()
+    }
+
+    func isModifiedBuiltin(_ manifest: MiniAppManifest) -> Bool {
+        builtins[manifest.id].map { $0 != manifest } ?? false
+    }
+
+    private func miniAppsChanged() {
+        miniApps = miniAppStore.all()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    // MARK: AI
+
+    @ObservationIgnored private var prompt: MiniAppPrompt?
+
+    func refreshAIStatus() {
+        aiReady = apiKeys.maskedKey(for: aiSettings.provider) != nil
+    }
+
+    func makeProvider(_ kind: AIProviderKind) throws -> any AIProvider {
+        let prompt = try loadPrompt()
+        return try AIProviderFactory(keys: apiKeys, schema: prompt.schema).provider(kind, model: aiSettings.model(for: kind))
+    }
+
+    func makeGenerator() throws -> MiniAppGenerator {
+        MiniAppGenerator(provider: try makeProvider(aiSettings.provider), prompt: try loadPrompt())
+    }
+
+    private func loadPrompt() throws -> MiniAppPrompt {
+        if let prompt { return prompt }
+        let loaded = try MiniAppPrompt.bundled()
+        prompt = loaded
+        return loaded
     }
 
     func manifest(id: String) -> MiniAppManifest? {

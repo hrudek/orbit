@@ -1,0 +1,123 @@
+import Foundation
+#if canImport(Security)
+import Security
+#endif
+
+/// Where API keys live. The app uses the Keychain; tests use a fake.
+protocol APIKeyStore: Sendable {
+    func key(for provider: AIProviderKind) throws -> String?
+    func setKey(_ key: String, for provider: AIProviderKind) throws
+    func deleteKey(for provider: AIProviderKind) throws
+}
+
+extension APIKeyStore {
+    /// "hinterlegt · …abcd", or nil without a key.
+    func maskedKey(for provider: AIProviderKind) -> String? {
+        guard let key = try? key(for: provider), !key.isEmpty else { return nil }
+        return APIKeyMask.text(for: key)
+    }
+}
+
+enum APIKeyMask {
+    static func text(for key: String) -> String {
+        key.count >= 8 ? "hinterlegt · …\(key.suffix(4))" : "hinterlegt"
+    }
+
+    /// Pasted keys often carry a trailing newline or spaces.
+    static func normalized(_ key: String) -> String {
+        key.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+struct KeychainError: Error, LocalizedError, Equatable {
+    var status: Int32
+
+    var errorDescription: String? { "Der Schlüsselbund hat den Zugriff verweigert (Fehler \(status))." }
+}
+
+#if canImport(Security)
+/// Generic passwords in the app's own Keychain: readable after the first unlock, never synced,
+/// not shared with the App Group or the extensions.
+struct KeychainAPIKeyStore: APIKeyStore {
+    var service = "dev.rudek.orbit.ai-provider"
+
+    func key(for provider: AIProviderKind) throws -> String? {
+        var query = baseQuery(provider)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = result as? Data else { throw KeychainError(status: status) }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    func setKey(_ key: String, for provider: AIProviderKind) throws {
+        let data = Data(key.utf8)
+        let update: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        var status = SecItemUpdate(baseQuery(provider) as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound {
+            var add = baseQuery(provider)
+            add.merge(update) { _, new in new }
+            status = SecItemAdd(add as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else { throw KeychainError(status: status) }
+    }
+
+    func deleteKey(for provider: AIProviderKind) throws {
+        let status = SecItemDelete(baseQuery(provider) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError(status: status) }
+    }
+
+    private func baseQuery(_ provider: AIProviderKind) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: provider.rawValue,
+            kSecAttrSynchronizable as String: false,
+        ]
+    }
+}
+#endif
+
+/// The chosen provider and models. Not secret, so plain app defaults (not the App Group).
+struct AISettings {
+    var defaults: UserDefaults = .standard
+
+    var provider: AIProviderKind {
+        get { defaults.string(forKey: "AIProvider").flatMap(AIProviderKind.init(rawValue:)) ?? .anthropic }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: "AIProvider") }
+    }
+
+    func model(for provider: AIProviderKind) -> String {
+        let stored = defaults.string(forKey: "AIModel.\(provider.rawValue)")?.trimmingCharacters(in: .whitespaces) ?? ""
+        return stored.isEmpty ? provider.defaultModel : stored
+    }
+
+    func setModel(_ model: String, for provider: AIProviderKind) {
+        let trimmed = model.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty || trimmed == provider.defaultModel {
+            defaults.removeObject(forKey: "AIModel.\(provider.rawValue)")
+        } else {
+            defaults.set(trimmed, forKey: "AIModel.\(provider.rawValue)")
+        }
+    }
+}
+
+/// Builds the provider for the current settings and key.
+struct AIProviderFactory: Sendable {
+    var keys: any APIKeyStore
+    var schema: JSONValue
+    var http: any HTTPClient = URLSessionHTTPClient()
+
+    func provider(_ kind: AIProviderKind, model: String) throws -> any AIProvider {
+        guard let key = try keys.key(for: kind), !key.isEmpty else { throw AIError.missingKey(kind) }
+        switch kind {
+        case .anthropic: return AnthropicProvider(apiKey: key, model: model, schema: schema, http: http)
+        case .deepseek: return DeepSeekProvider(apiKey: key, model: model, http: http)
+        }
+    }
+}
