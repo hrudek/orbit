@@ -70,11 +70,10 @@ struct ManifestTests {
         }
     }
 
-    @Test func rejectsInvalidColor() {
-        let json = ##"{"formatVersion": 1, "id": "x", "name": "X", "symbol": "star", "tint": "#12", "version": 1, "layout": {"type": "divider"}}"##
-        #expect(throws: DecodingError.self) {
-            try MiniAppManifest.decode(Data(json.utf8))
-        }
+    @Test func parsesColors() throws {
+        #expect(try MiniAppColor(string: "#00ff7F") == .hex(0x00FF7F))
+        #expect(try MiniAppColor(string: "teal") == .named(.teal))
+        #expect(throws: MiniAppFormatError.invalidColor("#12")) { try MiniAppColor(string: "#12") }
     }
 
     @Test func validatorReportsWhatTheDecoderAccepts() throws {
@@ -101,6 +100,63 @@ struct ManifestTests {
             "layout.children[3].value: \"health.steps.updated\" is missing from dataBindings",
             "layout.children[3].value: \"health.steps.updated\" is not a number",
             "widgets.systemSmall.text: \"health.steps.progress\" is missing from dataBindings",
+        ])
+    }
+
+    @Test(arguments: [
+        (#"{"type": "number", "value": "date.now"}"#, "layout.value: \"date.now\" is not a number"),
+        (#"{"type": "text", "text": "x", "lineLimit": 0}"#, "layout.lineLimit: must be 1 or more"),
+        (#"{"type": "ring", "value": 1, "goal": 2, "size": -5}"#, "layout.size: must be 0 or more"),
+    ])
+    func validatorMatchesSchemaRanges(layout: String, issue: String) throws {
+        let json = """
+        {"formatVersion": 1, "id": "x", "name": "X", "symbol": "star", "tint": "blue", "version": 1,
+         "dataBindings": [], "layout": \(layout)}
+        """
+        let manifest = try MiniAppManifest.decode(Data(json.utf8))
+        #expect(MiniAppValidator.issues(in: manifest).map(\.description) == [issue])
+    }
+
+    @Test func unreadableOptionsAndBrokenComponentsKeepTheMiniApp() throws {
+        let json = """
+        {"formatVersion": 1, "id": "x", "name": "X", "symbol": "star", "tint": "nope", "version": 1,
+         "summary": 3, "dataBindings": "health.steps.today",
+         "layout": {"type": "vstack", "spacing": "wide", "alignment": "middle", "color": "chartreuse", "children": [
+           {"type": "text", "text": "Hallo", "style": "huge", "weight": "light", "lineLimit": "two"},
+           {"type": "number", "value": 3, "format": "fancy"},
+           {"type": "sparkline", "values": [1, 2]},
+           {"type": "text", "style": "body"},
+           {"text": "no type"},
+           "not an object"
+         ]},
+         "widgets": {"systemSmall": {"type": "symbol", "name": "star", "style": "giant"}, "systemMedium": 5}}
+        """
+        let manifest = try MiniAppManifest.decode(Data(json.utf8))
+        #expect(manifest.tint == .named(.tint))
+        #expect(manifest.summary == nil)
+        #expect(manifest.dataBindings == [])
+        #expect(manifest.layout.color == nil)
+        guard case .vstack(let stack) = manifest.layout.content else {
+            Issue.record("root is not a vstack")
+            return
+        }
+        #expect(stack.spacing == nil && stack.alignment == nil)
+        #expect(stack.children.map(\.content) == [
+            .text(.init(text: "Hallo")),
+            .number(.init(value: .constant(3))),
+            .unknown("sparkline"),
+            .invalid(type: "text", reason: "missing text"),
+            .invalid(type: "", reason: "missing type"),
+            .invalid(type: "", reason: "not an object"),
+        ])
+        #expect(manifest.widgets.systemSmall?.content == .symbol(.init(name: "star")))
+        #expect(manifest.widgets.systemMedium?.content == .invalid(type: "", reason: "not an object"))
+        #expect(MiniAppValidator.issues(in: manifest).map(\.description) == [
+            "layout.children[2].type: unknown component type \"sparkline\"",
+            "layout.children[3]: invalid component \"text\": missing text",
+            "layout.children[4]: invalid component \"\": missing type",
+            "layout.children[5]: invalid component \"\": not an object",
+            "widgets.systemMedium: invalid component \"\": not an object",
         ])
     }
 

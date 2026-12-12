@@ -25,11 +25,18 @@ public enum MiniAppValidator {
         if manifest.name.trimmingCharacters(in: .whitespaces).isEmpty {
             issues.append(Issue(path: "name", message: "must not be empty"))
         }
+        if manifest.symbol.isEmpty {
+            issues.append(Issue(path: "symbol", message: "must not be empty"))
+        }
         if manifest.version < 1 {
             issues.append(Issue(path: "version", message: "must be 1 or more"))
         }
-        for (index, key) in manifest.dataBindings.enumerated() where DataKey.catalog[key] == nil {
-            issues.append(Issue(path: "dataBindings[\(index)]", message: "unknown data key \"\(key)\""))
+        for (index, key) in manifest.dataBindings.enumerated() {
+            if DataKey.catalog[key] == nil {
+                issues.append(Issue(path: "dataBindings[\(index)]", message: "unknown data key \"\(key)\""))
+            } else if manifest.dataBindings[..<index].contains(key) {
+                issues.append(Issue(path: "dataBindings[\(index)]", message: "duplicate data key \"\(key)\""))
+            }
         }
         let declared = Set(manifest.dataBindings)
         var trees = [("layout", manifest.layout)]
@@ -44,12 +51,11 @@ public enum MiniAppValidator {
 
     private static func check(_ node: MiniAppNode, path: String, declared: Set<String>, into issues: inout [Issue]) {
         func binding(_ key: String, _ field: String, numeric: Bool) {
-            if key == DataKey.dateNow { return }
             guard let kind = DataKey.catalog[key] else {
                 issues.append(Issue(path: "\(path).\(field)", message: "unknown data key \"\(key)\""))
                 return
             }
-            if !declared.contains(key) {
+            if key != DataKey.dateNow, !declared.contains(key) {
                 issues.append(Issue(path: "\(path).\(field)", message: "\"\(key)\" is missing from dataBindings"))
             }
             if numeric, kind != .number {
@@ -59,6 +65,11 @@ public enum MiniAppValidator {
         func operand(_ operand: MiniAppOperand, _ field: String) {
             if case .binding(let key) = operand { binding(key, field, numeric: true) }
         }
+        func length(_ value: Double?, _ field: String) {
+            if let value, value < 0 {
+                issues.append(Issue(path: "\(path).\(field)", message: "must be 0 or more"))
+            }
+        }
         func template(_ text: String, _ field: String) {
             do {
                 for key in try TextTemplate(text).keys { binding(key, field, numeric: false) }
@@ -67,28 +78,41 @@ public enum MiniAppValidator {
             }
         }
 
+        length(node.padding, "padding")
         switch node.content {
         case .vstack(let stack), .hstack(let stack), .zstack(let stack):
+            length(stack.spacing, "spacing")
             for (index, child) in stack.children.enumerated() {
                 check(child, path: "\(path).children[\(index)]", declared: declared, into: &issues)
             }
         case .text(let text):
             template(text.text, "text")
+            if let lineLimit = text.lineLimit, lineLimit < 1 {
+                issues.append(Issue(path: "\(path).lineLimit", message: "must be 1 or more"))
+            }
         case .number(let number):
-            if case .binding(let key) = number.value { binding(key, "value", numeric: false) }
+            operand(number.value, "value")
         case .ring(let meter), .progress(let meter):
             operand(meter.value, "value")
             operand(meter.goal, "goal")
+            length(meter.lineWidth, "lineWidth")
+            length(meter.size, "size")
         case .gauge(let gauge):
             operand(gauge.value, "value")
             operand(gauge.goal, "goal")
             if let text = gauge.text { template(text, "text") }
+            if gauge.symbol?.isEmpty == true { issues.append(Issue(path: "\(path).symbol", message: "must not be empty")) }
         case .symbol(let symbol):
             if symbol.name.isEmpty { issues.append(Issue(path: "\(path).name", message: "must not be empty")) }
-        case .spacer, .divider:
+            length(symbol.size, "size")
+        case .spacer(let spacer):
+            length(spacer.minLength, "minLength")
+        case .divider:
             break
         case .unknown(let type):
             issues.append(Issue(path: "\(path).type", message: "unknown component type \"\(type)\""))
+        case .invalid(let type, let reason):
+            issues.append(Issue(path: path, message: "invalid component \"\(type)\": \(reason)"))
         }
     }
 }

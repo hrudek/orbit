@@ -33,12 +33,12 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
         id = try container.decode(String.self, forKey: .id)
         name = try container.decode(String.self, forKey: .name)
         symbol = try container.decode(String.self, forKey: .symbol)
-        tint = try container.decode(MiniAppColor.self, forKey: .tint)
+        tint = container.lenient(MiniAppColor.self, forKey: .tint) ?? .named(.tint)
         version = try container.decode(Int.self, forKey: .version)
-        summary = try container.decodeIfPresent(String.self, forKey: .summary)
-        dataBindings = try container.decodeIfPresent([String].self, forKey: .dataBindings) ?? []
+        summary = container.lenient(String.self, forKey: .summary)
+        dataBindings = container.lenient([String].self, forKey: .dataBindings) ?? []
         layout = try container.decode(MiniAppNode.self, forKey: .layout)
-        widgets = try container.decodeIfPresent(MiniAppWidgets.self, forKey: .widgets) ?? MiniAppWidgets()
+        widgets = container.lenient(MiniAppWidgets.self, forKey: .widgets) ?? MiniAppWidgets()
     }
 
     public static func decode(_ data: Data) throws -> MiniAppManifest {
@@ -142,6 +142,9 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case divider
         /// A `type` this build does not know. Renders as nothing; the validator reports it.
         case unknown(String)
+        /// A known `type` whose required fields are missing or unreadable. Renders as nothing;
+        /// the validator reports it.
+        case invalid(type: String, reason: String)
 
         public var type: String {
             switch self {
@@ -156,7 +159,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
             case .symbol: "symbol"
             case .spacer: "spacer"
             case .divider: "divider"
-            case .unknown(let type): type
+            case .unknown(let type), .invalid(let type, _): type
             }
         }
     }
@@ -227,26 +230,48 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case type, padding, color, expand
     }
 
+    /// Never throws for a bad component: it becomes `.invalid` so the rest of the mini-app still shows.
     public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        let type = try container.decode(String.self, forKey: .type)
-        switch type {
-        case "vstack": content = .vstack(try Stack(from: decoder))
-        case "hstack": content = .hstack(try Stack(from: decoder))
-        case "zstack": content = .zstack(try Stack(from: decoder))
-        case "text": content = .text(try Text(from: decoder))
-        case "number": content = .number(try Number(from: decoder))
-        case "ring": content = .ring(try Meter(from: decoder))
-        case "gauge": content = .gauge(try Gauge(from: decoder))
-        case "progress": content = .progress(try Meter(from: decoder))
-        case "symbol": content = .symbol(try Symbol(from: decoder))
-        case "spacer": content = .spacer(try Spacer(from: decoder))
-        case "divider": content = .divider
-        default: content = .unknown(type)
+        guard let container = try? decoder.container(keyedBy: CodingKeys.self) else {
+            content = .invalid(type: "", reason: "not an object")
+            return
         }
-        padding = try container.decodeIfPresent(Double.self, forKey: .padding)
-        color = try container.decodeIfPresent(MiniAppColor.self, forKey: .color)
-        expand = try container.decodeIfPresent(Bool.self, forKey: .expand)
+        let type = container.lenient(String.self, forKey: .type) ?? ""
+        do {
+            content = try Self.content(type: type, from: decoder)
+        } catch {
+            content = .invalid(type: type, reason: Self.reason(error))
+        }
+        padding = container.lenient(Double.self, forKey: .padding)
+        color = container.lenient(MiniAppColor.self, forKey: .color)
+        expand = container.lenient(Bool.self, forKey: .expand)
+    }
+
+    private static func content(type: String, from decoder: any Decoder) throws -> Content {
+        switch type {
+        case "vstack": .vstack(try Stack(from: decoder))
+        case "hstack": .hstack(try Stack(from: decoder))
+        case "zstack": .zstack(try Stack(from: decoder))
+        case "text": .text(try Text(from: decoder))
+        case "number": .number(try Number(from: decoder))
+        case "ring": .ring(try Meter(from: decoder))
+        case "gauge": .gauge(try Gauge(from: decoder))
+        case "progress": .progress(try Meter(from: decoder))
+        case "symbol": .symbol(try Symbol(from: decoder))
+        case "spacer": .spacer(try Spacer(from: decoder))
+        case "divider": .divider
+        case "": throw DecodingError.keyNotFound(CodingKeys.type, .init(codingPath: decoder.codingPath, debugDescription: ""))
+        default: .unknown(type)
+        }
+    }
+
+    private static func reason(_ error: any Error) -> String {
+        switch error {
+        case DecodingError.keyNotFound(let key, _): "missing \(key.stringValue)"
+        case DecodingError.typeMismatch(_, let context), DecodingError.valueNotFound(_, let context):
+            "unreadable \(context.codingPath.last?.stringValue ?? "value")"
+        default: "\(error)"
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -263,7 +288,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .gauge(let gauge): try gauge.encode(to: encoder)
         case .symbol(let symbol): try symbol.encode(to: encoder)
         case .spacer(let spacer): try spacer.encode(to: encoder)
-        case .divider, .unknown: break
+        case .divider, .unknown, .invalid: break
         }
     }
 
@@ -275,6 +300,112 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         default:
             [self]
         }
+    }
+}
+
+// Optional fields and option values decode leniently: a value this build cannot read (a typo,
+// an option from a newer format) is dropped instead of dropping the whole mini-app.
+
+extension MiniAppWidgets {
+    enum CodingKeys: String, CodingKey {
+        case systemSmall, systemMedium, systemLarge, accessoryCircular, accessoryRectangular, accessoryInline
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            systemSmall: container.lenient(MiniAppNode.self, forKey: .systemSmall),
+            systemMedium: container.lenient(MiniAppNode.self, forKey: .systemMedium),
+            systemLarge: container.lenient(MiniAppNode.self, forKey: .systemLarge),
+            accessoryCircular: container.lenient(MiniAppNode.self, forKey: .accessoryCircular),
+            accessoryRectangular: container.lenient(MiniAppNode.self, forKey: .accessoryRectangular),
+            accessoryInline: container.lenient(MiniAppNode.self, forKey: .accessoryInline)
+        )
+    }
+}
+
+extension MiniAppNode.Stack {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            children: try container.decode([MiniAppNode].self, forKey: .children),
+            spacing: container.lenient(Double.self, forKey: .spacing),
+            alignment: container.lenient(MiniAppAlignment.self, forKey: .alignment)
+        )
+    }
+}
+
+extension MiniAppNode.Text {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            text: try container.decode(String.self, forKey: .text),
+            style: container.lenient(MiniAppTextStyle.self, forKey: .style),
+            weight: container.lenient(MiniAppFontWeight.self, forKey: .weight),
+            alignment: container.lenient(MiniAppAlignment.self, forKey: .alignment),
+            lineLimit: container.lenient(Int.self, forKey: .lineLimit)
+        )
+    }
+}
+
+extension MiniAppNode.Number {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            value: try container.decode(MiniAppOperand.self, forKey: .value),
+            format: container.lenient(MiniAppValueFormat.self, forKey: .format),
+            style: container.lenient(MiniAppTextStyle.self, forKey: .style),
+            weight: container.lenient(MiniAppFontWeight.self, forKey: .weight)
+        )
+    }
+}
+
+extension MiniAppNode.Meter {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            value: try container.decode(MiniAppOperand.self, forKey: .value),
+            goal: try container.decode(MiniAppOperand.self, forKey: .goal),
+            lineWidth: container.lenient(Double.self, forKey: .lineWidth),
+            size: container.lenient(Double.self, forKey: .size)
+        )
+    }
+}
+
+extension MiniAppNode.Gauge {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            value: try container.decode(MiniAppOperand.self, forKey: .value),
+            goal: try container.decode(MiniAppOperand.self, forKey: .goal),
+            text: container.lenient(String.self, forKey: .text),
+            symbol: container.lenient(String.self, forKey: .symbol)
+        )
+    }
+}
+
+extension MiniAppNode.Symbol {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            name: try container.decode(String.self, forKey: .name),
+            style: container.lenient(MiniAppTextStyle.self, forKey: .style),
+            size: container.lenient(Double.self, forKey: .size)
+        )
+    }
+}
+
+extension MiniAppNode.Spacer {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(minLength: container.lenient(Double.self, forKey: .minLength))
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// An optional field: nil when missing or unreadable.
+    func lenient<T: Decodable>(_ type: T.Type, forKey key: Key) -> T? {
+        try? decodeIfPresent(type, forKey: key)
     }
 }
 

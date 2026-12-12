@@ -108,7 +108,7 @@ final class HealthStepSource: @unchecked Sendable {
     }
 
     func steps(since start: Date) async throws -> Double {
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: nil, options: .strictStartDate)
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: .now, options: [])
         let query = HKStatisticsQueryDescriptor(
             predicate: .quantitySample(type: stepType, predicate: predicate),
             options: .cumulativeSum
@@ -141,10 +141,6 @@ final class HealthStepSource: @unchecked Sendable {
             }
         }
     }
-}
-
-extension Logger {
-    static let orbit = Logger(subsystem: "dev.rudek.orbit", category: "data")
 }
 
 /// HealthKit's observer completion handler is not marked Sendable but may be called from any thread.

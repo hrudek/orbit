@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(os)
+import os
+#endif
 
 /// Mini-app manifests as JSON files (`<id>.json`) in the App Group, so the app, its widgets and
 /// later generators share them.
@@ -13,18 +16,30 @@ public struct MiniAppStore: Sendable {
         MiniAppStore(directory: OrbitShared.containerURL.appending(path: "MiniApps", directoryHint: .isDirectory))
     }
 
-    /// All readable manifests, sorted by name. Files that do not decode are skipped.
+    /// All readable manifests, sorted by name. Files that do not decode are logged and skipped.
     public func all() -> [MiniAppManifest] {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         return files
             .filter { $0.pathExtension == "json" }
-            .compactMap { try? MiniAppManifest.decode(Data(contentsOf: $0)) }
+            .compactMap(Self.read)
             .sorted { ($0.name.localizedLowercase, $0.id) < ($1.name.localizedLowercase, $1.id) }
     }
 
     public func manifest(id: String) -> MiniAppManifest? {
-        guard MiniAppValidator.isValidID(id) else { return nil }
-        return try? MiniAppManifest.decode(Data(contentsOf: url(for: id)))
+        let file = url(for: id)
+        guard MiniAppValidator.isValidID(id), FileManager.default.fileExists(atPath: file.path) else { return nil }
+        return Self.read(file)
+    }
+
+    private static func read(_ file: URL) -> MiniAppManifest? {
+        do {
+            return try MiniAppManifest.decode(Data(contentsOf: file))
+        } catch {
+            #if canImport(os)
+            Logger.orbit.error("Skipped mini-app \(file.lastPathComponent, privacy: .public): \(String(describing: error), privacy: .public)")
+            #endif
+            return nil
+        }
     }
 
     public func save(_ manifest: MiniAppManifest) throws {
@@ -101,3 +116,9 @@ public struct SnapshotStore: Sendable {
         return decoder
     }
 }
+
+#if canImport(os)
+extension Logger {
+    static let orbit = Logger(subsystem: "dev.rudek.orbit", category: "data")
+}
+#endif

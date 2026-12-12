@@ -6,8 +6,15 @@ the app and in the generic "Mini-App" widget. New manifests appear in the app an
 picker without an app update.
 
 The JSON Schema in [`miniapp.schema.json`](miniapp.schema.json) is the strict contract; emit
-manifests that validate against it. The app decodes leniently (unknown fields are ignored, an
-unknown component draws nothing) and `MiniAppValidator` reports what the schema would reject.
+manifests that validate against it.
+
+The app decodes leniently so one mistake does not hide a whole mini-app: unknown fields and
+unreadable optional values (an unknown `weight`, `style`, `color`, …) are ignored, and a component
+with an unknown `type` or missing required fields draws nothing. A manifest is skipped (and logged)
+only when it is not JSON, has a newer `formatVersion`, or lacks `id`, `name`, `symbol`, `version`
+or `layout`. `MiniAppValidator` reports what the schema rejects on the decoded manifest: ids,
+names, data keys and their kinds, templates, number ranges, unknown and invalid components. Option
+values the decoder ignored are only caught by the schema.
 
 ## Manifest
 
@@ -56,7 +63,7 @@ Rings and progress bars draw in the component's `color`, else the tint.
 ## Templates
 
 Text is literal except for placeholders: `{key}` or `{key:format}` inserts a data value, `{{` and
-`}}` are literal braces. A missing or expired value shows as `–`.
+`}}` are literal braces. A missing value shows as `–`.
 
 `Heute {health.steps.today:number} von {health.steps.goal:number} Schritten`
 
@@ -74,9 +81,9 @@ Text is literal except for placeholders: `{key}` or `{key:format}` inserts a dat
 
 | Key | Kind | |
 |---|---|---|
-| `health.steps.today` | number | Steps since midnight (HealthKit, CoreMotion while the app is open). Expires at midnight. |
+| `health.steps.today` | number | Steps since midnight (HealthKit, CoreMotion while the app is open). Reads 0 after midnight until new data arrives. |
 | `health.steps.goal` | number | Daily step goal (10 000). |
-| `health.steps.progress` | number | `today / goal`, for `percent`. Expires at midnight. |
+| `health.steps.progress` | number | `today / goal`, for `percent`. Reads 0 after midnight until new data arrives. |
 | `health.steps.updated` | date | When the step count was last updated. |
 | `date.now` | date | The time the view is drawn (the widget entry's date). |
 
@@ -86,7 +93,7 @@ reached, or the app goes to the background.
 
 ## Example
 
-The built-in "Schritte" mini-app: [`Shared/MiniApps/steps.miniapp.json`](../Shared/MiniApps/steps.miniapp.json).
+The built-in "Schritte" mini-app: [`Orbit/MiniApps/steps.miniapp.json`](../Orbit/MiniApps/steps.miniapp.json).
 A minimal one:
 
 ```json

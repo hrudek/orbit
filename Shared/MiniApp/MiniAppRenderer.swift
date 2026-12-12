@@ -194,7 +194,7 @@ private struct NodeView: View {
             Spacer(minLength: spacer.minLength.map { CGFloat($0) })
         case .divider:
             Divider()
-        case .unknown:
+        case .unknown, .invalid:
             EmptyView()
         }
     }
