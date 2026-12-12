@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${RUNNER_TEMP:?}"
+here=$(cd "$(dirname "$0")" && pwd)
+summary=${GITHUB_STEP_SUMMARY:-/dev/null}
+derived="$RUNNER_TEMP/DerivedData"
+out="$RUNNER_TEMP/screenshots"
+mkdir -p "$out" "$RUNNER_TEMP/simulator-logs"
+bash "$here/prepare.sh"
+cd "$here/../.."
+
+build() {
+  local scheme=$1 platform=$2
+  xcodebuild build -project Orbit.xcodeproj -scheme "$scheme" -configuration Debug \
+    -destination "generic/platform=$platform" -derivedDataPath "$derived" \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
+    > "$RUNNER_TEMP/simulator-logs/$scheme.log" 2>&1 \
+    || { grep -E 'error:|BUILD FAILED' "$RUNNER_TEMP/simulator-logs/$scheme.log" | head -40; return 1; }
+  echo "- Built $scheme for $platform" >> "$summary"
+}
+build Orbit 'iOS Simulator'
+build OrbitWatch 'watchOS Simulator'
+
+ios_app="$derived/Build/Products/Debug-iphonesimulator/Orbit.app"
+watch_app="$derived/Build/Products/Debug-watchsimulator/OrbitWatch.app"
+[[ -d "$ios_app/Watch/OrbitWatch.app" ]] || { echo 'The iOS app does not embed the Watch app'; exit 1; }
+
+xcrun simctl list devicetypes -j > "$RUNNER_TEMP/simulator-logs/devicetypes.json"
+xcrun simctl list runtimes -j > "$RUNNER_TEMP/simulator-logs/runtimes.json"
+mapfile -t devices < <(python3 "$here/simulators.py" \
+  "$RUNNER_TEMP/simulator-logs/devicetypes.json" "$RUNNER_TEMP/simulator-logs/runtimes.json")
+(( ${#devices[@]} )) || { echo 'No simulator to screenshot'; exit 1; }
+{
+  echo '### Simulators'
+  printf -- '- %s\n' "${devices[@]}"
+  echo '### iPhone Duo device types in this Xcode'
+  jq -r '.devicetypes[] | select(.name | test("Duo|Fold"; "i")) | "- \(.name) (\(.identifier))"' \
+    "$RUNNER_TEMP/simulator-logs/devicetypes.json"
+} >> "$summary"
+
+shoot() {
+  local name=$1 type=$2 runtime=$3 app=$4 bundle=$5 udid
+  udid=$(xcrun simctl create "Orbit $name" "$type" "$runtime")
+  xcrun simctl boot "$udid"
+  xcrun simctl bootstatus "$udid" -b >/dev/null
+  xcrun simctl status_bar "$udid" override --time 9:41 >/dev/null 2>&1 || true
+  xcrun simctl install "$udid" "$app"
+  xcrun simctl launch "$udid" "$bundle" >/dev/null
+  sleep "${SETTLE_SECONDS:-8}"
+  xcrun simctl io "$udid" screenshot --type=png "$out/$name.png" >/dev/null
+  if [[ "$bundle" == dev.rudek.orbit ]]; then
+    xcrun simctl ui "$udid" appearance dark
+    sleep 3
+    xcrun simctl io "$udid" screenshot --type=png "$out/$name-dark.png" >/dev/null
+  fi
+  xcrun simctl shutdown "$udid" || true
+  echo "Captured $name"
+}
+
+for device in "${devices[@]}"; do
+  IFS='|' read -r name type runtime platform <<< "$device"
+  if [[ "$platform" == watchOS ]]; then
+    shoot "$name" "$type" "$runtime" "$watch_app" dev.rudek.orbit.watchkitapp
+  else
+    shoot "$name" "$type" "$runtime" "$ios_app" dev.rudek.orbit
+  fi
+done
+ls "$out"
