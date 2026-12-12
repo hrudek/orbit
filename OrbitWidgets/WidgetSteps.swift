@@ -9,11 +9,11 @@ enum WidgetSteps {
         guard health.isAvailable, await health.authorizationRequested(),
               let steps = try? await health.steps(since: Calendar.current.startOfDay(for: now)) else { return stored }
         let context = DataContext(snapshot: stored, date: now)
-        // A denied read returns 0; the app's pedometer count may still be known.
-        let known = context.number(.binding(DataKey.stepsToday)) ?? 0
+        // A denied read returns 0; the app's pedometer count may still be higher.
+        if let known = context.number(.binding(DataKey.stepsToday)), known >= steps { return stored }
         let goal = context.number(.binding(DataKey.stepsGoal)) ?? DataKey.defaultStepGoal
         var snapshot = stored
-        snapshot.merge(DataSnapshot.steps(max(steps, known), goal: goal, at: now))
+        snapshot.merge(DataSnapshot.steps(steps, goal: goal, at: now))
         return snapshot
     }
 }

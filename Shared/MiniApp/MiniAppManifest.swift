@@ -303,9 +303,6 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     }
 }
 
-// Optional fields and option values decode leniently: a value this build cannot read (a typo,
-// an option from a newer format) is dropped instead of dropping the whole mini-app.
-
 extension MiniAppWidgets {
     enum CodingKeys: String, CodingKey {
         case systemSmall, systemMedium, systemLarge, accessoryCircular, accessoryRectangular, accessoryInline
