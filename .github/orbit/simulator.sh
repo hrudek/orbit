@@ -58,24 +58,62 @@ capture() {
   done < <(sed -nE 's/^ *--display=([0-9]+) +([A-Za-z0-9-]+).*/\1 \2/p' <<< "$message")
 }
 
+# Unit tests (OrbitTests) on the first iPhone simulator.
+run_tests() {
+  local type=$1 runtime=$2 udid
+  udid=$(xcrun simctl create "Orbit tests" "$type" "$runtime")
+  xcodebuild test -project Orbit.xcodeproj -scheme Orbit -destination "id=$udid" -derivedDataPath "$derived" \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
+    > "$RUNNER_TEMP/simulator-logs/tests.log" 2>&1 \
+    || { grep -E 'error:|failed|recorded an issue|TEST FAILED' "$RUNNER_TEMP/simulator-logs/tests.log" | head -40; return 1; }
+  grep -E 'Test run with|Executed [0-9]+ tests' "$RUNNER_TEMP/simulator-logs/tests.log" | tail -2 | sed 's/^/- /' >> "$summary"
+  xcrun simctl delete "$udid" || true
+}
+
+# The iOS app runs with sample data (-OrbitDemoData) so no permission prompt covers it;
+# -OrbitRoute opens a mini-app or its widget preview.
+launch() {
+  local udid=$1 bundle=$2; shift 2
+  xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
+  if [[ "$bundle" == dev.rudek.orbit ]]; then
+    xcrun simctl launch "$udid" "$bundle" -OrbitDemoData YES "$@" >/dev/null
+  else
+    xcrun simctl launch "$udid" "$bundle" >/dev/null
+  fi
+}
+
 shoot() {
-  local name=$1 type=$2 runtime=$3 app=$4 bundle=$5 udid
+  local name=$1 type=$2 runtime=$3 app=$4 bundle=$5 udid route
   udid=$(xcrun simctl create "Orbit $name" "$type" "$runtime")
   xcrun simctl boot "$udid"
   xcrun simctl bootstatus "$udid" -b >/dev/null
   xcrun simctl status_bar "$udid" override --time 9:41 >/dev/null 2>&1 || true
   xcrun simctl install "$udid" "$app"
-  xcrun simctl launch "$udid" "$bundle" >/dev/null
+  launch "$udid" "$bundle"
   sleep "${SETTLE_SECONDS:-8}"
   capture "$udid" "$out/$name"
   if [[ "$bundle" == dev.rudek.orbit ]]; then
+    for route in miniapp/steps widgets/steps; do
+      launch "$udid" "$bundle" -OrbitRoute "$route"
+      sleep 4
+      capture "$udid" "$out/$name-${route%%/*}"
+    done
     xcrun simctl ui "$udid" appearance dark
-    sleep 3
+    launch "$udid" "$bundle" -OrbitRoute miniapp/steps
+    sleep 4
     capture "$udid" "$out/$name-dark"
   fi
   xcrun simctl shutdown "$udid" || true
   echo "Captured $name"
 }
+
+for device in "${devices[@]}"; do
+  IFS='|' read -r _ type runtime platform <<< "$device"
+  if [[ "$platform" == iOS ]]; then
+    run_tests "$type" "$runtime"
+    break
+  fi
+done
 
 for device in "${devices[@]}"; do
   IFS='|' read -r name type runtime platform <<< "$device"
