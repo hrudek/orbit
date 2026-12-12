@@ -25,6 +25,10 @@ ios_app="$derived/Build/Products/Debug-iphonesimulator/Orbit.app"
 watch_app="$derived/Build/Products/Debug-watchsimulator/OrbitWatch.app"
 [[ -d "$ios_app/Watch/OrbitWatch.app" ]] || { echo 'The iOS app does not embed the Watch app'; exit 1; }
 
+xcrun simctl help > "$RUNNER_TEMP/simulator-logs/simctl-help.txt" 2>&1 || true
+for command in $(grep -oiE '^ +[a-z_-]*(fold|posture|hinge|state)[a-z_-]*' "$RUNNER_TEMP/simulator-logs/simctl-help.txt" | tr -d ' '); do
+  xcrun simctl help "$command" > "$RUNNER_TEMP/simulator-logs/simctl-help-$command.txt" 2>&1 || true
+done
 xcrun simctl list devicetypes -j > "$RUNNER_TEMP/simulator-logs/devicetypes.json"
 xcrun simctl list runtimes -j > "$RUNNER_TEMP/simulator-logs/runtimes.json"
 python3 "$here/simulators.py" "$RUNNER_TEMP/simulator-logs/devicetypes.json" \

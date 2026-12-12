@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Orbit's Linux checks (orbit-checks.yml). Run from the repository root.
 set -euo pipefail
 python3 -m unittest discover -s .github/orbit/tests -v
 for script in .github/orbit/*.sh; do bash -n "$script"; done

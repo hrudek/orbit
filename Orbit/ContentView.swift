@@ -15,7 +15,7 @@ struct MiniApp: Identifiable, Hashable {
 }
 
 struct ContentView: View {
-    @State private var selection: MiniApp.ID? = MiniApp.placeholders.first?.id
+    @State private var selection: MiniApp.ID?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
@@ -29,6 +29,11 @@ struct ContentView: View {
                 MiniAppPlaceholder(app: app, wide: horizontalSizeClass == .regular)
             } else {
                 ContentUnavailableView("Mini-App wählen", systemImage: "circle.hexagongrid")
+            }
+        }
+        .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
+            if sizeClass == .regular, selection == nil {
+                selection = MiniApp.placeholders.first?.id
             }
         }
     }

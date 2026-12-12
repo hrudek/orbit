@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Write the certificate and the merged profile zips (named by env var) below a signing dir."""
 import base64
 import io
 import os

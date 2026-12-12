@@ -7,7 +7,6 @@ import sys
 
 
 def bundles(archive):
-    """The main app first, then every nested app (the Watch app) and extension."""
     apps = list((Path(archive) / 'Products/Applications').glob('*.app'))
     if len(apps) != 1:
         raise ValueError('Archive must contain exactly one main app')

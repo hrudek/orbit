@@ -95,7 +95,6 @@ def seed(archive, profile_dir, keychain, config, team):
 
 
 def ipa_bundle(name):
-    """Info.plist path of the app, the Watch app or an extension inside an IPA, else None."""
     parts = Path(name).parts
     if len(parts) < 3 or parts[0] != 'Payload' or parts[-1] != 'Info.plist':
         return None
