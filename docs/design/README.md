@@ -8,7 +8,7 @@ Dieses Dokument beschreibt die visuelle Richtung, die Informationsarchitektur f�
 inneres Display) und Apple Watch sowie einen Umsetzungsplan für SwiftUI. Die Werte stehen in
 [`tokens.json`](tokens.json), die Mockups in [`mockups/`](mockups/).
 
-![Zwei Richtungen](mockups/png/directions.png)
+![Äußeres Display: B, C, B+C](mockups/png/compare-outer-dark.png)
 
 ## Entscheidung: Richtung B
 
@@ -37,6 +37,59 @@ zeigen B.
 - **Inneres Display im echten Format:** 1000 × 704 pt (Bildschirmfoto 2000 × 1407 px). Rechts bleibt eine
   64 pt breite Spalte frei, dort zeigt das System Status, Ort, Uhrzeit und WLAN senkrecht an.
 - Die Tagesbahn (ein Bogen über den Tag) ist gestrichen. Sie war ein weiterer Bogen über dem Inhalt.
+
+## Varianten B, C und B+C
+
+Nach der Entscheidung für B kam eine zweite Referenz dazu: Omarchy. Daraus sind zwei weitere Varianten
+entstanden. Alle drei zeigen denselben echten Inhalt.
+
+| | B · Horizont-Konsole | C · Kachelwerk | B+C · Horizont-Kacheln |
+|---|---|---|---|
+| Hintergrund | Horizont (innen ganz, außen nur Kopf) | flache Themenfarbe, feine Bahnkreise | Horizont wie B |
+| Flächen | Glas, runde Ecken (20 pt) | deckende Kacheln, 1,5 pt Rahmen, 10 pt Ecken | dunkles Glas mit Rahmen, 12 pt Ecken |
+| Abstände | 12 pt | 8 pt, überall gleich | 8 pt, überall gleich |
+| Fokus | keiner | aktive Kachel mit Akzentrahmen | wie C |
+| Schrift | SF Pro, Mono für Labels | durchgehend SF Mono, kleingeschrieben | Mono für alles außer der Begrüßung |
+| Kopf | Begrüßung bzw. große Uhr | Leiste mit Bereichsnummern 1–4, Thema, Datum | Leiste von C über dem Kopf von B |
+| Befehlsfeld | oben, „Suchen, fragen, erstellen“ | Launcher unten, `›` mit Blockcursor | oben, im Launcher-Stil |
+| Themen | eine Palette | Nacht, Glut, Papier (per `/thema`) | Horizont-Paletten (Dämmerung, Tiefsee, Wald) |
+
+Vergleiche: [äußeres Display](mockups/png/compare-outer-dark.png),
+[inneres Display](mockups/png/compare-inner-dark.png), [C in drei Themen](mockups/png/compare-themes-c.png).
+
+### Was von Omarchy übernommen wurde
+
+[Omarchy](https://omarchy.org) ist DHHs vorkonfigurierte Arch-Linux-Umgebung mit Hyprland
+([Repo](https://github.com/basecamp/omarchy)). Übernommen ist die Haltung, keine Assets, Namen oder Farben
+1:1:
+
+- **Kacheln wie ein Tiling-Fenstermanager:** gleichmäßige Abstände, klare Rahmen, eine fokussierte
+  Kachel mit Akzentrahmen. Auf dem Telefon heißt Fokus: Diese Kachel öffnet sich bei Enter bzw. Tipp auf
+  den Launcher-Pfeil.
+- **Schmale Leiste oben** mit nummerierten Bereichen (1 Übersicht, 2 Widgets, 3 Watch, 4 Tastatur). Auf
+  dem Telefon ersetzt sie das Profil-Element. Wischen wechselt den Bereich.
+- **Launcher im Zentrum:** Omarchy öffnet fast alles über ein Menü auf Super+Space. Bei Orbit ist das der
+  Launcher mit `›` und Blockcursor. Slash-Befehle (`/neu`, `/thema`, `/watch`) sind die Tastenkürzel.
+- **Mono zuerst:** Omarchy nutzt standardmäßig JetBrains Mono. Orbit nimmt SF Mono, kleingeschrieben,
+  mit großen Mono-Zahlen und einem Blockbalken als Fortschritt.
+- **Wechselbare Themen:** Ein Omarchy-Thema färbt Terminal, Leiste, Editor und Sperrbildschirm zugleich.
+  Ein Orbit-Thema färbt App, Widgets und Watch gleich. Die drei Beispiele sind eigene Paletten:
+  - „Nacht“, kühl, angelehnt an Tokyo Night
+  - „Glut“, warm, angelehnt an Gruvbox
+  - „Papier“, hell
+
+  Jedes Thema hat einen passenden generierten Hintergrund mit Bahnkreisen.
+
+Bewusst nicht übernommen: Desktop-Fenster, Tastaturkürzel mit Super-Taste, Terminal-Optik bis ins
+Detail. Orbit bleibt eine Touch-App mit iOS-Statusleiste, Dynamic Type und SF Symbols.
+
+### Einschätzung
+
+Die Entscheidung trifft der Nutzer. Mein Vorschlag: **B+C**. Sie behält die Ruhe und die Atmosphäre von
+B, die auf dem inneren Display gut ankam. Von C bekommt sie Ordnung: gleiche Abstände, Rahmen, Fokus und
+die Bereichsleiste, die die vier echten Bereiche direkt erreichbar macht. Themen sind dort Paletten des
+Horizonts statt ganz eigener Welten. C pur ist die konsequenteste Variante, wirkt auf dem Telefon aber
+eher wie ein Werkzeug als wie ein persönlicher Ort.
 
 ## Konzept
 
@@ -226,6 +279,15 @@ node docs/design/mockups/build.mjs /pfad/zu/chrome
 Die Icons sind eigene Nachzeichnungen der Bedeutung der SF Symbols. In der App werden die echten SF
 Symbols verwendet (`figure.walk`, `drop`, `moon`, `scope`, `checklist`, `hourglass`, `sparkles`,
 `square.grid.2x2`). Die Schrift in den PNGs ist ein Ersatz, weil SF Pro auf Linux fehlt.
+
+Einzelbilder der Varianten:
+- B: `home-outer-dark.png`, `home-outer-light.png`, `home-inner-dark.png`, `home-inner-light.png`,
+  `miniapp-steps-dark.png`, `command-ai-dark.png`, `widgets-home-dark.png`, `lockscreen-dark.png`,
+  `watch-dark.png`
+- C: `home-outer-c-nacht.png`, `home-outer-c-glut.png`, `home-outer-c-papier.png`,
+  `home-inner-c-nacht.png`
+- B+C: `home-outer-bc-dark.png`, `home-inner-bc-dark.png`
+- Vergleiche: `compare-outer-dark.png`, `compare-inner-dark.png`, `compare-themes-c.png`
 
 Die Mockups zeigen nur, was die App heute hat bzw. mit PR #3 bekommt: die Mini-App Schritte, das
 allgemeine Mini-App-Widget und die Bereiche Widgets, Watch und Tastatur. Der KI-Entwurf „Schritte-Prozent“

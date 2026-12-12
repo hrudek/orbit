@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Orbit – home-inner-c-nacht</title>
+<style>:root{--w:1000px;--h:704px;--accent:#B9A6FF}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:var(--w);height:var(--h);overflow:hidden;background:#000}
+body{font-family:-apple-system,"SF Pro Text","Inter","Liberation Sans",sans-serif;-webkit-font-smoothing:antialiased;color:var(--label);letter-spacing:-.01em}
+.num{font-family:"SF Pro Rounded","SF Pro Display","Inter","Liberation Sans",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.screen{position:relative;width:var(--w);height:var(--h);overflow:hidden}
+.wall{position:absolute;inset:0}
+.dark{--on-accent:#140F33;--label:#F6F3FF;--label2:rgba(236,232,255,.66);--label3:rgba(236,232,255,.42);--glass:rgba(255,255,255,.09);--glass-strong:rgba(30,28,70,.42);--edge:rgba(255,255,255,.16);--hi:rgba(255,255,255,.22);--shade:0 12px 32px rgba(4,4,24,.38);--track:rgba(255,255,255,.12);--key:rgba(255,255,255,.16);--key2:rgba(255,255,255,.08)}
+.light{--on-accent:#fff;--label:#1C1836;--label2:rgba(28,24,54,.6);--label3:rgba(28,24,54,.38);--glass:rgba(255,255,255,.42);--glass-strong:rgba(255,255,255,.6);--edge:rgba(255,255,255,.75);--hi:rgba(255,255,255,.9);--shade:0 12px 32px rgba(60,40,110,.16);--track:rgba(28,24,54,.08)}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi),var(--shade)}
+.glass.strong{background:var(--glass-strong)}
+.status{position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:6px 34px 0 46px;font-weight:600;font-size:17px;z-index:5}
+.status .r{display:flex;gap:7px;align-items:center}
+.bars{display:flex;gap:2px;align-items:flex-end}.bars i{display:block;width:3px;background:currentColor;border-radius:1px}
+.batt{width:26px;height:12.5px;border:1.2px solid currentColor;border-radius:4px;opacity:.9;padding:1.5px}.batt i{display:block;height:100%;width:72%;background:currentColor;border-radius:2px}
+.homebar{position:absolute;bottom:8px;left:50%;width:140px;height:5px;margin-left:-70px;border-radius:3px;background:var(--label);opacity:.85;z-index:5}
+.circle{display:flex;align-items:center;justify-content:center;border-radius:50%}
+.badge{display:flex;align-items:center;justify-content:center;border-radius:50%;color:var(--t);background:color-mix(in srgb,var(--t) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t) 38%,transparent);position:relative}
+.cap{font-size:13px;font-weight:600;color:var(--label2);letter-spacing:.02em}
+.sec{font-size:13px;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.06em}
+.tile{position:absolute;border-radius:26px;padding:14px 16px;overflow:hidden}
+.tile .head{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.tile .val{font-size:30px;font-weight:700;margin-top:10px;line-height:1}
+.tile .val small{font-size:15px;font-weight:600;color:var(--label2);margin-left:4px;letter-spacing:0}
+.tile .sub{font-size:13px;color:var(--label2);margin-top:5px}
+.tile::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--t) 22%,transparent),transparent 60%);pointer-events:none}
+.bar{height:8px;border-radius:4px;background:color-mix(in srgb,var(--t) 18%,transparent);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--t) 75%,#fff),var(--t))}
+.field{display:flex;align-items:center;gap:10px;border-radius:999px;padding:0 8px 0 18px;font-size:17px}
+.field .ph{flex:1;min-width:0;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.field{min-width:0}
+.tile .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spark{color:var(--accent)}
+.caret{display:inline-block;width:2px;height:21px;background:var(--accent);vertical-align:-4px;margin-left:1px;border-radius:1px}
+.mono{font-family:"SF Mono","JetBrains Mono","Liberation Mono",monospace;letter-spacing:0}
+.idx,.kbd,.only-crisp{display:none}
+.crisp .idx{display:block;position:absolute;top:15px;right:16px;font-family:"SF Mono","Liberation Mono",monospace;font-size:11px;color:var(--label3)}
+.crisp .kbd{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:7px;border:1px solid var(--edge);font-family:"SF Mono","Liberation Mono",monospace;font-size:12px;color:var(--label2)}
+.crisp .only-crisp{display:initial}
+.crisp .sec,.crisp .cap{font-family:"SF Mono","Liberation Mono",monospace;font-size:11.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase}
+.crisp.dark{--glass:rgba(10,10,28,.36);--edge:rgba(255,255,255,.13);--hi:rgba(255,255,255,.1);--shade:0 1px 0 rgba(0,0,0,.2)}
+.crisp.light{--glass:rgba(255,255,255,.5);--edge:rgba(28,24,54,.1);--hi:rgba(255,255,255,.8);--shade:0 1px 0 rgba(60,40,110,.06)}
+.crisp .tile{border-radius:20px}
+.calm.dark .glass{background:rgba(255,255,255,.05)}
+.calm.light .glass{background:rgba(255,255,255,.72)}
+.crisp .tile::before{display:none}
+.crisp .glass{-webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%)}
+:root{--accent:#7aa2f7;--on-accent:#13141c}
+body{font-family:"SF Mono","JetBrains Mono","Liberation Mono",monospace;letter-spacing:0;--label:#c8d0f5;--label2:#6b7399;--label3:color-mix(in srgb,#6b7399 70%,#13141c);--edge:#2b2f46}
+.pane{position:absolute;background:#1a1b26;border:1.5px solid #2b2f46;border-radius:10px;padding:12px 14px;overflow:hidden}
+.pane.focus{border-color:#7aa2f7;box-shadow:0 0 0 3px color-mix(in srgb,#7aa2f7 18%,transparent)}
+.pt{display:flex;justify-content:space-between;font-size:12px;color:#6b7399}
+.pt b{color:#c8d0f5;font-weight:600}
+.blocks{display:flex;gap:3px}.blocks i{flex:1;height:12px;border-radius:2px;background:#3a405e}.blocks i.on{background:#9ece6a}
+.ws{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 6px;border-radius:5px;font-size:11.5px;color:#6b7399}
+.ws.on{background:#7aa2f7;color:#13141c;font-weight:700}</style></head>
+<body class="dark"><div class="screen"><svg class="wall" width="1000" height="704" viewBox="0 0 1000 704"><rect width="1000" height="704" fill="#13141c"/><circle cx="920" cy="633.6" r="250" fill="none" stroke="#2b2f46" stroke-width="1" /><circle cx="920" cy="633.6" r="420" fill="none" stroke="#2b2f46" stroke-width="1" stroke-dasharray="2 7"/><circle cx="920" cy="633.6" r="600" fill="none" stroke="#2b2f46" stroke-width="1" /><circle cx="920" cy="633.6" r="800" fill="none" stroke="#2b2f46" stroke-width="1" stroke-dasharray="2 7"/>
+<circle cx="584" cy="381.6" r="4" fill="#7aa2f7"/></svg>
+<div style="position:absolute;right:14px;top:22px;width:46px;display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--label);z-index:5">
+  <div style="width:44px;height:90px;border-radius:22px;background:#000;border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;align-items:center;justify-content:space-around;padding:10px 0">
+    <i style="width:10px;height:10px;border-radius:50%;background:#2a2a33"></i><i style="width:14px;height:14px;border-radius:50%;border:1.5px dashed #6aa9ff"></i></div>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3L3 10.5l7.5 2.4L13 21z"/></svg>
+  <span class="num" style="font-size:16px;font-weight:700">20:41</span>
+  <svg width="22" height="16" viewBox="0 0 17 12" fill="currentColor"><path d="M8.5 2.2c2.5 0 4.8 1 6.5 2.6l1.2-1.2A10.8 10.8 0 0 0 8.5.5 10.8 10.8 0 0 0 .8 3.6L2 4.8a9.2 9.2 0 0 1 6.5-2.6zm0 3.4c1.6 0 3 .6 4.1 1.6l1.2-1.2a7.6 7.6 0 0 0-10.6 0l1.2 1.2c1.1-1 2.5-1.6 4.1-1.6zm0 3.4c.7 0 1.3.3 1.8.7L8.5 11.5 6.7 9.7c.5-.4 1.1-.7 1.8-.7z"/></svg>
+</div>
+<div class="pane" style="left:8px;top:8px;width:232px;bottom:8px;display:flex;flex-direction:column;gap:4px">
+  <div style="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;padding:2px 0 12px">
+<svg width="20" height="20" viewBox="0 0 32 32" fill="none">
+  <ellipse cx="16" cy="16" rx="14" ry="5.2" transform="rotate(-24 16 16)" stroke="currentColor" stroke-width="1.6" opacity=".55"/>
+  <circle cx="16" cy="16" r="7" fill="currentColor"/>
+  <circle cx="27.2" cy="11.4" r="2.2" fill="currentColor"/>
+</svg>orbit</div>
+  <div style="display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;border-radius:7px;font-size:14px;background:color-mix(in srgb,#7aa2f7 16%,transparent);color:var(--label);font-weight:600"><span style="color:var(--label3);width:12px">1</span>übersicht</div><div style="display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;border-radius:7px;font-size:14px;"><span style="color:var(--label3);width:12px">2</span>widgets</div><div style="display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;border-radius:7px;font-size:14px;"><span style="color:var(--label3);width:12px">3</span>watch<span style="flex:1"></span><i style="width:7px;height:7px;border-radius:50%;background:#9ece6a"></i></div><div style="display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;border-radius:7px;font-size:14px;"><span style="color:var(--label3);width:12px">4</span>tastatur<span style="flex:1"></span><span style="font-size:11px;color:var(--label3)">aus</span></div>
+  <div style="font-size:11px;color:var(--label3);padding:16px 8px 6px;letter-spacing:.06em">MINI-APPS</div>
+  <div style="display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;font-size:14px"><span style="color:#9ece6a;display:flex"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="13.5" cy="4.2" r="1.7"/><path d="M9 21l2.6-6.4M14.8 21l-.6-4.4-2.6-2.4.9-5.2M7.5 12.5l1.2-3.4 3.9-1.6 2.6 3.4 3 1"/></svg></span>schritte<span style="flex:1"></span><span style="color:var(--label2);font-size:12px">6.843</span></div>
+  <div style="display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;font-size:14px;color:var(--label2)"><span style="color:var(--accent);display:flex"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M12 5v14M5 12h14"/></svg></span>neu</div>
+  <div style="flex:1"></div>
+  <div style="font-size:11px;color:var(--label3);padding:0 8px 8px;letter-spacing:.06em">THEMA</div>
+  <div style="display:flex;flex-direction:column;gap:8px;padding:0 8px 12px"><span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--label)"><i style="width:12px;height:12px;border-radius:4px;background:linear-gradient(135deg,#13141c 50%,#7aa2f7 50%);border:1.5px solid var(--accent)"></i>nacht</span><span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--label2)"><i style="width:12px;height:12px;border-radius:4px;background:linear-gradient(135deg,#1b1c1d 50%,#fe8019 50%);border:1.5px solid var(--edge)"></i>glut</span><span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--label2)"><i style="width:12px;height:12px;border-radius:4px;background:linear-gradient(135deg,#e9ebf1 50%,#7c3aed 50%);border:1.5px solid var(--edge)"></i>papier</span></div>
+  <div style="font-size:11px;color:var(--label3);padding:0 8px">v0.1.0 (1)</div>
+</div>
+<div class="pane" style="left:248px;top:8px;width:680px;height:34px;padding:0 10px;display:flex;align-items:center;justify-content:space-between">
+  <span style="display:flex;gap:4px"><span class="ws on">1</span><span class="ws">2</span><span class="ws">3</span><span class="ws">4</span></span>
+  <span style="font-size:12px;color:var(--label2)">sa 12.12. · 20:41 · noch 3.157 schritte</span>
+</div>
+<div class="pane" style="left:248px;top:50px;width:680px;height:52px;display:flex;align-items:center;gap:10px;border-color:var(--accent)">
+  <span style="color:var(--accent);font-weight:700;font-size:18px">›</span>
+  <span style="flex:1;font-size:15px;color:var(--label2)">frag orbit oder erstelle eine mini-app<i style="display:inline-block;width:9px;height:17px;background:var(--accent);vertical-align:-3px;margin-left:4px;opacity:.85"></i></span>
+  <span style="font-size:12px;color:var(--label3)">/neu · /thema · /watch</span>
+</div>
+<div class="pane focus" style="left:248px;top:110px;width:448px;height:300px">
+  <div class="pt"><b>01 schritte</b><span>health.steps</span></div>
+  <div style="display:flex;align-items:center;gap:28px;margin-top:22px">
+    <div style="position:relative;width:170px;height:170px;flex:none"><svg width="170" height="170" viewBox="0 0 170 170" style="transform:rotate(-90deg);overflow:visible">
+<defs><linearGradient id="rg2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9ece6a"/><stop offset="1" stop-color="color-mix(in srgb, #9ece6a 60%, white)"/></linearGradient>
+<filter id="rg2g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter></defs>
+<circle cx="85" cy="85" r="78" fill="none" stroke="#9ece6a" stroke-opacity=".16" stroke-width="14"/>
+
+<circle cx="85" cy="85" r="78" fill="none" stroke="url(#rg2)" stroke-width="14" stroke-dasharray="335.2205025086453 490.0884539600077" stroke-linecap="round"/>
+</svg>
+      <div class="circle" style="position:absolute;inset:0;color:#9ece6a"><svg class="ic" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="13.5" cy="4.2" r="1.7"/><path d="M9 21l2.6-6.4M14.8 21l-.6-4.4-2.6-2.4.9-5.2M7.5 12.5l1.2-3.4 3.9-1.6 2.6 3.4 3 1"/></svg></div></div>
+    <div style="flex:1">
+      <div style="font-size:60px;font-weight:700;line-height:.9;letter-spacing:-.03em">6.843</div>
+      <div style="font-size:14px;color:var(--label2);margin-top:8px">von 10.000</div>
+      <div style="margin-top:22px"><div class="blocks"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div></div>
+      <div class="pt" style="margin-top:10px"><span style="color:#9ece6a">68 %</span><span>stand 20:38</span></div>
+    </div>
+  </div>
+</div>
+<div class="pane" style="left:704px;top:110px;width:224px;height:300px;border-style:dashed;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px">
+  <span style="color:var(--accent);display:flex"><svg class="ic" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M12 5v14M5 12h14"/></svg></span>
+  <div style="font-size:15px;font-weight:600">neue mini-app</div>
+  <div style="font-size:12px;color:var(--label2);line-height:1.4">beschreib im launcher,<br>was sie zeigen soll</div>
+  <span style="height:24px;padding:0 8px;border:1px solid var(--edge);border-radius:6px;display:inline-flex;align-items:center;font-size:12px;color:var(--label2)">/neu</span>
+</div>
+<div class="pane" style="left:248px;top:418px;width:221.33333333333334px;height:278px">
+  <div class="pt"><b>02 widgets</b><span>2</span></div>
+  <div style="font-size:13px;color:var(--label2);margin-top:10px">schritte, mini-app</div>
+  <div style="margin-top:18px;display:flex;flex-direction:column;gap:9px;font-size:12px;color:var(--label3)"><span>schritte · klein, mittel</span><span>mini-app · klein, mittel</span><span>sperrbildschirm · rund, eckig, zeile</span></div>
+  <div style="position:absolute;left:14px;bottom:14px;font-size:12px;letter-spacing:.04em;color:#9ece6a">● bereit</div></div><div class="pane" style="left:477.33333333333337px;top:418px;width:221.33333333333334px;height:278px">
+  <div class="pt"><b>03 watch</b><span>3</span></div>
+  <div style="font-size:13px;color:var(--label2);margin-top:10px">komplikation</div>
+  <div style="margin-top:18px;display:flex;flex-direction:column;gap:9px;font-size:12px;color:var(--label3)"><span>app · schritte</span><span>komplikation · ring</span><span>zuletzt synchron 20:38</span></div>
+  <div style="position:absolute;left:14px;bottom:14px;font-size:12px;letter-spacing:.04em;color:#9ece6a">● verbunden</div></div><div class="pane" style="left:706.6666666666667px;top:418px;width:221.33333333333334px;height:278px">
+  <div class="pt"><b>04 tastatur</b><span>4</span></div>
+  <div style="font-size:13px;color:var(--label2);margin-top:10px">in einstellungen</div>
+  <div style="margin-top:18px;display:flex;flex-direction:column;gap:9px;font-size:12px;color:var(--label3)"><span>einstellungen › allgemein</span><span>› tastatur › orbit</span><span>dann hier: aktiv</span></div>
+  <div style="position:absolute;left:14px;bottom:14px;font-size:12px;letter-spacing:.04em;color:var(--label3)">● aus</div></div></div></body></html>

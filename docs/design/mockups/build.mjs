@@ -159,7 +159,7 @@ body{font-family:-apple-system,"SF Pro Text","Inter","Liberation Sans",sans-seri
 .idx,.kbd,.only-crisp{display:none}
 .crisp .idx{display:block;position:absolute;top:15px;right:16px;font-family:"SF Mono","Liberation Mono",monospace;font-size:11px;color:var(--label3)}
 .crisp .kbd{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:7px;border:1px solid var(--edge);font-family:"SF Mono","Liberation Mono",monospace;font-size:12px;color:var(--label2)}
-.crisp .only-crisp{display:initial}.crisp .only-soft{display:none}
+.crisp .only-crisp{display:initial}
 .crisp .sec,.crisp .cap{font-family:"SF Mono","Liberation Mono",monospace;font-size:11.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase}
 .crisp.dark{--glass:rgba(10,10,28,.36);--edge:rgba(255,255,255,.13);--hi:rgba(255,255,255,.1);--shade:0 1px 0 rgba(0,0,0,.2)}
 .crisp.light{--glass:rgba(255,255,255,.5);--edge:rgba(28,24,54,.1);--hi:rgba(255,255,255,.8);--shade:0 1px 0 rgba(60,40,110,.06)}
@@ -239,7 +239,7 @@ ${setup.map(([ic, name, sub, st], i) => `<div style="display:flex;align-items:ce
 </div>`).join('')}</div>`;
 }
 
-function homeOuter(mode, crisp = true) {
+function homeOuter(mode) {
   const w = 402, h = 874;
   const body = `<div class="calm ${mode}" style="position:absolute;inset:0">${calmBackdrop(mode, w, h, 400, { sunX: 0.72 })}
 ${statusBar()}
@@ -248,7 +248,7 @@ ${statusBar()}
   <span class="glass circle" style="width:38px;height:38px">${icon('person', 18)}</span>
 </div>
 <div style="position:absolute;left:0;right:0;top:116px;text-align:center">
-  <div class="cap"><span class="only-soft">Samstag, 12. Dezember</span><span class="only-crisp">SA 12.12. · NOCH 3.157 SCHRITTE</span></div>
+  <div class="cap">SA 12.12. · NOCH 3.157 SCHRITTE</div>
   <div style="font-size:36px;font-weight:700;letter-spacing:-.025em;margin-top:4px">Guten Abend</div>
 </div>
 <div class="glass field" style="position:absolute;left:16px;right:16px;top:190px;height:52px"><span class="spark">${icon('sparkle', 20)}</span><span class="ph">Suchen, fragen, erstellen</span><span class="kbd" style="margin-right:2px">/</span><span class="circle" style="width:36px;height:36px;color:var(--label2)">${icon('mic', 19)}</span></div>
@@ -259,7 +259,7 @@ ${newSlot(16, 446, 370, 84)}
 ${setupList(mode, 16, 584, 370)}
 <div class="mono" style="position:absolute;left:0;right:0;top:794px;text-align:center;font-size:11px;color:var(--label3)">VERSION 0.1.0 (1)</div>
 <div class="homebar"></div></div>`;
-  return page(`home-outer-${mode}${crisp ? '' : '-soft'}`, w, h, mode, body, '', crisp);
+  return page(`home-outer-${mode}`, w, h, mode, body);
 }
 
 function sideStatus() {
@@ -273,7 +273,7 @@ function sideStatus() {
 </div>`;
 }
 
-function inner(mode) {
+function inner(mode, { bc = false } = {}) {
   const w = 1000, h = 704, t = T(mode);
   const side = 260, statusW = 64;
   const item = (ic, label, { sel = false, tc, right = '' } = {}) => `<div style="display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border-radius:12px;font-size:16px;${sel ? 'background:var(--glass-strong);font-weight:600;box-shadow:inset 0 0 0 1px var(--edge)' : ''}">
@@ -284,7 +284,7 @@ ${tc ? `<span class="badge" style="--t:${tc};width:26px;height:26px">${icon(ic, 
 <div class="head" style="font-size:15px"><span style="color:var(--label2);display:flex">${icon(ic, 19)}</span>${name}</div>
 <div style="font-size:13px;color:var(--label2);margin-top:8px;line-height:1.35">${sub}</div>
 <div class="mono" style="position:absolute;left:16px;bottom:12px;font-size:11px;letter-spacing:.06em;color:${statusColor(mode, st)}">${st}</div></div>`;
-  const body = `${wallpaper(mode, w, h, { limb: 0.62, sunX: 0.66 })}
+  const body = `<div class="${bc ? 'bc' : ''}" style="position:absolute;inset:0">${wallpaper(mode, w, h, { limb: 0.62, sunX: 0.66 })}
 ${sideStatus()}
 <div class="glass strong" style="position:absolute;left:10px;top:12px;bottom:12px;width:${side}px;border-radius:28px;padding:16px 12px;display:flex;flex-direction:column;gap:2px">
   <div style="display:flex;align-items:center;gap:8px;padding:2px 8px 14px;font-size:20px;font-weight:700">${logo(24)}Orbit<span style="flex:1"></span><span class="glass circle" style="width:34px;height:34px;box-shadow:none">${icon('sidebar', 18)}</span></div>
@@ -299,17 +299,18 @@ ${sideStatus()}
   <div style="flex:1"></div>
   <div class="mono" style="font-size:11px;color:var(--label3);padding:0 10px">VERSION 0.1.0 (1)</div>
 </div>
+${bc ? `<div style="position:absolute;left:${mx}px;width:${mw}px;top:14px;display:flex;justify-content:space-between;align-items:center"><span style="display:flex;gap:4px">${['1', '2', '3', '4'].map((n, i) => `<span class="ws${i ? '' : ' on'}">${n}</span>`).join('')}</span><span class="mono" style="font-size:12px;color:var(--label2)">horizont · dämmerung</span></div>` : ''}
 <div style="position:absolute;left:${mx}px;width:${mw}px;top:62px;text-align:center">
   <div class="num" style="font-size:86px;font-weight:700;letter-spacing:-.045em;line-height:1">20:41</div>
   <div style="font-size:17px;font-weight:600;color:var(--label2);margin-top:8px">Samstag, 12. Dezember · noch 3.157 Schritte</div>
 </div>
 <div class="glass field" style="position:absolute;left:${mx + (mw - 460) / 2}px;width:460px;top:206px;height:52px"><span class="spark">${icon('sparkle', 20)}</span><span class="ph">Frag Orbit oder erstelle eine Mini-App</span><span class="kbd" style="margin-right:8px">/</span></div>
 <div class="sec" style="position:absolute;left:${gx + 4}px;top:290px"><span class="only-crisp">01 / </span>Mini-Apps</div>
-${stepsHero(mode, gx, 314, 388, 150, 118)}
+${bc ? stepsHero(mode, gx, 314, 388, 150, 118).replace('class="tile glass"', 'class="tile glass focus"') : stepsHero(mode, gx, 314, 388, 150, 118)}
 ${newSlot(gx + 400, 314, 200, 150, { vertical: true })}
 <div class="sec" style="position:absolute;left:${gx + 4}px;top:504px"><span class="only-crisp">02 / </span>Einrichtung</div>
 ${card(gx, setup[0])}${card(gx + 204, setup[1])}${card(gx + 408, setup[2])}`;
-  return page(`home-inner-${mode}`, w, h, mode, body);
+  return page(`home-inner-${bc ? 'bc-' : ''}${mode}`, w, h, mode, body + '</div>', bc ? bcCss : '');
 }
 
 function steps(mode) {
@@ -495,28 +496,224 @@ ${caseBox(150, 'Watch-App: Schritte', app)}${caseBox(514, 'Zifferblatt mit Kompl
   return page('watch-dark', w, h, 'dark', body);
 }
 
-function directions() {
-  const w = 900, h = 1000, s = 0.82;
-  const soft = homeOuter('dark', false), crisp = homeOuter('dark', true);
-  const frame = (x, file, label, sub) => `<div style="position:absolute;left:${x}px;top:110px;width:${402 * s}px;height:${874 * s}px;border-radius:${44 * s}px;overflow:hidden;box-shadow:0 20px 50px rgba(30,20,60,.35)">
-<iframe src="${file}.html" width="402" height="874" style="border:0;transform:scale(${s});transform-origin:0 0"></iframe></div>
-<div style="position:absolute;left:${x}px;width:${402 * s}px;top:${110 + 874 * s + 20}px"><div style="font-size:19px;font-weight:700">${label}</div><div style="font-size:14px;color:var(--label2);margin-top:5px;line-height:1.45">${sub}</div></div>`;
-  const body = `<div style="position:absolute;inset:0;background:#ECE9F4"></div>
-<div style="position:absolute;left:0;right:0;top:34px;text-align:center"><div style="font-size:24px;font-weight:800">Orbit · zwei Richtungen</div><div style="font-size:15px;color:var(--label2);margin-top:4px">Gleicher Inhalt und Aufbau, andere Haltung</div></div>
-${frame(90, soft.name, 'A · Dämmerung', 'Weich und atmosphärisch: runde Glasflächen, Tönungs-Schimmer, Text ohne Mono. Am nächsten an der Stimmung des Executor-Screens.')}
-${frame(480, crisp.name, 'B · Horizont-Konsole (gewählt)', 'Gleiche Atmosphäre, aber knapp und befehlsorientiert: Mono-Labels, Nummerierung, Haarlinien, Slash-Befehle. Anleihen beim Stil von Anomaly/opencode.')}`;
-  return page('directions', w, h, 'light', body, '', false);
+const themes = {
+  nacht: { label: 'Nacht', mode: 'dark', bg: '#13141c', pane: '#1a1b26', border: '#2b2f46', fg: '#c8d0f5', dim: '#6b7399', accent: '#7aa2f7', green: '#9ece6a', ring: '#3a405e' },
+  glut: { label: 'Glut', mode: 'dark', bg: '#1b1c1d', pane: '#262626', border: '#3c3836', fg: '#ebdbb2', dim: '#968a78', accent: '#fe8019', green: '#b8bb26', ring: '#4a4440' },
+  papier: { label: 'Papier', mode: 'light', bg: '#e9ebf1', pane: '#fbfbfd', border: '#cdd1dc', fg: '#3d3f58', dim: '#8a8da3', accent: '#7c3aed', green: '#2f9e44', ring: '#dfe2ea' },
+};
+const mono = '"SF Mono","JetBrains Mono","Liberation Mono",monospace';
+
+function themeCss(th) {
+  return `:root{--accent:${th.accent};--on-accent:${th.mode === 'dark' ? th.bg : '#fff'}}
+body{font-family:${mono};letter-spacing:0;--label:${th.fg};--label2:${th.dim};--label3:color-mix(in srgb,${th.dim} 70%,${th.bg});--edge:${th.border}}
+.pane{position:absolute;background:${th.pane};border:1.5px solid ${th.border};border-radius:10px;padding:12px 14px;overflow:hidden}
+.pane.focus{border-color:${th.accent};box-shadow:0 0 0 3px color-mix(in srgb,${th.accent} 18%,transparent)}
+.pt{display:flex;justify-content:space-between;font-size:12px;color:${th.dim}}
+.pt b{color:${th.fg};font-weight:600}
+.blocks{display:flex;gap:3px}.blocks i{flex:1;height:12px;border-radius:2px;background:${th.ring}}.blocks i.on{background:${th.green}}
+.ws{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 6px;border-radius:5px;font-size:11.5px;color:${th.dim}}
+.ws.on{background:${th.accent};color:${th.mode === 'dark' ? th.bg : '#fff'};font-weight:700}`;
 }
 
+function themeWall(th, w, h) {
+  const cx = w * 0.92, cy = h * 0.9;
+  const rings = [0.25, 0.42, 0.6, 0.8].map((f, i) => `<circle cx="${cx}" cy="${cy}" r="${Math.max(w, h) * f}" fill="none" stroke="${th.border}" stroke-width="1" ${i % 2 ? 'stroke-dasharray="2 7"' : ''}/>`).join('');
+  return `<svg class="wall" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${th.bg}"/>${rings}
+<circle cx="${cx - Math.max(w, h) * 0.42 * 0.8}" cy="${cy - Math.max(w, h) * 0.42 * 0.6}" r="4" fill="${th.accent}"/></svg>`;
+}
+
+const blocks = (n, on) => `<div class="blocks">${Array.from({ length: n }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</div>`;
+const sections = ['übersicht', 'widgets', 'watch', 'tastatur'];
+const setupC = [['widgets', 'schritte, mini-app', 'bereit'], ['watch', 'komplikation', 'verbunden'], ['tastatur', 'in einstellungen', 'aus']];
+const setupDetail = [['schritte · klein, mittel', 'mini-app · klein, mittel', 'sperrbildschirm · rund, eckig, zeile'], ['app · schritte', 'komplikation · ring', 'zuletzt synchron 20:38'], ['einstellungen › allgemein', '› tastatur › orbit', 'dann hier: aktiv']];
+
+function swatches(sel, size = 14) {
+  return Object.entries(themes).map(([k, th]) => `<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:${k === sel ? 'var(--label)' : 'var(--label2)'}"><i style="width:${size}px;height:${size}px;border-radius:4px;background:linear-gradient(135deg,${th.bg} 50%,${th.accent} 50%);border:1.5px solid ${k === sel ? 'var(--accent)' : 'var(--edge)'}"></i>${th.label.toLowerCase()}</span>`).join('');
+}
+
+function homeOuterC(key) {
+  const th = themes[key], w = 402, h = 874, g = 8;
+  const W = w - 2 * g;
+  const body = `${themeWall(th, w, h)}
+${statusBar()}
+<div style="position:absolute;left:${g}px;right:${g}px;top:54px;height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 6px">
+  <span style="display:flex;gap:4px">${sections.map((s, i) => `<span class="ws${i ? '' : ' on'}">${i + 1}</span>`).join('')}</span>
+  <span style="font-size:11.5px;color:var(--label2)">${th.label.toLowerCase()} · sa 12.12.</span>
+</div>
+<div style="position:absolute;left:${g + 6}px;top:96px">
+  <div style="font-size:24px;font-weight:700;letter-spacing:-.02em">guten abend.</div>
+  <div style="font-size:12.5px;color:var(--label2);margin-top:4px">noch 3.157 schritte bis zum ziel</div>
+</div>
+<div class="pane focus" style="left:${g}px;top:162px;width:${W}px;height:236px;--t:${th.green}">
+  <div class="pt"><b>01 schritte</b><span>health.steps</span></div>
+  <div style="display:flex;align-items:flex-end;gap:12px;margin-top:30px">
+    <span style="font-size:56px;font-weight:700;line-height:.9;letter-spacing:-.03em">6.843</span>
+    <span style="font-size:14px;color:var(--label2);padding-bottom:4px">/ 10.000</span>
+  </div>
+  <div style="margin-top:34px">${blocks(20, 14)}</div>
+  <div class="pt" style="margin-top:10px"><span style="color:${th.green}">68 % vom tagesziel</span><span>stand 20:38</span></div>
+</div>
+<div class="pane" style="left:${g}px;top:406px;width:${W}px;height:72px;border-style:dashed;display:flex;align-items:center;gap:12px">
+  <span style="color:var(--accent);display:flex">${icon('plus', 22, 2)}</span>
+  <div style="flex:1"><div style="font-size:14px;font-weight:600">neue mini-app</div><div style="font-size:12px;color:var(--label2)">beschreib sie im launcher</div></div>
+  <span class="kbd" style="display:inline-flex;height:24px;padding:0 8px;border:1px solid var(--edge);border-radius:6px;align-items:center;font-size:12px;color:var(--label2)">/neu</span>
+</div>
+${setupC.map(([n, sub, st], i) => {
+    const pw = (W - 2 * g) / 3;
+    return `<div class="pane" style="left:${g + i * (pw + g)}px;top:486px;width:${pw}px;height:110px">
+  <div class="pt"><b>0${i + 2} ${n}</b></div>
+  <div style="font-size:11.5px;color:var(--label2);margin-top:8px;line-height:1.35">${sub}</div>
+  <div style="position:absolute;left:14px;bottom:11px;font-size:11px;letter-spacing:.04em;color:${st === 'aus' ? 'var(--label3)' : th.green}">● ${st}</div></div>`;
+  }).join('')}
+<div class="pane" style="left:${g}px;top:604px;width:${W}px;height:78px">
+  <div class="pt"><b>thema</b><span>änderbar mit /thema</span></div>
+  <div style="display:flex;gap:18px;margin-top:14px">${swatches(key)}</div>
+</div>
+<div class="pane" style="left:${g}px;top:690px;width:${W}px;height:52px;display:flex;align-items:center;gap:10px;border-color:var(--accent)">
+  <span style="color:var(--accent);font-weight:700;font-size:18px">›</span>
+  <span style="flex:1;font-size:15px;color:var(--label2)">suchen, fragen, erstellen<i style="display:inline-block;width:9px;height:17px;background:var(--accent);vertical-align:-3px;margin-left:4px;opacity:.85"></i></span>
+  <span style="color:var(--label2);display:flex">${icon('mic', 18)}</span>
+</div>
+<div class="mono" style="position:absolute;left:0;right:0;top:790px;text-align:center;font-size:11px;color:var(--label3)">v0.1.0 (1)</div>
+<div class="homebar"></div>`;
+  return page(`home-outer-c-${key}`, w, h, th.mode, body, themeCss(th), false);
+}
+
+function homeInnerC(key) {
+  const th = themes[key], w = 1000, h = 704, g = 8;
+  const right = w - 64 - g, side = 232, mx = g + side + g, mw = right - mx;
+  const pw = (mw - 2 * g) / 3;
+  const body = `${themeWall(th, w, h)}
+${sideStatus()}
+<div class="pane" style="left:${g}px;top:${g}px;width:${side}px;bottom:${g}px;display:flex;flex-direction:column;gap:4px">
+  <div style="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;padding:2px 0 12px">${logo(20)}orbit</div>
+  ${sections.map((s, i) => `<div style="display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;border-radius:7px;font-size:14px;${i ? '' : `background:color-mix(in srgb,${th.accent} 16%,transparent);color:var(--label);font-weight:600`}"><span style="color:var(--label3);width:12px">${i + 1}</span>${s}${s === 'watch' ? `<span style="flex:1"></span><i style="width:7px;height:7px;border-radius:50%;background:${th.green}"></i>` : ''}${s === 'tastatur' ? '<span style="flex:1"></span><span style="font-size:11px;color:var(--label3)">aus</span>' : ''}</div>`).join('')}
+  <div style="font-size:11px;color:var(--label3);padding:16px 8px 6px;letter-spacing:.06em">MINI-APPS</div>
+  <div style="display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;font-size:14px"><span style="color:${th.green};display:flex">${icon('walk', 17, 2)}</span>schritte<span style="flex:1"></span><span style="color:var(--label2);font-size:12px">6.843</span></div>
+  <div style="display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;font-size:14px;color:var(--label2)"><span style="color:var(--accent);display:flex">${icon('plus', 17, 2)}</span>neu</div>
+  <div style="flex:1"></div>
+  <div style="font-size:11px;color:var(--label3);padding:0 8px 8px;letter-spacing:.06em">THEMA</div>
+  <div style="display:flex;flex-direction:column;gap:8px;padding:0 8px 12px">${swatches(key, 12)}</div>
+  <div style="font-size:11px;color:var(--label3);padding:0 8px">v0.1.0 (1)</div>
+</div>
+<div class="pane" style="left:${mx}px;top:${g}px;width:${mw}px;height:34px;padding:0 10px;display:flex;align-items:center;justify-content:space-between">
+  <span style="display:flex;gap:4px">${sections.map((s, i) => `<span class="ws${i ? '' : ' on'}">${i + 1}</span>`).join('')}</span>
+  <span style="font-size:12px;color:var(--label2)">sa 12.12. · 20:41 · noch 3.157 schritte</span>
+</div>
+<div class="pane" style="left:${mx}px;top:50px;width:${mw}px;height:52px;display:flex;align-items:center;gap:10px;border-color:var(--accent)">
+  <span style="color:var(--accent);font-weight:700;font-size:18px">›</span>
+  <span style="flex:1;font-size:15px;color:var(--label2)">frag orbit oder erstelle eine mini-app<i style="display:inline-block;width:9px;height:17px;background:var(--accent);vertical-align:-3px;margin-left:4px;opacity:.85"></i></span>
+  <span style="font-size:12px;color:var(--label3)">/neu · /thema · /watch</span>
+</div>
+<div class="pane focus" style="left:${mx}px;top:110px;width:${mw - 232}px;height:300px">
+  <div class="pt"><b>01 schritte</b><span>health.steps</span></div>
+  <div style="display:flex;align-items:center;gap:28px;margin-top:22px">
+    <div style="position:relative;width:170px;height:170px;flex:none">${ring(170, 14, 0.684, th.green, { glow: false })}
+      <div class="circle" style="position:absolute;inset:0;color:${th.green}">${icon('walk', 34, 2)}</div></div>
+    <div style="flex:1">
+      <div style="font-size:60px;font-weight:700;line-height:.9;letter-spacing:-.03em">6.843</div>
+      <div style="font-size:14px;color:var(--label2);margin-top:8px">von 10.000</div>
+      <div style="margin-top:22px">${blocks(16, 11)}</div>
+      <div class="pt" style="margin-top:10px"><span style="color:${th.green}">68 %</span><span>stand 20:38</span></div>
+    </div>
+  </div>
+</div>
+<div class="pane" style="left:${right - 224}px;top:110px;width:224px;height:300px;border-style:dashed;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px">
+  <span style="color:var(--accent);display:flex">${icon('plus', 30, 2)}</span>
+  <div style="font-size:15px;font-weight:600">neue mini-app</div>
+  <div style="font-size:12px;color:var(--label2);line-height:1.4">beschreib im launcher,<br>was sie zeigen soll</div>
+  <span style="height:24px;padding:0 8px;border:1px solid var(--edge);border-radius:6px;display:inline-flex;align-items:center;font-size:12px;color:var(--label2)">/neu</span>
+</div>
+${setupC.map(([n, sub, st], i) => `<div class="pane" style="left:${mx + i * (pw + g)}px;top:418px;width:${pw}px;height:${h - 418 - g}px">
+  <div class="pt"><b>0${i + 2} ${n}</b><span>${i + 2}</span></div>
+  <div style="font-size:13px;color:var(--label2);margin-top:10px">${sub}</div>
+  <div style="margin-top:18px;display:flex;flex-direction:column;gap:9px;font-size:12px;color:var(--label3)">${setupDetail[i].map((l) => `<span>${l}</span>`).join('')}</div>
+  <div style="position:absolute;left:14px;bottom:14px;font-size:12px;letter-spacing:.04em;color:${st === 'aus' ? 'var(--label3)' : th.green}">● ${st}</div></div>`).join('')}`;
+  return page(`home-inner-c-${key}`, w, h, th.mode, body, themeCss(th), false);
+}
+
+const bcCss = `.bc .glass{background:rgba(12,12,30,.78);border:1.5px solid rgba(255,255,255,.14);border-radius:12px;box-shadow:none;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.bc .tile{border-radius:12px}.bc .field{border-radius:12px}.bc .ph{font-size:14.5px}
+.bc .focus{border-color:var(--accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)!important}
+.bc,.bc .head,.bc .sub,.bc .ph{font-family:${mono};letter-spacing:0}
+.bc .val{font-family:${mono};letter-spacing:-.03em}
+.ws{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 6px;border-radius:5px;font-size:11.5px;color:var(--label2);font-family:${mono}}
+.ws.on{background:var(--accent);color:var(--on-accent);font-weight:700}`;
+
+function homeOuterBC() {
+  const mode = 'dark', w = 402, h = 874, g = 8, W = w - 2 * g;
+  const body = `<div class="calm dark bc" style="position:absolute;inset:0">${calmBackdrop(mode, w, h, 400, { sunX: 0.72 })}
+${statusBar()}
+<div style="position:absolute;left:${g}px;right:${g}px;top:54px;height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 6px">
+  <span style="display:flex;gap:4px">${sections.map((s, i) => `<span class="ws${i ? '' : ' on'}">${i + 1}</span>`).join('')}</span>
+  <span class="mono" style="font-size:11.5px;color:var(--label2)">horizont · sa 12.12.</span>
+</div>
+<div style="position:absolute;left:0;right:0;top:104px;text-align:center">
+  <div class="mono" style="font-size:12px;color:var(--label2);letter-spacing:.06em">NOCH 3.157 SCHRITTE</div>
+  <div style="font-size:34px;font-weight:700;letter-spacing:-.025em;margin-top:4px;font-family:-apple-system,'Liberation Sans',sans-serif">Guten Abend</div>
+</div>
+<div class="glass field" style="position:absolute;left:${g}px;width:${W}px;top:178px;height:50px;border-color:var(--accent)"><span style="color:var(--accent);font-weight:700;font-size:18px">›</span><span class="ph">suchen, fragen, erstellen</span><span class="kbd" style="margin-right:6px">/</span></div>
+${stepsHero(mode, g, 236, W, 196, 140).replace('class="tile glass"', 'class="tile glass focus"')}
+${newSlot(g, 440, W, 84).replace('border:1.5px dashed var(--label3)', 'border:1.5px dashed rgba(255,255,255,.22);border-radius:12px')}
+${setupC.map(([n, sub, st], i) => {
+    const pw = (W - 2 * g) / 3;
+    return `<div class="tile glass" style="left:${g + i * (pw + g)}px;top:532px;width:${pw}px;height:112px;padding:12px">
+  <div class="mono" style="font-size:12px;font-weight:600">0${i + 2} ${n}</div>
+  <div class="mono" style="font-size:11px;color:var(--label2);margin-top:8px;line-height:1.35">${sub}</div>
+  <div class="mono" style="position:absolute;left:12px;bottom:11px;font-size:11px;color:${st === 'aus' ? 'var(--label3)' : T(mode).green}">● ${st}</div></div>`;
+  }).join('')}
+<div class="glass" style="position:absolute;left:${g}px;width:${W}px;top:652px;height:78px;padding:12px 14px">
+  <div class="mono" style="display:flex;justify-content:space-between;font-size:12px;color:var(--label2)"><b style="color:var(--label)">thema</b><span>horizont-palette</span></div>
+  <div style="display:flex;gap:10px;margin-top:12px">${[['dämmerung', '#6B3F78', '#D98A78'], ['tiefsee', '#0F3B4F', '#5CCBF5'], ['wald', '#1F3A2A', '#9ECE6A']].map(([n, a, b], i) => `<span class="mono" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:${i ? 'var(--label2)' : 'var(--label)'}"><i style="width:14px;height:14px;border-radius:4px;background:linear-gradient(180deg,${a},${b});border:1.5px solid ${i ? 'rgba(255,255,255,.18)' : 'var(--accent)'}"></i>${n}</span>`).join('')}</div>
+</div>
+<div class="mono" style="position:absolute;left:0;right:0;top:800px;text-align:center;font-size:11px;color:var(--label3)">v0.1.0 (1)</div>
+<div class="homebar"></div></div>`;
+  return page('home-outer-bc-dark', w, h, mode, body, bcCss, true);
+}
+
+function homeInnerBC() {
+  const p = inner('dark', { bc: true });
+  return p;
+}
+
+function compare(name, title, sub, items, fw, fh, s, cols) {
+  const gap = 40, pad = 60;
+  const cw = fw * s;
+  const w = pad * 2 + cols * cw + (cols - 1) * gap;
+  const h = 130 + fh * s + 120;
+  const frame = (i, [file, label, text]) => {
+    const x = pad + i * (cw + gap);
+    return `<div style="position:absolute;left:${x}px;top:120px;width:${cw}px;height:${fh * s}px;border-radius:${fw > 800 ? 18 : 40 * s}px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.45)">
+<iframe src="${file}.html" width="${fw}" height="${fh}" style="border:0;transform:scale(${s});transform-origin:0 0"></iframe></div>
+<div style="position:absolute;left:${x}px;width:${cw}px;top:${120 + fh * s + 18}px"><div style="font-size:18px;font-weight:700">${label}</div><div style="font-size:13.5px;color:var(--label2);margin-top:4px;line-height:1.45">${text}</div></div>`;
+  };
+  const body = `<div style="position:absolute;inset:0;background:#0d0e16"></div>
+<div style="position:absolute;left:${pad}px;top:36px"><div style="font-size:24px;font-weight:800">${title}</div><div style="font-size:15px;color:var(--label2);margin-top:4px">${sub}</div></div>
+${items.map((it, i) => frame(i, it)).join('')}`;
+  return page(name, Math.round(w), Math.round(h), 'dark', body, '', false);
+}
+
+const outerB = homeOuter('dark');
+const innerB = inner('dark');
+const outerC = ['nacht', 'glut', 'papier'].map(homeOuterC);
+const innerC = homeInnerC('nacht');
+const outerBC = homeOuterBC();
+const innerBC = homeInnerBC();
+const textB = 'Atmosphärischer Horizont, Glas, Mono-Labels und Slash-Befehle.';
+const textC = 'Kachelwerk: gleichmäßige Abstände, klare Rahmen, fokussierte Kachel, Launcher, Mono durchgehend, Themen.';
+const textBC = 'Horizont-Kopf von B mit dem Kachelraster, den Rahmen und der Leiste von C.';
 const pages = [
-  directions(),
-  homeOuter('dark'), homeOuter('light'),
+  compare('compare-outer-dark', 'Orbit · äußeres Display', 'Drei Varianten, gleicher Inhalt', [[outerB.name, 'B · Horizont-Konsole', textB], [outerC[0].name, 'C · Kachelwerk', textC], [outerBC.name, 'B+C · Horizont-Kacheln', textBC]], 402, 874, 0.8, 3),
+  compare('compare-inner-dark', 'Orbit · inneres Display (1000 × 704 pt)', 'Drei Varianten, gleicher Inhalt, rechts die System-Statusspalte', [[innerB.name, 'B · Horizont-Konsole', textB], [innerC.name, 'C · Kachelwerk', textC], [innerBC.name, 'B+C · Horizont-Kacheln', textBC]], 1000, 704, 0.5, 3),
+  compare('compare-themes-c', 'Orbit · Variante C mit drei Themen', 'Ein Thema färbt App, Widgets und Watch gleich. Wechsel per /thema.', outerC.map((p, i) => [p.name, ['Nacht', 'Glut', 'Papier'][i], ['kühles Blau, dunkel', 'warmes Orange, dunkel', 'Violett auf Papier, hell'][i]]), 402, 874, 0.8, 3),
+  outerB, homeOuter('light'),
   steps('dark'),
   command('dark'),
-  inner('light'), inner('dark'),
+  inner('light'), innerB,
   widgets('dark'),
   lock('dark'),
   watch(),
+  ...outerC, innerC, outerBC, innerBC,
 ];
 
 function findChrome() {
