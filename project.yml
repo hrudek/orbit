@@ -163,6 +163,7 @@ targets:
       - OrbitWatchWidgets
       - Shared
       - OrbitWatch/StepSnapshot.swift
+      - OrbitWatch/StepReader.swift
     info:
       path: OrbitWatchWidgets/Info.plist
       properties:

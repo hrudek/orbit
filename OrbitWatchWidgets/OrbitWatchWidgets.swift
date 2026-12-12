@@ -14,8 +14,8 @@ struct StepEntry: TimelineEntry {
     }
 }
 
-/// Reads the step count the Watch app caches in the App Group; this extension has no HealthKit access.
-/// The app reloads the timelines when the count changes; the hourly policy only covers missed reloads.
+/// Queries HealthKit (access is granted in the Watch app) and falls back to the App Group cache
+/// when HealthKit refuses, e.g. before access was granted or while the watch is locked.
 struct StepProvider: TimelineProvider {
     func placeholder(in context: Context) -> StepEntry {
         StepEntry(date: .now, steps: 6_400)
@@ -30,16 +30,32 @@ struct StepProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<StepEntry>) -> Void) {
-        let now = Date.now
-        let cached = StepSnapshot.load()
-        let calendar = Calendar.current
-        let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
-        let entries = [
-            StepEntry(date: now, steps: cached.steps(on: now)),
-            StepEntry(date: midnight, steps: 0),
-        ]
-        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(60 * 60))))
+        let reply = TimelineReply(send: completion)
+        Task {
+            let now = Date.now
+            let steps = await todaysSteps(now: now)
+            let calendar = Calendar.current
+            let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+            let entries = [
+                StepEntry(date: now, steps: steps),
+                StepEntry(date: midnight, steps: 0),
+            ]
+            reply.send(Timeline(entries: entries, policy: .after(now.addingTimeInterval(30 * 60))))
+        }
     }
+
+    private func todaysSteps(now: Date) async -> Int {
+        guard let steps = await StepReader().todaysSteps() else {
+            return StepSnapshot.load().steps(on: now)
+        }
+        StepSnapshot(steps: steps, date: now).save()
+        return steps
+    }
+}
+
+/// WidgetKit's completion handler is not Sendable; WidgetKit accepts the call from any thread.
+private struct TimelineReply: @unchecked Sendable {
+    let send: (Timeline<StepEntry>) -> Void
 }
 
 struct StepComplicationView: View {
