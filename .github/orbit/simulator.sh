@@ -71,7 +71,7 @@ run_tests() {
 }
 
 # The iOS app runs with sample data (-OrbitDemoData) so no permission prompt covers it;
-# -OrbitRoute opens a mini-app or its widget preview.
+# -OrbitRoute opens a screen (see OrbitRoute in Orbit/Navigation.swift).
 launch() {
   local udid=$1 bundle=$2; shift 2
   xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
@@ -93,10 +93,10 @@ shoot() {
   sleep "${SETTLE_SECONDS:-8}"
   capture "$udid" "$out/$name"
   if [[ "$bundle" == dev.rudek.orbit ]]; then
-    for route in miniapp/steps widgets/steps; do
+    for route in overview miniapp/steps widgets/steps widgets watch keyboard; do
       launch "$udid" "$bundle" -OrbitRoute "$route"
       sleep 4
-      capture "$udid" "$out/$name-${route%%/*}"
+      capture "$udid" "$out/$name-${route//\//-}"
     done
     xcrun simctl ui "$udid" appearance dark
     launch "$udid" "$bundle" -OrbitRoute miniapp/steps
