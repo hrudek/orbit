@@ -1,67 +1,93 @@
 import SwiftUI
 
-struct MiniApp: Identifiable, Hashable {
-    let id: String
-    let name: String
-    let symbol: String
-    let summary: String
-
-    static let placeholders = [
-        MiniApp(id: "home", name: "Übersicht", symbol: "circle.hexagongrid", summary: "Hier erscheinen deine Mini-Apps."),
-        MiniApp(id: "widgets", name: "Widgets", symbol: "square.grid.2x2", summary: "Widgets für Home- und Sperrbildschirm."),
-        MiniApp(id: "watch", name: "Watch", symbol: "applewatch", summary: "Komplikationen und Inhalte für die Apple Watch."),
-        MiniApp(id: "keyboard", name: "Tastatur", symbol: "keyboard", summary: "Die Orbit-Tastatur in den Einstellungen aktivieren."),
-    ]
-}
-
 struct ContentView: View {
-    @State private var selection: MiniApp.ID?
+    let model: OrbitModel
+    @State private var selection: MiniAppManifest.ID?
+    @State private var widgetPreview: MiniAppManifest?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
         NavigationSplitView {
-            List(MiniApp.placeholders, selection: $selection) { app in
-                Label(app.name, systemImage: app.symbol)
+            List(model.miniApps, selection: $selection) { app in
+                MiniAppRow(app: app)
             }
             .navigationTitle("Orbit")
+            .safeAreaInset(edge: .bottom) {
+                Text("Version \(Bundle.main.marketingVersion)")
+                    .font(.footnote.monospaced())
+                    .foregroundStyle(.tertiary)
+                    .padding(.bottom, 8)
+            }
+            .overlay {
+                if model.miniApps.isEmpty {
+                    ContentUnavailableView("Keine Mini-Apps", systemImage: "circle.hexagongrid")
+                }
+            }
         } detail: {
-            if let app = MiniApp.placeholders.first(where: { $0.id == selection }) {
-                MiniAppPlaceholder(app: app, wide: horizontalSizeClass == .regular)
+            if let app = selection.flatMap { model.manifest(id: $0) } {
+                MiniAppScreen(app: app, snapshot: model.snapshot) {
+                    widgetPreview = app
+                }
             } else {
                 ContentUnavailableView("Mini-App wählen", systemImage: "circle.hexagongrid")
             }
         }
+        .sheet(item: $widgetPreview) { app in
+            NavigationStack {
+                WidgetGallery(app: app, snapshot: model.snapshot)
+                    .toolbar {
+                        Button("Fertig") { widgetPreview = nil }
+                    }
+            }
+        }
         .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
             if sizeClass == .regular, selection == nil {
-                selection = MiniApp.placeholders.first?.id
+                selection = model.miniApps.first?.id
             }
+        }
+        .onOpenURL(perform: open)
+        .task {
+            // Screenshots open a screen directly: -OrbitRoute miniapp/<id> or widgets/<id>.
+            if let route = UserDefaults.standard.string(forKey: "OrbitRoute"),
+               let url = URL(string: "\(OrbitShared.urlScheme)://\(route)") {
+                open(url)
+            }
+        }
+    }
+
+    /// `orbit://miniapp/<id>` opens a mini-app, `orbit://widgets/<id>` its widget preview.
+    private func open(_ url: URL) {
+        guard url.scheme == OrbitShared.urlScheme, let id = url.pathComponents.dropFirst().first,
+              let app = model.manifest(id: id) else { return }
+        selection = app.id
+        if url.host() == "widgets" {
+            widgetPreview = app
         }
     }
 }
 
-struct MiniAppPlaceholder: View {
-    let app: MiniApp
-    let wide: Bool
+struct MiniAppRow: View {
+    let app: MiniAppManifest
 
     var body: some View {
-        let layout = wide
-            ? AnyLayout(HStackLayout(alignment: .center, spacing: 32))
-            : AnyLayout(VStackLayout(spacing: 16))
-        layout {
+        HStack(spacing: 12) {
             Image(systemName: app.symbol)
-                .font(.system(size: wide ? 96 : 64))
-                .foregroundStyle(.tint)
-            VStack(alignment: wide ? .leading : .center, spacing: 8) {
-                Text(app.name).font(.largeTitle.bold())
-                Text(app.summary).foregroundStyle(.secondary)
-                Text("Version \(Bundle.main.marketingVersion)")
-                    .font(.footnote.monospaced())
-                    .foregroundStyle(.tertiary)
+                .font(.title3)
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(app.tintColor.gradient, in: .rect(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(app.name)
+                    .font(.headline)
+                if let summary = app.summary {
+                    Text(summary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
             }
-            .multilineTextAlignment(wide ? .leading : .center)
         }
-        .padding()
-        .navigationTitle(app.name)
+        .padding(.vertical, 4)
     }
 }
 
