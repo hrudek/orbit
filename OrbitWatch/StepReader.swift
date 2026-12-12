@@ -27,7 +27,7 @@ final class StepReader: @unchecked Sendable {
         let start = Calendar.current.startOfDay(for: .now)
         let samples = HKSamplePredicate.quantitySample(
             type: stepType,
-            predicate: HKQuery.predicateForSamples(withStart: start, end: nil, options: .strictStartDate))
+            predicate: HKQuery.predicateForSamples(withStart: start, end: nil, options: []))
         let query = HKStatisticsQueryDescriptor(predicate: samples, options: .cumulativeSum)
         do {
             let statistics = try await query.result(for: store)

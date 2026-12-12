@@ -28,7 +28,7 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
             }
             Task {
                 await StepCounter.shared.start()
-                await StepCounter.shared.refresh()
+                await StepCounter.shared.refreshIfStale()
                 StepCounter.scheduleBackgroundRefresh()
                 refresh.setTaskCompletedWithSnapshot(false)
             }

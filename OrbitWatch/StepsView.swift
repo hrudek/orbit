@@ -1,11 +1,13 @@
+import Combine
 import SwiftUI
 
 struct StepsView: View {
     let counter: StepCounter
     @Environment(\.scenePhase) private var scenePhase
+    @State private var today = Date.now
 
     var body: some View {
-        let steps = counter.snapshot.steps(on: .now)
+        let steps = counter.snapshot.steps(on: today)
         ScrollView {
             VStack(spacing: 10) {
                 StepRing(steps: steps)
@@ -30,8 +32,13 @@ struct StepsView: View {
         .task { await counter.start() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                today = .now
                 Task { await counter.refresh() }
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+            today = .now
+            Task { await counter.refresh() }
         }
     }
 }

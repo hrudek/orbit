@@ -109,8 +109,7 @@ struct StepComplicationView: View {
 
     static func compact(_ steps: Int) -> String {
         guard steps >= 1_000 else { return steps.formatted() }
-        let thousands = Double(steps) / 1_000
-        return thousands.formatted(.number.precision(.fractionLength(steps < 10_000 ? 1 : 0))) + "k"
+        return steps.formatted(.number.notation(.compactName).precision(.significantDigits(1...2)).rounded(rule: .down))
     }
 }
 

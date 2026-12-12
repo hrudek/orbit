@@ -11,7 +11,7 @@ final class StepCounter {
     private(set) var needsAuthorization = false
 
     private let reader = StepReader()
-    @ObservationIgnored private var started = false
+    @ObservationIgnored private var startup: Task<Void, Never>?
 
     var isAvailable: Bool {
         reader.isAvailable
@@ -20,10 +20,19 @@ final class StepCounter {
     private init() {}
 
     func start() async {
-        guard isAvailable, !started else { return }
+        if startup == nil {
+            startup = Task { await begin() }
+        }
+        await startup?.value
+    }
+
+    private func begin() async {
+        guard isAvailable else { return }
         needsAuthorization = await reader.needsAuthorization()
-        guard !needsAuthorization, !started else { return }
-        started = true
+        guard !needsAuthorization else {
+            startup = nil
+            return
+        }
         await reader.observe { await StepCounter.shared.refresh() }
         Self.scheduleBackgroundRefresh()
         await refresh()
@@ -45,6 +54,11 @@ final class StepCounter {
         if previous.steps(on: now) != steps {
             WidgetCenter.shared.reloadTimelines(ofKind: StepSnapshot.widgetKind)
         }
+    }
+
+    func refreshIfStale() async {
+        guard Date.now.timeIntervalSince(snapshot.date) > 60 else { return }
+        await refresh()
     }
 
     /// Fallback for when HealthKit background delivery is throttled.

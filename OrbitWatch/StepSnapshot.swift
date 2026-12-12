@@ -1,8 +1,5 @@
 import Foundation
 
-/// Today's step count as cached in the App Group, shared by the Watch app and its complications.
-/// The complication falls back to it when HealthKit refuses the query (no access yet, device locked).
-/// Later units may move the Watch onto the shared mini-app renderer in Shared/; this file stays watch-local until then.
 struct StepSnapshot: Equatable, Sendable {
     static let goal = 10_000
     static let widgetKind = "OrbitSteps"
