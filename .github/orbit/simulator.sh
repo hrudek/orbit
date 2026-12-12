@@ -27,8 +27,12 @@ watch_app="$derived/Build/Products/Debug-watchsimulator/OrbitWatch.app"
 
 xcrun simctl list devicetypes -j > "$RUNNER_TEMP/simulator-logs/devicetypes.json"
 xcrun simctl list runtimes -j > "$RUNNER_TEMP/simulator-logs/runtimes.json"
-mapfile -t devices < <(python3 "$here/simulators.py" \
-  "$RUNNER_TEMP/simulator-logs/devicetypes.json" "$RUNNER_TEMP/simulator-logs/runtimes.json")
+python3 "$here/simulators.py" "$RUNNER_TEMP/simulator-logs/devicetypes.json" \
+  "$RUNNER_TEMP/simulator-logs/runtimes.json" > "$RUNNER_TEMP/simulator-logs/devices.txt"
+devices=()
+while IFS= read -r device; do
+  [[ -z "$device" ]] || devices+=("$device")
+done < "$RUNNER_TEMP/simulator-logs/devices.txt"
 (( ${#devices[@]} )) || { echo 'No simulator to screenshot'; exit 1; }
 {
   echo '### Simulators'
