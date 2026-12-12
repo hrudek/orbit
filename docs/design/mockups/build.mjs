@@ -938,20 +938,17 @@ ${eStepsWidget(night, 20, 324, 186)}
   return page(`home-outer-e-${night ? 'nacht' : 'hell'}`, w, h, mode, body, eCss(night), false);
 }
 
-function homeInnerE(night) {
-  const w = 1000, h = 704, mode = night ? 'dark' : 'light', side = 236, right = w - 64;
-  const cx = side + (right - side) / 2;
+function eSidebar(night, sel = 'home') {
+  const side = 236;
   const nav = (ic, label, { sel, trail = '', app } = {}) => `<div class="nav${sel ? ' sel' : ''}">${app || `<span class="ic" style="display:flex">${icon(ic, 18)}</span>`}<span style="flex:1">${label}</span>${trail}</div>`;
   const mini = `<span style="width:22px;height:22px;border-radius:6px;background:linear-gradient(160deg,#6BE59B,#1FAE6A);color:#fff;display:flex;align-items:center;justify-content:center">${icon('walk', 14, 2.2)}</span>`;
   const st = (s, on) => `<span style="font-size:12px;color:var(--fg2);display:flex;align-items:center;gap:6px"><i class="dot${on ? '' : ' off'}"></i>${s}</span>`;
-  const body = `<div class="e" style="position:absolute;inset:0">${bergsee(w, h, { night, hy: h * 0.62, sunX: 0.8, sunH: 0.64 })}
-${sideStatus()}
-<div class="fr" style="position:absolute;left:0;top:0;bottom:0;width:${side}px;border-radius:0;border-width:0 1px 0 0;box-shadow:none;padding:16px 12px;display:flex;flex-direction:column;gap:2px">
+  return `<div class="fr" style="position:absolute;left:0;top:0;bottom:0;width:${side}px;border-radius:0;border-width:0 1px 0 0;box-shadow:none;padding:16px 12px;display:flex;flex-direction:column;gap:2px">
   <div style="display:flex;align-items:center;gap:9px;padding:2px 8px 14px;font-size:17px;font-weight:700">${logo(22)}Orbit<span style="flex:1"></span><span style="color:var(--fg2);display:flex">${icon('sidebar', 18)}</span></div>
   <div class="fr2" style="height:36px;border-radius:10px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;font-size:14px;color:var(--fg2);margin-bottom:10px;box-shadow:none">${icon('search', 16)}<span style="flex:1">Suchen</span><span class="ek">/</span></div>
-  ${nav('home', 'Übersicht', { sel: true })}
+  ${nav('home', 'Übersicht', { sel: sel === 'home' })}
   <div class="esec">Mini-Apps<span style="display:flex">${icon('plus', 14, 2)}</span></div>
-  ${nav('walk', 'Schritte', { app: mini, trail: '<span class="num" style="font-size:12.5px;color:var(--fg2)">6.843</span>' })}
+  ${nav('walk', 'Schritte', { sel: sel === 'steps', app: mini, trail: '<span class="num" style="font-size:12.5px;color:var(--fg2)">6.843</span>' })}
   ${nav('plus', 'Neue Mini-App')}
   <div class="esec">Einrichtung</div>
   ${nav('widget', 'Widgets', { trail: st('Bereit', true) })}
@@ -960,7 +957,15 @@ ${sideStatus()}
   <div style="flex:1"></div>
   <div style="height:1px;background:${night ? 'rgba(255,255,255,.12)' : 'rgba(29,25,52,.1)'};margin:0 6px 10px"></div>
   <div style="display:flex;align-items:center;gap:10px;padding:0 8px"><span class="fr2" style="width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;box-shadow:none;color:var(--fg2)">${icon('person', 17)}</span><div style="flex:1"><div style="font-size:13.5px;font-weight:600">iPhone Duo</div><div style="font-size:11.5px;color:var(--fg3)">Orbit 0.1.0 (1)</div></div><span style="color:var(--fg2);display:flex">${icon('gear', 17)}</span></div>
-</div>
+</div>`;
+}
+
+function homeInnerE(night) {
+  const w = 1000, h = 704, mode = night ? 'dark' : 'light', side = 236, right = w - 64;
+  const cx = side + (right - side) / 2;
+  const body = `<div class="e" style="position:absolute;inset:0">${bergsee(w, h, { night, hy: h * 0.62, sunX: 0.8, sunH: 0.64 })}
+${sideStatus()}
+${eSidebar(night)}
 ${eStepsWidget(night, side + 20, 18, 196)}
 <span class="fr" style="position:absolute;right:${w - right + 16}px;top:20px;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:15px;font-size:12.5px;font-weight:500;color:var(--fg2);box-shadow:none"><i class="dot"></i>Watch verbunden</span>
 <div style="position:absolute;left:${side}px;width:${right - side}px;top:104px;text-align:center">
@@ -971,6 +976,213 @@ ${eStepsWidget(night, side + 20, 18, 196)}
 <div style="position:absolute;left:${side}px;width:${right - side}px;bottom:22px;display:flex;justify-content:center">${eDock(night)}</div>
 </div>`;
   return page(`home-inner-e-${night ? 'nacht' : 'hell'}`, w, h, mode, body, eCss(night), false);
+}
+
+// ── E: weitere Bildschirme (Mini-App-Fenster, Launcher, Einrichtung, Widgets, Sperrbildschirm, Watch) ──
+const eCss2 = (night) => `
+.e .win{background:${night ? 'rgba(16,20,48,.74)' : 'rgba(255,255,255,.78)'};-webkit-backdrop-filter:blur(30px) saturate(160%);backdrop-filter:blur(30px) saturate(160%);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:30px;overflow:hidden;display:flex;flex-direction:column}
+.e .card{background:${night ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.72)'};border:1px solid ${night ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.9)'};border-radius:16px}
+.e .row{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.e .row+.row{border-top:1px solid ${night ? 'rgba(255,255,255,.08)' : 'rgba(29,25,52,.07)'}}
+.e .eh{font-size:13px;font-weight:600;color:var(--fg2);padding:16px 6px 7px}
+.e .foot{font-size:12.5px;color:var(--fg2);padding:7px 6px 0;line-height:1.4}
+.e .num-c{width:22px;height:22px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--acc);background:${night ? 'rgba(185,166,255,.16)' : 'rgba(106,77,240,.1)'}}
+.e .step{display:flex;gap:11px;align-items:flex-start;font-size:14px;line-height:1.4;padding:9px 14px}
+.e .rb{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:${night ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.85)'};border:1px solid var(--line);color:var(--fg)}
+.e .pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:14px;font-size:12.5px;font-weight:600;background:${night ? 'rgba(255,255,255,.08)' : 'rgba(29,25,52,.05)'}}
+.e .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:14px;font-size:15px;font-weight:600}
+.e .btn.pri{background:var(--acc);color:${night ? '#16122E' : '#fff'}}
+.e .btn.sek{background:${night ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.9)'};border:1px solid var(--line);color:var(--fg)}
+.e .warn{background:#F08A3C}
+.e .key{height:42px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:19px;background:${night ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.88)'};box-shadow:0 1px 0 ${night ? 'rgba(0,0,0,.4)' : 'rgba(60,40,100,.18)'};color:var(--fg)}
+.e .key.f{background:${night ? 'rgba(255,255,255,.07)' : 'rgba(205,198,226,.85)'};font-size:15px}
+`;
+const ePage = (name, night, w, h, body) => page(name, w, h, night ? 'dark' : 'light', body, eCss(night) + eCss2(night), false);
+const eWall = (night, w = 402, h = 874) => bergsee(w, h, { night, hy: h * 0.6, sunX: 0.74, sunH: 0.26, ampScale: 0.55 });
+const eSysBar = () => `<div style="position:absolute;left:20px;right:16px;top:56px;height:34px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600">${logo(18)}Orbit<span style="flex:1"></span><span class="fr" style="display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:15px;font-size:12.5px;font-weight:500;color:var(--fg2);box-shadow:none"><i class="dot"></i>Watch</span></div>`;
+const eStatus = (text, kind) => `<span class="pill" style="color:${kind === 'ok' ? 'var(--ok)' : kind === 'warn' ? '#E07A2C' : 'var(--fg2)'}"><i class="dot${kind === 'off' ? ' off' : ''}" style="${kind === 'warn' ? 'background:#F08A3C' : ''}"></i>${text}</span>`;
+const sysTile = (ic) => `<span class="app" style="width:46px;height:46px;border-radius:13px;background:linear-gradient(160deg,#5D5888,#35315C);color:#fff">${icon(ic, 24, 1.9)}</span>`;
+const stepsTile = (s = 46) => `<span class="app" style="width:${s}px;height:${s}px;border-radius:${Math.round(s * 0.28)}px;background:linear-gradient(160deg,#6BE59B,#1FAE6A);color:#fff">${icon('walk', Math.round(s * 0.54), 2.1)}</span>`;
+const eSteps = (items) => `<div class="card">${items.map((t, i) => `<div class="step"><span class="num-c">${i + 1}</span><span>${t}</span></div>`).join('')}</div>`;
+
+// Einheitliches Fensterchrom für Mini-Apps und Systembereiche.
+function eWindow({ left = 10, right = 10, top = 98, bottom = 12, tile, title, sub, trail = '', actions = ['more'] }, content, footer = '') {
+  return `<div class="win" style="position:absolute;left:${left}px;right:${right}px;top:${top}px;bottom:${bottom}px">
+  <div style="display:flex;align-items:center;gap:8px;padding:14px 14px 0">
+    <span class="rb">${icon('back', 19, 2.2)}</span><span style="font-size:15px;color:var(--fg2)">Übersicht</span><span style="flex:1"></span>
+    ${actions.map((a) => `<span class="rb">${icon(a, 18)}</span>`).join('')}
+  </div>
+  <div style="display:flex;align-items:center;gap:13px;padding:14px 18px 14px">${tile}<div style="flex:1;min-width:0"><div style="font-size:25px;font-weight:700;letter-spacing:-.02em">${title}</div><div style="font-size:13px;color:var(--fg2);margin-top:1px">${sub}</div></div>${trail}</div>
+  <div style="height:1px;background:var(--line);opacity:.8"></div>
+  <div style="flex:1;min-height:0;overflow:hidden;padding:2px 16px 0">${content}</div>
+  ${footer}
+</div>`;
+}
+const eScoped = (ph) => `<div style="padding:10px 14px 16px"><div class="fr2" style="height:48px;border-radius:15px;display:flex;align-items:center;gap:10px;padding:0 10px 0 14px;font-size:15px;color:var(--fg2);box-shadow:none"><span style="color:var(--acc);display:flex">${icon('sparkle', 18)}</span><span style="flex:1">${ph}</span><span class="ek">/</span></div></div>`;
+
+function stepsContent(night, big = 196) {
+  const g = night ? '#5BE39A' : '#1FA463';
+  return `<div style="display:flex;flex-direction:column;align-items:center;padding-top:22px">
+  <div style="font-size:14px;font-weight:600;color:var(--fg2)">Heute, Samstag</div>
+  <div style="position:relative;width:${big}px;height:${big}px;margin-top:18px">${ring(big, 16, 0.684, g, { glow: false })}
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="color:${g}">${icon('walk', 24, 2.2)}</span><span class="num" style="font-size:44px;font-weight:700;letter-spacing:-.03em">6.843</span><span style="font-size:14px;color:var(--fg2)">von 10.000</span></div></div>
+  <div style="align-self:stretch;margin-top:22px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:16px;font-weight:600">68 % vom Tagesziel</span><span style="font-size:13px;color:var(--fg2)">Stand 20:38</span></div>
+  <div style="height:8px;border-radius:4px;background:${night ? 'rgba(255,255,255,.1)' : 'rgba(29,25,52,.08)'};margin-top:10px;overflow:hidden"><i style="display:block;height:100%;width:68.4%;border-radius:4px;background:${g}"></i></div></div>
+  <div class="card" style="align-self:stretch;margin-top:22px"><div class="row"><span style="color:var(--fg2);display:flex">${icon('widget', 20)}</span><div style="flex:1"><div style="font-size:15px;font-weight:600">Als Widget und auf der Watch</div><div style="font-size:12.5px;color:var(--fg2)">Klein, Mittel, Sperrbildschirm, Komplikation</div></div><span style="color:var(--fg3)">${icon('chevron', 17)}</span></div></div>
+</div>`;
+}
+
+function stepsE(night) {
+  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${statusBar()}${eSysBar()}
+${eWindow({ tile: stepsTile(), title: 'Schritte', sub: 'Deine Schritte heute und dein Tagesziel.', actions: ['widget', 'more'] }, stepsContent(night), eScoped('Schritte ändern …'))}
+<div class="homebar" style="background:var(--fg)"></div></div>`;
+  return ePage(`miniapp-steps-e-${night ? 'nacht' : 'hell'}`, night, 402, 874, body);
+}
+
+function stepsInnerE(night) {
+  const w = 1000, h = 704, side = 236, right = w - 64;
+  const g = night ? '#5BE39A' : '#1FA463';
+  const content = `<div style="display:flex;gap:28px;padding-top:20px">
+  <div style="position:relative;width:220px;height:220px;flex:none">${ring(220, 18, 0.684, g, { glow: false })}<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="color:${g}">${icon('walk', 24, 2.2)}</span><span class="num" style="font-size:46px;font-weight:700;letter-spacing:-.03em">6.843</span><span style="font-size:14px;color:var(--fg2)">von 10.000</span></div></div>
+  <div style="flex:1;padding-top:16px"><div style="font-size:14px;font-weight:600;color:var(--fg2)">Heute, Samstag</div><div style="font-size:30px;font-weight:700;letter-spacing:-.02em;margin-top:4px">68 % vom Tagesziel</div><div style="font-size:14px;color:var(--fg2);margin-top:4px">Noch 3.157 Schritte · Stand 20:38</div>
+  <div style="height:8px;border-radius:4px;background:${night ? 'rgba(255,255,255,.1)' : 'rgba(29,25,52,.08)'};margin-top:18px;overflow:hidden"><i style="display:block;height:100%;width:68.4%;border-radius:4px;background:${g}"></i></div>
+  <div class="card" style="margin-top:22px"><div class="row"><span style="color:var(--fg2);display:flex">${icon('widget', 20)}</span><div style="flex:1"><div style="font-size:15px;font-weight:600">Als Widget und auf der Watch</div><div style="font-size:12.5px;color:var(--fg2)">Klein, Mittel, Sperrbildschirm, Komplikation</div></div><span style="color:var(--fg3)">${icon('chevron', 17)}</span></div></div></div></div>`;
+  const body = `<div class="e" style="position:absolute;inset:0">${bergsee(w, h, { night, hy: h * 0.62, sunX: 0.8, sunH: 0.64 })}${sideStatus()}${eSidebar(night, 'steps')}
+${eWindow({ left: side + 18, right: w - right + 14, top: 16, bottom: 16, tile: stepsTile(), title: 'Schritte', sub: 'Deine Schritte heute und dein Tagesziel.', actions: ['widget', 'more'] }, content, eScoped('Schritte ändern …'))}</div>`;
+  return ePage(`miniapp-steps-inner-e-${night ? 'nacht' : 'hell'}`, night, w, h, body);
+}
+
+function launcherE(night) {
+  const g = night ? '#B9A6FF' : '#6A4DF0';
+  const kb = [['q', 'w', 'e', 'r', 't', 'z', 'u', 'i', 'o', 'p', 'ü'], ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ö', 'ä'], ['y', 'x', 'c', 'v', 'b', 'n', 'm']];
+  const keys = `<div style="position:absolute;left:0;right:0;bottom:0;height:262px;padding:8px 4px 0;background:${night ? 'rgba(10,12,32,.55)' : 'rgba(225,220,240,.6)'};-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)">
+${kb.map((r, i) => `<div style="display:flex;gap:5px;justify-content:center;margin-bottom:10px;padding:0 ${i === 2 ? 44 : 0}px">${r.map((k) => `<span class="key" style="flex:1">${k}</span>`).join('')}</div>`).join('')}
+<div style="display:flex;gap:6px;padding:0 2px"><span class="key f" style="width:86px">123</span><span class="key" style="flex:1;font-size:15px">Leerzeichen</span><span class="key" style="width:86px;font-size:15px;background:var(--acc);color:${night ? '#16122E' : '#fff'}">Los</span></div></div>`;
+  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}
+<div style="position:absolute;inset:0;background:${night ? 'rgba(8,10,28,.45)' : 'rgba(245,240,250,.4)'};-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)"></div>
+${statusBar()}
+<div style="position:absolute;left:16px;right:16px;top:60px;display:flex;align-items:center;gap:12px">
+  <div class="fr2" style="flex:1;height:52px;border-radius:16px;display:flex;align-items:center;gap:10px;padding:0 14px;font-size:17px;border:1.5px solid ${g}">${icon('search', 19)}<span>Schritte in Prozent</span><i style="width:2px;height:22px;background:${g};margin-left:-8px;border-radius:1px"></i></div>
+  <span style="font-size:16px;font-weight:600;color:${g}">Abbrechen</span></div>
+<div style="position:absolute;left:16px;right:16px;top:126px">
+  <div class="eh" style="padding-top:4px">Mini-Apps</div>
+  <div class="card"><div class="row">${stepsTile(36)}<div style="flex:1"><div style="font-size:15px;font-weight:600">Schritte</div><div style="font-size:12.5px;color:var(--fg2)">6.843 von 10.000 · 68 %</div></div><span class="pill">Öffnen</span></div></div>
+  <div class="eh">Neue Mini-App</div>
+  <div class="card" style="padding:14px">
+    <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:${g}">${icon('sparkle', 16)}Vorschlag von Orbit</div>
+    <div style="display:flex;align-items:center;gap:14px;margin-top:12px">
+      <div style="position:relative;width:66px;height:66px;flex:none">${ring(66, 8, 0.684, night ? '#5BE39A' : '#1FA463', { glow: false })}<span class="num" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700">68 %</span></div>
+      <div style="flex:1"><div style="font-size:17px;font-weight:700">Schritte in Prozent</div><div style="font-size:12.5px;color:var(--fg2);margin-top:2px;line-height:1.4">Ring und Prozentzahl vom Tagesziel. Nutzt die Schrittdaten aus Health.</div></div></div>
+    <div style="display:flex;gap:8px;margin-top:14px"><span class="btn pri" style="flex:1">Erstellen</span><span class="btn sek" style="flex:1">Anpassen</span></div>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:14px">${['/neu', '/widget', '/watch'].map((c) => `<span class="ek" style="height:28px;padding:0 10px;font-size:12.5px">${c}</span>`).join('')}</div>
+</div>
+${keys}
+<div class="homebar" style="background:var(--fg)"></div></div>`;
+  return ePage(`launcher-e-${night ? 'nacht' : 'hell'}`, night, 402, 874, body);
+}
+
+function setupE(kind, night) {
+  const cfg = {
+    widgets: {
+      ic: 'widget', title: 'Widgets', sub: 'Mini-Apps auf Home- und Sperrbildschirm', st: eStatus('Bereit', 'ok'),
+      content: `<div class="eh">Home-Bildschirm</div>${eSteps(['Halte eine freie Stelle auf dem Home-Bildschirm gedrückt und tippe auf „Bearbeiten“, dann auf „Widget hinzufügen“.', 'Suche „Orbit“ und wähle das Widget „Mini-App“ in der gewünschten Größe.', 'Halte das Widget gedrückt, tippe auf „Widget bearbeiten“ und wähle die Mini-App.'])}
+<div class="eh">Sperrbildschirm</div>${eSteps(['Halte den Sperrbildschirm gedrückt und tippe auf „Anpassen“, dann auf „Sperrbildschirm“.', 'Tippe auf den Widget-Bereich und wähle unter „Orbit“ das Widget „Mini-App“.', 'Tippe auf das Widget und wähle die Mini-App.'])}
+<div class="eh">Mini-Apps mit Widget</div><div class="card"><div class="row">${stepsTile(32)}<span style="flex:1;font-size:15px;font-weight:600">Schritte</span><span class="pill" style="color:var(--acc)">Vorschau</span></div></div>`,
+    },
+    watch: {
+      ic: 'watch', title: 'Watch', sub: 'Orbit auf der Apple Watch', st: eStatus('Verbunden', 'ok'),
+      content: `<div class="eh">Status</div><div class="card"><div class="row"><span style="flex:1;font-size:15px">Status</span>${eStatus('Verbunden', 'ok')}</div><div class="row" style="font-size:14px;color:var(--fg2)">Orbit ist auf deiner Apple Watch installiert.</div></div>
+<div class="eh">Komplikation „Schritte“</div><div class="card"><div class="row" style="gap:14px"><div style="position:relative;width:54px;height:54px;flex:none;border-radius:50%;background:#000">${ring(54, 6, 0.684, '#5BE39A', { glow: false })}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#5BE39A">${icon('walk', 20, 2.2)}</span></div><span style="font-size:14px;color:var(--fg2);line-height:1.4">Zeigt deine heutigen Schritte und den Fortschritt zum Tagesziel auf dem Zifferblatt.</span></div></div>
+<div style="height:10px"></div>${eSteps(['Halte das Zifferblatt der Apple Watch gedrückt und tippe auf „Bearbeiten“.', 'Wische bis zu den Komplikationen und tippe auf einen Platz.', 'Wähle unter „Orbit“ die Komplikation „Schritte“ und drücke die Digital Crown.'])}`,
+    },
+    tastatur: {
+      ic: 'keyboard', title: 'Tastatur', sub: 'Orbit als Tastatur in jeder App', st: eStatus('Aus', 'warn'),
+      content: `<div class="eh">Status</div><div class="card"><div class="row"><span style="flex:1;font-size:15px">Status</span>${eStatus('Aus', 'warn')}</div></div>
+<div class="eh">Aktivieren</div>${eSteps(['Tippe auf „Einstellungen öffnen“.', 'Tippe auf „Tastaturen“ und aktiviere „Orbit“.'])}
+<div class="btn pri" style="width:100%;margin-top:10px">${icon('gear', 18)}Einstellungen öffnen</div>
+<div class="foot">Alternativ: Einstellungen › Allgemein › Tastatur › Tastaturen › Tastatur hinzufügen › Orbit.</div>
+<div class="eh">Ausprobieren</div><div class="card" style="height:96px;padding:12px 14px;font-size:15px;color:var(--fg3)">Hier tippen</div>
+<div class="foot">Halte beim Tippen die Globus-Taste gedrückt und wähle „Orbit“.</div>`,
+    },
+  }[kind];
+  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${statusBar()}${eSysBar()}
+${eWindow({ tile: sysTile(cfg.ic), title: cfg.title, sub: cfg.sub, trail: cfg.st, actions: [] }, cfg.content)}
+<div class="homebar" style="background:var(--fg)"></div></div>`;
+  return ePage(`setup-${kind}-e-${night ? 'nacht' : 'hell'}`, night, 402, 874, body);
+}
+
+function widgetsE(night) {
+  const g = night ? '#5BE39A' : '#1FA463';
+  const wbg = night ? 'rgba(20,24,56,.62)' : 'rgba(255,255,255,.78)';
+  const tile = (x, y, wd, inner, label) => `<div class="fr2" style="position:absolute;left:${x}px;top:${y}px;width:${wd}px;height:170px;border-radius:24px;padding:16px;background:${wbg}">${inner}</div><div style="position:absolute;left:${x}px;width:${wd}px;top:${y + 176}px;text-align:center;font-size:12px;font-weight:500;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)">${label}</div>`;
+  const small = `<div style="display:flex;justify-content:space-between;align-items:flex-start"><div style="position:relative;width:64px;height:64px">${ring(64, 8, 0.684, g, { glow: false })}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${g}">${icon('walk', 22, 2.2)}</span></div><span style="font-size:12px;font-weight:600;color:var(--fg2)">68 %</span></div><div style="margin-top:14px;font-size:13px;font-weight:600;color:var(--fg2)">Schritte</div><div class="num" style="font-size:28px;font-weight:700;letter-spacing:-.02em">6.843</div>`;
+  const empty = `<div style="height:100%;display:flex;flex-direction:column;justify-content:space-between"><span class="app" style="width:40px;height:40px;border-radius:12px;background:${night ? 'rgba(255,255,255,.1)' : 'rgba(106,77,240,.1)'};color:var(--acc)">${icon('grid', 20)}</span><div><div style="font-size:15px;font-weight:700">Mini-App</div><div style="font-size:12px;color:var(--fg2);line-height:1.35;margin-top:2px">Halte gedrückt, um eine Mini-App zu wählen.</div></div></div>`;
+  const medium = `<div style="display:flex;gap:18px;align-items:center;height:100%"><div style="position:relative;width:118px;height:118px;flex:none">${ring(118, 13, 0.684, g, { glow: false })}<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="color:${g}">${icon('walk', 20, 2.2)}</span><span class="num" style="font-size:20px;font-weight:700">68 %</span></div></div>
+  <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--fg2)">Schritte</div><div class="num" style="font-size:34px;font-weight:700;letter-spacing:-.02em">6.843</div><div style="font-size:13px;color:var(--fg2)">von 10.000</div><div style="height:6px;border-radius:3px;background:${night ? 'rgba(255,255,255,.12)' : 'rgba(29,25,52,.08)'};margin-top:12px;overflow:hidden"><i style="display:block;height:100%;width:68.4%;background:${g}"></i></div><div style="font-size:11.5px;color:var(--fg3);margin-top:6px">Stand 20:38</div></div></div>`;
+  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${statusBar()}
+${tile(24, 84, 170, small, 'Orbit')}${tile(208, 84, 170, empty, 'Orbit')}${tile(24, 310, 354, medium, 'Orbit')}
+<div class="fr" style="position:absolute;left:12px;right:12px;bottom:18px;height:96px;border-radius:34px;display:flex;align-items:center;justify-content:space-around;padding:0 14px">${['#7C7AE8', '#5BC0EB', '#F2A65A', '#9AD48A'].map((c) => `<span style="width:62px;height:62px;border-radius:16px;background:linear-gradient(160deg,${c},color-mix(in srgb,${c} 60%,#2b2850));opacity:.85"></span>`).join('')}</div>
+<div class="homebar" style="background:#fff"></div></div>`;
+  return ePage(`widgets-e-${night ? 'nacht' : 'hell'}`, night, 402, 874, body);
+}
+
+function lockE(night) {
+  const v = 'rgba(255,255,255,.92)', sh = 'text-shadow:0 1px 8px rgba(40,20,80,.35)', acc = night ? 'rgba(255,255,255,.18)' : 'rgba(40,28,90,.26)';
+  const body = `<div class="e" style="position:absolute;inset:0;color:#fff">${eWall(night)}${statusBar().replace('class="status"', 'class="status" style="color:#fff"')}
+<div style="position:absolute;left:0;right:0;top:96px;text-align:center;${sh}">
+  <div style="font-size:18px;font-weight:600;display:inline-flex;align-items:center;gap:7px;color:${v}">Sa. 12. Dez. <span style="opacity:.7">·</span> ${icon('walk', 16, 2.2)} 6.843 Schritte</div>
+  <div class="clock" style="font-size:104px;color:#fff;margin-top:2px;font-weight:700">20:41</div>
+</div>
+<div style="position:absolute;left:0;right:0;top:262px;display:flex;justify-content:center;gap:14px">
+  <div style="position:relative;width:72px;height:72px;border-radius:50%;background:${acc};-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)"><svg width="72" height="72" viewBox="0 0 72 72" style="position:absolute;inset:0;transform:rotate(135deg)"><circle cx="36" cy="36" r="29" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 29 * 0.75} 999"/><circle cx="36" cy="36" r="29" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 29 * 0.75 * 0.684} 999"/></svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">${icon('walk', 18, 2.3)}<span class="num" style="font-size:12px;font-weight:700">6.843</span></div></div>
+  <div style="width:170px;height:72px;border-radius:18px;background:${acc};-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:10px 12px">
+    <div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700">${icon('walk', 14, 2.3)}Schritte</div><div class="num" style="font-size:22px;font-weight:700;line-height:1.1">6.843</div>
+    <div style="height:5px;border-radius:3px;background:rgba(255,255,255,.3);margin-top:5px"><i style="display:block;height:100%;width:68.4%;border-radius:3px;background:#fff"></i></div></div>
+</div>
+<div style="position:absolute;left:46px;right:46px;bottom:52px;display:flex;justify-content:space-between">${['flash', 'camera'].map((i) => `<span style="width:50px;height:50px;border-radius:50%;background:${acc};-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center">${icon(i, 22)}</span>`).join('')}</div>
+<div class="homebar" style="background:#fff"></div></div>`;
+  return ePage(`lockscreen-e-${night ? 'nacht' : 'hell'}`, night, 402, 874, body);
+}
+
+function watchE() {
+  const g = '#5BE39A';
+  const face = (inner, bg = '#000') => `<div style="width:200px;height:244px;border-radius:52px;padding:10px;background:linear-gradient(160deg,#3a3a46,#15151c);box-shadow:0 20px 40px rgba(0,0,0,.4)"><div style="position:relative;width:180px;height:224px;border-radius:42px;overflow:hidden;background:${bg};color:#fff">${inner}</div></div>`;
+  const app = `<div style="position:absolute;left:14px;top:12px;font-size:13px;font-weight:600;color:${g}">Schritte</div><div style="position:absolute;right:14px;top:12px;font-size:13px;font-weight:600">20:41</div>
+  <div style="position:absolute;left:30px;top:44px;width:120px;height:120px">${ring(120, 13, 0.684, g, { glow: false })}<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="color:${g}">${icon('walk', 18, 2.3)}</span><span class="num" style="font-size:26px;font-weight:700">6.843</span></div></div>
+  <div style="position:absolute;left:0;right:0;top:176px;text-align:center;font-size:13px;color:rgba(255,255,255,.7)">von 10.000 · 68 %</div>`;
+  const wf = `<div style="position:absolute;inset:0">${bergsee(180, 224, { night: true, hy: 224 * 0.62, sunX: 0.7, sunH: 0.5, ampScale: 0.6 })}</div>
+  <div class="clock" style="position:absolute;right:16px;top:18px;font-size:44px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.4)">20:41</div>
+  <div style="position:absolute;left:14px;bottom:16px;width:50px;height:50px;border-radius:50%;background:rgba(0,0,0,.55)">${ring(50, 5, 0.684, g, { glow: false })}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${g}">${icon('walk', 18, 2.3)}</span></div>
+  <div style="position:absolute;left:72px;right:12px;bottom:22px;height:38px;border-radius:12px;background:rgba(0,0,0,.45);padding:5px 9px;font-size:11px;line-height:1.25"><div style="color:${g};font-weight:700">Schritte</div><div class="num" style="font-size:14px;font-weight:700">6.843</div></div>`;
+  const body = `<div class="e" style="position:absolute;inset:0">${bergsee(620, 400, { night: true, hy: 400 * 0.62, sunX: 0.75, sunH: 0.5 })}
+<div style="position:absolute;inset:0;background:rgba(8,10,28,.35)"></div>
+<div style="position:absolute;left:0;right:0;top:56px;display:flex;justify-content:center;gap:60px">${face(app)}${face(wf)}</div>
+<div style="position:absolute;left:0;right:0;bottom:24px;display:flex;justify-content:center;gap:60px;font-size:13px;font-weight:600;color:rgba(255,255,255,.85)"><span style="width:200px;text-align:center">Orbit-App: Schritte</span><span style="width:200px;text-align:center">Zifferblatt mit Komplikation</span></div></div>`;
+  return ePage('watch-e', true, 620, 400, body);
+}
+
+// Übersichtsblatt mit gemischten Größen: Reihen gleicher Höhe.
+function overview(name, title, sub, rows) {
+  const pad = 60, gap = 34;
+  let y = 120, html = '', maxW = 0;
+  for (const row of rows) {
+    let x = pad;
+    const rh = row.h;
+    html += `<div style="position:absolute;left:${pad}px;top:${y}px;font-size:15px;font-weight:700;color:var(--label2)">${row.title}</div>`;
+    y += 30;
+    for (const it of row.items) {
+      const s = rh / it.h, cw = it.w * s;
+      html += `<div style="position:absolute;left:${x}px;top:${y}px;width:${cw}px;height:${rh}px;border-radius:${it.w > 800 ? 14 : it.w > 500 ? 18 : 28}px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.45)"><iframe src="${it.name}.html" width="${it.w}" height="${it.h}" style="border:0;transform:scale(${s});transform-origin:0 0"></iframe></div>
+<div style="position:absolute;left:${x}px;width:${cw}px;top:${y + rh + 10}px;font-size:13px;font-weight:600;text-align:center">${it.label}</div>`;
+      x += cw + gap;
+    }
+    maxW = Math.max(maxW, x - gap + pad);
+    y += rh + 56;
+  }
+  const body = `<div style="position:absolute;inset:0;background:#0d0e16"></div>
+<div style="position:absolute;left:${pad}px;top:36px"><div style="font-size:26px;font-weight:800">${title}</div><div style="font-size:15px;color:var(--label2);margin-top:4px">${sub}</div></div>${html}`;
+  return page(name, Math.round(maxW), Math.round(y), 'dark', body, '', false);
 }
 
 // Ältere Runden (A–D, C-Themen, sechs Hintergründe): nur mit ALL=1, um das Repo schlank zu halten.
@@ -1014,18 +1226,18 @@ function archivePages() {
   ];
 }
 
-const abendsee = wallpapers.find((wp) => wp.key === 'abendsee');
 function finalPages() {
-  const outerE = [homeOuterE(false), homeOuterE(true)], innerE = [homeInnerE(false), homeInnerE(true)];
-  const outerA = homeOuterBC(abendsee), innerA = homeInnerBC(abendsee);
-  const tH = 'Helle, gemalte Dämmerung. Die UI schwebt als helles Milchglas über der Landschaft.';
-  const tN = 'Dieselbe Szene zur blauen Stunde, dunkles Milchglas, für den dunklen Modus.';
-  const tA = 'Zum Vergleich: B+C-Kacheln über dem Hintergrund Abendsee.';
-  return [
-    compare('compare-e-outer', 'Orbit · E Bergsee · äußeres Display', 'E hell und E Nacht im Vergleich zu B+C mit Abendsee, gleicher Inhalt', [[outerE[0].name, 'E · Bergsee hell', tH], [outerE[1].name, 'E · Bergsee Nacht', tN], [outerA.name, 'B+C · Abendsee', tA]], 402, 874, 0.8, 3),
-    compare('compare-e-inner', 'Orbit · E Bergsee · inneres Display (1000 × 704 pt)', 'E hell und E Nacht im Vergleich zu B+C mit Abendsee, rechts die System-Statusspalte', [[innerE[0].name, 'E · Bergsee hell', tH], [innerE[1].name, 'E · Bergsee Nacht', tN], [innerA.name, 'B+C · Abendsee', tA]], 1000, 704, 0.5, 3),
-    ...outerE, ...innerE, outerA, innerA,
-  ];
+  const both = (fn) => [fn(false), fn(true)];
+  const home = both(homeOuterE), inner = both(homeInnerE), steps = both(stepsE), stepsIn = both(stepsInnerE), launch = both(launcherE);
+  const setups = ['widgets', 'watch', 'tastatur'].map((k) => both((n) => setupE(k, n)));
+  const widg = both(widgetsE), lock = both(lockE), watch = watchE();
+  const phoneRow = (i, t) => ({ title: t, h: 437, items: [[home, 'Übersicht'], [steps, 'Schritte geöffnet'], [launch, 'Launcher und KI'], [setups[0], 'Widgets'], [setups[1], 'Watch'], [setups[2], 'Tastatur'], [widg, 'Home-Bildschirm'], [lock, 'Sperrbildschirm']].map(([p, l]) => ({ ...p[i], label: l })) });
+  const sheet = overview('overview-e', 'Orbit · E Bergsee · alle Bildschirme', 'Hell und Nacht (dunkler Modus folgt automatisch), äußeres und inneres Display, Widgets, Sperrbildschirm und Watch', [
+    phoneRow(0, 'Äußeres Display · hell'),
+    phoneRow(1, 'Äußeres Display · Nacht'),
+    { title: 'Inneres Display (1000 × 704 pt) und Watch', h: 352, items: [{ ...inner[0], label: 'Übersicht · hell' }, { ...inner[1], label: 'Übersicht · Nacht' }, { ...stepsIn[0], label: 'Schritte · hell' }, { ...stepsIn[1], label: 'Schritte · Nacht' }, { ...watch, label: 'Watch-App und Komplikation' }] },
+  ]);
+  return [sheet, ...home, ...inner, ...steps, ...stepsIn, ...launch, ...setups.flat(), ...widg, ...lock, watch];
 }
 const pages = process.env.ALL ? [...finalPages(), ...archivePages()] : finalPages();
 
@@ -1045,7 +1257,7 @@ function findChrome() {
 const chrome = findChrome();
 for (const p of pages.filter((p) => !process.env.ONLY || p.name.includes(process.env.ONLY))) {
   const out = join(pngDir, `${p.name}.png`);
-  const scale = p.w > 800 ? 2 : 3;
+  const scale = p.name.startsWith('overview') ? 1.25 : 2; // 2× reicht für Mockups und hält das Repo schlank
   execFileSync(chrome, ['--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files',
     `--force-device-scale-factor=${scale}`, `--window-size=${p.w},${p.h}`, '--virtual-time-budget=2000',
     `--screenshot=${out}`, `file://${join(here, p.name + '.html')}`], { stdio: 'ignore' });
