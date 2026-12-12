@@ -8,7 +8,39 @@ Dieses Dokument beschreibt die visuelle Richtung, die Informationsarchitektur f�
 inneres Display) und Apple Watch sowie einen Umsetzungsplan für SwiftUI. Die Werte stehen in
 [`tokens.json`](tokens.json), die Mockups in [`mockups/`](mockups/).
 
-## Neue Richtung D: „Schlicht“ (aktueller Vorschlag)
+## Hintergründe für B+C (aktuelle Runde)
+
+B+C „Horizont-Kacheln“ gefällt, der Planet-Horizont mit Sternen noch nicht. Die Struktur bleibt deshalb
+genau gleich, nur der Hintergrund wechselt. Alle sechs Motive sind selbst erzeugtes SVG
+(`mockups/wallpapers.mjs`): Mittelpunktverschiebung für Bergkämme, Catmull-Rom-Kurven, Gaußsche
+Unschärfe, `feTurbulence` für Filmkorn. Es werden keine fremden Bilder verwendet.
+
+![Äußeres Display mit sechs Hintergründen](mockups/png/compare-wallpaper-outer.png)
+![Inneres Display mit sechs Hintergründen](mockups/png/compare-wallpaper-inner.png)
+
+| Name | Motiv | Wirkung |
+|---|---|---|
+| **Abendsee** | Vier Bergketten in Luftperspektive, stiller See mit unscharfer Spiegelung und Lichtstreifen | ruhig, tief, am nächsten an der ursprünglich gemochten Stimmung |
+| Polarlicht | Grün-violette Lichtvorhänge (zwei Unschärfe-Ebenen) über flachen Hügeln | lebendig, kühl, stärkster Kontrast im Kopf |
+| Höhenlinien | Topografische Linien um zwei Gipfel, warmes Licht oben rechts, nach unten ausblendend | technisch, passt zum Mono-Stil von C |
+| Dünenkamm | Sandrücken zur goldenen Stunde mit Lichtkante auf jedem Kamm, tief stehende Sonne | warm, färbt die Kacheln am stärksten |
+| Nebelwald | Nadelwald in fünf Schichten mit Nebel dazwischen | still, grünlich-grau, wirkt auf dem breiten Display am besten |
+| Farbfeld | Weiches, körniges Verlaufsnetz in Indigo, Koralle und Petrol | abstrakt, modern, ohne Motiv |
+
+Gemeinsamer Rahmen für alle Motive:
+- Filmkorn (`feTurbulence`, Überlagerung mit 12–26 % Deckkraft) und eine leichte Vignette.
+- Eine Abdunklung ab etwa einem Drittel der Höhe: Der Kopf bekommt das Bild, die Kacheln liegen ruhiger.
+- Außen liegen die Kacheln auf 60 % dunklem Glas, damit Text auf jedem Motiv lesbar bleibt.
+
+**Empfehlung: Abendsee.** Er trägt die Dämmerungsstimmung des ursprünglichen Bezugs ohne Planet und
+Sterne. Die Tiefe kommt aus den Bergschichten, die Spiegelung füllt die untere Hälfte ruhig, und die
+Palette (Indigo, Mauve, Pfirsich) passt zum violetten Akzent und zum Grün der Schritte. Als zweite Wahl
+eignet sich Höhenlinien, wenn es technischer und ruhiger sein soll.
+
+In SwiftUI wird der Hintergrund als `Canvas` gezeichnet, mit denselben Seeds wie in `wallpapers.mjs`.
+Er wird einmal pro Größe gerendert und gecacht. Das Filmkorn ist eine kleine gekachelte Rauschtextur.
+
+## Richtung D: „Schlicht“ (vorige Runde)
 
 B, C und B+C haben noch nicht überzeugt. D lässt jede Wirkung weg: kein Wallpaper, kein Glas, keine
 Verläufe, keine Sterne. Das „OS über iOS“-Gefühl soll allein aus Struktur und Konsistenz entstehen.
@@ -346,7 +378,9 @@ Einzelbilder der Varianten:
 - D: `home-outer-d1-dark.png`, `home-outer-d2-dark.png`, `home-outer-d1-light.png`,
   `home-outer-d2-light.png`, `home-inner-d1-dark.png`, `home-inner-d2-dark.png`, `home-inner-d1-light.png`,
   `home-inner-d2-light.png`, `miniapp-steps-d2-dark.png`, `miniapp-steps-d2-light.png`
-- Vergleiche: `compare-outer-d.png`, `compare-inner-d.png`, `compare-outer-dark.png`, `compare-inner-dark.png`, `compare-themes-c.png`
+- B+C mit Hintergründen: `home-outer-bc-<name>.png` und `home-inner-bc-<name>.png` für abendsee,
+  polarlicht, hoehenlinien, duenenkamm, nebelwald, farbfeld
+- Vergleiche: `compare-wallpaper-outer.png`, `compare-wallpaper-inner.png`, `compare-outer-d.png`, `compare-inner-d.png`, `compare-outer-dark.png`, `compare-inner-dark.png`, `compare-themes-c.png`
 
 Die Mockups zeigen nur, was die App heute hat bzw. mit PR #3 bekommt: die Mini-App Schritte, das
 allgemeine Mini-App-Widget und die Bereiche Widgets, Watch und Tastatur. Der KI-Entwurf „Schritte-Prozent“

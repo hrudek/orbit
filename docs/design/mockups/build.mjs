@@ -6,6 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
+import { wallpapers, wallpaperBC } from './wallpapers.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pngDir = join(here, 'png');
@@ -274,7 +275,7 @@ function sideStatus() {
 </div>`;
 }
 
-function inner(mode, { bc = false } = {}) {
+function inner(mode, { bc = false, wp } = {}) {
   const w = 1000, h = 704, t = T(mode);
   const side = 260, statusW = 64;
   const item = (ic, label, { sel = false, tc, right = '' } = {}) => `<div style="display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border-radius:12px;font-size:16px;${sel ? 'background:var(--glass-strong);font-weight:600;box-shadow:inset 0 0 0 1px var(--edge)' : ''}">
@@ -285,7 +286,7 @@ ${tc ? `<span class="badge" style="--t:${tc};width:26px;height:26px">${icon(ic, 
 <div class="head" style="font-size:15px"><span style="color:var(--label2);display:flex">${icon(ic, 19)}</span>${name}</div>
 <div style="font-size:13px;color:var(--label2);margin-top:8px;line-height:1.35">${sub}</div>
 <div class="mono" style="position:absolute;left:16px;bottom:12px;font-size:11px;letter-spacing:.06em;color:${statusColor(mode, st)}">${st}</div></div>`;
-  const body = `<div class="${bc ? 'bc' : ''}" style="position:absolute;inset:0">${wallpaper(mode, w, h, { limb: 0.62, sunX: 0.66 })}
+  const body = `<div class="${bc ? 'bc' : ''}" style="position:absolute;inset:0">${wp ? wallpaperBC(wp, w, h, { hy: h * 0.6, calmFrom: 0.42 }) : wallpaper(mode, w, h, { limb: 0.62, sunX: 0.66 })}
 ${sideStatus()}
 <div class="glass strong" style="position:absolute;left:10px;top:12px;bottom:12px;width:${side}px;border-radius:28px;padding:16px 12px;display:flex;flex-direction:column;gap:2px">
   <div style="display:flex;align-items:center;gap:8px;padding:2px 8px 14px;font-size:20px;font-weight:700">${logo(24)}Orbit<span style="flex:1"></span><span class="glass circle" style="width:34px;height:34px;box-shadow:none">${icon('sidebar', 18)}</span></div>
@@ -300,7 +301,7 @@ ${sideStatus()}
   <div style="flex:1"></div>
   <div class="mono" style="font-size:11px;color:var(--label3);padding:0 10px">VERSION 0.1.0 (1)</div>
 </div>
-${bc ? `<div style="position:absolute;left:${mx}px;width:${mw}px;top:14px;display:flex;justify-content:space-between;align-items:center"><span style="display:flex;gap:4px">${['1', '2', '3', '4'].map((n, i) => `<span class="ws${i ? '' : ' on'}">${n}</span>`).join('')}</span><span class="mono" style="font-size:12px;color:var(--label2)">horizont · dämmerung</span></div>` : ''}
+${bc ? `<div style="position:absolute;left:${mx}px;width:${mw}px;top:14px;display:flex;justify-content:space-between;align-items:center"><span style="display:flex;gap:4px">${['1', '2', '3', '4'].map((n, i) => `<span class="ws${i ? '' : ' on'}">${n}</span>`).join('')}</span><span class="mono" style="font-size:12px;color:var(--label2)">${wp ? wp.key : 'horizont · dämmerung'}</span></div>` : ''}
 <div style="position:absolute;left:${mx}px;width:${mw}px;top:62px;text-align:center">
   <div class="num" style="font-size:86px;font-weight:700;letter-spacing:-.045em;line-height:1">20:41</div>
   <div style="font-size:17px;font-weight:600;color:var(--label2);margin-top:8px">Samstag, 12. Dezember · noch 3.157 Schritte</div>
@@ -311,7 +312,7 @@ ${bc ? stepsHero(mode, gx, 314, 388, 150, 118).replace('class="tile glass"', 'cl
 ${newSlot(gx + 400, 314, 200, 150, { vertical: true })}
 <div class="sec" style="position:absolute;left:${gx + 4}px;top:504px"><span class="only-crisp">02 / </span>Einrichtung</div>
 ${card(gx, setup[0])}${card(gx + 204, setup[1])}${card(gx + 408, setup[2])}`;
-  return page(`home-inner-${bc ? 'bc-' : ''}${mode}`, w, h, mode, body + '</div>', bc ? bcCss : '');
+  return page(`home-inner-${bc ? 'bc-' : ''}${wp ? wp.key : mode}`, w, h, mode, body + '</div>', bc ? bcCss : '');
 }
 
 function steps(mode) {
@@ -634,6 +635,7 @@ ${setupC.map(([n, sub, st], i) => `<div class="pane" style="left:${mx + i * (pw 
 }
 
 const bcCss = `.bc .glass{background:rgba(12,12,30,.78);border:1.5px solid rgba(255,255,255,.14);border-radius:12px;box-shadow:none;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.calm.bc.wpx .glass{background:rgba(10,10,24,.6)}
 .bc .tile{border-radius:12px}.bc .field{border-radius:12px}.bc .ph{font-size:14.5px}
 .bc .focus{border-color:var(--accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)!important}
 .bc,.bc .head,.bc .sub,.bc .ph{font-family:${mono};letter-spacing:0}
@@ -641,13 +643,13 @@ const bcCss = `.bc .glass{background:rgba(12,12,30,.78);border:1.5px solid rgba(
 .ws{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 6px;border-radius:5px;font-size:11.5px;color:var(--label2);font-family:${mono}}
 .ws.on{background:var(--accent);color:var(--on-accent);font-weight:700}`;
 
-function homeOuterBC() {
+function homeOuterBC(wp) {
   const mode = 'dark', w = 402, h = 874, g = 8, W = w - 2 * g;
-  const body = `<div class="calm dark bc" style="position:absolute;inset:0">${calmBackdrop(mode, w, h, 400, { sunX: 0.72 })}
+  const body = `<div class="calm dark bc${wp ? ' wpx' : ''}" style="position:absolute;inset:0">${wp ? wallpaperBC(wp, w, h, { hy: h * 0.3, calmFrom: 0.27 }) : calmBackdrop(mode, w, h, 400, { sunX: 0.72 })}
 ${statusBar()}
 <div style="position:absolute;left:${g}px;right:${g}px;top:54px;height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 6px">
   <span style="display:flex;gap:4px">${sections.map((s, i) => `<span class="ws${i ? '' : ' on'}">${i + 1}</span>`).join('')}</span>
-  <span class="mono" style="font-size:11.5px;color:var(--label2)">horizont · sa 12.12.</span>
+  <span class="mono" style="font-size:11.5px;color:var(--label2)">${wp ? wp.key : 'horizont'} · sa 12.12.</span>
 </div>
 <div style="position:absolute;left:0;right:0;top:104px;text-align:center">
   <div class="mono" style="font-size:12px;color:var(--label2);letter-spacing:.06em">NOCH 3.157 SCHRITTE</div>
@@ -664,16 +666,16 @@ ${setupC.map(([n, sub, st], i) => {
   <div class="mono" style="position:absolute;left:12px;bottom:11px;font-size:11px;color:${st === 'aus' ? 'var(--label3)' : T(mode).green}">● ${st}</div></div>`;
   }).join('')}
 <div class="glass" style="position:absolute;left:${g}px;width:${W}px;top:652px;height:78px;padding:12px 14px">
-  <div class="mono" style="display:flex;justify-content:space-between;font-size:12px;color:var(--label2)"><b style="color:var(--label)">thema</b><span>horizont-palette</span></div>
+  <div class="mono" style="display:flex;justify-content:space-between;font-size:12px;color:var(--label2)"><b style="color:var(--label)">thema</b><span>${wp ? 'hintergrund: ' + wp.key : 'horizont-palette'}</span></div>
   <div style="display:flex;gap:10px;margin-top:12px">${[['dämmerung', '#6B3F78', '#D98A78'], ['tiefsee', '#0F3B4F', '#5CCBF5'], ['wald', '#1F3A2A', '#9ECE6A']].map(([n, a, b], i) => `<span class="mono" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:${i ? 'var(--label2)' : 'var(--label)'}"><i style="width:14px;height:14px;border-radius:4px;background:linear-gradient(180deg,${a},${b});border:1.5px solid ${i ? 'rgba(255,255,255,.18)' : 'var(--accent)'}"></i>${n}</span>`).join('')}</div>
 </div>
 <div class="mono" style="position:absolute;left:0;right:0;top:800px;text-align:center;font-size:11px;color:var(--label3)">v0.1.0 (1)</div>
 <div class="homebar"></div></div>`;
-  return page('home-outer-bc-dark', w, h, mode, body, bcCss, true);
+  return page(`home-outer-bc-${wp ? wp.key : 'dark'}`, w, h, mode, body, bcCss, true);
 }
 
-function homeInnerBC() {
-  const p = inner('dark', { bc: true });
+function homeInnerBC(wp) {
+  const p = inner('dark', { bc: true, wp });
   return p;
 }
 
@@ -681,12 +683,13 @@ function compare(name, title, sub, items, fw, fh, s, cols) {
   const gap = 40, pad = 60;
   const cw = fw * s;
   const w = pad * 2 + cols * cw + (cols - 1) * gap;
-  const h = 130 + fh * s + 120;
+  const rows = Math.ceil(items.length / cols), rowH = fh * s + 120;
+  const h = 130 + rows * rowH - 10;
   const frame = (i, [file, label, text]) => {
-    const x = pad + i * (cw + gap);
-    return `<div style="position:absolute;left:${x}px;top:120px;width:${cw}px;height:${fh * s}px;border-radius:${fw > 800 ? 18 : 40 * s}px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.45)">
+    const x = pad + (i % cols) * (cw + gap), y = 120 + Math.floor(i / cols) * rowH;
+    return `<div style="position:absolute;left:${x}px;top:${y}px;width:${cw}px;height:${fh * s}px;border-radius:${fw > 800 ? 18 : 40 * s}px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.45)">
 <iframe src="${file}.html" width="${fw}" height="${fh}" style="border:0;transform:scale(${s});transform-origin:0 0"></iframe></div>
-<div style="position:absolute;left:${x}px;width:${cw}px;top:${120 + fh * s + 18}px"><div style="font-size:18px;font-weight:700">${label}</div><div style="font-size:13.5px;color:var(--label2);margin-top:4px;line-height:1.45">${text}</div></div>`;
+<div style="position:absolute;left:${x}px;width:${cw}px;top:${y + fh * s + 18}px"><div style="font-size:18px;font-weight:700">${label}</div><div style="font-size:13.5px;color:var(--label2);margin-top:4px;line-height:1.45">${text}</div></div>`;
   };
   const body = `<div style="position:absolute;inset:0;background:#0d0e16"></div>
 <div style="position:absolute;left:${pad}px;top:36px"><div style="font-size:24px;font-weight:800">${title}</div><div style="font-size:15px;color:var(--label2);margin-top:4px">${sub}</div></div>
@@ -890,7 +893,12 @@ const innerD = ['d1', 'd2'].map((v) => homeInnerD(v, 'dark'));
 const textD1 = 'Reines Schwarz-Weiß, keine Rahmen um Gruppen, nur Typografie und Haarlinien.';
 const textD2 = 'Ein Signal-Orange, nummerierte Mono-Labels, Gruppen als Panels mit Haarlinie.';
 const textBCs = 'Zum Vergleich: Horizont-Kopf, Glas und Kachelraster.';
+const outerWP = wallpapers.map((wp) => homeOuterBC(wp));
+const innerWP = wallpapers.map((wp) => homeInnerBC(wp));
 const pages = [
+  compare('compare-wallpaper-outer', 'Orbit · B+C mit sechs Hintergründen · äußeres Display', 'Gleiche Struktur, nur der Hintergrund wechselt. Alle Motive sind selbst erzeugtes SVG.', wallpapers.map((wp, i) => [outerWP[i].name, wp.name, wp.text]), 402, 874, 0.6, 6),
+  compare('compare-wallpaper-inner', 'Orbit · B+C mit sechs Hintergründen · inneres Display (1000 × 704 pt)', 'Gleiche Struktur, rechts die System-Statusspalte', wallpapers.map((wp, i) => [innerWP[i].name, wp.name, wp.text]), 1000, 704, 0.5, 3),
+  ...outerWP, ...innerWP,
   compare('compare-outer-d', 'Orbit · Richtung D · äußeres Display', 'D1 und D2 im Vergleich zu B+C, gleicher Inhalt', [[outerD[0].name, 'D1 · Monochrom', textD1], [outerD[1].name, 'D2 · Signal', textD2], [outerBC.name, 'B+C · Horizont-Kacheln', textBCs]], 402, 874, 0.8, 3),
   compare('compare-inner-d', 'Orbit · Richtung D · inneres Display (1000 × 704 pt)', 'D1 und D2 im Vergleich zu B+C, rechts die System-Statusspalte', [[innerD[0].name, 'D1 · Monochrom', textD1], [innerD[1].name, 'D2 · Signal', textD2], [innerBC.name, 'B+C · Horizont-Kacheln', textBCs]], 1000, 704, 0.5, 3),
   ...outerD, ...innerD,

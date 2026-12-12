@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Orbit – home-outer-bc-duenenkamm</title>
+<style>:root{--w:402px;--h:874px;--accent:#B9A6FF}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:var(--w);height:var(--h);overflow:hidden;background:#000}
+body{font-family:-apple-system,"SF Pro Text","Inter","Liberation Sans",sans-serif;-webkit-font-smoothing:antialiased;color:var(--label);letter-spacing:-.01em}
+.num{font-family:"SF Pro Rounded","SF Pro Display","Inter","Liberation Sans",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.screen{position:relative;width:var(--w);height:var(--h);overflow:hidden}
+.wall{position:absolute;inset:0}
+.dark{--on-accent:#140F33;--label:#F6F3FF;--label2:rgba(236,232,255,.66);--label3:rgba(236,232,255,.42);--glass:rgba(255,255,255,.09);--glass-strong:rgba(30,28,70,.42);--edge:rgba(255,255,255,.16);--hi:rgba(255,255,255,.22);--shade:0 12px 32px rgba(4,4,24,.38);--track:rgba(255,255,255,.12);--key:rgba(255,255,255,.16);--key2:rgba(255,255,255,.08)}
+.light{--on-accent:#fff;--label:#1C1836;--label2:rgba(28,24,54,.6);--label3:rgba(28,24,54,.38);--glass:rgba(255,255,255,.42);--glass-strong:rgba(255,255,255,.6);--edge:rgba(255,255,255,.75);--hi:rgba(255,255,255,.9);--shade:0 12px 32px rgba(60,40,110,.16);--track:rgba(28,24,54,.08)}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi),var(--shade)}
+.glass.strong{background:var(--glass-strong)}
+.status{position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:6px 34px 0 46px;font-weight:600;font-size:17px;z-index:5}
+.status .r{display:flex;gap:7px;align-items:center}
+.bars{display:flex;gap:2px;align-items:flex-end}.bars i{display:block;width:3px;background:currentColor;border-radius:1px}
+.batt{width:26px;height:12.5px;border:1.2px solid currentColor;border-radius:4px;opacity:.9;padding:1.5px}.batt i{display:block;height:100%;width:72%;background:currentColor;border-radius:2px}
+.homebar{position:absolute;bottom:8px;left:50%;width:140px;height:5px;margin-left:-70px;border-radius:3px;background:var(--label);opacity:.85;z-index:5}
+.circle{display:flex;align-items:center;justify-content:center;border-radius:50%}
+.badge{display:flex;align-items:center;justify-content:center;border-radius:50%;color:var(--t);background:color-mix(in srgb,var(--t) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t) 38%,transparent);position:relative}
+.cap{font-size:13px;font-weight:600;color:var(--label2);letter-spacing:.02em}
+.sec{font-size:13px;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.06em}
+.tile{position:absolute;border-radius:26px;padding:14px 16px;overflow:hidden}
+.tile .head{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.tile .val{font-size:30px;font-weight:700;margin-top:10px;line-height:1}
+.tile .val small{font-size:15px;font-weight:600;color:var(--label2);margin-left:4px;letter-spacing:0}
+.tile .sub{font-size:13px;color:var(--label2);margin-top:5px}
+.tile::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--t) 22%,transparent),transparent 60%);pointer-events:none}
+.bar{height:8px;border-radius:4px;background:color-mix(in srgb,var(--t) 18%,transparent);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--t) 75%,#fff),var(--t))}
+.field{display:flex;align-items:center;gap:10px;border-radius:999px;padding:0 8px 0 18px;font-size:17px}
+.field .ph{flex:1;min-width:0;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.field{min-width:0}
+.tile .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spark{color:var(--accent)}
+.caret{display:inline-block;width:2px;height:21px;background:var(--accent);vertical-align:-4px;margin-left:1px;border-radius:1px}
+.mono{font-family:"SF Mono","JetBrains Mono","Liberation Mono",monospace;letter-spacing:0}
+.idx,.kbd,.only-crisp{display:none}
+.crisp .idx{display:block;position:absolute;top:15px;right:16px;font-family:"SF Mono","Liberation Mono",monospace;font-size:11px;color:var(--label3)}
+.crisp .kbd{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:7px;border:1px solid var(--edge);font-family:"SF Mono","Liberation Mono",monospace;font-size:12px;color:var(--label2)}
+.crisp .only-crisp{display:initial}
+.crisp .sec,.crisp .cap{font-family:"SF Mono","Liberation Mono",monospace;font-size:11.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase}
+.crisp.dark{--glass:rgba(10,10,28,.36);--edge:rgba(255,255,255,.13);--hi:rgba(255,255,255,.1);--shade:0 1px 0 rgba(0,0,0,.2)}
+.crisp.light{--glass:rgba(255,255,255,.5);--edge:rgba(28,24,54,.1);--hi:rgba(255,255,255,.8);--shade:0 1px 0 rgba(60,40,110,.06)}
+.crisp .tile{border-radius:20px}
+.calm.dark .glass{background:rgba(255,255,255,.05)}
+.calm.light .glass{background:rgba(255,255,255,.72)}
+.crisp .tile::before{display:none}
+.crisp .glass{-webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%)}
+.bc .glass{background:rgba(12,12,30,.78);border:1.5px solid rgba(255,255,255,.14);border-radius:12px;box-shadow:none;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.calm.bc.wpx .glass{background:rgba(10,10,24,.6)}
+.bc .tile{border-radius:12px}.bc .field{border-radius:12px}.bc .ph{font-size:14.5px}
+.bc .focus{border-color:var(--accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)!important}
+.bc,.bc .head,.bc .sub,.bc .ph{font-family:"SF Mono","JetBrains Mono","Liberation Mono",monospace;letter-spacing:0}
+.bc .val{font-family:"SF Mono","JetBrains Mono","Liberation Mono",monospace;letter-spacing:-.03em}
+.ws{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 6px;border-radius:5px;font-size:11.5px;color:var(--label2);font-family:"SF Mono","JetBrains Mono","Liberation Mono",monospace}
+.ws.on{background:var(--accent);color:var(--on-accent);font-weight:700}</style></head>
+<body class="dark crisp"><div class="screen"><div class="calm dark bc wpx" style="position:absolute;inset:0"><svg class="wall" width="402" height="874" viewBox="0 0 402 874" preserveAspectRatio="none" style="position:absolute;inset:0">
+<defs><linearGradient id="wp3s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#120B26" stop-opacity="1"/><stop offset="0.45" stop-color="#3E1F45" stop-opacity="1"/><stop offset="0.75" stop-color="#9E4B4E" stop-opacity="1"/><stop offset="0.92" stop-color="#E9915E" stop-opacity="1"/><stop offset="1" stop-color="#F7C27E" stop-opacity="1"/></linearGradient>
+<radialGradient id="wp3g" cx=".3" cy="0.3" r=".45"><stop offset="0" stop-color="#FFE7B8" stop-opacity=".9"/><stop offset=".08" stop-color="#FFC88A" stop-opacity=".55"/><stop offset=".4" stop-color="#F08A5E" stop-opacity=".15"/><stop offset="1" stop-color="#F08A5E" stop-opacity="0"/></radialGradient></defs>
+<rect width="402" height="874" fill="url(#wp3s)"/>
+<rect width="402" height="874" fill="url(#wp3g)"/>
+<circle cx="120.6" cy="246.5" r="14.1" fill="#FFF1D2" opacity=".9"/>
+<linearGradient id="wp3d0" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#C9725A"/><stop offset=".55" stop-color="#8A4251"/></linearGradient>
+<path d="M-20.1 224.2 C-5.4 224.0 38.9 219.8 68.3 222.8 C97.8 225.9 127.3 241.1 156.8 242.5 C186.3 244.0 215.7 231.9 245.2 231.4 C274.7 231.0 304.2 239.1 333.7 239.8 C363.1 240.6 407.4 236.7 422.1 236.1 L422.1 874 L-20.1 874 Z" fill="url(#wp3d0)" opacity="0.75"/>
+<path d="M-20.1 224.2 C-5.4 224.0 38.9 219.8 68.3 222.8 C97.8 225.9 127.3 241.1 156.8 242.5 C186.3 244.0 215.7 231.9 245.2 231.4 C274.7 231.0 304.2 239.1 333.7 239.8 C363.1 240.6 407.4 236.7 422.1 236.1" fill="none" stroke="#FFC991" stroke-opacity="0.55" stroke-width="1"/><linearGradient id="wp3d1" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#B85A45"/><stop offset=".55" stop-color="#5E2A3E"/></linearGradient>
+<path d="M-20.1 247.4 C-1.7 247.3 53.6 245.9 90.5 246.6 C127.3 247.3 164.2 252.8 201.0 251.6 C237.9 250.4 274.7 237.0 311.6 239.3 C348.4 241.6 403.7 261.0 422.1 265.3 L422.1 874 L-20.1 874 Z" fill="url(#wp3d1)" opacity="1"/>
+<path d="M-20.1 247.4 C-1.7 247.3 53.6 245.9 90.5 246.6 C127.3 247.3 164.2 252.8 201.0 251.6 C237.9 250.4 274.7 237.0 311.6 239.3 C348.4 241.6 403.7 261.0 422.1 265.3" fill="none" stroke="#FFC991" stroke-opacity="0.45000000000000007" stroke-width="1.4"/><linearGradient id="wp3d2" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#8E3F37"/><stop offset=".55" stop-color="#2E1428"/></linearGradient>
+<path d="M-20.1 375.4 C-1.7 374.6 53.6 372.8 90.5 370.6 C127.3 368.4 164.2 362.6 201.0 362.0 C237.9 361.4 274.7 364.6 311.6 367.1 C348.4 369.6 403.7 375.3 422.1 377.0 L422.1 874 L-20.1 874 Z" fill="url(#wp3d2)" opacity="1"/>
+<path d="M-20.1 375.4 C-1.7 374.6 53.6 372.8 90.5 370.6 C127.3 368.4 164.2 362.6 201.0 362.0 C237.9 361.4 274.7 364.6 311.6 367.1 C348.4 369.6 403.7 375.3 422.1 377.0" fill="none" stroke="#FFC991" stroke-opacity="0.35000000000000003" stroke-width="1.8"/><linearGradient id="wp3d3" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#5A2630"/><stop offset=".55" stop-color="#140A16"/></linearGradient>
+<path d="M-20.1 562.8 C4.5 564.1 78.2 566.9 127.3 570.4 C176.4 573.8 225.6 585.2 274.7 583.4 C323.8 581.6 397.5 563.5 422.1 559.5 L422.1 874 L-20.1 874 Z" fill="url(#wp3d3)" opacity="1"/>
+<path d="M-20.1 562.8 C4.5 564.1 78.2 566.9 127.3 570.4 C176.4 573.8 225.6 585.2 274.7 583.4 C323.8 581.6 397.5 563.5 422.1 559.5" fill="none" stroke="#FFC991" stroke-opacity="0.25" stroke-width="2.2"/>
+<defs><filter id="wp3_fn" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+<radialGradient id="wp3_fv" cx=".5" cy=".45" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient>
+<linearGradient id="wp3_fq" x1="0" y1="0" x2="0" y2="1"><stop offset="0.27" stop-color="#05050C" stop-opacity="0"/><stop offset="0.52" stop-color="#05050C" stop-opacity=".38"/><stop offset="1" stop-color="#05050C" stop-opacity=".62"/></linearGradient></defs>
+<rect width="402" height="874" fill="url(#wp3_fq)"/>
+<rect width="402" height="874" fill="url(#wp3_fv)"/>
+<rect width="402" height="874" filter="url(#wp3_fn)" opacity="0.2" style="mix-blend-mode:overlay"/>
+</svg>
+
+<div class="status"><span class="num">20:41</span><span class="r">
+<span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i><i style="height:11px"></i></span>
+<svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><path d="M8.5 2.2c2.5 0 4.8 1 6.5 2.6l1.2-1.2A10.8 10.8 0 0 0 8.5.5 10.8 10.8 0 0 0 .8 3.6L2 4.8a9.2 9.2 0 0 1 6.5-2.6zm0 3.4c1.6 0 3 .6 4.1 1.6l1.2-1.2a7.6 7.6 0 0 0-10.6 0l1.2 1.2c1.1-1 2.5-1.6 4.1-1.6zm0 3.4c.7 0 1.3.3 1.8.7L8.5 11.5 6.7 9.7c.5-.4 1.1-.7 1.8-.7z"/></svg>
+<span class="batt"><i></i></span></span></div>
+<div style="position:absolute;left:8px;right:8px;top:54px;height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 6px">
+  <span style="display:flex;gap:4px"><span class="ws on">1</span><span class="ws">2</span><span class="ws">3</span><span class="ws">4</span></span>
+  <span class="mono" style="font-size:11.5px;color:var(--label2)">duenenkamm · sa 12.12.</span>
+</div>
+<div style="position:absolute;left:0;right:0;top:104px;text-align:center">
+  <div class="mono" style="font-size:12px;color:var(--label2);letter-spacing:.06em">NOCH 3.157 SCHRITTE</div>
+  <div style="font-size:34px;font-weight:700;letter-spacing:-.025em;margin-top:4px;font-family:-apple-system,'Liberation Sans',sans-serif">Guten Abend</div>
+</div>
+<div class="glass field" style="position:absolute;left:8px;width:386px;top:178px;height:50px;border-color:var(--accent)"><span style="color:var(--accent);font-weight:700;font-size:18px">›</span><span class="ph">suchen, fragen, erstellen</span><span class="kbd" style="margin-right:6px">/</span></div>
+<div class="tile glass focus" style="--t:#4ADE9B;left:8px;top:236px;width:386px;height:196px;display:flex;gap:18px;align-items:center"><span class="idx">01</span>
+  <div style="position:relative;width:140px;height:140px;flex:none"><svg width="140" height="140" viewBox="0 0 140 140" style="transform:rotate(-90deg);overflow:visible">
+<defs><linearGradient id="rg8" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4ADE9B"/><stop offset="1" stop-color="color-mix(in srgb, #4ADE9B 60%, white)"/></linearGradient>
+<filter id="rg8g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<circle cx="70" cy="70" r="64" fill="none" stroke="#4ADE9B" stroke-opacity=".16" stroke-width="12"/>
+<circle cx="70" cy="70" r="64" fill="none" stroke="#4ADE9B" stroke-opacity=".45" stroke-width="12" stroke-dasharray="275.05272000709357 402.1238596594935" stroke-linecap="round" filter="url(#rg8g)"/>
+<circle cx="70" cy="70" r="64" fill="none" stroke="url(#rg8)" stroke-width="12" stroke-dasharray="275.05272000709357 402.1238596594935" stroke-linecap="round"/>
+</svg>
+    <div class="circle" style="position:absolute;inset:0;color:#4ADE9B"><svg class="ic" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="13.5" cy="4.2" r="1.7"/><path d="M9 21l2.6-6.4M14.8 21l-.6-4.4-2.6-2.4.9-5.2M7.5 12.5l1.2-3.4 3.9-1.6 2.6 3.4 3 1"/></svg></div></div>
+  <div style="flex:1;position:relative;min-width:0">
+    <div class="head" style="color:var(--label2);font-size:14px">Schritte</div>
+    <div class="val num" style="font-size:40px;margin-top:4px">6.843</div>
+    <div class="sub">von 10.000 · Stand 20:38</div>
+    <div class="bar" style="margin-top:12px"><i style="width:68.4%"></i></div>
+  </div>
+</div>
+<div class="tile" style="left:8px;top:440px;width:386px;height:84px;border:1.5px dashed rgba(255,255,255,.22);border-radius:12px;display:flex;align-items:center;gap:14px">
+  <span class="circle" style="width:40px;height:40px;flex:none;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z"/><path d="M18.5 15l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg></span>
+  <div><div style="font-size:16px;font-weight:600">Neue Mini-App</div>
+  <div style="font-size:13px;color:var(--label2);margin-top:2px;line-height:1.35">Beschreib in Frag Orbit, was sie zeigen soll.</div></div>
+</div>
+<div class="tile glass" style="left:8px;top:532px;width:123.33333333333333px;height:112px;padding:12px">
+  <div class="mono" style="font-size:12px;font-weight:600">02 widgets</div>
+  <div class="mono" style="font-size:11px;color:var(--label2);margin-top:8px;line-height:1.35">schritte, mini-app</div>
+  <div class="mono" style="position:absolute;left:12px;bottom:11px;font-size:11px;color:#4ADE9B">● bereit</div></div><div class="tile glass" style="left:139.33333333333331px;top:532px;width:123.33333333333333px;height:112px;padding:12px">
+  <div class="mono" style="font-size:12px;font-weight:600">03 watch</div>
+  <div class="mono" style="font-size:11px;color:var(--label2);margin-top:8px;line-height:1.35">komplikation</div>
+  <div class="mono" style="position:absolute;left:12px;bottom:11px;font-size:11px;color:#4ADE9B">● verbunden</div></div><div class="tile glass" style="left:270.66666666666663px;top:532px;width:123.33333333333333px;height:112px;padding:12px">
+  <div class="mono" style="font-size:12px;font-weight:600">04 tastatur</div>
+  <div class="mono" style="font-size:11px;color:var(--label2);margin-top:8px;line-height:1.35">in einstellungen</div>
+  <div class="mono" style="position:absolute;left:12px;bottom:11px;font-size:11px;color:var(--label3)">● aus</div></div>
+<div class="glass" style="position:absolute;left:8px;width:386px;top:652px;height:78px;padding:12px 14px">
+  <div class="mono" style="display:flex;justify-content:space-between;font-size:12px;color:var(--label2)"><b style="color:var(--label)">thema</b><span>hintergrund: duenenkamm</span></div>
+  <div style="display:flex;gap:10px;margin-top:12px"><span class="mono" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--label)"><i style="width:14px;height:14px;border-radius:4px;background:linear-gradient(180deg,#6B3F78,#D98A78);border:1.5px solid var(--accent)"></i>dämmerung</span><span class="mono" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--label2)"><i style="width:14px;height:14px;border-radius:4px;background:linear-gradient(180deg,#0F3B4F,#5CCBF5);border:1.5px solid rgba(255,255,255,.18)"></i>tiefsee</span><span class="mono" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--label2)"><i style="width:14px;height:14px;border-radius:4px;background:linear-gradient(180deg,#1F3A2A,#9ECE6A);border:1.5px solid rgba(255,255,255,.18)"></i>wald</span></div>
+</div>
+<div class="mono" style="position:absolute;left:0;right:0;top:800px;text-align:center;font-size:11px;color:var(--label3)">v0.1.0 (1)</div>
+<div class="homebar"></div></div></div></body></html>
