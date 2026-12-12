@@ -1,0 +1,168 @@
+name: Orbit
+options:
+  minimumXcodeGenVersion: 2.46.0
+  bundleIdPrefix: dev.rudek
+  deploymentTarget:
+    iOS: "27.0"
+    watchOS: "26.0"
+  xcodeVersion: "2710"
+settings:
+  base:
+    DEVELOPMENT_TEAM: 2ZNGF24932
+    SWIFT_VERSION: 6.0
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: NO
+targets:
+  Orbit:
+    type: application
+    platform: iOS
+    sources:
+      - Orbit
+      - Shared
+    dependencies:
+      - target: OrbitWidgets
+        embed: true
+      - target: OrbitKeyboard
+        embed: true
+      - target: OrbitWatch
+        embed: true
+        copy:
+          destination: productsDirectory
+          subpath: $(CONTENTS_FOLDER_PATH)/Watch
+    info:
+      path: Orbit/Info.plist
+      properties:
+        CFBundleDisplayName: Orbit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSHealthShareUsageDescription: Orbit liest Gesundheitsdaten wie Schritte, um sie in deinen Mini-Apps und Widgets anzuzeigen.
+        NSHealthUpdateUsageDescription: Orbit schreibt Gesundheitsdaten nur, wenn eine Mini-App das ausdrücklich tut.
+        NSMotionUsageDescription: Orbit nutzt Bewegungsdaten für Schrittzähler und Aktivität.
+        NFCReaderUsageDescription: Orbit liest NFC-Tags, um Mini-Apps und Aktionen auszulösen.
+        NSHomeKitUsageDescription: Orbit steuert dein Zuhause aus Mini-Apps und Widgets.
+        NSSiriUsageDescription: Orbit stellt Aktionen seiner Mini-Apps für Siri bereit.
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: Orbit/Orbit.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rudek.orbit
+        PRODUCT_NAME: Orbit
+        TARGETED_DEVICE_FAMILY: "1"
+  OrbitWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - OrbitWidgets
+      - Shared
+    info:
+      path: OrbitWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Orbit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_ENTITLEMENTS: OrbitWidgets/OrbitWidgets.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rudek.orbit.widgets
+        PRODUCT_NAME: OrbitWidgets
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "1"
+  OrbitKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - OrbitKeyboard
+      - Shared
+    info:
+      path: OrbitKeyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Orbit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionAttributes:
+            IsASCIICapable: true
+            PrefersRightToLeft: false
+            PrimaryLanguage: de-DE
+            RequestsOpenAccess: false
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+    settings:
+      base:
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_ENTITLEMENTS: OrbitKeyboard/OrbitKeyboard.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rudek.orbit.keyboard
+        PRODUCT_NAME: OrbitKeyboard
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "1"
+  OrbitWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - OrbitWatch
+      - Shared
+    dependencies:
+      - target: OrbitWatchWidgets
+        embed: true
+    info:
+      path: OrbitWatch/Info.plist
+      properties:
+        CFBundleDisplayName: Orbit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: dev.rudek.orbit
+        NSHealthShareUsageDescription: Orbit liest Gesundheitsdaten wie Schritte, um sie auf der Watch anzuzeigen.
+        NSHealthUpdateUsageDescription: Orbit schreibt Gesundheitsdaten nur, wenn eine Mini-App das ausdrücklich tut.
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: OrbitWatch/OrbitWatch.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rudek.orbit.watchkitapp
+        PRODUCT_NAME: OrbitWatch
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "4"
+  OrbitWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - OrbitWatchWidgets
+      - Shared
+    info:
+      path: OrbitWatchWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Orbit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_ENTITLEMENTS: OrbitWatchWidgets/OrbitWatchWidgets.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: dev.rudek.orbit.watchkitapp.widgets
+        PRODUCT_NAME: OrbitWatchWidgets
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "4"
+schemes:
+  Orbit:
+    build:
+      targets:
+        Orbit: all
+  OrbitWatch:
+    build:
+      targets:
+        OrbitWatch: all

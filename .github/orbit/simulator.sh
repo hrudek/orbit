@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${RUNNER_TEMP:?}"
+here=$(cd "$(dirname "$0")" && pwd)
+summary=${GITHUB_STEP_SUMMARY:-/dev/null}
+derived="$RUNNER_TEMP/DerivedData"
+out="$RUNNER_TEMP/screenshots"
+mkdir -p "$out" "$RUNNER_TEMP/simulator-logs"
+bash "$here/prepare.sh"
+cd "$here/../.."
+
+build() {
+  local scheme=$1 platform=$2
+  xcodebuild build -project Orbit.xcodeproj -scheme "$scheme" -configuration Debug \
+    -destination "generic/platform=$platform" -derivedDataPath "$derived" \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
+    > "$RUNNER_TEMP/simulator-logs/$scheme.log" 2>&1 \
+    || { grep -E 'error:|BUILD FAILED' "$RUNNER_TEMP/simulator-logs/$scheme.log" | head -40; return 1; }
+  echo "- Built $scheme for $platform" >> "$summary"
+}
+build Orbit 'iOS Simulator'
+build OrbitWatch 'watchOS Simulator'
+
+ios_app="$derived/Build/Products/Debug-iphonesimulator/Orbit.app"
+watch_app="$derived/Build/Products/Debug-watchsimulator/OrbitWatch.app"
+[[ -d "$ios_app/Watch/OrbitWatch.app" ]] || { echo 'The iOS app does not embed the Watch app'; exit 1; }
+
+xcrun simctl help > "$RUNNER_TEMP/simulator-logs/simctl-help.txt" 2>&1 || true
+for command in $(grep -oiE '^ +[a-z_-]*(fold|posture|hinge|state)[a-z_-]*' "$RUNNER_TEMP/simulator-logs/simctl-help.txt" | tr -d ' '); do
+  xcrun simctl help "$command" > "$RUNNER_TEMP/simulator-logs/simctl-help-$command.txt" 2>&1 || true
+done
+xcrun simctl list devicetypes -j > "$RUNNER_TEMP/simulator-logs/devicetypes.json"
+xcrun simctl list runtimes -j > "$RUNNER_TEMP/simulator-logs/runtimes.json"
+python3 "$here/simulators.py" "$RUNNER_TEMP/simulator-logs/devicetypes.json" \
+  "$RUNNER_TEMP/simulator-logs/runtimes.json" > "$RUNNER_TEMP/simulator-logs/devices.txt"
+devices=()
+while IFS= read -r device; do
+  [[ -z "$device" ]] || devices+=("$device")
+done < "$RUNNER_TEMP/simulator-logs/devices.txt"
+(( ${#devices[@]} )) || { echo 'No simulator to screenshot'; exit 1; }
+{
+  echo '### Simulators'
+  printf -- '- %s\n' "${devices[@]}"
+  echo '### iPhone Duo device types in this Xcode'
+  jq -r '.devicetypes[] | select(.name | test("Duo|Fold"; "i")) | "- \(.name) (\(.identifier))"' \
+    "$RUNNER_TEMP/simulator-logs/devicetypes.json"
+} >> "$summary"
+
+# A multi-display device (iPhone Duo: inner and outer screen) needs --display; the error lists them.
+capture() {
+  local udid=$1 file=$2 message display label
+  if message=$(xcrun simctl io "$udid" screenshot --type=png "$file.png" 2>&1); then
+    return
+  fi
+  grep -q -- '--display=' <<< "$message" || { echo "$message"; return 1; }
+  while read -r display label; do
+    xcrun simctl io "$udid" screenshot --type=png "--display=$display" "$file-$label.png" >/dev/null
+  done < <(sed -nE 's/^ *--display=([0-9]+) +([A-Za-z0-9-]+).*/\1 \2/p' <<< "$message")
+}
+
+shoot() {
+  local name=$1 type=$2 runtime=$3 app=$4 bundle=$5 udid
+  udid=$(xcrun simctl create "Orbit $name" "$type" "$runtime")
+  xcrun simctl boot "$udid"
+  xcrun simctl bootstatus "$udid" -b >/dev/null
+  xcrun simctl status_bar "$udid" override --time 9:41 >/dev/null 2>&1 || true
+  xcrun simctl install "$udid" "$app"
+  xcrun simctl launch "$udid" "$bundle" >/dev/null
+  sleep "${SETTLE_SECONDS:-8}"
+  capture "$udid" "$out/$name"
+  if [[ "$bundle" == dev.rudek.orbit ]]; then
+    xcrun simctl ui "$udid" appearance dark
+    sleep 3
+    capture "$udid" "$out/$name-dark"
+  fi
+  xcrun simctl shutdown "$udid" || true
+  echo "Captured $name"
+}
+
+for device in "${devices[@]}"; do
+  IFS='|' read -r name type runtime platform <<< "$device"
+  if [[ "$platform" == watchOS ]]; then
+    shoot "$name" "$type" "$runtime" "$watch_app" dev.rudek.orbit.watchkitapp
+  else
+    shoot "$name" "$type" "$runtime" "$ios_app" dev.rudek.orbit
+  fi
+done
+ls "$out"

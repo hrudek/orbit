@@ -1,0 +1,20 @@
+{
+  "app": "orbit",
+  "scheme": "Orbit",
+  "project": "Orbit.xcodeproj",
+  "product": "Orbit",
+  "team_id": "2ZNGF24932",
+  "bundle_id": "dev.rudek.orbit",
+  "app_group": "group.dev.rudek.orbit",
+  "display_name": "Orbit",
+  "entitlements": {
+    "dev.rudek.orbit": "Orbit/Orbit.entitlements",
+    "dev.rudek.orbit.widgets": "OrbitWidgets/OrbitWidgets.entitlements",
+    "dev.rudek.orbit.keyboard": "OrbitKeyboard/OrbitKeyboard.entitlements",
+    "dev.rudek.orbit.watchkitapp": "OrbitWatch/OrbitWatch.entitlements",
+    "dev.rudek.orbit.watchkitapp.widgets": "OrbitWatchWidgets/OrbitWatchWidgets.entitlements"
+  },
+  "asc_app_id": "6846502728",
+  "asc_app_name": "Orbit Personal OS",
+  "testflight_group": "Orbit Internal"
+}
