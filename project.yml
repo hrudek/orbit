@@ -69,6 +69,8 @@ targets:
       - OrbitTests
       - Shared
       - Orbit/MiniApps
+      - Orbit/Navigation.swift
+      - Orbit/SetupState.swift
     info:
       path: OrbitTests/Info.plist
       properties:
