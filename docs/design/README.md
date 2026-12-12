@@ -10,25 +10,41 @@ inneres Display) und Apple Watch sowie einen Umsetzungsplan für SwiftUI. Die We
 
 ![Zwei Richtungen](mockups/png/directions.png)
 
-## Zwei Richtungen, eine Empfehlung
+## Entscheidung: Richtung B
 
-| | A · Dämmerung | B · Horizont-Konsole (empfohlen) |
+| | A · Dämmerung | B · Horizont-Konsole (gewählt) |
 |---|---|---|
 | Haltung | weich, atmosphärisch | ruhig, aber präzise und befehlsorientiert |
-| Labels | normale Versalien | SF Mono, nummeriert (`01 / IM ORBIT`) |
+| Labels | normale Versalien | SF Mono, nummeriert (`01 / MINI-APPS`) |
 | Flächen | Glas mit Tönungsschimmer, viel Schatten | dunkleres Glas, Haarlinien, kaum Schatten |
 | Befehlsfeld | Suche und KI | Suche, KI und Slash-Befehle (`/neu`, `/widget`, `/watch`) |
 
-B behält die Stimmung von A und ergänzt Struktur. Orbit ist ein Werkzeug, in das man tippt. Mono-Nummern
-und Slash-Befehle machen das sichtbar, ohne die Ruhe zu stören. Alle weiteren Mockups zeigen B. A bleibt
-als Rückfalloption: Es reicht, die `.crisp`-Regeln in `mockups/build.mjs` wegzulassen.
+Gewählt ist B. Sie behält die Stimmung von A und ergänzt Struktur. Orbit ist ein Werkzeug, in das man
+tippt. Mono-Nummern und Slash-Befehle machen das sichtbar, ohne die Ruhe zu stören. Alle weiteren Mockups
+zeigen B.
+
+### Überarbeitung nach Feedback
+
+- **Referenz ist das innere Display.** Der Planetenhorizont mit Umlaufbahn bleibt dort, wo die Fläche
+  breit ist. Auf dem äußeren Display lief der Bogen durch die Kacheln und wirkte unruhig. Jetzt gibt es
+  dort nur noch eine **Kopf-Atmosphäre**: Himmel, Sterne und Glühen im oberen Drittel, ohne Planet und
+  Bahn. Sie läuft in eine ruhige Grundfläche aus, auf der die Kacheln liegen.
+- **Gleiche Hierarchie auf beiden Displays:** Kopf (Datum, Begrüßung bzw. Uhr), Befehlsfeld,
+  `01 / Mini-Apps`, `02 / Einrichtung`. Das Befehlsfeld sitzt jetzt auch außen oben unter dem Kopf.
+- **Nur was die App heute kann.** Die Mockups zeigen die echten Bereiche (Übersicht, Widgets, Watch,
+  Tastatur), die eine echte Mini-App Schritte und das allgemeine Mini-App-Widget. Erfundene Mini-Apps
+  sind entfernt. Der Zustand mit nur einer Mini-App ist bewusst gestaltet (siehe Startseite).
+- **Inneres Display im echten Format:** 1000 × 704 pt (Bildschirmfoto 2000 × 1407 px). Rechts bleibt eine
+  64 pt breite Spalte frei, dort zeigt das System Status, Ort, Uhrzeit und WLAN senkrecht an.
+- Die Tagesbahn (ein Bogen über den Tag) ist gestrichen. Sie war ein weiterer Bogen über dem Inhalt.
 
 ## Konzept
 
 **Ein Horizont, um den die Mini-Apps kreisen.** Der Hintergrund ist kein Foto. Er ist eine generierte
 Szene: der Rand eines Planeten, dahinter Dämmerungslicht, darüber eine einzige gekippte Umlaufbahn mit
-einem Mond. Darauf schweben die Mini-Apps als Glaskacheln. Der Name Orbit wird damit zum Bild: Die
-eigenen Werkzeuge kreisen um einen ruhigen Mittelpunkt.
+einem Mond. Auf dem breiten inneren Display ist die ganze Szene zu sehen. Auf dem schmalen äußeren Display
+und in geöffneten Mini-Apps bleibt nur der Himmel als Kopf-Atmosphäre. Der Name Orbit wird damit zum Bild:
+Die eigenen Werkzeuge kreisen um einen ruhigen Mittelpunkt.
 
 ### Prinzipien
 
@@ -36,11 +52,13 @@ eigenen Werkzeuge kreisen um einen ruhigen Mittelpunkt.
    Name und Symbol sind nur Beschriftung.
 2. **Ruhe vor Dichte.** Ein Hintergrund, eine Akzentfarbe (Aurora-Violett) für KI und Hauptaktionen,
    sonst nur die Tönung der jeweiligen Mini-App.
-3. **Befehl statt Menü.** Ein Feld am unteren Rand (Daumenreichweite) findet, öffnet und erstellt.
-   Dasselbe Feld wird in einer geöffneten Mini-App zu „… mit KI ändern“.
-4. **Tönung als Atmosphäre.** Öffnet man eine Mini-App, wird der Horizont weichgezeichnet und in ihre
+3. **Befehl statt Menü.** Ein Feld direkt unter dem Kopf findet, öffnet und erstellt. In einer
+   geöffneten Mini-App sitzt es unten und heißt „… mit KI ändern“.
+4. **Auch leer schön.** Eine einzige Mini-App ist der Normalfall am Anfang. Sie wird zur großen Kachel,
+   daneben lädt ein Platz „Neue Mini-App“ zum Erstellen ein, darunter steht der Einrichtungsstand.
+5. **Tönung als Atmosphäre.** Öffnet man eine Mini-App, wird der Horizont weichgezeichnet und in ihre
    Farbe getaucht. Man ist dann sichtbar „in“ ihr.
-5. **Nativ.** Liquid Glass, SF Symbols, Dynamic Type, Hell und Dunkel, Reduce Motion und Transparency
+6. **Nativ.** Liquid Glass, SF Symbols, Dynamic Type, Hell und Dunkel, Reduce Motion und Transparency
    respektiert. Nichts, was SwiftUI nicht direkt kann.
 
 ### Was vom Executor-Screen übernommen wurde und was nicht
@@ -53,12 +71,11 @@ Der Executor-Prototyp diente nur als Stimmungsreferenz.
 - **Bewusst anders:**
   - Kein Landschaftsbild mit Bergen und See. Stattdessen ein grafischer Planetenhorizont mit Umlaufbahn,
     komplett aus Verläufen und Vektoren.
-  - Auf dem Telefon keine Riesenuhr, die Statusleiste zeigt die Zeit schon. Oben stehen Begrüßung,
-    Tagesstatus und die **Tagesbahn**: ein Bogen über den Tag mit dem Jetzt-Punkt und farbigen Punkten
-    für Ereignisse aus Mini-Apps (Fokusblöcke, erreichte Ziele).
-  - Das Suchfeld sitzt unten statt in der Mitte (Einhandbedienung) und ist zugleich der KI-Prompt.
-  - Das Dock wird auf dem Telefon zu Live-Kacheln. Ein echtes Dock gibt es nur auf dem breiten inneren
-    Display.
+  - Auf dem Telefon keine Riesenuhr, die Statusleiste zeigt die Zeit schon. Oben stehen Datum mit
+    Tagesstatus und eine Begrüßung. Die große Uhr gibt es nur auf dem inneren Display.
+  - Das Suchfeld ist zugleich der KI-Prompt und versteht Slash-Befehle.
+  - Kein Dock: Solange es nur eine Mini-App gibt, wäre es leer. Mini-Apps erscheinen als Live-Kacheln, auf
+    dem inneren Display zusätzlich in der Seitenleiste.
   - Mono-Labels, Nummerierung und Slash-Befehle kommen nicht aus Executor (siehe unten).
 
 ### Weitere Inspiration
@@ -88,51 +105,57 @@ Mit „Anomaly“ ist das Unternehmen hinter opencode gemeint, nicht eine der gl
 
 ```
 Orbit
-├── Start (Startseite)
-│   ├── Kopf: Datum · Begrüßung · Tagesstatus · Tagesbahn
-│   ├── 01 / Im Orbit: angepinnte Mini-Apps als Live-Kacheln (eine Hero-Kachel, sonst 2 Spalten)
-│   ├── Kachel „Neue Mini-App“ (öffnet das Befehlsfeld im KI-Modus)
-│   └── unten: [Alle Mini-Apps] [Befehlsfeld  /  Mikrofon]
-├── Alle Mini-Apps (Raster, Suche, Anpinnen, Reihenfolge)
+├── Übersicht (Startseite)
+│   ├── Kopf: Datum · Tagesstatus · Begrüßung (innen: große Uhr)
+│   ├── Befehlsfeld: Suchen, fragen, erstellen, /-Befehle
+│   ├── 01 / Mini-Apps: Live-Kacheln (eine Mini-App = große Kachel) + Platz „Neue Mini-App“
+│   └── 02 / Einrichtung: Widgets · Watch · Tastatur mit Status (BEREIT, VERBUNDEN, AUS)
 ├── Mini-App (Vollbild aus `layout`)
-│   ├── Zurück · Titel mit Symbol · Mehr (Widget-Vorschau, Anpinnen, Manifest ansehen, Löschen)
+│   ├── Zurück · Titel mit Symbol · Mehr (Widget-Vorschau, Manifest ansehen, Löschen)
 │   ├── Layout aus dem Manifest auf Tönungs-Atmosphäre
-│   ├── Orbit-eigene Zusätze unter dem Layout: Verlauf (Woche), „Als Widget & auf der Watch“
+│   ├── Orbit-eigener Zusatz unter dem Layout: „Als Widget & auf der Watch“
 │   └── unten: Befehlsfeld „<Name> mit KI ändern …“
 ├── Befehlsfeld / KI (Overlay)
 │   ├── Gefunden: passende Mini-Apps
 │   ├── Mit KI erstellen: Entwurf als echte Vorschau + Verfeinern-Chips + Verwerfen/Hinzufügen
-│   └── Slash-Befehle: /neu, /widget, /watch, /teilen
-├── KI-Entwürfe (nur inneres Display als eigener Punkt, sonst unter „Alle“)
-└── Einstellungen (Profil-Knopf oben rechts): Hintergrund, Daten-Freigaben, Geräte
+│   └── Slash-Befehle: /neu, /widget, /watch
+├── Widgets (Anleitung und Vorschau: Schritte, Mini-App-Widget, Sperrbildschirm)
+├── Watch (Verbindung, Komplikationen)
+└── Tastatur (Status der Orbit-Tastatur, Weg zu den Einstellungen)
 ```
 
 ### iPhone Duo: äußeres Display (kompakt)
 
-Eine Spalte, Navigation per Stack. Die Startseite ist die Wurzel. Das Befehlsfeld schwebt immer unten.
+Eine Spalte, Navigation per Stack. Die Übersicht ist die Wurzel. Widgets, Watch und Tastatur öffnen sich
+aus den Zeilen unter `02 / Einrichtung`. Unten steht nur die Versionsnummer (heute in der Seitenleiste
+der App).
 Mockups: [Start dunkel](mockups/png/home-outer-dark.png), [Start hell](mockups/png/home-outer-light.png),
 [Schritte geöffnet](mockups/png/miniapp-steps-dark.png), [Befehlsfeld/KI](mockups/png/command-ai-dark.png).
 
 ### iPhone Duo: inneres Display (breit)
 
-Zwei Spalten mit `NavigationSplitView`:
+Heute zeigt die App hier ein schlichtes `NavigationSplitView` mit „Orbit“ und den Punkten Übersicht,
+Widgets, Watch und Tastatur. Die Gestaltung macht daraus:
 
-- **Seitenleiste** (schwebendes Glas, 252 pt): Marke, Suchen, Start, Alle Mini-Apps, KI-Entwürfe,
-  `01 / Angepinnt`, `02 / Geräte` (iPhone Duo, Apple Watch mit Verbindungspunkt).
-- **Inhalt:** große Uhr und Datum mit Tagesstatus, mittiges Befehlsfeld, Kacheln in 3 Spalten und ein
-  Dock mit angepinnten Mini-Apps, „Alle“ und einer KI-Taste. Wählt man eine Mini-App, ersetzt sie den
-  Inhalt. Die Seitenleiste bleibt.
+- **Seitenleiste** (schwebendes Glas, 260 pt): Marke mit Seitenleisten-Knopf, Suchen, die vier Bereiche
+  mit Status (grüner Punkt bei verbundener Watch, `AUS` bei inaktiver Tastatur), `01 / Mini-Apps` mit
+  Schritte und Live-Wert, „Neue Mini-App“, unten die Version in Mono.
+- **Inhalt:** große Uhr, Datum mit Tagesstatus, mittiges Befehlsfeld, dann Schritte als breite Kachel
+  neben dem Platz „Neue Mini-App“ und darunter drei Einrichtungs-Karten. Wählt man eine Mini-App oder
+  einen Bereich, ersetzt er den Inhalt. Die Seitenleiste bleibt.
+- **Rechter Rand:** 64 pt frei für die senkrechte System-Statusspalte des Duo.
 
 Beim Aufklappen bleibt der Zustand erhalten: Eine auf dem äußeren Display geöffnete Mini-App erscheint
-innen rechts mit der Seitenleiste daneben.
+innen rechts, mit der Seitenleiste daneben.
 Mockups: [inneres Display hell](mockups/png/home-inner-light.png), [inneres Display dunkel](mockups/png/home-inner-dark.png).
 
-Die genaue Auflösung der Duo-Displays war beim Entwurf nicht bekannt. Die Mockups nehmen 402 × 874 pt
-(außen) und 832 × 720 pt (innen) an. Das Layout richtet sich nach der Size Class, nicht nach festen Maßen.
+Das äußere Display ist mit 402 × 874 pt angenommen. Das innere folgt dem Bildschirmfoto von Build
+0.1.0 (1): 2000 × 1407 px, also etwa 1000 × 704 pt bei 2×. Das Layout richtet sich nach der Size Class,
+nicht nach festen Maßen.
 
 ### Apple Watch
 
-- **App:** Liste der angepinnten Mini-Apps. Jede Seite zeigt den Hauptwert als Ring mit Zahl, schwarzer
+- **App:** eine Seite je Mini-App (heute: Schritte). Jede Seite zeigt den Hauptwert als Ring mit Zahl, schwarzer
   Grund mit Tönungsschimmer oben (watchOS-typisch, OLED). Dazu eine Glas-Taste „Alle Mini-Apps“.
 - **Komplikationen:** aus den Manifest-Layouts `accessoryCircular`, `accessoryRectangular` und
   `accessoryInline`. Ringe ohne Glühen, damit sie im Always-On-Modus ruhig bleiben.
@@ -142,21 +165,22 @@ Mockup: [Watch](mockups/png/watch-dark.png).
 ## Interaktion
 
 **Startseite.** Kacheln zeigen Live-Werte und aktualisieren sich mit `numericText`-Übergang. Tippen
-öffnet die Mini-App mit Zoom-Übergang aus der Kachel. Langes Drücken öffnet ein Kontextmenü: Anpinnen,
-Widget hinzufügen, Mit KI ändern. Die erste angepinnte Mini-App wird zur breiten Hero-Kachel. Unter dem
-Befehlsfeld laufen die Kacheln weich in einen Verlauf aus.
+öffnet die Mini-App mit Zoom-Übergang aus der Kachel. Langes Drücken öffnet ein Kontextmenü: Widget
+hinzufügen, Mit KI ändern. Die erste Mini-App ist die große Kachel. Ab zwei Mini-Apps folgen kleine
+Kacheln in zwei (außen) bzw. drei (innen) Spalten. Der Platz „Neue Mini-App“ bleibt als letzte Kachel und
+öffnet das Befehlsfeld im KI-Modus. Die Einrichtungszeilen zeigen ihren Stand in Mono (`BEREIT`,
+`VERBUNDEN`, `AUS`) und führen zu den bisherigen Seiten Widgets, Watch und Tastatur.
 
 **Befehlsfeld.** Ein Tipp morpht das Feld (Liquid Glass `glassEffectID`) über die Tastatur. Der
 Hintergrund wird abgedunkelt und weichgezeichnet. Die Eingabe filtert zuerst vorhandene Mini-Apps
 („Gefunden“). Passt nichts genau, bietet Orbit „Mit KI erstellen“ an. Das Modell erzeugt ein Manifest,
 der Validator prüft es, und der Entwurf erscheint als **echt gerenderte Kachel**, nicht als Text.
 Verfeinern-Chips schicken Folgeanweisungen. „Zu Orbit hinzufügen“ speichert das Manifest in der App
-Group, „Verwerfen“ legt es unter KI-Entwürfe ab. Mit `/` am Anfang wechselt das Feld in den
+Group, „Verwerfen“ löscht den Entwurf. Mit `/` am Anfang wechselt das Feld in den
 Befehlsmodus.
 
 **Mini-App öffnen.** Das Layout aus dem Manifest liegt ohne zusätzliche Karte auf der Tönungs-Atmosphäre.
-Darunter fügt Orbit eigene, einheitliche Bausteine an: Wochenverlauf (wenn es Verlaufsdaten gibt) und
-„Als Widget & auf der Watch“ mit Vorschau. Das Feld unten heißt jetzt „Schritte mit KI ändern …“ und
+Darunter fügt Orbit eine einheitliche Karte „Als Widget & auf der Watch“ mit Vorschau an. Das Feld unten heißt jetzt „Schritte mit KI ändern …“ und
 schickt das aktuelle Manifest als Kontext mit.
 
 **Widgets.** Klein und mittel kommen aus `systemSmall` und `systemMedium`. Der Hintergrund ist Glas mit
@@ -203,8 +227,9 @@ Die Icons sind eigene Nachzeichnungen der Bedeutung der SF Symbols. In der App w
 Symbols verwendet (`figure.walk`, `drop`, `moon`, `scope`, `checklist`, `hourglass`, `sparkles`,
 `square.grid.2x2`). Die Schrift in den PNGs ist ein Ersatz, weil SF Pro auf Linux fehlt.
 
-Bis auf „Schritte“ sind alle Mini-Apps in den Mockups (Wasser, Schlaf, Fokus, Einkauf, Weihnachten,
-Urlaub) nur Beispiele. Sie brauchen Datenschlüssel und Eingaben, die das Format noch nicht hat.
+Die Mockups zeigen nur, was die App heute hat bzw. mit PR #3 bekommt: die Mini-App Schritte, das
+allgemeine Mini-App-Widget und die Bereiche Widgets, Watch und Tastatur. Der KI-Entwurf „Schritte-Prozent“
+nutzt nur vorhandene Datenschlüssel und Komponenten. Die KI selbst ist noch nicht gebaut.
 
 ## Umsetzungsplan (Folge-Einheit)
 
@@ -223,12 +248,14 @@ landbarer Commit.
    Renderer-/Snapshot-Tests in `OrbitTests` anpassen.
 3. **Horizont-Hintergrund** – `Orbit/Design/HorizonBackground.swift`: `Canvas` mit Himmelsverlauf,
    Sonnenglühen, Planet, Bahn (hinterer Teil verdeckt) und Sternen (deterministischer Seed). Parameter
-   `limb` und `sunX`. Mond-Animation über `TimelineView`, aus bei Reduce Motion und Low Power.
+   `limb` und `sunX`. Variante `.header` ohne Planet und Bahn, nach unten in `surface` ausgeblendet, für
+   das äußere Display. Mond-Animation über `TimelineView`, aus bei Reduce Motion und Low Power.
    Variante `.atmosphere(tint:)` mit Blur und Tönung für geöffnete Mini-Apps.
-4. **Startseite** – `Orbit/ContentView.swift` aufteilen in `Orbit/Home/HomeView.swift` (Kopf,
-   Tagesbahn, Kacheln), `Orbit/Home/MiniAppTile.swift` (rendert `systemSmall`/`systemMedium` als
-   Kachel mit Glas und Mono-Index) und `Orbit/Home/DayArc.swift`. Angepinnte Reihenfolge in
-   `OrbitModel` speichern (App Group, eigener Schlüssel, kein Formatwechsel).
+4. **Übersicht** – `Orbit/ContentView.swift` aufteilen in `Orbit/Home/HomeView.swift` (Kopf,
+   Mini-App-Kacheln, Einrichtung), `Orbit/Home/MiniAppTile.swift` (rendert `systemMedium` als große
+   bzw. `systemSmall` als kleine Kachel mit Glas und Mono-Index), `Orbit/Home/NewMiniAppSlot.swift` und
+   `Orbit/Home/SetupList.swift` (Status aus Widget-, Watch- und Tastatur-Zustand). Die bisherigen
+   Seiten Widgets, Watch und Tastatur bleiben Ziele dieser Zeilen.
 5. **Befehlsfeld** – `Orbit/Command/CommandBar.swift` (schwebend, `.glassEffect(.regular.interactive())`,
    `GlassEffectContainer` + `glassEffectID` für das Morphen) und `Orbit/Command/CommandPanel.swift`
    (Gefunden, Slash-Befehle). Der KI-Teil ist zuerst ein Platzhalter („Bald: Mit KI erstellen“), bis es
@@ -237,17 +264,19 @@ landbarer Commit.
    Symbol-Badge, Zoom-Übergang (`matchedTransitionSource` + `.navigationTransition(.zoom)`),
    Widget-Karte, Befehlsfeld im Kontextmodus. Der Wochenverlauf folgt erst, wenn ein Verlaufs-Datenschlüssel
    existiert.
-7. **Inneres Display** – `ContentView` als `NavigationSplitView` mit `Orbit/Home/Sidebar.swift` und Dock
-   (`Orbit/Home/Dock.swift`). Auswahl bleibt beim Wechsel der Size Class erhalten.
+7. **Inneres Display** – das bestehende `NavigationSplitView` behalten, die Seitenleiste als
+   `Orbit/Home/Sidebar.swift` gestalten (Glas, Status je Bereich, Abschnitt Mini-Apps, Version).
+   Rechts den Safe Area-Rand des Duo respektieren (`safeAreaInset`). Die Auswahl bleibt beim Wechsel der
+   Size Class erhalten.
 8. **Widgets** – `OrbitWidgets/OrbitWidgets.swift`: `containerBackground` mit dem neuen Hintergrund,
    `widgetAccentable()` auf Ring und Zahl, Glühen aus. Sperrbildschirm-Familien unverändert, aber mit den
    neuen Ring-Standards.
-9. **Watch** – `OrbitWatch/OrbitWatchApp.swift`: vertikale Seiten pro angepinnter Mini-App (Ring + Zahl,
+9. **Watch** – `OrbitWatch/OrbitWatchApp.swift`: vertikale Seiten pro Mini-App (Ring + Zahl,
    Tönungsschimmer), Taste „Alle Mini-Apps“. `OrbitWatchWidgets/OrbitWatchWidgets.swift`: neue
    Ring-Standards, Glühen aus.
 10. **Icon und Feinschliff** – App-Icon aus der Orbit-Marke (Planet mit Bahn auf dem Horizont,
     `Orbit/Assets.xcassets`, `OrbitWatch/Assets.xcassets`), Haptik, Reduce-Transparency-Fallback
     (solide Flächen statt Glas), Screenshots beider Duo-Displays in CI vergleichen.
 
-Nicht Teil dieser Folge-Einheit: KI-Erzeugung von Manifesten, neue Datenschlüssel (Wasser, Schlaf …),
+Nicht Teil dieser Folge-Einheit: KI-Erzeugung von Manifesten, neue Datenschlüssel,
 interaktive Komponenten (Knöpfe, Zähler). Sie brauchen jeweils eine Formatänderung.

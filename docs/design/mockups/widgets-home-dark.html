@@ -43,6 +43,8 @@ body{font-family:-apple-system,"SF Pro Text","Inter","Liberation Sans",sans-seri
 .crisp.dark{--glass:rgba(10,10,28,.36);--edge:rgba(255,255,255,.13);--hi:rgba(255,255,255,.1);--shade:0 1px 0 rgba(0,0,0,.2)}
 .crisp.light{--glass:rgba(255,255,255,.5);--edge:rgba(28,24,54,.1);--hi:rgba(255,255,255,.8);--shade:0 1px 0 rgba(60,40,110,.06)}
 .crisp .tile{border-radius:20px}
+.calm.dark .glass{background:rgba(255,255,255,.05)}
+.calm.light .glass{background:rgba(255,255,255,.72)}
 .crisp .tile::before{display:none}
 .crisp .glass{-webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%)}
 </style></head>
@@ -89,30 +91,34 @@ body{font-family:-apple-system,"SF Pro Text","Inter","Liberation Sans",sans-seri
 <span class="batt"><i></i></span></span></div>
 <div style="position:absolute;left:24px;top:70px;width:170px;height:170px;border-radius:26px;background:linear-gradient(160deg,color-mix(in srgb,#4ADE9B 26%,rgba(18,18,44,.55)),rgba(14,14,36,.55));-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi),var(--shade)">
   <div style="position:absolute;inset:14px"><svg width="142" height="142" viewBox="0 0 142 142" style="transform:rotate(-90deg);overflow:visible">
-<defs><linearGradient id="rg6" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4ADE9B"/><stop offset="1" stop-color="color-mix(in srgb, #4ADE9B 60%, white)"/></linearGradient>
-<filter id="rg6g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<defs><linearGradient id="rg8" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4ADE9B"/><stop offset="1" stop-color="color-mix(in srgb, #4ADE9B 60%, white)"/></linearGradient>
+<filter id="rg8g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter></defs>
 <circle cx="71" cy="71" r="65" fill="none" stroke="#4ADE9B" stroke-opacity=".16" stroke-width="12"/>
-<circle cx="71" cy="71" r="65" fill="none" stroke="#4ADE9B" stroke-opacity=".45" stroke-width="12" stroke-dasharray="279.3504187572044 408.4070449666731" stroke-linecap="round" filter="url(#rg6g)"/>
-<circle cx="71" cy="71" r="65" fill="none" stroke="url(#rg6)" stroke-width="12" stroke-dasharray="279.3504187572044 408.4070449666731" stroke-linecap="round"/>
+<circle cx="71" cy="71" r="65" fill="none" stroke="#4ADE9B" stroke-opacity=".45" stroke-width="12" stroke-dasharray="279.3504187572044 408.4070449666731" stroke-linecap="round" filter="url(#rg8g)"/>
+<circle cx="71" cy="71" r="65" fill="none" stroke="url(#rg8)" stroke-width="12" stroke-dasharray="279.3504187572044 408.4070449666731" stroke-linecap="round"/>
 </svg></div>
   <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px">
     <span style="color:#4ADE9B"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="13.5" cy="4.2" r="1.7"/><path d="M9 21l2.6-6.4M14.8 21l-.6-4.4-2.6-2.4.9-5.2M7.5 12.5l1.2-3.4 3.9-1.6 2.6 3.4 3 1"/></svg></span><span class="num" style="font-size:22px;font-weight:700">6.843</span><span style="font-size:11px;color:var(--label2)">Schritte</span></div>
 </div>
-<div style="position:absolute;left:208px;top:70px;width:170px;height:170px;border-radius:26px;padding:16px;background:linear-gradient(160deg,color-mix(in srgb,#FF7070 26%,rgba(18,18,44,.55)),rgba(14,14,36,.55));-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi),var(--shade)">
-  <span class="badge" style="--t:#FF7070;width:30px;height:30px"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M7 3.5h10M7 20.5h10M8 3.5c0 5 8 4.6 8 8.5s-8 3.5-8 8.5M16 3.5c0 5-8 4.6-8 8.5s8 3.5 8 8.5"/></svg></span>
-  <div class="num" style="font-size:48px;font-weight:700;margin-top:14px;line-height:1">12</div>
-  <div style="font-size:15px;font-weight:600;margin-top:4px">Tage</div>
-  <div style="font-size:12px;color:var(--label2)">bis Weihnachten</div>
+<div style="position:absolute;left:208px;top:70px;width:170px;height:170px;border-radius:26px;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;background:linear-gradient(160deg,color-mix(in srgb,#B9A6FF 26%,rgba(18,18,44,.55)),rgba(14,14,36,.55));-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi),var(--shade)">
+  <span style="color:var(--accent)">
+<svg width="34" height="34" viewBox="0 0 32 32" fill="none">
+  <ellipse cx="16" cy="16" rx="14" ry="5.2" transform="rotate(-24 16 16)" stroke="currentColor" stroke-width="1.6" opacity=".55"/>
+  <circle cx="16" cy="16" r="7" fill="currentColor"/>
+  <circle cx="27.2" cy="11.4" r="2.2" fill="currentColor"/>
+</svg></span>
+  <div style="font-size:15px;font-weight:600">Mini-App</div>
+  <div style="font-size:12px;color:var(--label2);line-height:1.3">Lange drücken,<br>um eine zu wählen</div>
 </div>
 <div style="position:absolute;left:24px;top:246px;width:170px;text-align:center;font-size:11.5px;color:var(--label2)">Orbit · Schritte</div>
-<div style="position:absolute;left:208px;top:246px;width:170px;text-align:center;font-size:11.5px;color:var(--label2)">Orbit · Weihnachten</div>
+<div style="position:absolute;left:208px;top:246px;width:170px;text-align:center;font-size:11.5px;color:var(--label2)">Orbit · Mini-App</div>
 <div style="position:absolute;left:24px;top:276px;width:354px;height:170px;border-radius:26px;padding:16px;display:flex;gap:18px;align-items:center;background:linear-gradient(160deg,color-mix(in srgb,#4ADE9B 26%,rgba(18,18,44,.55)),rgba(14,14,36,.55));-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi),var(--shade)">
   <div style="position:relative;width:120px;height:120px;flex:none"><svg width="120" height="120" viewBox="0 0 120 120" style="transform:rotate(-90deg);overflow:visible">
-<defs><linearGradient id="rg7" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4ADE9B"/><stop offset="1" stop-color="color-mix(in srgb, #4ADE9B 60%, white)"/></linearGradient>
-<filter id="rg7g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<defs><linearGradient id="rg9" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4ADE9B"/><stop offset="1" stop-color="color-mix(in srgb, #4ADE9B 60%, white)"/></linearGradient>
+<filter id="rg9g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter></defs>
 <circle cx="60" cy="60" r="54" fill="none" stroke="#4ADE9B" stroke-opacity=".16" stroke-width="12"/>
-<circle cx="60" cy="60" r="54" fill="none" stroke="#4ADE9B" stroke-opacity=".45" stroke-width="12" stroke-dasharray="232.0757325059852 339.29200658769764" stroke-linecap="round" filter="url(#rg7g)"/>
-<circle cx="60" cy="60" r="54" fill="none" stroke="url(#rg7)" stroke-width="12" stroke-dasharray="232.0757325059852 339.29200658769764" stroke-linecap="round"/>
+<circle cx="60" cy="60" r="54" fill="none" stroke="#4ADE9B" stroke-opacity=".45" stroke-width="12" stroke-dasharray="232.0757325059852 339.29200658769764" stroke-linecap="round" filter="url(#rg9g)"/>
+<circle cx="60" cy="60" r="54" fill="none" stroke="url(#rg9)" stroke-width="12" stroke-dasharray="232.0757325059852 339.29200658769764" stroke-linecap="round"/>
 </svg><div class="circle" style="position:absolute;inset:0;color:#4ADE9B"><svg class="ic" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="13.5" cy="4.2" r="1.7"/><path d="M9 21l2.6-6.4M14.8 21l-.6-4.4-2.6-2.4.9-5.2M7.5 12.5l1.2-3.4 3.9-1.6 2.6 3.4 3 1"/></svg></div></div>
   <div style="flex:1">
     <div style="font-size:14px;color:var(--label2)">Schritte heute</div>
