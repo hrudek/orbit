@@ -44,7 +44,8 @@ def current_profile(bundle_id):
         'com.apple.developer.team-identifier': TEAM, 'beta-reports-active': True,
         'com.apple.security.application-groups': [],
     }
-    if bundle_id in ('dev.rudek.orbit', 'dev.rudek.orbit.widgets', 'dev.rudek.orbit.watchkitapp'):
+    if bundle_id in ('dev.rudek.orbit', 'dev.rudek.orbit.widgets', 'dev.rudek.orbit.watchkitapp',
+                     'dev.rudek.orbit.watchkitapp.widgets'):
         entitlements.update({
             'com.apple.developer.healthkit': True,
             'com.apple.developer.healthkit.access': ['health-records'],
@@ -126,7 +127,7 @@ class EntitlementTests(unittest.TestCase):
             self.assertIs(required[f'com.apple.developer.{key}'], True, key)
         self.assertNotIn('com.apple.developer.associated-domains', required)
 
-    def test_watch_app_has_health_and_icloud_widgets_health_other_extensions_group_only(self):
+    def test_health_targets_and_keyboard_group_only(self):
         watch = signing.required_entitlements(self.config, 'dev.rudek.orbit.watchkitapp')
         self.assertIs(watch['com.apple.developer.healthkit'], True)
         self.assertEqual(watch['com.apple.developer.icloud-container-identifiers'], [ICLOUD])
@@ -134,7 +135,10 @@ class EntitlementTests(unittest.TestCase):
         widgets = signing.required_entitlements(self.config, 'dev.rudek.orbit.widgets')
         self.assertEqual(widgets, {'com.apple.developer.healthkit': True, 'com.apple.developer.healthkit.access': [],
                                    'com.apple.security.application-groups': [GROUP]})
-        for bundle_id in BUNDLE_IDS[2:3] + BUNDLE_IDS[4:]:
+        complication = signing.required_entitlements(self.config, 'dev.rudek.orbit.watchkitapp.widgets')
+        self.assertEqual(complication, {'com.apple.developer.healthkit': True, 'com.apple.developer.healthkit.access': [],
+                                        'com.apple.security.application-groups': [GROUP]})
+        for bundle_id in BUNDLE_IDS[2:3]:
             self.assertEqual(list(signing.required_entitlements(self.config, bundle_id)),
                              ['com.apple.security.application-groups'])
 
