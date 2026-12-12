@@ -42,6 +42,18 @@ done < "$RUNNER_TEMP/simulator-logs/devices.txt"
     "$RUNNER_TEMP/simulator-logs/devicetypes.json"
 } >> "$summary"
 
+# A multi-display device (iPhone Duo: inner and outer screen) needs --display; the error lists them.
+capture() {
+  local udid=$1 file=$2 message display label
+  if message=$(xcrun simctl io "$udid" screenshot --type=png "$file.png" 2>&1); then
+    return
+  fi
+  grep -q -- '--display=' <<< "$message" || { echo "$message"; return 1; }
+  while read -r display label; do
+    xcrun simctl io "$udid" screenshot --type=png "--display=$display" "$file-$label.png" >/dev/null
+  done < <(sed -nE 's/^ *--display=([0-9]+) +([A-Za-z0-9-]+).*/\1 \2/p' <<< "$message")
+}
+
 shoot() {
   local name=$1 type=$2 runtime=$3 app=$4 bundle=$5 udid
   udid=$(xcrun simctl create "Orbit $name" "$type" "$runtime")
@@ -51,11 +63,11 @@ shoot() {
   xcrun simctl install "$udid" "$app"
   xcrun simctl launch "$udid" "$bundle" >/dev/null
   sleep "${SETTLE_SECONDS:-8}"
-  xcrun simctl io "$udid" screenshot --type=png "$out/$name.png" >/dev/null
+  capture "$udid" "$out/$name"
   if [[ "$bundle" == dev.rudek.orbit ]]; then
     xcrun simctl ui "$udid" appearance dark
     sleep 3
-    xcrun simctl io "$udid" screenshot --type=png "$out/$name-dark.png" >/dev/null
+    capture "$udid" "$out/$name-dark"
   fi
   xcrun simctl shutdown "$udid" || true
   echo "Captured $name"

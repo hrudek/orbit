@@ -269,22 +269,27 @@ class TestFlightGroupTests(unittest.TestCase):
 class SimulatorTests(unittest.TestCase):
     def test_picks_newest_iphone_duo_and_watch(self):
         devicetypes = [{'name': name, 'identifier': name.replace(' ', '-')} for name in (
-            'iPhone 16', 'iPhone 17 Pro', 'iPhone 17 Pro Max', 'iPhone Duo', 'iPad Pro 13-inch (M5)',
-            'Apple Watch Series 11 (46mm)', 'Apple Watch SE 3 (44mm)')]
+            'iPhone 17 Pro', 'iPhone 18 Pro', 'iPhone 18 Pro Max', 'iPhone Duo', 'iPad Pro 13-inch (M5)',
+            'Apple Watch Series 12 (46mm)', 'Apple Watch Ultra 4 (49mm)')]
         runtimes = [
-            {'platform': 'iOS', 'version': '27.1', 'identifier': 'ios-27-1', 'isAvailable': True,
-             'supportedDeviceTypes': devicetypes[:5]},
-            {'platform': 'iOS', 'version': '26.4', 'identifier': 'ios-26-4', 'isAvailable': True,
-             'supportedDeviceTypes': devicetypes[:5]},
-            {'platform': 'watchOS', 'version': '27.1', 'identifier': 'watch-27-1', 'isAvailable': True,
+            {'platform': 'iOS', 'version': '27.2', 'identifier': 'ios-27-2', 'isAvailable': True,
+             'supportedDeviceTypes': devicetypes[:3] + devicetypes[4:5]},
+            {'platform': 'iOS', 'version': '27.2', 'identifier': 'ios-27-2-duo', 'isAvailable': True,
+             'supportedDeviceTypes': devicetypes[3:4]},
+            {'platform': 'iOS', 'version': '27.0', 'identifier': 'ios-27-0', 'isAvailable': True,
+             'supportedDeviceTypes': devicetypes[:1]},
+            {'platform': 'watchOS', 'version': '27.2', 'identifier': 'watch-27-2', 'isAvailable': True,
              'supportedDeviceTypes': devicetypes[5:]},
         ]
         self.assertEqual(simulators.choose(devicetypes, runtimes), [
-            'iphone|iPhone-17-Pro|ios-27-1|iOS', 'iphone-duo|iPhone-Duo|ios-27-1|iOS',
-            'watch|Apple-Watch-Series-11-(46mm)|watch-27-1|watchOS'])
-        runtimes[0]['supportedDeviceTypes'] = devicetypes[:3]
-        self.assertEqual(len(simulators.choose(devicetypes, runtimes)), 2)
+            'iphone|iPhone-18-Pro|ios-27-2|iOS', 'iphone-duo|iPhone-Duo|ios-27-2-duo|iOS',
+            'watch|Apple-Watch-Series-12-(46mm)|watch-27-2|watchOS'])
 
+    def test_without_a_duo_runtime_the_duo_is_skipped(self):
+        devicetypes = [{'name': 'iPhone 17 Pro', 'identifier': 'p'}, {'name': 'iPhone Duo', 'identifier': 'd'}]
+        runtimes = [{'platform': 'iOS', 'version': '27.0', 'identifier': 'ios', 'isAvailable': True,
+                     'supportedDeviceTypes': devicetypes[:1]}]
+        self.assertEqual(simulators.choose(devicetypes, runtimes), ['iphone|p|ios|iOS'])
 
 if __name__ == '__main__':
     unittest.main()
