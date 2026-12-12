@@ -94,32 +94,8 @@ final class StepCounter {
     }
 }
 
-/// HealthKit access off the main actor. HKHealthStore is thread-safe.
-final class HealthStepSource: @unchecked Sendable {
-    private let store = HKHealthStore()
-    private let stepType = HKQuantityType(.stepCount)
-
-    var isAvailable: Bool {
-        HKHealthStore.isHealthDataAvailable()
-    }
-
-    func requestAuthorization() async throws {
-        try await store.requestAuthorization(toShare: [], read: [stepType])
-    }
-
-    func steps(since start: Date) async throws -> Double {
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: .now, options: [])
-        let query = HKStatisticsQueryDescriptor(
-            predicate: .quantitySample(type: stepType, predicate: predicate),
-            options: .cumulativeSum
-        )
-        do {
-            return try await query.result(for: store)?.sumQuantity()?.doubleValue(for: .count()) ?? 0
-        } catch let error as HKError where error.code == .errorNoData {
-            return 0
-        }
-    }
-
+/// App only: background delivery needs the app process.
+extension HealthStepSource {
     /// Calls `onChange` whenever step samples change, also after a background launch
     /// (at most hourly, as HealthKit allows for step count).
     func observe(_ onChange: @escaping @Sendable () async -> Void) {

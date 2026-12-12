@@ -109,7 +109,8 @@ public struct DataContext: Sendable {
     public var locale: Locale
     public var timeZone: TimeZone
 
-    public init(snapshot: DataSnapshot, date: Date = .now, locale: Locale = .current, timeZone: TimeZone = .current) {
+    public init(snapshot: DataSnapshot, date: Date = .now, locale: Locale = .autoupdatingCurrent,
+                timeZone: TimeZone = .autoupdatingCurrent) {
         self.snapshot = snapshot
         self.date = date
         self.locale = locale

@@ -67,6 +67,8 @@ Text is literal except for placeholders: `{key}` or `{key:format}` inserts a dat
 
 `Heute {health.steps.today:number} von {health.steps.goal:number} Schritten`
 
+Numbers and dates follow the device's region settings; the examples are for a German region.
+
 | Format | Value | Example (de-DE) |
 |---|---|---|
 | `plain` (default) | number or date | `6843`, `12.12.2026, 14:05` |
@@ -81,7 +83,7 @@ Text is literal except for placeholders: `{key}` or `{key:format}` inserts a dat
 
 | Key | Kind | |
 |---|---|---|
-| `health.steps.today` | number | Steps since midnight (HealthKit, CoreMotion while the app is open). Reads 0 after midnight until new data arrives. |
+| `health.steps.today` | number | Steps since midnight (HealthKit, CoreMotion while the app is open; widgets read HealthKit directly once the app has asked for access). Reads 0 after midnight until new data arrives. |
 | `health.steps.goal` | number | Daily step goal (10 000). |
 | `health.steps.progress` | number | `today / goal`, for `percent`. Reads 0 after midnight until new data arrives. |
 | `health.steps.updated` | date | When the step count was last updated. |
