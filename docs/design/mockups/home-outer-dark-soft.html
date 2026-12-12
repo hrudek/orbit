@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Orbit – home-outer-dark-soft</title>
+<style>:root{--w:402px;--h:874px;--accent:#B9A6FF}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:var(--w);height:var(--h);overflow:hidden;background:#000}
+body{font-family:-apple-system,"SF Pro Text","Inter","Liberation Sans",sans-serif;-webkit-font-smoothing:antialiased;color:var(--label);letter-spacing:-.01em}
+.num{font-family:"SF Pro Rounded","SF Pro Display","Inter","Liberation Sans",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.screen{position:relative;width:var(--w);height:var(--h);overflow:hidden}
+.wall{position:absolute;inset:0}
+.dark{--on-accent:#140F33;--label:#F6F3FF;--label2:rgba(236,232,255,.66);--label3:rgba(236,232,255,.42);--glass:rgba(255,255,255,.09);--glass-strong:rgba(30,28,70,.42);--edge:rgba(255,255,255,.16);--hi:rgba(255,255,255,.22);--shade:0 12px 32px rgba(4,4,24,.38);--track:rgba(255,255,255,.12);--key:rgba(255,255,255,.16);--key2:rgba(255,255,255,.08)}
+.light{--on-accent:#fff;--label:#1C1836;--label2:rgba(28,24,54,.6);--label3:rgba(28,24,54,.38);--glass:rgba(255,255,255,.42);--glass-strong:rgba(255,255,255,.6);--edge:rgba(255,255,255,.75);--hi:rgba(255,255,255,.9);--shade:0 12px 32px rgba(60,40,110,.16);--track:rgba(28,24,54,.08)}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--hi),var(--shade)}
+.glass.strong{background:var(--glass-strong)}
+.status{position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:6px 34px 0 46px;font-weight:600;font-size:17px;z-index:5}
+.status .r{display:flex;gap:7px;align-items:center}
+.bars{display:flex;gap:2px;align-items:flex-end}.bars i{display:block;width:3px;background:currentColor;border-radius:1px}
+.batt{width:26px;height:12.5px;border:1.2px solid currentColor;border-radius:4px;opacity:.9;padding:1.5px}.batt i{display:block;height:100%;width:72%;background:currentColor;border-radius:2px}
+.homebar{position:absolute;bottom:8px;left:50%;width:140px;height:5px;margin-left:-70px;border-radius:3px;background:var(--label);opacity:.85;z-index:5}
+.circle{display:flex;align-items:center;justify-content:center;border-radius:50%}
+.badge{display:flex;align-items:center;justify-content:center;border-radius:50%;color:var(--t);background:color-mix(in srgb,var(--t) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t) 38%,transparent);position:relative}
+.cap{font-size:13px;font-weight:600;color:var(--label2);letter-spacing:.02em}
+.sec{font-size:13px;font-weight:600;color:var(--label2);text-transform:uppercase;letter-spacing:.06em}
+.tile{position:absolute;border-radius:26px;padding:14px 16px;overflow:hidden}
+.tile .head{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.tile .val{font-size:30px;font-weight:700;margin-top:10px;line-height:1}
+.tile .val small{font-size:15px;font-weight:600;color:var(--label2);margin-left:4px;letter-spacing:0}
+.tile .sub{font-size:13px;color:var(--label2);margin-top:5px}
+.tile::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--t) 22%,transparent),transparent 60%);pointer-events:none}
+.bar{height:8px;border-radius:4px;background:color-mix(in srgb,var(--t) 18%,transparent);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--t) 75%,#fff),var(--t))}
+.field{display:flex;align-items:center;gap:10px;border-radius:999px;padding:0 8px 0 18px;font-size:17px}
+.field .ph{flex:1;min-width:0;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.field{min-width:0}
+.tile .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spark{color:var(--accent)}
+.caret{display:inline-block;width:2px;height:21px;background:var(--accent);vertical-align:-4px;margin-left:1px;border-radius:1px}
+.mono{font-family:"SF Mono","JetBrains Mono","Liberation Mono",monospace;letter-spacing:0}
+.idx,.kbd,.only-crisp{display:none}
+.crisp .idx{display:block;position:absolute;top:15px;right:16px;font-family:"SF Mono","Liberation Mono",monospace;font-size:11px;color:var(--label3)}
+.crisp .kbd{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:7px;border:1px solid var(--edge);font-family:"SF Mono","Liberation Mono",monospace;font-size:12px;color:var(--label2)}
+.crisp .only-crisp{display:initial}.crisp .only-soft{display:none}
+.crisp .sec,.crisp .cap{font-family:"SF Mono","Liberation Mono",monospace;font-size:11.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase}
+.crisp.dark{--glass:rgba(10,10,28,.36);--edge:rgba(255,255,255,.13);--hi:rgba(255,255,255,.1);--shade:0 1px 0 rgba(0,0,0,.2)}
+.crisp.light{--glass:rgba(255,255,255,.5);--edge:rgba(28,24,54,.1);--hi:rgba(255,255,255,.8);--shade:0 1px 0 rgba(60,40,110,.06)}
+.crisp .tile{border-radius:20px}
+.crisp .tile::before{display:none}
+.crisp .glass{-webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%)}
+</style></head>
+<body class="dark"><div class="screen">
+<svg class="wall" width="402" height="874" viewBox="0 0 402 874" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="297.16" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#060818"/><stop offset=".42" stop-color="#111538"/><stop offset=".66" stop-color="#2B2460"/><stop offset=".82" stop-color="#6B3F78"/><stop offset="1" stop-color="#D98A78"/>
+    </linearGradient>
+    <radialGradient id="sunglow" cx="297.48" cy="297.16" r="480.70000000000005" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFC8A0" stop-opacity="0.75"/>
+      <stop offset=".25" stop-color="#FFC8A0" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#FFC8A0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="planet" cx="297.48" cy="297.16" r="904.5899999999999" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#191A45"/><stop offset="1" stop-color="#0A0B22"/>
+    </radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>
+    <clipPath id="front"><rect x="0" y="314.64000000000004" width="402" height="874"/></clipPath>
+  </defs>
+  <rect width="402" height="874" fill="url(#sky)"/>
+  <circle cx="11.6" cy="30.4" r="0.96" fill="#fff" opacity="0.48"/><circle cx="339.9" cy="142.6" r="0.80" fill="#fff" opacity="0.57"/><circle cx="98.5" cy="40.3" r="0.67" fill="#fff" opacity="0.54"/><circle cx="241.3" cy="137.2" r="0.50" fill="#fff" opacity="0.50"/><circle cx="80.0" cy="106.9" r="0.38" fill="#fff" opacity="0.48"/><circle cx="276.7" cy="223.6" r="0.48" fill="#fff" opacity="0.44"/><circle cx="266.7" cy="85.7" r="0.50" fill="#fff" opacity="0.57"/><circle cx="82.7" cy="270.9" r="0.59" fill="#fff" opacity="0.79"/><circle cx="372.5" cy="13.4" r="0.95" fill="#fff" opacity="0.49"/><circle cx="68.8" cy="175.5" r="1.20" fill="#fff" opacity="0.39"/><circle cx="31.9" cy="176.5" r="0.50" fill="#fff" opacity="0.39"/><circle cx="321.8" cy="17.9" r="0.77" fill="#fff" opacity="0.67"/><circle cx="303.3" cy="132.7" r="1.10" fill="#fff" opacity="0.72"/><circle cx="366.7" cy="234.1" r="1.22" fill="#fff" opacity="0.20"/><circle cx="111.0" cy="152.1" r="0.49" fill="#fff" opacity="0.38"/><circle cx="145.0" cy="186.0" r="0.43" fill="#fff" opacity="0.54"/><circle cx="295.9" cy="214.9" r="0.84" fill="#fff" opacity="0.55"/><circle cx="142.5" cy="269.7" r="0.90" fill="#fff" opacity="0.62"/><circle cx="352.8" cy="43.4" r="0.99" fill="#fff" opacity="0.72"/><circle cx="134.3" cy="194.0" r="0.77" fill="#fff" opacity="0.48"/><circle cx="398.1" cy="95.0" r="0.82" fill="#fff" opacity="0.17"/><circle cx="38.4" cy="206.7" r="0.53" fill="#fff" opacity="0.36"/><circle cx="0.3" cy="14.9" r="0.37" fill="#fff" opacity="0.61"/><circle cx="218.8" cy="260.7" r="0.37" fill="#fff" opacity="0.79"/><circle cx="303.1" cy="134.3" r="0.57" fill="#fff" opacity="0.78"/><circle cx="232.0" cy="185.7" r="0.57" fill="#fff" opacity="0.59"/><circle cx="369.5" cy="71.9" r="0.60" fill="#fff" opacity="0.74"/><circle cx="20.5" cy="107.9" r="0.68" fill="#fff" opacity="0.61"/><circle cx="122.7" cy="10.9" r="0.75" fill="#fff" opacity="0.44"/><circle cx="89.5" cy="171.6" r="1.12" fill="#fff" opacity="0.16"/><circle cx="230.1" cy="186.2" r="0.41" fill="#fff" opacity="0.74"/><circle cx="48.1" cy="222.7" r="1.22" fill="#fff" opacity="0.66"/><circle cx="57.9" cy="23.5" r="0.55" fill="#fff" opacity="0.67"/><circle cx="175.2" cy="220.0" r="1.15" fill="#fff" opacity="0.76"/><circle cx="18.1" cy="27.8" r="0.84" fill="#fff" opacity="0.46"/><circle cx="128.9" cy="149.7" r="0.41" fill="#fff" opacity="0.40"/><circle cx="172.5" cy="145.3" r="0.38" fill="#fff" opacity="0.38"/><circle cx="338.6" cy="175.4" r="0.66" fill="#fff" opacity="0.49"/><circle cx="322.2" cy="192.6" r="0.70" fill="#fff" opacity="0.63"/><circle cx="126.4" cy="225.2" r="0.88" fill="#fff" opacity="0.63"/><circle cx="16.2" cy="22.0" r="1.06" fill="#fff" opacity="0.53"/><circle cx="260.4" cy="101.7" r="1.18" fill="#fff" opacity="0.65"/><circle cx="133.2" cy="64.1" r="1.09" fill="#fff" opacity="0.33"/><circle cx="376.4" cy="51.5" r="0.42" fill="#fff" opacity="0.39"/><circle cx="110.8" cy="77.5" r="0.59" fill="#fff" opacity="0.26"/><circle cx="18.1" cy="22.7" r="0.70" fill="#fff" opacity="0.16"/><circle cx="108.8" cy="228.6" r="0.65" fill="#fff" opacity="0.22"/><circle cx="186.2" cy="232.7" r="0.36" fill="#fff" opacity="0.78"/><circle cx="101.3" cy="45.6" r="0.85" fill="#fff" opacity="0.64"/><circle cx="258.5" cy="147.7" r="0.58" fill="#fff" opacity="0.46"/><circle cx="386.6" cy="201.8" r="0.88" fill="#fff" opacity="0.72"/><circle cx="194.0" cy="272.9" r="0.37" fill="#fff" opacity="0.30"/><circle cx="186.7" cy="256.2" r="1.19" fill="#fff" opacity="0.65"/><circle cx="346.8" cy="84.6" r="1.11" fill="#fff" opacity="0.34"/><circle cx="22.7" cy="192.1" r="0.75" fill="#fff" opacity="0.42"/><circle cx="274.5" cy="42.0" r="1.01" fill="#fff" opacity="0.43"/><circle cx="40.8" cy="60.8" r="0.71" fill="#fff" opacity="0.41"/><circle cx="385.1" cy="149.2" r="0.69" fill="#fff" opacity="0.40"/><circle cx="32.7" cy="96.0" r="1.14" fill="#fff" opacity="0.65"/><circle cx="354.5" cy="255.5" r="0.73" fill="#fff" opacity="0.19"/><circle cx="396.9" cy="193.5" r="0.58" fill="#fff" opacity="0.75"/><circle cx="282.6" cy="22.4" r="1.02" fill="#fff" opacity="0.47"/><circle cx="96.8" cy="27.4" r="0.53" fill="#fff" opacity="0.31"/><circle cx="49.1" cy="112.5" r="0.46" fill="#fff" opacity="0.52"/><circle cx="15.6" cy="249.5" r="0.36" fill="#fff" opacity="0.62"/><circle cx="200.7" cy="75.2" r="0.98" fill="#fff" opacity="0.44"/><circle cx="261.3" cy="235.4" r="0.97" fill="#fff" opacity="0.51"/><circle cx="382.8" cy="267.9" r="0.86" fill="#fff" opacity="0.51"/><circle cx="313.6" cy="236.2" r="1.00" fill="#fff" opacity="0.49"/><circle cx="32.6" cy="244.6" r="0.38" fill="#fff" opacity="0.53"/><circle cx="141.5" cy="200.7" r="0.75" fill="#fff" opacity="0.26"/><circle cx="29.0" cy="41.0" r="0.57" fill="#fff" opacity="0.38"/><circle cx="211.2" cy="91.5" r="1.22" fill="#fff" opacity="0.61"/><circle cx="205.7" cy="119.7" r="0.81" fill="#fff" opacity="0.70"/><circle cx="75.0" cy="229.1" r="1.14" fill="#fff" opacity="0.22"/><circle cx="298.9" cy="230.8" r="0.52" fill="#fff" opacity="0.21"/><circle cx="61.6" cy="61.0" r="0.53" fill="#fff" opacity="0.57"/><circle cx="397.7" cy="29.4" r="0.67" fill="#fff" opacity="0.37"/><circle cx="331.7" cy="137.5" r="1.08" fill="#fff" opacity="0.56"/><circle cx="221.5" cy="83.2" r="1.14" fill="#fff" opacity="0.48"/><circle cx="130.2" cy="166.9" r="0.73" fill="#fff" opacity="0.43"/><circle cx="42.3" cy="78.2" r="0.35" fill="#fff" opacity="0.79"/><circle cx="278.3" cy="264.3" r="0.90" fill="#fff" opacity="0.41"/><circle cx="180.5" cy="11.4" r="0.44" fill="#fff" opacity="0.36"/><circle cx="13.2" cy="173.5" r="0.90" fill="#fff" opacity="0.45"/><circle cx="217.1" cy="262.9" r="0.71" fill="#fff" opacity="0.22"/><circle cx="77.1" cy="67.9" r="0.40" fill="#fff" opacity="0.36"/><circle cx="367.3" cy="22.2" r="0.56" fill="#fff" opacity="0.20"/><circle cx="385.8" cy="163.8" r="0.55" fill="#fff" opacity="0.57"/><circle cx="129.8" cy="273.2" r="1.09" fill="#fff" opacity="0.22"/><circle cx="93.4" cy="37.6" r="0.61" fill="#fff" opacity="0.35"/><circle cx="61.0" cy="6.1" r="0.59" fill="#fff" opacity="0.59"/><circle cx="382.6" cy="158.9" r="0.85" fill="#fff" opacity="0.68"/><circle cx="188.8" cy="121.6" r="1.11" fill="#fff" opacity="0.30"/><circle cx="186.3" cy="88.2" r="1.22" fill="#fff" opacity="0.35"/><circle cx="311.1" cy="181.7" r="1.11" fill="#fff" opacity="0.31"/><circle cx="123.8" cy="188.2" r="0.45" fill="#fff" opacity="0.63"/><circle cx="178.1" cy="102.5" r="0.96" fill="#fff" opacity="0.64"/><circle cx="216.2" cy="106.1" r="0.98" fill="#fff" opacity="0.25"/><circle cx="217.9" cy="97.3" r="0.65" fill="#fff" opacity="0.78"/><circle cx="288.5" cy="236.4" r="0.88" fill="#fff" opacity="0.78"/><circle cx="234.3" cy="192.9" r="0.49" fill="#fff" opacity="0.54"/><circle cx="137.8" cy="246.9" r="0.78" fill="#fff" opacity="0.67"/><circle cx="120.9" cy="122.1" r="1.15" fill="#fff" opacity="0.71"/><circle cx="201.6" cy="24.7" r="0.57" fill="#fff" opacity="0.42"/><circle cx="250.2" cy="38.9" r="0.36" fill="#fff" opacity="0.62"/><circle cx="262.7" cy="95.4" r="0.85" fill="#fff" opacity="0.55"/><circle cx="205.3" cy="229.1" r="0.47" fill="#fff" opacity="0.39"/><circle cx="389.5" cy="170.7" r="0.66" fill="#fff" opacity="0.22"/><circle cx="256.6" cy="71.9" r="0.72" fill="#fff" opacity="0.69"/><circle cx="372.2" cy="76.5" r="0.69" fill="#fff" opacity="0.64"/><circle cx="99.5" cy="220.2" r="1.01" fill="#fff" opacity="0.38"/><circle cx="266.7" cy="244.7" r="1.13" fill="#fff" opacity="0.44"/><circle cx="384.1" cy="125.0" r="0.66" fill="#fff" opacity="0.75"/><circle cx="17.1" cy="66.8" r="0.92" fill="#fff" opacity="0.77"/><circle cx="209.5" cy="138.8" r="0.38" fill="#fff" opacity="0.25"/><circle cx="253.5" cy="116.8" r="0.56" fill="#fff" opacity="0.39"/><circle cx="367.4" cy="236.7" r="0.56" fill="#fff" opacity="0.31"/><circle cx="169.1" cy="271.5" r="0.74" fill="#fff" opacity="0.72"/><circle cx="114.2" cy="50.5" r="0.48" fill="#fff" opacity="0.75"/><circle cx="391.8" cy="191.6" r="0.62" fill="#fff" opacity="0.37"/><circle cx="311.2" cy="187.3" r="0.98" fill="#fff" opacity="0.52"/><circle cx="168.1" cy="134.7" r="1.10" fill="#fff" opacity="0.31"/><circle cx="394.0" cy="268.8" r="1.22" fill="#fff" opacity="0.23"/><circle cx="140.3" cy="139.2" r="1.14" fill="#fff" opacity="0.72"/><circle cx="23.8" cy="264.0" r="0.41" fill="#fff" opacity="0.71"/><circle cx="123.3" cy="257.2" r="0.58" fill="#fff" opacity="0.27"/><circle cx="277.8" cy="118.1" r="1.07" fill="#fff" opacity="0.47"/><circle cx="264.3" cy="113.8" r="1.18" fill="#fff" opacity="0.27"/><circle cx="400.5" cy="71.8" r="0.70" fill="#fff" opacity="0.17"/><circle cx="297.9" cy="196.0" r="1.19" fill="#fff" opacity="0.17"/><circle cx="4.3" cy="229.8" r="0.38" fill="#fff" opacity="0.51"/><circle cx="236.9" cy="53.1" r="0.62" fill="#fff" opacity="0.18"/><circle cx="342.9" cy="193.4" r="0.68" fill="#fff" opacity="0.33"/><circle cx="159.3" cy="206.2" r="0.47" fill="#fff" opacity="0.40"/>
+  <rect width="402" height="874" fill="url(#sunglow)"/>
+  
+    <ellipse cx="201" cy="314.64000000000004" rx="249.24" ry="48.239999999999995" transform="rotate(-9 201 314.64000000000004)" stroke="#fff" stroke-opacity="0.22" stroke-width="1" fill="none"/>
+    <ellipse cx="201" cy="314.64000000000004" rx="361.398" ry="72.35999999999999" transform="rotate(-9 201 314.64000000000004)" stroke="#fff" stroke-opacity="0.1" stroke-width="1" stroke-dasharray="2 6" fill="none"/>
+  <circle cx="201" cy="1302.26" r="1005.0999999999999" fill="#FFB896" opacity=".55" filter="url(#soft)"/>
+  <circle cx="201" cy="1302.26" r="1005.0999999999999" fill="url(#planet)"/>
+  <circle cx="201" cy="1302.26" r="1004.5999999999999" fill="none" stroke="#FFB896" stroke-width="1.4" opacity=".9"/>
+  
+    <g clip-path="url(#front)">
+      <ellipse cx="201" cy="314.64000000000004" rx="249.24" ry="48.239999999999995" transform="rotate(-9 201 314.64000000000004)" stroke="#fff" stroke-opacity="0.3" stroke-width="1.2" fill="none"/>
+    </g>
+    <g transform="rotate(-9 201 314.64000000000004)">
+      <circle cx="-5.869200000000006" cy="287.6256" r="9" fill="#FFC8A0" opacity=".35" filter="url(#glow)"/>
+      <circle cx="-5.869200000000006" cy="287.6256" r="3.2" fill="#F4ECFF"/>
+    </g>
+</svg>
+
+<div class="status"><span class="num">20:41</span><span class="r">
+<span class="bars"><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i><i style="height:11px"></i></span>
+<svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><path d="M8.5 2.2c2.5 0 4.8 1 6.5 2.6l1.2-1.2A10.8 10.8 0 0 0 8.5.5 10.8 10.8 0 0 0 .8 3.6L2 4.8a9.2 9.2 0 0 1 6.5-2.6zm0 3.4c1.6 0 3 .6 4.1 1.6l1.2-1.2a7.6 7.6 0 0 0-10.6 0l1.2 1.2c1.1-1 2.5-1.6 4.1-1.6zm0 3.4c.7 0 1.3.3 1.8.7L8.5 11.5 6.7 9.7c.5-.4 1.1-.7 1.8-.7z"/></svg>
+<span class="batt"><i></i></span></span></div>
+<div style="position:absolute;left:24px;right:24px;top:66px;display:flex;justify-content:space-between;align-items:center">
+  <span class="cap" style="display:flex;align-items:center;gap:7px;color:var(--label)">
+<svg width="20" height="20" viewBox="0 0 32 32" fill="none">
+  <ellipse cx="16" cy="16" rx="14" ry="5.2" transform="rotate(-24 16 16)" stroke="currentColor" stroke-width="1.6" opacity=".55"/>
+  <circle cx="16" cy="16" r="7" fill="currentColor"/>
+  <circle cx="27.2" cy="11.4" r="2.2" fill="currentColor"/>
+</svg><span style="font-size:15px">Orbit</span></span>
+  <span class="glass circle" style="width:38px;height:38px"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></span>
+</div>
+<div style="position:absolute;left:24px;top:116px">
+  <div class="cap"><span class="only-soft">SAMSTAG, 12. DEZEMBER</span><span class="only-crisp">SA 12.12. · 20:41 · 7 MINI-APPS</span></div>
+  <div style="font-size:36px;font-weight:700;letter-spacing:-.025em;margin-top:2px">Guten Abend</div>
+  <div style="font-size:15px;color:var(--label2);margin-top:4px">Noch 3.157 Schritte bis zum Ziel.</div>
+</div>
+<svg style="position:absolute;left:24px;top:214px;overflow:visible" width="354" height="38">
+<path d="M0 34 A 177 34 0 0 1 354 34" fill="none" stroke="var(--label3)" stroke-width="1" stroke-dasharray="1.5 4"/>
+<path d="M0 34 A 177 34 0 0 1 337.1543882864854 19.523504086787526" fill="none" stroke="var(--label2)" stroke-width="1.4"/>
+<circle cx="86.89966941218435" cy="4.734771081865908" r="3" fill="#FFB35C"/><circle cx="149.3110996878791" cy="0.418596419765322" r="3" fill="#FFB35C"/><circle cx="231.6960080043657" cy="1.6640784459647833" r="3" fill="#4ADE9B"/><circle cx="349.7372668631583" cy="26.58312979251756" r="3" fill="#9B9BFF"/>
+<circle cx="337.1543882864854" cy="19.523504086787526" r="9" fill="var(--accent)" opacity=".3"/><circle cx="337.1543882864854" cy="19.523504086787526" r="4.5" fill="var(--label)"/>
+</svg>
+<div style="position:absolute;left:24px;right:24px;top:258px;display:flex;justify-content:space-between" ><span class="sec"><span class="only-crisp">01 / </span>Im Orbit</span><span class="cap">Bearbeiten</span></div>
+
+<div class="tile glass" style="--t:#4ADE9B;left:16px;top:284px;width:370px;height:148px;display:flex;gap:16px;align-items:center"><span class="idx">01</span>
+  <div style="position:relative;width:112px;height:112px;flex:none"><svg width="112" height="112" viewBox="0 0 112 112" style="transform:rotate(-90deg);overflow:visible">
+<defs><linearGradient id="rg0" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4ADE9B"/><stop offset="1" stop-color="color-mix(in srgb, #4ADE9B 60%, white)"/></linearGradient>
+<filter id="rg0g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<circle cx="56" cy="56" r="50" fill="none" stroke="#4ADE9B" stroke-opacity=".16" stroke-width="12"/>
+<circle cx="56" cy="56" r="50" fill="none" stroke="#4ADE9B" stroke-opacity=".45" stroke-width="12" stroke-dasharray="214.88493750554187 314.1592653589793" stroke-linecap="round" filter="url(#rg0g)"/>
+<circle cx="56" cy="56" r="50" fill="none" stroke="url(#rg0)" stroke-width="12" stroke-dasharray="214.88493750554187 314.1592653589793" stroke-linecap="round"/>
+</svg>
+    <div class="circle" style="position:absolute;inset:0;color:#4ADE9B"><svg class="ic" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="13.5" cy="4.2" r="1.7"/><path d="M9 21l2.6-6.4M14.8 21l-.6-4.4-2.6-2.4.9-5.2M7.5 12.5l1.2-3.4 3.9-1.6 2.6 3.4 3 1"/></svg></div></div>
+  <div style="flex:1;position:relative">
+    <div class="head" style="color:var(--label2);font-size:14px">Schritte</div>
+    <div class="val num" style="font-size:40px;margin-top:4px">6.843</div>
+    <div class="sub">von 10.000 · Stand 20:38</div>
+    <div class="bar" style="margin-top:12px"><i style="width:68.4%"></i></div>
+  </div>
+</div>
+<div class="tile glass" style="--t:#5CCBF5;left:16px;top:444px;width:179px;height:124px"><span class="idx">02</span>
+  <div class="head"><span class="badge" style="width:28px;height:28px"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M12 3.2c3.2 4.1 6 7.4 6 10.8a6 6 0 0 1-12 0c0-3.4 2.8-6.7 6-10.8z"/></svg></span>Wasser</div>
+  <div class="val num">5<small>/ 8 Gläser</small></div>
+  <div class="bar" style="margin-top:14px"><i style="width:62%"></i></div>
+</div>
+<div class="tile glass" style="--t:#9B9BFF;left:207px;top:444px;width:179px;height:124px"><span class="idx">03</span>
+  <div class="head"><span class="badge" style="width:28px;height:28px"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M19.5 14.6A7.6 7.6 0 1 1 9.4 4.5a6 6 0 0 0 10.1 10.1z"/></svg></span>Schlaf</div>
+  <div class="val num">7:12<small>h</small></div>
+  <div class="sub">Bettzeit 23:00</div>
+</div>
+<div class="tile glass" style="--t:#FFB35C;left:16px;top:580px;width:179px;height:124px"><span class="idx">04</span>
+  <div class="head"><span class="badge" style="width:28px;height:28px"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".9" fill="currentColor"/></svg></span>Fokus</div>
+  <div class="val num">2<small>von 4 Blöcken</small></div>
+  <div style="display:flex;gap:5px;margin-top:14px"><i style="flex:1;height:8px;border-radius:4px;background:#FFB35C"></i><i style="flex:1;height:8px;border-radius:4px;background:#FFB35C"></i><i style="flex:1;height:8px;border-radius:4px;background:color-mix(in srgb,#FFB35C 18%,transparent)"></i><i style="flex:1;height:8px;border-radius:4px;background:color-mix(in srgb,#FFB35C 18%,transparent)"></i></div>
+</div>
+<div class="tile glass" style="--t:#FF7FB8;left:207px;top:580px;width:179px;height:124px"><span class="idx">05</span>
+  <div class="head"><span class="badge" style="width:28px;height:28px"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M4 6.5l1.4 1.4L8 5.3M4 12.5l1.4 1.4L8 11.3M4 18.5l1.4 1.4L8 17.3M11.5 6.5H20M11.5 12.5H20M11.5 18.5H20"/></svg></span>Einkauf</div>
+  <div class="val num">6<small>offen</small></div>
+  <div class="sub">Hafermilch, Äpfel, Kaffee …</div>
+</div>
+<div class="tile glass" style="--t:#FF7070;left:16px;top:716px;width:179px;height:124px"><span class="idx">06</span>
+  <div class="head"><span class="badge" style="width:28px;height:28px"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M7 3.5h10M7 20.5h10M8 3.5c0 5 8 4.6 8 8.5s-8 3.5-8 8.5M16 3.5c0 5-8 4.6-8 8.5s8 3.5 8 8.5"/></svg></span>Weihnachten</div>
+  <div class="val num">12<small>Tage</small></div>
+</div>
+<div class="tile" style="--t:#B9A6FF;left:207px;top:716px;width:179px;height:124px;border:1.5px dashed var(--label3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--label2);font-weight:600;font-size:15px">
+  <span class="spark"><svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z"/><path d="M18.5 15l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg></span>Neue Mini-App
+</div>
+<div style="position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(transparent,rgba(6,7,22,.92) 60%)"></div>
+<div style="position:absolute;left:16px;right:16px;bottom:32px;display:flex;gap:10px;align-items:center">
+  <span class="glass circle" style="width:54px;height:54px;flex:none"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></span>
+  <div class="glass field" style="height:54px;flex:1"><span class="spark"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z"/><path d="M18.5 15l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg></span><span class="ph">Frag Orbit …</span><span class="kbd" style="margin-right:2px">/</span><span class="circle" style="width:38px;height:38px;color:var(--label2)"><svg class="ic" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span></div>
+</div>
+<div class="homebar"></div></div></body></html>
