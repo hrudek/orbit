@@ -1,20 +1,36 @@
 import SwiftUI
+import WatchKit
 
 @main
 struct OrbitWatchApp: App {
+    @WKApplicationDelegateAdaptor(WatchDelegate.self) private var delegate
+
     var body: some Scene {
         WindowGroup {
             NavigationStack {
-                VStack(spacing: 8) {
-                    Image(systemName: "circle.hexagongrid")
-                        .font(.largeTitle)
-                        .foregroundStyle(.tint)
-                    Text("Orbit")
-                        .font(.headline)
-                    Text("Mini-Apps folgen.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                StepsView(counter: .shared)
+            }
+        }
+    }
+}
+
+@MainActor
+final class WatchDelegate: NSObject, WKApplicationDelegate {
+    func applicationDidFinishLaunching() {
+        Task { await StepCounter.shared.start() }
+    }
+
+    func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {
+        for task in backgroundTasks {
+            guard let refresh = task as? WKApplicationRefreshBackgroundTask else {
+                task.setTaskCompletedWithSnapshot(false)
+                continue
+            }
+            Task {
+                await StepCounter.shared.start()
+                await StepCounter.shared.refresh()
+                StepCounter.scheduleBackgroundRefresh()
+                refresh.setTaskCompletedWithSnapshot(false)
             }
         }
     }

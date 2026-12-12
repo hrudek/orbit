@@ -162,6 +162,7 @@ targets:
     sources:
       - OrbitWatchWidgets
       - Shared
+      - OrbitWatch/StepSnapshot.swift
     info:
       path: OrbitWatchWidgets/Info.plist
       properties:
