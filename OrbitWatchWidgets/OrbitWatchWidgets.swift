@@ -68,7 +68,7 @@ struct StepComplicationView: View {
             Gauge(value: entry.progress) {
                 Image(systemName: "figure.walk")
             } currentValueLabel: {
-                Text(Self.compact(entry.steps))
+                Text(StepFormat.compact(entry.steps))
             }
             .gaugeStyle(.accessoryCircular)
             .tint(.green)
@@ -80,7 +80,7 @@ struct StepComplicationView: View {
                     Gauge(value: entry.progress) {
                         Text("Schritte")
                     } currentValueLabel: {
-                        Text(Self.compact(entry.steps))
+                        Text(StepFormat.compact(entry.steps))
                     }
                     .tint(.green)
                 }
@@ -105,11 +105,6 @@ struct StepComplicationView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    static func compact(_ steps: Int) -> String {
-        guard steps >= 1_000 else { return steps.formatted() }
-        return steps.formatted(.number.notation(.compactName).precision(.significantDigits(1...2)).rounded(rule: .down))
     }
 }
 
