@@ -20,7 +20,6 @@ concurrency:
 jobs:
   changes:
     name: Simulator needed?
-    # Pull requests only: on main pushes and manual runs the simulator always runs.
     if: github.event_name == 'pull_request' && (github.event.action != 'labeled' || github.event.label.name == 'simulator')
     runs-on: ubuntu-latest
     timeout-minutes: 5

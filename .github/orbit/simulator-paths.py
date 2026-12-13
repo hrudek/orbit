@@ -2,9 +2,7 @@
 """Reads changed paths (one per line) on stdin and prints `true` if one needs the macOS simulator job."""
 import sys
 
-# Linux-only: the SwiftPM package and its runner.
 LINUX_ONLY = {'Package.swift', '.github/orbit/linux-test.sh'}
-# The simulator job itself.
 SIMULATOR_FILES = {
     '.github/workflows/orbit-simulator.yml',
     '.github/orbit/select-xcode.sh',
