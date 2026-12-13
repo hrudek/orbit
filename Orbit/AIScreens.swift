@@ -40,7 +40,7 @@ struct AIProvidersScreen: View {
             }
             Section {
             } footer: {
-                Text("Die Schlüssel liegen nur im Schlüsselbund dieses iPhones, werden nicht synchronisiert und nicht mit Widgets oder der Tastatur geteilt. Orbit schickt deine Beschreibung direkt an den Anbieter.")
+                Text("Die Schlüssel liegen nur im Schlüsselbund dieses iPhones, werden nicht synchronisiert und nicht mit Widgets geteilt. Orbit schickt deine Beschreibung direkt an den Anbieter.")
             }
         }
         .navigationTitle("KI-Anbieter")
