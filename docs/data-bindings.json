@@ -41,7 +41,7 @@
       "summary": "Last night: the latest sleep session that ended in the last 24 hours with at least 3 hours asleep, else the longest one that ended in that time. Samples from all sources are merged first: where they overlap, a sleep stage wins over awake, awake over unspecified sleep, unspecified sleep over in bed, so no time counts twice. Samples less than an hour apart belong to one session. The values read as missing 24 hours after the session ended.",
       "keys": [
         { "key": "health.sleep.asleep", "field": "asleep", "kind": "number", "display": "duration", "summary": "Time asleep last night (all stages)." },
-        { "key": "health.sleep.inBed", "field": "inBed", "kind": "number", "display": "duration", "summary": "Time from the first to the last sample of last night's session, without gaps." },
+        { "key": "health.sleep.inBed", "field": "inBed", "kind": "number", "display": "duration", "summary": "Time any sample of last night's session covers: in bed, asleep or awake." },
         { "key": "health.sleep.bedtime", "field": "bedtime", "kind": "date", "summary": "When last night's session started." },
         { "key": "health.sleep.wakeTime", "field": "wakeTime", "kind": "date", "summary": "When last night's session ended." },
         { "key": "health.sleep.core", "field": "core", "kind": "number", "display": "duration", "summary": "Core sleep last night." },

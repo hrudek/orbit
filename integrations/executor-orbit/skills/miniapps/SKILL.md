@@ -132,7 +132,7 @@ Last night: the latest sleep session that ended in the last 24 hours with at lea
 | Key | Kind | Display | |
 |---|---|---|---|
 | `health.sleep.asleep` | number | duration | Time asleep last night (all stages). |
-| `health.sleep.inBed` | number | duration | Time from the first to the last sample of last night's session, without gaps. |
+| `health.sleep.inBed` | number | duration | Time any sample of last night's session covers: in bed, asleep or awake. |
 | `health.sleep.bedtime` | date | – | When last night's session started. |
 | `health.sleep.wakeTime` | date | – | When last night's session ended. |
 | `health.sleep.core` | number | duration | Core sleep last night. |

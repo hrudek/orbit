@@ -58,8 +58,9 @@ final class HealthAccess {
                     done.call()
                     return
                 }
+                let access = self
                 Task { @MainActor in
-                    if let self { await self.refresh(self.observedKeys) }
+                    if let access { await access.refresh(access.observedKeys) }
                     done.call()
                 }
             }

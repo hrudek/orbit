@@ -134,7 +134,7 @@ Last night: the latest sleep session that ended in the last 24 hours with at lea
 | Key | Kind | Display | |
 |---|---|---|---|
 | `health.sleep.asleep` | number | duration | Time asleep last night (all stages). |
-| `health.sleep.inBed` | number | duration | Time from the first to the last sample of last night's session, without gaps. |
+| `health.sleep.inBed` | number | duration | Time any sample of last night's session covers: in bed, asleep or awake. |
 | `health.sleep.bedtime` | date | – | When last night's session started. |
 | `health.sleep.wakeTime` | date | – | When last night's session ended. |
 | `health.sleep.core` | number | duration | Core sleep last night. |
@@ -462,7 +462,7 @@ HealthKit reports new samples for them; widgets read them from HealthKit directl
 asked for access. The app reloads widgets when a value changed and 15 minutes passed, the step goal
 was reached, or the app goes to the background.
 
-Health access: Settings › Health › "Alle Health-Daten freigeben" asks iOS for read access to every
+Health access: Einrichtung › Health › "Alle Health-Daten freigeben" in the app asks iOS for read access to every
 type above at once; iOS shows its own sheet, where the owner turns the types on ("Alle aktivieren").
 The app cannot grant itself access, and iOS never tells an app whether reading was denied: a denied
 type reads like a type without data. A mini-app that reads Health data shows a hint while access was
