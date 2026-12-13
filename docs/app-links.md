@@ -44,10 +44,10 @@ Yes, as hints, no as a source of truth.
 
 Key findings (checked 2026-12-13):
 
-- **ChatGPT** (`com.openai.chat`): universal links confirmed on `chatgpt.com`, `chat.openai.com`, `openai.com` (e.g. `/c/*`, `/g/*`, `/voice`). No official custom scheme; `chatgpt://` is community-only.
+- **ChatGPT** (`com.openai.chat`): universal links confirmed on `chatgpt.com` and `chat.openai.com` (`/c/*`, `/g/*`, `/voice`; the bare `/` only with `?q=`, `?prompt=` or `#native`; `openai.com` lists no components). No official custom scheme; `chatgpt://` is community-only.
 - **Claude** (`com.anthropic.claude`): `claude://code`, `claude://code/new?q=…&repo=…` officially documented for iOS (Code routes only); `https://claude.ai/new`, `/chat/<uuid>`, `/project/<uuid>` are universal links.
 - **T3 Code** (`com.t3tools.t3code`): has an iOS app (a remote client for your own T3 Code servers). Scheme `t3code`, universal links `https://app.t3.codes/threads/*`. Not the same as T3 Chat (`t3.chat`).
-- **OpenCode** (`ai.opencode.mobilecode`): has an iOS app (companion for OpenCode on your computer). Schemes `opencode` and `opencode-ios` (from its Info.plist); universal link `opencode.ai/pair` for pairing only. Web: <https://opencode.ai>.
+- **OpenCode** (`ai.opencode.mobilecode`): has an iOS app (companion for OpenCode on your computer). Schemes `opencode` and `opencode-ios` (from the Info.plist in the public opencode-mobile repo); universal link `opencode.ai/pair` for pairing only. Web: <https://opencode.ai>.
 - **Executor**: no iOS app found; use <https://executor.sh>.
 
 ## Adding or changing an entry

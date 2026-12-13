@@ -82,9 +82,8 @@ def semantic(data, errors):
             errors.append(f"{where}: no iOS app, so no bundleId or schemes")
         declared = {s.lower() for s in app["schemes"] + app["unverifiedSchemes"]}
         hosts = {d.lower() for d in app["universalLinkDomains"]}
-        for key in ("webUrl",):
-            if key in app:
-                hosts.add(urlparse(app[key]).hostname or "")
+        if "webUrl" in app:
+            hosts.add(urlparse(app["webUrl"]).hostname or "")
         for link in app["deepLinks"]:
             scheme = re.match(r"^([A-Za-z][A-Za-z0-9+.-]*):", link["url"])
             if not scheme:

@@ -1,6 +1,5 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/hrudek/orbit/docs/app-links.schema.json",
   "title": "Orbit curated app links",
   "description": "Hints for Verknüpfungen: how to open other apps. See docs/app-links.md.",
   "type": "object",

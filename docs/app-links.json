@@ -15,13 +15,19 @@
       ],
       "universalLinkDomains": [
         "chatgpt.com",
-        "chat.openai.com",
-        "openai.com"
+        "chat.openai.com"
       ],
       "deepLinks": [
         {
-          "purpose": "Open ChatGPT (universal link)",
-          "url": "https://chatgpt.com/"
+          "purpose": "New chat with a prefilled prompt (matches the AASA q rule)",
+          "url": "https://chatgpt.com/?q={prompt}",
+          "params": {
+            "q": "URL-encoded prompt"
+          }
+        },
+        {
+          "purpose": "Open the app on a new chat (matches the #native rule)",
+          "url": "https://chatgpt.com/#native"
         },
         {
           "purpose": "Open a specific chat",
@@ -58,7 +64,7 @@
         "https://community.openai.com/t/ios-shortcut-directly-open-chat-in-app/1065982"
       ],
       "verifiedAt": "2026-12-13",
-      "notes": "The AASA file of chatgpt.com lists the paths above for app 2DC432GLL2.com.openai.chat, so https links open the app when installed (not when typed in Safari's address bar or via no_universal_links=1). No official chatgpt:// scheme is documented; it is community-reported only, so it sits in unverifiedSchemes. Opening the plain https URL is the reliable way. Prefilled prompts (chatgpt.com/?q=...) work on the web; whether the app honours q was not verified.",
+      "notes": "The AASA file of chatgpt.com lists the paths above for app 2DC432GLL2.com.openai.chat, so https links open the app when installed (not when typed in Safari's address bar or via no_universal_links=1). No official chatgpt:// scheme is documented; it is community-reported only, so it sits in unverifiedSchemes. The bare https://chatgpt.com/ is NOT an app link: the AASA matches / only with a q, prompt, hints or mode query or with the #native, #settings or #pricing fragment. openai.com lists no components, so it opens nothing in the app. Opening the https URL is the reliable way; what the app does with q was not tested.",
       "webUrl": "https://chatgpt.com/",
       "appStoreUrl": "https://apps.apple.com/app/id6448311069"
     },
@@ -124,8 +130,11 @@
           "url": "https://claude.ai/settings/connectors"
         },
         {
-          "purpose": "Code tab (universal link)",
-          "url": "https://claude.ai/code"
+          "purpose": "New Code session composer (universal link; the AASA matches /code/* but not the bare /code)",
+          "url": "https://claude.ai/code/new?q={prompt}",
+          "params": {
+            "q": "URL-encoded prompt"
+          }
         }
       ],
       "shortcutsFallback": "Claude has no Shortcuts actions known to us; use 'Open App' or the claude:// / claude.ai links.",
@@ -254,10 +263,10 @@
       "sources": [
         "https://apps.apple.com/us/app/opencode/id6788226734",
         "https://opencode.ai/.well-known/apple-app-site-association",
-        "https://github.com/anomalyco/opencode-mobile/blob/main/ios/OpenCode/Info.plist"
+        "https://github.com/anomalyco/opencode-mobile/blob/dev/ios/OpenCode/Info.plist"
       ],
       "verifiedAt": "2026-12-13",
-      "notes": "OpenCode has an iOS app ('OpenCode', Anomaly Innovations): a companion for OpenCode running on your computer/server. Schemes opencode and opencode-ios were read from the Info.plist in the opencode-mobile repo (the repo is private, the source link needs access) (CFBundleURLSchemes); no documented deep link paths besides /pair on opencode.ai. Desktop OpenCode also registers opencode:// on macOS/Windows.",
+      "notes": "OpenCode has an iOS app ('OpenCode', Anomaly Innovations): a companion for OpenCode running on your computer/server. Schemes opencode and opencode-ios were read from the Info.plist in the opencode-mobile repo (CFBundleURLSchemes); no documented deep link paths besides /pair on opencode.ai. Desktop OpenCode also registers opencode:// on macOS/Windows.",
       "webUrl": "https://opencode.ai/",
       "appStoreUrl": "https://apps.apple.com/us/app/opencode/id6788226734"
     },
@@ -523,10 +532,10 @@
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.Health",
-      "schemes": [
+      "schemes": [],
+      "unverifiedSchemes": [
         "x-apple-health"
       ],
-      "unverifiedSchemes": [],
       "universalLinkDomains": [],
       "deepLinks": [
         {
@@ -535,7 +544,7 @@
         }
       ],
       "shortcutsFallback": "'Open App' > Health.",
-      "confidence": "medium",
+      "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
       ],
@@ -573,10 +582,9 @@
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.mobilecal",
-      "schemes": [
-        "calshow"
-      ],
+      "schemes": [],
       "unverifiedSchemes": [
+        "calshow",
         "webcal"
       ],
       "universalLinkDomains": [],
@@ -594,12 +602,12 @@
         }
       ],
       "shortcutsFallback": "'Open App' > Kalender; or 'Add New Event' actions.",
-      "confidence": "high",
+      "confidence": "medium",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
       ],
       "verifiedAt": "2026-12-13",
-      "notes": "calshow: is long-lived and widely used."
+      "notes": "calshow: is long-lived and widely used, but only community sources document it."
     },
     {
       "id": "reminders",
@@ -607,10 +615,10 @@
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.reminders",
-      "schemes": [
+      "schemes": [],
+      "unverifiedSchemes": [
         "x-apple-reminderkit"
       ],
-      "unverifiedSchemes": [],
       "universalLinkDomains": [],
       "deepLinks": [
         {
@@ -619,7 +627,7 @@
         }
       ],
       "shortcutsFallback": "'Open App' > Erinnerungen; Shortcuts also has 'Add New Reminder'.",
-      "confidence": "medium",
+      "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
       ],
@@ -632,10 +640,10 @@
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.mobilenotes",
-      "schemes": [
+      "schemes": [],
+      "unverifiedSchemes": [
         "mobilenotes"
       ],
-      "unverifiedSchemes": [],
       "universalLinkDomains": [],
       "deepLinks": [
         {
@@ -644,7 +652,7 @@
         }
       ],
       "shortcutsFallback": "'Open App' > Notizen; Shortcuts also has 'Create Note'.",
-      "confidence": "medium",
+      "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
       ],
@@ -823,11 +831,11 @@
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.Music",
-      "schemes": [
+      "schemes": [],
+      "unverifiedSchemes": [
         "music",
         "musics"
       ],
-      "unverifiedSchemes": [],
       "universalLinkDomains": [
         "music.apple.com"
       ],
@@ -842,7 +850,7 @@
         }
       ],
       "shortcutsFallback": "'Open App' > Musik; 'Play Music' actions.",
-      "confidence": "medium",
+      "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170",
         "https://developer.apple.com/library/archive/qa/qa1633/_index.html"
@@ -856,10 +864,10 @@
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.mobileslideshow",
-      "schemes": [
+      "schemes": [],
+      "unverifiedSchemes": [
         "photos-redirect"
       ],
-      "unverifiedSchemes": [],
       "universalLinkDomains": [],
       "deepLinks": [
         {
@@ -868,7 +876,7 @@
         }
       ],
       "shortcutsFallback": "'Open App' > Fotos.",
-      "confidence": "medium",
+      "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
       ],
@@ -899,10 +907,10 @@
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.DocumentsApp",
-      "schemes": [
+      "schemes": [],
+      "unverifiedSchemes": [
         "shareddocuments"
       ],
-      "unverifiedSchemes": [],
       "universalLinkDomains": [],
       "deepLinks": [
         {
@@ -911,7 +919,7 @@
         }
       ],
       "shortcutsFallback": "'Open App' > Dateien.",
-      "confidence": "medium",
+      "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
       ],
@@ -924,10 +932,10 @@
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.Passbook",
-      "schemes": [
+      "schemes": [],
+      "unverifiedSchemes": [
         "shoebox"
       ],
-      "unverifiedSchemes": [],
       "universalLinkDomains": [],
       "deepLinks": [
         {
@@ -936,7 +944,7 @@
         }
       ],
       "shortcutsFallback": "'Open App' > Wallet.",
-      "confidence": "medium",
+      "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
       ],
@@ -992,12 +1000,12 @@
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.mobiletimer",
-      "schemes": [
+      "schemes": [],
+      "unverifiedSchemes": [
         "clock-alarm",
         "clock-stopwatch",
         "clock-sleep-alarm"
       ],
-      "unverifiedSchemes": [],
       "universalLinkDomains": [],
       "deepLinks": [
         {
@@ -1014,7 +1022,7 @@
         }
       ],
       "shortcutsFallback": "'Open App' > Uhr; 'Set Timer' action.",
-      "confidence": "medium",
+      "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
       ],
@@ -1069,10 +1077,10 @@
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.mobilesafari",
-      "schemes": [
+      "schemes": [],
+      "unverifiedSchemes": [
         "x-web-search"
       ],
-      "unverifiedSchemes": [],
       "universalLinkDomains": [],
       "deepLinks": [
         {
@@ -1088,7 +1096,7 @@
         }
       ],
       "shortcutsFallback": "'Open URLs' action; Safari has no scheme of its own, http(s) goes to the default browser.",
-      "confidence": "medium",
+      "confidence": "low",
       "sources": [
         "https://support.apple.com/guide/shortcuts/welcome/ios"
       ],
