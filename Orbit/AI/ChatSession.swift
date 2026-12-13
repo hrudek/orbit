@@ -109,6 +109,9 @@ final class ChatSession: Identifiable {
         case .manage(let action, let target):
             manage(action, target)
             return nil
+        case .reply(let notice):
+            messages.append(Message(role: .assistant, text: notice.text(german: DemoChat.isGerman(text))))
+            return nil
         case .answer:
             return ask(text)
         }
@@ -172,7 +175,12 @@ final class ChatSession: Identifiable {
         case .build(let instruction):
             handOff(nil, instruction)
         case .manage(let action, let name):
-            manage(action, MiniAppResolver.resolve(name, in: apps()))
+            // The model's proposal gets the same checks as a typed command.
+            if action == .delete, let notice = PromptRouter.deleteNotice(PromptWords(name).all) {
+                messages.append(Message(role: .assistant, text: notice.text(german: DemoChat.isGerman(question))))
+                return
+            }
+            manage(action, MiniAppResolver.resolve(name, in: apps(), minimumScore: action == .delete ? 2 : 1))
         }
     }
 

@@ -280,7 +280,8 @@ enum DemoChat {
     static func isGerman(_ text: String) -> Bool {
         let words = Set(PromptWords(text).all)
         return !words.isDisjoint(with: ["ich", "wie", "viele", "habe", "heute", "mein", "meine", "was", "wann", "hab", "bin",
-                                        "schritte", "geschlafen", "der", "die", "das", "ist"])
+                                        "schritte", "geschlafen", "der", "die", "das", "ist", "losche", "loschen", "entferne",
+                                        "meine", "nichts", "alle", "bitte", "sag", "mir"])
     }
 }
 

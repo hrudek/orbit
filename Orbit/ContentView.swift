@@ -258,7 +258,7 @@ struct ContentView: View {
             compose(nil, instruction: text)
         case .change(let app):
             compose(model.manifest(id: app.id), instruction: text)
-        case .answer, .manage:
+        case .answer, .manage, .reply:
             ask(text)
         }
     }

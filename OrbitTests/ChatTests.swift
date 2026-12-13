@@ -4,6 +4,7 @@ import Testing
 private let sleep = MiniAppRef(id: "sleep", name: "Sleep")
 private let steps = MiniAppRef(id: "steps", name: "Schritte")
 private let apps = [sleep, steps]
+private let schlaf = MiniAppRef(id: "schlaf", name: "Schlaf")
 
 @Suite("Prompt routing")
 struct PromptRouterTests {
@@ -24,6 +25,21 @@ struct PromptRouterTests {
         "What apps do I have?",
         "how do I delete an app?",
         "Wie kann ich eine App löschen?",
+        // Negated build requests.
+        "don't build an app, just tell me how many steps I have",
+        "Bau keine App, sag mir nur wie viele Schritte ich habe",
+        "Ich will keine neue App",
+        "No widget please, just the number",
+        // Questions about building.
+        "what apps can you build?",
+        "Which widgets can you make?",
+        "Gibt es eine App für Wasser?",
+        "Can you build apps?",
+        "Is it possible to make a widget for sleep?",
+        "Welche Apps kannst du bauen?",
+        // Negated commands.
+        "don't delete Sleep",
+        "Lösche nicht die Schritte-App",
     ])
     func answers(_ prompt: String) {
         #expect(PromptRouter.intent(of: prompt, apps: apps) == .answer)
@@ -41,6 +57,8 @@ struct PromptRouterTests {
         "Mach mir ein Widget für Wasser",
         "Neue Mini-App für Koffein",
         "Schlaf-Widget bauen",
+        "Kannst du mir ein Widget bauen?",
+        "Could you make me an app for my water?",
     ])
     func builds(_ prompt: String) {
         #expect(PromptRouter.intent(of: prompt, apps: apps) == .build)
@@ -53,19 +71,48 @@ struct PromptRouterTests {
         #expect(PromptRouter.intent(of: "Change the weather", apps: apps) == .answer)
     }
 
+    @Test func changesAcrossLanguages() {
+        #expect(PromptRouter.intent(of: "change Sleep to show deep sleep", apps: [schlaf, steps]) == .change(schlaf))
+        #expect(PromptRouter.intent(of: "Ändere Schlaf: zeig den Tiefschlaf", apps: apps) == .change(sleep))
+        #expect(PromptRouter.intent(of: "change Steps to show a bar", apps: [schlaf, steps]) == .change(steps))
+    }
+
+    @Test("Deleting data is not deleting a mini-app", arguments: [
+        "delete my sleep data", "Lösche meine Schlafdaten", "remove my step count", "Delete my sleep history",
+        "Lösche meine Schritt-Daten",
+    ])
+    func deletingDataIsAnswered(_ prompt: String) {
+        #expect(PromptRouter.intent(of: prompt, apps: apps) == .reply(.healthData))
+    }
+
+    @Test func deleteNothingOrEverything() {
+        #expect(PromptRouter.intent(of: "lösche nichts", apps: apps) == .reply(.nothing))
+        #expect(PromptRouter.intent(of: "remove nothing", apps: apps) == .reply(.nothing))
+        #expect(PromptRouter.intent(of: "delete all apps", apps: apps) == .reply(.bulkDelete))
+        #expect(PromptRouter.intent(of: "Lösche alle Mini-Apps", apps: apps) == .reply(.bulkDelete))
+        #expect(ChatNotice.healthData.text(german: false).contains("Health app"))
+        #expect(ChatNotice.healthData.text(german: true).contains("Health-App"))
+    }
+
+    @Test func deleteNeedsTheNameNotJustTheTopic() {
+        #expect(PromptRouter.intent(of: "Lösche die Schlaf-App", apps: apps) == .manage(.delete, .none("schlaf")))
+        // Opening may go by topic.
+        #expect(PromptRouter.intent(of: "Öffne Schlaf", apps: apps) == .manage(.open, .one(sleep)))
+    }
+
     @Test("Delete commands, English and German", arguments: [
         ("delete the Sleep app", sleep),
         ("Delete Sleep", sleep),
         ("remove Steps", steps),
         ("Please remove the steps widget", steps),
-        ("Lösche die Schlaf-App", sleep),
+        ("Lösche die Schlaf-App", schlaf),
         ("Bitte lösche Schritte", steps),
-        ("Kannst du die Schlaf-App löschen?", sleep),
+        ("Kannst du die Schlaf-App löschen?", schlaf),
         ("Entferne Schritte", steps),
         ("get rid of the sleep app", sleep),
     ])
     func deletes(_ prompt: String, _ app: MiniAppRef) {
-        #expect(PromptRouter.intent(of: prompt, apps: apps) == .manage(.delete, .one(app)))
+        #expect(PromptRouter.intent(of: prompt, apps: apps + [schlaf]) == .manage(.delete, .one(app)))
     }
 
     @Test func opens() {
@@ -110,6 +157,11 @@ struct MiniAppResolverTests {
         #expect(MiniAppResolver.resolve("Weather", in: apps) == .none("Weather"))
         #expect(MiniAppResolver.resolve("Wetter", in: apps) == .none("Wetter"))
         #expect(MiniAppResolver.resolve("Sleep", in: []) == .none("Sleep"))
+    }
+
+    @Test func deleteMatchesOnlyByNameOrID() {
+        #expect(MiniAppResolver.resolve("Schlaf", in: apps, minimumScore: 2) == .none("Schlaf"))
+        #expect(MiniAppResolver.resolve("Slee", in: apps, minimumScore: 2) == .one(sleep))
     }
 
     @Test func ambiguous() {
@@ -374,7 +426,7 @@ struct ChatSessionTests {
     @Test func deleteWaitsForConfirmation() async {
         let recorder = Recorder()
         let chat = session(DemoChat.engine(data: data), recorder: recorder)
-        chat.send("Lösche die Schlaf-App")
+        chat.send("Lösche die Sleep-App")
         #expect(recorder.deleted.isEmpty)
         let card = chat.messages.last!
         #expect(card.card == .confirmDelete(sleep))
@@ -402,6 +454,31 @@ struct ChatSessionTests {
         await chat.send("I don't need my sleep thing anymore, get it off")?.value
         #expect(recorder.deleted.isEmpty)
         #expect(chat.messages.last?.card == .confirmDelete(sleep))
+    }
+
+    @Test func modelProposalsGetTheSameChecks() async {
+        let recorder = Recorder()
+        let data = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "d", name: "manage_miniapp", arguments: ["action": "delete", "name": "sleep data"])])])
+        let chat = session(ToolChatEngine(model: data, data: self.data), recorder: recorder)
+        await chat.send("I want my sleep stuff gone")?.value
+        #expect(chat.messages.last?.text == ChatNotice.healthData.text(german: false))
+        #expect(chat.messages.last?.card == nil)
+
+        let topic = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "d", name: "manage_miniapp", arguments: ["action": "delete", "name": "Schlaf"])])])
+        let other = session(ToolChatEngine(model: topic, data: self.data), recorder: recorder)
+        await other.send("weg mit dem Ding für die Nacht")?.value
+        #expect(other.messages.last?.card == nil)
+        #expect(recorder.deleted.isEmpty)
+    }
+
+    @Test func notices() {
+        let recorder = Recorder()
+        let chat = session(DemoChat.engine(data: data), recorder: recorder)
+        chat.send("Lösche meine Schlafdaten")
+        #expect(chat.messages.last?.text == ChatNotice.healthData.text(german: true))
+        chat.send("remove nothing")
+        #expect(chat.messages.last?.text == "Okay, nothing deleted.")
+        #expect(recorder.deleted.isEmpty)
     }
 
     @Test func ambiguousAsksWhichOne() {
