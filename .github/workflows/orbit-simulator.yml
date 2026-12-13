@@ -2,20 +2,58 @@ name: Simulator
 run-name: "Simulator · ${{ github.event_name == 'pull_request' && format('PR #{0}', github.event.number) || github.ref_name }}"
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: orbit-simulator-${{ github.ref }}
+  # Adding any other label starts a run of its own, so it does not cancel a running simulator job.
+  group: orbit-simulator-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'simulator' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Simulator needed?
+    # Pull requests only: on main pushes and manual runs the simulator always runs.
+    if: github.event_name == 'pull_request' && (github.event.action != 'labeled' || github.event.label.name == 'simulator')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.paths.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Match changed paths (label `simulator` forces a run)
+        id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          FORCED: ${{ contains(github.event.pull_request.labels.*.name, 'simulator') }}
+        run: |
+          if [ "$FORCED" = true ]; then
+            run=true
+            echo "Label \`simulator\` is set: the simulator job runs." >> "$GITHUB_STEP_SUMMARY"
+          else
+            run=$(git diff --name-only "$BASE...HEAD" | python3 -I .github/orbit/simulator-paths.py 2> matches.txt)
+            if [ "$run" = true ]; then
+              { echo "Changed paths that need the simulator:"; sed 's/^/- `/; s/$/`/' matches.txt; } >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "No app, project or simulator-job change: the simulator job is skipped. Add the label \`simulator\` to force it." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   simulator:
     name: Simulator build and screenshots
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.run == 'true') }}
     runs-on: ${{ vars.MACOS_RUNNER || 'xcode-27' }}
     timeout-minutes: 60
     steps:
