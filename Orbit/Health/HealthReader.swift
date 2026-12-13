@@ -22,7 +22,7 @@ final class HealthReader: @unchecked Sendable {
     }
 
     static var assessmentTypes: [HKScoredAssessmentType] {
-        [.GAD7, .PHQ9].compactMap { HKObjectType.scoredAssessmentType(forIdentifier: $0) }
+        [HKScoredAssessmentType(.GAD7), HKScoredAssessmentType(.PHQ9)]
     }
 
     static func sampleType(for type: HealthType) -> HKSampleType? {
