@@ -42,6 +42,12 @@ test("checks bindings and templates like MiniAppValidator", () => {
   assert.ok(messages.some((m) => m.startsWith("layout.children[6].value")), messages.join("\n"));
 });
 
+test("rejects a whitespace-only name like MiniAppValidator", () => {
+  const manifest = hallo();
+  manifest.name = "  \t";
+  assert.deepEqual(validateManifest(manifest), [{ path: "name", message: "must not be only whitespace" }]);
+});
+
 test("parses templates like TextTemplate.swift", () => {
   assert.deepEqual(templateKeys("{{x}} {a} {b:number}"), ["a", "b"]);
   assert.match(templateKeys("{a") as string, /unclosed/);

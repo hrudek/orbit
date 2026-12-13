@@ -86,8 +86,8 @@ else.
 
 A template is literal text with `{key}` or `{key:format}` placeholders; `{{` and `}}` are literal
 braces. Formats: `plain` (default), `number` (`6.843`), `decimal` (`4,2`), `percent` (for 0…1:
-`68 %`), `time` (`14:05`), `date` (`12.12.2026`), `weekday` (`Samstag`). The phone formats in
-German.
+`68 %`), `time` (`14:05`), `date` (`12.12.2026`), `weekday` (`Samstag`). Numbers and dates follow
+the phone's region settings; the examples are for a German region.
 
 ## Example
 

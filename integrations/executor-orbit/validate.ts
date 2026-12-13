@@ -37,7 +37,6 @@ function pointerToPath(pointer: string, base: string): string {
   return path || "(manifest)";
 }
 
-/** The schema value a validator keywordLocation such as `#/properties/tint/$ref/oneOf/1/pattern` names. */
 function schemaAt(root: Schema, keywordLocation: string): unknown {
   let node: unknown = root;
   for (const part of keywordLocation.replace(/^#\/?/, "").split("/").filter(Boolean)) {
@@ -175,7 +174,10 @@ export function validateManifest(manifest: unknown): Issue[] {
   const issues = result.valid ? [] : schemaIssues(shallow, result.errors, "");
   if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) return issues;
 
-  const { dataBindings, layout, widgets } = manifest as Record<string, unknown>;
+  const { name, dataBindings, layout, widgets } = manifest as Record<string, unknown>;
+  if (typeof name === "string" && name.length > 0 && /^[\p{Zs}\t]*$/u.test(name)) {
+    issues.push({ path: "name", message: "must not be only whitespace" });
+  }
   const declared = new Set(Array.isArray(dataBindings) ? dataBindings.filter((key) => typeof key === "string") : []);
   if (layout !== undefined) checkNode(layout, "layout", declared, issues);
   if (typeof widgets === "object" && widgets !== null) {

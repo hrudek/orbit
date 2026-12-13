@@ -16,7 +16,6 @@ const requirements = {};
 type Query = QueryContext<typeof requirements>;
 type Mutation = MutationContext<typeof requirements>;
 
-/** Ids of mini-apps bundled with Orbit ("steps" is Schritte); agents cannot replace them. */
 const builtInIds = new Set(["steps", "schritte"]);
 
 type Row = {
@@ -111,7 +110,12 @@ const put = mutation(
     const text = JSON.stringify(manifest);
     return sql.transaction(() => {
       const existing = liveRow(sql, id);
-      if (existing && existing.manifest === text) return { ...summary(existing), changed: false };
+      if (existing && existing.manifest === text) {
+        if (source !== undefined && source !== existing.source) {
+          sql.exec("UPDATE miniapps SET source = ? WHERE id = ?", source, id);
+        }
+        return { ...summary(liveRow(sql, id)!), changed: false };
+      }
       const revision = currentRevision(sql) + 1;
       const updatedAt = new Date().toISOString();
       sql.exec(
