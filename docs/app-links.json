@@ -22,7 +22,7 @@
           "purpose": "New chat with a prefilled prompt (matches the AASA q rule)",
           "url": "https://chatgpt.com/?q={prompt}",
           "params": {
-            "q": "URL-encoded prompt"
+            "q": "URL-encoded prompt, must not be empty (the AASA rule needs at least one character)"
           }
         },
         {
@@ -602,7 +602,7 @@
         }
       ],
       "shortcutsFallback": "'Open App' > Kalender; or 'Add New Event' actions.",
-      "confidence": "medium",
+      "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
       ],
