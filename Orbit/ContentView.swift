@@ -173,14 +173,10 @@ struct ContentView: View {
     }
 
     private func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) {
-        Task {
-            do {
-                try await model.save(manifest, base: base)
-                composer = nil
-                selection = .miniApp(manifest.id)
-            } catch {
-                failure = error.localizedDescription
-            }
+        perform {
+            try model.save(manifest, base: base)
+            composer = nil
+            selection = .miniApp(manifest.id)
         }
     }
 

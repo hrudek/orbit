@@ -187,7 +187,6 @@ final class ExecutorService {
             if report.changedApps { miniAppsChanged() }
         } catch {
             report(error)
-            // A failed sync may still have written mini-apps before it stopped.
             miniAppsChanged()
         }
         syncState = syncer.state()
@@ -199,12 +198,19 @@ final class ExecutorService {
         await sync()
     }
 
-    /// Writes a mini-app edited on this phone after any running sync, then publishes it in the background.
+    /// Writes a mini-app edited on this phone at once and publishes it after any running sync.
     /// `base` is the version the edit started from; when a sync replaced it meanwhile, the save becomes a conflict.
-    func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) async throws {
-        defer { syncState = syncer.state() }
-        try await syncer.save(manifest, base: base, publish: publishMiniApps)
-        Task { await sync() }
+    func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) throws {
+        let recorded = try syncer.save(manifest, base: base, publish: publishMiniApps)
+        Task {
+            do {
+                try await recorded.value
+            } catch {
+                report(error, prefix: "„\(manifest.name)“ ist nur auf diesem iPhone gespeichert.")
+            }
+            syncState = syncer.state()
+            await sync()
+        }
     }
 
     /// Deletes a mini-app after any running sync; Executor deletes it too, or a tombstone keeps it from coming back.

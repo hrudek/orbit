@@ -170,6 +170,10 @@ struct MiniAppSyncApplier: Sendable {
         guard var known = state.apps[change.id] else {
             return applyUnknown(change, local: local, to: &state)
         }
+        if change.revision <= known.revision {
+            if change.deleted, local == nil { state.apps[change.id] = nil }
+            return .unchanged
+        }
         let editedOnPhone = known.deletedOnPhone || local.map { MiniAppFingerprint.of($0) != known.fingerprint } ?? false
         let conflict = ExecutorSyncState.Conflict(revision: change.revision, source: change.source, manifest: change.manifest)
 
@@ -266,6 +270,32 @@ actor SerialQueue {
     }
 }
 
+/// Guards the mini-app files, so a save on the phone and a sync never write them at the same time, and
+/// tracks saves whose sync state is not recorded yet, which a push skips.
+private final class MiniAppFiles: @unchecked Sendable {
+    private let lock = NSLock()
+    private var saving: [String: Int] = [:]
+
+    func withLock<T>(_ body: () throws -> T) rethrows -> T {
+        try lock.withLock(body)
+    }
+
+    func beginSaving(_ id: String) {
+        saving[id, default: 0] += 1
+    }
+
+    func endSaving(_ id: String) {
+        withLock {
+            saving[id, default: 1] -= 1
+            if saving[id] == 0 { saving[id] = nil }
+        }
+    }
+
+    func isSaving(_ id: String) -> Bool {
+        withLock { saving[id] != nil }
+    }
+}
+
 /// Pulls changes from the orbit app on Executor, then pushes this phone's edits and deletions.
 /// Every read-modify-write of the sync state runs in one queue.
 final class MiniAppSyncer: Sendable {
@@ -274,6 +304,7 @@ final class MiniAppSyncer: Sendable {
     let stateStore: ExecutorSyncStateStore
     private let now: @Sendable () -> Date
     private let queue = SerialQueue()
+    private let files = MiniAppFiles()
 
     init(client: any ExecutorToolCalling, applier: MiniAppSyncApplier, stateStore: ExecutorSyncStateStore,
          now: @escaping @Sendable () -> Date = { .now }) {
@@ -294,7 +325,6 @@ final class MiniAppSyncer: Sendable {
             if push {
                 let rejected = await pushLocalChanges(&state, report: &report, approve: approve)
                 if !rejected.isEmpty {
-                    // Executor has a newer version: pulling it again turns the rejection into a conflict.
                     report.merge(try await pull(&state, approve: approve))
                     for id in rejected where state.apps[id]?.conflict == nil {
                         report.failed.append(.init(id: id, reason: "in Executor geändert"))
@@ -308,7 +338,8 @@ final class MiniAppSyncer: Sendable {
     private func pull(_ state: inout ExecutorSyncState, approve: @escaping Approver) async throws -> MiniAppSyncReport {
         let value = try await client.perform(ExecutorConfig.Tool.miniAppChanges,
                                              input: ["sinceRevision": .int(state.revision)], approve: approve)
-        let report = applier.apply(try MiniAppChangeSet(json: value), to: &state)
+        let changes = try MiniAppChangeSet(json: value)
+        let report = files.withLock { applier.apply(changes, to: &state) }
         state.lastSync = now()
         try stateStore.save(state)
         return report
@@ -320,12 +351,12 @@ final class MiniAppSyncer: Sendable {
                                   approve: @escaping Approver) async -> [String] {
         var rejected: [String] = []
         for id in state.apps.keys.sorted() {
-            guard let known = state.apps[id], known.conflict == nil else { continue }
+            guard let known = state.apps[id], known.conflict == nil, !files.isSaving(id) else { continue }
             do {
                 if known.deletedOnPhone {
-                    _ = try await client.perform(ExecutorConfig.Tool.miniAppDelete, input: ["id": .string(id)], approve: approve)
-                    state.apps[id] = nil
-                } else if let local = applier.store.manifest(id: id), MiniAppFingerprint.of(local) != known.fingerprint {
+                    let value = try await client.perform(ExecutorConfig.Tool.miniAppDelete, input: ["id": .string(id)], approve: approve)
+                    state.apps[id] = .init(revision: value["revision"]?.int ?? known.revision)
+                } else if let local = files.withLock({ applier.store.manifest(id: id) }), MiniAppFingerprint.of(local) != known.fingerprint {
                     let input: JSONValue = ["manifest": try JSONValue.decode(local.encoded()), "source": .string(ExecutorConfig.publishSource),
                                             "baseRevision": .int(known.revision)]
                     let value = try await client.perform(ExecutorConfig.Tool.miniAppPut, input: input, approve: approve)
@@ -352,29 +383,38 @@ final class MiniAppSyncer: Sendable {
     /// What `orbit.miniapps.put` answers when `baseRevision` is no longer Executor's revision.
     static let conflictCode = "MINIAPP_CONFLICT"
 
-    /// Writes a mini-app saved on the phone. `base` is the version the edit started from: when a sync
-    /// replaced it with Executor's newer version meanwhile, the save becomes a conflict instead of
-    /// overwriting that version unseen. With `publish` a new mini-app is queued for Executor; a synced
-    /// one is pushed on the next sync anyway because its fingerprint changed.
-    func save(_ manifest: MiniAppManifest, base: MiniAppManifest?, publish: Bool) async throws {
-        try await queue.run { [self] in
-            var state = stateStore.load()
-            let id = manifest.id
-            if var known = state.apps[id] {
-                if known.deletedOnPhone {
-                    // Recreated after a deletion that was not pushed yet: a new version, not a tombstone.
-                    known.deletedOnPhone = false
-                    known.fingerprint = nil
-                } else if known.conflict == nil, let base, let current = applier.store.manifest(id: id),
-                          MiniAppFingerprint.of(current) == known.fingerprint, MiniAppFingerprint.of(base) != known.fingerprint {
-                    known.conflict = .init(revision: known.revision, source: known.source, manifest: try JSONValue.decode(current.encoded()))
-                }
-                state.apps[id] = known
-            } else if publish {
-                state.apps[id] = .init(revision: 0)
-            }
+    /// Writes a mini-app saved on the phone at once, without waiting for a running sync; the sync state
+    /// follows in the queue, and the returned task finishes with it. `base` is the version the edit started
+    /// from: when a sync replaced it with Executor's newer version meanwhile, the save becomes a conflict
+    /// instead of overwriting that version unseen. With `publish` a new mini-app is queued for Executor; a
+    /// synced one is pushed on the next sync anyway because its fingerprint changed.
+    @discardableResult
+    func save(_ manifest: MiniAppManifest, base: MiniAppManifest?, publish: Bool) throws -> Task<Void, any Error> {
+        let id = manifest.id
+        let previous = try files.withLock {
+            let previous = applier.store.manifest(id: id)
             try applier.store.save(manifest)
-            try stateStore.save(state)
+            files.beginSaving(id)
+            return previous
+        }
+        return Task { [self] in
+            defer { files.endSaving(id) }
+            try await queue.run { [self] in
+                var state = stateStore.load()
+                if var known = state.apps[id] {
+                    if known.deletedOnPhone {
+                        known.deletedOnPhone = false
+                        known.fingerprint = nil
+                    } else if known.conflict == nil, let base, let previous,
+                              MiniAppFingerprint.of(previous) == known.fingerprint, MiniAppFingerprint.of(base) != known.fingerprint {
+                        known.conflict = .init(revision: known.revision, source: known.source, manifest: try JSONValue.decode(previous.encoded()))
+                    }
+                    state.apps[id] = known
+                } else if publish {
+                    state.apps[id] = .init(revision: 0)
+                }
+                try stateStore.save(state)
+            }
         }
     }
 
@@ -382,10 +422,9 @@ final class MiniAppSyncer: Sendable {
     func delete(id: String) async throws {
         try await queue.run { [self] in
             var state = stateStore.load()
-            try applier.store.delete(id: id)
+            try files.withLock { try applier.store.delete(id: id) }
             guard var known = state.apps[id] else { return }
             if known.revision == 0, known.conflict == nil {
-                // Never reached Executor: nothing to delete there.
                 state.apps[id] = nil
             } else {
                 known.deletedOnPhone = true
@@ -411,13 +450,14 @@ final class MiniAppSyncer: Sendable {
                 state.apps[id] = known
             } else if let json = conflict.manifest {
                 let manifest = try MiniAppManifest.decode(json.encoded())
-                try applier.store.save(manifest)
+                try files.withLock { try applier.store.save(manifest) }
                 state.apps[id] = .init(source: conflict.source, revision: conflict.revision, fingerprint: MiniAppFingerprint.of(manifest))
                 changedFiles = true
             } else {
-                if applier.store.manifest(id: id) != nil {
+                changedFiles = try files.withLock {
+                    guard applier.store.manifest(id: id) != nil else { return false }
                     try applier.store.delete(id: id)
-                    changedFiles = true
+                    return true
                 }
                 state.apps[id] = nil
             }

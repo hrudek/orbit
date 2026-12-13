@@ -35,8 +35,9 @@ repeats the original call. If the refresh token is rejected (`invalid_grant`), E
 Orbit syncs on launch and on foreground (at most once a minute), on pull-to-refresh, on
 „Jetzt synchronisieren“, and after a mini-app is saved or deleted on the phone. Each sync first pulls
 `orbit.miniapps.changes` since the last revision, then, with „In Executor speichern“ on (the default),
-pushes the phone's changes. Syncs and the file writes of saves and deletes go through one queue, so a
-save waits for a running sync and they never overwrite each other's files or state. When a sync wrote or
+pushes the phone's changes. A save writes its file at once; its sync state, deletes and syncs go through
+one queue, and a push skips a mini-app whose save is not recorded yet, so they never overwrite each
+other's files or state. A deletion Orbit pushed keeps its revision, so its echo in the next pull is ignored. When a sync wrote or
 deleted mini-apps, Orbit reloads them even if the push afterwards failed.
 
 For each mini-app that came from or went to Executor, `executor-sync.json` in the App Group container

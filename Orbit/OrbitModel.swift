@@ -49,9 +49,9 @@ final class OrbitModel {
     /// Own mini-apps also go to Executor when "In Executor speichern" is on.
     /// `base` is the version an edit started from, so a sync that changed the mini-app meanwhile
     /// turns the save into a conflict instead of losing Executor's version.
-    func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) async throws {
+    func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) throws {
         if builtins[manifest.id] == nil {
-            try await executor.save(manifest, base: base)
+            try executor.save(manifest, base: base)
         } else {
             try miniAppStore.save(manifest)
         }
