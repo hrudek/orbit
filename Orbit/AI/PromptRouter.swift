@@ -84,17 +84,28 @@ enum PromptRouter {
             if rest.contains(where: negations.contains) { return .answer }
             let query = words.remainder(afterVerbAt: action.verbIndex)
             guard !query.isEmpty else { return .answer }
-            return .manage(action.action, MiniAppResolver.resolve(query.joined(separator: " "), in: apps,
-                                                                  minimumScore: action.action == .delete ? 2 : 1))
+            let minimum = action.action == .delete && !namesApp(rest) ? 2 : 1
+            return .manage(action.action, MiniAppResolver.resolve(query.joined(separator: " "), in: apps, minimumScore: minimum))
         }
         if isBuildRequest(words) { return .build }
         if let verb = words.firstIndex(in: changeVerbs, within: 4), !words.all.prefix(verb).contains(where: negations.contains) {
             let query = words.remainder(afterVerbAt: verb)
-            if case .one(let app) = MiniAppResolver.resolve(query.joined(separator: " "), in: apps, phrase: true) {
+            let minimum = namesApp(Array(words.all.dropFirst(verb + 1))) ? 1 : 2
+            if case .one(let app) = MiniAppResolver.resolve(query.joined(separator: " "), in: apps, phrase: true,
+                                                            minimumScore: minimum) {
                 return .change(app)
             }
         }
         return .answer
+    }
+
+    /// The words explicitly name an app ("Schlaf-App", "the sleep app", "Schritte-Widget"): then the same topic in
+    /// the other language may find it ("Lösche die Schlaf-App" finds "Sleep"). A bare topic needs the name or id.
+    static func namesApp(_ words: [String]) -> Bool {
+        words.contains { word in
+            ["app", "apps", "miniapp", "miniapps", "widget", "widgets", "anwendung"].contains(word)
+                || (word.count > 6 && (word.hasSuffix("widget") || word.hasSuffix("miniapp")))
+        }
     }
 
     /// A delete that is not about one mini-app: Health data ("my sleep data", "Schlafdaten", "step count"),

@@ -180,7 +180,8 @@ final class ChatSession: Identifiable {
                 messages.append(Message(role: .assistant, text: notice.text(german: DemoChat.isGerman(question))))
                 return
             }
-            manage(action, MiniAppResolver.resolve(name, in: apps(), minimumScore: action == .delete ? 2 : 1))
+            let minimum = action == .delete && !PromptRouter.namesApp(PromptWords(name).all) ? 2 : 1
+            manage(action, MiniAppResolver.resolve(name, in: apps(), minimumScore: minimum))
         }
     }
 

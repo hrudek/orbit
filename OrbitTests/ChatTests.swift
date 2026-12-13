@@ -72,8 +72,10 @@ struct PromptRouterTests {
     }
 
     @Test func changesAcrossLanguages() {
-        #expect(PromptRouter.intent(of: "change Sleep to show deep sleep", apps: [schlaf, steps]) == .change(schlaf))
-        #expect(PromptRouter.intent(of: "Ändere Schlaf: zeig den Tiefschlaf", apps: apps) == .change(sleep))
+        // Across languages only when the request names an app.
+        #expect(PromptRouter.intent(of: "change the Sleep app to show deep sleep", apps: [schlaf, steps]) == .change(schlaf))
+        #expect(PromptRouter.intent(of: "Ändere die Schlaf-App: zeig den Tiefschlaf", apps: apps) == .change(sleep))
+        #expect(PromptRouter.intent(of: "change Sleep to show deep sleep", apps: [schlaf, steps]) == .answer)
         #expect(PromptRouter.intent(of: "change Steps to show a bar", apps: [schlaf, steps]) == .change(steps))
     }
 
@@ -94,8 +96,20 @@ struct PromptRouterTests {
         #expect(ChatNotice.healthData.text(german: true).contains("Health-App"))
     }
 
-    @Test func deleteNeedsTheNameNotJustTheTopic() {
-        #expect(PromptRouter.intent(of: "Lösche die Schlaf-App", apps: apps) == .manage(.delete, .none("schlaf")))
+    @Test func deleteAcrossLanguagesNeedsAnAppWord() {
+        // Naming an app: the same topic in the other language finds it, in both directions.
+        #expect(PromptRouter.intent(of: "Lösche die Schlaf-App", apps: apps) == .manage(.delete, .one(sleep)))
+        #expect(PromptRouter.intent(of: "delete the sleep app", apps: [schlaf, steps]) == .manage(.delete, .one(schlaf)))
+        let counter = MiniAppRef(id: "schrittzahler", name: "Schrittzähler")
+        #expect(PromptRouter.intent(of: "remove the Steps widget", apps: [sleep, counter]) == .manage(.delete, .one(counter)))
+        #expect(PromptRouter.intent(of: "Entferne das Schritte-Widget", apps: [sleep, MiniAppRef(id: "step-count", name: "Steps")])
+                == .manage(.delete, .one(MiniAppRef(id: "step-count", name: "Steps"))))
+        // A bare topic needs the name or id.
+        #expect(PromptRouter.intent(of: "lösche Schlaf", apps: apps) == .manage(.delete, .none("schlaf")))
+        #expect(PromptRouter.intent(of: "delete sleep", apps: [schlaf, steps]) == .manage(.delete, .none("sleep")))
+        // Data words are still refused.
+        #expect(PromptRouter.intent(of: "Lösche meine Schlafdaten-App", apps: apps) == .reply(.healthData))
+        #expect(PromptRouter.intent(of: "delete the sleep data app", apps: [schlaf]) == .reply(.healthData))
         // Opening may go by topic.
         #expect(PromptRouter.intent(of: "Öffne Schlaf", apps: apps) == .manage(.open, .one(sleep)))
     }
