@@ -23,8 +23,9 @@ struct DataTopic: Sendable {
     var terms: [String]
     /// Types in `CompactBinding.type`, most likely first.
     var types: [String]
-    /// Comes before the other named topics: "calories I ate" means eaten, not burned, calories.
-    var leads = false
+    /// Types this topic goes before when the request names both: "calories I ate" means eaten,
+    /// not burned, calories.
+    var outranks: [String] = []
 }
 
 /// The instructions for the on-device model: a short format summary and the keys of at most
@@ -62,26 +63,30 @@ struct CompactPrompt: Sendable {
         let words = Self.words(in: request)
         let phrase = " " + words.joined(separator: " ") + " "
         var named: [String] = []
-        let matches = topics.enumerated().compactMap { index, topic -> (leads: Bool, whole: Bool, position: Int, index: Int, types: [String])? in
+        let found = topics.enumerated().compactMap { index, topic -> (whole: Bool, position: Int, index: Int, topic: DataTopic)? in
             var best: (whole: Bool, position: Int)?
             for term in topic.terms {
-                let found: (whole: Bool, position: Int)?
+                let hit: (whole: Bool, position: Int)?
                 if term.contains(" ") {
-                    found = phrase.range(of: " \(term) ").map { range in
+                    hit = phrase.range(of: " \(term) ").map { range in
                         (true, phrase[..<range.lowerBound].split(separator: " ").count)
                     }
                 } else if let position = words.firstIndex(of: term) {
-                    found = (true, position)
+                    hit = (true, position)
                 } else if term.count >= 5, let position = words.firstIndex(where: { $0.hasPrefix(term) }) {
-                    found = (false, position)
+                    hit = (false, position)
                 } else {
-                    found = nil
+                    hit = nil
                 }
-                if let found, best.map({ (found.whole ? 1 : 0, -found.position) > ($0.whole ? 1 : 0, -$0.position) }) ?? true {
-                    best = found
+                if let hit, best.map({ (hit.whole ? 1 : 0, -hit.position) > ($0.whole ? 1 : 0, -$0.position) }) ?? true {
+                    best = hit
                 }
             }
-            return best.map { (topic.leads, $0.whole, $0.position, index, topic.types) }
+            return best.map { ($0.whole, $0.position, index, topic) }
+        }
+        let foundTypes = Set(found.flatMap(\.topic.types))
+        let matches = found.map { match in
+            (leads: !foundTypes.isDisjoint(with: match.topic.outranks), whole: match.whole, position: match.position, index: match.index, types: match.topic.types)
         }
         for match in matches.sorted(by: { a, b in
             (a.leads ? 1 : 0, a.whole ? 1 : 0, -a.position, -a.index) > (b.leads ? 1 : 0, b.whole ? 1 : 0, -b.position, -b.index)
@@ -217,8 +222,8 @@ extension DataTopic {
                   types: ["distanceWalkingRunning"]),
         DataTopic(terms: ["calories", "calorie", "kalorien", "kcal", "energy", "energie", "verbrannt", "burned", "burnt"],
                   types: ["activeEnergyBurned", "basalEnergyBurned"]),
-        DataTopic(terms: ["gegessen", "essen", "esse", "isst", "eat", "eaten", "ate", "eating", "ernahrung", "nutrition", "food"],
-                  types: ["dietaryEnergyConsumed", "dietaryProtein"], leads: true),
+        DataTopic(terms: ["gegessen", "esse", "isst", "eat", "eaten", "ate", "eating", "ernahrung", "nutrition", "food"],
+                  types: ["dietaryEnergyConsumed", "dietaryProtein"], outranks: ["activeEnergyBurned", "basalEnergyBurned"]),
         DataTopic(terms: ["heart", "heart rate", "herz", "herzfrequenz", "puls", "pulse", "herzschlag"], types: ["heartRate", "restingHeartRate"]),
         DataTopic(terms: ["ruhepuls", "resting"], types: ["restingHeartRate"]),
         DataTopic(terms: ["hrv", "variability", "variabilitat", "herzfrequenzvariabilitat"], types: ["heartRateVariabilitySDNN"]),
