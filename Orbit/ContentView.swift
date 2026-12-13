@@ -10,6 +10,9 @@ struct ContentView: View {
     @AppStorage(Appearance.wallpaperKey) private var wallpaper = WallpaperChoice.automatic
     @State private var widgetPreview: MiniAppManifest?
     @State private var composer: MiniAppComposer?
+    /// The chat behind the prompt field, and the builder it opens on top of itself.
+    @State private var chat: ChatSession?
+    @State private var chatComposer: MiniAppComposer?
     @State private var deleting: MiniAppManifest?
     @State private var t3Task: T3TaskDraft?
     @State private var failure: String?
@@ -44,9 +47,22 @@ struct ContentView: View {
             .tint(theme.accent)
         }
         .sheet(item: $composer) { composer in
-            MiniAppComposerSheet(composer: composer, provider: model.aiProvider ?? model.aiSettings.provider, snapshot: model.snapshot,
-                                 executor: model.executor, current: composer.original.flatMap { model.manifest(id: $0.id) }) {
-                save($0, base: composer.original)
+            composerSheet(composer) { save($0, base: composer.original) }
+        }
+        .sheet(item: $chat) { session in
+            ChatSheet(session: session, provider: model.aiProvider ?? model.aiSettings.provider, composer: $chatComposer,
+                      openDataAccess: {
+                          chat = nil
+                          navigate(.setup(.permissions))
+                      }) { composer in
+                composerSheet(composer) { manifest in
+                    perform {
+                        try model.save(manifest, base: composer.original)
+                        chatComposer = nil
+                        chat = nil
+                        navigate(.miniApp(manifest.id))
+                    }
+                }
             }
             .environment(\.orbitTheme, theme)
             .tint(theme.accent)
@@ -189,6 +205,8 @@ struct ContentView: View {
         }
     }
 
+    /// An explicit build or change request opens the builder; everything else, questions, chat and commands
+    /// such as "delete Sleep", goes to the chat.
     private func submitPrompt() {
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
@@ -196,7 +214,36 @@ struct ContentView: View {
             return
         }
         prompt = ""
-        compose(nil, instruction: text)
+        switch PromptRouter.intent(of: text, apps: model.miniApps.map(MiniAppRef.init)) {
+        case .build:
+            compose(nil, instruction: text)
+        case .change(let app):
+            compose(model.manifest(id: app.id), instruction: text)
+        case .answer, .manage:
+            ask(text)
+        }
+    }
+
+    /// Opens the chat, sending `question` when there is one.
+    private func ask(_ question: String) {
+        let session = ChatSession(apps: { model.miniApps.map(MiniAppRef.init) }, synced: { model.executor.isConnected }) {
+            try model.makeChatEngine()
+        }
+        let log = OrbitLog(source: .app, category: "chat")
+        session.actions = ChatActions(
+            build: { app, instruction in
+                chatComposer = makeComposer(app.flatMap { model.manifest(id: $0.id) }, instruction: instruction)
+            },
+            open: { app in
+                chat = nil
+                navigate(.miniApp(app.id))
+            },
+            delete: { app in try await deleteMiniApp(id: app.id) },
+            log: { log.info($0) })
+        chat = session
+        if !question.isEmpty {
+            session.send(question)
+        }
     }
 
     @ViewBuilder private func screen(for destination: OrbitDestination) -> some View {
@@ -304,6 +351,10 @@ struct ContentView: View {
     /// Opens the prompt sheet: empty for a new mini-app, with the manifest for an edit, or already sending
     /// an instruction from the home field, a chip or the Apps search.
     private func compose(_ original: MiniAppManifest?, instruction: String? = nil) {
+        composer = makeComposer(original, instruction: instruction)
+    }
+
+    private func makeComposer(_ original: MiniAppManifest?, instruction: String?) -> MiniAppComposer {
         let composer = MiniAppComposer(original: original, existingIDs: Set(model.miniApps.map(\.id))) {
             try model.makeGenerator()
         }
@@ -311,7 +362,15 @@ struct ContentView: View {
             composer.instruction = instruction
             composer.submit()
         }
-        self.composer = composer
+        return composer
+    }
+
+    private func composerSheet(_ composer: MiniAppComposer, save: @escaping (MiniAppManifest) -> Void) -> some View {
+        MiniAppComposerSheet(composer: composer, provider: model.aiProvider ?? model.aiSettings.provider, snapshot: model.snapshot,
+                             executor: model.executor, current: composer.original.flatMap { model.manifest(id: $0.id) },
+                             save: save)
+            .environment(\.orbitTheme, theme)
+            .tint(theme.accent)
     }
 
     private func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) {
@@ -325,12 +384,17 @@ struct ContentView: View {
     private func delete(_ app: MiniAppManifest) {
         Task {
             do {
-                try await model.delete(id: app.id)
-                path.removeAll { $0 == .miniApp(app.id) }
+                try await deleteMiniApp(id: app.id)
             } catch {
                 failure = error.localizedDescription
             }
         }
+    }
+
+    /// The one delete path, for the mini-app menu and the chat: store, sync tombstone and Executor.
+    private func deleteMiniApp(id: String) async throws {
+        try await model.delete(id: id)
+        path.removeAll { $0 == .miniApp(id) }
     }
 
     private func perform(_ change: () throws -> Void) {
@@ -350,6 +414,9 @@ struct ContentView: View {
         drawerOpen = route.drawer
         if route.prompt {
             compose(nil)
+        }
+        if let question = route.ask {
+            ask(question)
         }
         widgetPreview = route.widgetPreview.flatMap { model.manifest(id: $0) }
     }

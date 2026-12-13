@@ -1,0 +1,346 @@
+import Foundation
+
+/// Reads data keys for the chat: refreshes what the keys need, then resolves them like a mini-app would.
+protocol ChatDataSource: Sendable {
+    func read(_ keys: [String]) async -> [DataReading]
+    /// The `read_data` tool result for `readings`, with the time they were read.
+    func toolResult(_ readings: [DataReading]) async -> String
+}
+
+/// One finished question and answer, kept as plain text for follow-ups.
+struct ChatExchange: Equatable, Sendable {
+    var question: String
+    var answer: String
+}
+
+/// What the chat needs besides the question.
+struct ChatContext: Sendable {
+    var history: [ChatExchange] = []
+    var apps: [MiniAppRef] = []
+    var now: Date = .now
+    var locale: Locale = .autoupdatingCurrent
+    var timeZone: TimeZone = .autoupdatingCurrent
+}
+
+/// The answer to a question, or the model's decision that the person asked for something else.
+enum ChatOutcome: Equatable, Sendable {
+    case answer(text: String, readings: [DataReading])
+    /// The person explicitly asked for a new mini-app; the instruction carries the conversation's context.
+    case build(instruction: String)
+    /// A proposal only: the app resolves the name and asks before it deletes anything.
+    case manage(MiniAppAction, name: String)
+}
+
+/// What the chat shows while it works.
+enum ChatProgress: Equatable, Sendable {
+    case thinking
+    case reading([String])
+}
+
+protocol ChatEngine: Sendable {
+    func respond(to question: String, context: ChatContext,
+                 progress: @escaping @Sendable (ChatProgress) -> Void) async throws -> ChatOutcome
+}
+
+enum ChatPrompt {
+    static let system = """
+    You are Orbit, the assistant in a personal iPhone app. The person talks to you from the app's home screen. \
+    Orbit reads their Health data, calendar, reminders, birthdays, location, weather, motion and battery on this iPhone \
+    and shows them in small mini-apps and widgets.
+
+    How to answer:
+    - Reply in the language of the person's last message (German if they write German). Be short and natural: \
+    one to three sentences, like a friend who looked it up. No Markdown headings, tables or lists unless asked.
+    - For anything about the person's own data, call read_data with the keys you need first. Take every number, \
+    time and name only from its results; never estimate, round differently or invent a value. Mention units naturally.
+    - If you do not know the key, call list_data_keys with a short English search such as "sleep" or "calendar".
+    - A result with status no_access means Orbit may not read that source: say so briefly; the app shows a button to \
+    Data Access below your answer. no_data means there is no value right now: say that plainly, without guessing.
+    - Orbit has only the keys listed below: no history beyond them (for example no weather for tomorrow, only today's \
+    high and low). Say what you can tell instead.
+    - General questions that need no personal data: answer directly from your knowledge.
+    - Call build_miniapp only when the person explicitly asks to build, create or make a mini-app, app or widget. \
+    Questions such as "how many steps today?" or "show me my sleep" are questions: answer them.
+    - Call manage_miniapp only when the person explicitly asks to delete or open one of their mini-apps. You cannot \
+    delete anything yourself: Orbit asks them to confirm.
+
+    # Orbit data keys
+
+    \(ChatData.keyGuide)
+    """
+
+    static func context(_ context: ChatContext) -> String {
+        var style = Date.FormatStyle(locale: Locale(identifier: "en_US"), timeZone: context.timeZone)
+        style = style.weekday(.wide).day().month(.wide).year().hour().minute()
+        let apps = context.apps.isEmpty ? "none yet"
+            : context.apps.map { "\($0.name) (id \($0.id))" }.joined(separator: ", ")
+        return """
+        Now: \(context.now.formatted(style)). Locale: \(context.locale.identifier).
+        The person's mini-apps: \(apps).
+        """
+    }
+
+    /// The question with the keys it probably needs, so a simple question takes one tool round.
+    static func user(_ question: String) -> String {
+        let keys = ChatData.suggestedKeys(for: question)
+        guard !keys.isEmpty else { return question }
+        return "\(question)\n\n(Orbit hint, not from the person: keys that may help: \(keys.joined(separator: ", ")))"
+    }
+
+    static let tools: [ChatTool] = [
+        ChatTool(name: "read_data",
+                 description: "Reads the current values of Orbit data keys on the person's iPhone. Returns each key's formatted value, or why there is none (no_data, no_access, unknown_key).",
+                 parameters: ["type": "object", "properties": [
+                    "keys": ["type": "array", "items": ["type": "string"], "description": "Data keys, e.g. health.steps.today"],
+                 ], "required": ["keys"]]),
+        ChatTool(name: "list_data_keys",
+                 description: "Finds Orbit data keys for a topic. Use it when you are unsure which key holds something.",
+                 parameters: ["type": "object", "properties": [
+                    "query": ["type": "string", "description": "A short English topic such as sleep, heart rate, calendar or weather"],
+                 ], "required": ["query"]]),
+        ChatTool(name: "build_miniapp",
+                 description: "Opens Orbit's mini-app builder. Only when the person explicitly asks to build, create or make a mini-app, app or widget.",
+                 parameters: ["type": "object", "properties": [
+                    "instruction": ["type": "string", "description": "What to build, self-contained, in the person's language, with details from the conversation"],
+                 ], "required": ["instruction"]]),
+        ChatTool(name: "manage_miniapp",
+                 description: "Proposes deleting or opening one of the person's mini-apps. Orbit asks them to confirm a delete.",
+                 parameters: ["type": "object", "properties": [
+                    "action": ["type": "string", "enum": ["delete", "open"]],
+                    "name": ["type": "string", "description": "The mini-app's name or id"],
+                 ], "required": ["action", "name"]]),
+    ]
+}
+
+/// Anthropic and DeepSeek: the model reads data through tools, in up to `maxRounds` rounds.
+struct ToolChatEngine: ChatEngine {
+    var model: any ChatModel
+    var data: any ChatDataSource
+    var maxRounds = 5
+
+    func respond(to question: String, context: ChatContext,
+                 progress: @escaping @Sendable (ChatProgress) -> Void) async throws -> ChatOutcome {
+        var items: [ChatItem] = context.history.suffix(8).flatMap { [ChatItem.user($0.question), .assistant(ChatModelReply(text: $0.answer))] }
+        items.append(.user(ChatPrompt.user(question)))
+        var readings: [DataReading] = []
+        for round in 0...maxRounds {
+            try Task.checkCancellation()
+            progress(.thinking)
+            let request = ChatModelRequest(system: ChatPrompt.system, context: ChatPrompt.context(context), items: items,
+                                           tools: ChatPrompt.tools, allowTools: round < maxRounds)
+            let reply = try await model.respond(request)
+            try Task.checkCancellation()
+            guard !reply.calls.isEmpty, round < maxRounds else {
+                return .answer(text: reply.text, readings: Self.unique(readings))
+            }
+            var outputs: [ChatToolOutput] = []
+            for call in reply.calls {
+                switch call.name {
+                case "build_miniapp":
+                    let instruction = call.arguments["instruction"]?.string ?? question
+                    return .build(instruction: instruction.isEmpty ? question : instruction)
+                case "manage_miniapp":
+                    if let action = call.arguments["action"]?.string.flatMap(MiniAppAction.init(rawValue:)),
+                       let name = call.arguments["name"]?.string, !name.isEmpty {
+                        return .manage(action, name: name)
+                    }
+                    outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: "{\"error\": \"Give action and name.\"}"))
+                case "read_data":
+                    let keys = call.arguments["keys"]?.array?.compactMap(\.string) ?? []
+                    progress(.reading(keys.filter { DataCatalog.binding(for: $0) != nil }.map(ChatData.label)))
+                    let read = await data.read(keys)
+                    readings += read
+                    outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: await data.toolResult(read)))
+                case "list_data_keys":
+                    outputs.append(ChatToolOutput(callID: call.id, name: call.name,
+                                                  content: ChatData.searchResult(call.arguments["query"]?.string ?? "")))
+                default:
+                    outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: "{\"error\": \"Unknown tool.\"}"))
+                }
+            }
+            items.append(.assistant(reply))
+            items.append(.toolOutputs(outputs))
+        }
+        return .answer(text: "", readings: Self.unique(readings))
+    }
+
+    static func unique(_ readings: [DataReading]) -> [DataReading] {
+        var seen = Set<String>()
+        return readings.reversed().filter { seen.insert($0.key).inserted }.reversed()
+    }
+}
+
+/// Apple Intelligence (and the demo): Orbit picks the keys itself, reads them, and the model only writes
+/// the answer from them. The on-device model's context is small, so this beats a tool loop.
+struct PlannedChatEngine: ChatEngine {
+    /// Health types the model picks when the question names none; nil: no model pick.
+    var pickTypes: (@Sendable (String) async throws -> [String])?
+    /// Writes the answer: instructions, prompt.
+    var answer: @Sendable (String, String) async throws -> String
+    var data: any ChatDataSource
+    /// The on-device model's context window holds about this much.
+    var maxPromptCharacters = 6_000
+
+    static let instructions = """
+    You are Orbit, the assistant in a personal iPhone app. Answer the person's question in one to three short, \
+    friendly sentences, in the language of their question. Use only the data below for anything about them: \
+    never invent or estimate a number. If a value has status no_access, say Orbit may not read it yet and can be \
+    allowed under Data Access. If it says no_data, say there is no value right now. For general questions that need \
+    no data, answer briefly from your knowledge.
+    """
+
+    func respond(to question: String, context: ChatContext,
+                 progress: @escaping @Sendable (ChatProgress) -> Void) async throws -> ChatOutcome {
+        progress(.thinking)
+        var keys = ChatData.suggestedKeys(for: question)
+        if keys.isEmpty, let pickTypes, Self.isPersonal(question) {
+            let picked = (try? await pickTypes(question)) ?? []
+            keys = ChatData.suggestedKeys(for: question, healthTypes: Array(picked.prefix(2)))
+        }
+        try Task.checkCancellation()
+        var readings: [DataReading] = []
+        if !keys.isEmpty {
+            progress(.reading(keys.map(ChatData.label)))
+            readings = await data.read(keys)
+        }
+        try Task.checkCancellation()
+        let (instructions, prompt) = Self.prompt(question: question, readings: readings, context: context,
+                                                 limit: maxPromptCharacters)
+        progress(.thinking)
+        let text = try await answer(instructions, prompt)
+        return .answer(text: text.trimmingCharacters(in: .whitespacesAndNewlines), readings: readings)
+    }
+
+    static func prompt(question: String, readings: [DataReading], context: ChatContext, limit: Int) -> (String, String) {
+        var style = Date.FormatStyle(locale: Locale(identifier: "en_US"), timeZone: context.timeZone)
+        style = style.weekday(.wide).day().month(.wide).hour().minute()
+        var instructions = instructions + "\n\nNow: \(context.now.formatted(style))."
+        if !readings.isEmpty {
+            instructions += "\n\nData from the person's iPhone:\n" + readings.map(line).joined(separator: "\n")
+        }
+        var prompt = question
+        // Earlier exchanges, newest first, while they fit.
+        for exchange in context.history.reversed() {
+            let candidate = "Earlier: \(exchange.question)\nYou answered: \(exchange.answer)\n\n" + prompt
+            guard instructions.count + candidate.count <= limit else { break }
+            prompt = candidate
+        }
+        return (instructions, prompt)
+    }
+
+    static func line(_ reading: DataReading) -> String {
+        switch reading.status {
+        case .ok: "- \(reading.label): \(reading.value ?? "")"
+        case .noData: "- \(reading.label): no_data"
+        case .noAccess: "- \(reading.label): no_access (\(reading.permission?.title ?? "source"))"
+        case .unknownKey: "- \(reading.label): unknown"
+        }
+    }
+
+    /// Whether a question is about the person, so picking Health types is worth a model call.
+    static func isPersonal(_ question: String) -> Bool {
+        let words = Set(PromptWords(question).all)
+        return !words.isDisjoint(with: ["my", "i", "me", "mine", "mein", "meine", "meinen", "meiner", "ich", "mir", "mich"])
+    }
+}
+
+/// Screenshots and demos: answers from the demo values without a network or a model.
+enum DemoChat {
+    static func engine(data: any ChatDataSource) -> PlannedChatEngine {
+        PlannedChatEngine(pickTypes: nil, answer: { instructions, prompt in
+            answer(question: prompt.components(separatedBy: "\n\n").last ?? prompt, dataLines: instructions)
+        }, data: data)
+    }
+
+    /// A canned reply built from the data lines of the instructions.
+    static func answer(question: String, dataLines instructions: String) -> String {
+        let german = isGerman(question)
+        let values = instructions.components(separatedBy: "\n").filter { $0.hasPrefix("- ") }.map { line in
+            let parts = line.dropFirst(2).split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            return (label: parts.first ?? "", value: parts.count > 1 ? parts[1] : "")
+        }
+        let found = values.filter { !$0.value.hasPrefix("no_") && $0.value != "unknown" }
+        if let steps = found.first(where: { $0.label == "Steps today" }) {
+            let goal = found.first { $0.label == "Step goal" }?.value
+            let progress = found.first { $0.label == "Step goal progress" }?.value
+            if german {
+                return "Du bist heute \(steps.value) Schritte gegangen" + (goal.map { ", Ziel sind \($0)" } ?? "")
+                    + (progress.map { " – das sind \($0)." } ?? ".")
+            }
+            return "You’ve taken \(steps.value) steps today" + (progress.map { ", \($0) of your" } ?? "")
+                + (goal.map { progress == nil ? " – your goal is \($0)." : " \($0) goal." } ?? ".")
+        }
+        if found.isEmpty {
+            return german ? "Dazu hat Orbit gerade keine Daten." : "Orbit has no data for that right now."
+        }
+        let list = found.prefix(3).map { "\($0.label.lowercased()) \($0.value)" }.joined(separator: ", ")
+        return german ? "Laut deinem iPhone: \(list)." : "Here’s what your iPhone says: \(list)."
+    }
+
+    static func isGerman(_ text: String) -> Bool {
+        let words = Set(PromptWords(text).all)
+        return !words.isDisjoint(with: ["ich", "wie", "viele", "habe", "heute", "mein", "meine", "was", "wann", "hab", "bin",
+                                        "schritte", "geschlafen", "der", "die", "das", "ist"])
+    }
+}
+
+/// DeepSeek without function calling: pick keys as JSON, read them, then answer in plain text.
+enum TwoStepChat {
+    static func engine(model: any ChatModel, data: any ChatDataSource) -> PlannedChatEngine {
+        PlannedChatEngine(pickTypes: { question in
+            let types = ChatData.compactPrompt.types.filter { type in
+                ChatData.compactPrompt.bindings.contains { $0.type == type && $0.key.hasPrefix("health.") }
+            }
+            let reply = try await model.respond(ChatModelRequest(
+                system: CompactPrompt.typeInstructions + " Reply with JSON only: {\"types\": [\"<id>\", …]}.\nIds: "
+                    + types.joined(separator: ", "),
+                items: [.user(question)]))
+            return ManifestExtractor.jsonObject(in: reply.text)?["types"]?.array?.compactMap(\.string) ?? []
+        }, answer: { instructions, prompt in
+            try await model.respond(ChatModelRequest(system: instructions, items: [.user(prompt)])).text
+        }, data: data, maxPromptCharacters: 40_000)
+    }
+}
+
+/// Function calling first; when the provider rejects the tools, the two-step flow.
+struct FallbackChatEngine: ChatEngine {
+    var primary: any ChatEngine
+    var fallback: any ChatEngine
+
+    func respond(to question: String, context: ChatContext,
+                 progress: @escaping @Sendable (ChatProgress) -> Void) async throws -> ChatOutcome {
+        do {
+            return try await primary.respond(to: question, context: context, progress: progress)
+        } catch AIError.badRequest(_, _) {
+            return try await fallback.respond(to: question, context: context, progress: progress)
+        }
+    }
+}
+
+extension AIProviderFactory {
+    /// The chat for a provider: tools for Anthropic, tools with a two-step fallback for DeepSeek, the planned
+    /// flow on the device.
+    func chatEngine(_ kind: AIProviderKind, model name: String, data: any ChatDataSource) throws -> any ChatEngine {
+        switch kind {
+        case .anthropic:
+            guard let model = try provider(kind, model: name) as? AnthropicProvider else { throw AIError.missingKey(kind) }
+            return ToolChatEngine(model: model, data: data)
+        case .deepseek:
+            guard let model = try provider(kind, model: name) as? DeepSeekProvider else { throw AIError.missingKey(kind) }
+            return FallbackChatEngine(primary: ToolChatEngine(model: model, data: data),
+                                      fallback: TwoStepChat.engine(model: model, data: data))
+        case .appleIntelligence:
+            let onDevice = onDevice
+            guard onDevice.availability == .available else { throw AIError.onDeviceUnavailable(onDevice.availability) }
+            let prompt = compactPrompt
+            return PlannedChatEngine(pickTypes: { question in
+                try await onDevice.pick(instructions: CompactPrompt.typeInstructions, prompt: question,
+                                        choices: prompt.types.filter { type in
+                                            prompt.bindings.contains { $0.type == type && $0.key.hasPrefix("health.") }
+                                        }, limit: 2)
+            }, answer: { instructions, prompt in
+                try await onDevice.respond(instructions: instructions, prompt: prompt)
+            }, data: data)
+        }
+    }
+}

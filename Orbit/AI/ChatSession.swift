@@ -1,0 +1,280 @@
+import Foundation
+import Observation
+
+/// What the chat hands to the app: building, opening and deleting happen outside it.
+struct ChatActions {
+    /// Opens the mini-app builder: a new mini-app (nil) or a change to this one, with the instruction.
+    var build: @MainActor (MiniAppRef?, String) -> Void = { _, _ in }
+    var open: @MainActor (MiniAppRef) -> Void = { _ in }
+    /// The mini-app menu's delete: store, sync tombstone and Executor. Runs only after the person confirmed.
+    var delete: @MainActor (MiniAppRef) async throws -> Void = { _ in }
+    /// Writes an event name to the logs; never values, keys or text.
+    var log: @MainActor (String) -> Void = { _ in }
+}
+
+/// The conversation of one prompt sheet, kept in memory: questions, answers with their sources, and cards
+/// that wait for a tap (confirm a delete, pick one of several mini-apps).
+@MainActor
+@Observable
+final class ChatSession: Identifiable {
+    struct Message: Identifiable, Equatable {
+        enum Role: Equatable { case user, assistant }
+
+        let id = UUID()
+        var role: Role
+        var text: String
+        /// The keys the answer read, for "used: …" and "Make this a mini-app".
+        var readings: [DataReading] = []
+        var failed = false
+        var card: Card?
+        /// The question this answer belongs to.
+        var question: String?
+
+        /// "used: Steps today, Step goal".
+        var sources: [String] {
+            readings.filter { $0.status == .ok }.map(\.label)
+        }
+
+        /// Sources Orbit may not read; the answer shows a button to Data Access.
+        var missingAccess: [Permission] {
+            var seen = Set<Permission>()
+            return readings.filter { $0.status == .noAccess }.compactMap(\.permission).filter { seen.insert($0).inserted }
+        }
+
+        /// A real answer to a question can become a mini-app.
+        var canBecomeMiniApp: Bool {
+            role == .assistant && !failed && card == nil && question != nil
+        }
+    }
+
+    enum Card: Equatable {
+        /// "Delete Sleep?" with Delete and Cancel.
+        case confirmDelete(MiniAppRef)
+        /// Several mini-apps fit the name.
+        case choose(MiniAppAction, [MiniAppRef])
+    }
+
+    enum Phase: Equatable {
+        case idle
+        case working(ChatProgress)
+    }
+
+    let id = UUID()
+    var input = ""
+    private(set) var messages: [Message] = []
+    private(set) var phase = Phase.idle
+
+    @ObservationIgnored var actions = ChatActions()
+    @ObservationIgnored private let makeEngine: @MainActor () throws -> any ChatEngine
+    @ObservationIgnored private let apps: @MainActor () -> [MiniAppRef]
+    /// Whether mini-apps also live in Executor, for the delete confirmation.
+    @ObservationIgnored private let synced: @MainActor () -> Bool
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var run: UUID?
+
+    init(apps: @escaping @MainActor () -> [MiniAppRef], synced: @escaping @MainActor () -> Bool = { false },
+         makeEngine: @escaping @MainActor () throws -> any ChatEngine) {
+        self.apps = apps
+        self.synced = synced
+        self.makeEngine = makeEngine
+    }
+
+    var isWorking: Bool { phase != .idle }
+
+    var canSend: Bool {
+        !isWorking && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Sends the input field.
+    func sendInput() {
+        guard canSend else { return }
+        let text = input
+        input = ""
+        send(text)
+    }
+
+    /// Routes a prompt: explicit build, change, delete and open requests by rule, everything else to the model.
+    @discardableResult
+    func send(_ prompt: String) -> Task<Void, Never>? {
+        let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !isWorking else { return nil }
+        messages.append(Message(role: .user, text: text))
+        switch PromptRouter.intent(of: text, apps: apps()) {
+        case .build:
+            handOff(nil, text)
+            return nil
+        case .change(let app):
+            handOff(app, text)
+            return nil
+        case .manage(let action, let target):
+            manage(action, target)
+            return nil
+        case .answer:
+            return ask(text)
+        }
+    }
+
+    /// Asks the model; its answer, or its decision to build or manage, arrives later.
+    private func ask(_ question: String) -> Task<Void, Never>? {
+        let engine: any ChatEngine
+        do {
+            engine = try makeEngine()
+        } catch {
+            fail(MiniAppComposer.message(for: error))
+            return nil
+        }
+        actions.log("Chat: question sent")
+        let context = ChatContext(history: history, apps: apps())
+        let run = UUID()
+        self.run = run
+        phase = .working(.thinking)
+        let progress: @Sendable (ChatProgress) -> Void = { [weak self] step in
+            Task { @MainActor in
+                guard let self, self.run == run else { return }
+                self.phase = .working(step)
+            }
+        }
+        let task = Task { [weak self] in
+            do {
+                let outcome = try await engine.respond(to: question, context: context, progress: progress)
+                self?.finish(outcome, question: question, run: run)
+            } catch is CancellationError {
+            } catch {
+                guard let self, self.run == run else { return }
+                self.done()
+                self.actions.log("Chat: answer failed")
+                self.fail(MiniAppComposer.message(for: error))
+            }
+        }
+        self.task = task
+        return task
+    }
+
+    func cancel() {
+        task?.cancel()
+        done()
+    }
+
+    private func done() {
+        task = nil
+        run = nil
+        phase = .idle
+    }
+
+    private func finish(_ outcome: ChatOutcome, question: String, run: UUID) {
+        guard run == self.run else { return }
+        done()
+        switch outcome {
+        case .answer(let text, let readings):
+            actions.log("Chat: answered")
+            let answer = text.isEmpty ? "I couldn’t find an answer to that." : text
+            messages.append(Message(role: .assistant, text: answer, readings: readings, question: question))
+        case .build(let instruction):
+            handOff(nil, instruction)
+        case .manage(let action, let name):
+            manage(action, MiniAppResolver.resolve(name, in: apps()))
+        }
+    }
+
+    private func fail(_ message: String) {
+        messages.append(Message(role: .assistant, text: message, failed: true))
+    }
+
+    /// The finished exchanges, for follow-ups.
+    var history: [ChatExchange] {
+        messages.compactMap { message in
+            guard message.role == .assistant, !message.failed, let question = message.question else { return nil }
+            return ChatExchange(question: question, answer: message.text)
+        }
+    }
+
+    // MARK: Building
+
+    private func handOff(_ app: MiniAppRef?, _ instruction: String) {
+        actions.log(app == nil ? "Chat: build requested" : "Chat: change requested")
+        messages.append(Message(role: .assistant, text: app.map { "Opening the builder for “\($0.name)” …" }
+                                ?? "Opening the mini-app builder …"))
+        actions.build(app, instruction)
+    }
+
+    /// "Make this a mini-app": the question and the keys its answer read become the build instruction.
+    func makeMiniApp(from message: Message) {
+        guard let question = message.question else { return }
+        handOff(nil, Self.buildInstruction(question: question, readings: message.readings))
+    }
+
+    static func buildInstruction(question: String, readings: [DataReading]) -> String {
+        let keys = readings.filter { $0.status != .unknownKey }.map(\.key)
+        var text = "Build a mini-app that answers: \(question)"
+        if !keys.isEmpty { text += "\nUse these data keys: \(keys.joined(separator: ", "))." }
+        return text
+    }
+
+    // MARK: Managing mini-apps
+
+    private func manage(_ action: MiniAppAction, _ target: MiniAppTarget) {
+        actions.log(action == .delete ? "Chat: delete proposed" : "Chat: open requested")
+        switch target {
+        case .one(let app):
+            perform(action, app)
+        case .several(let apps):
+            messages.append(Message(role: .assistant, text: "Several mini-apps match. Which one?", card: .choose(action, apps)))
+        case .none(let name):
+            let names = apps().map(\.name)
+            var text = "I couldn’t find a mini-app called “\(name)”."
+            if !names.isEmpty { text += " Your mini-apps: \(names.joined(separator: ", "))." }
+            messages.append(Message(role: .assistant, text: text))
+        }
+    }
+
+    private func perform(_ action: MiniAppAction, _ app: MiniAppRef) {
+        switch action {
+        case .open:
+            messages.append(Message(role: .assistant, text: "Opening “\(app.name)” …"))
+            actions.open(app)
+        case .delete:
+            messages.append(Message(role: .assistant, text: confirmation(for: app), card: .confirmDelete(app)))
+        }
+    }
+
+    func confirmation(for app: MiniAppRef) -> String {
+        "Delete “\(app.name)”? This removes it from this iPhone" + (synced() ? " and Executor." : ".")
+            + " Widgets that show it become empty."
+    }
+
+    /// A tap on one of several mini-apps.
+    func choose(_ app: MiniAppRef, in message: Message) {
+        guard case .choose(let action, _) = message.card, resolve(message) else { return }
+        perform(action, app)
+    }
+
+    /// Delete was tapped: the only way the chat deletes anything.
+    @discardableResult
+    func confirmDelete(in message: Message) -> Task<Void, Never>? {
+        guard case .confirmDelete(let app) = message.card, apps().contains(app), resolve(message) else { return nil }
+        actions.log("Chat: delete confirmed")
+        return Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await actions.delete(app)
+                messages.append(Message(role: .assistant, text: "“\(app.name)” deleted."))
+            } catch {
+                fail("“\(app.name)” could not be deleted: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    func cancelCard(in message: Message) {
+        guard let card = message.card, resolve(message) else { return }
+        if case .confirmDelete(let app) = card {
+            messages.append(Message(role: .assistant, text: "Okay, “\(app.name)” stays."))
+        }
+    }
+
+    /// Takes the card off its message so it cannot be tapped twice.
+    private func resolve(_ message: Message) -> Bool {
+        guard let index = messages.firstIndex(where: { $0.id == message.id }), messages[index].card != nil else { return false }
+        messages[index].card = nil
+        return true
+    }
+}
