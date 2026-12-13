@@ -171,7 +171,12 @@ struct MiniAppGenerator: Sendable {
     var prompt: MiniAppPrompt
     var maxRepairs = 2
 
-    func generate(_ request: MiniAppRequest) async throws -> MiniAppManifest {
+    /// Where a generation is: the model writes, Orbit checks the result.
+    enum Step: Sendable, Equatable {
+        case writing, validating
+    }
+
+    func generate(_ request: MiniAppRequest, progress: @escaping @Sendable (Step) -> Void = { _ in }) async throws -> MiniAppManifest {
         let interactive = MiniAppPrompt.isInteractive(instruction: request.instruction, current: request.current)
         var conversation = AIConversation(system: prompt.system(interactive: interactive),
                                           turns: [.user(prompt.user(instruction: request.instruction, current: request.current))],
@@ -179,8 +184,10 @@ struct MiniAppGenerator: Sendable {
         var round = 0
         while true {
             try Task.checkCancellation()
+            progress(.writing)
             let reply = try await provider.reply(to: conversation)
             try Task.checkCancellation()
+            progress(.validating)
             conversation.turns.append(.assistant(reply))
             if let missing = ManifestExtractor.missingData(from: reply.text) {
                 throw missing

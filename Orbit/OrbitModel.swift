@@ -25,6 +25,8 @@ final class OrbitModel {
     let executor: ExecutorService
     /// Runs mini-app actions and keeps their on-device state.
     let actions: ActionRunner
+    /// Mini-app builds, outside any sheet's lifetime.
+    let builds = BuildQueue()
 
     @ObservationIgnored private let miniAppStore = MiniAppStore.shared
     @ObservationIgnored private let snapshotStore = SnapshotStore.shared
@@ -56,6 +58,7 @@ final class OrbitModel {
         actions.stateChanged = { _ in WidgetCenter.shared.reloadAllTimelines() }
         actions.prune(keeping: Set(miniApps.map(\.id)))
         live.requestHealth = { [weak self] in await self?.requestHealthAccess() }
+        configureBuilds()
         refreshAIStatus()
         watch.start()
         sendToWatch()

@@ -1,11 +1,12 @@
 import Foundation
 import Observation
 
-/// State of one "Neue Mini-App" or "Mit KI ändern" sheet: prompt, cancellable generation, preview
-/// of the draft, follow-up changes. Saving is the caller's job.
+/// State of one "New mini-app" or "Edit with AI" sheet: prompt, the build it watches, preview of the draft,
+/// follow-up changes. The build itself runs in the `BuildQueue`, so closing the sheet while it runs sends it
+/// to the background instead of cancelling it. Saving a previewed draft is the caller's job.
 @MainActor
 @Observable
-final class MiniAppComposer: Identifiable {
+final class MiniAppComposer: Identifiable, BuildObserver {
     enum Phase: Equatable {
         case prompting
         case generating
@@ -21,24 +22,36 @@ final class MiniAppComposer: Identifiable {
     var instruction = ""
     private(set) var phase = Phase.prompting
     private(set) var draft: MiniAppManifest?
+    /// The running build this sheet shows.
+    private(set) var build: MiniAppBuild?
 
     @ObservationIgnored private let existingIDs: Set<String>
     @ObservationIgnored private let makeGenerator: @MainActor () throws -> MiniAppGenerator
-    @ObservationIgnored private var task: Task<Void, Never>?
-    /// The generation whose result counts; a cancelled or superseded one finishes unseen.
-    @ObservationIgnored private var run: UUID?
+    @ObservationIgnored let queue: BuildQueue
 
-    init(original: MiniAppManifest?, existingIDs: Set<String>, makeGenerator: @escaping @MainActor () throws -> MiniAppGenerator) {
+    init(original: MiniAppManifest?, existingIDs: Set<String>, queue: BuildQueue = BuildQueue(),
+         makeGenerator: @escaping @MainActor () throws -> MiniAppGenerator) {
         self.original = original
         self.existingIDs = existingIDs
+        self.queue = queue
         self.makeGenerator = makeGenerator
+    }
+
+    /// Opens the sheet again for a build that runs in the background.
+    convenience init(watching build: MiniAppBuild, queue: BuildQueue, existingIDs: Set<String>,
+                     makeGenerator: @escaping @MainActor () throws -> MiniAppGenerator) {
+        self.init(original: build.original, existingIDs: existingIDs, queue: queue, makeGenerator: makeGenerator)
+        instruction = build.request.instruction
+        self.build = build
+        phase = .generating
+        queue.attach(build, observer: self)
     }
 
     var canSubmit: Bool {
         phase != .generating && !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Starts a generation. The returned task ends when its result is applied or dropped.
+    /// Starts a build. The returned task ends when its result is applied or dropped.
     @discardableResult
     func submit() -> Task<Void, Never>? {
         guard canSubmit else { return nil }
@@ -54,64 +67,67 @@ final class MiniAppComposer: Identifiable {
             return nil
         }
         phase = .generating
-        let run = UUID()
-        self.run = run
-        let task = Task { [weak self] in
-            do {
-                let manifest = try await generator.generate(request)
-                self?.finish(manifest, run: run)
-            } catch is CancellationError {
-            } catch let missing as MissingData {
-                self?.report(missing, run: run)
-            } catch {
-                self?.fail(error, run: run)
-            }
-        }
-        self.task = task
-        return task
+        let build = queue.enqueue(request, original: original, generator: generator, observer: self)
+        self.build = build
+        return queue.task(of: build)
     }
 
     func cancel() {
-        task?.cancel()
-        task = nil
-        run = nil
+        if let build { queue.cancel(build) }
+        build = nil
         if phase == .generating {
             phase = draft == nil ? .prompting : .preview
         }
     }
 
-    /// "Ändern…": describe a change to the draft.
+    /// "Continue in background", or the sheet closed while building: the build goes on and saves itself.
+    /// Returns false when there was nothing to hand over.
+    @discardableResult
+    func continueInBackground() -> Bool {
+        guard phase == .generating, let build else { return false }
+        queue.moveToBackground(build)
+        self.build = nil
+        phase = draft == nil ? .prompting : .preview
+        return true
+    }
+
+    /// The sheet went away: a running build continues in the background.
+    func sheetClosed() {
+        if !continueInBackground() { cancel() }
+    }
+
+    /// "Change…": describe a change to the draft.
     func refine() {
         instruction = ""
         phase = .prompting
     }
 
-    /// Back from an error or from "Ändern…" without sending.
+    /// Back from an error or from "Change…" without sending.
     func back() {
         phase = draft == nil ? .prompting : .preview
     }
 
-    private func finish(_ manifest: MiniAppManifest, run: UUID) {
-        guard run == self.run, phase == .generating else { return }
+    // MARK: BuildObserver
+
+    func buildProgressed(_ build: MiniAppBuild) {}
+
+    func buildFinished(_ build: MiniAppBuild, manifest: MiniAppManifest) {
+        guard build === self.build, phase == .generating else { return }
         draft = manifest
         instruction = ""
         phase = .preview
-        task = nil
-        self.run = nil
+        self.build = nil
     }
 
-    private func report(_ missing: MissingData, run: UUID) {
-        guard run == self.run, phase == .generating else { return }
-        phase = .missingData(missing)
-        task = nil
-        self.run = nil
-    }
-
-    private func fail(_ error: any Error, run: UUID) {
-        guard run == self.run, phase == .generating else { return }
-        phase = .failed(Self.message(for: error))
-        task = nil
-        self.run = nil
+    func buildFailed(_ build: MiniAppBuild, error: any Error) {
+        guard build === self.build, phase == .generating else { return }
+        if let missing = error as? MissingData {
+            phase = .missingData(missing)
+        } else {
+            phase = .failed(Self.message(for: error))
+        }
+        if instruction.isEmpty { instruction = build.request.instruction }
+        self.build = nil
     }
 
     static func message(for error: any Error) -> String {

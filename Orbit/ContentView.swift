@@ -13,6 +13,9 @@ struct ContentView: View {
     /// The chat behind the prompt field, and the builder it opens on top of itself.
     @State private var chat: ChatSession?
     @State private var chatComposer: MiniAppComposer?
+    /// The list of background builds.
+    @State private var buildsShown = false
+    @State private var buildsComposer: MiniAppComposer?
     @State private var deleting: MiniAppManifest?
     @State private var t3Task: T3TaskDraft?
     @State private var failure: String?
@@ -60,6 +63,36 @@ struct ContentView: View {
                         try model.save(manifest, base: composer.original)
                         chatComposer = nil
                         chat = nil
+                        navigate(.miniApp(manifest.id))
+                    }
+                }
+            }
+            .environment(\.orbitTheme, theme)
+            .tint(theme.accent)
+        }
+        .sheet(isPresented: $buildsShown) {
+            BuildsSheet(queue: model.builds,
+                        makeComposer: { build in
+                            MiniAppComposer(watching: build, queue: model.builds,
+                                            existingIDs: Set(model.miniApps.map(\.id))) { try model.makeGenerator() }
+                        },
+                        composer: $buildsComposer,
+                        openMiniApp: { id in
+                            buildsShown = false
+                            if let build = model.builds.background.first(where: { $0.manifest?.id == id }) {
+                                model.builds.dismiss(build)
+                            }
+                            navigate(.miniApp(id))
+                        },
+                        openDataAccess: {
+                            buildsShown = false
+                            navigate(.setup(.permissions))
+                        }) { composer in
+                composerSheet(composer) { manifest in
+                    perform {
+                        try model.save(manifest, base: composer.original)
+                        buildsComposer = nil
+                        buildsShown = false
                         navigate(.miniApp(manifest.id))
                     }
                 }
@@ -128,6 +161,12 @@ struct ContentView: View {
                               needsAttention: needsAttention,
                               actions: HomeActions(openDrawer: { setDrawer(true) }, open: navigate, newMiniApp: { compose(nil) },
                                                    submit: submitPrompt))
+                        .overlay(alignment: .top) {
+                            BuildPill(queue: model.builds) { buildsShown = true }
+                                .frame(maxWidth: 260)
+                                .frame(height: 44)
+                                .animation(.smooth, value: model.builds.background.map(\.state))
+                        }
                         .containerBackground(.clear, for: .navigation)
                         .modifier(systemColumn(visible: column))
                         .navigationDestination(for: OrbitDestination.self) { destination in
@@ -355,7 +394,7 @@ struct ContentView: View {
     }
 
     private func makeComposer(_ original: MiniAppManifest?, instruction: String?) -> MiniAppComposer {
-        let composer = MiniAppComposer(original: original, existingIDs: Set(model.miniApps.map(\.id))) {
+        let composer = MiniAppComposer(original: original, existingIDs: Set(model.miniApps.map(\.id)), queue: model.builds) {
             try model.makeGenerator()
         }
         if let instruction {
