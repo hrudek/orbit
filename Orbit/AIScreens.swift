@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// Settings › KI-Anbieter: API keys (Keychain only), default provider, model ids.
+/// Settings › KI-Anbieter: default provider, Apple Intelligence, API keys (Keychain only) and models.
 struct AIProvidersScreen: View {
+    static let onDeviceHint = "Apple Intelligence runs on this device – free and private, but meant for simple mini-apps. Add an API key for more complex apps."
+
     let model: OrbitModel
     @State private var provider: AIProviderKind
 
@@ -17,9 +19,23 @@ struct AIProvidersScreen: View {
                     ForEach(AIProviderKind.allCases) { Text($0.title).tag($0) }
                 }
             } footer: {
-                Text("Neue Mini-Apps und Änderungen entstehen mit diesem Anbieter.")
+                Text("New mini-apps and changes are made with this provider. Without an API key, Apple Intelligence steps in when it is available.")
             }
-            ForEach(AIProviderKind.allCases) { kind in
+            Section {
+                let availability = model.onDeviceAvailability
+                LabeledContent("Status") {
+                    Text(availability == .available ? "Available" : "Not available")
+                        .foregroundStyle(availability == .available ? Color.green : Color.orange)
+                }
+                if let reason = availability.reason {
+                    Text(reason).foregroundStyle(.secondary)
+                }
+            } header: {
+                Text(AIProviderKind.appleIntelligence.title)
+            } footer: {
+                Text(Self.onDeviceHint)
+            }
+            ForEach(AIProviderKind.remote) { kind in
                 AIProviderSection(kind: kind, model: model)
             }
             Section {
@@ -40,13 +56,24 @@ private struct AIProviderSection: View {
     let model: OrbitModel
     @State private var masked: String?
     @State private var newKey = ""
-    @State private var modelID = ""
     @State private var test = TestState.idle
     @State private var message: String?
+    @State private var picker: AIModelPickerState
+    @State private var editingCustomID = false
+    @State private var customID = ""
+    @State private var fetched: Date?
+    @State private var loadingModels = false
+    @State private var modelError: String?
 
     enum TestState: Equatable {
         case idle, running, passed
         case failed(String)
+    }
+
+    init(kind: AIProviderKind, model: OrbitModel) {
+        self.kind = kind
+        self.model = model
+        _picker = State(initialValue: AIModelPickerState(defaultModel: kind.defaultModel, models: [], selected: kind.defaultModel))
     }
 
     var body: some View {
@@ -72,22 +99,75 @@ private struct AIProviderSection: View {
                 }
                 Button("Schlüssel löschen", role: .destructive, action: deleteKey)
             }
-            LabeledContent("Modell") {
-                TextField(kind.defaultModel, text: $modelID)
-                    .multilineTextAlignment(.trailing)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-            }
+            modelRows
             if let message {
                 Text(message).foregroundStyle(.red)
             }
         }
         .onAppear {
             masked = model.apiKeys.maskedKey(for: kind)
-            let stored = model.aiSettings.model(for: kind)
-            modelID = stored == kind.defaultModel ? "" : stored
+            let cached = model.modelCache.entry(for: kind)
+            picker.models = cached?.models ?? []
+            fetched = cached?.fetched
+            picker.selected = model.aiSettings.model(for: kind)
+            customID = picker.selected
+            if masked != nil, cached == nil { refreshModels() }
         }
-        .onChange(of: modelID) { _, value in model.aiSettings.setModel(value, for: kind) }
+    }
+
+    @ViewBuilder private var modelRows: some View {
+        Picker("Model", selection: Binding {
+            editingCustomID ? .custom : picker.selection
+        } set: { selection in
+            editingCustomID = selection == .custom
+            selectModel(picker.modelID(for: selection))
+        }) {
+            ForEach(picker.options) { option in
+                Text(option.isDefault ? "\(option.title) (Default)" : option.title).tag(AIModelPickerState.Selection.model(option.id))
+            }
+            Text("Custom Model ID …").tag(AIModelPickerState.Selection.custom)
+        }
+        .pickerStyle(.menu)
+        if editingCustomID || picker.selection == .custom {
+            TextField("Model ID", text: $customID)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onChange(of: customID) { _, value in selectModel(value) }
+        }
+        if masked != nil {
+            Button("Refresh Models", systemImage: "arrow.clockwise", action: refreshModels)
+                .disabled(loadingModels)
+            if loadingModels {
+                ProgressView()
+            } else if let modelError {
+                Label(modelError, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            } else if let fetched {
+                Text("Updated \(fetched.formatted(date: .abbreviated, time: .shortened))")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func selectModel(_ id: String) {
+        model.aiSettings.setModel(id, for: kind)
+        picker.selected = model.aiSettings.model(for: kind)
+        if !editingCustomID { customID = picker.selected }
+    }
+
+    private func refreshModels() {
+        loadingModels = true
+        modelError = nil
+        Task {
+            do {
+                picker.models = try await model.refreshModels(kind)
+                fetched = .now
+            } catch {
+                let reason = AIModelPickerState.message(for: error)
+                modelError = picker.models.isEmpty ? reason : "\(reason) Showing the last loaded list."
+            }
+            loadingModels = false
+        }
     }
 
     private func saveKey() {
@@ -95,10 +175,15 @@ private struct AIProviderSection: View {
         guard !key.isEmpty else { return }
         update { try model.apiKeys.setKey(key, for: kind) }
         newKey = ""
+        if masked != nil { refreshModels() }
     }
 
     private func deleteKey() {
         update { try model.apiKeys.deleteKey(for: kind) }
+        model.modelCache.clear(kind)
+        picker.models = []
+        fetched = nil
+        modelError = nil
     }
 
     private func update(_ change: () throws -> Void) {
@@ -129,7 +214,7 @@ private struct AIProviderSection: View {
 /// The sheet for "Neue Mini-App" and "Mit KI ändern…".
 struct MiniAppComposerSheet: View {
     @Bindable var composer: MiniAppComposer
-    let providerTitle: String
+    let provider: AIProviderKind
     let snapshot: DataSnapshot
     @Bindable var executor: ExecutorService
     /// The saved version of the mini-app being changed, which a sync may have replaced since the sheet opened.
@@ -183,7 +268,12 @@ struct MiniAppComposerSheet: View {
                 } header: {
                     Text(composer.draft == nil && composer.original == nil ? "Beschreibe deine Mini-App" : "Was soll sich ändern?")
                 } footer: {
-                    Text("\(providerTitle) erstellt daraus ein Manifest aus Orbits Bausteinen. Mini-Apps zeigen nur Daten, die Orbit kennt, und führen keinen Code aus.")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("\(provider.title) erstellt daraus ein Manifest aus Orbits Bausteinen. Mini-Apps zeigen nur Daten, die Orbit kennt, und führen keinen Code aus.")
+                        if provider == .appleIntelligence {
+                            Text(AIProvidersScreen.onDeviceHint)
+                        }
+                    }
                 }
             }
             .onAppear { focused = true }
@@ -191,7 +281,7 @@ struct MiniAppComposerSheet: View {
             VStack(spacing: 16) {
                 ProgressView()
                     .controlSize(.large)
-                Text("\(providerTitle) erstellt die Mini-App …")
+                Text("\(provider.title) erstellt die Mini-App …")
                     .foregroundStyle(.secondary)
                 Button("Abbrechen", role: .cancel) { composer.cancel() }
                     .buttonStyle(.bordered)

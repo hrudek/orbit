@@ -56,7 +56,7 @@ struct ContentView: View {
             }
         }
         .sheet(item: $composer) { composer in
-            MiniAppComposerSheet(composer: composer, providerTitle: model.aiSettings.provider.title, snapshot: model.snapshot,
+            MiniAppComposerSheet(composer: composer, provider: model.aiProvider ?? model.aiSettings.provider, snapshot: model.snapshot,
                                  executor: model.executor, current: composer.original.flatMap { model.manifest(id: $0.id) }) {
                 save($0, base: composer.original)
             }
@@ -172,7 +172,11 @@ struct ContentView: View {
             case .unknown: SetupStatus("In Einstellungen prüfen", .secondary)
             }
         case .ai:
-            model.aiReady ? SetupStatus("Bereit", .green) : SetupStatus("Kein Schlüssel", .orange)
+            switch model.aiProvider {
+            case .appleIntelligence: SetupStatus("Apple Intelligence", .green)
+            case .some: SetupStatus("Ready", .green)
+            case nil: SetupStatus(model.aiSettings.provider == .appleIntelligence ? "Not available" : "No key", .orange)
+            }
         case .executor:
             model.executor.needsSignIn ? SetupStatus("Erneut anmelden", .orange)
                 : model.executor.isConnected ? SetupStatus("Verbunden", .green) : SetupStatus("Nicht verbunden", .secondary)

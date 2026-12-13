@@ -6,13 +6,19 @@ import FoundationNetworking
 enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
     case anthropic
     case deepseek
+    /// Apple's on-device model (Foundation Models): no key, no model choice.
+    case appleIntelligence
 
     var id: Self { self }
+
+    /// The providers that need an API key and offer a model list.
+    static let remote: [AIProviderKind] = [.anthropic, .deepseek]
 
     var title: String {
         switch self {
         case .anthropic: "Anthropic"
         case .deepseek: "DeepSeek"
+        case .appleIntelligence: "Apple Intelligence"
         }
     }
 
@@ -20,6 +26,7 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .anthropic: "claude-sonnet-5-5"
         case .deepseek: "deepseek-flash"
+        case .appleIntelligence: ""
         }
     }
 }
@@ -44,6 +51,8 @@ struct AIReply: Hashable, Sendable {
 struct AIConversation: Sendable {
     var system: String
     var turns: [AITurn]
+    /// What the conversation generates; Apple Intelligence builds its own short prompt from it.
+    var request: MiniAppRequest?
 }
 
 protocol AIProvider: Sendable {
@@ -86,6 +95,12 @@ enum AIError: Error, Equatable, LocalizedError {
     case truncated
     case unreadableResponse(AIProviderKind)
     case invalidOutput([String])
+    case onDeviceUnavailable(OnDeviceAvailability)
+    case contextTooLong
+    case guardrail
+    case unsupportedLanguage
+    case tooLargeToEditOnDevice
+    case tooComplexOnDevice
 
     var errorDescription: String? {
         switch self {
@@ -114,8 +129,20 @@ enum AIError: Error, Equatable, LocalizedError {
         case .unreadableResponse(let provider):
             "Die Antwort von \(provider.title) war nicht lesbar."
         case .invalidOutput(let issues):
-            "Das Modell hat auch nach zwei Korrekturen kein gültiges Manifest geliefert:\n"
+            "The model did not return a valid manifest, even after corrections:\n"
                 + issues.prefix(8).map { "• \($0)" }.joined(separator: "\n")
+        case .onDeviceUnavailable(let availability):
+            availability.reason ?? "Apple Intelligence is not available right now."
+        case .contextTooLong:
+            "The description is too long for Apple Intelligence. Describe a simpler mini-app or add an API key."
+        case .guardrail:
+            "Apple Intelligence declined the request for safety reasons. Try phrasing it differently."
+        case .tooLargeToEditOnDevice:
+            "This mini-app is too large to edit on-device. Add an API key to change it."
+        case .tooComplexOnDevice:
+            "This change is too complex on-device. Add an API key to make it."
+        case .unsupportedLanguage:
+            "Apple Intelligence does not support the language of this request or device."
         }
     }
 
