@@ -37,8 +37,13 @@ final class ExecutorService {
     }
 
     private(set) var connection: Connection
+    /// The refresh token or personal token was rejected: "Nicht verbunden – erneut anmelden".
+    private(set) var needsSignIn = false
     private(set) var account: ExecutorAccount?
-    private(set) var isSyncing = false
+    private var runningSyncs = 0
+    var isSyncing: Bool { runningSyncs > 0 }
+    /// Mini-apps, conflicts and sources as last synced.
+    private(set) var syncState: ExecutorSyncState
     private(set) var lastSync: Date?
     private(set) var lastReport: MiniAppSyncReport?
     /// The last failed sync, publish or sign-in, shown in the Executor section.
@@ -46,6 +51,8 @@ final class ExecutorService {
     private(set) var tasks: [T3Task]
     /// A paused call waiting for "Erlauben" or "Ablehnen".
     private(set) var pendingApproval: ExecutorApproval?
+    /// The owner opened the browser approval page; resume only after they confirm.
+    private(set) var approvalOpenedInBrowser = false
     /// "In Executor speichern": new and changed mini-apps from this phone are published.
     var publishMiniApps: Bool {
         didSet { defaults.set(publishMiniApps, forKey: "ExecutorPublishMiniApps") }
@@ -61,7 +68,7 @@ final class ExecutorService {
     @ObservationIgnored var miniAppsChanged: @MainActor () -> Void = {}
     @ObservationIgnored private var approvalContinuation: CheckedContinuation<ExecutorApproval.Decision, Never>?
 
-    var isConnected: Bool { connection != .disconnected }
+    var isConnected: Bool { connection != .disconnected && !needsSignIn }
 
     init(store: any ExecutorCredentialStore, http: any HTTPClient = URLSessionHTTPClient(), client: (any ExecutorToolCalling)? = nil,
          applier: MiniAppSyncApplier, stateStore: ExecutorSyncStateStore = .shared, defaults: UserDefaults = .standard,
@@ -73,7 +80,9 @@ final class ExecutorService {
         taskStore = T3TaskStore(defaults: defaults)
         self.defaults = defaults
         connection = Self.connection(for: try? store.credential())
-        lastSync = stateStore.load().lastSync
+        let state = stateStore.load()
+        syncState = state
+        lastSync = state.lastSync
         tasks = taskStore.load()
         publishMiniApps = defaults.object(forKey: "ExecutorPublishMiniApps") as? Bool ?? true
     }
@@ -88,7 +97,12 @@ final class ExecutorService {
 
     /// The source a synced mini-app came from, or nil for one that only exists on this phone.
     func source(of miniAppID: String) -> String? {
-        syncer.stateStore.load().apps[miniAppID].map { $0.source ?? "Executor" }
+        guard let app = syncState.apps[miniAppID], app.fingerprint != nil else { return nil }
+        return app.source ?? "Executor"
+    }
+
+    func hasConflict(_ miniAppID: String) -> Bool {
+        syncState.apps[miniAppID]?.conflict != nil
     }
 
     // MARK: Connection
@@ -121,6 +135,7 @@ final class ExecutorService {
         await auth.signOut()
         await session.reset()
         connection = .disconnected
+        needsSignIn = false
         account = nil
         lastError = nil
     }
@@ -128,6 +143,7 @@ final class ExecutorService {
     private func connected() async {
         await session.reset()
         connection = Self.connection(for: await auth.credential())
+        needsSignIn = false
         lastError = nil
         await refreshAccount()
         await sync()
@@ -143,25 +159,34 @@ final class ExecutorService {
             guard response.statusCode == 200, let json = try? JSONValue.decode(data) else { return }
             account = ExecutorAccount(json: json)
         } catch {
-            lastError = Self.message(for: error)
+            report(error)
         }
+    }
+
+    private func report(_ error: any Error, prefix: String? = nil) {
+        if error as? ExecutorError == .unauthorized {
+            needsSignIn = true
+        }
+        lastError = [prefix, Self.message(for: error)].compactMap { $0 }.joined(separator: " ")
     }
 
     // MARK: Mini-apps
 
+    /// Pulls Executor's changes, then pushes the phone's edits and deletions when "In Executor speichern" is on.
     func sync() async {
-        guard isConnected, !isSyncing else { return }
-        isSyncing = true
-        defer { isSyncing = false }
+        guard isConnected else { return }
+        runningSyncs += 1
+        defer { runningSyncs -= 1 }
         do {
-            let report = try await syncer.sync(approve: approver)
+            let report = try await syncer.sync(push: publishMiniApps, approve: approver)
             lastReport = report
             lastSync = .now
             lastError = nil
             if report.changedApps { miniAppsChanged() }
         } catch {
-            lastError = Self.message(for: error)
+            report(error)
         }
+        syncState = syncer.state()
     }
 
     /// On launch and foreground: at most once a minute.
@@ -170,14 +195,37 @@ final class ExecutorService {
         await sync()
     }
 
-    /// Publishes a mini-app saved on this phone when connected and "In Executor speichern" is on.
-    func publish(_ manifest: MiniAppManifest) async {
-        guard isConnected, publishMiniApps else { return }
+    /// A mini-app saved on this phone: queued for Executor and pushed right away when connected.
+    func savedOnPhone(_ manifest: MiniAppManifest) async {
         do {
-            try await syncer.publish(manifest, approve: approver)
+            try await syncer.recordSave(id: manifest.id, publish: publishMiniApps)
         } catch {
-            lastError = "„\(manifest.name)“ ist nur auf diesem iPhone gespeichert. \(Self.message(for: error))"
+            report(error, prefix: "„\(manifest.name)“ ist nur auf diesem iPhone gespeichert.")
         }
+        await sync()
+        syncState = syncer.state()
+    }
+
+    /// A mini-app deleted on this phone: Executor deletes it too, or a tombstone keeps it from coming back.
+    func deletedOnPhone(id: String) async {
+        do {
+            try await syncer.recordDelete(id: id)
+        } catch {
+            report(error)
+        }
+        await sync()
+        syncState = syncer.state()
+    }
+
+    /// "Executor-Version übernehmen" or "Lokal behalten".
+    func resolveConflict(id: String, keepPhone: Bool) async {
+        do {
+            if try await syncer.resolve(id: id, keepPhone: keepPhone) { miniAppsChanged() }
+        } catch {
+            report(error)
+        }
+        syncState = syncer.state()
+        if keepPhone { await sync() }
     }
 
     // MARK: T3 Code
@@ -185,9 +233,15 @@ final class ExecutorService {
     func sendTask(_ instruction: String, miniApp: MiniAppManifest?) async throws -> T3Task {
         guard isConnected else { throw ExecutorError.notConnected }
         let title = T3TaskRequest.title(instruction: instruction, miniApp: miniApp)
-        let value = try await syncer.client.perform(ExecutorConfig.Tool.t3ThreadLaunch,
+        let value: JSONValue
+        do {
+            value = try await syncer.client.perform(ExecutorConfig.Tool.t3ThreadLaunch,
                                                     input: T3TaskRequest.launchInput(instruction: instruction, miniApp: miniApp, clientRequestID: UUID()),
                                                     approve: approver)
+        } catch ExecutorError.unauthorized {
+            needsSignIn = true
+            throw ExecutorError.unauthorized
+        }
         let task = try T3TaskRequest.task(fromLaunch: value, title: title, now: .now)
         tasks.removeAll { $0.threadID == task.threadID }
         tasks.insert(task, at: 0)
@@ -221,12 +275,18 @@ final class ExecutorService {
 
     private func ask(_ approval: ExecutorApproval) async -> ExecutorApproval.Decision {
         guard approvalContinuation == nil else { return .cancel }
+        approvalOpenedInBrowser = false
         pendingApproval = approval
         return await withCheckedContinuation { approvalContinuation = $0 }
     }
 
+    func openedApprovalInBrowser() {
+        approvalOpenedInBrowser = true
+    }
+
     func answer(_ decision: ExecutorApproval.Decision) {
         pendingApproval = nil
+        approvalOpenedInBrowser = false
         approvalContinuation?.resume(returning: decision)
         approvalContinuation = nil
     }

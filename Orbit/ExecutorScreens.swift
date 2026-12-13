@@ -14,7 +14,7 @@ struct ExecutorScreen: View {
             Section {
                 LabeledContent("Status") {
                     Text(statusText)
-                        .foregroundStyle(executor.isConnected ? Color.green : Color.secondary)
+                        .foregroundStyle(executor.needsSignIn ? Color.orange : executor.isConnected ? Color.green : Color.secondary)
                 }
                 if let organization = executor.account?.organization {
                     LabeledContent("Organisation", value: organization)
@@ -52,7 +52,8 @@ struct ExecutorScreen: View {
     }
 
     private var statusText: String {
-        switch executor.connection {
+        if executor.needsSignIn { return "Nicht verbunden – erneut anmelden" }
+        return switch executor.connection {
         case .disconnected: "Nicht verbunden"
         case .oauth: "Verbunden"
         case .personalToken: "Verbunden (persönliches Token)"
@@ -108,7 +109,18 @@ struct ExecutorScreen: View {
         } header: {
             Text("Mini-Apps")
         } footer: {
-            Text("Orbit synchronisiert beim Öffnen. Mini-Apps, die du hier erstellst oder änderst, landen in Executor, damit alle Agents sie sehen. Eingebaute Mini-Apps bleiben lokal.")
+            Text("Orbit synchronisiert beim Öffnen. Mini-Apps, die du hier erstellst, änderst oder löschst, ändern sich auch in Executor, damit alle Agents sie sehen. Eingebaute Mini-Apps bleiben lokal.")
+        }
+        if !executor.syncState.conflicts.isEmpty {
+            Section {
+                ForEach(executor.syncState.conflicts, id: \.self) { id in
+                    ConflictRow(id: id, executor: executor)
+                }
+            } header: {
+                Text("Konflikte")
+            } footer: {
+                Text("Diese Mini-Apps wurden auf dem iPhone und in Executor geändert. Orbit behält vorerst die Version auf dem iPhone.")
+            }
         }
         Section("Aufgaben") {
             ForEach(executor.tasks) { task in
@@ -131,6 +143,9 @@ struct ExecutorScreen: View {
         var parts: [String] = []
         if !report.written.isEmpty { parts.append("\(report.written.count) aktualisiert") }
         if !report.deleted.isEmpty { parts.append("\(report.deleted.count) gelöscht") }
+        if !report.published.isEmpty { parts.append("\(report.published.count) in Executor gespeichert") }
+        parts += report.conflicts.map { "„\($0.id)“: Konflikt, \($0.reason)" }
+        parts += report.failed.map { "„\($0.id)“ nicht übernommen, nächster Versuch beim nächsten Sync: \($0.reason)" }
         parts += report.skipped.map { "„\($0.id)“ übersprungen: \($0.reason)" }
         return parts.isEmpty ? "Alles aktuell." : parts.joined(separator: "\n")
     }
@@ -147,6 +162,28 @@ struct ExecutorScreen: View {
                 }
             }
             signingIn = false
+        }
+    }
+}
+
+private struct ConflictRow: View {
+    let id: String
+    let executor: ExecutorService
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(id)
+                .font(.subheadline.weight(.semibold))
+            Text("Konflikt · lokal behalten")
+                .font(.footnote)
+                .foregroundStyle(.orange)
+            HStack {
+                Button("Executor-Version übernehmen") { Task { await executor.resolveConflict(id: id, keepPhone: false) } }
+                Spacer()
+                Button("Lokal behalten") { Task { await executor.resolveConflict(id: id, keepPhone: true) } }
+            }
+            .buttonStyle(.borderless)
+            .font(.footnote)
         }
     }
 }
@@ -253,27 +290,41 @@ struct T3TaskSheet: View {
     }
 }
 
-/// Shows a paused Executor call and answers it.
+/// Shows a paused Executor call and answers it. Browser approval takes two steps: open the page, then
+/// continue only after the owner says they approved there.
 struct ExecutorApprovalAlert: ViewModifier {
     let executor: ExecutorService
     @Environment(\.openURL) private var openURL
 
     func body(content: Content) -> some View {
-        content.alert("Freigabe in Executor", isPresented: Binding {
-            executor.pendingApproval != nil
-        } set: { shown in
-            if !shown, executor.pendingApproval != nil { executor.answer(.cancel) }
-        }, presenting: executor.pendingApproval) { approval in
-            Button("Erlauben") { executor.answer(.accept) }
-            if let url = approval.approvalURL {
-                Button("Im Browser freigeben") {
-                    openURL(url)
-                    executor.answer(.accept)
+        content
+            .alert("Freigabe in Executor", isPresented: Binding {
+                executor.pendingApproval != nil && !executor.approvalOpenedInBrowser
+            } set: { shown in
+                if !shown, executor.pendingApproval != nil, !executor.approvalOpenedInBrowser { executor.answer(.cancel) }
+            }, presenting: executor.pendingApproval) { approval in
+                Button("Erlauben") { executor.answer(.accept) }
+                if let url = approval.approvalURL {
+                    Button("Im Browser freigeben") {
+                        executor.openedApprovalInBrowser()
+                        openURL(url)
+                    }
+                }
+                Button("Ablehnen", role: .cancel) { executor.answer(.decline) }
+            } message: { approval in
+                Text(approval.message)
+            }
+            .background {
+                Color.clear.alert("Im Browser freigegeben?", isPresented: Binding {
+                    executor.pendingApproval != nil && executor.approvalOpenedInBrowser
+                } set: { shown in
+                    if !shown, executor.pendingApproval != nil, executor.approvalOpenedInBrowser { executor.answer(.cancel) }
+                }) {
+                    Button("Freigegeben, fortsetzen") { executor.answer(.accept) }
+                    Button("Abbrechen", role: .cancel) { executor.answer(.cancel) }
+                } message: {
+                    Text("Bestätige die Anfrage in Executor im Browser und tippe dann auf „Freigegeben, fortsetzen“.")
                 }
             }
-            Button("Ablehnen", role: .cancel) { executor.answer(.decline) }
-        } message: { approval in
-            Text(approval.message)
-        }
     }
 }

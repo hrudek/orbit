@@ -110,13 +110,14 @@ struct ContentView: View {
             if let app = model.manifest(id: id) {
                 MiniAppScreen(app: app, snapshot: model.snapshot, isBuiltin: model.builtins[app.id] != nil,
                               isModifiedBuiltin: model.isModifiedBuiltin(app), source: model.executor.source(of: app.id),
-                              canSendToT3: model.executor.isConnected) { action in
+                              hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
                     case .edit: compose(app)
                     case .delete: deleting = app
                     case .restore: perform { try model.restoreBuiltin(id: app.id) }
                     case .sendToT3: t3Task = T3TaskDraft(miniApp: app)
+                    case .takeExecutorVersion: Task { await model.executor.resolveConflict(id: app.id, keepPhone: false) }
                     }
                 }
             } else {
@@ -160,7 +161,8 @@ struct ContentView: View {
         case .ai:
             model.aiReady ? SetupStatus("Bereit", .green) : SetupStatus("Kein Schlüssel", .orange)
         case .executor:
-            model.executor.isConnected ? SetupStatus("Verbunden", .green) : SetupStatus("Nicht verbunden", .secondary)
+            model.executor.needsSignIn ? SetupStatus("Erneut anmelden", .orange)
+                : model.executor.isConnected ? SetupStatus("Verbunden", .green) : SetupStatus("Nicht verbunden", .secondary)
         }
     }
 

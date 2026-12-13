@@ -7,11 +7,12 @@ struct MiniAppScreen: View {
     let isModifiedBuiltin: Bool
     /// Who published it to Executor; nil when it only exists on this phone.
     let source: String?
+    let hasConflict: Bool
     let canSendToT3: Bool
     let perform: (Action) -> Void
 
     enum Action {
-        case showWidgets, edit, delete, restore, sendToT3
+        case showWidgets, edit, delete, restore, sendToT3, takeExecutorVersion
     }
 
     var body: some View {
@@ -20,7 +21,12 @@ struct MiniAppScreen: View {
                 MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: timeline.date), tint: app.tintColor)
                     .frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
-                if let source {
+                if hasConflict {
+                    Label("Konflikt · lokal behalten", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                        .padding()
+                } else if let source {
                     Label("Über Executor · \(source)", systemImage: "arrow.triangle.2.circlepath")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -35,6 +41,9 @@ struct MiniAppScreen: View {
             }
             Menu("Mehr", systemImage: "ellipsis.circle") {
                 Button("Mit KI ändern …", systemImage: "sparkles") { perform(.edit) }
+                if hasConflict {
+                    Button("Executor-Version übernehmen", systemImage: "arrow.down.circle") { perform(.takeExecutorVersion) }
+                }
                 if canSendToT3 {
                     Button("An T3 Code senden …", systemImage: "paperplane") { perform(.sendToT3) }
                 }

@@ -25,22 +25,36 @@ after first unlock, never synced, not shared with the widgets or the keyboard), 
 `notifications/initialized`, then the `Mcp-Session-Id` and `MCP-Protocol-Version` headers on every request.
 Replies can be JSON or SSE. A 404 starts a new session, and a 401 refreshes the token once.
 App tools are reached through Executor's `call` tool. A paused call (`approval-required`) shows an
-alert ("Erlauben", "Im Browser freigeben", "Ablehnen") and continues with `resume`. Orbit never repeats
-the original call.
+alert ("Erlauben", "Im Browser freigeben", "Ablehnen"). With browser approval, Orbit opens the page and
+resumes only after the owner taps „Freigegeben, fortsetzen“. Orbit continues with `resume` and never
+repeats the original call. If the refresh token is rejected (`invalid_grant`), Executor shows
+„Nicht verbunden – erneut anmelden“.
 
 ## Mini-app sync
 
-On launch and on foreground (at most once a minute), from pull-to-refresh, and from
-"Jetzt synchronisieren", Orbit calls `orbit.miniapps.changes` with the last revision, then:
+Orbit syncs on launch and on foreground (at most once a minute), on pull-to-refresh, on
+„Jetzt synchronisieren“, and after a mini-app is saved or deleted on the phone. Each sync first pulls
+`orbit.miniapps.changes` since the last revision, then, with „In Executor speichern“ on (the default),
+pushes the phone's changes. Syncs, saves and deletes run one at a time, so they never overwrite each
+other's state.
 
-- writes each changed manifest to the App Group after `MiniAppValidator` checks it, then reloads widget timelines;
-- deletes a mini-app only if it came from Executor;
-- never replaces a built-in mini-app (`steps`), a mini-app that exists only on this phone, or a newer local version.
+For each mini-app that came from or went to Executor, `executor-sync.json` in the App Group container
+stores the revision and a fingerprint of the version both sides last agreed on. A deletion on the phone
+leaves a tombstone until Executor has deleted the app too. Pulling then works like this:
 
-The revision, and which mini-apps came from Executor (with their `source`), are stored in `executor-sync.json`
-in the app's container. A synced mini-app shows "Über Executor · <source>".
-With "In Executor speichern" on (the default), mini-apps created or changed on the phone go to
-`orbit.miniapps.put` (source "Orbit iOS"), so every agent sees them. Built-in mini-apps stay local.
+- A changed manifest is validated again (`MiniAppValidator`) and written. Widget timelines are reloaded.
+- A built-in mini-app (`steps`) and a mini-app that only exists on the phone are never touched.
+- If a mini-app was changed or deleted on the phone since the last sync, a remote change or deletion
+  does not replace it. It becomes a conflict („Konflikt · lokal behalten“). Under Executor › Konflikte, or in
+  the mini-app's menu, „Executor-Version übernehmen“ takes Executor's version; „Lokal behalten“ publishes
+  the phone's version (or deletion) on the next push.
+- A change that cannot be written (a file error) is not marked as synced. The cursor stays before it, so the
+  next sync retries it.
+
+Pushing calls `orbit.miniapps.put` (source „Orbit iOS“) for mini-apps whose fingerprint changed, and
+`orbit.miniapps.delete` for tombstones. A push always follows a pull, so a newer version in Executor
+turns into a conflict instead of being replaced. Built-in mini-apps stay local. A synced mini-app shows
+„Über Executor · <source>“.
 
 ## T3 Code tasks
 

@@ -26,6 +26,7 @@ enum ExecutorConfig {
     enum Tool {
         static let miniAppChanges = "tools.orbit.miniapps.changes"
         static let miniAppPut = "tools.orbit.miniapps.put"
+        static let miniAppDelete = "tools.orbit.miniapps.delete"
         static let t3ThreadLaunch = #"tools["t3-code"].t3_thread_launch"#
         static let t3ThreadRead = #"tools["t3-code"].t3_thread_read"#
     }

@@ -21,13 +21,15 @@ final class FakeExecutor: ExecutorToolCalling, @unchecked Sendable {
     private var results: [ExecutorToolResult]
     private(set) var calls: [(path: String, input: JSONValue)] = []
     private(set) var resumed: [(String, ExecutorApproval.Decision)] = []
+    var delay: Duration?
 
     init(_ results: [ExecutorToolResult]) {
         self.results = results
     }
 
     func call(_ path: String, input: JSONValue) async throws -> ExecutorToolResult {
-        try lock.withLock {
+        if let delay { try await Task.sleep(for: delay) }
+        return try lock.withLock {
             calls.append((path, input))
             guard !results.isEmpty else { throw ExecutorError.server(500) }
             return results.removeFirst()

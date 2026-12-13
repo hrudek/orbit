@@ -21,7 +21,7 @@ Mini-Apps lassen sich in der App per Beschreibung erstellen und ändern („Neue
 
 ## Executor
 
-Unter „Executor“ verbindet sich Orbit mit [Executor](https://executor.sh) (OAuth mit PKCE, ersatzweise ein persönliches Token; beides nur im Schlüsselbund). Orbit synchronisiert Mini-Apps aus der Executor-App `orbit` beim Öffnen, per Pull-to-Refresh und mit „Jetzt synchronisieren“. Eigene Mini-Apps speichert es dort („In Executor speichern“), damit alle Agents sie sehen. „An T3 Code senden“ startet einen T3-Code-Thread im Projekt Orbit; die Threads stehen unter „Aufgaben“. Details: [`docs/executor.md`](docs/executor.md).
+Unter „Executor“ verbindet sich Orbit mit [Executor](https://executor.sh) (OAuth mit PKCE, ersatzweise ein persönliches Token; beides nur im Schlüsselbund). Orbit synchronisiert Mini-Apps aus der Executor-App `orbit` beim Öffnen, per Pull-to-Refresh und mit „Jetzt synchronisieren“. Eigene Mini-Apps und Löschungen überträgt es dorthin („In Executor speichern“), damit alle Agents sie sehen; wurde eine Mini-App auf beiden Seiten geändert, behält Orbit die lokale Version und zeigt einen Konflikt. „An T3 Code senden“ startet einen T3-Code-Thread im Projekt Orbit; die Threads stehen unter „Aufgaben“. Details: [`docs/executor.md`](docs/executor.md).
 
 ## CI
 

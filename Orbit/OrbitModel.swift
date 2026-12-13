@@ -51,7 +51,7 @@ final class OrbitModel {
         try miniAppStore.save(manifest)
         miniAppsChanged()
         if builtins[manifest.id] == nil {
-            Task { await executor.publish(manifest) }
+            Task { await executor.savedOnPhone(manifest) }
         }
     }
 
@@ -59,6 +59,7 @@ final class OrbitModel {
         guard builtins[id] == nil else { return }
         try miniAppStore.delete(id: id)
         miniAppsChanged()
+        Task { await executor.deletedOnPhone(id: id) }
     }
 
     /// Puts the bundled copy back over an AI edit of a built-in mini-app.
