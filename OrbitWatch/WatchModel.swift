@@ -48,7 +48,8 @@ final class WatchModel: NSObject, WCSessionDelegate {
             values = await WidgetData.snapshot(for: manifest, stored: values, at: now)
         }
         snapshot = values
-        needsHealthAccess = HealthReader.isAvailable && readsHealth && !(await HealthReader().authorizationRequested())
+        let requested = await HealthReader().authorizationRequested()
+        needsHealthAccess = HealthReader.isAvailable && readsHealth && !requested
     }
 
     func requestHealthAccess() async {
