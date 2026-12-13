@@ -45,10 +45,14 @@ struct MiniAppEntity: AppEntity {
     let name: String
     let symbol: String
 
+    init(_ option: MiniAppPicker.Option) {
+        id = option.id
+        name = option.name
+        symbol = option.symbol
+    }
+
     init(_ manifest: MiniAppManifest) {
-        id = manifest.id
-        name = manifest.name
-        symbol = manifest.symbol
+        self.init(MiniAppPicker.Option(manifest))
     }
 
     var displayRepresentation: DisplayRepresentation {
@@ -56,33 +60,41 @@ struct MiniAppEntity: AppEntity {
     }
 }
 
+/// Runs in the widget extension (on the watch: the complication's) when the person edits the widget. It only
+/// reads the App Group store, never throws and never returns an empty list: before the first sync it offers
+/// one entry that says what to do.
 struct MiniAppQuery: EntityQuery {
     func entities(for identifiers: [MiniAppEntity.ID]) async throws -> [MiniAppEntity] {
-        MiniAppCatalog.load().filter { identifiers.contains($0.id) }.map(MiniAppEntity.init)
+        MiniAppPicker.options(for: identifiers, in: MiniAppCatalog.load(), placeholderName: MiniAppCatalog.placeholderName)
+            .map(MiniAppEntity.init)
     }
 
     func suggestedEntities() async throws -> [MiniAppEntity] {
-        MiniAppCatalog.withWidgets().map(MiniAppEntity.init)
+        let options = MiniAppPicker.options(MiniAppCatalog.load(), placeholderName: MiniAppCatalog.placeholderName)
+        #if os(iOS)
+        OrbitLog(source: .widgets, category: "configuration").info("Picker offers \(options.map(\.id))")
+        #endif
+        return options.map(MiniAppEntity.init)
     }
 
     func defaultResult() async -> MiniAppEntity? {
-        MiniAppCatalog.withWidgets().first.map(MiniAppEntity.init)
+        MiniAppEntity(MiniAppPicker.defaultOption(MiniAppCatalog.load(), placeholderName: MiniAppCatalog.placeholderName))
     }
 }
 
 enum MiniAppCatalog {
+    #if os(watchOS)
+    static let placeholderName = "Open Orbit on iPhone to sync"
+    #else
+    static let placeholderName = "Add a mini-app in Orbit"
+    #endif
+
     static func load() -> [MiniAppManifest] {
         MiniAppStore.shared.all()
     }
 
-    static func withWidgets() -> [MiniAppManifest] {
-        load().filter { !$0.widgets.families.isEmpty }
-    }
-
     static func manifest(for configuration: SelectMiniAppIntent) -> MiniAppManifest? {
-        let all = withWidgets()
-        guard let id = configuration.miniApp?.id else { return all.first }
-        return all.first { $0.id == id }
+        MiniAppPicker.manifest(id: configuration.miniApp?.id, in: load())
     }
 }
 
@@ -96,7 +108,7 @@ struct MiniAppEntry: TimelineEntry {
 
 struct MiniAppProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> MiniAppEntry {
-        MiniAppEntry(date: .now, manifest: MiniAppCatalog.withWidgets().first, snapshot: DataSnapshot())
+        MiniAppEntry(date: .now, manifest: MiniAppPicker.defaultManifest(MiniAppCatalog.load()), snapshot: DataSnapshot())
     }
 
     func snapshot(for configuration: SelectMiniAppIntent, in context: Context) async -> MiniAppEntry {
@@ -130,13 +142,11 @@ struct MiniAppProvider: AppIntentTimelineProvider {
     }
 
     #if os(watchOS)
-    /// The watch face editor lists these; the watch app asks for new ones after each sync.
+    /// None on purpose. Since watchOS 26 an empty list is what makes a complication configurable: the face
+    /// editor and the Smart Stack then offer the mini-app picker (`MiniAppQuery`). With recommendations the
+    /// widget counts as preconfigured, and tapping its mini-app option on the watch loaded and did nothing.
     func recommendations() -> [AppIntentRecommendation<SelectMiniAppIntent>] {
-        MiniAppCatalog.withWidgets().map { manifest in
-            var intent = SelectMiniAppIntent()
-            intent.miniApp = MiniAppEntity(manifest)
-            return AppIntentRecommendation(intent: intent, description: Text(manifest.name))
-        }
+        []
     }
     #endif
 }
