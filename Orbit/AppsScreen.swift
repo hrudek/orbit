@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The launcher: every mini-app, shortcuts and links (empty until the user adds some), and system pages.
+/// The launcher: every mini-app (long-press pins one to the dock or the sidebar), shortcuts and links (empty until
+/// the user adds some), and system pages.
 /// The field at the bottom finds an app, or asks Orbit when nothing matches.
 struct AppsScreen: View {
     let apps: [MiniAppManifest]
@@ -9,6 +10,8 @@ struct AppsScreen: View {
     let open: (OrbitDestination) -> Void
     let newMiniApp: () -> Void
     let ask: (String) -> Void
+    let isPinned: (String, PinPlace) -> Bool
+    let togglePin: (String, PinPlace) -> Void
     @State private var query = ""
     @Environment(\.orbitTheme) private var theme
 
@@ -27,6 +30,9 @@ struct AppsScreen: View {
                             ForEach(matches) { app in
                                 tile(app.name, action: { open(.miniApp(app.id)) }) {
                                     OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 56)
+                                }
+                                .contextMenu {
+                                    PinMenuItems(isPinned: { isPinned(app.id, $0) }, toggle: { togglePin(app.id, $0) })
                                 }
                             }
                             tile("New", action: newMiniApp) {

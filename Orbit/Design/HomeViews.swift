@@ -9,6 +9,8 @@ struct HomeActions {
     let submit: () -> Void
     /// Opens Settings › Executor.
     let connectExecutor: () -> Void
+    /// Long-press on a dock or arc icon.
+    let unpinFromDock: (String) -> Void
 }
 
 /// Home in the selected design: no widget cards, only the clock, the prompt and the way into apps.
@@ -17,6 +19,8 @@ struct OrbitHome: View {
     /// The inner (unfolded) display, where the sidebar or rail sits beside home.
     let wide: Bool
     let apps: [MiniAppManifest]
+    /// The mini-apps pinned to the dock (E) or the orbit arc (F), in pin order.
+    let dockApps: [MiniAppManifest]
     @Binding var prompt: String
     let needsAttention: Bool
     /// The drawer covers home: the Orbit button hides so it doesn't peek out beside it.
@@ -25,7 +29,7 @@ struct OrbitHome: View {
     let actions: HomeActions
 
     var body: some View {
-        let chrome = HomeChrome(drawerOpen: drawerOpen, showsExecutorHint: apps.isEmpty && !executorConnected)
+        let chrome = HomeChrome(drawerOpen: drawerOpen, showsExecutorHint: apps.isEmpty && !executorConnected, dockApps: dockApps)
         switch design {
         case .bergsee:
             BergseeHome(wide: wide, apps: apps, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
@@ -40,6 +44,7 @@ private struct HomeChrome {
     let drawerOpen: Bool
     /// A fresh install: no mini-apps and Executor not connected.
     let showsExecutorHint: Bool
+    let dockApps: [MiniAppManifest]
 }
 
 extension HomeActions {
@@ -119,7 +124,8 @@ private struct BergseeHome: View {
                     ExecutorHint(action: actions.connectExecutor)
                         .padding(.bottom, 12)
                 }
-                OrbitDock(apps: Array(apps.prefix(4)), openApps: { actions.open(.apps) }, open: { actions.open(.miniApp($0)) })
+                OrbitDock(apps: chrome.dockApps, openApps: { actions.open(.apps) }, open: { actions.open(.miniApp($0)) },
+                          unpin: actions.unpinFromDock)
                     .padding(.bottom, 6)
             }
             .padding(.horizontal, 20)
@@ -233,6 +239,7 @@ private struct OrbitDock: View {
     let apps: [MiniAppManifest]
     let openApps: () -> Void
     let open: (String) -> Void
+    let unpin: (String) -> Void
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
@@ -253,6 +260,7 @@ private struct OrbitDock: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(app.name)
+                .unpinMenu(from: .dock) { unpin(app.id) }
             }
         }
         .padding(10)
@@ -292,8 +300,8 @@ private struct HorizonHome: View {
                 ClockText(date: timeline.date, size: wide ? 110 : 92, alignment: .leading)
                     .padding(.leading, -4)
                 Spacer(minLength: 12)
-                OrbitArc(apps: apps, openApps: { actions.open(.apps) }, open: { actions.open(.miniApp($0)) },
-                         newMiniApp: actions.newMiniApp)
+                OrbitArc(apps: chrome.dockApps, openApps: { actions.open(.apps) }, open: { actions.open(.miniApp($0)) },
+                         newMiniApp: actions.newMiniApp, unpin: actions.unpinFromDock)
                     .frame(maxWidth: 560)
                     .frame(height: wide ? 210 : 200)
                     .frame(maxWidth: .infinity)
@@ -365,6 +373,7 @@ private struct OrbitArc: View {
     let openApps: () -> Void
     let open: (String) -> Void
     let newMiniApp: () -> Void
+    let unpin: (String) -> Void
     @Environment(\.orbitTheme) private var theme
 
     private enum Item: Identifiable {
@@ -380,7 +389,7 @@ private struct OrbitArc: View {
     }
 
     var body: some View {
-        let items = [Item.apps] + apps.prefix(5).map(Item.app) + [.new]
+        let items = [Item.apps] + apps.prefix(MiniAppPins.dockLimit).map(Item.app) + [.new]
         GeometryReader { geometry in
             let size = geometry.size
             let rx = size.width * 0.46, ry = size.height * 0.62
@@ -417,6 +426,7 @@ private struct OrbitArc: View {
             moon(title: app.name, action: { open(app.id) }) {
                 OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 46)
             }
+            .unpinMenu(from: .dock) { unpin(app.id) }
         case .new:
             moon(title: "New", action: newMiniApp) {
                 Image(systemName: "plus")

@@ -3,7 +3,8 @@ import SwiftUI
 /// What the sidebar shows and does. The same sidebar sits beside home on the inner display and slides in
 /// as the drawer from the Orbit button on the outer one.
 struct SidebarContent {
-    let apps: [MiniAppManifest]
+    /// The mini-apps pinned to the sidebar, in pin order; Apps lists all of them.
+    let pinned: [MiniAppManifest]
     /// Mini-apps come from Executor.
     let synced: Bool
     /// A connection needs the user (Executor sign-in, no AI provider): Settings, where the status lives, gets a dot.
@@ -12,6 +13,8 @@ struct SidebarContent {
     let version: String
     let open: (OrbitDestination) -> Void
     let newMiniApp: () -> Void
+    /// Long-press on a pinned mini-app.
+    let unpin: (String) -> Void
 }
 
 struct OrbitSidebar: View {
@@ -83,7 +86,14 @@ struct OrbitSidebar: View {
     private var miniApps: some View {
         VStack(alignment: .leading, spacing: 2) {
             sectionTitle("Mini-apps", trailing: content.synced ? "synced" : nil)
-            ForEach(content.apps) { app in
+            if content.pinned.isEmpty {
+                Text("Pin mini-apps from Apps")
+                    .font(.caption)
+                    .foregroundStyle(theme.tertiary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+            }
+            ForEach(content.pinned) { app in
                 Button { content.open(.miniApp(app.id)) } label: {
                     HStack(spacing: 10) {
                         OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 24)
@@ -95,6 +105,7 @@ struct OrbitSidebar: View {
                     .rowChrome(selected: content.current == .miniApp(app.id))
                 }
                 .buttonStyle(.plain)
+                .unpinMenu(from: .sidebar) { content.unpin(app.id) }
             }
             Button(action: content.newMiniApp) {
                 Label("New mini-app", systemImage: "plus")
@@ -224,7 +235,7 @@ struct OrbitRail: View {
             OrbitButton(needsAttention: needsAttention, action: openDrawer)
             icon("house", label: "Home", destination: .overview)
             icon("square.grid.2x2", label: "Apps", destination: .apps)
-            ForEach(content.apps.prefix(6)) { app in
+            ForEach(content.pinned.prefix(6)) { app in
                 Button { content.open(.miniApp(app.id)) } label: {
                     OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 28)
                         .padding(4)
@@ -236,6 +247,7 @@ struct OrbitRail: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(app.name)
+                .unpinMenu(from: .sidebar) { content.unpin(app.id) }
             }
             Button(action: content.newMiniApp) {
                 Image(systemName: "plus")

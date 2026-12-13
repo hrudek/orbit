@@ -15,6 +15,8 @@ struct ContentView: View {
     @State private var deleting: MiniAppManifest?
     @State private var t3Task: T3TaskDraft?
     @State private var failure: String?
+    /// Pinning to a full dock.
+    @State private var pinNotice: String?
     @State private var offerDataAccess = false
     /// Logs open as a sheet: the screen brings its own navigation, toolbar and search.
     @State private var logsShown = false
@@ -73,6 +75,11 @@ struct ContentView: View {
         } message: { _ in
             Text("Widgets that show it become empty.")
         }
+        .alert("Dock full", isPresented: Binding { pinNotice != nil } set: { if !$0 { pinNotice = nil } }) {
+            Button("OK") {}
+        } message: {
+            Text(pinNotice ?? "")
+        }
         .alert("Error", isPresented: Binding { failure != nil } set: { if !$0 { failure = nil } }) {
             Button("OK") {}
         } message: {
@@ -113,11 +120,13 @@ struct ContentView: View {
                         .padding(10)
                 }
                 NavigationStack(path: $path) {
-                    OrbitHome(design: design, wide: wide, apps: model.miniApps, prompt: $prompt,
+                    OrbitHome(design: design, wide: wide, apps: model.miniApps,
+                              dockApps: model.pins.apps(.dock, from: model.miniApps), prompt: $prompt,
                               needsAttention: needsAttention, drawerOpen: (drawerOpen || drawerPull != nil) && !showsSidebar,
                               executorConnected: model.executor.isConnected,
                               actions: HomeActions(openDrawer: { setDrawer(true) }, open: navigate, newMiniApp: { compose(nil) },
-                                                   submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) }))
+                                                   submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
+                                                   unpinFromDock: { model.unpin($0, from: .dock) }))
                         .containerBackground(.clear, for: .navigation)
                         .modifier(systemColumn(visible: column))
                         .navigationDestination(for: OrbitDestination.self) { destination in
@@ -199,7 +208,8 @@ struct ContentView: View {
     }
 
     private var sidebarContent: SidebarContent {
-        SidebarContent(apps: model.miniApps, synced: model.executor.isConnected, needsAttention: needsAttention,
+        SidebarContent(pinned: model.pins.apps(.sidebar, from: model.miniApps), synced: model.executor.isConnected,
+                       needsAttention: needsAttention,
                        current: path.last ?? .overview, version: Bundle.main.marketingVersion,
                        open: { destination in
                            setDrawer(false)
@@ -208,12 +218,25 @@ struct ContentView: View {
                        newMiniApp: {
                            setDrawer(false)
                            compose(nil)
-                       })
+                       },
+                       unpin: { model.unpin($0, from: .sidebar) })
     }
 
     /// The dot on the Orbit button: Executor needs a new sign-in or the AI flow has no provider.
     private var needsAttention: Bool {
         model.executor.needsSignIn || model.aiProvider == nil
+    }
+
+    private func togglePin(_ id: String, _ place: PinPlace) {
+        if model.pins.isPinned(id, to: place) {
+            model.unpin(id, from: place)
+        } else {
+            do {
+                try model.pin(id, to: place)
+            } catch {
+                pinNotice = error.localizedDescription
+            }
+        }
     }
 
     private func setDrawer(_ open: Bool) {
@@ -250,7 +273,8 @@ struct ContentView: View {
             EmptyView()
         case .apps:
             AppsScreen(apps: model.miniApps, synced: model.executor.isConnected, close: goBack, open: navigate,
-                       newMiniApp: { compose(nil) }, ask: { compose(nil, instruction: $0) })
+                       newMiniApp: { compose(nil) }, ask: { compose(nil, instruction: $0) },
+                       isPinned: { model.pins.isPinned($0, to: $1) }, togglePin: togglePin)
         case .settings:
             SettingsScreen(design: $design, wallpaper: $wallpaper,
                            statuses: Dictionary(uniqueKeysWithValues: SetupArea.allCases.map { ($0, status(of: $0)) }),
@@ -275,6 +299,7 @@ struct ContentView: View {
                 MiniAppScreen(app: app, snapshot: model.snapshot, healthNotice: model.healthNotice(for: app),
                               source: model.executor.source(of: app.id),
                               hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected,
+                              pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(app.id, to: $0) }),
                               close: goBack) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
@@ -284,6 +309,7 @@ struct ContentView: View {
                     case .takeExecutorVersion: Task { await model.executor.resolveConflict(id: app.id, keepPhone: false) }
                     case .requestHealth: Task { await model.requestHealthAccess() }
                     case .requestHealthRecords: Task { await model.requestHealthRecordAccess() }
+                    case .togglePin(let place): togglePin(app.id, place)
                     }
                 }
             } else {

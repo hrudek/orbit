@@ -97,6 +97,7 @@ targets:
       - Orbit/Navigation.swift
       - Orbit/Design/Appearance.swift
       - Orbit/Design/PromptSuggestion.swift
+      - Orbit/Design/MiniAppPins.swift
       - Orbit/SetupState.swift
       - Orbit/SystemData
       - Orbit/HealthAccess.swift
