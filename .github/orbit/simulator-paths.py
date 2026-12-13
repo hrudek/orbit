@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""Reads changed paths (one per line) on stdin and prints `true` if one needs the macOS simulator job."""
+"""Prints `true` if the changes since the merge base with BASE need the macOS simulator job."""
+import re
+import subprocess
 import sys
+from pathlib import Path
 
 LINUX_ONLY = {'Package.swift', '.github/orbit/linux-test.sh'}
 SIMULATOR_FILES = {
@@ -12,7 +15,21 @@ SIMULATOR_FILES = {
 }
 
 
-def needs_simulator(path):
+def changed_paths(base, repo='.'):
+    # A rename counts as a delete and an add, so moving a file out of an app folder still matches.
+    output = subprocess.check_output(
+        ['git', 'diff', '-z', '--name-only', '--no-renames', f'{base}...HEAD'], cwd=repo)
+    return [path for path in output.decode().split('\0') if path]
+
+
+def project_paths(project_yml):
+    """Files outside the app folders that project.yml builds in, such as docs bundled as resources."""
+    return set(re.findall(r'^\s*- path: (\S+)\s*$', project_yml, re.M))
+
+
+def needs_simulator(path, project=frozenset()):
+    if path in project:
+        return True
     if path.endswith('.md') or path in LINUX_ONLY:
         return False
     top, _, rest = path.partition('/')
@@ -26,7 +43,8 @@ def needs_simulator(path):
 
 
 def main():
-    matches = [path for path in sys.stdin.read().splitlines() if needs_simulator(path.strip())]
+    project = project_paths(Path('project.yml').read_text())
+    matches = [path for path in changed_paths(sys.argv[1]) if needs_simulator(path, project)]
     for path in matches[:20]:
         print(path, file=sys.stderr)
     print('true' if matches else 'false')
