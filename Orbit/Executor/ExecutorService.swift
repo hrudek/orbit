@@ -168,6 +168,7 @@ final class ExecutorService {
             needsSignIn = true
         }
         lastError = [prefix, Self.message(for: error)].compactMap { $0 }.joined(separator: " ")
+        OrbitLog(source: .app, category: "executor").error(String(describing: error))
     }
 
     // MARK: Mini-apps
@@ -234,12 +235,17 @@ final class ExecutorService {
     // MARK: T3 Code
 
     func sendTask(_ instruction: String, miniApp: MiniAppManifest?) async throws -> T3Task {
+        try await launchThread(title: T3TaskRequest.title(instruction: instruction, miniApp: miniApp),
+                               message: T3TaskRequest.prompt(instruction: instruction, miniApp: miniApp))
+    }
+
+    /// Starts a T3 Code thread in the Orbit project with `message` as its first prompt.
+    func launchThread(title: String, message: String) async throws -> T3Task {
         guard isConnected else { throw ExecutorError.notConnected }
-        let title = T3TaskRequest.title(instruction: instruction, miniApp: miniApp)
         let value: JSONValue
         do {
             value = try await syncer.client.perform(ExecutorConfig.Tool.t3ThreadLaunch,
-                                                    input: T3TaskRequest.launchInput(instruction: instruction, miniApp: miniApp, clientRequestID: UUID()),
+                                                    input: T3TaskRequest.launchInput(title: title, message: message, clientRequestID: UUID()),
                                                     approve: approver)
         } catch ExecutorError.unauthorized {
             needsSignIn = true

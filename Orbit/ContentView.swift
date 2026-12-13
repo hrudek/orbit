@@ -33,6 +33,10 @@ struct ContentView: View {
                             .tag(OrbitDestination.setup(area))
                     }
                 }
+                Section("Diagnostics") {
+                    Label("Logs", systemImage: "doc.text.magnifyingglass")
+                        .tag(OrbitDestination.logs)
+                }
             }
             .navigationTitle("Orbit")
             .refreshable { await model.executor.sync() }
@@ -86,7 +90,10 @@ struct ContentView: View {
             }
         }
         .onOpenURL { url in
-            if let route = OrbitRoute(url: url) {
+            if url.isFileURL {
+                selection = .logs
+                Task { await LogsModel.shared.importFiles([url]) }
+            } else if let route = OrbitRoute(url: url) {
                 open(route)
             }
         }
@@ -138,6 +145,8 @@ struct ContentView: View {
             AIProvidersScreen(model: model)
         case .setup(.executor):
             ExecutorScreen(executor: model.executor)
+        case .logs:
+            LogsScreen(model: model, logs: .shared)
         case nil:
             ContentUnavailableView("Bereich wählen", systemImage: "circle.hexagongrid")
         }

@@ -1,0 +1,622 @@
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+import FoundationModels
+
+struct LogsScreen: View {
+    let model: OrbitModel
+    let logs: LogsModel
+    @State private var filter = LogFilter()
+    @State private var selection = Set<OrbitLogEntry.ID>()
+    @State private var editMode = EditMode.inactive
+    @State private var importing = false
+    @State private var shared: SharedFile?
+    @State private var t3Export: PendingExport?
+    @State private var analysisExport: PendingExport?
+    @State private var clipboardHandoff: ClipboardHandoff?
+    @State private var confirmClear = false
+    @Environment(\.openURL) private var openURL
+
+    private var filtered: [OrbitLogEntry] { filter.apply(to: logs.entries, now: .now) }
+
+    private var chosen: [OrbitLogEntry] {
+        selection.isEmpty ? filtered : filtered.filter { selection.contains($0.id) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(selection: $selection) {
+                Section {
+                    ForEach(filtered) { entry in
+                        NavigationLink {
+                            LogDetailView(entry: entry, imported: logs.importedLog(named: entry.origin))
+                        } label: {
+                            LogRow(entry: entry)
+                        }
+                    }
+                } header: {
+                    Text(selection.isEmpty ? "\(filtered.count) of \(logs.entries.count) entries" : "\(selection.count) selected")
+                } footer: {
+                    if !filter.isDefault { Text("Filter: \(filter.summary)") }
+                }
+                if !logs.imports.isEmpty {
+                    Section("Imported files") {
+                        ForEach(logs.imports) { item in
+                            NavigationLink {
+                                ImportedLogView(item: item)
+                            } label: {
+                                Label {
+                                    VStack(alignment: .leading) {
+                                        Text(item.name).lineLimit(1)
+                                        Text(item.importedAt, format: .dateTime.day().month(.abbreviated).hour().minute())
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                } icon: {
+                                    Image(systemName: item.kind.symbol)
+                                }
+                            }
+                            .swipeActions {
+                                Button("Delete", systemImage: "trash", role: .destructive) { Task { await logs.remove(item) } }
+                            }
+                        }
+                    }
+                }
+            }
+            .overlay {
+                if filtered.isEmpty && !logs.isLoading {
+                    if logs.entries.isEmpty {
+                        ContentUnavailableView("No logs yet", systemImage: "doc.text.magnifyingglass",
+                                               description: Text("Orbit and its widgets write here. Import .ips reports or a sysdiagnose with the menu."))
+                    } else {
+                        ContentUnavailableView.search(text: filter.text)
+                    }
+                }
+            }
+            .searchable(text: $filter.text, prompt: "Search messages, categories, files")
+            .environment(\.editMode, $editMode)
+            .navigationTitle("Logs")
+            .toolbar { toolbar }
+            .refreshable { await logs.reload() }
+            .task { await logs.reload() }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.item, .folder], allowsMultipleSelection: true) { result in
+                if case .success(let urls) = result {
+                    Task { await logs.importFiles(urls) }
+                }
+            }
+            .sheet(item: $shared) { file in
+                ShareSheet(url: file.url)
+            }
+            .sheet(item: $t3Export) { pending in
+                LogsT3Sheet(executor: model.executor, export: pending.export)
+            }
+            .sheet(item: $analysisExport) { pending in
+                LogAnalysisSheet(model: model, export: pending.export)
+            }
+            .alert("Logs copied", isPresented: Binding { clipboardHandoff != nil } set: { if !$0 { clipboardHandoff = nil } },
+                   presenting: clipboardHandoff) { handoff in
+                Button("Open \(handoff.app.title)") { openURL(handoff.url) }
+                Button("Cancel", role: .cancel) {}
+            } message: { handoff in
+                Text("The logs are too long for a link to \(handoff.app.title). They are on the clipboard: paste them into the new chat.")
+            }
+            .alert("Import failed", isPresented: Binding { logs.failure != nil } set: { if !$0 { logs.dismissFailure() } }) {
+                Button("OK") {}
+            } message: {
+                Text(logs.failure ?? "")
+            }
+            .confirmationDialog("Clear the Orbit log?", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Clear", role: .destructive) { Task { await logs.clearBuffer() } }
+            } message: {
+                Text("Removes what the app and widgets wrote. Imported files and MetricKit reports stay.")
+            }
+        }
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            filterMenu
+            shareMenu
+            Menu("More", systemImage: "ellipsis.circle") {
+                Button("Import files…", systemImage: "square.and.arrow.down") { importing = true }
+                Button(editMode.isEditing ? "Done selecting" : "Select entries", systemImage: "checkmark.circle") {
+                    editMode = editMode.isEditing ? .inactive : .active
+                    if !editMode.isEditing { selection = [] }
+                }
+                Button("Reload", systemImage: "arrow.clockwise") { Task { await logs.reload() } }
+                Button("Clear Orbit log", systemImage: "trash", role: .destructive) { confirmClear = true }
+            }
+        }
+    }
+
+    private var filterMenu: some View {
+        Menu("Filter", systemImage: filter.isDefault ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
+            Picker("Minimum level", systemImage: "dial.low", selection: $filter.minimumLevel) {
+                ForEach(OrbitLogLevel.allCases, id: \.self) { Text($0.title) }
+            }
+            .pickerStyle(.menu)
+            Picker("Time", systemImage: "clock", selection: $filter.timeRange) {
+                ForEach(LogTimeRange.allCases) { Text($0.title) }
+            }
+            .pickerStyle(.menu)
+            Section("Sources") {
+                ForEach(OrbitLogSource.allCases, id: \.self) { source in
+                    Toggle(source.title, isOn: Binding {
+                        filter.sources.contains(source)
+                    } set: { on in
+                        if on { filter.sources.insert(source) } else { filter.sources.remove(source) }
+                    })
+                }
+            }
+            Button("Reset filters", systemImage: "arrow.uturn.backward") { filter = LogFilter() }
+                .disabled(filter.isDefault)
+        }
+    }
+
+    private var shareMenu: some View {
+        Menu("Share", systemImage: "square.and.arrow.up") {
+            Section(selection.isEmpty ? "\(chosen.count) shown entries" : "\(chosen.count) selected entries") {
+                Button("Copy", systemImage: "doc.on.doc") {
+                    UIPasteboard.general.string = export().render(.text, maxBytes: LogHandoff.clipboardLimit).text
+                }
+                ForEach(LogExportFormat.allCases) { format in
+                    Button("Export as \(format.title)", systemImage: "doc") { share(format) }
+                }
+            }
+            Section("Send to AI") {
+                Button("T3 Code", systemImage: "terminal") { t3Export = PendingExport(export: export()) }
+                ForEach(LogHandoff.ChatApp.allCases) { app in
+                    Button(app.title, systemImage: "bubble.left.and.text.bubble.right") { send(to: app) }
+                }
+                Button("Other apps (OpenCode, Codex…)", systemImage: "square.and.arrow.up.on.square") {
+                    UIPasteboard.general.string = export().render(.text, maxBytes: LogHandoff.clipboardLimit).text
+                    share(.text)
+                }
+                Button("Summarize in Orbit", systemImage: "sparkles") { analysisExport = PendingExport(export: export()) }
+            }
+        }
+        .disabled(chosen.isEmpty)
+    }
+
+    private func export() -> LogExport {
+        LogExport(entries: chosen, device: logs.deviceInfo,
+                  filterSummary: selection.isEmpty ? filter.summary : "\(chosen.count) selected entries", exportedAt: .now)
+    }
+
+    private func share(_ format: LogExportFormat) {
+        let export = export()
+        let url = FileManager.default.temporaryDirectory.appending(path: export.fileName(format))
+        do {
+            try export.render(format).data.write(to: url, options: .atomic)
+            shared = SharedFile(url: url)
+        } catch {
+            OrbitLog(source: .app, category: "logs").error("Writing the export failed: \(error.localizedDescription)")
+        }
+    }
+
+    private func send(to app: LogHandoff.ChatApp) {
+        let text = export().render(.text, maxBytes: LogHandoff.clipboardLimit).text
+        switch LogHandoff.action(for: app, logs: text) {
+        case .open(let url):
+            openURL(url)
+        case .copyAndOpen(let prompt, let url):
+            UIPasteboard.general.string = prompt
+            clipboardHandoff = ClipboardHandoff(app: app, url: url)
+        }
+    }
+}
+
+private struct SharedFile: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+private struct PendingExport: Identifiable {
+    let id = UUID()
+    let export: LogExport
+}
+
+private struct ClipboardHandoff {
+    let app: LogHandoff.ChatApp
+    let url: URL
+}
+
+private extension ImportedLog.Kind {
+    var symbol: String {
+        switch self {
+        case .report: "exclamationmark.octagon"
+        case .sysdiagnose: "archivebox"
+        case .text: "doc.text"
+        }
+    }
+}
+
+private extension OrbitLogLevel {
+    var symbol: String {
+        switch self {
+        case .debug: "ant"
+        case .info: "info.circle"
+        case .notice: "bell"
+        case .error: "exclamationmark.triangle.fill"
+        case .fault: "xmark.octagon.fill"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .debug: .secondary
+        case .info: .blue
+        case .notice: .teal
+        case .error: .orange
+        case .fault: .red
+        }
+    }
+}
+
+struct LogRow: View {
+    let entry: OrbitLogEntry
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: entry.level.symbol)
+                .foregroundStyle(entry.level.color)
+                .accessibilityLabel(entry.level.title)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.message)
+                    .font(.subheadline)
+                    .lineLimit(3)
+                HStack(spacing: 4) {
+                    Text(entry.date, format: .dateTime.day().month(.abbreviated).hour().minute().second())
+                    Text("·")
+                    Text(entry.source.title)
+                    Text("·")
+                    Text(entry.category)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            }
+        }
+    }
+}
+
+struct LogDetailView: View {
+    let entry: OrbitLogEntry
+    let imported: ImportedLog?
+
+    var body: some View {
+        Form {
+            Section {
+                Text(entry.message)
+                    .textSelection(.enabled)
+            }
+            Section {
+                LabeledContent("Time", value: entry.date.formatted(date: .abbreviated, time: .standard))
+                LabeledContent("Level") {
+                    Label(entry.level.title, systemImage: entry.level.symbol).foregroundStyle(entry.level.color)
+                }
+                LabeledContent("Source", value: entry.source.title)
+                LabeledContent("Subsystem", value: entry.subsystem)
+                LabeledContent("Category", value: entry.category)
+                if let origin = entry.origin { LabeledContent("File", value: origin) }
+            }
+            if let imported, imported.kind == .sysdiagnose {
+                NavigationLink("Browse the archive") { ImportedLogView(item: imported) }
+            }
+            if let detail = entry.detail {
+                Section("Details") {
+                    Text(detail)
+                        .font(.footnote.monospaced())
+                        .textSelection(.enabled)
+                }
+            }
+        }
+        .navigationTitle(entry.level.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = LogExport.line(for: entry) }
+        }
+    }
+}
+
+/// An imported file: the summary of an `.ips` report, the listing and text logs of a sysdiagnose,
+/// or the start of a text log.
+struct ImportedLogView: View {
+    let item: ImportedLog
+    @State private var content: Content?
+
+    private enum Content {
+        case text(String)
+        case archive(SysdiagnoseArchive)
+        case failure(String)
+    }
+
+    var body: some View {
+        Group {
+            switch content {
+            case nil:
+                ProgressView()
+            case .text(let text):
+                TextFileView(title: item.name, text: text, truncated: false)
+            case .failure(let message):
+                ContentUnavailableView("Cannot read \(item.name)", systemImage: "exclamationmark.triangle", description: Text(message))
+            case .archive(let archive):
+                List {
+                    Section {
+                        ForEach(archive.texts) { file in
+                            NavigationLink {
+                                TextFileView(title: file.path, text: file.text, truncated: file.truncated)
+                            } label: {
+                                MemberRow(path: file.path, size: file.size)
+                            }
+                        }
+                    } header: {
+                        Text("Text logs")
+                    } footer: {
+                        Text("The start of up to \(TarScanner.Limits().maxTextFiles) text files. The unified log (system_logs.logarchive) is binary: open it with Console or `log show` on a Mac.")
+                    }
+                    Section {
+                        ForEach(archive.members, id: \.path) { MemberRow(path: $0.path, size: $0.size) }
+                    } header: {
+                        Text("All files (\(archive.memberCount))")
+                    } footer: {
+                        if archive.memberCount > archive.members.count {
+                            Text("Showing the first \(archive.members.count).")
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(item.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .task { content = await load() }
+    }
+
+    private func load() async -> Content {
+        let item = item
+        return await Task.detached(priority: .userInitiated) { () -> Content in
+            do {
+                switch item.kind {
+                case .report:
+                    return .text(try IPSReport(url: item.url).summary)
+                case .sysdiagnose:
+                    return .archive(try SysdiagnoseArchive.read(url: item.url))
+                case .text:
+                    let handle = try FileHandle(forReadingFrom: item.url)
+                    defer { try? handle.close() }
+                    return .text(String(decoding: try handle.read(upToCount: LogsModel.textImportLimit) ?? Data(), as: UTF8.self))
+                }
+            } catch {
+                return .failure(error.localizedDescription)
+            }
+        }.value
+    }
+}
+
+private struct MemberRow: View {
+    let path: String
+    let size: Int
+
+    var body: some View {
+        LabeledContent {
+            Text(Int64(size), format: .byteCount(style: .file))
+        } label: {
+            Text(path)
+                .font(.footnote.monospaced())
+                .lineLimit(2)
+                .truncationMode(.head)
+        }
+    }
+}
+
+struct TextFileView: View {
+    let title: String
+    let text: String
+    let truncated: Bool
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if truncated {
+                    Label("Only the start of this file is shown.", systemImage: "scissors")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Text(text)
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding()
+        }
+        .navigationTitle((title as NSString).lastPathComponent)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
+        }
+    }
+}
+
+private struct ShareSheet: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+struct LogsT3Sheet: View {
+    let executor: ExecutorService
+    let export: LogExport
+    @State private var sending = false
+    @State private var task: T3Task?
+    @State private var failure: String?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    private var rendered: LogExport.Rendered { export.render(.text, maxBytes: LogHandoff.t3Limit) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("Entries", value: rendered.included.formatted())
+                    if rendered.omitted > 0 {
+                        Text("\(rendered.omitted.formatted()) older entries are left out to keep the prompt small. The prompt says so.")
+                            .foregroundStyle(.secondary)
+                    }
+                } footer: {
+                    Text("T3 Code starts a thread in the Orbit project with these logs and asks the agent to find errors and likely causes.")
+                }
+                if !executor.isConnected {
+                    Label("Connect Executor under Setup › Executor first.", systemImage: "link")
+                        .foregroundStyle(.orange)
+                }
+                if sending { ProgressView() }
+                if let task {
+                    Section("Started") {
+                        LabeledContent(task.title, value: task.statusTitle)
+                        if let link = task.link {
+                            Button("Open in T3 Code", systemImage: "arrow.up.forward.app") { openURL(link) }
+                        }
+                    }
+                }
+                if let failure {
+                    Label(failure, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                }
+            }
+            .navigationTitle("Send to T3 Code")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(task == nil ? "Cancel" : "Done") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if task == nil {
+                        Button("Send", action: send).disabled(sending || !executor.isConnected)
+                    }
+                }
+            }
+        }
+        .interactiveDismissDisabled(sending)
+        .modifier(ExecutorApprovalAlert(executor: executor))
+    }
+
+    private func send() {
+        sending = true
+        failure = nil
+        let rendered = rendered
+        Task {
+            defer { sending = false }
+            do {
+                task = try await executor.launchThread(title: LogHandoff.t3Title(entryCount: rendered.included),
+                                                       message: LogHandoff.prompt(logs: rendered.text))
+            } catch {
+                failure = ExecutorService.message(for: error)
+            }
+        }
+    }
+}
+
+struct LogAnalysisSheet: View {
+    let model: OrbitModel
+    let export: LogExport
+    @State private var engine: Engine?
+    @State private var running = false
+    @State private var summary: String?
+    @State private var failure: String?
+    @Environment(\.dismiss) private var dismiss
+
+    /// The Apple Intelligence provider only drafts manifests, so the summary runs its own on-device session.
+    enum Engine: Hashable {
+        case cloud(AIProviderKind)
+        case onDevice
+    }
+
+    private static let cloudKinds = AIProviderKind.allCases.filter { $0 != .appleIntelligence }
+
+    private var defaultEngine: Engine {
+        let preferred = model.aiSettings.provider
+        if preferred == .appleIntelligence, onDeviceAvailable { return .onDevice }
+        return .cloud(Self.cloudKinds.contains(preferred) ? preferred : Self.cloudKinds[0])
+    }
+
+    /// The on-device model has a small context window.
+    private static let onDeviceLimit = 12_000
+
+    private var onDeviceAvailable: Bool {
+        if case .available = SystemLanguageModel.default.availability { return true }
+        return false
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Model", selection: Binding { engine ?? defaultEngine } set: { engine = $0 }) {
+                        ForEach(Self.cloudKinds) { Text($0.title).tag(Engine.cloud($0)) }
+                        if onDeviceAvailable { Text("On device").tag(Engine.onDevice) }
+                    }
+                } footer: {
+                    switch engine ?? defaultEngine {
+                    case .cloud(let kind):
+                        Text("Sends the logs to \(kind.title) with your API key (set under Setup › AI providers).")
+                    case .onDevice:
+                        Text("Apple Intelligence runs on this iPhone; only the newest logs fit.")
+                    }
+                }
+                if running { ProgressView("Reading the logs…") }
+                if let summary {
+                    Section("Summary") {
+                        Text(summary).textSelection(.enabled)
+                        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = summary }
+                    }
+                }
+                if let failure {
+                    Label(failure, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                }
+            }
+            .navigationTitle("Summarize logs")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(summary == nil ? "Summarize" : "Again", action: run).disabled(running)
+                }
+            }
+        }
+        .interactiveDismissDisabled(running)
+    }
+
+    private func run() {
+        running = true
+        failure = nil
+        let engine = engine ?? defaultEngine
+        Task {
+            defer { running = false }
+            do {
+                summary = try await analyze(with: engine)
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+    }
+
+    private func analyze(with engine: Engine) async throws -> String {
+        switch engine {
+        case .cloud(let kind):
+            let provider = try model.makeProvider(kind)
+            let logs = export.render(.text, maxBytes: LogHandoff.analysisLimit).text
+            return LogAnalysis.summary(from: try await provider.reply(to: LogAnalysis.conversation(logs: logs)))
+        case .onDevice:
+            let logs = export.render(.text, maxBytes: Self.onDeviceLimit).text
+            let session = LanguageModelSession(instructions: LogAnalysis.system)
+            let response = try await session.respond(to: LogHandoff.prompt(logs: logs))
+            return LogAnalysis.summary(from: AIReply(text: response.content))
+        }
+    }
+}

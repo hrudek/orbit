@@ -64,10 +64,15 @@ enum T3TaskRequest {
     }
 
     static func launchInput(instruction: String, miniApp: MiniAppManifest?, clientRequestID: UUID) -> JSONValue {
+        launchInput(title: title(instruction: instruction, miniApp: miniApp), message: prompt(instruction: instruction, miniApp: miniApp),
+                    clientRequestID: clientRequestID)
+    }
+
+    static func launchInput(title: String, message: String, clientRequestID: UUID) -> JSONValue {
         wrap([
             "projectId": .string(ExecutorConfig.t3OrbitProjectID),
-            "title": .string(title(instruction: instruction, miniApp: miniApp)),
-            "message": .string(prompt(instruction: instruction, miniApp: miniApp)),
+            "title": .string(title),
+            "message": .string(message),
             "workspaceStrategy": ["type": "worktree", "baseRef": "origin/main", "startFromOrigin": true],
             "clientRequestId": .string(clientRequestID.uuidString.lowercased()),
         ])

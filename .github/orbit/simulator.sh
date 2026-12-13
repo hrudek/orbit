@@ -100,7 +100,7 @@ shoot() {
   sleep "${ROUTE_SECONDS:-7}"
   capture "$udid" "$out/$name"
   if [[ "$bundle" == dev.rudek.orbit ]]; then
-    for route in overview miniapp/steps widgets/steps miniapp/sleep health widgets watch permissions ai executor; do
+    for route in overview miniapp/steps widgets/steps miniapp/sleep health widgets watch permissions ai executor logs; do
       launch "$udid" "$bundle" -OrbitDemoMiniApps "$fixtures" -OrbitRoute "$route"
       sleep "${ROUTE_SECONDS:-7}"
       capture "$udid" "$out/$name-${route//\//-}"
