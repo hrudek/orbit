@@ -124,6 +124,7 @@ private struct BergseeHome: View {
             }
             .padding(.horizontal, 20)
             .frame(maxWidth: .infinity)
+            .dismissesKeyboardOnBackgroundTap { focused = false }
         }
     }
 
@@ -322,6 +323,7 @@ private struct HorizonHome: View {
                 .padding(.bottom, 6)
             }
             .padding(.horizontal, wide ? 40 : 20)
+            .dismissesKeyboardOnBackgroundTap { focused = false }
         }
     }
 }

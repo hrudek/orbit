@@ -20,22 +20,19 @@ build() {
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
     > "$RUNNER_TEMP/simulator-logs/$scheme.log" 2>&1 \
     || { grep -E 'error:|BUILD FAILED' "$RUNNER_TEMP/simulator-logs/$scheme.log" | head -40; return 1; }
-  echo "- Built $scheme for $platform ($(elapsed))" >> "$summary"
+  step "Built $scheme for $platform"
 }
 
-# Seconds since the last call, for the job summary.
+note() {
+  echo "- $*" | tee -a "$summary"
+}
+# Notes a step with the time since the previous one, in the job summary and the log.
 mark=$SECONDS
-elapsed() {
+step() {
   local took=$((SECONDS - mark))
   mark=$SECONDS
-  echo "$((took / 60))m $((took % 60))s"
+  note "$1 ($((took / 60))m $((took % 60))s)"
 }
-build Orbit 'iOS Simulator'
-build OrbitWatch 'watchOS Simulator'
-
-ios_app="$derived/Build/Products/Debug-iphonesimulator/Orbit.app"
-watch_app="$derived/Build/Products/Debug-watchsimulator/OrbitWatch.app"
-[[ -d "$ios_app/Watch/OrbitWatch.app" ]] || { echo 'The iOS app does not embed the Watch app'; exit 1; }
 
 xcrun simctl help > "$RUNNER_TEMP/simulator-logs/simctl-help.txt" 2>&1 || true
 for command in $(grep -oiE '^ +[a-z_-]*(fold|posture|hinge|state)[a-z_-]*' "$RUNNER_TEMP/simulator-logs/simctl-help.txt" | tr -d ' '); do
@@ -57,6 +54,24 @@ done < "$RUNNER_TEMP/simulator-logs/devices.txt"
   jq -r '.devicetypes[] | select(.name | test("Duo|Fold"; "i")) | "- \(.name) (\(.identifier))"' \
     "$RUNNER_TEMP/simulator-logs/devicetypes.json"
 } >> "$summary"
+
+# Every simulator boots while the apps build: booting, the iPhone Duo above all, takes minutes.
+udids=()
+for device in "${devices[@]}"; do
+  IFS='|' read -r name type runtime _ <<< "$device"
+  udid=$(xcrun simctl create "Orbit $name" "$type" "$runtime")
+  udids+=("$udid")
+  xcrun simctl boot "$udid"
+  xcrun simctl bootstatus "$udid" -b > "$RUNNER_TEMP/simulator-logs/boot-$name.log" 2>&1 &
+done
+
+step 'Created and started booting the simulators'
+build Orbit 'iOS Simulator'
+build OrbitWatch 'watchOS Simulator'
+
+ios_app="$derived/Build/Products/Debug-iphonesimulator/Orbit.app"
+watch_app="$derived/Build/Products/Debug-watchsimulator/OrbitWatch.app"
+[[ -d "$ios_app/Watch/OrbitWatch.app" ]] || { echo 'The iOS app does not embed the Watch app'; exit 1; }
 
 # A multi-display device (iPhone Duo: inner and outer screen) needs --display; the error lists them. The simulator
 # can't unfold, so the inner display (`LCD-1`) is always black: only the others are captured. The first capture of
@@ -81,17 +96,18 @@ capture() {
   capture "$udid" "$file"
 }
 
-# Unit tests (OrbitTests) on the first iPhone simulator.
+# Unit tests (OrbitTests) on the first iPhone simulator, which is screenshotted afterwards.
 run_tests() {
-  local type=$1 runtime=$2 udid
-  udid=$(xcrun simctl create "Orbit tests" "$type" "$runtime")
+  local udid=$1
+  xcrun simctl bootstatus "$udid" -b >/dev/null
   xcodebuild test -project Orbit.xcodeproj -scheme Orbit -destination "id=$udid" -derivedDataPath "$derived" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
     > "$RUNNER_TEMP/simulator-logs/tests.log" 2>&1 \
     || { grep -E 'error:|failed|recorded an issue|TEST FAILED' "$RUNNER_TEMP/simulator-logs/tests.log" | head -40; return 1; }
   grep -E 'Test run with|Executed [0-9]+ tests' "$RUNNER_TEMP/simulator-logs/tests.log" | tail -2 | sed 's/^/- /' >> "$summary"
-  echo "- Unit tests ($(elapsed))" >> "$summary"
-  xcrun simctl delete "$udid" || true
+  step "Unit tests"
+  # The screenshots start from a fresh install.
+  xcrun simctl uninstall "$udid" dev.rudek.orbit || true
 }
 
 # Both apps run with sample data (-OrbitDemoData) so no permission prompt covers them. Orbit ships no
@@ -137,10 +153,8 @@ shoot_designs() {
 }
 
 shoot() {
-  local name=$1 type=$2 runtime=$3 app=$4 bundle=$5 udid route
+  local name=$1 udid=$2 app=$3 bundle=$4 route
   displays=()
-  udid=$(xcrun simctl create "Orbit $name" "$type" "$runtime")
-  xcrun simctl boot "$udid"
   xcrun simctl bootstatus "$udid" -b >/dev/null
   xcrun simctl status_bar "$udid" override --time 9:41 >/dev/null 2>&1 || true
   xcrun simctl install "$udid" "$app"
@@ -171,24 +185,24 @@ shoot() {
     capture "$udid" "$out/$name-steps"
   fi
   xcrun simctl shutdown "$udid" || true
-  echo "- Screenshots of $name ($(elapsed))" >> "$summary"
+  step "Screenshots of $name"
   echo "Captured $name"
 }
 
-for device in "${devices[@]}"; do
-  IFS='|' read -r _ type runtime platform <<< "$device"
+for index in "${!devices[@]}"; do
+  IFS='|' read -r _ _ _ platform <<< "${devices[$index]}"
   if [[ "$platform" == iOS ]]; then
-    run_tests "$type" "$runtime"
+    run_tests "${udids[$index]}"
     break
   fi
 done
 
-for device in "${devices[@]}"; do
-  IFS='|' read -r name type runtime platform <<< "$device"
+for index in "${!devices[@]}"; do
+  IFS='|' read -r name _ _ platform <<< "${devices[$index]}"
   if [[ "$platform" == watchOS ]]; then
-    shoot "$name" "$type" "$runtime" "$watch_app" dev.rudek.orbit.watchkitapp
+    shoot "$name" "${udids[$index]}" "$watch_app" dev.rudek.orbit.watchkitapp
   else
-    shoot "$name" "$type" "$runtime" "$ios_app" dev.rudek.orbit
+    shoot "$name" "${udids[$index]}" "$ios_app" dev.rudek.orbit
   fi
 done
 [[ "$shoot_designs" == true ]] || echo "- Both designs are captured on pull requests only" >> "$summary"
