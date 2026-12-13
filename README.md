@@ -9,14 +9,14 @@ Ziele: `Orbit` (App), `OrbitWidgets`, `OrbitWatch` (watchOS-App, in die iOS-App 
 
 ## App
 
-Die Seitenleiste (auf schmalen Displays eine Liste) zeigt die Übersicht, die Mini-Apps und unter „Einrichtung“ Health, Widgets, Watch, Datenzugriff, KI-Anbieter und Executor.
-Links: `orbit://overview`, `orbit://miniapp/<id>`, `orbit://widgets` (Bereich) bzw. `orbit://widgets/<id>` (Widget-Vorschau), `orbit://watch`, `orbit://ai`, `orbit://executor`.
+Orbit öffnet auf einem eigenen Home-Bildschirm mit Uhr, Eingabefeld und Vorschlägen. Unter Settings › Design stehen zwei Gestaltungen zur Wahl: E „Bergsee“ (Milchglas, Violett, Dock) und F „Horizon“ (feste Flächen, Koralle, Mini-Apps auf einer Umlaufbahn); dazu ein Hintergrund (Bergsee, Orbit, Dunes, Coast, Aurora, je hell und Nacht, oder ein Foto aus Fotos). Der Orbit-Knopf öffnet die Seitenleiste mit Home, Apps, Mini-Apps, Kurzbefehlen, Zustand, Logs und Settings; auf dem inneren Display des iPhone Duo steht sie (bzw. in F eine Symbolleiste) links daneben. Mini-Apps, Apps und Settings öffnen sich als eigene Fenster. Die Hintergründe erzeugt `node scripts/wallpapers/export.mjs`.
+Links: `orbit://overview` (Home), `orbit://drawer`, `orbit://prompt`, `orbit://apps`, `orbit://settings`, `orbit://logs`, `orbit://miniapp/<id>`, `orbit://widgets` (Bereich) bzw. `orbit://widgets/<id>` (Widget-Vorschau), `orbit://watch`, `orbit://ai`, `orbit://executor`.
 
 ## Mini-Apps
 
 Mini-Apps sind JSON-Manifeste, kein kompilierter Code: Format in [`docs/miniapp-format.md`](docs/miniapp-format.md), JSON Schema in [`docs/miniapp.schema.json`](docs/miniapp.schema.json).
 Die Datenschlüssel (Schritte, Schlaf, Trainings, Aktivitätsringe, Profil, Gefühle, Fragebögen, EKG, Medikamente, Sehhilfen und jeder lesbare Health-Typ) stehen nur in [`docs/data-bindings.json`](docs/data-bindings.json); `node scripts/generate-bindings.mjs` schreibt daraus die Swift-Registry, die Schlüssel im Schema, den Abschnitt in der Formatbeschreibung und im Executor-Skill (`--check` läuft in den Checks). Unter „Health“ fragt die App einmal nach allen Health-Daten.
-Orbit liefert keine Mini-Apps mit: Die App ist Hülle, Datenschicht (Datenschlüssel) und Renderer. Mini-Apps entstehen per KI in der App oder kommen per Executor-Sync (Beispiele wie `steps` und `sleep` in [`docs/examples/`](docs/examples)); ohne Mini-Apps zeigt die Übersicht „Create with AI“ und „Connect Executor“. Sie liegen in der App Group, das Widget liest nur von dort. Das Widget „Mini-App“ zeigt jede Mini-App, die Widget-Layouts mitbringt.
+Orbit liefert keine Mini-Apps mit: Die App ist Hülle, Datenschicht (Datenschlüssel) und Renderer. Mini-Apps entstehen per KI in der App oder kommen per Executor-Sync (Beispiele wie `steps` und `sleep` in [`docs/examples/`](docs/examples)); ohne Mini-Apps bleiben im Dock nur „Apps“ und auf Home der Vorschlag „New mini-app“. Sie liegen in der App Group, das Widget liest nur von dort. Das Widget „Mini-App“ zeigt jede Mini-App, die Widget-Layouts mitbringt.
 Ein Update entfernt die früher eingebaute „Schritte“ (`steps`), wenn sie unverändert ist (sie kommt per Sync zurück); eine geänderte Kopie bleibt als eigene Mini-App.
 
 Die Watch-App zeigt die Mini-Apps des iPhones: Das iPhone schickt Manifeste und Werte per WatchConnectivity, die Watch zeichnet sie mit demselben Renderer und liest Health-Schlüssel selbst aus HealthKit. Die Komplikation „Mini-App“ teilt den Code des iPhone-Widgets (`OrbitWidgets/MiniAppWidget.swift`) und lässt die Mini-App wählen; fehlt sie, steht dort „Mini-app not found – open Orbit to sync“.

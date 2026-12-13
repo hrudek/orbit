@@ -143,8 +143,8 @@ struct OrbitMoreLabel: View {
 }
 
 /// The iPhone Duo's right system column: apps can only place system toolbar items there. Orbit puts
-/// exactly two symbol-only items in it, Back first and then "+" (new mini-app). The inner display shows
-/// the navigation bar for them; the outer display hides it, since windows carry their own Close.
+/// exactly two symbol-only items in it, Back first and then "+" (new mini-app). Where there is no column
+/// (other iPhones) the navigation bar stays hidden, since windows carry their own Close.
 struct SystemColumnToolbar: ViewModifier {
     let visible: Bool
     let canGoBack: Bool

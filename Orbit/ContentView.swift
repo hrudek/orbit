@@ -27,7 +27,9 @@ struct ContentView: View {
             // The inner (unfolded) display is big in both orientations (about 700 × 1000 pt); the outer display
             // and a phone, also in landscape, are not.
             let wide = min(geometry.size.width, geometry.size.height) >= 560 && geometry.size.width >= 600
-            shell(wide: wide, size: geometry.size)
+            // The iPhone Duo's system column is a trailing inset in portrait, which other iPhones don't have.
+            let column = wide || (geometry.safeAreaInsets.trailing > 20 && geometry.size.height > geometry.size.width)
+            shell(wide: wide, column: column, size: geometry.size)
         }
         .environment(\.orbitTheme, theme)
         .tint(theme.accent)
@@ -90,7 +92,7 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder private func shell(wide: Bool, size: CGSize) -> some View {
+    @ViewBuilder private func shell(wide: Bool, column: Bool, size: CGSize) -> some View {
         let showsSidebar = wide && design == .bergsee
         ZStack(alignment: .leading) {
             WallpaperView(design: design, choice: wallpaper,
@@ -111,11 +113,11 @@ struct ContentView: View {
                               actions: HomeActions(openDrawer: { setDrawer(true) }, open: navigate, newMiniApp: { compose(nil) },
                                                    submit: submitPrompt))
                         .containerBackground(.clear, for: .navigation)
-                        .modifier(systemColumn(wide: wide))
+                        .modifier(systemColumn(visible: column))
                         .navigationDestination(for: OrbitDestination.self) { destination in
                             screen(for: destination)
                                 .containerBackground(.clear, for: .navigation)
-                                .modifier(systemColumn(wide: wide))
+                                .modifier(systemColumn(visible: column))
                         }
                 }
             }
@@ -145,8 +147,8 @@ struct ContentView: View {
         }
     }
 
-    private func systemColumn(wide: Bool) -> SystemColumnToolbar {
-        SystemColumnToolbar(visible: wide, canGoBack: !path.isEmpty, back: goBack, newMiniApp: { compose(nil) })
+    private func systemColumn(visible: Bool) -> SystemColumnToolbar {
+        SystemColumnToolbar(visible: visible, canGoBack: !path.isEmpty, back: goBack, newMiniApp: { compose(nil) })
     }
 
     private var sidebarContent: SidebarContent {
