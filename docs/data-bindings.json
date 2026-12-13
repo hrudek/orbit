@@ -273,7 +273,7 @@
       { "id": "irregularHeartRhythmEvent", "title": "Unregelmäßiger Herzrhythmus" },
       { "id": "lowCardioFitnessEvent", "title": "Niedrige Cardiofitness" },
       { "id": "appleWalkingSteadinessEvent", "title": "Gehsicherheit (Mitteilung)" },
-      { "id": "environmentalAudioExposureEvent", "identifier": "HKCategoryTypeIdentifierAudioExposureEvent", "title": "Laute Umgebung" },
+      { "id": "environmentalAudioExposureEvent", "rawValue": "HKCategoryTypeIdentifierAudioExposureEvent", "title": "Laute Umgebung" },
       { "id": "headphoneAudioExposureEvent", "title": "Laute Kopfhörer" },
       { "id": "sleepApneaEvent", "title": "Atemaussetzer im Schlaf" }
     ] },

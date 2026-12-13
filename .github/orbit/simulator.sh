@@ -8,6 +8,8 @@ out="$RUNNER_TEMP/screenshots"
 mkdir -p "$out" "$RUNNER_TEMP/simulator-logs"
 bash "$here/prepare.sh"
 cd "$here/../.."
+python3 "$here/healthkit_types.py" \
+  "$(xcrun --sdk iphonesimulator --show-sdk-path)/System/Library/Frameworks/HealthKit.framework/Headers" docs/data-bindings.json
 
 build() {
   local scheme=$1 platform=$2

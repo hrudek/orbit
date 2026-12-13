@@ -43,7 +43,8 @@ for (const type of quantityTypes) {
 }
 
 const upperFirst = (text) => text[0].toUpperCase() + text.slice(1);
-const identifier = (type, prefix) => type.identifier ?? `${prefix}${upperFirst(type.id)}`;
+// `identifier` names the SDK constant when it is not the id's; `rawValue` is its value when that differs.
+const identifier = (type, prefix) => type.rawValue ?? type.identifier ?? `${prefix}${upperFirst(type.id)}`;
 const aggregationClass = (type) => type.aggregation ?? "category";
 const suffixes = (name) => source.aggregations[name];
 const allSuffixes = [...new Set(Object.values(source.aggregations).flatMap((list) => list.map((entry) => entry.suffix)))];
