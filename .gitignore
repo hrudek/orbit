@@ -2,3 +2,4 @@
 */Info.plist
 DerivedData/
 __pycache__/
+.build/
