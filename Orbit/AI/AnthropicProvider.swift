@@ -3,14 +3,15 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Claude via the Messages API. The manifest schema is the input schema of a `save_miniapp` tool;
-/// current Claude models reject forced tool choice, so the prompt asks for the call and a text
-/// reply is still read as a manifest. The reply streams, so a large `max_tokens` (thinking counts
+/// Claude via the Messages API. The manifest schema is the input schema of a `save_miniapp` tool,
+/// `report_missing_data` answers a request no data key covers; current Claude models reject forced
+/// tool choice, so the prompt asks for a call and a text reply is still read as a manifest. The reply streams, so a large `max_tokens` (thinking counts
 /// against it) cannot run into an idle timeout; the stream is read whole and assembled.
 struct AnthropicProvider: AIProvider {
     static let baseURL = URL(string: "https://api.anthropic.com/v1")!
     static let apiVersion = "2026-10-21"
     static let toolName = "save_miniapp"
+    static let missingDataToolName = "report_missing_data"
     static let maxTokens = 64_000
 
     var apiKey: String
@@ -51,11 +52,26 @@ struct AnthropicProvider: AIProvider {
             "max_tokens": .int(Self.maxTokens),
             "system": [["type": "text", "text": .string(conversation.system), "cache_control": ["type": "ephemeral"]]],
             "messages": .array(Self.messages(for: conversation.turns)),
-            "tools": [[
-                "name": .string(Self.toolName),
-                "description": "Saves the complete Orbit mini-app manifest. Call it exactly once with the whole manifest as input.",
-                "input_schema": Self.inputSchema(from: schema),
-            ]],
+            "tools": [
+                [
+                    "name": .string(Self.toolName),
+                    "description": "Saves the complete Orbit mini-app manifest. Call it exactly once with the whole manifest as input.",
+                    "input_schema": Self.inputSchema(from: schema),
+                ],
+                [
+                    "name": .string(Self.missingDataToolName),
+                    "description": "Reports that the request needs data no Orbit data key provides. Call it instead of save_miniapp.",
+                    "input_schema": [
+                        "type": "object",
+                        "properties": [
+                            "data": ["type": "string", "description": "What is missing, in German."],
+                            "reason": ["type": "string", "description": "One German sentence why the mini-app needs it."],
+                            "suggestedKey": ["type": "string", "description": "A data key name that would provide it."],
+                        ],
+                        "required": ["data", "reason"],
+                    ],
+                ],
+            ],
             "tool_choice": ["type": "auto"],
             "stream": true,
         ]
@@ -114,6 +130,10 @@ struct AnthropicProvider: AIProvider {
         }
         if let call = content.first(where: { $0["type"]?.string == "tool_use" && $0["name"]?.string == toolName }),
            let input = call["input"], let json = try? input.encoded(pretty: true) {
+            return AIReply(text: String(decoding: json, as: UTF8.self), content: .array(content), toolUseID: call["id"]?.string)
+        }
+        if let call = content.first(where: { $0["type"]?.string == "tool_use" && $0["name"]?.string == missingDataToolName }),
+           let input = call["input"], let json = try? JSONValue.object(["missingData": input]).encoded() {
             return AIReply(text: String(decoding: json, as: UTF8.self), content: .array(content), toolUseID: call["id"]?.string)
         }
         let text = content.filter { $0["type"]?.string == "text" }.compactMap { $0["text"]?.string }.joined(separator: "\n")

@@ -16,27 +16,29 @@ struct MiniAppPrompt: Sendable {
     }
 
     var system: String {
-        let keys = DataKey.catalog.keys.sorted().map { "- `\($0)` (\(DataKey.catalog[$0]!.rawValue))" }.joined(separator: "\n")
         let schemaText = (try? schema.encoded(pretty: true)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         return """
         You design mini-apps for Orbit, a personal iOS app. A mini-app is a JSON manifest (formatVersion 1) \
         that Orbit draws with fixed SwiftUI components in the app and in home and lock screen widgets. \
-        Manifests cannot run code, fetch data or store input: they only lay out components and show the data keys below.
+        Manifests cannot run code, fetch data or store input: they only lay out components and show data keys.
 
         Rules:
         - Reply with exactly one complete manifest as JSON. If the save_miniapp tool is available, call it once with the \
         manifest as its input and write nothing else; otherwise reply with the bare json object, no Markdown.
-        - The manifest must validate against the JSON Schema below. Use only the listed components, fields and data keys, \
-        and list every data key a layout reads in dataBindings (date.now may be omitted).
-        - Write all user-visible text in German. Never hard-code numbers or dates that should follow the device: \
-        use template formats such as {health.steps.today:number} or {date.now:weekday}.
+        - The manifest must validate against the JSON Schema below. Use only the listed components and fields, and only \
+        the data keys in the "Data keys" section of the format description: its fixed keys and \
+        health.<type>.<aggregation> for the listed types and their aggregations. List every data key a layout reads in \
+        dataBindings (date.now may be omitted).
+        - Write all user-visible text in German. Never hard-code numbers, units or dates that should follow the device: \
+        use template formats such as {health.steps.today:number}, {health.distanceWalkingRunning.today:unit}, \
+        {health.sleep.asleep:duration} or {date.now:weekday}. Values with a unit take the unit format.
         - Always include widget layouts: at least systemSmall, and accessoryRectangular when it fits.
         - Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
-        - If the request needs data Orbit does not provide, build the closest useful mini-app from the available keys \
-        and say what is missing in summary.
-
-        Available data keys:
-        \(keys)
+        - If the request needs data no data key provides (for example calendar events, weather or location), do not \
+        build a manifest. Report it instead: call the report_missing_data tool if it is available, otherwise reply with \
+        {"missingData": {"data": "<what is missing, German>", "reason": "<one German sentence why it is needed>", \
+        "suggestedKey": "<a data key name that would provide it>"}}. If the available keys cover the request in a \
+        reasonable way, build the mini-app.
 
         # Format description (docs/miniapp-format.md)
 
@@ -67,6 +69,31 @@ struct MiniAppPrompt: Sendable {
         The manifest is not valid yet:
         \(issues.map { "- \($0)" }.joined(separator: "\n"))
         Fix every point and reply with the complete corrected manifest.
+        """
+    }
+}
+
+/// The model's answer when no data key provides what a request needs.
+struct MissingData: Error, Equatable, Sendable {
+    /// What is missing, in German.
+    var data: String
+    var reason: String
+    /// A key that would provide it, as the model proposes it.
+    var suggestedKey: String?
+
+    /// German explanation with what mini-apps can show instead.
+    var message: String {
+        var text = "Dafür hat Orbit noch keine Daten: \(data)."
+        if !reason.isEmpty { text += " \(reason)" }
+        return text + "\n\nMini-Apps können zeigen: \(DataCatalog.availableSummary)."
+    }
+
+    /// The task "An T3 Code senden" starts with: add the binding, then the mini-app becomes possible.
+    func task(for instruction: String) -> String {
+        let key = suggestedKey.map { " (Vorschlag: `\($0)`)" } ?? ""
+        return """
+        Neue Datenbindung für Mini-Apps hinzufügen: \(data)\(key). \(reason)
+        Danach soll diese Mini-App möglich sein: \(instruction)
         """
     }
 }
@@ -102,6 +129,9 @@ struct MiniAppGenerator: Sendable {
             let reply = try await provider.reply(to: conversation)
             try Task.checkCancellation()
             conversation.turns.append(.assistant(reply))
+            if let missing = ManifestExtractor.missingData(from: reply.text) {
+                throw missing
+            }
             let issues: [String]
             switch ManifestExtractor.manifest(from: reply.text) {
             case .success(var manifest):

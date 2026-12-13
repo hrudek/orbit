@@ -75,7 +75,7 @@ public struct TextTemplate: Hashable, Sendable {
         parts.map { part in
             switch part {
             case .literal(let text): text
-            case .value(let key, let format): context.value(for: key).map { context.format($0, as: format) } ?? Self.missing
+            case .value(let key, let format): context.format(key: key, as: format)
             }
         }.joined()
     }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The data keys mini-apps can bind to. Native providers in the app fill them in.
+/// Data keys the app's own code refers to. Every key a manifest may use is in `DataCatalog`.
 public enum DataKey {
     public static let stepsToday = "health.steps.today"
     public static let stepsGoal = "health.steps.goal"
@@ -9,17 +9,8 @@ public enum DataKey {
     public static let dateNow = "date.now"
 
     public enum Kind: String, Sendable {
-        case number, date
+        case number, date, text
     }
-
-    /// Every key a manifest may reference, with the kind of value it holds.
-    public static let catalog: [String: Kind] = [
-        stepsToday: .number,
-        stepsGoal: .number,
-        stepsProgress: .number,
-        stepsUpdated: .date,
-        dateNow: .date,
-    ]
 
     public static let defaultStepGoal: Double = 10_000
 }
@@ -144,16 +135,27 @@ public struct DataContext: Sendable {
     public func format(_ operand: MiniAppOperand, as format: MiniAppValueFormat?) -> String {
         switch operand {
         case .constant(let value): self.format(.number(value), as: format)
-        case .binding(let key): value(for: key).map { self.format($0, as: format) } ?? TextTemplate.missing
+        case .binding(let key): self.format(key: key, as: format)
         }
     }
 
-    public func format(_ value: DataValue, as format: MiniAppValueFormat?) -> String {
+    /// The value of `key` in `format`; `unit` uses the key's display from `DataCatalog`.
+    public func format(key: String, as format: MiniAppValueFormat?) -> String {
+        guard let value = value(for: key) else { return TextTemplate.missing }
+        let binding = format == .unit ? DataCatalog.binding(for: key) : nil
+        return self.format(value, as: format, display: binding?.display, symbol: binding?.symbol)
+    }
+
+    public func format(_ value: DataValue, as format: MiniAppValueFormat?, display: DataDisplay? = nil, symbol: String? = nil) -> String {
         switch value {
         case .text(let text):
             return text
         case .number(let number):
             switch format ?? .plain {
+            case .unit:
+                return UnitFormatter(locale: locale).string(number, display: display ?? .count, symbol: symbol)
+            case .duration:
+                return UnitFormatter(locale: locale).string(number, display: .duration, symbol: nil)
             case .number, .time, .date, .weekday:
                 return number.formatted(.number.precision(.fractionLength(0)).locale(locale))
             case .decimal:
@@ -169,7 +171,8 @@ public struct DataContext: Sendable {
             case .time: style = style.hour().minute()
             case .date: style = style.day(.twoDigits).month(.twoDigits).year()
             case .weekday: style = style.weekday(.wide)
-            case .plain, .number, .decimal, .percent: style = style.day(.twoDigits).month(.twoDigits).year().hour().minute()
+            case .plain, .number, .decimal, .percent, .duration, .unit:
+                style = style.day(.twoDigits).month(.twoDigits).year().hour().minute()
             }
             return date.formatted(style)
         }

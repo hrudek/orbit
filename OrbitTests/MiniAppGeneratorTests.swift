@@ -121,11 +121,15 @@ struct MiniAppGeneratorTests {
         let prompt = MiniAppPrompt(formatDocument: try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8),
                                    schema: try AIFixtures.schema())
         let system = prompt.system
-        #expect(system.contains("# Mini-app format (formatVersion 1)"))
+        #expect(system.contains("# Mini-app format (formatVersion 1, revision 1.1)"))
         #expect(system.contains("\"$defs\""))
-        for key in DataKey.catalog.keys {
-            #expect(system.contains("`\(key)`"))
+        for binding in DataCatalog.sourceKeys {
+            #expect(system.contains("| `\(binding.key)` |"))
         }
+        for type in DataCatalog.healthTypes {
+            #expect(system.contains("| `\(type.id)` |"))
+        }
+        #expect(system.contains("report_missing_data"))
         #expect(system.contains("json"))
     }
 }

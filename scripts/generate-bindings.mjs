@@ -1,0 +1,255 @@
+// Writes the data key registry from docs/data-bindings.json, the one source of mini-app data keys:
+// Shared/MiniApp/DataBindings.generated.swift, the data key definitions in docs/miniapp.schema.json
+// and the "Data keys" section of docs/miniapp-format.md.
+// `node scripts/generate-bindings.mjs --check` fails when one of them is out of date.
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const path = (relative) => fileURLToPath(new URL(`../${relative}`, import.meta.url));
+const source = JSON.parse(readFileSync(path("docs/data-bindings.json"), "utf8"));
+const healthSources = ["sleep", "workout", "activity", "characteristic"];
+const kinds = ["number", "date", "text"];
+const displays = Object.keys(source.displays);
+
+const quantityTypes = source.quantities.flatMap((group) => group.types.map((type) => ({ ...type, group: group.group })));
+const categoryTypes = source.categories.flatMap((group) => group.types.map((type) => ({ ...type, group: group.group })));
+const allTypes = [...quantityTypes, ...categoryTypes];
+
+function fail(message) {
+  console.error(`docs/data-bindings.json: ${message}`);
+  process.exit(1);
+}
+
+const seenKeys = new Set();
+for (const { keys } of source.sources) {
+  for (const binding of keys) {
+    if (seenKeys.has(binding.key)) fail(`duplicate key ${binding.key}`);
+    seenKeys.add(binding.key);
+    if (!kinds.includes(binding.kind)) fail(`${binding.key}: unknown kind ${binding.kind}`);
+    if (binding.display && !displays.includes(binding.display)) fail(`${binding.key}: unknown display ${binding.display}`);
+    if (binding.kind === "number" && !binding.display) fail(`${binding.key}: a number needs a display`);
+  }
+}
+const seenTypes = new Set(["sleep", "workout", "activity", "characteristic", "steps"]);
+for (const type of allTypes) {
+  if (seenTypes.has(type.id)) fail(`duplicate type id ${type.id}`);
+  seenTypes.add(type.id);
+  if (!/^[a-z][A-Za-z0-9]*$/.test(type.id)) fail(`type id ${type.id} must be lowerCamelCase`);
+}
+for (const type of quantityTypes) {
+  if (!["cumulative", "discrete"].includes(type.aggregation)) fail(`${type.id}: unknown aggregation ${type.aggregation}`);
+  if (!displays.includes(type.display)) fail(`${type.id}: unknown display ${type.display}`);
+  if ((type.display === "symbol") !== Boolean(type.symbol)) fail(`${type.id}: a symbol goes with display "symbol" only`);
+}
+
+const upperFirst = (text) => text[0].toUpperCase() + text.slice(1);
+const identifier = (type, prefix) => type.identifier ?? `${prefix}${upperFirst(type.id)}`;
+const aggregationClass = (type) => type.aggregation ?? "category";
+const suffixes = (name) => source.aggregations[name];
+const allSuffixes = [...new Set(Object.values(source.aggregations).flatMap((list) => list.map((entry) => entry.suffix)))];
+const sourceOf = (name) => source.sources.find((entry) => entry.source === name);
+
+// MARK: Swift
+
+const swiftString = (text) => JSON.stringify(text);
+const swiftOptional = (value, render = swiftString) => (value === undefined ? "nil" : render(value));
+const swiftInts = (values) => `[${values.join(", ")}]`;
+
+function swiftSource(entry, binding) {
+  if (entry.source === "clock") return ".clock";
+  if (entry.source === "steps") return ".steps";
+  return `.health(.${entry.source}(.${binding.field}))`;
+}
+
+function swiftFieldEnum(name) {
+  const fields = sourceOf(name).keys.map((binding) => binding.field);
+  return `public enum ${upperFirst(name)}Field: String, CaseIterable, Sendable {\n    case ${fields.join(", ")}\n}\n`;
+}
+
+function swiftAggregations(name) {
+  return suffixes(name)
+    .map((entry) => `        AggregationSpec(.${entry.suffix}, kind: .${entry.kind}, display: ${entry.display ? `.${entry.display}` : "nil"}),`)
+    .join("\n");
+}
+
+function swiftType(type) {
+  const sample = type.aggregation
+    ? `.quantity(cumulative: ${type.aggregation === "cumulative"}, unit: ${swiftString(type.unit)})`
+    : `.category(countValues: ${swiftOptional(type.countValues, swiftInts)}, ignoreValues: ${swiftInts(type.ignoreValues ?? [])})`;
+  const prefix = type.aggregation ? "HKQuantityTypeIdentifier" : "HKCategoryTypeIdentifier";
+  return `        HealthType(id: ${swiftString(type.id)}, identifier: ${swiftString(identifier(type, prefix))}, title: ${swiftString(type.title)},\n` +
+    `                   sample: ${sample}, display: .${type.display ?? "count"}, symbol: ${swiftOptional(type.symbol)}),`;
+}
+
+function swiftDictionary(entries, indent = "        ") {
+  return entries.length ? `[\n${entries.map((entry) => `${indent}${entry},`).join("\n")}\n${indent.slice(4)}]` : "[:]";
+}
+
+const swift = `// Generated from docs/data-bindings.json by scripts/generate-bindings.mjs. Do not edit.
+
+${healthSources.map(swiftFieldEnum).join("\n")}
+public enum HealthAggregation: String, CaseIterable, Sendable {
+    case ${allSuffixes.join(", ")}
+}
+
+extension DataCatalog {
+    static let sourceKeys: [DataBinding] = [
+${source.sources.flatMap((entry) => entry.keys.map((binding) =>
+  `        DataBinding(key: ${swiftString(binding.key)}, kind: .${binding.kind}, display: ${binding.display ? `.${binding.display}` : "nil"}, source: ${swiftSource(entry, binding)}),`)).join("\n")}
+    ]
+
+    static let sourceTitles: [String: SourceTitle] = ${swiftDictionary(source.sources.map((entry) =>
+  `${swiftString(entry.source)}: SourceTitle(title: ${swiftString(entry.title)}, noData: ${swiftOptional(entry.noData)})`))}
+
+    static let cumulativeAggregations: [AggregationSpec] = [
+${swiftAggregations("cumulative")}
+    ]
+
+    static let discreteAggregations: [AggregationSpec] = [
+${swiftAggregations("discrete")}
+    ]
+
+    static let categoryAggregations: [AggregationSpec] = [
+${swiftAggregations("category")}
+    ]
+
+    static let healthTypes: [HealthType] = [
+${allTypes.map(swiftType).join("\n")}
+    ]
+
+    static let characteristicValues: [CharacteristicField: [Int: String]] = ${swiftDictionary(
+  Object.entries(source.characteristicValues).map(([field, values]) =>
+    `.${field}: [${Object.entries(values).map(([raw, text]) => `${raw}: ${swiftString(text)}`).join(", ")}]`))}
+
+    static let workoutActivityNames: [UInt: String] = ${swiftDictionary(
+  Object.entries(source.workoutActivities).map(([raw, text]) => `${raw}: ${swiftString(text)}`))}
+}
+`;
+
+// MARK: Schema
+
+const fixedKeys = source.sources.flatMap((entry) => entry.keys);
+const regex = (list) => list.join("|");
+function patterns(numericOnly) {
+  return ["cumulative", "discrete", "category"].map((name) => {
+    const ids = allTypes.filter((type) => aggregationClass(type) === name).map((type) => type.id);
+    const allowed = suffixes(name).filter((entry) => !numericOnly || entry.kind === "number").map((entry) => entry.suffix);
+    return { type: "string", pattern: `^health\\.(${regex(ids)})\\.(${regex(allowed)})$` };
+  });
+}
+const keyDefinitions = {
+  dataKey: {
+    description: "A data key; see the Data keys section of docs/miniapp-format.md.",
+    anyOf: [{ enum: fixedKeys.map((binding) => binding.key) }, ...patterns(false)],
+  },
+  numericKey: {
+    description: "A data key that holds a number.",
+    anyOf: [{ enum: fixedKeys.filter((binding) => binding.kind === "number").map((binding) => binding.key) }, ...patterns(true)],
+  },
+};
+
+const schemaPath = path("docs/miniapp.schema.json");
+const schemaText = readFileSync(schemaPath, "utf8");
+const definitionsStart = schemaText.indexOf('    "dataKey": {');
+const definitionsEnd = schemaText.indexOf('    "operand": {');
+if (definitionsStart < 0 || definitionsEnd < definitionsStart) fail("docs/miniapp.schema.json: dataKey and operand definitions not found");
+const renderedDefinitions = Object.entries(keyDefinitions)
+  .map(([name, definition]) => `    ${JSON.stringify(name)}: ${JSON.stringify(definition, null, 2).replace(/\n/g, "\n    ")},\n`)
+  .join("");
+const schema = schemaText.slice(0, definitionsStart) + renderedDefinitions + schemaText.slice(definitionsEnd);
+JSON.parse(schema);
+
+// MARK: Markdown
+
+const code = (text) => `\`${text}\``;
+const cell = (text) => text.replace(/\|/g, "\\|");
+function keyTable(keys) {
+  return ["| Key | Kind | Display | |", "|---|---|---|---|",
+    ...keys.map((binding) => `| ${code(binding.key)} | ${binding.kind} | ${binding.display ?? "–"} | ${cell(binding.summary)} |`)].join("\n");
+}
+function aggregationTable(name) {
+  return ["| Aggregation | Kind | |", "|---|---|---|",
+    ...suffixes(name).map((entry) => `| ${code(entry.suffix)} | ${entry.kind}${entry.display ? ` (${entry.display})` : ""} | ${entry.summary} |`)].join("\n");
+}
+function typeTable(groups, quantity) {
+  return groups.map((group) => [
+    `**${group.group}**${group.summary ? ` – ${group.summary}` : ""}`,
+    "",
+    quantity ? "| Type | | Aggregation | Display |\n|---|---|---|---|" : "| Type | |\n|---|---|",
+    ...group.types.map((type) => quantity
+      ? `| ${code(type.id)} | ${type.title} | ${type.aggregation} | ${type.display}${type.symbol ? ` (${cell(type.symbol)})` : ""} |`
+      : `| ${code(type.id)} | ${type.title} |`),
+  ].join("\n")).join("\n\n");
+}
+
+const markdown = `<!-- Generated from docs/data-bindings.json by scripts/generate-bindings.mjs. Do not edit. -->
+Values are stored in a fixed unit; \`{key:unit}\` shows a number in its key's display, following the
+device's region (see [Templates](#templates)), \`{key:duration}\` shows seconds as hours and minutes.
+
+| Display | |
+|---|---|
+${Object.entries(source.displays).map(([name, text]) => `| ${code(name)} | ${text} |`).join("\n")}
+
+${source.sources.map((entry) => `### ${entry.title}
+
+${entry.summary ? `${entry.summary}\n\n` : ""}${keyTable(entry.keys)}`).join("\n\n")}
+
+### Health data by type
+
+Every readable HealthKit quantity and category type is a key \`health.<type>.<aggregation>\`, for
+example \`health.restingHeartRate.latest\` or \`health.dietaryWater.today\`. Which aggregations a
+type has depends on how HealthKit adds up its samples. Days, weeks and midnight follow the
+device's calendar and time zone.
+
+Quantities that add up (\`cumulative\`, such as steps or energy):
+
+${aggregationTable("cumulative")}
+
+Quantities that are measured (\`discrete\`, such as heart rate or weight):
+
+${aggregationTable("discrete")}
+
+Category types (entries such as mindful sessions, symptoms or notifications):
+
+${aggregationTable("category")}
+
+${typeTable(source.quantities, true)}
+
+Category types:
+
+${typeTable(source.categories, false)}
+
+Not available: ${source.excluded.join(" ")}`;
+
+const docPath = path("docs/miniapp-format.md");
+const docText = readFileSync(docPath, "utf8");
+const begin = "<!-- data-keys:begin -->\n";
+const end = "\n<!-- data-keys:end -->";
+const docStart = docText.indexOf(begin);
+const docEnd = docText.indexOf(end);
+if (docStart < 0 || docEnd < docStart) fail("docs/miniapp-format.md: data-keys markers not found");
+const doc = docText.slice(0, docStart + begin.length) + markdown + docText.slice(docEnd);
+
+// MARK: Write or check
+
+const outputs = [
+  ["Shared/MiniApp/DataBindings.generated.swift", swift],
+  ["docs/miniapp.schema.json", schema],
+  ["docs/miniapp-format.md", doc],
+];
+const check = process.argv.includes("--check");
+let stale = false;
+for (const [relative, content] of outputs) {
+  let current = "";
+  try {
+    current = readFileSync(path(relative), "utf8");
+  } catch {}
+  if (current === content) continue;
+  if (check) {
+    console.error(`${relative} is out of date: run node scripts/generate-bindings.mjs`);
+    stale = true;
+  } else {
+    writeFileSync(path(relative), content);
+  }
+}
+if (stale) process.exit(1);

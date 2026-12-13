@@ -28,6 +28,14 @@ enum ManifestExtractor {
         }
     }
 
+    /// A `{"missingData": {"data", "reason", "suggestedKey"}}` reply: the request needs data no key provides.
+    static func missingData(from text: String) -> MissingData? {
+        guard let object = jsonObject(in: text)?["missingData"], let data = object["data"]?.string,
+              !data.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return MissingData(data: data, reason: object["reason"]?.string ?? "",
+                           suggestedKey: object["suggestedKey"]?.string.flatMap { $0.isEmpty ? nil : $0 })
+    }
+
     /// The first JSON object in `text` that parses; fenced code is preferred over the surrounding prose.
     static func jsonObject(in text: String) -> JSONValue? {
         for candidate in fencedBlocks(in: text) + [text[...]] {
