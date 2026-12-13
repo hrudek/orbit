@@ -6,6 +6,9 @@ struct ContentView: View {
     @State private var widgetPreview: MiniAppManifest?
     @State private var watch = WatchStatus()
     @State private var keyboard = KeyboardStatus.current()
+    @State private var composer: MiniAppComposer?
+    @State private var deleting: MiniAppManifest?
+    @State private var failure: String?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
 
@@ -23,6 +26,7 @@ struct ContentView: View {
                         Text("Keine Mini-Apps")
                             .foregroundStyle(.secondary)
                     }
+                    Button("Neue Mini-App", systemImage: "plus") { compose(nil) }
                 }
                 Section("Einrichtung") {
                     ForEach(SetupArea.allCases) { area in
@@ -48,6 +52,22 @@ struct ContentView: View {
                         Button("Fertig") { widgetPreview = nil }
                     }
             }
+        }
+        .sheet(item: $composer) { composer in
+            MiniAppComposerSheet(composer: composer, providerTitle: model.aiSettings.provider.title, snapshot: model.snapshot) {
+                save($0)
+            }
+        }
+        .confirmationDialog("Mini-App löschen?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
+                            titleVisibility: .visible, presenting: deleting) { app in
+            Button("„\(app.name)“ löschen", role: .destructive) { delete(app) }
+        } message: { _ in
+            Text("Widgets, die sie zeigen, werden leer.")
+        }
+        .alert("Fehler", isPresented: Binding { failure != nil } set: { if !$0 { failure = nil } }) {
+            Button("OK") {}
+        } message: {
+            Text(failure ?? "")
         }
         .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
             if sizeClass == .regular, selection == nil {
@@ -81,8 +101,14 @@ struct ContentView: View {
             }
         case .miniApp(let id):
             if let app = model.manifest(id: id) {
-                MiniAppScreen(app: app, snapshot: model.snapshot) {
-                    widgetPreview = app
+                MiniAppScreen(app: app, snapshot: model.snapshot, isBuiltin: model.builtins[app.id] != nil,
+                              isModifiedBuiltin: model.isModifiedBuiltin(app)) { action in
+                    switch action {
+                    case .showWidgets: widgetPreview = app
+                    case .edit: compose(app)
+                    case .delete: deleting = app
+                    case .restore: perform { try model.restoreBuiltin(id: app.id) }
+                    }
                 }
             } else {
                 ContentUnavailableView("Mini-App nicht gefunden", systemImage: "circle.hexagongrid")
@@ -93,6 +119,8 @@ struct ContentView: View {
             WatchScreen(state: watch.state, status: status(of: .watch))
         case .setup(.keyboard):
             KeyboardScreen(status: status(of: .keyboard))
+        case .setup(.ai):
+            AIProvidersScreen(model: model)
         case nil:
             ContentUnavailableView("Bereich wählen", systemImage: "circle.hexagongrid")
         }
@@ -118,6 +146,39 @@ struct ContentView: View {
             case .disabled: SetupStatus("Aus", .orange)
             case .unknown: SetupStatus("In Einstellungen prüfen", .secondary)
             }
+        case .ai:
+            model.aiReady ? SetupStatus("Bereit", .green) : SetupStatus("Kein Schlüssel", .orange)
+        }
+    }
+
+    private func compose(_ original: MiniAppManifest?) {
+        composer = MiniAppComposer(original: original, existingIDs: Set(model.miniApps.map(\.id)).union(model.builtins.keys)) {
+            try model.makeGenerator()
+        }
+    }
+
+    private func save(_ manifest: MiniAppManifest) {
+        perform {
+            try model.save(manifest)
+            composer = nil
+            selection = .miniApp(manifest.id)
+        }
+    }
+
+    private func delete(_ app: MiniAppManifest) {
+        perform {
+            try model.delete(id: app.id)
+            if selection == .miniApp(app.id) {
+                selection = horizontalSizeClass == .regular ? .overview : nil
+            }
+        }
+    }
+
+    private func perform(_ change: () throws -> Void) {
+        do {
+            try change()
+        } catch {
+            failure = error.localizedDescription
         }
     }
 

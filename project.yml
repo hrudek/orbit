@@ -21,6 +21,10 @@ targets:
     sources:
       - Orbit
       - Shared
+      - path: docs/miniapp-format.md
+        buildPhase: resources
+      - path: docs/miniapp.schema.json
+        buildPhase: resources
     dependencies:
       - target: OrbitWidgets
         embed: true
@@ -71,6 +75,11 @@ targets:
       - Orbit/MiniApps
       - Orbit/Navigation.swift
       - Orbit/SetupState.swift
+      - Orbit/AI
+      - path: docs/miniapp-format.md
+        buildPhase: resources
+      - path: docs/miniapp.schema.json
+        buildPhase: resources
     info:
       path: OrbitTests/Info.plist
       properties:

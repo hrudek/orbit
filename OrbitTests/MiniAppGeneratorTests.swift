@@ -162,3 +162,59 @@ struct APIKeyTests {
         #expect(settings.model(for: .deepseek) == "deepseek-flash")
     }
 }
+
+@MainActor
+struct MiniAppComposerTests {
+    let prompt = MiniAppPrompt(formatDocument: "FORMAT", schema: ["type": "object"])
+
+    func composer(_ provider: FakeProvider, original: MiniAppManifest? = nil) -> MiniAppComposer {
+        MiniAppComposer(original: original, existingIDs: ["hello"]) { [prompt] in
+            MiniAppGenerator(provider: provider, prompt: prompt)
+        }
+    }
+
+    @Test func generatesAPreviewAndRefinesTheDraft() async throws {
+        let renamed = AIFixtures.manifestJSON.replacingOccurrences(of: "\"Hallo\"", with: "\"Servus\"")
+        let provider = FakeProvider([AIFixtures.manifestJSON, renamed])
+        let composer = composer(provider)
+        #expect(!composer.canSubmit)
+        composer.instruction = "Begrüßung"
+        composer.submit()
+        #expect(composer.phase == .generating)
+        await composer.waitForRequest()
+        #expect(composer.phase == .preview)
+        #expect(composer.draft?.id == "hello-2")
+
+        composer.refine()
+        composer.instruction = "Auf Bairisch"
+        composer.submit()
+        await composer.waitForRequest()
+        #expect(composer.draft?.name == "Servus")
+        guard case .user(let message) = provider.conversations[1].turns[0] else {
+            Issue.record("no user turn")
+            return
+        }
+        #expect(message.contains("\"id\" : \"hello-2\""))
+    }
+
+    @Test func showsErrorsInGerman() async throws {
+        let composer = MiniAppComposer(original: nil, existingIDs: []) { throw AIError.missingKey(.anthropic) }
+        composer.instruction = "x"
+        composer.submit()
+        #expect(composer.phase == .failed(AIError.missingKey(.anthropic).errorDescription!))
+        composer.back()
+        #expect(composer.phase == .prompting)
+        #expect(composer.instruction == "x")
+    }
+
+    @Test func cancelReturnsToThePrompt() async throws {
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        provider.delay = .seconds(30)
+        let composer = composer(provider)
+        composer.instruction = "Begrüßung"
+        composer.submit()
+        composer.cancel()
+        #expect(composer.phase == .prompting)
+        #expect(composer.draft == nil)
+    }
+}

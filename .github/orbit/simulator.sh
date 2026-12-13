@@ -93,7 +93,7 @@ shoot() {
   sleep "${SETTLE_SECONDS:-8}"
   capture "$udid" "$out/$name"
   if [[ "$bundle" == dev.rudek.orbit ]]; then
-    for route in overview miniapp/steps widgets/steps widgets watch keyboard; do
+    for route in overview miniapp/steps widgets/steps widgets watch keyboard ai; do
       launch "$udid" "$bundle" -OrbitRoute "$route"
       sleep 4
       capture "$udid" "$out/$name-${route//\//-}"
