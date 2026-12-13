@@ -61,6 +61,22 @@ enum JSONValue: Codable, Hashable, Sendable {
         if case .string(let value) = self { value } else { nil }
     }
 
+    var int: Int? {
+        switch self {
+        case .int(let value): value
+        case .double(let value) where value.rounded() == value: Int(exactly: value)
+        default: nil
+        }
+    }
+
+    var bool: Bool? {
+        if case .bool(let value) = self { value } else { nil }
+    }
+
+    var object: [String: JSONValue]? {
+        if case .object(let value) = self { value } else { nil }
+    }
+
     var array: [JSONValue]? {
         if case .array(let value) = self { value } else { nil }
     }

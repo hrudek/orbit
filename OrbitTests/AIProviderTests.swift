@@ -8,10 +8,12 @@ import Testing
 final class FakeHTTP: HTTPClient, @unchecked Sendable {
     private let lock = NSLock()
     private var responses: [(Int, String)]
+    private let headers: [String: String]
     private(set) var requests: [URLRequest] = []
 
-    init(_ responses: [(Int, String)]) {
+    init(_ responses: [(Int, String)], headers: [String: String] = [:]) {
         self.responses = responses
+        self.headers = headers
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
@@ -19,7 +21,7 @@ final class FakeHTTP: HTTPClient, @unchecked Sendable {
             requests.append(request)
             return responses.isEmpty ? (500, "") : responses.removeFirst()
         }
-        return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!)
     }
 }
 
@@ -68,7 +70,8 @@ struct AIRequestTests {
 
         let body = try AIFixtures.body(request)
         #expect(body["model"] == "claude-sonnet-5-5")
-        #expect(body["max_tokens"] == 16_000)
+        #expect(body["max_tokens"] == 64_000)
+        #expect(body["stream"] == true)
         #expect(body["temperature"] == nil)
         #expect(body["tool_choice"] == ["type": "auto"])
         #expect(body["system"] == [["type": "text", "text": "SYSTEM", "cache_control": ["type": "ephemeral"]]])
@@ -144,6 +147,9 @@ struct AIRequestTests {
         await #expect(throws: AIError.overloaded(.anthropic)) { try await anthropic.reply(to: conversation) }
         await #expect(throws: AIError.insufficientBalance(.deepseek)) { try await deepseek.reply(to: conversation) }
         #expect(AIError.unauthorized(.anthropic).errorDescription?.contains("401") == true)
+        #expect(AIError.from(status: 403, body: Data(), provider: .anthropic) == .forbidden(.anthropic))
+        #expect(AIError.forbidden(.anthropic).errorDescription?.contains("403") == true)
+        #expect(AIError.forbidden(.anthropic).errorDescription?.contains("401") == false)
         #expect(AIError.missingKey(.deepseek).errorDescription == "Für DeepSeek ist kein API-Schlüssel hinterlegt. Trage ihn unter „KI-Anbieter“ ein.")
     }
 }
@@ -190,6 +196,69 @@ struct AIResponseTests {
         #expect(throws: AIError.truncated) {
             try DeepSeekProvider.reply(from: Data(AIFixtures.deepSeekReply("{\"formatVersion\"", finish: "length").utf8))
         }
+    }
+}
+
+struct AnthropicStreamTests {
+    static func stream(_ events: [String], stop: String = "tool_use") -> String {
+        var lines = [#"event: message_start"#, #"data: {"type":"message_start","message":{"id":"msg_1","content":[],"stop_reason":null}}"#, ""]
+        for event in events { lines += ["event: x", "data: \(event)", ""] }
+        lines += [#"data: {"type":"message_delta","delta":{"stop_reason":"\#(stop)"}}"#, "", #"data: {"type":"message_stop"}"#, ""]
+        return lines.joined(separator: "\n")
+    }
+
+    @Test func assemblesThinkingAndToolInputFromDeltas() async throws {
+        let half = AIFixtures.manifestJSON.count / 2
+        let first = String(AIFixtures.manifestJSON.prefix(half)), second = String(AIFixtures.manifestJSON.dropFirst(half))
+        func partial(_ text: String) throws -> String {
+            let delta: JSONValue = ["type": "content_block_delta", "index": 1, "delta": ["type": "input_json_delta", "partial_json": .string(text)]]
+            return String(decoding: try delta.encoded(), as: UTF8.self)
+        }
+        let body = Self.stream([
+            #"{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}"#,
+            #"{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Plan"}}"#,
+            #"{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"sig"}}"#,
+            #"{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_7","name":"save_miniapp","input":{}}}"#,
+            try partial(first), try partial(second),
+            #"{"type":"content_block_stop","index":1}"#,
+        ])
+        let http = FakeHTTP([(200, body)], headers: ["Content-Type": "text/event-stream; charset=utf-8"])
+        let provider = AnthropicProvider(apiKey: "a", model: "m", schema: [:], http: http)
+        let reply = try await provider.reply(to: AIConversation(system: "S", turns: [.user("x")]))
+        #expect(reply.toolUseID == "toolu_7")
+        #expect(try ManifestExtractor.manifest(from: reply.text).get().id == "hello")
+        let content = try #require(reply.content?.array)
+        #expect(content[0] == ["type": "thinking", "thinking": "Plan", "signature": "sig"])
+        #expect(content[1]["input"]?["id"] == "hello")
+    }
+
+    @Test func textRepliesStopReasonsAndErrorEvents() throws {
+        let text = try AnthropicProvider.reply(from: AnthropicProvider.message(fromStream: Data(Self.stream([
+            #"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
+            #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"{\"a\":"}}"#,
+            #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"1}"}}"#,
+        ], stop: "end_turn").utf8)))
+        #expect(text.text == #"{"a":1}"#)
+        #expect(throws: AIError.truncated) {
+            try AnthropicProvider.message(fromStream: Data(Self.stream([
+                #"{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"t","name":"save_miniapp","input":{}}}"#,
+                #"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"id\": \"he"}}"#,
+            ], stop: "max_tokens").utf8))
+        }
+        #expect(throws: AIError.overloaded(.anthropic)) {
+            try AnthropicProvider.message(fromStream: Data("event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n".utf8))
+        }
+    }
+}
+
+struct ServerSentEventTests {
+    @Test func parsesFieldsMultilineDataCommentsAndCRLF() {
+        let text = ": keep-alive\r\nevent: message\r\ndata: {\"a\":\r\ndata:1}\r\nid: 7\r\n\r\ndata: last"
+        #expect(ServerSentEvents.parse(text) == [
+            ServerSentEvent(event: "message", data: "{\"a\":\n1}"),
+            ServerSentEvent(event: nil, data: "last"),
+        ])
+        #expect(ServerSentEvents.parse("event: ping\n\n").isEmpty)
     }
 }
 

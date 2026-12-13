@@ -7,13 +7,20 @@ final class FakeProvider: AIProvider, @unchecked Sendable {
     private var replies: [String]
     private(set) var conversations: [AIConversation] = []
     var delay: Duration?
+    var ignoresCancellation = false
 
     init(_ replies: [String]) {
         self.replies = replies
     }
 
     func reply(to conversation: AIConversation) async throws -> AIReply {
-        if let delay { try await Task.sleep(for: delay) }
+        if let delay {
+            if ignoresCancellation {
+                try? await Task.sleep(for: delay)
+            } else {
+                try await Task.sleep(for: delay)
+            }
+        }
         let text = lock.withLock {
             conversations.append(conversation)
             return replies.isEmpty ? "" : replies.removeFirst()
@@ -119,7 +126,7 @@ struct MiniAppGeneratorTests {
         for key in DataKey.catalog.keys {
             #expect(system.contains("`\(key)`"))
         }
-        #expect(system.contains("json") || system.contains("JSON"))
+        #expect(system.contains("json"))
     }
 }
 
@@ -179,16 +186,15 @@ struct MiniAppComposerTests {
         let composer = composer(provider)
         #expect(!composer.canSubmit)
         composer.instruction = "Begrüßung"
-        composer.submit()
+        let first = composer.submit()
         #expect(composer.phase == .generating)
-        await composer.waitForRequest()
+        await first?.value
         #expect(composer.phase == .preview)
         #expect(composer.draft?.id == "hello-2")
 
         composer.refine()
         composer.instruction = "Auf Bairisch"
-        composer.submit()
-        await composer.waitForRequest()
+        await composer.submit()?.value
         #expect(composer.draft?.name == "Servus")
         guard case .user(let message) = provider.conversations[1].turns[0] else {
             Issue.record("no user turn")
@@ -216,5 +222,23 @@ struct MiniAppComposerTests {
         composer.cancel()
         #expect(composer.phase == .prompting)
         #expect(composer.draft == nil)
+    }
+
+    @Test func aCancelledRunNeverReplacesTheNextOne() async throws {
+        let provider = FakeProvider([AIFixtures.manifestJSON, AIFixtures.manifestJSON])
+        provider.delay = .milliseconds(200)
+        provider.ignoresCancellation = true
+        let composer = composer(provider)
+        composer.instruction = "Alt"
+        let first = composer.submit()
+        composer.cancel()
+        composer.instruction = "Neu"
+        let second = composer.submit()
+        await first?.value
+        #expect(composer.phase == .generating)
+        #expect(composer.draft == nil)
+        await second?.value
+        #expect(composer.phase == .preview)
+        #expect(composer.draft != nil)
     }
 }
