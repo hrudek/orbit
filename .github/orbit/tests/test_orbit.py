@@ -33,7 +33,7 @@ simulators = module('orbit_simulators', 'simulators.py')
 TEAM = '2ZNGF24932'
 GROUP = 'group.dev.rudek.orbit'
 ICLOUD = 'iCloud.dev.rudek.orbit'
-BUNDLE_IDS = ['dev.rudek.orbit', 'dev.rudek.orbit.widgets', 'dev.rudek.orbit.keyboard',
+BUNDLE_IDS = ['dev.rudek.orbit', 'dev.rudek.orbit.widgets',
               'dev.rudek.orbit.watchkitapp', 'dev.rudek.orbit.watchkitapp.widgets']
 
 
@@ -127,7 +127,7 @@ class EntitlementTests(unittest.TestCase):
             self.assertIs(required[f'com.apple.developer.{key}'], True, key)
         self.assertNotIn('com.apple.developer.associated-domains', required)
 
-    def test_health_targets_and_keyboard_group_only(self):
+    def test_health_targets(self):
         watch = signing.required_entitlements(self.config, 'dev.rudek.orbit.watchkitapp')
         self.assertIs(watch['com.apple.developer.healthkit'], True)
         self.assertEqual(watch['com.apple.developer.icloud-container-identifiers'], [ICLOUD])
@@ -138,9 +138,6 @@ class EntitlementTests(unittest.TestCase):
         complication = signing.required_entitlements(self.config, 'dev.rudek.orbit.watchkitapp.widgets')
         self.assertEqual(complication, {'com.apple.developer.healthkit': True, 'com.apple.developer.healthkit.access': [],
                                         'com.apple.security.application-groups': [GROUP]})
-        for bundle_id in BUNDLE_IDS[2:3]:
-            self.assertEqual(list(signing.required_entitlements(self.config, bundle_id)),
-                             ['com.apple.security.application-groups'])
 
     def test_profiles_without_assigned_group_and_container_are_named(self):
         missing = {bundle_id: signing.missing_permissions(
@@ -198,7 +195,6 @@ class ArchiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             app = Path(tmp, 'Products/Applications/Orbit.app')
             paths = {'': 'dev.rudek.orbit', 'PlugIns/OrbitWidgets.appex': 'dev.rudek.orbit.widgets',
-                     'PlugIns/OrbitKeyboard.appex': 'dev.rudek.orbit.keyboard',
                      'Watch/OrbitWatch.app': 'dev.rudek.orbit.watchkitapp',
                      'Watch/OrbitWatch.app/PlugIns/OrbitWatchWidgets.appex': 'dev.rudek.orbit.watchkitapp.widgets'}
             for path, bundle_id in paths.items():

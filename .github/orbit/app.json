@@ -10,7 +10,6 @@
   "entitlements": {
     "dev.rudek.orbit": "Orbit/Orbit.entitlements",
     "dev.rudek.orbit.widgets": "OrbitWidgets/OrbitWidgets.entitlements",
-    "dev.rudek.orbit.keyboard": "OrbitKeyboard/OrbitKeyboard.entitlements",
     "dev.rudek.orbit.watchkitapp": "OrbitWatch/OrbitWatch.entitlements",
     "dev.rudek.orbit.watchkitapp.widgets": "OrbitWatchWidgets/OrbitWatchWidgets.entitlements"
   },

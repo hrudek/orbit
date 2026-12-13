@@ -4,14 +4,12 @@ struct ContentView: View {
     let model: OrbitModel
     @State private var selection: OrbitDestination?
     @State private var widgetPreview: MiniAppManifest?
-    @State private var keyboard = KeyboardStatus.current()
     @State private var composer: MiniAppComposer?
     @State private var deleting: MiniAppManifest?
     @State private var t3Task: T3TaskDraft?
     @State private var failure: String?
     @State private var offerDataAccess = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationSplitView {
@@ -87,11 +85,6 @@ struct ContentView: View {
                 selection = .overview
             }
         }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                keyboard = .current()
-            }
-        }
         .onOpenURL { url in
             if let route = OrbitRoute(url: url) {
                 open(route)
@@ -139,8 +132,6 @@ struct ContentView: View {
             WidgetsScreen(apps: model.miniApps) { widgetPreview = $0 }
         case .setup(.watch):
             WatchScreen(state: model.watch.state, status: status(of: .watch), leftOut: model.watch.leftOut)
-        case .setup(.keyboard):
-            KeyboardScreen(status: status(of: .keyboard))
         case .setup(.permissions):
             PermissionsScreen(permissions: model.permissions, changed: model.dataAccessChanged)
         case .setup(.ai):
@@ -171,12 +162,6 @@ struct ContentView: View {
             case .notPaired: SetupStatus("Keine Watch", .secondary)
             case .appMissing: SetupStatus("Nicht installiert", .orange)
             case .connected: SetupStatus("Verbunden", .green)
-            }
-        case .keyboard:
-            switch keyboard {
-            case .enabled: SetupStatus("Aktiv", .green)
-            case .disabled: SetupStatus("Aus", .orange)
-            case .unknown: SetupStatus("In Einstellungen prüfen", .secondary)
             }
         case .permissions:
             model.permissions.status

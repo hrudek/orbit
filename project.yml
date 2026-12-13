@@ -28,8 +28,6 @@ targets:
     dependencies:
       - target: OrbitWidgets
         embed: true
-      - target: OrbitKeyboard
-        embed: true
       - target: OrbitWatch
         embed: true
         copy:
@@ -128,34 +126,6 @@ targets:
         CODE_SIGN_ENTITLEMENTS: OrbitWidgets/OrbitWidgets.entitlements
         PRODUCT_BUNDLE_IDENTIFIER: dev.rudek.orbit.widgets
         PRODUCT_NAME: OrbitWidgets
-        SKIP_INSTALL: YES
-        TARGETED_DEVICE_FAMILY: "1"
-  OrbitKeyboard:
-    type: app-extension
-    platform: iOS
-    sources:
-      - OrbitKeyboard
-      - Shared
-    info:
-      path: OrbitKeyboard/Info.plist
-      properties:
-        CFBundleDisplayName: Orbit
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSExtension:
-          NSExtensionAttributes:
-            IsASCIICapable: true
-            PrefersRightToLeft: false
-            PrimaryLanguage: de-DE
-            RequestsOpenAccess: false
-          NSExtensionPointIdentifier: com.apple.keyboard-service
-          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
-    settings:
-      base:
-        APPLICATION_EXTENSION_API_ONLY: YES
-        CODE_SIGN_ENTITLEMENTS: OrbitKeyboard/OrbitKeyboard.entitlements
-        PRODUCT_BUNDLE_IDENTIFIER: dev.rudek.orbit.keyboard
-        PRODUCT_NAME: OrbitKeyboard
         SKIP_INSTALL: YES
         TARGETED_DEVICE_FAMILY: "1"
   OrbitWatch:

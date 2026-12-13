@@ -4,13 +4,13 @@ Orbit – persönliches OS als eine iOS-App: Mini-Apps, Widgets, Watch, Tastatur
 ## Projekt
 
 Das Xcode-Projekt entsteht aus `project.yml` (XcodeGen, `xcodegen generate`); `Orbit.xcodeproj` wird nicht eingecheckt.
-Ziele: `Orbit` (App), `OrbitWidgets`, `OrbitKeyboard`, `OrbitWatch` (watchOS-App, in die iOS-App eingebettet) und `OrbitWatchWidgets`.
+Ziele: `Orbit` (App), `OrbitWidgets`, `OrbitWatch` (watchOS-App, in die iOS-App eingebettet) und `OrbitWatchWidgets`.
 `Shared/` wird in alle Ziele kompiliert (App-Group-ID, Mini-App-Modelle, Renderer, Speicher). `OrbitTests` enthält die Unit-Tests. iOS 27, watchOS 27, Xcode 27.1 oder neuer.
 
 ## App
 
 Die Seitenleiste (auf schmalen Displays eine Liste) zeigt die Übersicht, die Mini-Apps und unter „Einrichtung“ Widgets, Watch, Tastatur, KI-Anbieter und Executor.
-Links: `orbit://overview`, `orbit://miniapp/<id>`, `orbit://widgets` (Bereich) bzw. `orbit://widgets/<id>` (Widget-Vorschau), `orbit://watch`, `orbit://keyboard`, `orbit://ai`, `orbit://executor`.
+Links: `orbit://overview`, `orbit://miniapp/<id>`, `orbit://widgets` (Bereich) bzw. `orbit://widgets/<id>` (Widget-Vorschau), `orbit://watch`, `orbit://ai`, `orbit://executor`.
 
 ## Mini-Apps
 
