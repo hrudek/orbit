@@ -396,7 +396,7 @@ private struct OrbitArc: View {
     }
 
     var body: some View {
-        let items = [Item.apps] + apps.prefix(MiniAppPins.dockLimit).map(Item.app) + [.new]
+        let items = [Item.apps] + apps.prefix(AppPins.dockLimit).map(Item.app) + [.new]
         GeometryReader { geometry in
             let size = geometry.size
             let rx = size.width * 0.46, ry = size.height * 0.62

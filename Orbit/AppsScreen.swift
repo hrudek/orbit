@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The launcher: every mini-app (long-press pins one to the dock or the sidebar), shortcuts and links (empty until
-/// the user adds some), and system pages.
+/// The launcher: one grid of every app (mini-apps now, shortcuts and links later; long-press pins one to the dock
+/// or the sidebar), then Settings.
 /// The field at the bottom finds an app, or asks Orbit when nothing matches.
 struct AppsScreen: View {
     let apps: [MiniAppManifest]
@@ -25,7 +25,7 @@ struct AppsScreen: View {
         OrbitWindow(title: "Apps", icon: .system("square.grid.2x2"), close: close) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    section("Mini-apps", trailing: synced ? "synced" : nil) {
+                    section("Apps", trailing: synced ? "synced" : nil) {
                         grid {
                             ForEach(matches) { app in
                                 tile(app.name, action: { open(.miniApp(app.id)) }) {
@@ -38,16 +38,6 @@ struct AppsScreen: View {
                             tile("New", action: newMiniApp) {
                                 OrbitSystemIcon(symbol: "plus", size: 56, dashed: true)
                             }
-                        }
-                    }
-                    section("Shortcuts and links") {
-                        HStack(alignment: .top, spacing: 14) {
-                            OrbitSystemIcon(symbol: "link", size: 56)
-                                .opacity(0.6)
-                            Text("Shortcuts and links you add show up here. You can pin them to the dock.")
-                                .font(.footnote)
-                                .foregroundStyle(theme.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                     section("System") {

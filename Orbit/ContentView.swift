@@ -121,7 +121,7 @@ struct ContentView: View {
                 }
                 NavigationStack(path: $path) {
                     OrbitHome(design: design, wide: wide, apps: model.miniApps,
-                              dockApps: model.pins.apps(.dock, from: model.miniApps), prompt: $prompt,
+                              dockApps: model.pins.miniApps(.dock, from: model.miniApps), prompt: $prompt,
                               needsAttention: needsAttention, drawerOpen: (drawerOpen || drawerPull != nil) && !showsSidebar,
                               executorConnected: model.executor.isConnected,
                               actions: HomeActions(openDrawer: { setDrawer(true) }, open: navigate, newMiniApp: { compose(nil) },
@@ -208,7 +208,7 @@ struct ContentView: View {
     }
 
     private var sidebarContent: SidebarContent {
-        SidebarContent(pinned: model.pins.apps(.sidebar, from: model.miniApps), synced: model.executor.isConnected,
+        SidebarContent(pinned: model.pins.miniApps(.sidebar, from: model.miniApps), synced: model.executor.isConnected,
                        needsAttention: needsAttention,
                        current: path.last ?? .overview, version: Bundle.main.marketingVersion,
                        open: { destination in
@@ -224,7 +224,7 @@ struct ContentView: View {
     }
 
     private func togglePin(_ id: String, _ place: PinPlace) {
-        if model.pins.isPinned(id, to: place) {
+        if model.pins.isPinned(.miniApp(id), to: place) {
             model.unpin(id, from: place)
         } else {
             do {
@@ -270,7 +270,7 @@ struct ContentView: View {
         case .apps:
             AppsScreen(apps: model.miniApps, synced: model.executor.isConnected, close: goBack, open: navigate,
                        newMiniApp: { compose(nil) }, ask: { compose(nil, instruction: $0) },
-                       isPinned: { model.pins.isPinned($0, to: $1) }, togglePin: togglePin)
+                       isPinned: { model.pins.isPinned(.miniApp($0), to: $1) }, togglePin: togglePin)
         case .settings:
             SettingsScreen(design: $design, wallpaper: $wallpaper,
                            statuses: Dictionary(uniqueKeysWithValues: SetupArea.allCases.map { ($0, status(of: $0)) }),
@@ -295,7 +295,7 @@ struct ContentView: View {
                 MiniAppScreen(app: app, snapshot: model.snapshot, healthNotice: model.healthNotice(for: app),
                               source: model.executor.source(of: app.id),
                               hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected,
-                              pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(app.id, to: $0) }),
+                              pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
                               close: goBack) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app

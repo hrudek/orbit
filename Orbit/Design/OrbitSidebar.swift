@@ -3,7 +3,7 @@ import SwiftUI
 /// What the sidebar shows and does. The same sidebar sits beside home on the inner display and slides in
 /// as the drawer from the Orbit button on the outer one.
 struct SidebarContent {
-    /// The mini-apps pinned to the sidebar, in pin order; Apps lists all of them.
+    /// The apps pinned to the sidebar, in pin order (mini-apps; shortcuts later). The Apps screen lists all of them.
     let pinned: [MiniAppManifest]
     /// Mini-apps come from Executor.
     let synced: Bool
@@ -30,9 +30,8 @@ struct OrbitSidebar: View {
                 VStack(alignment: .leading, spacing: 18) {
                     navigation
                     if !content.pinned.isEmpty {
-                        miniApps
+                        pinnedApps
                     }
-                    shortcuts
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 12)
@@ -84,9 +83,10 @@ struct OrbitSidebar: View {
         }
     }
 
-    private var miniApps: some View {
+    /// One "Apps" section for everything pinned to the sidebar: mini-apps now, shortcuts and links later.
+    private var pinnedApps: some View {
         VStack(alignment: .leading, spacing: 2) {
-            sectionTitle("Mini-apps", trailing: content.synced ? "synced" : nil)
+            sectionTitle("Apps", trailing: content.synced ? "synced" : nil)
             ForEach(content.pinned) { app in
                 Button { content.open(.miniApp(app.id)) } label: {
                     HStack(spacing: 10) {
@@ -101,16 +101,6 @@ struct OrbitSidebar: View {
                 .buttonStyle(.plain)
                 .unpinMenu(from: .sidebar) { content.unpin(app.id) }
             }
-        }
-    }
-
-    private var shortcuts: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            sectionTitle("Shortcuts")
-            Text("None yet. Shortcuts and links you add in Apps show up here.")
-                .font(.caption)
-                .foregroundStyle(theme.tertiary)
-                .padding(.horizontal, 8)
         }
     }
 
