@@ -21,12 +21,16 @@ Hintergrund-Assets für die App in [`assets/`](assets/).
    weiche Schatten. Nachts ist es dunkles Indigo mit heller Schrift.
 3. **OS-Gefühl durch Struktur.** Es gibt eine Systemleiste, ein Startfeld als Haupteingang, ein Dock,
    innen eine Seitenleiste und für jede Mini-App und jeden Systembereich dasselbe Fensterchrom.
-4. **Nur echte Inhalte.** Übersicht, die Mini-App Schritte, Neue Mini-App sowie die Bereiche Widgets,
-   Watch und Tastatur, wie sie die App heute hat.
+4. **Nur echte Inhalte.** Übersicht, die synchronisierte Mini-App Schritte, Neue Mini-App sowie die
+   Bereiche Widgets, Watch und Tastatur, wie sie die App heute hat.
 5. **Ein Akzent.** Violett (`#6A4DF0` hell, `#B9A6FF` Nacht) für Fokus und Aktionen. Grün nur für
    Schritte und den Zustand „aktiv“.
-6. **Auch leer schön.** Mit nur einer Mini-App wirkt die Übersicht ruhig statt leer: Uhr, Startfeld,
-   Schritte-Widget und Dock.
+6. **Die Übersicht bleibt frei.** Sie zeigt nie Widget-Karten, nur Uhr, Datum, Startfeld, Dock und
+   Zustand. Mini-Apps erreicht man über Seitenleiste, Dock und Startfeld. So bleibt sie auch mit vielen
+   Mini-Apps ruhig.
+7. **Mini-Apps kommen von außen.** Sie sind nicht fest in die App eingebaut, sondern werden
+   synchronisiert (Schritte kommt per Sync). Die Mockups zeigen Schritte deshalb als eine Mini-App unter
+   möglicherweise mehreren, mit dem Hinweis „synchronisiert“.
 
 ## Hintergrund „Bergsee“
 
@@ -62,12 +66,12 @@ Filter (Unschärfe, Rauschen). Sie dienen deshalb als Quelle, nicht direkt als A
 
 ### Äußeres Display (hochkant)
 - **Systemleiste**: Orbit-Marke links, rechts ein Chip mit dem Watch-Zustand.
-- **Übersicht**: große Uhr, Datum und das Startfeld „Öffnen, fragen, erstellen“ mit `/`. Darunter liegt
-  das kompakte Schritte-Widget (Ring, Zahl, Prozent). Weiter unten folgt die Einrichtungszeile mit
-  Widgets, Watch und Tastatur samt Zustand. Ganz unten sitzt das Dock mit Schritte, Neue Mini-App und
-  Alle Mini-Apps.
+- **Übersicht**: große Uhr, Datum und das Startfeld „Öffnen, fragen, erstellen“ mit `/`. Es gibt keine
+  Widget-Karten, die Landschaft bleibt frei. Unten liegt die Einrichtungszeile mit Widgets, Watch und
+  Tastatur samt Zustand, darunter das Dock mit den Mini-Apps (hier Schritte), Neue Mini-App und Alle
+  Mini-Apps.
 - **Mini-App geöffnet** (`miniapp-steps-e-*`): Ein Milchglas-Fenster liegt über dem Bild. Oben stehen
-  „‹ Übersicht“, „Als Widget“ und „Mehr“. Darunter folgen App-Symbol, Name und Beschreibung. Den Inhalt
+  „‹ Übersicht“, „Als Widget“ und „Mehr“. Darunter folgen App-Symbol, Name und Sync-Stand. Den Inhalt
   rendert das Manifest. Unten sitzt das Startfeld, eingeschränkt auf die App („Schritte ändern …“).
 - **Launcher und KI** (`launcher-e-*`): Das Startfeld wächst über die weichgezeichnete Landschaft.
   Treffer unter „Mini-Apps“ lassen sich direkt öffnen. Darunter steht ein Vorschlag „Neue Mini-App“ mit
@@ -80,11 +84,12 @@ Filter (Unschärfe, Rauschen). Sie dienen deshalb als Quelle, nicht direkt als A
 
 ### Inneres Display (1000 × 704 pt)
 - Die Seitenleiste ist aus der heutigen NavigationSplitView entwickelt, als helles Milchglas über dem
-  Bild. Sie enthält: Suchen; Übersicht; Mini-Apps (Schritte mit Live-Zahl, Neue Mini-App); Einrichtung
-  (Widgets, Watch, Tastatur mit Zustand). Unten stehen Gerät und Version.
+  Bild. Sie enthält: Suchen; Übersicht; Mini-Apps mit dem Hinweis „synchronisiert“ (je Mini-App eine
+  Zeile mit Live-Wert, hier Schritte, dann Neue Mini-App); Einrichtung (Widgets, Watch, Tastatur mit
+  Zustand). Unten stehen Gerät und Version.
 - Rechts bleibt die 64 pt breite System-Statusspalte frei.
-- **Übersicht**: Schritte-Widget oben links, der Chip „Watch verbunden“ oben rechts. In der Mitte stehen
-  Uhr, Datum und Startfeld, unten das Dock.
+- **Übersicht**: In der Mitte stehen Uhr, Datum und Startfeld, oben rechts der Chip „Watch verbunden“,
+  unten das Dock. Es gibt keine Widget-Karten.
 - **Mini-App geöffnet**: dasselbe Fenster im Detailbereich, die Seitenleiste markiert Schritte.
 
 ### Widgets, Sperrbildschirm, Watch
@@ -98,9 +103,10 @@ Filter (Unschärfe, Rauschen). Sie dienen deshalb als Quelle, nicht direkt als A
 
 ## Interaktion
 
-- **Übersicht**: Zahlen ändern sich mit `contentTransition(.numericText())`. Tippen auf das
-  Schritte-Widget oder das Dock-Symbol öffnet die Mini-App mit `navigationTransition(.zoom)` aus der
-  Quelle.
+- **Übersicht**: Tippen auf ein Dock-Symbol oder einen Seitenleisten-Eintrag öffnet die Mini-App mit
+  `navigationTransition(.zoom)` aus der Quelle. Live-Werte (etwa in der Seitenleiste) ändern sich mit
+  `contentTransition(.numericText())`. Das Dock zeigt die synchronisierten Mini-Apps; bei vielen
+  Mini-Apps führt „Alle Mini-Apps“ zur vollständigen Liste.
 - **Startfeld**: Ein Tipp morpht das Feld (`glassEffectID`) nach oben, und die Landschaft wird
   weichgezeichnet. Die Eingabe filtert zuerst vorhandene Mini-Apps. Passt nichts, schlägt Orbit eine neue
   Mini-App vor: Das Modell erzeugt ein Manifest, der Validator prüft es, und die Vorschau ist echt
@@ -137,11 +143,14 @@ Filter (Unschärfe, Rauschen). Sie dienen deshalb als Quelle, nicht direkt als A
 3. **Milchglas**: Die Modifikatoren `.orbitPanel()` und `.orbitField()` nutzen unter iOS 27 Liquid Glass
    (`.glassEffect(.regular.tint(...))`, `GlassEffectContainer`), sonst `.ultraThinMaterial` mit weißer
    bzw. indigofarbener Tönung. Schatten: `y 12, radius 32`, 16 % Violett hell bzw. 35 % Schwarz nachts.
-4. **Übersicht außen**: `HomeView` mit Systemleiste, Uhr (`TimelineView`), Startfeld, `StepsWidgetView`
-   (kompakt), `SetupRow` (drei Segmente mit Zustandspunkt) und `OrbitDock` (Schritte, Neue Mini-App,
-   Alle Mini-Apps).
+4. **Übersicht außen**: `HomeView` mit Systemleiste, Uhr (`TimelineView`), Startfeld, `SetupRow`
+   (drei Segmente mit Zustandspunkt) und `OrbitDock`. Das Dock zeigt die synchronisierten Mini-Apps aus
+   dem `MiniAppStore`, dann Neue Mini-App und Alle Mini-Apps. Die Übersicht zeigt nie Widget-Karten.
+   Das gilt außen wie innen.
 5. **Inneres Display**: `NavigationSplitView` mit eigener Seitenleiste `OrbitSidebar` (Milchglas,
-   Abschnitte Mini-Apps und Einrichtung, Zustand rechts, Gerät unten). Die Statusspalte rechts bleibt mit
+   Abschnitt Mini-Apps mit Sync-Hinweis und je Mini-App einer Zeile aus dem Store, Abschnitt Einrichtung,
+   Zustand rechts, Gerät unten). Die Detailfläche der Übersicht zeigt nur Uhr, Datum, Startfeld, Dock und
+   den Watch-Chip. Die Statusspalte rechts bleibt mit
    `safeAreaInset(edge: .trailing, 64)` frei.
 6. **Fensterchrom**: `OrbitWindow` (Kopf mit Zurück, Symbol, Titel, Untertitel, Aktionen und
    Zustands-Chip) für `MiniAppScreen` und die drei Einrichtungsseiten. Die Inhalte der Einrichtung bleiben

@@ -35,6 +35,7 @@ const P = {
   sidebar: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M9.5 4.5v15M5.5 8h1.5M5.5 11h1.5"/>',
   chevron: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
   flash: '<path d="M9 3h6l-1 6h-4zM10 9h4v12h-4z"/>',
+  sync: '<path d="M19.5 9A7.5 7.5 0 0 0 6 6.5L4.5 8M4.5 15A7.5 7.5 0 0 0 18 17.5L19.5 16"/><path d="M4.5 4v4h4M19.5 20v-4h-4"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6"/>',
   camera: '<rect x="3.5" y="7" width="17" height="12.5" rx="3"/><circle cx="12" cy="13.2" r="3.4"/><path d="M8.5 7l1.4-2.5h4.2L15.5 7"/>',
 };
@@ -929,7 +930,6 @@ ${statusBar()}
   <div style="font-size:16px;font-weight:600;margin-top:8px">Samstag, 12. Dezember</div>
 </div>
 <div class="fr2" style="position:absolute;left:20px;right:20px;top:258px;height:50px;border-radius:16px;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;font-size:16px;color:var(--fg2)">${icon('search', 19)}<span style="flex:1">Öffnen, fragen, erstellen</span><span class="ek">/</span></div>
-${eStepsWidget(night, 20, 324, 186)}
 <div class="fr" style="position:absolute;left:16px;right:16px;top:676px;height:62px;border-radius:20px;display:flex;align-items:center;padding:0 6px">
   ${eSetup.map(([ic, n, st, on], i) => `${i ? `<i style="width:1px;height:30px;background:${night ? 'rgba(255,255,255,.14)' : 'rgba(29,25,52,.1)'}"></i>` : ''}<div style="flex:1;display:flex;align-items:center;gap:9px;padding:0 10px"><span style="color:var(--fg2);display:flex">${icon(ic, 19)}</span><div><div style="font-size:13.5px;font-weight:600">${n}</div><div style="font-size:11.5px;color:var(--fg2);display:flex;align-items:center;gap:5px;margin-top:1px"><i class="dot${on ? '' : ' off'}" style="width:6px;height:6px"></i>${st}</div></div></div>`).join('')}
 </div>
@@ -947,7 +947,7 @@ function eSidebar(night, sel = 'home') {
   <div style="display:flex;align-items:center;gap:9px;padding:2px 8px 14px;font-size:17px;font-weight:700">${logo(22)}Orbit<span style="flex:1"></span><span style="color:var(--fg2);display:flex">${icon('sidebar', 18)}</span></div>
   <div class="fr2" style="height:36px;border-radius:10px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;font-size:14px;color:var(--fg2);margin-bottom:10px;box-shadow:none">${icon('search', 16)}<span style="flex:1">Suchen</span><span class="ek">/</span></div>
   ${nav('home', 'Übersicht', { sel: sel === 'home' })}
-  <div class="esec">Mini-Apps<span style="display:flex">${icon('plus', 14, 2)}</span></div>
+  <div class="esec">Mini-Apps<span style="display:flex;align-items:center;gap:4px;font-weight:500">${icon('sync', 13, 2)}synchronisiert</span></div>
   ${nav('walk', 'Schritte', { sel: sel === 'steps', app: mini, trail: '<span class="num" style="font-size:12.5px;color:var(--fg2)">6.843</span>' })}
   ${nav('plus', 'Neue Mini-App')}
   <div class="esec">Einrichtung</div>
@@ -966,7 +966,6 @@ function homeInnerE(night) {
   const body = `<div class="e" style="position:absolute;inset:0">${bergsee(w, h, { night, hy: h * 0.62, sunX: 0.8, sunH: 0.64 })}
 ${sideStatus()}
 ${eSidebar(night)}
-${eStepsWidget(night, side + 20, 18, 196)}
 <span class="fr" style="position:absolute;right:${w - right + 16}px;top:20px;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:15px;font-size:12.5px;font-weight:500;color:var(--fg2);box-shadow:none"><i class="dot"></i>Watch verbunden</span>
 <div style="position:absolute;left:${side}px;width:${right - side}px;top:104px;text-align:center">
   <div class="clock" style="font-size:108px">20:41</div>
@@ -1034,7 +1033,7 @@ function stepsContent(night, big = 196) {
 
 function stepsE(night) {
   const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${statusBar()}${eSysBar()}
-${eWindow({ tile: stepsTile(), title: 'Schritte', sub: 'Deine Schritte heute und dein Tagesziel.', actions: ['widget', 'more'] }, stepsContent(night), eScoped('Schritte ändern …'))}
+${eWindow({ tile: stepsTile(), title: 'Schritte', sub: 'Mini-App · synchronisiert um 20:38', actions: ['widget', 'more'] }, stepsContent(night), eScoped('Schritte ändern …'))}
 <div class="homebar" style="background:var(--fg)"></div></div>`;
   return ePage(`miniapp-steps-e-${night ? 'nacht' : 'hell'}`, night, 402, 874, body);
 }
@@ -1048,7 +1047,7 @@ function stepsInnerE(night) {
   <div style="height:8px;border-radius:4px;background:${night ? 'rgba(255,255,255,.1)' : 'rgba(29,25,52,.08)'};margin-top:18px;overflow:hidden"><i style="display:block;height:100%;width:68.4%;border-radius:4px;background:${g}"></i></div>
   <div class="card" style="margin-top:22px"><div class="row"><span style="color:var(--fg2);display:flex">${icon('widget', 20)}</span><div style="flex:1"><div style="font-size:15px;font-weight:600">Als Widget und auf der Watch</div><div style="font-size:12.5px;color:var(--fg2)">Klein, Mittel, Sperrbildschirm, Komplikation</div></div><span style="color:var(--fg3)">${icon('chevron', 17)}</span></div></div></div></div>`;
   const body = `<div class="e" style="position:absolute;inset:0">${bergsee(w, h, { night, hy: h * 0.62, sunX: 0.8, sunH: 0.64 })}${sideStatus()}${eSidebar(night, 'steps')}
-${eWindow({ left: side + 18, right: w - right + 14, top: 16, bottom: 16, tile: stepsTile(), title: 'Schritte', sub: 'Deine Schritte heute und dein Tagesziel.', actions: ['widget', 'more'] }, content, eScoped('Schritte ändern …'))}</div>`;
+${eWindow({ left: side + 18, right: w - right + 14, top: 16, bottom: 16, tile: stepsTile(), title: 'Schritte', sub: 'Mini-App · synchronisiert um 20:38', actions: ['widget', 'more'] }, content, eScoped('Schritte ändern …'))}</div>`;
   return ePage(`miniapp-steps-inner-e-${night ? 'nacht' : 'hell'}`, night, w, h, body);
 }
 
@@ -1066,7 +1065,7 @@ ${statusBar()}
   <span style="font-size:16px;font-weight:600;color:${g}">Abbrechen</span></div>
 <div style="position:absolute;left:16px;right:16px;top:126px">
   <div class="eh" style="padding-top:4px">Mini-Apps</div>
-  <div class="card"><div class="row">${stepsTile(36)}<div style="flex:1"><div style="font-size:15px;font-weight:600">Schritte</div><div style="font-size:12.5px;color:var(--fg2)">6.843 von 10.000 · 68 %</div></div><span class="pill">Öffnen</span></div></div>
+  <div class="card"><div class="row">${stepsTile(36)}<div style="flex:1"><div style="font-size:15px;font-weight:600">Schritte</div><div style="font-size:12.5px;color:var(--fg2)">Mini-App · synchronisiert · 6.843 Schritte</div></div><span class="pill">Öffnen</span></div></div>
   <div class="eh">Neue Mini-App</div>
   <div class="card" style="padding:14px">
     <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:${g}">${icon('sparkle', 16)}Vorschlag von Orbit</div>
