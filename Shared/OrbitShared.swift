@@ -3,7 +3,7 @@ import Foundation
 public enum OrbitShared {
     public static let appGroup = "group.dev.rudek.orbit"
     public static let cloudContainer = "iCloud.dev.rudek.orbit"
-    /// The URL scheme the app answers, e.g. `orbit://miniapp/steps` from a widget tap.
+    /// The URL scheme the app answers, e.g. `orbit://miniapp/<id>` from a widget tap.
     public static let urlScheme = "orbit"
 
     public static var defaults: UserDefaults? {
@@ -24,5 +24,11 @@ public enum OrbitShared {
 
     public static func miniAppURL(id: String) -> URL {
         URL(string: "\(urlScheme)://miniapp/\(id)")!
+    }
+
+    /// The id in `orbit://miniapp/<id>`, the link a widget or complication opens.
+    public static func miniAppID(in url: URL) -> String? {
+        guard url.scheme == urlScheme, url.host() == "miniapp" else { return nil }
+        return url.pathComponents.dropFirst().first
     }
 }

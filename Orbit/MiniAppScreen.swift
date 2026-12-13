@@ -5,8 +5,6 @@ struct MiniAppScreen: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot
     let healthNotice: HealthNotice?
-    let isBuiltin: Bool
-    let isModifiedBuiltin: Bool
     /// Who published it to Executor; nil when it only exists on this phone.
     let source: String?
     let hasConflict: Bool
@@ -14,7 +12,7 @@ struct MiniAppScreen: View {
     let perform: (Action) -> Void
 
     enum Action {
-        case showWidgets, edit, delete, restore, sendToT3, takeExecutorVersion, requestHealth, requestHealthRecords
+        case showWidgets, edit, delete, sendToT3, takeExecutorVersion, requestHealth, requestHealthRecords
     }
 
     var body: some View {
@@ -54,12 +52,7 @@ struct MiniAppScreen: View {
                 if canSendToT3 {
                     Button("An T3 Code senden …", systemImage: "paperplane") { perform(.sendToT3) }
                 }
-                if isModifiedBuiltin {
-                    Button("Original wiederherstellen", systemImage: "arrow.uturn.backward") { perform(.restore) }
-                }
-                if !isBuiltin {
-                    Button("Löschen", systemImage: "trash", role: .destructive) { perform(.delete) }
-                }
+                Button("Löschen", systemImage: "trash", role: .destructive) { perform(.delete) }
             }
         }
     }

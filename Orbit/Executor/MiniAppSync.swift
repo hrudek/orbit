@@ -131,12 +131,11 @@ struct MiniAppSyncReport: Equatable, Sendable {
     }
 }
 
-/// Applies Executor's changes to the mini-app files. Built-ins always win, every manifest is validated
-/// again, a mini-app that only exists on this phone is never touched, and a mini-app changed or deleted
-/// on the phone since the last sync is kept and reported as a conflict.
+/// Applies Executor's changes to the mini-app files. Every manifest is validated again, a mini-app that
+/// only exists on this phone is never touched, and a mini-app changed or deleted on the phone since the
+/// last sync is kept and reported as a conflict.
 struct MiniAppSyncApplier: Sendable {
     var store: MiniAppStore
-    var builtinIDs: Set<String>
 
     private enum Outcome {
         case unchanged, written, deleted
@@ -165,7 +164,6 @@ struct MiniAppSyncApplier: Sendable {
 
     private func apply(_ change: MiniAppChangeSet.Change, to state: inout ExecutorSyncState) -> Outcome {
         guard MiniAppValidator.isValidID(change.id) else { return .skipped("ungültige ID") }
-        guard !builtinIDs.contains(change.id) else { return .skipped("eingebaute Mini-App") }
         let local = store.manifest(id: change.id)
         guard var known = state.apps[change.id] else {
             return applyUnknown(change, local: local, to: &state)

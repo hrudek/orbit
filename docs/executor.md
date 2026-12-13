@@ -46,8 +46,8 @@ stores the revision and a fingerprint of the version both sides last agreed on. 
 leaves a tombstone until Executor has deleted the app too. Pulling then works like this:
 
 - A changed manifest is validated again (`MiniAppValidator`) and written. Widget timelines are reloaded.
-- A built-in mini-app (`steps`) and a mini-app that only exists on the phone are never touched. If
-  Executor has a different mini-app with the same id, that becomes a conflict.
+- A mini-app that only exists on the phone is never touched. If Executor has a different mini-app with
+  the same id, that becomes a conflict.
 - If a mini-app was changed or deleted on the phone since the last sync, a remote change or deletion
   does not replace it. It becomes a conflict („Konflikt · lokal behalten“). Under Executor › Konflikte, or in
   the mini-app's menu, „Executor-Version übernehmen“ takes Executor's version; „Lokal behalten“ publishes
@@ -61,7 +61,7 @@ agreed on (0 for a new mini-app). If Executor has a newer version, it rejects th
 `MINIAPP_CONFLICT`; Orbit then pulls again in the same sync, and the change becomes a conflict instead of
 replacing that version. If that pull does not bring the newer version, Orbit reads it with
 `orbit.miniapps.get`. Each mini-app is pushed on its own: a failed push is listed under the sync status
-and retried on the next sync without holding back the others. Built-in mini-apps stay local. A synced
+and retried on the next sync without holding back the others. A synced
 mini-app shows „Über Executor · <source>“.
 
 A save also knows the version the edit started from. If a sync replaced that version with Executor's

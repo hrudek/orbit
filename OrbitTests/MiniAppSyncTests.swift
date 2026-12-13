@@ -5,7 +5,7 @@ struct MiniAppSyncTests {
     let directory = FileManager.default.temporaryDirectory.appending(path: "orbit-sync-\(UUID().uuidString)", directoryHint: .isDirectory)
     var store: MiniAppStore { MiniAppStore(directory: directory.appending(path: "MiniApps", directoryHint: .isDirectory)) }
     var stateStore: ExecutorSyncStateStore { ExecutorSyncStateStore(url: directory.appending(path: "executor-sync.json")) }
-    var applier: MiniAppSyncApplier { MiniAppSyncApplier(store: store, builtinIDs: ["steps"]) }
+    var applier: MiniAppSyncApplier { MiniAppSyncApplier(store: store) }
 
     static func manifest(_ id: String, name: String = "Hallo", version: Int = 1) -> JSONValue {
         let json = AIFixtures.manifestJSON
@@ -67,9 +67,7 @@ struct MiniAppSyncTests {
         #expect(state.revision == 7)
     }
 
-    @Test func neverTouchesBuiltinsOrPhoneOnlyAppsAndRejectsInvalidManifests() throws {
-        let builtin = try MiniAppManifest.decode(Data(contentsOf: Fixtures.stepsManifestURL))
-        try store.save(builtin)
+    @Test func neverTouchesPhoneOnlyAppsAndRejectsInvalidManifests() throws {
         let phoneOnly = try local("mein-zaehler")
         try store.save(phoneOnly)
         var invalid = Self.manifest("kaputt")
@@ -79,7 +77,6 @@ struct MiniAppSyncTests {
         }
         var state = ExecutorSyncState()
         let report = applier.apply(MiniAppChangeSet(revision: 12, changes: [
-            Self.put("steps", revision: 8, name: "Fremd", version: 99),
             Self.put("mein-zaehler", revision: 9, name: "Fremd"),
             Self.delete("mein-zaehler", revision: 10),
             .init(id: "kaputt", revision: 11, deleted: false, manifest: invalid),
@@ -88,11 +85,9 @@ struct MiniAppSyncTests {
         ]), to: &state)
         #expect(report.written.isEmpty)
         #expect(report.deleted.isEmpty)
-        #expect(report.skipped.map(\.id) == ["steps", "kaputt", "anders"])
-        #expect(report.skipped[0].reason == "eingebaute Mini-App")
-        #expect(report.skipped[1].reason.contains("unknown data key"))
+        #expect(report.skipped.map(\.id) == ["kaputt", "anders"])
+        #expect(report.skipped[0].reason.contains("unknown data key"))
         #expect(report.conflicts.map(\.id) == ["mein-zaehler", "mein-zaehler"])
-        #expect(store.manifest(id: "steps") == builtin)
         #expect(store.manifest(id: "mein-zaehler") == phoneOnly)
         #expect(store.manifest(id: "kaputt") == nil)
         #expect(state.revision == 12)
@@ -599,7 +594,7 @@ struct MiniAppSyncTests {
 }
 
 struct T3TaskTests {
-    let steps = try! MiniAppManifest.decode(Data(contentsOf: Fixtures.stepsManifestURL))
+    let steps = try! Fixtures.stepsManifest()
 
     @Test func buildsTheLaunchRequestForTheOrbitProject() throws {
         let requestID = UUID(uuidString: "2B9C7A43-1F7B-4C40-9C7E-58F4B6E2B0D1")!
@@ -607,7 +602,7 @@ struct T3TaskTests {
         #expect(input["accountId"] == "acc_29545390-78df-45dc-bfc2-1e0b27b014a1")
         let launch = try #require(input["input"])
         #expect(launch["projectId"] == "mcp:91a8cba3-f1cb-4f49-9b8b-951fa6d175e8")
-        #expect(launch["title"] == "Orbit: Schritte – Zeig zusätzlich die Wochensumme")
+        #expect(launch["title"] == "Orbit: Steps – Zeig zusätzlich die Wochensumme")
         #expect(launch["workspaceStrategy"] == ["type": "worktree", "baseRef": "origin/main", "startFromOrigin": true])
         #expect(launch["clientRequestId"] == "2b9c7a43-1f7b-4c40-9c7e-58f4b6e2b0d1")
         let message = try #require(launch["message"]?.string)

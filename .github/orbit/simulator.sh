@@ -72,16 +72,14 @@ run_tests() {
   xcrun simctl delete "$udid" || true
 }
 
-# The iOS app runs with sample data (-OrbitDemoData) so no permission prompt covers it;
-# -OrbitRoute opens a screen (see OrbitRoute in Orbit/Navigation.swift).
+# Both apps run with sample data (-OrbitDemoData) so no permission prompt covers them. Orbit ships no
+# mini-apps: -OrbitDemoMiniApps fills the store from docs/examples, and without it the empty state shows.
+# -OrbitRoute opens a phone screen (see OrbitRoute in Orbit/Navigation.swift), -OrbitMiniApp a mini-app on the watch.
+fixtures="$PWD/docs/examples"
 launch() {
   local udid=$1 bundle=$2; shift 2
   xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
-  if [[ "$bundle" == dev.rudek.orbit ]]; then
-    xcrun simctl launch "$udid" "$bundle" -OrbitDemoData YES "$@" >/dev/null
-  else
-    xcrun simctl launch "$udid" "$bundle" >/dev/null
-  fi
+  xcrun simctl launch "$udid" "$bundle" -OrbitDemoData YES "$@" >/dev/null
 }
 
 shoot() {
@@ -91,19 +89,30 @@ shoot() {
   xcrun simctl bootstatus "$udid" -b >/dev/null
   xcrun simctl status_bar "$udid" override --time 9:41 >/dev/null 2>&1 || true
   xcrun simctl install "$udid" "$app"
-  launch "$udid" "$bundle"
+  if [[ "$bundle" == dev.rudek.orbit ]]; then
+    launch "$udid" "$bundle" -OrbitRoute overview
+  else
+    launch "$udid" "$bundle"
+  fi
   sleep "${SETTLE_SECONDS:-8}"
+  capture "$udid" "$out/$name-empty"
+  launch "$udid" "$bundle" -OrbitDemoMiniApps "$fixtures"
+  sleep "${ROUTE_SECONDS:-7}"
   capture "$udid" "$out/$name"
   if [[ "$bundle" == dev.rudek.orbit ]]; then
-    for route in overview miniapp/steps widgets/steps health widgets watch keyboard permissions ai executor; do
-      launch "$udid" "$bundle" -OrbitRoute "$route"
+    for route in overview miniapp/steps widgets/steps miniapp/sleep health widgets watch keyboard permissions ai executor; do
+      launch "$udid" "$bundle" -OrbitDemoMiniApps "$fixtures" -OrbitRoute "$route"
       sleep "${ROUTE_SECONDS:-7}"
       capture "$udid" "$out/$name-${route//\//-}"
     done
     xcrun simctl ui "$udid" appearance dark
-    launch "$udid" "$bundle" -OrbitRoute miniapp/steps
+    launch "$udid" "$bundle" -OrbitDemoMiniApps "$fixtures" -OrbitRoute miniapp/steps
     sleep "${ROUTE_SECONDS:-7}"
     capture "$udid" "$out/$name-dark"
+  else
+    launch "$udid" "$bundle" -OrbitDemoMiniApps "$fixtures" -OrbitMiniApp steps
+    sleep "${ROUTE_SECONDS:-7}"
+    capture "$udid" "$out/$name-steps"
   fi
   xcrun simctl shutdown "$udid" || true
   echo "Captured $name"

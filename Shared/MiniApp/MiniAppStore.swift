@@ -53,27 +53,22 @@ public struct MiniAppStore: Sendable {
         try FileManager.default.removeItem(at: url(for: id))
     }
 
-    /// Installs built-in manifests that are missing or older than the bundled copy.
-    /// Returns the ids it wrote.
-    @discardableResult
-    public func installBuiltins(from urls: [URL]) -> [String] {
-        var installed: [String] = []
-        for url in urls {
-            guard let bundled = try? MiniAppManifest.decode(Data(contentsOf: url)) else { continue }
-            if let existing = manifest(id: bundled.id), existing.version >= bundled.version { continue }
-            if (try? save(bundled)) != nil {
-                installed.append(bundled.id)
-            }
+    /// Makes the store hold exactly these manifests; the watch app mirrors the phone's mini-apps this way.
+    public func replaceAll(with manifests: [MiniAppManifest]) throws {
+        let kept = Set(manifests.map(\.id))
+        for stale in all().map(\.id) where !kept.contains(stale) {
+            try delete(id: stale)
         }
-        return installed
+        for manifest in manifests {
+            try save(manifest)
+        }
     }
 
-    /// Built-in manifests ship as `<id>.miniapp.json` resources.
-    public static func builtinURLs(in bundle: Bundle) -> [URL] {
-        bundle.paths(forResourcesOfType: "json", inDirectory: nil)
-            .filter { $0.hasSuffix(".miniapp.json") }
-            .sorted()
-            .map { URL(filePath: $0) }
+    /// Screenshots only (`-OrbitDemoData YES -OrbitDemoMiniApps <folder>`): fills the store from a folder of
+    /// fixture manifests such as `docs/examples`. Orbit itself ships no mini-apps.
+    public func installDemoMiniApps(defaults: UserDefaults = .standard) {
+        guard let folder = defaults.string(forKey: "OrbitDemoMiniApps") else { return }
+        try? replaceAll(with: MiniAppStore(directory: URL(filePath: folder, directoryHint: .isDirectory)).all())
     }
 
     private func url(for id: String) -> URL {
@@ -103,14 +98,14 @@ public struct SnapshotStore: Sendable {
         try Self.encoder.encode(snapshot).write(to: url, options: .atomic)
     }
 
-    private static var encoder: JSONEncoder {
+    static var encoder: JSONEncoder {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = .sortedKeys
         return encoder
     }
 
-    private static var decoder: JSONDecoder {
+    static var decoder: JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder

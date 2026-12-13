@@ -85,14 +85,14 @@ struct WatchScreen: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Text("Zeigt deine heutigen Schritte und den Fortschritt zum Tagesziel auf dem Zifferblatt.")
+                Text("The watch app shows the mini-apps on this iPhone. Its complication shows one of them on the watch face.")
                 Steps([
-                    "Halte das Zifferblatt der Apple Watch gedrückt und tippe auf „Bearbeiten“.",
-                    "Wische bis zu den Komplikationen und tippe auf einen Platz.",
-                    "Wähle unter „Orbit“ die Komplikation „Schritte“ und drücke die Digital Crown.",
+                    "Touch and hold the Apple Watch face, then tap Edit.",
+                    "Swipe to the complications and tap a slot.",
+                    "Under Orbit, choose a “Mini-App” complication and press the Digital Crown.",
                 ])
             } header: {
-                Text("Komplikation „Schritte“")
+                Text("Mini-App complication")
             }
             if state == .appMissing {
                 Section("Orbit auf der Watch installieren") {

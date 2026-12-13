@@ -2,10 +2,10 @@ import Foundation
 import Testing
 
 struct ManifestTests {
-    @Test func bundledStepsManifestDecodesAndValidates() throws {
+    @Test func stepsExampleDecodesAndValidates() throws {
         let manifest = try Fixtures.stepsManifest()
         #expect(manifest.id == "steps")
-        #expect(manifest.name == "Schritte")
+        #expect(manifest.name == "Steps")
         #expect(manifest.tint == .named(.green))
         #expect(manifest.widgets.families == [.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         #expect(MiniAppValidator.issues(in: manifest) == [])

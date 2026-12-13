@@ -16,8 +16,7 @@ final class OrbitModel {
     let health = HealthAccess()
     let systemData: SystemDataProvider
     let permissions: DataPermissions
-    /// Built-in mini-apps: not deletable, restorable after an AI edit.
-    let builtins: [String: MiniAppManifest]
+    let watch = WatchStatus()
     let apiKeys: any APIKeyStore
     let aiSettings = AISettings()
     let modelCache: AIModelCache
@@ -34,15 +33,13 @@ final class OrbitModel {
         demoMode = UserDefaults.standard.bool(forKey: "OrbitDemoData")
         apiKeys = demoMode ? DemoAI.keys : KeychainAPIKeyStore()
         modelCache = demoMode ? DemoAI.modelCache() : AIModelCache()
-        let builtinURLs = MiniAppStore.builtinURLs(in: .main)
-        let bundled = Dictionary(builtinURLs.compactMap { try? MiniAppManifest.decode(Data(contentsOf: $0)) }.map { ($0.id, $0) },
-                                 uniquingKeysWith: { first, _ in first })
-        builtins = bundled
-        miniAppStore.installBuiltins(from: builtinURLs)
+        LegacyBuiltins.removeUnedited(from: miniAppStore)
+        if demoMode {
+            miniAppStore.installDemoMiniApps()
+        }
         miniApps = miniAppStore.all()
         snapshot = snapshotStore.load()
-        executor = ExecutorService(store: KeychainExecutorCredentialStore(),
-                                   applier: MiniAppSyncApplier(store: .shared, builtinIDs: Set(bundled.keys)),
+        executor = ExecutorService(store: KeychainExecutorCredentialStore(), applier: MiniAppSyncApplier(store: .shared),
                                    clientVersion: Bundle.main.marketingVersion)
         let live = LiveSystemDataReaders(health: health)
         let readers: any SystemDataReading = demoMode ? DemoSystemDataReaders() : live
@@ -54,6 +51,8 @@ final class OrbitModel {
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
         live.requestHealth = { [weak self] in await self?.requestHealthAccess() }
         refreshAIStatus()
+        watch.start()
+        sendToWatch()
     }
 
     // MARK: Mini-apps
@@ -63,35 +62,25 @@ final class OrbitModel {
     /// `base` is the version an edit started from, so a sync that changed the mini-app meanwhile
     /// turns the save into a conflict instead of losing Executor's version.
     func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) throws {
-        if builtins[manifest.id] == nil {
-            try executor.save(manifest, base: base)
-        } else {
-            try miniAppStore.save(manifest)
-        }
+        try executor.save(manifest, base: base)
         miniAppsChanged()
     }
 
     func delete(id: String) async throws {
-        guard builtins[id] == nil else { return }
         try await executor.delete(id: id)
         miniAppsChanged()
-    }
-
-    /// Puts the bundled copy back over an AI edit of a built-in mini-app.
-    func restoreBuiltin(id: String) throws {
-        guard let builtin = builtins[id] else { return }
-        try miniAppStore.save(builtin)
-        miniAppsChanged()
-    }
-
-    func isModifiedBuiltin(_ manifest: MiniAppManifest) -> Bool {
-        builtins[manifest.id].map { $0 != manifest } ?? false
     }
 
     private func miniAppsChanged() {
         miniApps = miniAppStore.all()
         WidgetCenter.shared.reloadAllTimelines()
+        sendToWatch()
         Task { await readHealth() }
+    }
+
+    /// The watch app renders the same mini-apps and shows the phone's values for keys it cannot read itself.
+    private func sendToWatch() {
+        watch.send(WatchPayload(miniApps: miniApps, snapshot: snapshot))
     }
 
     // MARK: Health
@@ -238,6 +227,7 @@ final class OrbitModel {
         }
         lastReload = (snapshot, now)
         WidgetCenter.shared.reloadAllTimelines()
+        sendToWatch()
     }
 }
 

@@ -76,7 +76,7 @@ targets:
     sources:
       - OrbitTests
       - Shared
-      - Orbit/MiniApps
+      - Orbit/LegacyBuiltins.swift
       - Orbit/Navigation.swift
       - Orbit/SetupState.swift
       - Orbit/SystemData
@@ -89,6 +89,8 @@ targets:
       - path: docs/miniapp.schema.json
         buildPhase: resources
       - path: docs/examples/sleep.miniapp.json
+        buildPhase: resources
+      - path: docs/examples/steps.miniapp.json
         buildPhase: resources
     info:
       path: OrbitTests/Info.plist
@@ -162,6 +164,8 @@ targets:
     sources:
       - OrbitWatch
       - Shared
+      - Orbit/Health
+      - OrbitWidgets/WidgetData.swift
     dependencies:
       - target: OrbitWatchWidgets
         embed: true
@@ -173,7 +177,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
         WKCompanionAppBundleIdentifier: dev.rudek.orbit
-        NSHealthShareUsageDescription: Orbit liest Gesundheitsdaten wie Schritte, um sie auf der Watch anzuzeigen.
+        NSHealthShareUsageDescription: Orbit reads Health data such as steps and sleep to show it in your mini-apps on Apple Watch.
         NSHealthUpdateUsageDescription: Orbit schreibt Gesundheitsdaten nur, wenn eine Mini-App das ausdrücklich tut.
     settings:
       base:
@@ -189,8 +193,9 @@ targets:
     sources:
       - OrbitWatchWidgets
       - Shared
-      - OrbitWatch/StepSnapshot.swift
-      - OrbitWatch/StepReader.swift
+      - Orbit/Health
+      - OrbitWidgets/MiniAppWidget.swift
+      - OrbitWidgets/WidgetData.swift
     info:
       path: OrbitWatchWidgets/Info.plist
       properties:
