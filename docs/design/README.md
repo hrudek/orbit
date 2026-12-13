@@ -1,36 +1,44 @@
-# Orbit: Design „Bergsee“ (E)
+# Orbit: Design „Bergsee“ (E) · Runde 7 „Orbit OS“
 
 Orbit ist ein persönliches Betriebssystem in einer App. Es hält kleine Mini-Apps (JSON, gezeichnet vom
 festen Komponentenkatalog, siehe `docs/miniapp-format.md`) und zeigt sie in der App, als Widgets und als
 Watch-Komplikationen.
 
-**Entschieden: Richtung E „Bergsee“.** Eine gemalte Seenlandschaft steht im Vordergrund. Die Bedienung
-schwebt als leichtes Milchglas darüber. Im hellen Modus zeigt sie Dämmerung („hell“), im dunklen Modus
-wechselt Orbit automatisch zur gleichen Szene zur blauen Stunde („Nacht“).
+**Entschieden: Richtung E „Bergsee“**, in Runde 7 verfeinert: Wer Orbit öffnet, soll nicht in einer App
+landen, sondern auf dem Home-Bildschirm eines eigenen Betriebssystems. Die Eingabe ist der Haupteingang,
+Einstellungen und Zustand liegen hinter dem Orbit-Knopf, und Mini-Apps öffnen sich als eigenständige Apps.
+Alle UI-Texte in den Mockups sind Englisch (die App wird englisch zuerst).
 
 ![Alle Bildschirme in E, hell und Nacht](mockups/png/overview-e.png)
 
 Werte stehen in [`tokens.json`](tokens.json), die Mockups in [`mockups/`](mockups/) und die
-Hintergrund-Assets für die App in [`assets/`](assets/).
+Hintergrund-Assets für die App in [`assets/`](assets/). Zur Auswahl stehen außerdem vier weitere
+Hintergründe ([Übersicht](mockups/png/overview-wallpapers.png)) und die frische Alternative F
+([Übersicht](mockups/png/overview-f.png)).
 
 ## Prinzipien
 
-1. **Das Bild trägt die Stimmung.** Die Landschaft ist auf beiden Displays vollständig sichtbar, nicht
-   nur als Kopfleiste. Die UI bleibt leicht und deckt so wenig wie möglich ab.
-2. **Milchglas statt Karten.** Helle Flächen (Weiß 62–82 %) mit 24–30 pt Unschärfe, dunkle Schrift und
-   weiche Schatten. Nachts ist es dunkles Indigo mit heller Schrift.
-3. **OS-Gefühl durch Struktur.** Es gibt eine Systemleiste, ein Startfeld als Haupteingang, ein Dock,
-   innen eine Seitenleiste und für jede Mini-App und jeden Systembereich dasselbe Fensterchrom.
-4. **Nur echte Inhalte.** Übersicht, die synchronisierte Mini-App Schritte, Neue Mini-App sowie die
-   Bereiche Widgets, Watch und Tastatur, wie sie die App heute hat.
-5. **Ein Akzent.** Violett (`#6A4DF0` hell, `#B9A6FF` Nacht) für Fokus und Aktionen. Grün nur für
+1. **Ein eigenes Betriebssystem, kein App-Fenster.** Beim Öffnen sieht man nur Hintergrund, Uhr, Datum
+   und das Eingabefeld. Es gibt keine Markenleiste, keine Kopfzeile und keine Zustands-Chips. Orbit kopiert
+   nicht den iPhone-Home-Bildschirm: Es gibt kein Symbolraster auf der Startseite, sondern die Eingabe.
+2. **Eingabe zuerst.** Das Feld „Ask, tell, or build anything“ ist das größte und hellste Element unter
+   der Uhr, mit ✦-Symbol, Mikrofon und einem weichen Akzent-Halo. Darunter stehen höchstens drei
+   Vorschlags-Chips. Fragen, Sagen und Bauen laufen alle über dieses Feld.
+3. **Mini-Apps sind eigenständige Apps.** Sie haben ein eigenes Symbol, stehen im Launcher „Apps“ und im
+   Dock und öffnen sich in einem eigenen, fast deckenden App-Fenster mit eigener Farbe oben, eigener
+   Titelzeile, „Edit“ (✦, ändern per KI) und Schließen. Sie sind nicht in die Startseite eingebaut.
+4. **Einstellungen und Zustand sind versteckt, aber nah.** Außen öffnet der runde Orbit-Knopf oben links
+   eine Schublade: dieselbe Seitenleiste wie innen, mit Home, Apps, Mini-Apps, Kurzbefehlen, dem Zustand
+   (Executor, KI-Anbieter, Datenzugriff, Watch), Logs und Einstellungen. Innen ist die Seitenleiste immer
+   sichtbar.
+5. **Das Bild trägt die Stimmung.** Die Landschaft ist auf beiden Displays vollständig sichtbar. Die UI
+   bleibt leichtes Milchglas, App-Fenster sind deckender, damit sie sich vom System abheben.
+6. **Ein Akzent.** Violett (`#6A4DF0` hell, `#B9A6FF` Nacht) für Eingabe, Fokus und Aktionen. Grün nur für
    Schritte und den Zustand „aktiv“.
-6. **Die Übersicht bleibt frei.** Sie zeigt nie Widget-Karten, nur Uhr, Datum, Startfeld, Dock und
-   Zustand. Mini-Apps erreicht man über Seitenleiste, Dock und Startfeld. So bleibt sie auch mit vielen
-   Mini-Apps ruhig.
-7. **Mini-Apps kommen von außen.** Sie sind nicht fest in die App eingebaut, sondern werden
-   synchronisiert (Schritte kommt per Sync). Die Mockups zeigen Schritte deshalb als eine Mini-App unter
-   möglicherweise mehreren, mit dem Hinweis „synchronisiert“.
+7. **Nur echte Inhalte.** KI-Eingabe und neue Mini-App, Mini-Apps (Schritte, synchronisiert, als eine unter
+   möglicherweise mehreren), vom Nutzer hinzugefügte Kurzbefehle und Links (nichts ist vorbelegt), Logs und
+   die Einstellungen: KI-Anbieter und Modelle, Executor, Datenzugriff, Widgets, Watch und optional ein Foto
+   aus Fotos als Hintergrund. Es gibt keine Widget-Karten auf der Startseite.
 
 ## Hintergrund „Bergsee“
 
@@ -64,55 +72,76 @@ Filter (Unschärfe, Rauschen). Sie dienen deshalb als Quelle, nicht direkt als A
 
 ## Bildschirme
 
-### Äußeres Display (hochkant)
-- **Systemleiste**: Orbit-Marke links, rechts ein Chip mit dem Watch-Zustand.
-- **Übersicht**: große Uhr, Datum und das Startfeld „Öffnen, fragen, erstellen“ mit `/`. Es gibt keine
-  Widget-Karten, die Landschaft bleibt frei. Unten liegt die Einrichtungszeile mit Widgets, Watch und
-  Tastatur samt Zustand, darunter das Dock mit den Mini-Apps (hier Schritte), Neue Mini-App und Alle
-  Mini-Apps.
-- **Mini-App geöffnet** (`miniapp-steps-e-*`): Ein Milchglas-Fenster liegt über dem Bild. Oben stehen
-  „‹ Übersicht“, „Als Widget“ und „Mehr“. Darunter folgen App-Symbol, Name und Sync-Stand. Den Inhalt
-  rendert das Manifest. Unten sitzt das Startfeld, eingeschränkt auf die App („Schritte ändern …“).
-- **Launcher und KI** (`launcher-e-*`): Das Startfeld wächst über die weichgezeichnete Landschaft.
-  Treffer unter „Mini-Apps“ lassen sich direkt öffnen. Darunter steht ein Vorschlag „Neue Mini-App“ mit
-  einer echt gerenderten Vorschau und den Aktionen „Erstellen“ und „Anpassen“. Kürzel: `/neu`, `/widget`,
-  `/watch`.
-- **Einrichtung** (`setup-widgets|watch|tastatur-e-*`): dasselbe Fensterchrom mit System-Symbol und
-  Zustands-Chip. Die Inhalte kommen 1:1 aus `SetupScreens.swift`: nummerierte Anleitungen,
-  „Mini-Apps mit Widget“ mit Vorschau, die Komplikation „Schritte“, „Einstellungen öffnen“ und das
-  Testfeld „Hier tippen“.
+### Äußeres Display (402 × 874 pt, hochkant)
+- **Home** (`home-outer-e-*`): Orbit-Knopf oben links, Uhr, Datum, Eingabefeld, drei Vorschläge
+  („New mini-app“, „How did I sleep?“, „Steps today“). Unten das Dock: der Launcher „Apps“, dann
+  Angeheftetes (hier Schritte). Sonst nichts.
+- **Schublade** (`drawer-outer-e-*`): Ein Tipp auf den Orbit-Knopf zieht die Seitenleiste von links herein,
+  die Startseite dahinter wird abgedunkelt. Unten stehen Logs und Settings mit der Version.
+- **Apps** (`apps-outer-e-*`): der Launcher. Mini-Apps (Schritte, „New“), „Shortcuts and links“ mit
+  leerem „Add“-Platz und System (Settings, Logs). Unten bleibt die Eingabe („Find an app or ask Orbit“).
+- **Mini-App-Fenster** (`miniapp-steps-e-*`): Schritte als eigene App. Fast deckendes Fenster mit grüner
+  Tönung oben, Schließen, „Edit“ und „Mehr“. Den Inhalt rendert das Manifest.
+- **Eingabe beim Tippen** (`prompt-typing-e-*`): Das Feld wandert nach oben, die Landschaft wird
+  weichgezeichnet. Darunter steht „Build“ mit einer echt gerenderten Vorschau der vorgeschlagenen
+  Mini-App („Build it“, „Customize“), dann „Ask“ für eine einmalige Antwort und die Befehle `/new`, `/ask`,
+  `/settings`, `/logs`.
+- **Antwort und Bauen** (`prompt-reply-e-*`): Orbit antwortet in einer Zeile und baut sichtbar: Manifest,
+  Prüfung gegen den Katalog, Datenzugriff, „Adding to Apps“. Die Vorschau ist echt, „Open Sleep“ wird aktiv,
+  sobald alles fertig ist. Unten bleibt das Feld zum Nachschärfen.
+- **Einstellungen** (`settings-outer-e-*`): Connections (Executor, AI providers and models, Data access),
+  Wallpaper (Bergsee oder „Use a photo from Photos“, weil iOS den Systemhintergrund nicht herausgibt),
+  „On other screens“ (Widgets, Watch) und Logs. Unterseiten: `settings-widgets-e-*`, `settings-watch-e-*`.
+- **Alternative Startseite** (`home-outer-thumb-e-*`): Uhr links oben, Eingabe unten in Daumenreichweite,
+  daneben der Launcher-Knopf, kein Dock.
 
 ### Inneres Display (1000 × 704 pt)
-- Die Seitenleiste ist aus der heutigen NavigationSplitView entwickelt, als helles Milchglas über dem
-  Bild. Sie enthält: Suchen; Übersicht; Mini-Apps mit dem Hinweis „synchronisiert“ (je Mini-App eine
-  Zeile mit Live-Wert, hier Schritte, dann Neue Mini-App); Einrichtung (Widgets, Watch, Tastatur mit
-  Zustand). Unten stehen Gerät und Version.
-- Rechts bleibt die 64 pt breite System-Statusspalte frei.
-- **Übersicht**: In der Mitte stehen Uhr, Datum und Startfeld, oben rechts der Chip „Watch verbunden“,
-  unten das Dock. Es gibt keine Widget-Karten.
-- **Mini-App geöffnet**: dasselbe Fenster im Detailbereich, die Seitenleiste markiert Schritte.
+- **Home** (`home-inner-e-*`): Seitenleiste links (wie die Schublade), in der Mitte Uhr, Datum, Eingabe,
+  Vorschläge und das Dock. Rechts liegt die Duo-Systemspalte: iOS-Status, darunter nur Zurück (hier
+  ausgegraut) und „+“ für eine neue Mini-App.
+- **Mini-App-Fenster** (`miniapp-steps-inner-e-*`): dasselbe App-Fenster im Detailbereich, die Seitenleiste
+  markiert Schritte, Zurück in der Duo-Spalte ist aktiv.
 
 ### Widgets, Sperrbildschirm, Watch
-- **Home-Bildschirm** (`widgets-e-*`): Schritte klein und mittel sowie das noch leere Widget „Mini-App“.
-  Alle nutzen Milchglas, einen grünen Ring und feste Ziffernbreite.
-- **Sperrbildschirm** (`lockscreen-e-*`): `accessoryInline` neben dem Datum, darunter
-  `accessoryCircular` (Gauge) und `accessoryRectangular` (Balken). Sie sind einfarbig, wie iOS es
-  vorgibt.
-- **Watch** (`watch-e`): Die Orbit-App zeigt den Schritte-Ring. Daneben ein Zifferblatt mit der Nacht-Szene
-  als Foto-Hintergrund und den Komplikationen Kreis und Rechteck.
+- **Home-Bildschirm** (`widgets-e-*`), **Sperrbildschirm** (`lockscreen-e-*`) und **Watch** (`watch-e`)
+  bleiben wie in Runde 6, nur auf Englisch.
+
+## Hintergründe zur Auswahl
+
+Bergsee bleibt Standard, bis eine Wahl getroffen ist. Vier weitere Motive, je hell und Nacht, sind
+prozedurales SVG in [`mockups/wallpapers.mjs`](mockups/wallpapers.mjs) (keine fremden Bilder). Sie liegen
+unter der fertigen Startseite in `png/wall-<motiv>-hell|nacht.png`, verglichen in
+`png/overview-wallpapers.png`.
+
+| Motiv | Idee |
+|---|---|
+| Orbit | Planet mit weißem Ring und Mond wie im App-Symbol; Morgendunst bzw. Sternenhimmel |
+| Dunes | Dünen zur goldenen Stunde, nachts im Mondlicht |
+| Coast | Steilküste und Meer mit Sonnen- bzw. Mondbahn |
+| Aurora | weicher Pastellverlauf am Tag, Polarlicht in der Nacht |
+
+Alle halten die obere Hälfte ruhig, damit Uhr und Feld lesbar bleiben.
+
+## Alternative F „Horizon“
+
+Eine frische Umsetzung desselben Briefings, getrennt von E (`*-f-*`, `png/overview-f.png`): Orbit-Planet
+als Hintergrund, feste Flächen statt Milchglas, dünne große Uhr links, Mini-Apps als runde Symbole auf
+einem Bogen („Monde auf einer Umlaufbahn“), Eingabe unten, Koralle als Akzent. Innen ersetzt eine schmale
+Symbolleiste die Seitenleiste. Bildschirme: Home, Schublade, Mini-App-Fenster, Antwort und Bauen (außen),
+Home innen, jeweils hell und Nacht.
 
 ## Interaktion
 
-- **Übersicht**: Tippen auf ein Dock-Symbol oder einen Seitenleisten-Eintrag öffnet die Mini-App mit
-  `navigationTransition(.zoom)` aus der Quelle. Live-Werte (etwa in der Seitenleiste) ändern sich mit
-  `contentTransition(.numericText())`. Das Dock zeigt die synchronisierten Mini-Apps; bei vielen
-  Mini-Apps führt „Alle Mini-Apps“ zur vollständigen Liste.
-- **Startfeld**: Ein Tipp morpht das Feld (`glassEffectID`) nach oben, und die Landschaft wird
-  weichgezeichnet. Die Eingabe filtert zuerst vorhandene Mini-Apps. Passt nichts, schlägt Orbit eine neue
+- **Home**: Ein Tipp auf das Feld morpht es (`glassEffectID`) nach oben, und die Landschaft wird
+  weichgezeichnet. Die Eingabe filtert vorhandene Mini-Apps, beantwortet Fragen oder schlägt eine neue
   Mini-App vor: Das Modell erzeugt ein Manifest, der Validator prüft es, und die Vorschau ist echt
-  gerendert. `/` am Anfang schaltet in den Befehlsmodus.
-- **Fenster**: „‹ Übersicht“ oder ein Wisch vom Rand schließt das Fenster. Das Feld unten schickt das
-  aktuelle Manifest als Kontext an die KI.
+  gerendert. `/` am Anfang schaltet in den Befehlsmodus. Die Chips füllen das Feld vor.
+- **Orbit-Knopf**: öffnet die Schublade (Wisch vom linken Rand geht auch). Ein Punkt am Knopf zeigt, wenn
+  ein Zustand Aufmerksamkeit braucht (etwa Executor nicht synchronisiert).
+- **Apps und Dock**: Ein Tipp öffnet die Mini-App mit `navigationTransition(.zoom)` aus dem Symbol als
+  eigenes Fenster. Schließen oder ein Wisch nach unten führt zurück. Innen übernimmt die Duo-Spalte
+  Zurück und „+“.
+- **Edit (✦)** im App-Fenster öffnet die Eingabe mit dem aktuellen Manifest als Kontext.
 - **Dunkler Modus**: Orbit folgt `colorScheme` und blendet die Szene mit 0,6 s Überblendung von hell zu
   Nacht. Es gibt keine eigene Einstellung.
 
@@ -143,32 +172,31 @@ Filter (Unschärfe, Rauschen). Sie dienen deshalb als Quelle, nicht direkt als A
 3. **Milchglas**: Die Modifikatoren `.orbitPanel()` und `.orbitField()` nutzen unter iOS 27 Liquid Glass
    (`.glassEffect(.regular.tint(...))`, `GlassEffectContainer`), sonst `.ultraThinMaterial` mit weißer
    bzw. indigofarbener Tönung. Schatten: `y 12, radius 32`, 16 % Violett hell bzw. 35 % Schwarz nachts.
-4. **Übersicht außen**: `HomeView` mit Systemleiste, Uhr (`TimelineView`), Startfeld, `SetupRow`
-   (drei Segmente mit Zustandspunkt) und `OrbitDock`. Das Dock zeigt die synchronisierten Mini-Apps aus
-   dem `MiniAppStore`, dann Neue Mini-App und Alle Mini-Apps. Die Übersicht zeigt nie Widget-Karten.
-   Das gilt außen wie innen.
-5. **Inneres Display**: `NavigationSplitView` mit eigener Seitenleiste `OrbitSidebar` (Milchglas,
-   Abschnitt Mini-Apps mit Sync-Hinweis und je Mini-App einer Zeile aus dem Store, Abschnitt Einrichtung,
-   Zustand rechts, Gerät unten). Die Detailfläche der Übersicht zeigt nur Uhr, Datum, Startfeld, Dock und
-   den Watch-Chip. Die Statusspalte rechts bleibt mit
-   `safeAreaInset(edge: .trailing, 64)` frei.
-6. **Fensterchrom**: `OrbitWindow` (Kopf mit Zurück, Symbol, Titel, Untertitel, Aktionen und
-   Zustands-Chip) für `MiniAppScreen` und die drei Einrichtungsseiten. Die Inhalte der Einrichtung bleiben
-   die heutigen Sections, gestylt als Milchglas-Gruppen mit nummerierten Schritten.
-7. **Launcher**: `CommandPanel` als Overlay mit `glassEffectID`-Morph, Trefferliste und
-   KI-Vorschlagskarte mit echtem `MiniAppRenderer`-Vorschaubild.
+4. **Home außen**: `HomeView` nur mit Uhr (`TimelineView`), `PromptField` (✦, Platzhalter, Mikrofon,
+   Akzent-Halo), `SuggestionChips` und `OrbitDock` (Launcher, dann Angeheftetes aus dem Store). Oben links
+   `OrbitButton`, der die Schublade öffnet. Keine Widget-Karten, keine Zustands-Chips.
+5. **Seitenleiste und Schublade**: eine `OrbitSidebar` (Home, Apps, Mini-Apps mit Sync-Hinweis,
+   Kurzbefehle, Zustand, Logs, Settings). Innen in der `NavigationSplitView` immer sichtbar, außen als
+   Schublade über der Startseite. Die Duo-Systemspalte rechts trägt nur `ToolbarItem`s für Zurück und
+   „+“; der Inhalt bleibt mit `safeAreaInset(edge: .trailing, 64)` frei.
+6. **App-Fenster**: `OrbitAppWindow` (Schließen bzw. Zurück, Symbol, Titel, Sync-Stand, Edit ✦, Mehr,
+   App-Farbe oben, deckende Fläche) für `MiniAppScreen` und die Systembereiche Settings und Logs.
+7. **Eingabe**: `PromptPanel` als Overlay mit `glassEffectID`-Morph: Build-Vorschlag mit echtem
+   `MiniAppRenderer`-Vorschaubild, Ask, Befehle; danach `PromptThread` mit Antwort, Bau-Schritten und
+   „Open“. Launcher `AppsView` mit Mini-Apps, Kurzbefehlen und System.
 8. **Renderer**: `Shared/MiniApp/MiniAppRenderer.swift` übernimmt die Standards oben (einfarbiger Ring,
    kein Glühen).
 9. **Widgets und Sperrbildschirm**: `OrbitWidgets` mit Milchglas-Hintergrund (`containerBackground`),
    `widgetAccentable` für getönte Stile, Zubehör-Familien wie in den Mockups.
 10. **Watch**: `OrbitWatch` mit Schritte-Ring. Die Komplikationen bleiben wie in `OrbitWatchWidgets`.
+11. **Einstellungen**: Connections, Wallpaper (Bergsee oder `PhotosPicker`), Widgets, Watch, Logs.
 
 ## Mockups neu erzeugen
 
 ```sh
-node docs/design/mockups/build.mjs              # finale E-Bildschirme und Übersicht nach mockups/png/
+node docs/design/mockups/build.mjs              # E, Hintergrund-Optionen und F samt Übersichten nach mockups/png/
 ALL=1 node docs/design/mockups/build.mjs        # zusätzlich alle früheren Runden (A–D, B+C, Hintergründe)
-ONLY=launcher node docs/design/mockups/build.mjs
+ONLY=prompt node docs/design/mockups/build.mjs
 node docs/design/mockups/export-assets.mjs      # Hintergrund-Assets nach docs/design/assets/
 ```
 
@@ -186,5 +214,6 @@ Symbols.
 | 4 | D „Schlicht“ (D1 monochrom, D2 Signal-Orange) | zu nüchtern |
 | 5 | B+C mit sechs Hintergründen (Abendsee, Polarlicht, Höhenlinien, Dünenkamm, Nebelwald, Farbfeld) | Wunsch: näher an die helle Seen-Stimmung |
 | 6 | **E „Bergsee“** hell und Nacht | **entschieden** |
+| 7 | E als „Orbit OS“: Eingabe zuerst, Schublade, eigenständige App-Fenster, Englisch; vier Hintergründe; Alternative F | offen: Hintergrund, F oder E, Startseiten-Variante |
 
 Alle früheren Bilder erzeugt `ALL=1` neu. Ihre Werte stehen in `tokens.json → history`.

@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
-import { wallpapers, wallpaperBC, bergsee } from './wallpapers.mjs';
+import { wallpapers, wallpaperBC, bergsee, altWalls, orbit } from './wallpapers.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pngDir = join(here, 'png');
@@ -37,6 +37,13 @@ const P = {
   flash: '<path d="M9 3h6l-1 6h-4zM10 9h4v12h-4z"/>',
   sync: '<path d="M19.5 9A7.5 7.5 0 0 0 6 6.5L4.5 8M4.5 15A7.5 7.5 0 0 0 18 17.5L19.5 16"/><path d="M4.5 4v4h4M19.5 20v-4h-4"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6"/>',
+  close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  logs: '<path d="M9 6.5h10.5M9 12h10.5M9 17.5h10.5"/><circle cx="5" cy="6.5" r=".9" fill="currentColor"/><circle cx="5" cy="12" r=".9" fill="currentColor"/><circle cx="5" cy="17.5" r=".9" fill="currentColor"/>',
+  link: '<path d="M10.5 13.5a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1.2 1.2M13.5 10.5a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1.2-1.2"/>',
+  heart: '<path d="M12 19.5s-7.5-4.4-7.5-9.8A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.4c0 5.4-7.5 9.8-7.5 9.8z"/>',
+  moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
+  check: '<path d="M5.5 12.5l4 4L18.5 7.5"/>',
+  photo: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-9 8"/>',
   camera: '<rect x="3.5" y="7" width="17" height="12.5" rx="3"/><circle cx="12" cy="13.2" r="3.4"/><path d="M8.5 7l1.4-2.5h4.2L15.5 7"/>',
 };
 const icon = (name, size = 20, sw = 1.8, extra = '') =>
@@ -195,7 +202,7 @@ ${glow ? `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke=
 function page(name, w, h, mode, body, extraCss = '', crisp = true) {
   const t = tint[mode];
   const html = `<!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8"><title>Orbit – ${name}</title>
+<html lang="en"><head><meta charset="utf-8"><title>Orbit – ${name}</title>
 <style>:root{--w:${w}px;--h:${h}px;--accent:${t.accent}}${css}${extraCss}</style></head>
 <body class="${mode}${crisp ? ' crisp' : ''}"><div class="screen">${body}</div></body></html>`;
   writeFileSync(join(here, `${name}.html`), html);
@@ -899,84 +906,6 @@ const eCss = (night) => `
 .e .clock{font-family:"SF Pro Display","Inter","Liberation Sans",sans-serif;font-weight:700;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums;color:var(--fg)}
 `;
 
-const eApp = {
-  steps: `<span class="app" style="background:linear-gradient(160deg,#6BE59B,#1FAE6A);color:#fff;box-shadow:0 4px 12px rgba(31,174,106,.3)">${icon('walk', 28, 2.1)}</span>`,
-  neu: (night) => `<span class="app" style="background:${night ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.9)'};color:var(--acc);border:1.5px dashed ${night ? 'rgba(255,255,255,.3)' : 'rgba(106,77,240,.35)'}">${icon('plus', 24, 2)}</span>`,
-  all: `<span class="app" style="background:linear-gradient(160deg,#4A4670,#2B2848);color:#fff">${icon('grid', 24, 1.9)}</span>`,
-};
-const eDock = (night) => `<div class="fr" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:24px">${eApp.steps}${eApp.neu(night)}<i style="width:1px;height:34px;background:${night ? 'rgba(255,255,255,.16)' : 'rgba(29,25,52,.12)'}"></i>${eApp.all}</div>`;
-
-function eStepsWidget(night, x, y, wd) {
-  const g = night ? '#5BE39A' : '#1FA463';
-  return `<div class="fr" style="position:absolute;left:${x}px;top:${y}px;width:${wd}px;height:76px;border-radius:20px;padding:12px 14px;display:flex;align-items:center;gap:12px">
-  <div style="position:relative;width:50px;height:50px;flex:none">${ring(50, 6, 0.684, g, { glow: false })}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${g}">${icon('walk', 18, 2.2)}</span></div>
-  <div style="min-width:0"><div style="font-size:12px;font-weight:600;color:var(--fg2)">Schritte</div>
-  <div class="num" style="font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:1px">6.843</div>
-  <div style="font-size:12px;color:var(--fg2)">68 % von 10.000</div></div></div>`;
-}
-
-const eSetup = [['widget', 'Widgets', 'Bereit', true], ['watch', 'Watch', 'Verbunden', true], ['keyboard', 'Tastatur', 'Aus', false]];
-
-function homeOuterE(night) {
-  const w = 402, h = 874, mode = night ? 'dark' : 'light';
-  const body = `<div class="e" style="position:absolute;inset:0">${bergsee(w, h, { night, hy: h * 0.6, sunX: 0.74, sunH: 0.26, ampScale: 0.55 })}
-${statusBar()}
-<div style="position:absolute;left:20px;right:16px;top:56px;height:34px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600">
-  ${logo(18)}Orbit<span style="flex:1"></span>
-  <span class="fr" style="display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:15px;font-size:12.5px;font-weight:500;color:var(--fg2);box-shadow:none"><i class="dot"></i>Watch</span>
-</div>
-<div style="position:absolute;left:0;right:0;top:118px;text-align:center">
-  <div class="clock" style="font-size:88px">20:41</div>
-  <div style="font-size:16px;font-weight:600;margin-top:8px">Samstag, 12. Dezember</div>
-</div>
-<div class="fr2" style="position:absolute;left:20px;right:20px;top:258px;height:50px;border-radius:16px;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;font-size:16px;color:var(--fg2)">${icon('search', 19)}<span style="flex:1">Öffnen, fragen, erstellen</span><span class="ek">/</span></div>
-<div class="fr" style="position:absolute;left:16px;right:16px;top:676px;height:62px;border-radius:20px;display:flex;align-items:center;padding:0 6px">
-  ${eSetup.map(([ic, n, st, on], i) => `${i ? `<i style="width:1px;height:30px;background:${night ? 'rgba(255,255,255,.14)' : 'rgba(29,25,52,.1)'}"></i>` : ''}<div style="flex:1;display:flex;align-items:center;gap:9px;padding:0 10px"><span style="color:var(--fg2);display:flex">${icon(ic, 19)}</span><div><div style="font-size:13.5px;font-weight:600">${n}</div><div style="font-size:11.5px;color:var(--fg2);display:flex;align-items:center;gap:5px;margin-top:1px"><i class="dot${on ? '' : ' off'}" style="width:6px;height:6px"></i>${st}</div></div></div>`).join('')}
-</div>
-<div style="position:absolute;left:0;right:0;bottom:30px;display:flex;justify-content:center">${eDock(night)}</div>
-<div class="homebar" style="background:var(--fg)"></div></div>`;
-  return page(`home-outer-e-${night ? 'nacht' : 'hell'}`, w, h, mode, body, eCss(night), false);
-}
-
-function eSidebar(night, sel = 'home') {
-  const side = 236;
-  const nav = (ic, label, { sel, trail = '', app } = {}) => `<div class="nav${sel ? ' sel' : ''}">${app || `<span class="ic" style="display:flex">${icon(ic, 18)}</span>`}<span style="flex:1">${label}</span>${trail}</div>`;
-  const mini = `<span style="width:22px;height:22px;border-radius:6px;background:linear-gradient(160deg,#6BE59B,#1FAE6A);color:#fff;display:flex;align-items:center;justify-content:center">${icon('walk', 14, 2.2)}</span>`;
-  const st = (s, on) => `<span style="font-size:12px;color:var(--fg2);display:flex;align-items:center;gap:6px"><i class="dot${on ? '' : ' off'}"></i>${s}</span>`;
-  return `<div class="fr" style="position:absolute;left:0;top:0;bottom:0;width:${side}px;border-radius:0;border-width:0 1px 0 0;box-shadow:none;padding:16px 12px;display:flex;flex-direction:column;gap:2px">
-  <div style="display:flex;align-items:center;gap:9px;padding:2px 8px 14px;font-size:17px;font-weight:700">${logo(22)}Orbit<span style="flex:1"></span><span style="color:var(--fg2);display:flex">${icon('sidebar', 18)}</span></div>
-  <div class="fr2" style="height:36px;border-radius:10px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;font-size:14px;color:var(--fg2);margin-bottom:10px;box-shadow:none">${icon('search', 16)}<span style="flex:1">Suchen</span><span class="ek">/</span></div>
-  ${nav('home', 'Übersicht', { sel: sel === 'home' })}
-  <div class="esec">Mini-Apps<span style="display:flex;align-items:center;gap:4px;font-weight:500">${icon('sync', 13, 2)}synchronisiert</span></div>
-  ${nav('walk', 'Schritte', { sel: sel === 'steps', app: mini, trail: '<span class="num" style="font-size:12.5px;color:var(--fg2)">6.843</span>' })}
-  ${nav('plus', 'Neue Mini-App')}
-  <div class="esec">Einrichtung</div>
-  ${nav('widget', 'Widgets', { trail: st('Bereit', true) })}
-  ${nav('watch', 'Watch', { trail: st('Verbunden', true) })}
-  ${nav('keyboard', 'Tastatur', { trail: st('Aus', false) })}
-  <div style="flex:1"></div>
-  <div style="height:1px;background:${night ? 'rgba(255,255,255,.12)' : 'rgba(29,25,52,.1)'};margin:0 6px 10px"></div>
-  <div style="display:flex;align-items:center;gap:10px;padding:0 8px"><span class="fr2" style="width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;box-shadow:none;color:var(--fg2)">${icon('person', 17)}</span><div style="flex:1"><div style="font-size:13.5px;font-weight:600">iPhone Duo</div><div style="font-size:11.5px;color:var(--fg3)">Orbit 0.1.0 (1)</div></div><span style="color:var(--fg2);display:flex">${icon('gear', 17)}</span></div>
-</div>`;
-}
-
-function homeInnerE(night) {
-  const w = 1000, h = 704, mode = night ? 'dark' : 'light', side = 236, right = w - 64;
-  const cx = side + (right - side) / 2;
-  const body = `<div class="e" style="position:absolute;inset:0">${bergsee(w, h, { night, hy: h * 0.62, sunX: 0.8, sunH: 0.64 })}
-${sideStatus()}
-${eSidebar(night)}
-<span class="fr" style="position:absolute;right:${w - right + 16}px;top:20px;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:15px;font-size:12.5px;font-weight:500;color:var(--fg2);box-shadow:none"><i class="dot"></i>Watch verbunden</span>
-<div style="position:absolute;left:${side}px;width:${right - side}px;top:104px;text-align:center">
-  <div class="clock" style="font-size:108px">20:41</div>
-  <div style="font-size:18px;font-weight:600;margin-top:10px">Samstag, 12. Dezember</div>
-</div>
-<div class="fr2" style="position:absolute;left:${cx - 230}px;width:460px;top:276px;height:52px;border-radius:16px;display:flex;align-items:center;gap:10px;padding:0 12px 0 16px;font-size:16px;color:var(--fg2)">${icon('search', 19)}<span style="flex:1">Öffnen, fragen, erstellen</span><span class="ek">/</span></div>
-<div style="position:absolute;left:${side}px;width:${right - side}px;bottom:22px;display:flex;justify-content:center">${eDock(night)}</div>
-</div>`;
-  return page(`home-inner-e-${night ? 'nacht' : 'hell'}`, w, h, mode, body, eCss(night), false);
-}
-
 // ── E: weitere Bildschirme (Mini-App-Fenster, Launcher, Einrichtung, Widgets, Sperrbildschirm, Watch) ──
 const eCss2 = (night) => `
 .e .win{background:${night ? 'rgba(16,20,48,.74)' : 'rgba(255,255,255,.78)'};-webkit-backdrop-filter:blur(30px) saturate(160%);backdrop-filter:blur(30px) saturate(160%);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:30px;overflow:hidden;display:flex;flex-direction:column}
@@ -996,168 +925,341 @@ const eCss2 = (night) => `
 .e .key{height:42px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:19px;background:${night ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.88)'};box-shadow:0 1px 0 ${night ? 'rgba(0,0,0,.4)' : 'rgba(60,40,100,.18)'};color:var(--fg)}
 .e .key.f{background:${night ? 'rgba(255,255,255,.07)' : 'rgba(205,198,226,.85)'};font-size:15px}
 `;
-const ePage = (name, night, w, h, body) => page(name, w, h, night ? 'dark' : 'light', body, eCss(night) + eCss2(night), false);
+// Runde 7 „Orbit OS“: Orbit fühlt sich wie der Home-Bildschirm eines eigenen Betriebssystems an.
+// Die Eingabe ist der Haupteingang, Einstellungen und Zustand liegen hinter dem Systemknopf (Schublade),
+// Mini-Apps öffnen sich als eigenständige App-Fenster. Alle UI-Texte sind Englisch.
+const eCss3 = (night) => `
+.e{--sep:${night ? 'rgba(255,255,255,.1)' : 'rgba(29,25,52,.08)'}}
+.e .appwin{background:${night ? 'rgba(14,18,44,.9)' : 'rgba(250,248,253,.93)'};-webkit-backdrop-filter:blur(40px) saturate(150%);backdrop-filter:blur(40px) saturate(150%);border:1px solid ${night ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.95)'};box-shadow:0 24px 60px ${night ? 'rgba(0,0,16,.55)' : 'rgba(50,30,100,.26)'};overflow:hidden;display:flex;flex-direction:column}
+.e .prompt{box-shadow:0 0 0 5px ${night ? 'rgba(185,166,255,.13)' : 'rgba(106,77,240,.09)'},var(--shadow)}
+.e .chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;font-size:13.5px;font-weight:500;color:var(--fg);background:var(--panel);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);border:1px solid var(--line);white-space:nowrap}
+.e .chip .ic{color:var(--acc)}
+.e .cb{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;color:var(--fg2)}
+.e .cb.send{background:var(--acc);color:${night ? '#16122E' : '#fff'}}
+.e .caret2{display:inline-block;width:2px;height:20px;background:var(--acc);vertical-align:-4px;margin-left:2px;border-radius:1px}
+.e .lbl{font-size:12.5px;font-weight:500;text-align:center;margin-top:7px;color:var(--fg);white-space:nowrap}
+.e .kind{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--fg3);padding:14px 6px 7px}
+.e .tog{width:46px;height:28px;border-radius:14px;position:relative;flex:none;background:${night ? 'rgba(255,255,255,.16)' : 'rgba(29,25,52,.12)'}}
+.e .tog i{position:absolute;left:2px;top:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.e .bub{max-width:80%;padding:10px 14px;border-radius:18px 18px 6px 18px;background:var(--acc);color:${night ? '#16122E' : '#fff'};font-size:15px;line-height:1.35}
+.e .chk{width:20px;height:20px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center}
+.e .ibox{width:30px;height:30px;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff}
+`;
+const ePage = (name, night, w, h, body) => page(name, w, h, night ? 'dark' : 'light', body, eCss(night) + eCss2(night) + eCss3(night), false);
+const N = (night) => (night ? 'nacht' : 'hell');
 const eWall = (night, w = 402, h = 874) => bergsee(w, h, { night, hy: h * 0.6, sunX: 0.74, sunH: 0.26, ampScale: 0.55 });
-const eSysBar = () => `<div style="position:absolute;left:20px;right:16px;top:56px;height:34px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600">${logo(18)}Orbit<span style="flex:1"></span><span class="fr" style="display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:15px;font-size:12.5px;font-weight:500;color:var(--fg2);box-shadow:none"><i class="dot"></i>Watch</span></div>`;
+const eWallIn = (night) => bergsee(1000, 704, { night, hy: 704 * 0.62, sunX: 0.8, sunH: 0.64 });
+const eVeil = (night) => `<div style="position:absolute;inset:0;background:${night ? 'rgba(8,10,28,.45)' : 'rgba(245,240,250,.4)'};-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)"></div>`;
+const homebar = '<div class="homebar" style="background:var(--fg)"></div>';
+const sepV = (night, hgt = 34) => `<i style="width:1px;height:${hgt}px;background:${night ? 'rgba(255,255,255,.16)' : 'rgba(29,25,52,.12)'}"></i>`;
 const eStatus = (text, kind) => `<span class="pill" style="color:${kind === 'ok' ? 'var(--ok)' : kind === 'warn' ? '#E07A2C' : 'var(--fg2)'}"><i class="dot${kind === 'off' ? ' off' : ''}" style="${kind === 'warn' ? 'background:#F08A3C' : ''}"></i>${text}</span>`;
-const sysTile = (ic) => `<span class="app" style="width:46px;height:46px;border-radius:13px;background:linear-gradient(160deg,#5D5888,#35315C);color:#fff">${icon(ic, 24, 1.9)}</span>`;
-const stepsTile = (s = 46) => `<span class="app" style="width:${s}px;height:${s}px;border-radius:${Math.round(s * 0.28)}px;background:linear-gradient(160deg,#6BE59B,#1FAE6A);color:#fff">${icon('walk', Math.round(s * 0.54), 2.1)}</span>`;
+const rTile = (s, bg, ic, sw = 1.9, k = 0.46) => `<span class="app" style="width:${s}px;height:${s}px;border-radius:${Math.round(s * 0.27)}px;background:${bg};color:#fff">${icon(ic, Math.round(s * k), sw)}</span>`;
+const sysTile = (ic, s = 46) => rTile(s, 'linear-gradient(160deg,#5D5888,#35315C)', ic);
+const stepsTile = (s = 46) => rTile(s, 'linear-gradient(160deg,#6BE59B,#1FAE6A)', 'walk', 2.1, 0.54);
+const sleepTile = (s = 46) => rTile(s, 'linear-gradient(160deg,#9C98FF,#4B44C9)', 'moon', 2, 0.5);
+const appsTile = (s = 52) => rTile(s, 'linear-gradient(160deg,#4A4670,#2B2848)', 'grid');
+const newTile = (night, s = 52) => `<span class="app" style="width:${s}px;height:${s}px;border-radius:${Math.round(s * 0.27)}px;background:${night ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.9)'};color:var(--acc);border:1.5px dashed ${night ? 'rgba(255,255,255,.3)' : 'rgba(106,77,240,.35)'}">${icon('plus', Math.round(s * 0.46), 2)}</span>`;
+const addTile = (night, s = 52) => `<span class="app" style="width:${s}px;height:${s}px;border-radius:${Math.round(s * 0.27)}px;background:transparent;color:var(--fg2);border:1.5px dashed ${night ? 'rgba(255,255,255,.3)' : 'rgba(29,25,52,.25)'}">${icon('link', Math.round(s * 0.42), 1.9)}</span>`;
 const eSteps = (items) => `<div class="card">${items.map((t, i) => `<div class="step"><span class="num-c">${i + 1}</span><span>${t}</span></div>`).join('')}</div>`;
 
-// Einheitliches Fensterchrom für Mini-Apps und Systembereiche.
-function eWindow({ left = 10, right = 10, top = 98, bottom = 12, tile, title, sub, trail = '', actions = ['more'] }, content, footer = '') {
-  return `<div class="win" style="position:absolute;left:${left}px;right:${right}px;top:${top}px;bottom:${bottom}px">
-  <div style="display:flex;align-items:center;gap:8px;padding:14px 14px 0">
-    <span class="rb">${icon('back', 19, 2.2)}</span><span style="font-size:15px;color:var(--fg2)">Übersicht</span><span style="flex:1"></span>
-    ${actions.map((a) => `<span class="rb">${icon(a, 18)}</span>`).join('')}
-  </div>
-  <div style="display:flex;align-items:center;gap:13px;padding:14px 18px 14px">${tile}<div style="flex:1;min-width:0"><div style="font-size:25px;font-weight:700;letter-spacing:-.02em">${title}</div><div style="font-size:13px;color:var(--fg2);margin-top:1px">${sub}</div></div>${trail}</div>
-  <div style="height:1px;background:var(--line);opacity:.8"></div>
-  <div style="flex:1;min-height:0;overflow:hidden;padding:2px 16px 0">${content}</div>
-  ${footer}
-</div>`;
+// Systemknopf: das Orbit-Zeichen öffnet die Seitenleiste als Schublade (Einstellungen, Zustand, Logs).
+const eSysBtn = (x = 18, y = 58) => `<span class="fr" style="position:absolute;left:${x}px;top:${y}px;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:none">${logo(22)}</span>`;
+
+const PH = 'Ask, tell, or build anything';
+function ePrompt({ left, right, width, top, bottom, h = 58, text = '', ph = PH, focused = false, fs = 17 }) {
+  const pos = [left != null && `left:${left}px`, right != null && `right:${right}px`, width != null && `width:${width}px`, top != null && `top:${top}px`, bottom != null && `bottom:${bottom}px`].filter(Boolean).join(';');
+  const val = text
+    ? `<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden">${text}<i class="caret2"></i></span>`
+    : `<span style="flex:1;min-width:0;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ph}</span>`;
+  return `<div class="fr2 prompt" style="position:absolute;${pos};height:${h}px;border-radius:${Math.round(h * 0.34)}px;display:flex;align-items:center;gap:11px;padding:0 9px 0 17px;font-size:${fs}px;${focused ? 'border:1.5px solid var(--acc);' : ''}"><span style="color:var(--acc);display:flex">${icon('sparkle', 21)}</span>${val}${text ? `<span class="cb send">${icon('up', 19, 2.4)}</span>` : `<span class="cb">${icon('mic', 20)}</span>`}</div>`;
 }
-const eScoped = (ph) => `<div style="padding:10px 14px 16px"><div class="fr2" style="height:48px;border-radius:15px;display:flex;align-items:center;gap:10px;padding:0 10px 0 14px;font-size:15px;color:var(--fg2);box-shadow:none"><span style="color:var(--acc);display:flex">${icon('sparkle', 18)}</span><span style="flex:1">${ph}</span><span class="ek">/</span></div></div>`;
+const SUGG = [['sparkle', 'New mini-app'], ['moon', 'How did I sleep?'], ['walk', 'Steps today']];
+const eChips = (style, items = SUGG) => `<div style="position:absolute;${style};display:flex;flex-wrap:wrap;gap:8px;justify-content:center">${items.map(([ic, t]) => `<span class="chip">${icon(ic, 15, 2)}${t}</span>`).join('')}</div>`;
+// Dock: Launcher, dann vom Nutzer Angeheftetes (Mini-Apps, Kurzbefehle, Links). Nichts ist vorbelegt.
+const eDock = (night) => `<div class="fr" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:24px">${appsTile()}${sepV(night)}${stepsTile(52)}</div>`;
+
+// Seitenleiste: innen immer sichtbar, außen als Schublade hinter dem Systemknopf.
+const eStat = [['sync', 'Executor', 'Synced 20:38'], ['sparkle', 'AI provider', 'Connected'], ['heart', 'Data access', '5 of 7'], ['watch', 'Watch', 'Connected']];
+function eSideContent(night, { sel = 'home', close = false } = {}) {
+  const nav = (ic, label, { on, trail = '', app, acc } = {}) => `<div class="nav${on ? ' sel' : ''}">${app || `<span class="ic" style="display:flex${acc ? ';color:var(--acc)' : ''}">${icon(ic, 18)}</span>`}<span style="flex:1${acc ? ';color:var(--acc)' : ''}">${label}</span>${trail}</div>`;
+  const mini = `<span style="width:22px;height:22px;border-radius:6px;background:linear-gradient(160deg,#6BE59B,#1FAE6A);color:#fff;display:flex;align-items:center;justify-content:center">${icon('walk', 14, 2.2)}</span>`;
+  return `<div style="display:flex;align-items:center;gap:9px;padding:2px 6px 12px;font-size:17px;font-weight:700">${logo(22)}Orbit<span style="flex:1"></span><span style="color:var(--fg2);display:flex">${icon(close ? 'close' : 'sidebar', 18)}</span></div>
+  ${nav('home', 'Home', { on: sel === 'home' })}
+  ${nav('grid', 'Apps', { on: sel === 'apps' })}
+  <div class="esec">Mini-apps<span style="display:flex;align-items:center;gap:4px;font-weight:500">${icon('sync', 13, 2)}synced</span></div>
+  ${nav('walk', 'Steps', { on: sel === 'steps', app: mini, trail: '<span class="num" style="font-size:12.5px;color:var(--fg2)">6,843</span>' })}
+  ${nav('plus', 'New mini-app', { acc: true })}
+  <div class="esec">Shortcuts</div>
+  <div class="nav" style="color:var(--fg3);border:1px dashed ${night ? 'rgba(255,255,255,.2)' : 'rgba(29,25,52,.18)'};font-size:13.5px">${icon('link', 16)}<span>Add a shortcut or link</span></div>
+  <div class="esec">Status</div>
+  <div class="card" style="padding:4px 0">${eStat.map(([ic, n, s]) => `<div style="display:flex;align-items:center;gap:10px;padding:7px 10px;font-size:13.5px"><span style="color:var(--fg2);display:flex">${icon(ic, 16)}</span><span style="flex:1">${n}</span><span style="font-size:12px;color:var(--fg2);display:flex;align-items:center;gap:6px"><i class="dot"></i>${s}</span></div>`).join('')}</div>
+  <div style="flex:1"></div>
+  ${nav('logs', 'Logs', { on: sel === 'logs' })}
+  ${nav('gear', 'Settings', { on: sel === 'settings', trail: '<span style="font-size:11.5px;color:var(--fg3)">0.1.0 (1)</span>' })}`;
+}
+const eSidebar = (night, sel) => `<div class="fr" style="position:absolute;left:0;top:0;bottom:0;width:252px;border-radius:0;border-width:0 1px 0 0;box-shadow:none;padding:16px 12px;display:flex;flex-direction:column;gap:2px">${eSideContent(night, { sel })}</div>`;
+
+// Rechte Systemspalte des iPhone Duo: Statusanzeigen von iOS, darunter nur Zurück und „+“ (neue Mini-App).
+function duoColumn({ back = false } = {}) {
+  const b = (ic, on = true) => `<span class="fr" style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:none;${on ? '' : 'opacity:.38'}">${icon(ic, 20, 2.2)}</span>`;
+  return `<div style="position:absolute;right:0;top:0;bottom:0;width:64px;display:flex;flex-direction:column;align-items:center;padding:22px 0 18px;gap:12px;z-index:5">
+  <div style="width:44px;height:90px;border-radius:22px;background:#000;border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;align-items:center;justify-content:space-around;padding:10px 0"><i style="width:10px;height:10px;border-radius:50%;background:#2a2a33"></i><i style="width:14px;height:14px;border-radius:50%;border:1.5px dashed #6aa9ff"></i></div>
+  <span class="num" style="font-size:15px;font-weight:700">20:41</span>
+  <svg width="20" height="14" viewBox="0 0 17 12" fill="currentColor"><path d="M8.5 2.2c2.5 0 4.8 1 6.5 2.6l1.2-1.2A10.8 10.8 0 0 0 8.5.5 10.8 10.8 0 0 0 .8 3.6L2 4.8a9.2 9.2 0 0 1 6.5-2.6zm0 3.4c1.6 0 3 .6 4.1 1.6l1.2-1.2a7.6 7.6 0 0 0-10.6 0l1.2 1.2c1.1-1 2.5-1.6 4.1-1.6zm0 3.4c.7 0 1.3.3 1.8.7L8.5 11.5 6.7 9.7c.5-.4 1.1-.7 1.8-.7z"/></svg>
+  <span style="flex:1"></span>${b('back', back)}${b('plus')}</div>`;
+}
+
+// Eigenständiges App-Fenster: deckende Fläche, eigene Farbe oben, eigene Titelzeile.
+// Mit `lead` (außen) zeigt Zeile 1 Schließen bzw. Zurück; innen übernimmt das die Duo-Spalte.
+function eAppWindow({ left = 8, right = 8, top = 56, bottom = 8, radius = 36, lead, leadLabel = '', tile, title, sub, tint, actions = ['edit', 'more'], trail = '' }, content, footer = '') {
+  const act = actions.map((a) => (a === 'edit' ? `<span class="pill" style="height:34px;padding:0 13px;border-radius:17px;color:var(--acc);font-size:13.5px">${icon('sparkle', 15, 2)}Edit</span>` : `<span class="rb">${icon(a, 18)}</span>`)).join('');
+  const head = `<div style="display:flex;align-items:center;gap:12px">${tile}<div style="flex:1;min-width:0"><div style="font-size:${lead ? 25 : 22}px;font-weight:700;letter-spacing:-.02em">${title}</div><div style="font-size:13px;color:var(--fg2);margin-top:1px">${sub}</div></div>${trail}${lead ? '' : act}</div>`;
+  return `<div class="appwin" style="position:absolute;left:${left}px;right:${right}px;top:${top}px;bottom:${bottom}px;border-radius:${radius}px">
+  ${tint ? `<div style="position:absolute;left:0;right:0;top:0;height:170px;background:linear-gradient(color-mix(in srgb,${tint} 18%,transparent),transparent);pointer-events:none"></div>` : ''}
+  <div style="position:relative;padding:${lead ? '14px 14px 14px' : '16px 18px 14px'}">
+  ${lead ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><span class="rb">${icon(lead, lead === 'close' ? 16 : 19, 2.2)}</span>${leadLabel ? `<span style="font-size:15px;color:var(--fg2)">${leadLabel}</span>` : ''}<span style="flex:1"></span>${act}</div><div style="padding:0 4px">${head}</div>` : head}
+  </div>
+  <div style="position:relative;height:1px;background:var(--sep)"></div>
+  <div style="position:relative;flex:1;min-height:0;overflow:hidden;padding:2px 16px 0">${content}</div>${footer}</div>`;
+}
+
+const DATE = 'Saturday, December 12';
+function homeOuterContent(night, wall) {
+  return `${wall || eWall(night)}${eSysBtn()}
+<div style="position:absolute;left:0;right:0;top:126px;text-align:center"><div class="clock" style="font-size:88px">20:41</div><div style="font-size:16px;font-weight:600;margin-top:8px">${DATE}</div></div>
+${ePrompt({ left: 18, right: 18, top: 262, h: 60 })}
+${eChips('left:14px;right:14px;top:336px')}
+<div style="position:absolute;left:0;right:0;bottom:30px;display:flex;justify-content:center">${eDock(night)}</div>`;
+}
+function homeOuterE(night, { wall, name } = {}) {
+  const body = `<div class="e" style="position:absolute;inset:0">${homeOuterContent(night, wall)}${statusBar()}${homebar}</div>`;
+  return ePage(name || `home-outer-e-${N(night)}`, night, 402, 874, body);
+}
+
+// Alternative: Eingabe unten in Daumenreichweite, Uhr links oben, kein Dock (Launcher-Knopf neben dem Feld).
+function homeOuterThumbE(night) {
+  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${statusBar()}${eSysBtn()}
+<div style="position:absolute;left:24px;top:122px"><div class="clock" style="font-size:84px">20:41</div><div style="font-size:16px;font-weight:600;margin-top:8px;padding-left:3px">${DATE}</div></div>
+${eChips('left:14px;right:14px;bottom:112px')}
+${ePrompt({ left: 16, right: 84, bottom: 38, h: 60 })}
+<span class="fr" style="position:absolute;right:16px;bottom:38px;width:60px;height:60px;border-radius:20px;display:flex;align-items:center;justify-content:center">${icon('grid', 24, 1.9)}</span>
+${homebar}</div>`;
+  return ePage(`home-outer-thumb-e-${N(night)}`, night, 402, 874, body);
+}
+
+function drawerE(night) {
+  const body = `<div class="e" style="position:absolute;inset:0">${homeOuterContent(night)}
+<div style="position:absolute;inset:0;background:${night ? 'rgba(4,6,20,.45)' : 'rgba(40,30,80,.18)'};-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)"></div>
+<div class="fr2" style="position:absolute;left:0;top:0;bottom:0;width:322px;border-radius:0 34px 34px 0;border-left:0;padding:62px 14px 28px;display:flex;flex-direction:column;gap:2px;background:${night ? 'rgba(22,26,60,.82)' : 'rgba(255,255,255,.84)'}">${eSideContent(night, { close: true })}</div>
+${statusBar()}${homebar}</div>`;
+  return ePage(`drawer-outer-e-${N(night)}`, night, 402, 874, body);
+}
+
+function appsE(night) {
+  const cell = (tile, label) => `<div style="width:80px;display:flex;flex-direction:column;align-items:center">${tile}<div class="lbl">${label}</div></div>`;
+  const grid = (cells) => `<div style="display:flex;gap:9px;flex-wrap:wrap">${cells.join('')}</div>`;
+  const head = (t, trail = '') => `<div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;color:var(--fg2);padding:22px 4px 12px">${t}${trail}</div>`;
+  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${eVeil(night)}${statusBar()}${eSysBtn()}
+<div style="position:absolute;left:74px;top:62px;font-size:28px;font-weight:700;letter-spacing:-.02em">Apps</div>
+<span class="rb" style="position:absolute;right:18px;top:61px">${icon('close', 16, 2.2)}</span>
+<div style="position:absolute;left:20px;right:20px;top:104px">
+  ${head('Mini-apps', `<span style="display:flex;align-items:center;gap:4px;font-weight:500">${icon('sync', 13, 2)}synced 20:38</span>`)}
+  ${grid([cell(stepsTile(62), 'Steps'), cell(newTile(night, 62), 'New')])}
+  ${head('Shortcuts and links')}
+  <div style="display:flex;gap:14px;align-items:center">${cell(addTile(night, 62), 'Add')}<div style="flex:1;font-size:13px;color:var(--fg2);line-height:1.4;margin-top:-18px">Shortcuts and links you add show up here. Pin them to the dock if you like.</div></div>
+  ${head('System')}
+  ${grid([cell(sysTile('gear', 62), 'Settings'), cell(sysTile('logs', 62), 'Logs')])}
+</div>
+${ePrompt({ left: 18, right: 18, bottom: 38, h: 56, ph: 'Find an app or ask Orbit' })}
+${homebar}</div>`;
+  return ePage(`apps-outer-e-${N(night)}`, night, 402, 874, body);
+}
 
 function stepsContent(night, big = 196) {
   const g = night ? '#5BE39A' : '#1FA463';
   return `<div style="display:flex;flex-direction:column;align-items:center;padding-top:22px">
-  <div style="font-size:14px;font-weight:600;color:var(--fg2)">Heute, Samstag</div>
+  <div style="font-size:14px;font-weight:600;color:var(--fg2)">Today, Saturday</div>
   <div style="position:relative;width:${big}px;height:${big}px;margin-top:18px">${ring(big, 16, 0.684, g, { glow: false })}
-    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="color:${g}">${icon('walk', 24, 2.2)}</span><span class="num" style="font-size:44px;font-weight:700;letter-spacing:-.03em">6.843</span><span style="font-size:14px;color:var(--fg2)">von 10.000</span></div></div>
-  <div style="align-self:stretch;margin-top:22px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:16px;font-weight:600">68 % vom Tagesziel</span><span style="font-size:13px;color:var(--fg2)">Stand 20:38</span></div>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="color:${g}">${icon('walk', 24, 2.2)}</span><span class="num" style="font-size:44px;font-weight:700;letter-spacing:-.03em">6,843</span><span style="font-size:14px;color:var(--fg2)">of 10,000</span></div></div>
+  <div style="align-self:stretch;margin-top:22px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:16px;font-weight:600">68% of daily goal</span><span style="font-size:13px;color:var(--fg2)">Updated 20:38</span></div>
   <div style="height:8px;border-radius:4px;background:${night ? 'rgba(255,255,255,.1)' : 'rgba(29,25,52,.08)'};margin-top:10px;overflow:hidden"><i style="display:block;height:100%;width:68.4%;border-radius:4px;background:${g}"></i></div></div>
-  <div class="card" style="align-self:stretch;margin-top:22px"><div class="row"><span style="color:var(--fg2);display:flex">${icon('widget', 20)}</span><div style="flex:1"><div style="font-size:15px;font-weight:600">Als Widget und auf der Watch</div><div style="font-size:12.5px;color:var(--fg2)">Klein, Mittel, Sperrbildschirm, Komplikation</div></div><span style="color:var(--fg3)">${icon('chevron', 17)}</span></div></div>
+  <div class="card" style="align-self:stretch;margin-top:22px"><div class="row"><span style="color:var(--fg2);display:flex">${icon('widget', 20)}</span><div style="flex:1"><div style="font-size:15px;font-weight:600">Widget and Watch</div><div style="font-size:12.5px;color:var(--fg2)">Small, medium, Lock Screen, complication</div></div><span style="color:var(--fg3)">${icon('chevron', 17)}</span></div></div>
 </div>`;
 }
-
+const stepsSub = 'Mini-app · synced 20:38';
 function stepsE(night) {
-  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${statusBar()}${eSysBar()}
-${eWindow({ tile: stepsTile(), title: 'Schritte', sub: 'Mini-App · synchronisiert um 20:38', actions: ['widget', 'more'] }, stepsContent(night), eScoped('Schritte ändern …'))}
-<div class="homebar" style="background:var(--fg)"></div></div>`;
-  return ePage(`miniapp-steps-e-${night ? 'nacht' : 'hell'}`, night, 402, 874, body);
+  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${statusBar()}
+${eAppWindow({ lead: 'close', tile: stepsTile(), title: 'Steps', sub: stepsSub, tint: night ? '#5BE39A' : '#1FA463' }, stepsContent(night))}
+${homebar}</div>`;
+  return ePage(`miniapp-steps-e-${N(night)}`, night, 402, 874, body);
 }
 
 function stepsInnerE(night) {
-  const w = 1000, h = 704, side = 236, right = w - 64;
+  const w = 1000, h = 704;
   const g = night ? '#5BE39A' : '#1FA463';
-  const content = `<div style="display:flex;gap:28px;padding-top:20px">
-  <div style="position:relative;width:220px;height:220px;flex:none">${ring(220, 18, 0.684, g, { glow: false })}<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="color:${g}">${icon('walk', 24, 2.2)}</span><span class="num" style="font-size:46px;font-weight:700;letter-spacing:-.03em">6.843</span><span style="font-size:14px;color:var(--fg2)">von 10.000</span></div></div>
-  <div style="flex:1;padding-top:16px"><div style="font-size:14px;font-weight:600;color:var(--fg2)">Heute, Samstag</div><div style="font-size:30px;font-weight:700;letter-spacing:-.02em;margin-top:4px">68 % vom Tagesziel</div><div style="font-size:14px;color:var(--fg2);margin-top:4px">Noch 3.157 Schritte · Stand 20:38</div>
+  const content = `<div style="display:flex;gap:28px;padding:24px 8px 0">
+  <div style="position:relative;width:220px;height:220px;flex:none">${ring(220, 18, 0.684, g, { glow: false })}<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="color:${g}">${icon('walk', 24, 2.2)}</span><span class="num" style="font-size:46px;font-weight:700;letter-spacing:-.03em">6,843</span><span style="font-size:14px;color:var(--fg2)">of 10,000</span></div></div>
+  <div style="flex:1;padding-top:16px"><div style="font-size:14px;font-weight:600;color:var(--fg2)">Today, Saturday</div><div style="font-size:30px;font-weight:700;letter-spacing:-.02em;margin-top:4px">68% of daily goal</div><div style="font-size:14px;color:var(--fg2);margin-top:4px">3,157 steps to go · updated 20:38</div>
   <div style="height:8px;border-radius:4px;background:${night ? 'rgba(255,255,255,.1)' : 'rgba(29,25,52,.08)'};margin-top:18px;overflow:hidden"><i style="display:block;height:100%;width:68.4%;border-radius:4px;background:${g}"></i></div>
-  <div class="card" style="margin-top:22px"><div class="row"><span style="color:var(--fg2);display:flex">${icon('widget', 20)}</span><div style="flex:1"><div style="font-size:15px;font-weight:600">Als Widget und auf der Watch</div><div style="font-size:12.5px;color:var(--fg2)">Klein, Mittel, Sperrbildschirm, Komplikation</div></div><span style="color:var(--fg3)">${icon('chevron', 17)}</span></div></div></div></div>`;
-  const body = `<div class="e" style="position:absolute;inset:0">${bergsee(w, h, { night, hy: h * 0.62, sunX: 0.8, sunH: 0.64 })}${sideStatus()}${eSidebar(night, 'steps')}
-${eWindow({ left: side + 18, right: w - right + 14, top: 16, bottom: 16, tile: stepsTile(), title: 'Schritte', sub: 'Mini-App · synchronisiert um 20:38', actions: ['widget', 'more'] }, content, eScoped('Schritte ändern …'))}</div>`;
-  return ePage(`miniapp-steps-inner-e-${night ? 'nacht' : 'hell'}`, night, w, h, body);
+  <div class="card" style="margin-top:22px"><div class="row"><span style="color:var(--fg2);display:flex">${icon('widget', 20)}</span><div style="flex:1"><div style="font-size:15px;font-weight:600">Widget and Watch</div><div style="font-size:12.5px;color:var(--fg2)">Small, medium, Lock Screen, complication</div></div><span style="color:var(--fg3)">${icon('chevron', 17)}</span></div></div></div></div>`;
+  const body = `<div class="e" style="position:absolute;inset:0">${eWallIn(night)}${duoColumn({ back: true })}${eSidebar(night, 'steps')}
+${eAppWindow({ left: 252 + 18, right: 64 + 12, top: 16, bottom: 16, radius: 28, tile: stepsTile(), title: 'Steps', sub: stepsSub, tint: g }, content)}</div>`;
+  return ePage(`miniapp-steps-inner-e-${N(night)}`, night, w, h, body);
 }
 
-function launcherE(night) {
-  const g = night ? '#B9A6FF' : '#6A4DF0';
-  const kb = [['q', 'w', 'e', 'r', 't', 'z', 'u', 'i', 'o', 'p', 'ü'], ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ö', 'ä'], ['y', 'x', 'c', 'v', 'b', 'n', 'm']];
-  const keys = `<div style="position:absolute;left:0;right:0;bottom:0;height:262px;padding:8px 4px 0;background:${night ? 'rgba(10,12,32,.55)' : 'rgba(225,220,240,.6)'};-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)">
-${kb.map((r, i) => `<div style="display:flex;gap:5px;justify-content:center;margin-bottom:10px;padding:0 ${i === 2 ? 44 : 0}px">${r.map((k) => `<span class="key" style="flex:1">${k}</span>`).join('')}</div>`).join('')}
-<div style="display:flex;gap:6px;padding:0 2px"><span class="key f" style="width:86px">123</span><span class="key" style="flex:1;font-size:15px">Leerzeichen</span><span class="key" style="width:86px;font-size:15px;background:var(--acc);color:${night ? '#16122E' : '#fff'}">Los</span></div></div>`;
-  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}
-<div style="position:absolute;inset:0;background:${night ? 'rgba(8,10,28,.45)' : 'rgba(245,240,250,.4)'};-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)"></div>
-${statusBar()}
-<div style="position:absolute;left:16px;right:16px;top:60px;display:flex;align-items:center;gap:12px">
-  <div class="fr2" style="flex:1;height:52px;border-radius:16px;display:flex;align-items:center;gap:10px;padding:0 14px;font-size:17px;border:1.5px solid ${g}">${icon('search', 19)}<span>Schritte in Prozent</span><i style="width:2px;height:22px;background:${g};margin-left:-8px;border-radius:1px"></i></div>
-  <span style="font-size:16px;font-weight:600;color:${g}">Abbrechen</span></div>
-<div style="position:absolute;left:16px;right:16px;top:126px">
-  <div class="eh" style="padding-top:4px">Mini-Apps</div>
-  <div class="card"><div class="row">${stepsTile(36)}<div style="flex:1"><div style="font-size:15px;font-weight:600">Schritte</div><div style="font-size:12.5px;color:var(--fg2)">Mini-App · synchronisiert · 6.843 Schritte</div></div><span class="pill">Öffnen</span></div></div>
-  <div class="eh">Neue Mini-App</div>
+function homeInnerE(night) {
+  const w = 1000, h = 704, side = 252, right = w - 64;
+  const cx = side + (right - side) / 2;
+  const body = `<div class="e" style="position:absolute;inset:0">${eWallIn(night)}${duoColumn()}${eSidebar(night, 'home')}
+<div style="position:absolute;left:${side}px;width:${right - side}px;top:100px;text-align:center"><div class="clock" style="font-size:108px">20:41</div><div style="font-size:18px;font-weight:600;margin-top:10px">${DATE}</div></div>
+${ePrompt({ left: cx - 250, width: 500, top: 268, h: 60 })}
+${eChips(`left:${side + 20}px;width:${right - side - 40}px;top:344px`)}
+<div style="position:absolute;left:${side}px;width:${right - side}px;bottom:22px;display:flex;justify-content:center">${eDock(night)}</div>
+</div>`;
+  return ePage(`home-inner-e-${N(night)}`, night, w, h, body);
+}
+
+const SLEEP = [6.9, 7.4, 6.2, 7.8, 7.1, 8.3, 5.9];
+function sleepPreview(night, { ht = 92, wd = 220 } = {}) {
+  const c = night ? '#A9A4FF' : '#5B55D6', max = 9;
+  return `<div style="display:flex;align-items:flex-end;gap:${Math.round(wd / 40)}px;height:${ht}px">${SLEEP.map((v, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end"><i style="display:block;width:100%;height:${Math.round((v / max) * (ht - 18))}px;border-radius:5px;background:${c};opacity:${i === 6 ? 1 : 0.55}"></i><span style="font-size:10.5px;color:var(--fg3)">${'MTWTFSS'[i]}</span></div>`).join('')}</div>`;
+}
+
+function enKeyboard(night) {
+  const kb = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+  return `<div style="position:absolute;left:0;right:0;bottom:0;height:262px;padding:8px 4px 0;background:${night ? 'rgba(10,12,32,.55)' : 'rgba(225,220,240,.6)'};-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)">
+${kb.map((r, i) => `<div style="display:flex;gap:5px;justify-content:center;margin-bottom:10px;padding:0 ${[0, 18, 52][i]}px">${[...r].map((k) => `<span class="key" style="flex:1">${k}</span>`).join('')}</div>`).join('')}
+<div style="display:flex;gap:6px;padding:0 2px"><span class="key f" style="width:86px">123</span><span class="key" style="flex:1;font-size:15px">space</span><span class="key" style="width:86px;font-size:15px;background:var(--acc);color:${night ? '#16122E' : '#fff'}">Go</span></div></div>`;
+}
+
+// Eingabe in Benutzung: Vorschläge beim Tippen (Bauen, Fragen, Befehle).
+function promptTypingE(night) {
+  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${eVeil(night)}${statusBar()}
+${ePrompt({ left: 16, right: 94, top: 60, h: 54, text: 'Show how I slept this week', focused: true, fs: 16 })}
+<span style="position:absolute;right:18px;top:76px;font-size:16px;font-weight:600;color:var(--acc)">Cancel</span>
+<div style="position:absolute;left:16px;right:16px;top:124px">
+  <div class="kind">Build</div>
   <div class="card" style="padding:14px">
-    <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:${g}">${icon('sparkle', 16)}Vorschlag von Orbit</div>
+    <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--acc)">${icon('sparkle', 16)}Suggested mini-app</div>
     <div style="display:flex;align-items:center;gap:14px;margin-top:12px">
-      <div style="position:relative;width:66px;height:66px;flex:none">${ring(66, 8, 0.684, night ? '#5BE39A' : '#1FA463', { glow: false })}<span class="num" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700">68 %</span></div>
-      <div style="flex:1"><div style="font-size:17px;font-weight:700">Schritte in Prozent</div><div style="font-size:12.5px;color:var(--fg2);margin-top:2px;line-height:1.4">Ring und Prozentzahl vom Tagesziel. Nutzt die Schrittdaten aus Health.</div></div></div>
-    <div style="display:flex;gap:8px;margin-top:14px"><span class="btn pri" style="flex:1">Erstellen</span><span class="btn sek" style="flex:1">Anpassen</span></div>
+      <div class="card" style="width:104px;height:78px;padding:8px 8px 4px;flex:none">${sleepPreview(night, { ht: 64, wd: 88 })}</div>
+      <div style="flex:1"><div style="font-size:17px;font-weight:700">Sleep this week</div><div style="font-size:12.5px;color:var(--fg2);margin-top:2px;line-height:1.4">Your last 7 nights as a bar chart. Uses Health › Sleep.</div></div></div>
+    <div style="display:flex;gap:8px;margin-top:14px"><span class="btn pri" style="flex:1">Build it</span><span class="btn sek" style="flex:1">Customize</span></div>
   </div>
-  <div style="display:flex;gap:8px;margin-top:14px">${['/neu', '/widget', '/watch'].map((c) => `<span class="ek" style="height:28px;padding:0 10px;font-size:12.5px">${c}</span>`).join('')}</div>
+  <div class="kind">Ask</div>
+  <div class="card"><div class="row"><span class="ibox" style="background:var(--acc);color:${night ? '#16122E' : '#fff'}">${icon('sparkle', 17)}</span><div style="flex:1"><div style="font-size:15px;font-weight:600">Just answer</div><div style="font-size:12.5px;color:var(--fg2)">Reply once, without building an app</div></div><span class="pill">Ask</span></div></div>
+  <div style="display:flex;gap:8px;margin-top:14px">${['/new', '/ask', '/settings', '/logs'].map((c) => `<span class="ek" style="height:28px;padding:0 10px;font-size:12.5px">${c}</span>`).join('')}</div>
 </div>
-${keys}
-<div class="homebar" style="background:var(--fg)"></div></div>`;
-  return ePage(`launcher-e-${night ? 'nacht' : 'hell'}`, night, 402, 874, body);
+${enKeyboard(night)}${homebar}</div>`;
+  return ePage(`prompt-typing-e-${N(night)}`, night, 402, 874, body);
 }
 
-function setupE(kind, night) {
+// Antwort und Bauen: Orbit antwortet, baut die Mini-App sichtbar und zeigt eine echte Vorschau.
+function promptReplyE(night) {
+  const done = `<span class="chk" style="background:var(--ok);color:#fff">${icon('check', 13, 2.8)}</span>`;
+  const busy = `<span class="chk"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5" fill="none" stroke="var(--acc)" stroke-opacity=".25" stroke-width="2.2"/><path d="M10 2.5a7.5 7.5 0 0 1 7.5 7.5" fill="none" stroke="var(--acc)" stroke-width="2.2" stroke-linecap="round"/></svg></span>`;
+  const step = (st, t) => `<div style="display:flex;align-items:center;gap:10px;font-size:13.5px;padding:5px 0;${st === busy ? 'color:var(--fg)' : 'color:var(--fg2)'}">${st}${t}</div>`;
+  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${eVeil(night)}${statusBar()}
+<div style="position:absolute;left:16px;right:16px;top:58px;display:flex;align-items:center;gap:8px"><span class="rb">${icon('back', 19, 2.2)}</span><span style="font-size:15px;color:var(--fg2)">Home</span><span style="flex:1"></span><span class="rb">${icon('more', 18)}</span></div>
+<div style="position:absolute;left:16px;right:16px;top:112px;display:flex;flex-direction:column;gap:14px">
+  <div style="display:flex;justify-content:flex-end"><div class="bub">Show how I slept this week</div></div>
+  <div style="display:flex;gap:10px;font-size:15px;line-height:1.45"><span style="flex:none;margin-top:1px">${logo(20)}</span><span>You slept <b>7 h 05 min</b> on average, with Friday the shortest night. I’m building a Sleep mini-app so you can keep an eye on it.</span></div>
+  <div class="card" style="padding:14px">
+    <div style="display:flex;align-items:center;gap:12px">${sleepTile(42)}<div style="flex:1"><div style="font-size:17px;font-weight:700">Sleep</div><div style="font-size:12.5px;color:var(--acc);font-weight:600">New mini-app · building</div></div></div>
+    <div class="card" style="margin-top:12px;padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:12.5px;font-weight:600;color:var(--fg2)">This week</span><span class="num" style="font-size:20px;font-weight:700">7 h 05 min <span style="font-size:12px;font-weight:500;color:var(--fg2)">avg</span></span></div><div style="margin-top:10px">${sleepPreview(night, { ht: 96, wd: 300 })}</div></div>
+    <div style="margin-top:10px">${step(done, 'Wrote the manifest · 5 components')}${step(done, 'Checked against the component catalog')}${step(done, 'Health › Sleep: access allowed')}${step(busy, 'Adding to Apps')}</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><span class="btn pri" style="flex:1;opacity:.45">Open Sleep</span><span class="btn sek" style="flex:1">Change</span></div>
+  </div>
+</div>
+${ePrompt({ left: 14, right: 14, bottom: 34, h: 54, ph: 'Reply or change Sleep…' })}
+${homebar}</div>`;
+  return ePage(`prompt-reply-e-${N(night)}`, night, 402, 874, body);
+}
+
+function settingsE(night) {
+  const row = (ib, label, val = '', { chev = true, sub = '' } = {}) => `<div class="row" style="padding:10px 12px">${ib}<div style="flex:1;min-width:0"><div style="font-size:15px">${label}</div>${sub ? `<div style="font-size:12px;color:var(--fg2)">${sub}</div>` : ''}</div>${val}${chev ? `<span style="color:var(--fg3);display:flex">${icon('chevron', 15)}</span>` : ''}</div>`;
+  const ib = (ic, c) => `<span class="ibox" style="background:${c}">${icon(ic, 17, 2)}</span>`;
+  const v = (t, on = true) => `<span style="font-size:13px;color:var(--fg2);display:flex;align-items:center;gap:6px">${on ? '<i class="dot"></i>' : ''}${t}</span>`;
+  const thumb = `<span style="position:relative;width:30px;height:44px;border-radius:7px;overflow:hidden;flex:none;border:1px solid var(--line)">${eWall(night, 30, 44)}</span>`;
+  const content = `<div class="eh">Connections</div><div class="card">${row(ib('sync', '#4C7BE0'), 'Executor', v('Synced 20:38'))}${row(ib('sparkle', '#7A5CF0'), 'AI providers and models', v('Connected'))}${row(ib('heart', '#E0577A'), 'Data access', v('5 of 7 sources'))}</div>
+<div class="eh">Wallpaper</div><div class="card">${row(thumb, 'Bergsee', '', { sub: 'Dusk by day, blue hour at night' })}${row(ib('photo', '#3FA7A0'), 'Use a photo from Photos', '<span class="tog"><i></i></span>', { chev: false })}</div>
+<div class="foot">Apps can’t read the iOS wallpaper, so Orbit can use a photo you pick instead.</div>
+<div class="eh">On other screens</div><div class="card">${row(ib('widget', '#5D5888'), 'Widgets', v('Ready'))}${row(ib('watch', '#5D5888'), 'Watch', v('Connected'))}</div>
+<div class="eh">Diagnostics</div><div class="card">${row(ib('logs', '#6B6880'), 'Logs')}</div>`;
+  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${statusBar()}
+${eAppWindow({ lead: 'close', actions: [], tile: sysTile('gear'), title: 'Settings', sub: 'Orbit 0.1.0 (1) · iPhone Duo' }, content)}
+${homebar}</div>`;
+  return ePage(`settings-outer-e-${N(night)}`, night, 402, 874, body);
+}
+
+function settingsPageE(kind, night) {
   const cfg = {
     widgets: {
-      ic: 'widget', title: 'Widgets', sub: 'Mini-Apps auf Home- und Sperrbildschirm', st: eStatus('Bereit', 'ok'),
-      content: `<div class="eh">Home-Bildschirm</div>${eSteps(['Halte eine freie Stelle auf dem Home-Bildschirm gedrückt und tippe auf „Bearbeiten“, dann auf „Widget hinzufügen“.', 'Suche „Orbit“ und wähle das Widget „Mini-App“ in der gewünschten Größe.', 'Halte das Widget gedrückt, tippe auf „Widget bearbeiten“ und wähle die Mini-App.'])}
-<div class="eh">Sperrbildschirm</div>${eSteps(['Halte den Sperrbildschirm gedrückt und tippe auf „Anpassen“, dann auf „Sperrbildschirm“.', 'Tippe auf den Widget-Bereich und wähle unter „Orbit“ das Widget „Mini-App“.', 'Tippe auf das Widget und wähle die Mini-App.'])}
-<div class="eh">Mini-Apps mit Widget</div><div class="card"><div class="row">${stepsTile(32)}<span style="flex:1;font-size:15px;font-weight:600">Schritte</span><span class="pill" style="color:var(--acc)">Vorschau</span></div></div>`,
+      ic: 'widget', title: 'Widgets', sub: 'Mini-apps on the Home Screen and Lock Screen', st: eStatus('Ready', 'ok'),
+      content: `<div class="eh">Home Screen</div>${eSteps(['Touch and hold an empty area of the Home Screen, tap “Edit”, then “Add Widget”.', 'Search for “Orbit” and choose the “Mini-app” widget in the size you want.', 'Touch and hold the widget, tap “Edit Widget” and choose the mini-app.'])}
+<div class="eh">Lock Screen</div>${eSteps(['Touch and hold the Lock Screen, tap “Customize”, then “Lock Screen”.', 'Tap the widget area and choose the “Mini-app” widget under “Orbit”.', 'Tap the widget and choose the mini-app.'])}
+<div class="eh">Mini-apps with a widget</div><div class="card"><div class="row">${stepsTile(32)}<span style="flex:1;font-size:15px;font-weight:600">Steps</span><span class="pill" style="color:var(--acc)">Preview</span></div></div>`,
     },
     watch: {
-      ic: 'watch', title: 'Watch', sub: 'Orbit auf der Apple Watch', st: eStatus('Verbunden', 'ok'),
-      content: `<div class="eh">Status</div><div class="card"><div class="row"><span style="flex:1;font-size:15px">Status</span>${eStatus('Verbunden', 'ok')}</div><div class="row" style="font-size:14px;color:var(--fg2)">Orbit ist auf deiner Apple Watch installiert.</div></div>
-<div class="eh">Komplikation „Schritte“</div><div class="card"><div class="row" style="gap:14px"><div style="position:relative;width:54px;height:54px;flex:none;border-radius:50%;background:#000">${ring(54, 6, 0.684, '#5BE39A', { glow: false })}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#5BE39A">${icon('walk', 20, 2.2)}</span></div><span style="font-size:14px;color:var(--fg2);line-height:1.4">Zeigt deine heutigen Schritte und den Fortschritt zum Tagesziel auf dem Zifferblatt.</span></div></div>
-<div style="height:10px"></div>${eSteps(['Halte das Zifferblatt der Apple Watch gedrückt und tippe auf „Bearbeiten“.', 'Wische bis zu den Komplikationen und tippe auf einen Platz.', 'Wähle unter „Orbit“ die Komplikation „Schritte“ und drücke die Digital Crown.'])}`,
-    },
-    tastatur: {
-      ic: 'keyboard', title: 'Tastatur', sub: 'Orbit als Tastatur in jeder App', st: eStatus('Aus', 'warn'),
-      content: `<div class="eh">Status</div><div class="card"><div class="row"><span style="flex:1;font-size:15px">Status</span>${eStatus('Aus', 'warn')}</div></div>
-<div class="eh">Aktivieren</div>${eSteps(['Tippe auf „Einstellungen öffnen“.', 'Tippe auf „Tastaturen“ und aktiviere „Orbit“.'])}
-<div class="btn pri" style="width:100%;margin-top:10px">${icon('gear', 18)}Einstellungen öffnen</div>
-<div class="foot">Alternativ: Einstellungen › Allgemein › Tastatur › Tastaturen › Tastatur hinzufügen › Orbit.</div>
-<div class="eh">Ausprobieren</div><div class="card" style="height:96px;padding:12px 14px;font-size:15px;color:var(--fg3)">Hier tippen</div>
-<div class="foot">Halte beim Tippen die Globus-Taste gedrückt und wähle „Orbit“.</div>`,
+      ic: 'watch', title: 'Watch', sub: 'Orbit on Apple Watch', st: eStatus('Connected', 'ok'),
+      content: `<div class="eh">Status</div><div class="card"><div class="row"><span style="flex:1;font-size:15px">Status</span>${eStatus('Connected', 'ok')}</div><div class="row" style="font-size:14px;color:var(--fg2)">Orbit is installed on your Apple Watch.</div></div>
+<div class="eh">“Steps” complication</div><div class="card"><div class="row" style="gap:14px"><div style="position:relative;width:54px;height:54px;flex:none;border-radius:50%;background:#000">${ring(54, 6, 0.684, '#5BE39A', { glow: false })}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#5BE39A">${icon('walk', 20, 2.2)}</span></div><span style="font-size:14px;color:var(--fg2);line-height:1.4">Shows today’s steps and your progress toward the daily goal on the watch face.</span></div></div>
+<div style="height:10px"></div>${eSteps(['Touch and hold the watch face and tap “Edit”.', 'Swipe to the complications and tap a slot.', 'Under “Orbit”, choose “Steps” and press the Digital Crown.'])}`,
     },
   }[kind];
-  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${statusBar()}${eSysBar()}
-${eWindow({ tile: sysTile(cfg.ic), title: cfg.title, sub: cfg.sub, trail: cfg.st, actions: [] }, cfg.content)}
-<div class="homebar" style="background:var(--fg)"></div></div>`;
-  return ePage(`setup-${kind}-e-${night ? 'nacht' : 'hell'}`, night, 402, 874, body);
+  const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${statusBar()}
+${eAppWindow({ lead: 'back', leadLabel: 'Settings', actions: [], tile: sysTile(cfg.ic), title: cfg.title, sub: cfg.sub, trail: cfg.st }, cfg.content)}
+${homebar}</div>`;
+  return ePage(`settings-${kind}-e-${N(night)}`, night, 402, 874, body);
 }
 
 function widgetsE(night) {
   const g = night ? '#5BE39A' : '#1FA463';
   const wbg = night ? 'rgba(20,24,56,.62)' : 'rgba(255,255,255,.78)';
   const tile = (x, y, wd, inner, label) => `<div class="fr2" style="position:absolute;left:${x}px;top:${y}px;width:${wd}px;height:170px;border-radius:24px;padding:16px;background:${wbg}">${inner}</div><div style="position:absolute;left:${x}px;width:${wd}px;top:${y + 176}px;text-align:center;font-size:12px;font-weight:500;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)">${label}</div>`;
-  const small = `<div style="display:flex;justify-content:space-between;align-items:flex-start"><div style="position:relative;width:64px;height:64px">${ring(64, 8, 0.684, g, { glow: false })}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${g}">${icon('walk', 22, 2.2)}</span></div><span style="font-size:12px;font-weight:600;color:var(--fg2)">68 %</span></div><div style="margin-top:14px;font-size:13px;font-weight:600;color:var(--fg2)">Schritte</div><div class="num" style="font-size:28px;font-weight:700;letter-spacing:-.02em">6.843</div>`;
-  const empty = `<div style="height:100%;display:flex;flex-direction:column;justify-content:space-between"><span class="app" style="width:40px;height:40px;border-radius:12px;background:${night ? 'rgba(255,255,255,.1)' : 'rgba(106,77,240,.1)'};color:var(--acc)">${icon('grid', 20)}</span><div><div style="font-size:15px;font-weight:700">Mini-App</div><div style="font-size:12px;color:var(--fg2);line-height:1.35;margin-top:2px">Halte gedrückt, um eine Mini-App zu wählen.</div></div></div>`;
-  const medium = `<div style="display:flex;gap:18px;align-items:center;height:100%"><div style="position:relative;width:118px;height:118px;flex:none">${ring(118, 13, 0.684, g, { glow: false })}<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="color:${g}">${icon('walk', 20, 2.2)}</span><span class="num" style="font-size:20px;font-weight:700">68 %</span></div></div>
-  <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--fg2)">Schritte</div><div class="num" style="font-size:34px;font-weight:700;letter-spacing:-.02em">6.843</div><div style="font-size:13px;color:var(--fg2)">von 10.000</div><div style="height:6px;border-radius:3px;background:${night ? 'rgba(255,255,255,.12)' : 'rgba(29,25,52,.08)'};margin-top:12px;overflow:hidden"><i style="display:block;height:100%;width:68.4%;background:${g}"></i></div><div style="font-size:11.5px;color:var(--fg3);margin-top:6px">Stand 20:38</div></div></div>`;
+  const small = `<div style="display:flex;justify-content:space-between;align-items:flex-start"><div style="position:relative;width:64px;height:64px">${ring(64, 8, 0.684, g, { glow: false })}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${g}">${icon('walk', 22, 2.2)}</span></div><span style="font-size:12px;font-weight:600;color:var(--fg2)">68%</span></div><div style="margin-top:14px;font-size:13px;font-weight:600;color:var(--fg2)">Steps</div><div class="num" style="font-size:28px;font-weight:700;letter-spacing:-.02em">6,843</div>`;
+  const empty = `<div style="height:100%;display:flex;flex-direction:column;justify-content:space-between"><span class="app" style="width:40px;height:40px;border-radius:12px;background:${night ? 'rgba(255,255,255,.1)' : 'rgba(106,77,240,.1)'};color:var(--acc)">${icon('grid', 20)}</span><div><div style="font-size:15px;font-weight:700">Mini-app</div><div style="font-size:12px;color:var(--fg2);line-height:1.35;margin-top:2px">Touch and hold to choose a mini-app.</div></div></div>`;
+  const medium = `<div style="display:flex;gap:18px;align-items:center;height:100%"><div style="position:relative;width:118px;height:118px;flex:none">${ring(118, 13, 0.684, g, { glow: false })}<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="color:${g}">${icon('walk', 20, 2.2)}</span><span class="num" style="font-size:20px;font-weight:700">68%</span></div></div>
+  <div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--fg2)">Steps</div><div class="num" style="font-size:34px;font-weight:700;letter-spacing:-.02em">6,843</div><div style="font-size:13px;color:var(--fg2)">of 10,000</div><div style="height:6px;border-radius:3px;background:${night ? 'rgba(255,255,255,.12)' : 'rgba(29,25,52,.08)'};margin-top:12px;overflow:hidden"><i style="display:block;height:100%;width:68.4%;background:${g}"></i></div><div style="font-size:11.5px;color:var(--fg3);margin-top:6px">Updated 20:38</div></div></div>`;
   const body = `<div class="e" style="position:absolute;inset:0">${eWall(night)}${statusBar()}
 ${tile(24, 84, 170, small, 'Orbit')}${tile(208, 84, 170, empty, 'Orbit')}${tile(24, 310, 354, medium, 'Orbit')}
 <div class="fr" style="position:absolute;left:12px;right:12px;bottom:18px;height:96px;border-radius:34px;display:flex;align-items:center;justify-content:space-around;padding:0 14px">${['#7C7AE8', '#5BC0EB', '#F2A65A', '#9AD48A'].map((c) => `<span style="width:62px;height:62px;border-radius:16px;background:linear-gradient(160deg,${c},color-mix(in srgb,${c} 60%,#2b2850));opacity:.85"></span>`).join('')}</div>
 <div class="homebar" style="background:#fff"></div></div>`;
-  return ePage(`widgets-e-${night ? 'nacht' : 'hell'}`, night, 402, 874, body);
+  return ePage(`widgets-e-${N(night)}`, night, 402, 874, body);
 }
 
 function lockE(night) {
   const v = 'rgba(255,255,255,.92)', sh = 'text-shadow:0 1px 8px rgba(40,20,80,.35)', acc = night ? 'rgba(255,255,255,.18)' : 'rgba(40,28,90,.26)';
   const body = `<div class="e" style="position:absolute;inset:0;color:#fff">${eWall(night)}${statusBar().replace('class="status"', 'class="status" style="color:#fff"')}
 <div style="position:absolute;left:0;right:0;top:96px;text-align:center;${sh}">
-  <div style="font-size:18px;font-weight:600;display:inline-flex;align-items:center;gap:7px;color:${v}">Sa. 12. Dez. <span style="opacity:.7">·</span> ${icon('walk', 16, 2.2)} 6.843 Schritte</div>
+  <div style="font-size:18px;font-weight:600;display:inline-flex;align-items:center;gap:7px;color:${v}">Sat, Dec 12 <span style="opacity:.7">·</span> ${icon('walk', 16, 2.2)} 6,843 steps</div>
   <div class="clock" style="font-size:104px;color:#fff;margin-top:2px;font-weight:700">20:41</div>
 </div>
 <div style="position:absolute;left:0;right:0;top:262px;display:flex;justify-content:center;gap:14px">
-  <div style="position:relative;width:72px;height:72px;border-radius:50%;background:${acc};-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)"><svg width="72" height="72" viewBox="0 0 72 72" style="position:absolute;inset:0;transform:rotate(135deg)"><circle cx="36" cy="36" r="29" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 29 * 0.75} 999"/><circle cx="36" cy="36" r="29" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 29 * 0.75 * 0.684} 999"/></svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">${icon('walk', 18, 2.3)}<span class="num" style="font-size:12px;font-weight:700">6.843</span></div></div>
+  <div style="position:relative;width:72px;height:72px;border-radius:50%;background:${acc};-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)"><svg width="72" height="72" viewBox="0 0 72 72" style="position:absolute;inset:0;transform:rotate(135deg)"><circle cx="36" cy="36" r="29" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 29 * 0.75} 999"/><circle cx="36" cy="36" r="29" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 29 * 0.75 * 0.684} 999"/></svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">${icon('walk', 18, 2.3)}<span class="num" style="font-size:12px;font-weight:700">6,843</span></div></div>
   <div style="width:170px;height:72px;border-radius:18px;background:${acc};-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:10px 12px">
-    <div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700">${icon('walk', 14, 2.3)}Schritte</div><div class="num" style="font-size:22px;font-weight:700;line-height:1.1">6.843</div>
+    <div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700">${icon('walk', 14, 2.3)}Steps</div><div class="num" style="font-size:22px;font-weight:700;line-height:1.1">6,843</div>
     <div style="height:5px;border-radius:3px;background:rgba(255,255,255,.3);margin-top:5px"><i style="display:block;height:100%;width:68.4%;border-radius:3px;background:#fff"></i></div></div>
 </div>
 <div style="position:absolute;left:46px;right:46px;bottom:52px;display:flex;justify-content:space-between">${['flash', 'camera'].map((i) => `<span style="width:50px;height:50px;border-radius:50%;background:${acc};-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center">${icon(i, 22)}</span>`).join('')}</div>
 <div class="homebar" style="background:#fff"></div></div>`;
-  return ePage(`lockscreen-e-${night ? 'nacht' : 'hell'}`, night, 402, 874, body);
+  return ePage(`lockscreen-e-${N(night)}`, night, 402, 874, body);
 }
 
 function watchE() {
   const g = '#5BE39A';
   const face = (inner, bg = '#000') => `<div style="width:200px;height:244px;border-radius:52px;padding:10px;background:linear-gradient(160deg,#3a3a46,#15151c);box-shadow:0 20px 40px rgba(0,0,0,.4)"><div style="position:relative;width:180px;height:224px;border-radius:42px;overflow:hidden;background:${bg};color:#fff">${inner}</div></div>`;
-  const app = `<div style="position:absolute;left:14px;top:12px;font-size:13px;font-weight:600;color:${g}">Schritte</div><div style="position:absolute;right:14px;top:12px;font-size:13px;font-weight:600">20:41</div>
-  <div style="position:absolute;left:30px;top:44px;width:120px;height:120px">${ring(120, 13, 0.684, g, { glow: false })}<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="color:${g}">${icon('walk', 18, 2.3)}</span><span class="num" style="font-size:26px;font-weight:700">6.843</span></div></div>
-  <div style="position:absolute;left:0;right:0;top:176px;text-align:center;font-size:13px;color:rgba(255,255,255,.7)">von 10.000 · 68 %</div>`;
+  const app = `<div style="position:absolute;left:14px;top:12px;font-size:13px;font-weight:600;color:${g}">Steps</div><div style="position:absolute;right:14px;top:12px;font-size:13px;font-weight:600">20:41</div>
+  <div style="position:absolute;left:30px;top:44px;width:120px;height:120px">${ring(120, 13, 0.684, g, { glow: false })}<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="color:${g}">${icon('walk', 18, 2.3)}</span><span class="num" style="font-size:26px;font-weight:700">6,843</span></div></div>
+  <div style="position:absolute;left:0;right:0;top:176px;text-align:center;font-size:13px;color:rgba(255,255,255,.7)">of 10,000 · 68%</div>`;
   const wf = `<div style="position:absolute;inset:0">${bergsee(180, 224, { night: true, hy: 224 * 0.62, sunX: 0.7, sunH: 0.5, ampScale: 0.6 })}</div>
   <div class="clock" style="position:absolute;right:16px;top:18px;font-size:44px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.4)">20:41</div>
   <div style="position:absolute;left:14px;bottom:16px;width:50px;height:50px;border-radius:50%;background:rgba(0,0,0,.55)">${ring(50, 5, 0.684, g, { glow: false })}<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${g}">${icon('walk', 18, 2.3)}</span></div>
-  <div style="position:absolute;left:72px;right:12px;bottom:22px;height:38px;border-radius:12px;background:rgba(0,0,0,.45);padding:5px 9px;font-size:11px;line-height:1.25"><div style="color:${g};font-weight:700">Schritte</div><div class="num" style="font-size:14px;font-weight:700">6.843</div></div>`;
+  <div style="position:absolute;left:72px;right:12px;bottom:22px;height:38px;border-radius:12px;background:rgba(0,0,0,.45);padding:5px 9px;font-size:11px;line-height:1.25"><div style="color:${g};font-weight:700">Steps</div><div class="num" style="font-size:14px;font-weight:700">6,843</div></div>`;
   const body = `<div class="e" style="position:absolute;inset:0">${bergsee(620, 400, { night: true, hy: 400 * 0.62, sunX: 0.75, sunH: 0.5 })}
 <div style="position:absolute;inset:0;background:rgba(8,10,28,.35)"></div>
 <div style="position:absolute;left:0;right:0;top:56px;display:flex;justify-content:center;gap:60px">${face(app)}${face(wf)}</div>
-<div style="position:absolute;left:0;right:0;bottom:24px;display:flex;justify-content:center;gap:60px;font-size:13px;font-weight:600;color:rgba(255,255,255,.85)"><span style="width:200px;text-align:center">Orbit-App: Schritte</span><span style="width:200px;text-align:center">Zifferblatt mit Komplikation</span></div></div>`;
+<div style="position:absolute;left:0;right:0;bottom:24px;display:flex;justify-content:center;gap:60px;font-size:13px;font-weight:600;color:rgba(255,255,255,.85)"><span style="width:200px;text-align:center">Orbit app: Steps</span><span style="width:200px;text-align:center">Watch face with complication</span></div></div>`;
   return ePage('watch-e', true, 620, 400, body);
 }
 
@@ -1227,16 +1329,147 @@ function archivePages() {
 
 function finalPages() {
   const both = (fn) => [fn(false), fn(true)];
-  const home = both(homeOuterE), inner = both(homeInnerE), steps = both(stepsE), stepsIn = both(stepsInnerE), launch = both(launcherE);
-  const setups = ['widgets', 'watch', 'tastatur'].map((k) => both((n) => setupE(k, n)));
+  const home = both((n) => homeOuterE(n)), drawer = both(drawerE), apps = both(appsE), steps = both(stepsE), typing = both(promptTypingE), reply = both(promptReplyE), settings = both(settingsE);
+  const inner = both(homeInnerE), stepsIn = both(stepsInnerE), thumb = both(homeOuterThumbE);
+  const sPages = ['widgets', 'watch'].map((k) => both((n) => settingsPageE(k, n)));
   const widg = both(widgetsE), lock = both(lockE), watch = watchE();
-  const phoneRow = (i, t) => ({ title: t, h: 437, items: [[home, 'Übersicht'], [steps, 'Schritte geöffnet'], [launch, 'Launcher und KI'], [setups[0], 'Widgets'], [setups[1], 'Watch'], [setups[2], 'Tastatur'], [widg, 'Home-Bildschirm'], [lock, 'Sperrbildschirm']].map(([p, l]) => ({ ...p[i], label: l })) });
-  const sheet = overview('overview-e', 'Orbit · E Bergsee · alle Bildschirme', 'Hell und Nacht (dunkler Modus folgt automatisch), äußeres und inneres Display, Widgets, Sperrbildschirm und Watch', [
-    phoneRow(0, 'Äußeres Display · hell'),
-    phoneRow(1, 'Äußeres Display · Nacht'),
-    { title: 'Inneres Display (1000 × 704 pt) und Watch', h: 352, items: [{ ...inner[0], label: 'Übersicht · hell' }, { ...inner[1], label: 'Übersicht · Nacht' }, { ...stepsIn[0], label: 'Schritte · hell' }, { ...stepsIn[1], label: 'Schritte · Nacht' }, { ...watch, label: 'Watch-App und Komplikation' }] },
+  const walls = altWalls.filter((a) => a.fn).map((a) => ({ ...a, pages: both((n) => homeOuterE(n, { wall: a.fn(402, 874, { night: n }), name: `wall-${a.key}-${N(n)}` })) }));
+  const phoneRow = (i, t) => ({ title: t, h: 437, items: [[home, 'Home'], [drawer, 'Drawer: status, settings'], [apps, 'Apps'], [steps, 'Mini-app window'], [typing, 'Prompt: typing'], [reply, 'Prompt: reply, build'], [settings, 'Settings']].map(([p, l]) => ({ ...p[i], label: l })) });
+  const sheet = overview('overview-e', 'Orbit · E Bergsee · Orbit OS', 'Prompt first, settings and status behind the Orbit button, mini-apps as standalone app windows. Light and night.', [
+    phoneRow(0, 'Outer display · light'),
+    phoneRow(1, 'Outer display · night'),
+    { title: 'Inner display (1000 × 704 pt) · sidebar, Duo system column with back and +', h: 300, items: [{ ...inner[0], label: 'Home · light' }, { ...inner[1], label: 'Home · night' }, { ...stepsIn[0], label: 'Steps window · light' }, { ...stepsIn[1], label: 'Steps window · night' }] },
+    { title: 'Alternative home layout, Settings pages, widgets, Lock Screen, Watch', h: 360, items: [{ ...thumb[0], label: 'Alt home: prompt at bottom' }, { ...thumb[1], label: 'Alt home · night' }, { ...sPages[0][0], label: 'Settings › Widgets' }, { ...sPages[1][1], label: 'Settings › Watch' }, { ...widg[0], label: 'Home Screen widgets' }, { ...lock[1], label: 'Lock Screen' }, { ...watch, label: 'Watch app and complication' }] },
   ]);
-  return [sheet, ...home, ...inner, ...steps, ...stepsIn, ...launch, ...setups.flat(), ...widg, ...lock, watch];
+  const wallSheet = overview('overview-wallpapers', 'Orbit · wallpaper options', 'The polished home on each wallpaper, light and night. Bergsee stays the default until you pick one.', [
+    { title: 'Light', h: 560, items: [{ ...home[0], label: 'Bergsee (current)' }, ...walls.map((a) => ({ ...a.pages[0], label: a.name }))] },
+    { title: 'Night', h: 560, items: [{ ...home[1], label: 'Bergsee (current)' }, ...walls.map((a) => ({ ...a.pages[1], label: a.name }))] },
+  ]);
+  return [sheet, wallSheet, ...home, ...drawer, ...apps, ...steps, ...typing, ...reply, ...settings, ...inner, ...stepsIn, ...thumb, ...sPages.flat(), ...widg, ...lock, watch, ...walls.flatMap((a) => a.pages), ...fPages()];
+}
+// ── F · Horizon: frische Alternative. Planet-Hintergrund, feste Flächen statt Milchglas, dünne Typografie,
+// runde App-Symbole auf einem Bogen, Eingabe unten. Eigene Dateien (*-f-*), Bergsee/E bleibt unberührt. ──
+const fCss = (night) => `
+.f{--fg:${night ? '#F4F2FA' : '#16141F'};--fg2:${night ? 'rgba(244,242,250,.66)' : 'rgba(22,20,31,.6)'};--fg3:${night ? 'rgba(244,242,250,.4)' : 'rgba(22,20,31,.38)'};
+--surf:${night ? '#11121C' : '#FFFFFF'};--surf2:${night ? '#1A1B28' : '#F3F2F7'};--hair:${night ? 'rgba(255,255,255,.09)' : 'rgba(22,20,31,.08)'};
+--acc:${night ? '#FF8A65' : '#E8572F'};--ok:${night ? '#5BE39A' : '#1FA463'};color:var(--fg);font-family:"Inter","Liberation Sans",sans-serif}
+.f .solid{background:var(--surf);box-shadow:0 18px 50px ${night ? 'rgba(0,0,0,.5)' : 'rgba(30,20,60,.18)'}}
+.f .thin{font-weight:200;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:.9}
+.f .cap{font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--fg2)}
+.f .ci{border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.f .row{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--hair)}
+.f .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
+.f .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:23px;font-size:15px;font-weight:600}
+.f .btn.pri{background:var(--fg);color:var(--surf)}.f .btn.sek{background:var(--surf2);color:var(--fg)}
+.f .sug{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--hair);font-size:15.5px}
+.f .caret2{display:inline-block;width:2px;height:20px;background:var(--acc);vertical-align:-4px;margin-left:2px}
+`;
+const fPage = (name, night, w, h, body) => page(name, w, h, night ? 'dark' : 'light', body, fCss(night), false);
+const fWall = (night, w = 402, h = 874) => orbit(w, h, { night });
+const fApp = (ic, c, s = 56, sw = 2) => `<span class="ci" style="width:${s}px;height:${s}px;background:${c}">${icon(ic, Math.round(s * 0.44), sw)}</span>`;
+const fSteps = (s) => fApp('walk', 'linear-gradient(160deg,#6BE59B,#1FAE6A)', s, 2.1);
+const fSleep = (s) => fApp('moon', 'linear-gradient(160deg,#9C98FF,#4B44C9)', s);
+const fSys = (ic, s) => fApp(ic, 'linear-gradient(160deg,#5D5888,#35315C)', s, 1.9);
+const fMenu = (style) => `<span class="solid" style="position:absolute;${style};width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:none;background:color-mix(in srgb,var(--surf) 80%,transparent)">${logo(22)}</span>`;
+function fPrompt({ style, text = '', ph = 'What do you want to do?', h = 60 }) {
+  return `<div class="solid" style="position:absolute;${style};height:${h}px;border-radius:${h / 2}px;display:flex;align-items:center;gap:12px;padding:0 8px 0 22px;font-size:17px">
+  ${text ? `<span style="flex:1;white-space:nowrap;overflow:hidden">${text}<i class="caret2"></i></span>` : `<span style="flex:1;color:var(--fg2)">${ph}</span>`}
+  <span class="ci" style="width:${h - 16}px;height:${h - 16}px;background:var(--acc)">${icon(text ? 'up' : 'sparkle', 20, 2.3)}</span></div>`;
+}
+// Apps sitzen auf einem flachen Bogen, wie Monde auf einer Umlaufbahn.
+function fArc(night, cx, y, items, { rx = 150, s = 52 } = {}) {
+  const n = items.length;
+  return `<svg style="position:absolute;left:${cx - rx - 30}px;top:${y - 30}px" width="${2 * rx + 60}" height="90"><path d="M10 70 Q${rx + 30} -10 ${2 * rx + 50} 70" fill="none" stroke="${night ? 'rgba(255,255,255,.25)' : 'rgba(22,20,31,.18)'}" stroke-dasharray="2 5"/></svg>
+${items.map(([tile, label], i) => { const t = n === 1 ? 0.5 : i / (n - 1), x = cx - rx * 0.8 + t * rx * 1.6, yy = y + 22 - Math.sin(Math.PI * t) * 34; return `<div style="position:absolute;left:${x - 40}px;top:${yy - s / 2}px;width:80px;display:flex;flex-direction:column;align-items:center">${tile}<span style="font-size:12px;font-weight:500;margin-top:6px;text-shadow:0 1px 6px ${night ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.7)'}">${label}</span></div>`; }).join('')}`;
+}
+const fArcItems = (s) => [[fApp('grid', 'linear-gradient(160deg,#4A4670,#2B2848)', s, 1.9), 'Apps'], [fSteps(s), 'Steps'], [`<span class="ci" style="width:${s}px;height:${s}px;border:1.5px dashed var(--fg3);color:var(--fg2)">${icon('plus', 22, 2)}</span>`, 'New']];
+const FSUG = ['How did I sleep?', 'Build a mini-app'];
+const fHomebar = '<div class="homebar" style="background:var(--fg)"></div>';
+
+function fHomeOuter(night, drawer = false) {
+  const side = `<div class="solid" style="position:absolute;left:0;top:0;bottom:0;width:318px;border-radius:0 30px 30px 0;padding:66px 24px 30px;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600">${logo(24)}Orbit<span style="flex:1"></span>${icon('close', 18, 2)}</div>
+  <div style="margin-top:26px;display:flex;flex-direction:column;gap:4px;font-size:26px;font-weight:300;letter-spacing:-.02em">${['Home', 'Apps', 'Logs', 'Settings'].map((t, i) => `<div style="padding:5px 0;${i ? '' : 'font-weight:500'}">${t}${i ? '' : ` <span style="color:var(--acc)">•</span>`}</div>`).join('')}</div>
+  <div class="cap" style="margin-top:28px">Mini-apps · synced</div>
+  <div class="row" style="border-top:1px solid var(--hair);margin-top:10px">${fSteps(30)}<span style="flex:1;font-size:15.5px">Steps</span><span style="font-size:13px;color:var(--fg2)">6,843</span></div>
+  <div class="row" style="color:var(--acc)">${icon('plus', 18, 2)}<span style="flex:1;font-size:15.5px">New mini-app</span></div>
+  <div class="cap" style="margin-top:26px">Shortcuts</div><div style="font-size:14px;color:var(--fg3);margin-top:10px">None yet. Add one from Apps.</div>
+  <div style="flex:1"></div>
+  <div class="cap">Status</div>
+  <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;font-size:13px">${[['Executor', 'synced 20:38'], ['AI provider', 'connected'], ['Data access', '5 of 7'], ['Watch', 'connected']].map(([a, b]) => `<div><div style="display:flex;align-items:center;gap:6px;font-weight:600"><i class="dot"></i>${a}</div><div style="color:var(--fg2);margin:2px 0 0 13px">${b}</div></div>`).join('')}</div>
+  <div style="font-size:12px;color:var(--fg3);margin-top:18px">Orbit 0.1.0 (1) · iPhone Duo</div></div>`;
+  const body = `<div class="f" style="position:absolute;inset:0">${fWall(night)}${statusBar()}${fMenu('right:18px;top:58px')}
+<div style="position:absolute;left:26px;top:112px"><div class="cap">Saturday, December 12</div><div class="thin" style="font-size:112px;margin-top:10px">20:41</div></div>
+${fArc(night, 201, 610, fArcItems(54))}
+<div style="position:absolute;left:18px;right:18px;bottom:112px;display:flex;gap:8px;overflow:hidden">${FSUG.map((t) => `<span style="flex:none;height:32px;padding:0 13px;border-radius:16px;display:flex;align-items:center;font-size:13.5px;background:color-mix(in srgb,var(--surf) 70%,transparent)">${t}</span>`).join('')}</div>
+${fPrompt({ style: 'left:16px;right:16px;bottom:38px' })}
+${drawer ? `<div style="position:absolute;inset:0;background:${night ? 'rgba(0,0,0,.45)' : 'rgba(20,15,40,.25)'}"></div>${side}` : ''}
+${fHomebar}</div>`;
+  return fPage(`${drawer ? 'drawer' : 'home'}-outer-f-${N(night)}`, night, 402, 874, body);
+}
+
+function fHomeInner(night) {
+  const w = 1000, h = 704, rail = 76, right = w - 64, cx = rail + (right - rail) / 2;
+  const railIc = (ic, on) => `<span style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;${on ? 'background:var(--surf2);' : 'color:var(--fg2)'}">${icon(ic, 20)}</span>`;
+  const body = `<div class="f" style="position:absolute;inset:0">${orbit(w, h, { night })}${duoColumn()}
+<div class="solid" style="position:absolute;left:12px;top:12px;bottom:12px;width:${rail - 12}px;border-radius:32px;display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:8px">
+  ${logo(24)}<div style="height:10px"></div>${railIc('home', true)}${railIc('grid')}${fSteps(32)}${railIc('plus')}<span style="flex:1"></span>
+  <span style="position:relative">${railIc('logs')}</span><span style="position:relative">${railIc('gear')}<i class="dot" style="position:absolute;right:8px;top:8px"></i></span></div>
+<div style="position:absolute;left:${rail + 40}px;top:44px"><div class="cap">Saturday, December 12</div><div class="thin" style="font-size:120px;margin-top:10px">20:41</div></div>
+${fArc(night, cx + 60, 420, fArcItems(52), { rx: 160 })}
+${fPrompt({ style: `left:${cx - 260 + 60}px;width:520px;bottom:40px` })}
+</div>`;
+  return fPage(`home-inner-f-${N(night)}`, night, w, h, body);
+}
+
+function fWindow(night) {
+  const g = night ? '#5BE39A' : '#1FA463';
+  const body = `<div class="f" style="position:absolute;inset:0">${fWall(night)}<div style="position:absolute;inset:0;background:${night ? 'rgba(0,0,0,.35)' : 'rgba(20,15,40,.18)'}"></div>${statusBar()}
+<div class="solid" style="position:absolute;left:10px;right:10px;top:60px;bottom:10px;border-radius:40px;padding:20px 22px;overflow:hidden">
+  <div style="display:flex;align-items:center;gap:12px">${fSteps(40)}<div style="flex:1"><div style="font-size:20px;font-weight:600">Steps</div><div style="font-size:12.5px;color:var(--fg2)">Mini-app · synced 20:38</div></div>
+  <span class="ci" style="width:38px;height:38px;background:var(--surf2);color:var(--acc)">${icon('sparkle', 17)}</span><span class="ci" style="width:38px;height:38px;background:var(--surf2);color:var(--fg)">${icon('close', 15, 2.2)}</span></div>
+  <div class="cap" style="margin-top:44px">Today</div>
+  <div class="thin" style="font-size:96px;margin-top:8px">6,843</div>
+  <div style="font-size:17px;color:var(--fg2);margin-top:6px">of 10,000 steps · 68%</div>
+  <div style="height:10px;border-radius:5px;background:var(--surf2);margin-top:26px;overflow:hidden"><i style="display:block;height:100%;width:68.4%;background:${g};border-radius:5px"></i></div>
+  <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--fg3);margin-top:8px"><span>0</span><span>Goal 10,000</span></div>
+  <div style="margin-top:34px;border-top:1px solid var(--hair)">
+  <div class="row"><span style="flex:1;font-size:15.5px">Still to go</span><span style="font-size:15.5px;font-weight:600">3,157</span></div>
+  <div class="row"><span style="flex:1;font-size:15.5px">Widget and Watch</span><span style="color:var(--fg3)">${icon('chevron', 16)}</span></div></div>
+</div>${fHomebar}</div>`;
+  return fPage(`miniapp-steps-f-${N(night)}`, night, 402, 874, body);
+}
+
+function fPromptUse(night) {
+  const ok = `<span class="dot" style="width:8px;height:8px"></span>`;
+  const body = `<div class="f" style="position:absolute;inset:0">${fWall(night)}
+<div class="solid" style="position:absolute;inset:0;box-shadow:none;background:color-mix(in srgb,var(--surf) 94%,transparent)"></div>${statusBar()}
+<div style="position:absolute;left:22px;right:22px;top:66px;display:flex;align-items:center"><span class="cap">Orbit</span><span style="flex:1"></span>${icon('close', 18, 2)}</div>
+<div style="position:absolute;left:22px;right:22px;top:110px">
+  <div style="font-size:26px;font-weight:300;letter-spacing:-.02em;line-height:1.25">Show how I slept this week</div>
+  <div style="font-size:15.5px;line-height:1.5;color:var(--fg2);margin-top:14px">You slept <b style="color:var(--fg)">7 h 05 min</b> on average. Friday was the shortest night. I’m building <b style="color:var(--fg)">Sleep</b> as a mini-app.</div>
+  <div style="margin-top:22px;padding:18px;border-radius:26px;background:var(--surf2)">
+    <div style="display:flex;align-items:center;gap:12px">${fSleep(40)}<div style="flex:1"><div style="font-size:17px;font-weight:600">Sleep</div><div style="font-size:12.5px;color:var(--acc);font-weight:600">Building · 3 of 4</div></div></div>
+    <div style="margin-top:16px">${sleepPreview(night, { ht: 100, wd: 300 })}</div>
+    <div style="margin-top:14px;font-size:13.5px;color:var(--fg2);display:flex;flex-direction:column;gap:7px">${['Manifest written · 5 components', 'Checked against the catalog', 'Health › Sleep allowed'].map((t) => `<div style="display:flex;align-items:center;gap:9px">${ok}${t}</div>`).join('')}<div style="display:flex;align-items:center;gap:9px;color:var(--fg)"><span class="dot" style="width:8px;height:8px;background:var(--acc)"></span>Adding to Apps…</div></div>
+  </div>
+  <div class="cap" style="margin-top:24px">Next</div>
+  ${['Make it a Lock Screen widget', 'Set a sleep goal of 8 h', 'Compare with last week'].map((t) => `<div class="sug"><span style="color:var(--acc)">${icon('sparkle', 16)}</span><span style="flex:1">${t}</span><span style="color:var(--fg3)">${icon('chevron', 15)}</span></div>`).join('')}
+</div>
+${fPrompt({ style: 'left:16px;right:16px;bottom:38px', ph: 'Reply or change Sleep' })}
+${fHomebar}</div>`;
+  return fPage(`prompt-f-${N(night)}`, night, 402, 874, body);
+}
+
+function fPages() {
+  const both = (fn) => [fn(false), fn(true)];
+  const home = both((n) => fHomeOuter(n)), drawer = both((n) => fHomeOuter(n, true)), win = both(fWindow), pr = both(fPromptUse), inner = both(fHomeInner);
+  const row = (i, t) => ({ title: t, h: 480, items: [[home, 'Home'], [drawer, 'Drawer: status, settings'], [win, 'Mini-app window'], [pr, 'Prompt: reply, build']].map(([p, l]) => ({ ...p[i], label: l })) });
+  const sheet = overview('overview-f', 'Orbit · F Horizon (alternative)', 'Fresh take on the same brief: planet wallpaper, solid surfaces, thin type, apps on an orbit arc, prompt at the bottom.', [
+    row(0, 'Outer display · light'), row(1, 'Outer display · night'),
+    { title: 'Inner display (1000 × 704 pt)', h: 330, items: [{ ...inner[0], label: 'Home · light' }, { ...inner[1], label: 'Home · night' }] },
+  ]);
+  return [sheet, ...home, ...drawer, ...win, ...pr, ...inner];
 }
 const pages = process.env.ALL ? [...finalPages(), ...archivePages()] : finalPages();
 
