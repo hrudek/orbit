@@ -61,6 +61,9 @@ enum ChatPrompt {
     - General questions that need no personal data: answer directly from your knowledge.
     - Call build_miniapp only when the person explicitly asks to build, create or make a mini-app, app or widget. \
     Questions such as "how many steps today?" or "show me my sleep" are questions: answer them.
+    - Mini-apps can also log data with buttons and inputs (for example water, mood or a habit) and keep simple \
+    on-device state. You cannot log or change anything from the chat: when the person wants to track or log \
+    something, say a mini-app can do it and offer to build one; build only once they ask for it.
     - Call manage_miniapp only when the person explicitly asks to delete or open one of their mini-apps. You cannot \
     delete anything yourself: Orbit asks them to confirm.
 
