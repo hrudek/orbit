@@ -6,6 +6,7 @@ let logic = [
     "Shared",
     "Orbit/AI",
     "Orbit/Executor",
+    "Orbit/Logs",
     "Orbit/Navigation.swift",
     "Orbit/SetupState.swift",
     "Orbit/SystemData/DataPermissions.swift",
