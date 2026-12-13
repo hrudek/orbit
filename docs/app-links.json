@@ -1,0 +1,1845 @@
+{
+  "$schema": "./app-links.schema.json",
+  "formatVersion": 1,
+  "updatedAt": "2026-12-13",
+  "apps": [
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "category": "ai",
+      "hasIosApp": true,
+      "bundleId": "com.openai.chat",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "chatgpt"
+      ],
+      "universalLinkDomains": [
+        "chatgpt.com",
+        "chat.openai.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "New chat with a prefilled prompt (matches the AASA q rule)",
+          "url": "https://chatgpt.com/?q={prompt}",
+          "params": {
+            "q": "URL-encoded prompt, must not be empty (the AASA rule needs at least one character)"
+          }
+        },
+        {
+          "purpose": "Open the app on a new chat (matches the #native rule)",
+          "url": "https://chatgpt.com/#native"
+        },
+        {
+          "purpose": "Open a specific chat",
+          "url": "https://chatgpt.com/c/{conversationId}",
+          "params": {
+            "conversationId": "UUID of an existing chat"
+          }
+        },
+        {
+          "purpose": "Open a custom GPT",
+          "url": "https://chatgpt.com/g/{gptId}",
+          "params": {
+            "gptId": "id from the GPT's share URL"
+          }
+        },
+        {
+          "purpose": "Voice mode",
+          "url": "https://chatgpt.com/voice"
+        },
+        {
+          "purpose": "Tasks",
+          "url": "https://chatgpt.com/tasks"
+        },
+        {
+          "purpose": "Settings",
+          "url": "https://chatgpt.com/settings"
+        }
+      ],
+      "shortcutsFallback": "ChatGPT ships App Shortcuts (Open ChatGPT, ask, voice mode); Shortcuts > 'Open App' > ChatGPT works without any URL.",
+      "confidence": "medium",
+      "sources": [
+        "https://chatgpt.com/.well-known/apple-app-site-association",
+        "https://itunes.apple.com/lookup?id=6448311069",
+        "https://community.openai.com/t/ios-shortcut-directly-open-chat-in-app/1065982"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "The AASA file of chatgpt.com lists the paths above for app 2DC432GLL2.com.openai.chat, so https links open the app when installed (not when typed in Safari's address bar or via no_universal_links=1). No official chatgpt:// scheme is documented; it is community-reported only, so it sits in unverifiedSchemes. The bare https://chatgpt.com/ is NOT an app link: the AASA matches / only with a q, prompt, hints or mode query or with the #native, #settings or #pricing fragment. openai.com lists no components, so it opens nothing in the app. Opening the https URL is the reliable way; what the app does with q was not tested.",
+      "webUrl": "https://chatgpt.com/",
+      "appStoreUrl": "https://apps.apple.com/app/id6448311069"
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "category": "ai",
+      "hasIosApp": true,
+      "bundleId": "com.anthropic.claude",
+      "schemes": [
+        "claude"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "claude.ai"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open the Claude Code tab (session list)",
+          "url": "claude://code"
+        },
+        {
+          "purpose": "New Claude Code session, optionally prefilled",
+          "url": "claude://code/new?q={prompt}&repo={owner/name}&branch={branch}&mode={plan|code}",
+          "params": {
+            "q": "URL-encoded prompt (alias: prompt)",
+            "repo": "GitHub owner/name",
+            "branch": "requires repo",
+            "mode": "plan or code"
+          }
+        },
+        {
+          "purpose": "Open an existing Code session",
+          "url": "claude://code/{sessionId}",
+          "params": {
+            "sessionId": "Claude Code session id"
+          }
+        },
+        {
+          "purpose": "New chat (universal link)",
+          "url": "https://claude.ai/new"
+        },
+        {
+          "purpose": "Open an existing chat",
+          "url": "https://claude.ai/chat/{uuid}",
+          "params": {
+            "uuid": "chat UUID"
+          }
+        },
+        {
+          "purpose": "Open a project",
+          "url": "https://claude.ai/project/{uuid}",
+          "params": {
+            "uuid": "project UUID"
+          }
+        },
+        {
+          "purpose": "Usage settings",
+          "url": "https://claude.ai/settings/usage"
+        },
+        {
+          "purpose": "Connectors settings",
+          "url": "https://claude.ai/settings/connectors"
+        },
+        {
+          "purpose": "New Code session composer (universal link; the AASA matches /code/* but not the bare /code)",
+          "url": "https://claude.ai/code/new?q={prompt}",
+          "params": {
+            "q": "URL-encoded prompt"
+          }
+        }
+      ],
+      "shortcutsFallback": "Claude has no Shortcuts actions known to us; use 'Open App' or the claude:// / claude.ai links.",
+      "confidence": "high",
+      "sources": [
+        "https://support.claude.com/en/articles/14898120-open-the-claude-mobile-app-with-a-link",
+        "https://claude.ai/.well-known/apple-app-site-association",
+        "https://itunes.apple.com/lookup?id=6473753684"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "claude:// on mobile is officially documented only for the Code routes (needs Claude Code access on the account). claude://claude.ai/new is documented for Claude Desktop only, not for iOS; use https://claude.ai/new for a new chat. claude.ai AASA (app com.anthropic.claude) lists /new, /chat/<uuid>, /project/<uuid>, /code/*, /settings/usage and more.",
+      "webUrl": "https://claude.ai/",
+      "appStoreUrl": "https://apps.apple.com/app/id6473753684"
+    },
+    {
+      "id": "t3-code",
+      "name": "T3 Code",
+      "category": "dev",
+      "hasIosApp": true,
+      "bundleId": "com.t3tools.t3code",
+      "schemes": [
+        "t3code"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "app.t3.codes"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open a thread (universal link)",
+          "url": "https://app.t3.codes/threads/{threadId}",
+          "params": {
+            "threadId": "T3 Code thread id"
+          }
+        },
+        {
+          "purpose": "Pair the app with a T3 Code server (QR/link payload)",
+          "url": "t3code://pair?{payload}",
+          "params": {
+            "payload": "pairing URL parameter produced by T3 Code desktop; opens the app on the add-environment flow"
+          }
+        },
+        {
+          "purpose": "Add a connection manually",
+          "url": "t3code://connections/new?{query}",
+          "params": {
+            "query": "pairing parameters; route confirmed with the dev scheme t3code-dev in the repo's test script"
+          }
+        }
+      ],
+      "shortcutsFallback": "No Shortcuts actions known. 'Open App' > T3 Code works; for a thread use the https://app.t3.codes/threads/<id> link.",
+      "confidence": "medium",
+      "sources": [
+        "https://t3.codes/",
+        "https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824",
+        "https://app.t3.codes/.well-known/apple-app-site-association",
+        "https://github.com/pingdotgg/t3code/blob/main/apps/mobile/app.config.ts",
+        "https://github.com/pingdotgg/t3code/blob/main/packages/shared/src/remote.ts"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "T3 Code has an iOS app ('T3 Code - Remote Claude & more'): a remote client for T3 Code servers running on your own machine, not a local IDE. Production scheme is t3code (app.config.ts); builds for other variants use t3code-preview / t3code-dev and bundle ids .preview / .dev. app.t3.codes AASA confirms /threads/*. t3code://threads/{id} is likely but inferred from the route table, not verified. Do not confuse with T3 Chat (t3.chat, com.t3.chat).",
+      "webUrl": "https://t3.codes/",
+      "appStoreUrl": "https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824"
+    },
+    {
+      "id": "t3-chat",
+      "name": "T3 Chat",
+      "category": "ai",
+      "hasIosApp": true,
+      "bundleId": "com.t3.chat",
+      "schemes": [],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "t3.chat"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open a private chat",
+          "url": "https://t3.chat/chat/{id}",
+          "params": {
+            "id": "chat id"
+          }
+        },
+        {
+          "purpose": "Open a shared chat",
+          "url": "https://t3.chat/share/{id}",
+          "params": {
+            "id": "share id"
+          }
+        }
+      ],
+      "shortcutsFallback": "'Open App' > T3 Chat.",
+      "confidence": "low",
+      "sources": [
+        "https://t3.chat/.well-known/apple-app-site-association"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Bundle id comes from the AASA file only (ARK85ZXQ4Z.com.t3.chat); no App Store lookup or scheme confirmed. Listed so agents do not confuse it with T3 Code.",
+      "webUrl": "https://t3.chat/"
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "category": "dev",
+      "hasIosApp": true,
+      "bundleId": "ai.opencode.mobilecode",
+      "schemes": [
+        "opencode",
+        "opencode-ios"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "opencode.ai"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Pairing link from OpenCode on a computer (payload in the fragment)",
+          "url": "https://opencode.ai/pair#{payload}",
+          "params": {
+            "payload": "produced by OpenCode; do not construct by hand"
+          }
+        }
+      ],
+      "shortcutsFallback": "No Shortcuts actions known. 'Open App' > OpenCode, or opencode:// to launch.",
+      "confidence": "medium",
+      "sources": [
+        "https://apps.apple.com/us/app/opencode/id6788226734",
+        "https://opencode.ai/.well-known/apple-app-site-association",
+        "https://github.com/anomalyco/opencode-mobile/blob/dev/ios/OpenCode/Info.plist"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "OpenCode has an iOS app ('OpenCode', Anomaly Innovations): a companion for OpenCode running on your computer/server. Schemes opencode and opencode-ios were read from the Info.plist in the opencode-mobile repo (CFBundleURLSchemes); no documented deep link paths besides /pair on opencode.ai. Desktop OpenCode also registers opencode:// on macOS/Windows.",
+      "webUrl": "https://opencode.ai/",
+      "appStoreUrl": "https://apps.apple.com/us/app/opencode/id6788226734"
+    },
+    {
+      "id": "perplexity",
+      "name": "Perplexity",
+      "category": "ai",
+      "hasIosApp": true,
+      "bundleId": "ai.perplexity.app",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "perplexity"
+      ],
+      "universalLinkDomains": [
+        "perplexity.ai",
+        "www.perplexity.ai"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Search (universal link)",
+          "url": "https://www.perplexity.ai/search?q={query}",
+          "params": {
+            "query": "URL-encoded question; /search is in the AASA, the q parameter in the app was not verified"
+          }
+        },
+        {
+          "purpose": "Library",
+          "url": "https://www.perplexity.ai/library"
+        },
+        {
+          "purpose": "Discover",
+          "url": "https://www.perplexity.ai/discover"
+        }
+      ],
+      "shortcutsFallback": "Perplexity has Shortcuts actions (Ask Perplexity); 'Open App' otherwise.",
+      "confidence": "medium",
+      "sources": [
+        "https://perplexity.ai/.well-known/apple-app-site-association",
+        "https://itunes.apple.com/search?term=Perplexity&entity=software"
+      ],
+      "verifiedAt": "2026-12-13",
+      "webUrl": "https://www.perplexity.ai/"
+    },
+    {
+      "id": "gemini",
+      "name": "Google Gemini",
+      "category": "ai",
+      "hasIosApp": true,
+      "bundleId": "com.google.gemini",
+      "schemes": [],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "gemini.google.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open Gemini (universal link)",
+          "url": "https://gemini.google.com/app"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Gemini.",
+      "confidence": "low",
+      "sources": [
+        "https://gemini.google.com/.well-known/apple-app-site-association",
+        "https://itunes.apple.com/lookup?id=6477489729"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Universal link domain confirmed by AASA (EQHXZ8M8AV.com.google.gemini). No custom URL scheme confirmed. The /app path is the web entry point; whether the AASA component list includes it was not checked path-by-path.",
+      "webUrl": "https://gemini.google.com/app"
+    },
+    {
+      "id": "copilot",
+      "name": "Microsoft Copilot",
+      "category": "ai",
+      "hasIosApp": true,
+      "bundleId": "com.microsoft.copilot",
+      "schemes": [],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "copilot.microsoft.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open Copilot (universal link)",
+          "url": "https://copilot.microsoft.com/"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Copilot.",
+      "confidence": "low",
+      "sources": [
+        "https://copilot.microsoft.com/.well-known/apple-app-site-association"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Bundle id from the AASA file (SGGM6D27TK.com.microsoft.copilot). No scheme confirmed. Not the same as Microsoft 365 Copilot (com.microsoft.officemobile).",
+      "webUrl": "https://copilot.microsoft.com/"
+    },
+    {
+      "id": "executor",
+      "name": "Executor",
+      "category": "dev",
+      "hasIosApp": false,
+      "bundleId": null,
+      "schemes": [],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [],
+      "deepLinks": [],
+      "shortcutsFallback": "No iOS app. Orbit talks to Executor itself (orbit://executor setup); the web UI is the only other surface.",
+      "confidence": "medium",
+      "sources": [
+        "https://executor.sh",
+        "https://itunes.apple.com/search?term=Executor&entity=software"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "No iOS app found: executor.sh serves no apple-app-site-association file (404) and the App Store search only returns unrelated game-script apps. Use the website as a web link.",
+      "webUrl": "https://executor.sh"
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "category": "dev",
+      "hasIosApp": true,
+      "bundleId": "com.github.stormbreaker.prod",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "github"
+      ],
+      "universalLinkDomains": [
+        "github.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open a repository",
+          "url": "https://github.com/{owner}/{repo}",
+          "params": {
+            "owner": "user or org",
+            "repo": "repository"
+          }
+        },
+        {
+          "purpose": "Open a pull request",
+          "url": "https://github.com/{owner}/{repo}/pull/{number}",
+          "params": {
+            "number": "PR number"
+          }
+        },
+        {
+          "purpose": "Notifications",
+          "url": "https://github.com/notifications"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > GitHub.",
+      "confidence": "medium",
+      "sources": [
+        "https://github.com/.well-known/apple-app-site-association",
+        "https://itunes.apple.com/search?term=GitHub&entity=software&country=de"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "github.com AASA confirmed; the https links open the app when installed. The github:// scheme is community-reported only.",
+      "webUrl": "https://github.com/"
+    },
+    {
+      "id": "settings",
+      "name": "Einstellungen (Settings)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.Preferences",
+      "schemes": [
+        "app-settings"
+      ],
+      "unverifiedSchemes": [
+        "App-Prefs",
+        "prefs"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open Settings of the current app (the only supported, documented route)",
+          "url": "app-settings:",
+          "params": {
+            "note": "UIApplication.openSettingsURLString; Orbit can only open its OWN settings page this way"
+          }
+        },
+        {
+          "purpose": "Open the Settings root (undocumented)",
+          "url": "App-Prefs:"
+        },
+        {
+          "purpose": "Messages settings (reported working on iOS 18 beta 4, sub-paths broke)",
+          "url": "App-Prefs:com.apple.MobileSMS"
+        },
+        {
+          "purpose": "Software update (reported working via prefs: on iOS 18, not via App-Prefs:)",
+          "url": "prefs:root=General&path=SOFTWARE_UPDATE_LINK"
+        }
+      ],
+      "shortcutsFallback": "Shortcuts has 'Open Settings'-style actions per pane on iOS 18+ (e.g. 'Open Wi-Fi settings'); more reliable than prefs: URLs.",
+      "confidence": "low",
+      "sources": [
+        "https://developer.apple.com/forums/thread/759900",
+        "https://developer.apple.com/forums/thread/766988",
+        "https://developer.apple.com/forums/thread/764114",
+        "https://developer.apple.com/documentation/uikit/uiapplication/opensettingsurlstring"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "prefs: / App-Prefs: are private and undocumented. Many pane paths (root=General, WIFI, Bluetooth, Wallpaper, ...) broke in iOS 18. Apps that use them have been rejected in App Review, though this applies to App Store builds; Orbit is TestFlight/sideload. Treat every entry except app-settings: as best effort."
+    },
+    {
+      "id": "shortcuts",
+      "name": "Kurzbefehle (Shortcuts)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.shortcuts",
+      "schemes": [
+        "shortcuts"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Run a shortcut by name",
+          "url": "shortcuts://run-shortcut?name={name}&input=text&text={text}",
+          "params": {
+            "name": "exact shortcut name, URL-encoded",
+            "input": "optional: text, or clipboard",
+            "text": "input text when input=text"
+          }
+        },
+        {
+          "purpose": "Open a shortcut in the editor",
+          "url": "shortcuts://open-shortcut?name={name}",
+          "params": {
+            "name": "shortcut name"
+          }
+        },
+        {
+          "purpose": "Create a new shortcut",
+          "url": "shortcuts://create-shortcut"
+        },
+        {
+          "purpose": "Open the Gallery",
+          "url": "shortcuts://gallery"
+        },
+        {
+          "purpose": "Run with x-callback (returns to caller)",
+          "url": "shortcuts://x-callback-url/run-shortcut?name={name}&x-success={url}&x-cancel={url}&x-error={url}",
+          "params": {
+            "x-success": "callback URL"
+          }
+        }
+      ],
+      "shortcutsFallback": "This IS the fallback: any app without a scheme can be launched from a shortcut ('Open App'), which Orbit starts via run-shortcut.",
+      "confidence": "high",
+      "sources": [
+        "https://support.apple.com/guide/shortcuts/run-a-shortcut-from-a-url-apd624386f42/ios",
+        "https://support.apple.com/guide/shortcuts/apple-shortcuts-apd1d0b2bf58/ios"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Documented by Apple. The run-shortcut route shows a brief Shortcuts banner/app switch; the shortcut name must match exactly. Documentation page could not be machine-fetched in this session (client-rendered), content is from Apple's Shortcuts User Guide."
+    },
+    {
+      "id": "health",
+      "name": "Health",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.Health",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "x-apple-health"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open Health",
+          "url": "x-apple-health://"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Health.",
+      "confidence": "low",
+      "sources": [
+        "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Scheme from community lists; no documented deeper routes."
+    },
+    {
+      "id": "fitness",
+      "name": "Fitness",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.Fitness",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "fitnessapp"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open Fitness",
+          "url": "fitnessapp://"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Fitness.",
+      "confidence": "low",
+      "sources": [
+        "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Scheme is community-reported (fitnessapp://), not verified."
+    },
+    {
+      "id": "calendar",
+      "name": "Kalender (Calendar)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.mobilecal",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "calshow",
+        "webcal"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open Calendar at a date",
+          "url": "calshow://{secondsSince2001}",
+          "params": {
+            "secondsSince2001": "seconds since 2001-01-01 UTC; calshow: with no value opens today"
+          }
+        },
+        {
+          "purpose": "Subscribe to a calendar feed",
+          "url": "webcal://{host}/{path}"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Kalender; or 'Add New Event' actions.",
+      "confidence": "low",
+      "sources": [
+        "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "calshow: is long-lived and widely used, but only community sources document it."
+    },
+    {
+      "id": "reminders",
+      "name": "Erinnerungen (Reminders)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.reminders",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "x-apple-reminderkit"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open Reminders",
+          "url": "x-apple-reminderkit://"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Erinnerungen; Shortcuts also has 'Add New Reminder'.",
+      "confidence": "low",
+      "sources": [
+        "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Scheme from community lists; opens the app, no documented deeper routes."
+    },
+    {
+      "id": "notes",
+      "name": "Notizen (Notes)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.mobilenotes",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "mobilenotes"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open Notes",
+          "url": "mobilenotes://"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Notizen; Shortcuts also has 'Create Note'.",
+      "confidence": "low",
+      "sources": [
+        "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Scheme from community lists; also reachable via https://www.icloud.com/notes only in the browser."
+    },
+    {
+      "id": "mail",
+      "name": "Mail",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.mobilemail",
+      "schemes": [
+        "mailto",
+        "message"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Compose a mail",
+          "url": "mailto:{address}?subject={subject}&body={body}",
+          "params": {
+            "address": "recipient",
+            "subject": "URL-encoded",
+            "body": "URL-encoded"
+          }
+        },
+        {
+          "purpose": "Open Mail",
+          "url": "message://"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Mail. If another mail app is default, mailto: opens that one.",
+      "confidence": "high",
+      "sources": [
+        "https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/MailLinks/MailLinks.html"
+      ],
+      "verifiedAt": "2026-12-13"
+    },
+    {
+      "id": "messages",
+      "name": "Nachrichten (Messages)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.MobileSMS",
+      "schemes": [
+        "sms"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "New message",
+          "url": "sms:{number}&body={text}",
+          "params": {
+            "number": "phone number or e-mail",
+            "body": "prefilled text (iOS accepts & or ?)"
+          }
+        },
+        {
+          "purpose": "Open Messages",
+          "url": "sms:"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Nachrichten.",
+      "confidence": "high",
+      "sources": [
+        "https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/SMSLinks/SMSLinks.html"
+      ],
+      "verifiedAt": "2026-12-13"
+    },
+    {
+      "id": "phone",
+      "name": "Telefon (Phone)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.mobilephone",
+      "schemes": [
+        "tel"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Call a number (shows a confirmation prompt)",
+          "url": "tel:{number}",
+          "params": {
+            "number": "number, with country code"
+          }
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Telefon; 'Call' action takes a contact.",
+      "confidence": "high",
+      "sources": [
+        "https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/PhoneLinks/PhoneLinks.html"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "iOS asks for confirmation before dialing."
+    },
+    {
+      "id": "facetime",
+      "name": "FaceTime",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.facetime",
+      "schemes": [
+        "facetime",
+        "facetime-audio"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "FaceTime video call",
+          "url": "facetime:{number-or-email}"
+        },
+        {
+          "purpose": "FaceTime audio call",
+          "url": "facetime-audio:{number-or-email}"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > FaceTime; 'FaceTime' action.",
+      "confidence": "high",
+      "sources": [
+        "https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/FacetimeLinks/FacetimeLinks.html"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Prompts for confirmation before calling."
+    },
+    {
+      "id": "maps",
+      "name": "Karten (Maps)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.Maps",
+      "schemes": [
+        "maps"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "maps.apple.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Search",
+          "url": "https://maps.apple.com/?q={query}",
+          "params": {
+            "q": "URL-encoded search"
+          }
+        },
+        {
+          "purpose": "Directions",
+          "url": "https://maps.apple.com/?daddr={destination}&dirflg={d|w|r}",
+          "params": {
+            "daddr": "destination",
+            "dirflg": "d driving, w walking, r transit"
+          }
+        },
+        {
+          "purpose": "Open Maps",
+          "url": "maps://"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Karten.",
+      "confidence": "high",
+      "sources": [
+        "https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/MapLinks/MapLinks.html"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "maps.apple.com has no AASA file (404); Maps links are handled by the system itself."
+    },
+    {
+      "id": "music",
+      "name": "Musik (Music)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.Music",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "music",
+        "musics"
+      ],
+      "universalLinkDomains": [
+        "music.apple.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open Music",
+          "url": "music://"
+        },
+        {
+          "purpose": "Open an Apple Music URL",
+          "url": "https://music.apple.com/{storefront}/{kind}/{slug}/{id}"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Musik; 'Play Music' actions.",
+      "confidence": "low",
+      "sources": [
+        "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170",
+        "https://developer.apple.com/library/archive/qa/qa1633/_index.html"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "music.apple.com serves no AASA JSON (HTML), but system-handled links open Music."
+    },
+    {
+      "id": "photos",
+      "name": "Fotos (Photos)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.mobileslideshow",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "photos-redirect"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open Photos",
+          "url": "photos-redirect://"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Fotos.",
+      "confidence": "low",
+      "sources": [
+        "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "photos-redirect:// is community-reported; widely used in shortcuts."
+    },
+    {
+      "id": "camera",
+      "name": "Kamera (Camera)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.camera",
+      "schemes": [],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [],
+      "deepLinks": [],
+      "shortcutsFallback": "No public scheme. Shortcuts: 'Open App' > Kamera, or 'Take Photo'.",
+      "confidence": "low",
+      "sources": [
+        "https://support.apple.com/guide/shortcuts/welcome/ios"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "No documented URL scheme found; do not guess one."
+    },
+    {
+      "id": "files",
+      "name": "Dateien (Files)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.DocumentsApp",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "shareddocuments"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open Files",
+          "url": "shareddocuments://"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Dateien.",
+      "confidence": "low",
+      "sources": [
+        "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "shareddocuments:// opens Files; file-path forms exist but only work for files the app can see."
+    },
+    {
+      "id": "wallet",
+      "name": "Wallet",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.Passbook",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "shoebox"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open Wallet",
+          "url": "shoebox://"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Wallet.",
+      "confidence": "low",
+      "sources": [
+        "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Community-reported scheme."
+    },
+    {
+      "id": "home",
+      "name": "Home",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.Home",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "x-hm"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open Home",
+          "url": "x-hm://"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Home; Shortcuts has 'Control Home' actions.",
+      "confidence": "low",
+      "sources": [
+        "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "x-hm:// is community-reported, not verified."
+    },
+    {
+      "id": "weather",
+      "name": "Wetter (Weather)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.weather",
+      "schemes": [],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [],
+      "deepLinks": [],
+      "shortcutsFallback": "'Open App' > Wetter.",
+      "confidence": "low",
+      "sources": [
+        "https://support.apple.com/guide/shortcuts/welcome/ios"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "No scheme verified; use Open App."
+    },
+    {
+      "id": "clock",
+      "name": "Uhr (Clock)",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.mobiletimer",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "clock-alarm",
+        "clock-stopwatch",
+        "clock-sleep-alarm"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Alarms",
+          "url": "clock-alarm://"
+        },
+        {
+          "purpose": "Stopwatch",
+          "url": "clock-stopwatch://"
+        },
+        {
+          "purpose": "Sleep alarm",
+          "url": "clock-sleep-alarm://"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Uhr; 'Set Timer' action.",
+      "confidence": "low",
+      "sources": [
+        "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Community lists; no scheme for the Timer tab was found."
+    },
+    {
+      "id": "appstore",
+      "name": "App Store",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.AppStore",
+      "schemes": [
+        "itms-apps"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "apps.apple.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open an app page",
+          "url": "itms-apps://apps.apple.com/app/id{appId}",
+          "params": {
+            "appId": "numeric App Store id"
+          }
+        },
+        {
+          "purpose": "Search",
+          "url": "itms-apps://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?media=software&term={query}",
+          "params": {
+            "term": "URL-encoded"
+          }
+        },
+        {
+          "purpose": "Open an app page (https)",
+          "url": "https://apps.apple.com/app/id{appId}"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > App Store.",
+      "confidence": "high",
+      "sources": [
+        "https://developer.apple.com/library/archive/qa/qa1633/_index.html",
+        "https://developer.apple.com/documentation/storekit"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "apps.apple.com returns an AASA file (empty body here); links open the App Store app via the system."
+    },
+    {
+      "id": "safari",
+      "name": "Safari",
+      "category": "system",
+      "hasIosApp": true,
+      "bundleId": "com.apple.mobilesafari",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "x-web-search"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open any website in the default browser",
+          "url": "https://{host}/{path}"
+        },
+        {
+          "purpose": "Web search",
+          "url": "x-web-search://?{query}",
+          "params": {
+            "query": "search text"
+          }
+        }
+      ],
+      "shortcutsFallback": "'Open URLs' action; Safari has no scheme of its own, http(s) goes to the default browser.",
+      "confidence": "low",
+      "sources": [
+        "https://support.apple.com/guide/shortcuts/welcome/ios"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "https links open the user's default browser, not necessarily Safari. x-web-search:// is community-reported."
+    },
+    {
+      "id": "whatsapp",
+      "name": "WhatsApp",
+      "category": "messaging",
+      "hasIosApp": true,
+      "bundleId": "net.whatsapp.WhatsApp",
+      "schemes": [
+        "whatsapp"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "wa.me",
+        "whatsapp.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open a chat with a number (prefilled text)",
+          "url": "https://wa.me/{number}?text={text}",
+          "params": {
+            "number": "international format, digits only",
+            "text": "URL-encoded"
+          }
+        },
+        {
+          "purpose": "Same via scheme",
+          "url": "whatsapp://send?phone={number}&text={text}"
+        }
+      ],
+      "shortcutsFallback": "'Send Message via WhatsApp' actions exist.",
+      "confidence": "high",
+      "sources": [
+        "https://wa.me/.well-known/apple-app-site-association",
+        "https://whatsapp.com/.well-known/apple-app-site-association",
+        "https://faq.whatsapp.com/5913398998672934",
+        "https://itunes.apple.com/search?term=WhatsApp&entity=software&country=de"
+      ],
+      "verifiedAt": "2026-12-13"
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "category": "messaging",
+      "hasIosApp": true,
+      "bundleId": "ph.telegra.Telegraph",
+      "schemes": [
+        "tg"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "t.me"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open a user/channel",
+          "url": "tg://resolve?domain={username}",
+          "params": {
+            "domain": "@username without @"
+          }
+        },
+        {
+          "purpose": "Same via https",
+          "url": "https://t.me/{username}"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Telegram.",
+      "confidence": "high",
+      "sources": [
+        "https://core.telegram.org/api/links",
+        "https://t.me/.well-known/apple-app-site-association"
+      ],
+      "verifiedAt": "2026-12-13"
+    },
+    {
+      "id": "signal",
+      "name": "Signal",
+      "category": "messaging",
+      "hasIosApp": true,
+      "bundleId": "org.whispersystems.signal",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "sgnl"
+      ],
+      "universalLinkDomains": [
+        "signal.me"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open a chat by phone number",
+          "url": "https://signal.me/#p/{+number}",
+          "params": {
+            "number": "E.164 with +"
+          }
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Signal.",
+      "confidence": "medium",
+      "sources": [
+        "https://signal.me/.well-known/apple-app-site-association"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "signal.me AASA confirmed (all paths). sgnl:// is community-reported, not verified here."
+    },
+    {
+      "id": "slack",
+      "name": "Slack",
+      "category": "messaging",
+      "hasIosApp": true,
+      "bundleId": "com.tinyspeck.chatlyio",
+      "schemes": [
+        "slack"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "slack.com",
+        "app.slack.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open Slack",
+          "url": "slack://open"
+        },
+        {
+          "purpose": "Open a workspace",
+          "url": "slack://open?team={teamId}",
+          "params": {
+            "team": "workspace id (T...)"
+          }
+        },
+        {
+          "purpose": "Open a channel",
+          "url": "slack://channel?team={teamId}&id={channelId}",
+          "params": {
+            "team": "T...",
+            "id": "C..."
+          }
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Slack.",
+      "confidence": "high",
+      "sources": [
+        "https://api.slack.com/reference/deep-linking",
+        "https://slack.com/.well-known/apple-app-site-association"
+      ],
+      "verifiedAt": "2026-12-13"
+    },
+    {
+      "id": "discord",
+      "name": "Discord",
+      "category": "messaging",
+      "hasIosApp": true,
+      "bundleId": "com.hammerandchisel.discord",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "discord"
+      ],
+      "universalLinkDomains": [
+        "discord.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open a channel",
+          "url": "https://discord.com/channels/{guildId}/{channelId}",
+          "params": {
+            "guildId": "server id or @me",
+            "channelId": "channel id"
+          }
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Discord.",
+      "confidence": "medium",
+      "sources": [
+        "https://discord.com/.well-known/apple-app-site-association"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "discord.com AASA confirmed; discord:// is community-reported."
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "category": "media",
+      "hasIosApp": true,
+      "bundleId": "com.spotify.client",
+      "schemes": [
+        "spotify"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "open.spotify.com",
+        "spotify.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open Spotify",
+          "url": "spotify://"
+        },
+        {
+          "purpose": "Search",
+          "url": "spotify:search:{query}",
+          "params": {
+            "query": "URL-encoded"
+          }
+        },
+        {
+          "purpose": "Open an item",
+          "url": "https://open.spotify.com/{type}/{id}",
+          "params": {
+            "type": "track|album|playlist|artist|show"
+          }
+        }
+      ],
+      "shortcutsFallback": "Spotify has Shortcuts actions (Play).",
+      "confidence": "high",
+      "sources": [
+        "https://developer.spotify.com/documentation/ios/tutorials/content-linking",
+        "https://open.spotify.com/.well-known/apple-app-site-association"
+      ],
+      "verifiedAt": "2026-12-13"
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "category": "media",
+      "hasIosApp": true,
+      "bundleId": "com.google.ios.youtube",
+      "schemes": [
+        "youtube"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "youtube.com",
+        "www.youtube.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open YouTube",
+          "url": "youtube://"
+        },
+        {
+          "purpose": "Open a video",
+          "url": "https://www.youtube.com/watch?v={videoId}",
+          "params": {
+            "v": "video id"
+          }
+        },
+        {
+          "purpose": "Search",
+          "url": "https://www.youtube.com/results?search_query={query}"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > YouTube.",
+      "confidence": "high",
+      "sources": [
+        "https://www.youtube.com/.well-known/apple-app-site-association",
+        "https://itunes.apple.com/search?term=YouTube&entity=software&country=de"
+      ],
+      "verifiedAt": "2026-12-13"
+    },
+    {
+      "id": "instagram",
+      "name": "Instagram",
+      "category": "social",
+      "hasIosApp": true,
+      "bundleId": "com.burbn.instagram",
+      "schemes": [
+        "instagram"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "www.instagram.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open Instagram",
+          "url": "instagram://app"
+        },
+        {
+          "purpose": "Open a profile",
+          "url": "instagram://user?username={username}"
+        },
+        {
+          "purpose": "Camera",
+          "url": "instagram://camera"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Instagram.",
+      "confidence": "medium",
+      "sources": [
+        "https://www.instagram.com/.well-known/apple-app-site-association"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Scheme and routes are long-standing community knowledge, not official docs."
+    },
+    {
+      "id": "x",
+      "name": "X (Twitter)",
+      "category": "social",
+      "hasIosApp": true,
+      "bundleId": "com.atebits.Tweetie2",
+      "schemes": [
+        "twitter"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "x.com",
+        "twitter.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open X",
+          "url": "twitter://"
+        },
+        {
+          "purpose": "Open a profile",
+          "url": "twitter://user?screen_name={handle}"
+        },
+        {
+          "purpose": "Compose a post",
+          "url": "twitter://post?message={text}"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > X.",
+      "confidence": "medium",
+      "sources": [
+        "https://x.com/.well-known/apple-app-site-association",
+        "https://itunes.apple.com/search?term=X&entity=software&country=de"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "twitter:// still works as of the last check by community; x:// is not registered."
+    },
+    {
+      "id": "threads",
+      "name": "Threads",
+      "category": "social",
+      "hasIosApp": true,
+      "bundleId": "com.burbn.barcelona",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "barcelona",
+        "threads"
+      ],
+      "universalLinkDomains": [
+        "www.threads.com",
+        "www.threads.net"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open Threads (universal link)",
+          "url": "https://www.threads.com/"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Threads.",
+      "confidence": "medium",
+      "sources": [
+        "https://www.threads.net/.well-known/apple-app-site-association",
+        "https://itunes.apple.com/search?term=Threads&entity=software&country=de"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "AASA confirmed on threads.net and threads.com; the app id is com.burbn.barcelona. barcelona:// / threads:// are community-reported."
+    },
+    {
+      "id": "reddit",
+      "name": "Reddit",
+      "category": "social",
+      "hasIosApp": true,
+      "bundleId": "com.reddit.Reddit",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "reddit"
+      ],
+      "universalLinkDomains": [
+        "reddit.com",
+        "www.reddit.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open a subreddit",
+          "url": "https://www.reddit.com/r/{subreddit}"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Reddit.",
+      "confidence": "medium",
+      "sources": [
+        "https://reddit.com/.well-known/apple-app-site-association"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "AASA confirmed; reddit:// is community-reported."
+    },
+    {
+      "id": "google-maps",
+      "name": "Google Maps",
+      "category": "maps",
+      "hasIosApp": true,
+      "bundleId": "com.google.Maps",
+      "schemes": [
+        "comgooglemaps",
+        "comgooglemaps-x-callback"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Search",
+          "url": "comgooglemaps://?q={query}",
+          "params": {
+            "q": "URL-encoded"
+          }
+        },
+        {
+          "purpose": "Directions",
+          "url": "comgooglemaps://?daddr={destination}&directionsmode={driving|walking|transit|bicycling}",
+          "params": {
+            "daddr": "destination"
+          }
+        },
+        {
+          "purpose": "Open Google Maps",
+          "url": "comgooglemaps://"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Google Maps.",
+      "confidence": "high",
+      "sources": [
+        "https://developers.google.com/maps/documentation/urls/ios-urlscheme"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Only official scheme doc for a third-party navigation app. canOpenURL needs comgooglemaps in LSApplicationQueriesSchemes."
+    },
+    {
+      "id": "gmail",
+      "name": "Gmail",
+      "category": "mail",
+      "hasIosApp": true,
+      "bundleId": "com.google.Gmail",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "googlegmail"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open Gmail",
+          "url": "googlegmail://"
+        },
+        {
+          "purpose": "Compose",
+          "url": "googlegmail:///co?to={address}&subject={subject}&body={body}"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Gmail.",
+      "confidence": "low",
+      "sources": [
+        "https://itunes.apple.com/search?term=Gmail&entity=software&country=de"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "googlegmail:// is long-known community knowledge; Google has no current official doc and mail.google.com has no AASA."
+    },
+    {
+      "id": "notion",
+      "name": "Notion",
+      "category": "productivity",
+      "hasIosApp": true,
+      "bundleId": "notion.id",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "notion"
+      ],
+      "universalLinkDomains": [
+        "www.notion.so",
+        "notion.so"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open a page (universal link)",
+          "url": "https://www.notion.so/{pageId}",
+          "params": {
+            "pageId": "page id or slug-id"
+          }
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Notion.",
+      "confidence": "medium",
+      "sources": [
+        "https://www.notion.so/.well-known/apple-app-site-association",
+        "https://itunes.apple.com/search?term=Notion&entity=software&country=de"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "The AASA file of notion.so lists so.notion.NotionAI.Prod, the bundle id of the Notion AI app; the classic Notion app (notion.id) may be handled via other domain entries. Verify before relying on https links opening a specific app."
+    },
+    {
+      "id": "obsidian",
+      "name": "Obsidian",
+      "category": "productivity",
+      "hasIosApp": true,
+      "bundleId": "md.obsidian",
+      "schemes": [
+        "obsidian"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open a note",
+          "url": "obsidian://open?vault={vault}&file={path}",
+          "params": {
+            "vault": "vault name",
+            "file": "path in vault, URL-encoded"
+          }
+        },
+        {
+          "purpose": "Create a note",
+          "url": "obsidian://new?vault={vault}&name={name}&content={text}"
+        },
+        {
+          "purpose": "Search",
+          "url": "obsidian://search?vault={vault}&query={text}"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Obsidian.",
+      "confidence": "high",
+      "sources": [
+        "https://help.obsidian.md/Extending+Obsidian/Obsidian+URI",
+        "https://itunes.apple.com/search?term=Obsidian&entity=software&country=de"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Official Obsidian URI, same on iOS."
+    },
+    {
+      "id": "things",
+      "name": "Things",
+      "category": "productivity",
+      "hasIosApp": true,
+      "bundleId": "com.culturedcode.ThingsiPhone",
+      "schemes": [
+        "things"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Open Things",
+          "url": "things:///show?id=today"
+        },
+        {
+          "purpose": "Add a to-do",
+          "url": "things:///add?title={title}&when={today|tomorrow|evening}",
+          "params": {
+            "title": "URL-encoded"
+          }
+        },
+        {
+          "purpose": "Search",
+          "url": "things:///search?query={text}"
+        }
+      ],
+      "shortcutsFallback": "Things has Shortcuts actions.",
+      "confidence": "high",
+      "sources": [
+        "https://culturedcode.com/things/support/articles/2803573/"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Documented scheme (verified: add, show, search, update, json)."
+    },
+    {
+      "id": "todoist",
+      "name": "Todoist",
+      "category": "productivity",
+      "hasIosApp": true,
+      "bundleId": "com.todoist.ios",
+      "schemes": [
+        "todoist"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "todoist.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Today",
+          "url": "todoist://today"
+        },
+        {
+          "purpose": "Inbox",
+          "url": "todoist://inbox"
+        },
+        {
+          "purpose": "Upcoming",
+          "url": "todoist://upcoming"
+        },
+        {
+          "purpose": "Add task (opens the app)",
+          "url": "todoist://addtask?content={text}"
+        }
+      ],
+      "shortcutsFallback": "Todoist has Shortcuts actions.",
+      "confidence": "high",
+      "sources": [
+        "https://developer.todoist.com/guides/#ios-url-scheme",
+        "https://todoist.com/.well-known/apple-app-site-association"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "today, inbox, upcoming verified in the developer guide; addtask follows the same guide section."
+    },
+    {
+      "id": "onepassword",
+      "name": "1Password",
+      "category": "security",
+      "hasIosApp": true,
+      "bundleId": "com.1password.1password",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "onepassword"
+      ],
+      "universalLinkDomains": [
+        "1password.com"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open 1Password",
+          "url": "onepassword://"
+        }
+      ],
+      "shortcutsFallback": "'Open App' > 1Password.",
+      "confidence": "low",
+      "sources": [
+        "https://1password.com/.well-known/apple-app-site-association",
+        "https://itunes.apple.com/search?term=1Password&entity=software&country=de"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "1password.com AASA lists only /sign-up and /open/i/* paths. The onepassword:// scheme is community-reported."
+    },
+    {
+      "id": "home-assistant",
+      "name": "Home Assistant",
+      "category": "home",
+      "hasIosApp": true,
+      "bundleId": "io.robbie.HomeAssistant",
+      "schemes": [
+        "homeassistant"
+      ],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [
+        "my.home-assistant.io",
+        "home-assistant.io"
+      ],
+      "deepLinks": [
+        {
+          "purpose": "Open a dashboard path",
+          "url": "homeassistant://navigate/{path}",
+          "params": {
+            "path": "e.g. lovelace/0 or dashboard-mobile/my-subview"
+          }
+        },
+        {
+          "purpose": "My-link redirect",
+          "url": "https://my.home-assistant.io/redirect/{page}"
+        }
+      ],
+      "shortcutsFallback": "Home Assistant exposes Shortcuts actions via the companion app.",
+      "confidence": "high",
+      "sources": [
+        "https://companion.home-assistant.io/docs/integrations/url-handler/",
+        "https://my.home-assistant.io/.well-known/apple-app-site-association"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "With several servers the app asks which one to open unless a server query is given (see docs)."
+    },
+    {
+      "id": "tailscale",
+      "name": "Tailscale",
+      "category": "network",
+      "hasIosApp": true,
+      "bundleId": "io.tailscale.ipn.ios",
+      "schemes": [],
+      "unverifiedSchemes": [],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Admin console (web)",
+          "url": "https://login.tailscale.com/admin/machines"
+        }
+      ],
+      "shortcutsFallback": "Tailscale has Shortcuts actions (connect/disconnect VPN, exit node). 'Open App' > Tailscale.",
+      "confidence": "low",
+      "sources": [
+        "https://itunes.apple.com/search?term=Tailscale&entity=software&country=de"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "No URL scheme verified (tailscale.com serves no AASA). Prefer Shortcuts actions.",
+      "webUrl": "https://login.tailscale.com/admin"
+    },
+    {
+      "id": "termius",
+      "name": "Termius",
+      "category": "dev",
+      "hasIosApp": true,
+      "bundleId": "com.crystalnix.ServerAuditor",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "termius"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [],
+      "shortcutsFallback": "'Open App' > Termius.",
+      "confidence": "low",
+      "sources": [
+        "https://termius.com/.well-known/apple-app-site-association"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "termius.com AASA lists only webcredentials; no app links. Scheme is community-reported."
+    },
+    {
+      "id": "blink",
+      "name": "Blink Shell",
+      "category": "dev",
+      "hasIosApp": true,
+      "bundleId": "sh.blink.blinkshell",
+      "schemes": [],
+      "unverifiedSchemes": [
+        "blinkshell"
+      ],
+      "universalLinkDomains": [],
+      "deepLinks": [
+        {
+          "purpose": "Run a command via x-callback",
+          "url": "blinkshell://run?cmd={command}&x-success={url}",
+          "params": {
+            "cmd": "URL-encoded command"
+          }
+        }
+      ],
+      "shortcutsFallback": "'Open App' > Blink Shell; Blink also ships Shortcuts actions.",
+      "confidence": "low",
+      "sources": [
+        "https://itunes.apple.com/search?term=Blink%20Shell&entity=software"
+      ],
+      "verifiedAt": "2026-12-13",
+      "notes": "Scheme not verified from a primary source in this session; bundle id from the App Store lookup. Verify on device."
+    }
+  ]
+}
