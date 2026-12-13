@@ -55,14 +55,14 @@ done < "$RUNNER_TEMP/simulator-logs/devices.txt"
     "$RUNNER_TEMP/simulator-logs/devicetypes.json"
 } >> "$summary"
 
-# Every simulator boots while the apps build: booting, the iPhone Duo above all, takes minutes.
+# Every simulator boots in the background while the apps build: booting, the iPhone Duo above all, takes minutes,
+# and `simctl boot` itself blocks until the device is up.
 udids=()
 for device in "${devices[@]}"; do
   IFS='|' read -r name type runtime _ <<< "$device"
   udid=$(xcrun simctl create "Orbit $name" "$type" "$runtime")
   udids+=("$udid")
-  xcrun simctl boot "$udid"
-  xcrun simctl bootstatus "$udid" -b > "$RUNNER_TEMP/simulator-logs/boot-$name.log" 2>&1 &
+  { xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b; } > "$RUNNER_TEMP/simulator-logs/boot-$name.log" 2>&1 &
 done
 
 step 'Created and started booting the simulators'

@@ -39,8 +39,9 @@ final class OrbitModel {
         if demoMode {
             miniAppStore.installDemoMiniApps()
         }
-        miniApps = miniAppStore.all()
-        pins = demoMode ? AppPinStore.demo : AppPinStore().load(migrating: miniApps)
+        let stored = miniAppStore.all()
+        miniApps = stored
+        pins = demoMode ? AppPinStore.demo : AppPinStore().load(migrating: stored)
         snapshot = snapshotStore.load()
         executor = ExecutorService(store: KeychainExecutorCredentialStore(), applier: MiniAppSyncApplier(store: .shared),
                                    clientVersion: Bundle.main.marketingVersion)
