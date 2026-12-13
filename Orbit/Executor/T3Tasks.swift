@@ -7,7 +7,6 @@ struct T3Task: Codable, Equatable, Identifiable, Sendable {
     var link: URL?
     var status: String
     var createdAt: Date
-    var miniAppID: String?
 
     var id: String { threadID }
 
@@ -81,11 +80,11 @@ enum T3TaskRequest {
         ["accountId": .string(ExecutorConfig.t3AccountID), "input": input]
     }
 
-    static func task(fromLaunch value: JSONValue, title: String, miniAppID: String?, now: Date) throws -> T3Task {
+    static func task(fromLaunch value: JSONValue, title: String, now: Date) throws -> T3Task {
         let result = try ExecutorClient.mcpToolValue(value)
         guard let threadID = result["threadId"]?.string else { throw ExecutorError.unreadableResponse("t3_thread_launch") }
         return T3Task(threadID: threadID, title: title, link: result["link"]?.string.flatMap(URL.init(string:)),
-                      status: result["status"]?.string ?? "starting", createdAt: now, miniAppID: miniAppID)
+                      status: result["status"]?.string ?? "starting", createdAt: now)
     }
 
     /// Updates status, title and link from `t3_thread_read`.

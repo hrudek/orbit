@@ -9,11 +9,6 @@ struct ExecutorAccount: Equatable, Sendable {
     var organization: String?
     var approvalMode: String?
 
-    init(organization: String? = nil, approvalMode: String? = nil) {
-        self.organization = organization
-        self.approvalMode = approvalMode
-    }
-
     init(json: JSONValue) {
         let organization = json["organization"]
         self.organization = organization?["name"]?.string ?? organization?["slug"]?.string ?? organization?.string
@@ -193,7 +188,7 @@ final class ExecutorService {
         let value = try await syncer.client.perform(ExecutorConfig.Tool.t3ThreadLaunch,
                                                     input: T3TaskRequest.launchInput(instruction: instruction, miniApp: miniApp, clientRequestID: UUID()),
                                                     approve: approver)
-        let task = try T3TaskRequest.task(fromLaunch: value, title: title, miniAppID: miniApp?.id, now: .now)
+        let task = try T3TaskRequest.task(fromLaunch: value, title: title, now: .now)
         tasks.removeAll { $0.threadID == task.threadID }
         tasks.insert(task, at: 0)
         taskStore.save(tasks)

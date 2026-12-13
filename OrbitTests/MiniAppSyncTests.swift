@@ -159,7 +159,7 @@ struct T3TaskTests {
         let launched: JSONValue = ["content": [], "structuredContent": [
             "threadId": "th-1", "link": "https://t3.example/t/th-1", "projectId": "mcp:x", "runId": "r", "status": "queued",
         ]]
-        let task = try T3TaskRequest.task(fromLaunch: launched, title: "Orbit: Wasser", miniAppID: nil, now: now)
+        let task = try T3TaskRequest.task(fromLaunch: launched, title: "Orbit: Wasser", now: now)
         #expect(task == T3Task(threadID: "th-1", title: "Orbit: Wasser", link: URL(string: "https://t3.example/t/th-1"),
                                status: "queued", createdAt: now))
         #expect(task.isActive)
