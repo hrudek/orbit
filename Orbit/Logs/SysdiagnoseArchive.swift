@@ -154,7 +154,7 @@ struct TarScanner {
             }
             return value
         }
-        let digits = field.prefix { $0 != 0 && $0 != 0x20 }.drop { $0 == 0x20 }
+        let digits = field.drop { $0 == 0x20 }.prefix { $0 != 0 && $0 != 0x20 }
         // Octal digits only: `Int(_:radix:)` would also take a sign, and "-1" is no size.
         guard digits.allSatisfy({ (0x30...0x37).contains($0) }) else { return nil }
         return digits.isEmpty ? 0 : Int(String(decoding: digits, as: UTF8.self), radix: 8)

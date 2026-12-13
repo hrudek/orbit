@@ -240,6 +240,11 @@ private func entry(_ message: String, level: OrbitLogLevel = .info, source: Orbi
         #expect(TarScanner.size([UInt8](repeating: 0, count: 12)[...]) == 0)
     }
 
+    @Test func readsSpacePaddedOctalSizes() {
+        #expect(TarScanner.size(Array("   1234 \0\0\0\0".utf8)[...]) == 668)
+        #expect(TarScanner.size(Array("        1750".utf8)[...]) == 1000)
+    }
+
     @Test(arguments: [[0x80] + [UInt8](repeating: 0xFF, count: 11), Array("-1\0\0\0\0\0\0\0\0\0\0".utf8)])
     func stopsAtADamagedSize(field: [UInt8]) {
         var header = [UInt8](repeating: 0, count: 512)
