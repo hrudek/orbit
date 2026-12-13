@@ -48,8 +48,11 @@ def main():
     team = os.environ['APPLE_TEAM_ID']
     validate(archive, config['bundle_ids'])
     profiles = load_profiles(profile_dir, team)
-    if set(profiles) != set(config['bundle_ids']):
-        raise ValueError(f'Supply exactly one profile per bundle ID; got {sorted(profiles)}')
+    missing = set(config['bundle_ids']) - set(profiles)
+    if missing:
+        raise ValueError(f'Supply one profile per bundle ID; missing {sorted(missing)}')
+    # Profiles of removed targets (such as the former keyboard) may still be in the secret: skip them.
+    profiles = {bundle: entry for bundle, entry in profiles.items() if bundle in config['bundle_ids']}
     installed = Path.home() / 'Library/MobileDevice/Provisioning Profiles'
     installed.mkdir(parents=True, exist_ok=True)
     installed_paths = []

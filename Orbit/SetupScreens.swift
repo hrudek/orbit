@@ -192,47 +192,6 @@ struct HealthScreen: View {
     }
 }
 
-struct KeyboardScreen: View {
-    let status: SetupStatus
-    @State private var text = ""
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        List {
-            Section {
-                LabeledContent("Status") {
-                    Text(status.text)
-                        .foregroundStyle(status.color)
-                }
-            }
-            Section {
-                Steps([
-                    "Tippe auf „Einstellungen öffnen“.",
-                    "Tippe auf „Tastaturen“ und aktiviere „Orbit“.",
-                ])
-                Button("Einstellungen öffnen", systemImage: "gear") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                        openURL(url)
-                    }
-                }
-            } header: {
-                Text("Aktivieren")
-            } footer: {
-                Text("Alternativ: Einstellungen › Allgemein › Tastatur › Tastaturen › Tastatur hinzufügen › Orbit.")
-            }
-            Section {
-                TextField("Hier tippen", text: $text, axis: .vertical)
-                    .lineLimit(3...6)
-            } header: {
-                Text("Ausprobieren")
-            } footer: {
-                Text("Halte beim Tippen die Globus-Taste gedrückt und wähle „Orbit“.")
-            }
-        }
-        .navigationTitle("Tastatur")
-    }
-}
-
 private struct Steps: View {
     let steps: [String]
 

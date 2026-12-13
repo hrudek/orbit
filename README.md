@@ -1,16 +1,16 @@
 # orbit
-Orbit – persönliches OS als eine iOS-App: Mini-Apps, Widgets, Watch, Tastatur
+Orbit – persönliches OS als eine iOS-App: Mini-Apps, Widgets, Watch
 
 ## Projekt
 
 Das Xcode-Projekt entsteht aus `project.yml` (XcodeGen, `xcodegen generate`); `Orbit.xcodeproj` wird nicht eingecheckt.
-Ziele: `Orbit` (App), `OrbitWidgets`, `OrbitKeyboard`, `OrbitWatch` (watchOS-App, in die iOS-App eingebettet) und `OrbitWatchWidgets`.
+Ziele: `Orbit` (App), `OrbitWidgets`, `OrbitWatch` (watchOS-App, in die iOS-App eingebettet) und `OrbitWatchWidgets`.
 `Shared/` wird in alle Ziele kompiliert (App-Group-ID, Mini-App-Modelle, Renderer, Speicher). `OrbitTests` enthält die Unit-Tests. iOS 27, watchOS 27, Xcode 27.1 oder neuer.
 
 ## App
 
-Die Seitenleiste (auf schmalen Displays eine Liste) zeigt die Übersicht, die Mini-Apps und unter „Einrichtung“ Widgets, Watch, Tastatur, KI-Anbieter und Executor.
-Links: `orbit://overview`, `orbit://miniapp/<id>`, `orbit://widgets` (Bereich) bzw. `orbit://widgets/<id>` (Widget-Vorschau), `orbit://watch`, `orbit://keyboard`, `orbit://ai`, `orbit://executor`.
+Die Seitenleiste (auf schmalen Displays eine Liste) zeigt die Übersicht, die Mini-Apps und unter „Einrichtung“ Health, Widgets, Watch, Datenzugriff, KI-Anbieter und Executor.
+Links: `orbit://overview`, `orbit://miniapp/<id>`, `orbit://widgets` (Bereich) bzw. `orbit://widgets/<id>` (Widget-Vorschau), `orbit://watch`, `orbit://ai`, `orbit://executor`.
 
 ## Mini-Apps
 
@@ -49,7 +49,7 @@ Was wo läuft:
 Die Apple-Builds laufen auf GitHub-macOS-Runnern (Label `xcode-27`; Repo-Variablen `MACOS_RUNNER`, `MACOS_BUILD_RUNNER` und `XCODE_PATH` überschreiben Runner und Xcode). Skripte und Konfiguration liegen in `.github/orbit/` (`app.json`: Bundle-IDs, App Group, Team, App-Store-Connect-App, TestFlight-Gruppe).
 
 - **Checks** (`orbit-checks.yml`, PRs und `main`): Swift-Logiktests (`linux-test.sh`), Skript-Tests, ShellCheck und actionlint auf Linux.
-- **Simulator** (`orbit-simulator.yml`): läuft bei jedem Push auf `main`, manuell und bei PRs, die `Orbit*/`, `Shared/`, `project.yml`, eine `Info.plist`, Entitlements oder den Simulator-Job selbst ändern (`simulator-paths.py`). In `project.yml` eingebundene Dateien außerhalb der App-Ordner (etwa `docs/miniapp-format.md`, `docs/miniapp.schema.json`) zählen mit. Andere Docs, `integrations/`, `*.md` und nur Linux-Dateien (`Package.swift`, `linux-test.sh`) lassen ihn aus; dann steht der Job als übersprungen in der Liste, nicht als ausstehend. Das Label `simulator` am PR erzwingt ihn. Der Job baut für iOS- und watchOS-Simulator, führt die Unit-Tests aus, startet die App (mit Beispieldaten) auf dem neuesten iPhone, dem iPhone Duo (falls der Runner ihn kennt) und der Apple Watch und lädt die Screenshots (leere Übersicht, Start, Übersicht, Mini-Apps `steps` und `sleep` aus `docs/examples`, Widget-Vorschau, Health, Widgets, Watch, Tastatur, KI-Anbieter, Executor; auf der Watch leer, Liste und `steps`) als Artefakt `orbit-screenshots-<run>` hoch.
+- **Simulator** (`orbit-simulator.yml`): läuft bei jedem Push auf `main`, manuell und bei PRs, die `Orbit*/`, `Shared/`, `project.yml`, eine `Info.plist`, Entitlements oder den Simulator-Job selbst ändern (`simulator-paths.py`). In `project.yml` eingebundene Dateien außerhalb der App-Ordner (etwa `docs/miniapp-format.md`, `docs/miniapp.schema.json`) zählen mit. Andere Docs, `integrations/`, `*.md` und nur Linux-Dateien (`Package.swift`, `linux-test.sh`) lassen ihn aus; dann steht der Job als übersprungen in der Liste, nicht als ausstehend. Das Label `simulator` am PR erzwingt ihn. Der Job baut für iOS- und watchOS-Simulator, führt die Unit-Tests aus, startet die App (mit Beispieldaten) auf dem neuesten iPhone, dem iPhone Duo (falls der Runner ihn kennt) und der Apple Watch und lädt die Screenshots (leere Übersicht, Start, Übersicht, Mini-Apps `steps` und `sleep` aus `docs/examples`, Widget-Vorschau, Health, Widgets, Watch, KI-Anbieter, Executor; auf der Watch leer, Liste und `steps`) als Artefakt `orbit-screenshots-<run>` hoch.
 - **TestFlight** (`orbit-ci.yml`, Push auf `main` mit App-Änderungen oder manuell): baut ein unsigniertes Archiv und verschlüsselt es mit age (das Repo ist öffentlich). Der Job „Sign and upload“ läuft in der Umgebung `orbit-testflight` (nur `main`): Zertifikat und beide Profil-Zips kommen in einen temporären Schlüsselbund, das IPA wird manuell signiert, gegen die Entitlements geprüft und mit dem App-Store-Connect-API-Schlüssel hochgeladen. Buildnummer = Run-Nummer. Danach versucht ein Job ohne Fehlerwirkung, den Build und die Teammitglieder der Gruppe „Orbit Internal“ hinzuzufügen.
 - **Runner retry** (`orbit-retry.yml`): startet einen macOS-Job, der keinen Runner bekam, bis zu dreimal neu.
 

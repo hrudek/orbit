@@ -7,7 +7,6 @@ struct NavigationTests {
         #expect(OrbitRoute(route: "health") == OrbitRoute(destination: .setup(.health)))
         #expect(OrbitRoute(route: "widgets") == OrbitRoute(destination: .setup(.widgets)))
         #expect(OrbitRoute(route: "watch") == OrbitRoute(destination: .setup(.watch)))
-        #expect(OrbitRoute(route: "keyboard") == OrbitRoute(destination: .setup(.keyboard)))
         #expect(OrbitRoute(route: "permissions") == OrbitRoute(destination: .setup(.permissions)))
         #expect(OrbitRoute(route: "ai") == OrbitRoute(destination: .setup(.ai)))
         #expect(OrbitRoute(route: "executor") == OrbitRoute(destination: .setup(.executor)))
@@ -30,12 +29,6 @@ struct NavigationTests {
         #expect(OrbitRoute(route: "miniapp") == nil)
         #expect(OrbitRoute(route: "settings") == nil)
         #expect(OrbitRoute(route: "watch/steps") == nil)
-    }
-
-    @Test func keyboardStatusComesFromTheActiveKeyboards() {
-        #expect(KeyboardStatus(activeKeyboards: ["de_DE@sw=QWERTZ", "dev.rudek.orbit.keyboard"]) == .enabled)
-        #expect(KeyboardStatus(activeKeyboards: ["de_DE@sw=QWERTZ", "emoji@sw=Emoji"]) == .disabled)
-        #expect(KeyboardStatus(activeKeyboards: nil) == .unknown)
     }
 
     @Test func greetingFollowsTheHour() {

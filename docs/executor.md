@@ -17,7 +17,7 @@ The code lives in `Orbit/Executor/` (logic, unit-tested) and `Orbit/ExecutorScre
   all of the owner's permissions; it cannot be scoped.
 
 Client id, tokens and the personal token are kept only in the app's Keychain (this device only,
-after first unlock, never synced, not shared with the widgets or the keyboard), like the AI keys.
+after first unlock, never synced, not shared with the widgets), like the AI keys.
 
 ## MCP
 

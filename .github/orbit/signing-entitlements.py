@@ -61,8 +61,9 @@ def seed(archive, profile_dir, keychain, config, team):
         if bundle_id in profiles:
             raise ValueError('Duplicate profile')
         profiles[bundle_id] = (profile, path)
-    if set(profiles) != set(config['bundle_ids']):
+    if not set(config['bundle_ids']) <= set(profiles):
         raise ValueError('Profile target set mismatch')
+    profiles = {bundle: entry for bundle, entry in profiles.items() if bundle in config['bundle_ids']}
     targets = bundles(archive)
     nested = [p for p in targets[0].rglob('*') if p.suffix == '.framework' and p.is_dir()
               or p.suffix == '.dylib' and p.is_file()]

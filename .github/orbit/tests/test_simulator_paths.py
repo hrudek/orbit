@@ -16,7 +16,7 @@ class SimulatorPathTests(unittest.TestCase):
             'Orbit/AI/AIProvider.swift', 'OrbitTests/StoreTests.swift', 'OrbitWatch/StepReader.swift',
             'OrbitWidgets/Widgets.swift', 'Shared/MiniApp/MiniAppManifest.swift', 'project.yml',
             'Orbit/MiniApps/steps.miniapp.json', 'Orbit/Assets.xcassets/Contents.json',
-            'Orbit/Orbit.entitlements', 'OrbitKeyboard/Info.plist', 'config/Info.plist',
+            'Orbit/Orbit.entitlements', 'OrbitWidgets/Info.plist', 'config/Info.plist',
             '.github/workflows/orbit-simulator.yml', '.github/orbit/simulator.sh',
             '.github/orbit/simulator-paths.py',
         ):

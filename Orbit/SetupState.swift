@@ -1,27 +1,5 @@
 import Foundation
 
-enum KeyboardStatus: Equatable {
-    case enabled
-    case disabled
-    case unknown
-
-    static let extensionID = "dev.rudek.orbit.keyboard"
-
-    /// `activeKeyboards` is the system's `AppleKeyboards` list. iOS does not promise apps can read it,
-    /// so a missing list means unknown, not disabled.
-    init(activeKeyboards: [String]?) {
-        guard let activeKeyboards else {
-            self = .unknown
-            return
-        }
-        self = activeKeyboards.contains(Self.extensionID) ? .enabled : .disabled
-    }
-
-    static func current() -> KeyboardStatus {
-        KeyboardStatus(activeKeyboards: UserDefaults.standard.stringArray(forKey: "AppleKeyboards"))
-    }
-}
-
 enum Greeting {
     static func text(at date: Date, calendar: Calendar = .autoupdatingCurrent) -> String {
         switch calendar.component(.hour, from: date) {
