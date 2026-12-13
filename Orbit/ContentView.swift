@@ -215,10 +215,6 @@ struct ContentView: View {
                            setDrawer(false)
                            navigate(destination)
                        },
-                       newMiniApp: {
-                           setDrawer(false)
-                           compose(nil)
-                       },
                        unpin: { model.unpin($0, from: .sidebar) })
     }
 

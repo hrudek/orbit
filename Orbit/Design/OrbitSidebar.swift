@@ -12,7 +12,6 @@ struct SidebarContent {
     let current: OrbitDestination
     let version: String
     let open: (OrbitDestination) -> Void
-    let newMiniApp: () -> Void
     /// Long-press on a pinned mini-app.
     let unpin: (String) -> Void
 }
@@ -30,7 +29,9 @@ struct OrbitSidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     navigation
-                    miniApps
+                    if !content.pinned.isEmpty {
+                        miniApps
+                    }
                     shortcuts
                 }
                 .padding(.horizontal, 12)
@@ -86,13 +87,6 @@ struct OrbitSidebar: View {
     private var miniApps: some View {
         VStack(alignment: .leading, spacing: 2) {
             sectionTitle("Mini-apps", trailing: content.synced ? "synced" : nil)
-            if content.pinned.isEmpty {
-                Text("Pin mini-apps from Apps")
-                    .font(.caption)
-                    .foregroundStyle(theme.tertiary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-            }
             ForEach(content.pinned) { app in
                 Button { content.open(.miniApp(app.id)) } label: {
                     HStack(spacing: 10) {
@@ -107,13 +101,6 @@ struct OrbitSidebar: View {
                 .buttonStyle(.plain)
                 .unpinMenu(from: .sidebar) { content.unpin(app.id) }
             }
-            Button(action: content.newMiniApp) {
-                Label("New mini-app", systemImage: "plus")
-                    .font(.subheadline)
-                    .foregroundStyle(theme.accent)
-                    .rowChrome(selected: false)
-            }
-            .buttonStyle(.plain)
         }
     }
 
@@ -249,14 +236,6 @@ struct OrbitRail: View {
                 .accessibilityLabel(app.name)
                 .unpinMenu(from: .sidebar) { content.unpin(app.id) }
             }
-            Button(action: content.newMiniApp) {
-                Image(systemName: "plus")
-                    .font(.body)
-                    .foregroundStyle(theme.secondary)
-                    .frame(width: 36, height: 36)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("New mini-app")
             Spacer(minLength: 8)
             icon("gearshape", label: "Settings", destination: .settings)
         }
