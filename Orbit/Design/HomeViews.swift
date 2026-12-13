@@ -7,26 +7,8 @@ struct HomeActions {
     let newMiniApp: () -> Void
     /// Sends the prompt to the AI flow.
     let submit: () -> Void
-}
-
-/// A suggestion under the prompt. A chip with an instruction prefills the field; one without starts a new mini-app.
-struct PromptSuggestion: Identifiable {
-    let title: String
-    let symbol: String
-    var instruction: String?
-
-    var id: String { title }
-
-    static let bergsee = [
-        PromptSuggestion(title: "New mini-app", symbol: "plus"),
-        PromptSuggestion(title: "How did I sleep?", symbol: "moon.stars", instruction: "Show how I slept this week"),
-        PromptSuggestion(title: "Steps today", symbol: "figure.walk", instruction: "Show my steps today with a ring toward my goal"),
-    ]
-
-    static let horizon = [
-        PromptSuggestion(title: "How did I sleep?", symbol: "moon.stars", instruction: "Show how I slept this week"),
-        PromptSuggestion(title: "Build a mini-app", symbol: "sparkles"),
-    ]
+    /// Opens Settings › Executor.
+    let connectExecutor: () -> Void
 }
 
 /// Home in the selected design: no widget cards, only the clock, the prompt and the way into apps.
@@ -37,15 +19,60 @@ struct OrbitHome: View {
     let apps: [MiniAppManifest]
     @Binding var prompt: String
     let needsAttention: Bool
+    /// The drawer covers home: the Orbit button hides so it doesn't peek out beside it.
+    let drawerOpen: Bool
+    let executorConnected: Bool
     let actions: HomeActions
 
     var body: some View {
+        let chrome = HomeChrome(drawerOpen: drawerOpen, showsExecutorHint: apps.isEmpty && !executorConnected)
         switch design {
         case .bergsee:
-            BergseeHome(wide: wide, apps: apps, prompt: $prompt, needsAttention: needsAttention, actions: actions)
+            BergseeHome(wide: wide, apps: apps, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
         case .horizon:
-            HorizonHome(wide: wide, apps: apps, prompt: $prompt, needsAttention: needsAttention, actions: actions)
+            HorizonHome(wide: wide, apps: apps, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
         }
+    }
+}
+
+/// What both homes show around the clock and the prompt.
+private struct HomeChrome {
+    let drawerOpen: Bool
+    /// A fresh install: no mini-apps and Executor not connected.
+    let showsExecutorHint: Bool
+}
+
+extension HomeActions {
+    /// A chip opens the mini-app it asks for when there is one, else prefills its instruction or starts a new mini-app.
+    @MainActor func choose(_ suggestion: PromptSuggestion, apps: [MiniAppManifest], prompt: Binding<String>,
+                           focus: () -> Void) {
+        if let app = suggestion.existingApp(in: apps) {
+            open(.miniApp(app.id))
+        } else if let instruction = suggestion.instruction {
+            prompt.wrappedValue = instruction
+            focus()
+        } else {
+            newMiniApp()
+        }
+    }
+}
+
+/// The one hint on an empty home: where mini-apps come from.
+private struct ExecutorHint: View {
+    let action: () -> Void
+    @Environment(\.orbitTheme) private var theme
+
+    var body: some View {
+        Button(action: action) {
+            Label("Connect Executor to sync your mini-apps", systemImage: "arrow.triangle.2.circlepath")
+                .font(.footnote)
+                .foregroundStyle(theme.primary)
+                .labelStyle(ChipLabelStyle(tint: theme.accent))
+                .padding(.horizontal, 12)
+                .frame(height: 30)
+                .orbitSurface(.panel, in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -56,6 +83,7 @@ private struct BergseeHome: View {
     let apps: [MiniAppManifest]
     @Binding var prompt: String
     let needsAttention: Bool
+    let chrome: HomeChrome
     let actions: HomeActions
     @FocusState private var focused: Bool
     @Environment(\.orbitTheme) private var theme
@@ -66,6 +94,8 @@ private struct BergseeHome: View {
                 HStack {
                     if !wide {
                         OrbitButton(needsAttention: needsAttention, action: actions.openDrawer)
+                            .opacity(chrome.drawerOpen ? 0 : 1)
+                            .accessibilityHidden(chrome.drawerOpen)
                     }
                     Spacer()
                 }
@@ -85,6 +115,10 @@ private struct BergseeHome: View {
                 .frame(maxWidth: 520)
                 .padding(.top, 14)
                 Spacer(minLength: 16)
+                if chrome.showsExecutorHint {
+                    ExecutorHint(action: actions.connectExecutor)
+                        .padding(.bottom, 12)
+                }
                 OrbitDock(apps: Array(apps.prefix(4)), openApps: { actions.open(.apps) }, open: { actions.open(.miniApp($0)) })
                     .padding(.bottom, 6)
             }
@@ -94,12 +128,7 @@ private struct BergseeHome: View {
     }
 
     private func choose(_ suggestion: PromptSuggestion) {
-        if let instruction = suggestion.instruction {
-            prompt = instruction
-            focused = true
-        } else {
-            actions.newMiniApp()
-        }
+        actions.choose(suggestion, apps: apps, prompt: $prompt) { focused = true }
     }
 }
 
@@ -237,6 +266,7 @@ private struct HorizonHome: View {
     let apps: [MiniAppManifest]
     @Binding var prompt: String
     let needsAttention: Bool
+    let chrome: HomeChrome
     let actions: HomeActions
     @FocusState private var focused: Bool
     @Environment(\.orbitTheme) private var theme
@@ -248,6 +278,8 @@ private struct HorizonHome: View {
                     Spacer()
                     if !wide {
                         OrbitButton(needsAttention: needsAttention, action: actions.openDrawer)
+                            .opacity(chrome.drawerOpen ? 0 : 1)
+                            .accessibilityHidden(chrome.drawerOpen)
                     }
                 }
                 .frame(height: 44)
@@ -265,15 +297,13 @@ private struct HorizonHome: View {
                     .frame(height: wide ? 210 : 200)
                     .frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 10) {
+                    if chrome.showsExecutorHint {
+                        ExecutorHint(action: actions.connectExecutor)
+                    }
                     HStack(spacing: 8) {
                         ForEach(PromptSuggestion.horizon) { suggestion in
                             Button {
-                                if let instruction = suggestion.instruction {
-                                    prompt = instruction
-                                    focused = true
-                                } else {
-                                    actions.newMiniApp()
-                                }
+                                actions.choose(suggestion, apps: apps, prompt: $prompt) { focused = true }
                             } label: {
                                 Text(suggestion.title)
                                     .font(.footnote)
@@ -377,7 +407,9 @@ private struct OrbitArc: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 46, height: 46)
-                    .background(Color(hex: theme.night ? 0x2B2C44 : 0x2E2D45), in: Circle())
+                    .background(Color(hex: theme.night ? 0x3A3C66 : 0x2E2D45), in: Circle())
+                    // A light edge keeps the dark moon apart from the planet and its ring on night wallpapers.
+                    .overlay { Circle().strokeBorder(.white.opacity(theme.night ? 0.35 : 0), lineWidth: 1) }
             }
         case .app(let app):
             moon(title: app.name, action: { open(app.id) }) {
@@ -388,8 +420,9 @@ private struct OrbitArc: View {
                 Image(systemName: "plus")
                     .font(.system(size: 17, weight: .regular))
                     .foregroundStyle(theme.primary)
-                    .frame(width: 44, height: 44)
-                    .overlay { Circle().strokeBorder(theme.primary.opacity(0.4), lineWidth: 1) }
+                    .frame(width: 46, height: 46)
+                    // A solid backing: the outline alone got lost on the ring of the Orbit wallpaper.
+                    .orbitSurface(.panel, in: Circle())
             }
         }
     }
@@ -399,10 +432,11 @@ private struct OrbitArc: View {
             VStack(spacing: 4) {
                 icon()
                 Text(title)
-                    .font(.caption2)
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(theme.primary)
                     .lineLimit(1)
                     .frame(maxWidth: 76)
+                    .shadow(color: theme.night ? .black.opacity(0.9) : .white.opacity(0.8), radius: 3)
             }
         }
         .buttonStyle(.plain)

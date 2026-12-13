@@ -89,6 +89,9 @@ struct ContentView: View {
             if let route = UserDefaults.standard.string(forKey: "OrbitRoute").flatMap(OrbitRoute.init(route:)) {
                 open(route)
             }
+            if model.demoMode {
+                await ScreenshotReadiness.signal()
+            }
         }
     }
 
@@ -109,9 +112,10 @@ struct ContentView: View {
                 }
                 NavigationStack(path: $path) {
                     OrbitHome(design: design, wide: wide, apps: model.miniApps, prompt: $prompt,
-                              needsAttention: needsAttention,
+                              needsAttention: needsAttention, drawerOpen: drawerOpen && !showsSidebar,
+                              executorConnected: model.executor.isConnected,
                               actions: HomeActions(openDrawer: { setDrawer(true) }, open: navigate, newMiniApp: { compose(nil) },
-                                                   submit: submitPrompt))
+                                                   submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) }))
                         .containerBackground(.clear, for: .navigation)
                         .modifier(systemColumn(visible: column))
                         .navigationDestination(for: OrbitDestination.self) { destination in
@@ -352,6 +356,17 @@ struct ContentView: View {
             compose(nil)
         }
         widgetPreview = route.widgetPreview.flatMap { model.manifest(id: $0) }
+    }
+}
+
+/// Tells the simulator script (`.github/orbit/simulator.sh`) that a demo launch has opened its route, so it can
+/// screenshot without a fixed wait: `tmp/orbit-ready` in the app's data container, written once the
+/// push, drawer or sheet animation is over.
+enum ScreenshotReadiness {
+    static func signal() async {
+        try? await Task.sleep(for: .seconds(1.2))
+        let marker = FileManager.default.temporaryDirectory.appending(path: "orbit-ready")
+        try? Data("ready".utf8).write(to: marker, options: .atomic)
     }
 }
 

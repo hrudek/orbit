@@ -153,7 +153,7 @@ struct SettingsScreen: View {
         defer { photoItem = nil }
         do {
             guard let data = try await item.loadTransferable(type: Data.self) else { throw WallpaperPhotoError.unreadable }
-            try photo.set(data)
+            try await photo.set(data)
             wallpaper = .photo
         } catch {
             photoError = error.localizedDescription

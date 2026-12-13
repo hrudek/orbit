@@ -1,6 +1,8 @@
+import ImageIO
 import Observation
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// The photo the user picked as wallpaper, loaded once and kept in memory while Orbit runs.
 @MainActor
@@ -16,13 +18,15 @@ final class WallpaperPhoto {
         image = store.load().flatMap(UIImage.init(data:))
     }
 
-    /// Saves a picked photo, scaled down to at most 3000 pixels on its long side.
-    func set(_ data: Data) throws {
-        guard let picked = UIImage(data: data) else { throw WallpaperPhotoError.unreadable }
-        guard let jpeg = Self.downscaled(picked, longSide: 3000).jpegData(compressionQuality: 0.88) else {
-            throw WallpaperPhotoError.unreadable
-        }
-        try store.save(jpeg)
+    /// Saves a picked photo, scaled down to at most 3000 pixels on its long side. ImageIO decodes straight to that
+    /// size off the main actor, so a 48 MP HEIC neither spikes memory nor stalls the UI.
+    func set(_ data: Data) async throws {
+        let store = store
+        let jpeg = try await Task.detached(priority: .userInitiated) {
+            let jpeg = try WallpaperPhoto.downscaledJPEG(data, longSide: 3000)
+            try store.save(jpeg)
+            return jpeg
+        }.value
         image = UIImage(data: jpeg)
     }
 
@@ -31,16 +35,23 @@ final class WallpaperPhoto {
         image = nil
     }
 
-    private static func downscaled(_ image: UIImage, longSide: CGFloat) -> UIImage {
-        let pixels = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
-        let factor = min(1, longSide / max(pixels.width, pixels.height, 1))
-        let target = CGSize(width: (pixels.width * factor).rounded(), height: (pixels.height * factor).rounded())
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        // Drawing also applies the photo's orientation.
-        return UIGraphicsImageRenderer(size: target, format: format).image { _ in
-            image.draw(in: CGRect(origin: .zero, size: target))
+    nonisolated private static func downscaledJPEG(_ data: Data, longSide: Int) throws -> Data {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  // Applies the photo's orientation.
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceThumbnailMaxPixelSize: longSide,
+                  kCGImageSourceShouldCacheImmediately: true,
+              ] as CFDictionary)
+        else { throw WallpaperPhotoError.unreadable }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil) else {
+            throw WallpaperPhotoError.unreadable
         }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw WallpaperPhotoError.unreadable }
+        return output as Data
     }
 }
 
