@@ -68,8 +68,12 @@ private struct EmptyMiniApps: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("No mini-apps yet. Describe one to the AI, or connect Executor to sync the ones your agents published.")
                 .foregroundStyle(.secondary)
-            Button("Create with AI", systemImage: "sparkles", action: create)
-                .buttonStyle(.borderedProminent)
+            Button(action: create) {
+                Label("Create with AI", systemImage: "sparkles")
+                    .symbolRenderingMode(.monochrome)
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.borderedProminent)
             Button("Connect Executor", systemImage: "arrow.triangle.2.circlepath", action: connectExecutor)
                 .buttonStyle(.bordered)
         }
