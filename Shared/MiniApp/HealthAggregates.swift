@@ -240,20 +240,19 @@ public struct MedicationDose: Hashable, Sendable {
 
     /// The day it counts for: its scheduled time, or when it was logged for doses taken as needed.
     public var date: Date
+    /// When it was logged, e.g. when it was taken.
+    public var loggedAt: Date
     /// The medication's name; nil when it is not shared.
     public var name: String?
     public var scheduled: Bool
     public var status: Status
 
-    public init(date: Date, name: String?, scheduled: Bool, status: Status) {
-        self.date = date
+    public init(scheduledDate: Date?, loggedAt: Date, name: String?, scheduled: Bool, status: Status) {
+        self.date = scheduledDate ?? loggedAt
+        self.loggedAt = loggedAt
         self.name = name
         self.scheduled = scheduled
         self.status = status
-    }
-
-    public init(scheduledDate: Date?, loggedAt: Date, name: String?, scheduled: Bool, status: Status) {
-        self.init(date: scheduledDate ?? loggedAt, name: name, scheduled: scheduled, status: status)
     }
 }
 
@@ -277,9 +276,9 @@ extension HealthAggregates {
         set(.todayTaken, count { $0.status == .taken }, today: true)
         set(.todaySkipped, count { $0.status == .skipped }, today: true)
         set(.todayMissed, count { $0.scheduled && $0.status == .missed }, today: true)
-        if let last = doses.filter({ $0.status == .taken && $0.date <= windows.now }).max(by: { $0.date < $1.date }) {
+        if let last = doses.filter({ $0.status == .taken && $0.loggedAt <= windows.now }).max(by: { $0.loggedAt < $1.loggedAt }) {
             set(.lastTakenName, last.name.map(DataValue.text))
-            set(.lastTakenDate, .date(last.date))
+            set(.lastTakenDate, .date(last.loggedAt))
         }
         return points
     }

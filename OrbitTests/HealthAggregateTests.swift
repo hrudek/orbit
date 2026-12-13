@@ -253,7 +253,8 @@ struct MedicationTests {
     }
 
     func dose(_ time: String, _ name: String?, scheduled: Bool = true, _ status: MedicationDose.Status) -> MedicationDose {
-        MedicationDose(date: Fixtures.date("2026-12-\(time):00+01:00"), name: name, scheduled: scheduled, status: status)
+        let date = Fixtures.date("2026-12-\(time):00+01:00")
+        return MedicationDose(scheduledDate: scheduled ? date : nil, loggedAt: date, name: name, scheduled: scheduled, status: status)
     }
 
     @Test func countsTodaysDosesAndFindsTheLastOneTaken() {
@@ -287,6 +288,21 @@ struct MedicationTests {
         let points = HealthAggregates.medications(active: ["Ibuprofen"], doses: [lateLog, early, asNeeded], windows: windows)
         #expect(points["health.medications.today.scheduled"]?.value == .number(1))
         #expect(points["health.medications.today.taken"]?.value == .number(2))
+    }
+
+    @Test func lastTakenShowsWhenTheDoseWasTakenNotWhenItWasDue() {
+        func taken(due: String, at: String, _ name: String) -> MedicationDose {
+            MedicationDose(scheduledDate: Fixtures.date("2026-12-\(due):00+01:00"), loggedAt: Fixtures.date("2026-12-\(at):00+01:00"),
+                           name: name, scheduled: true, status: .taken)
+        }
+        let late = HealthAggregates.medications(active: ["Ibuprofen"], doses: [taken(due: "12T08:00", at: "12T10:30", "Ibuprofen")],
+                                                windows: windows)
+        #expect(late["health.medications.lastTaken.date"]?.value == .date(Fixtures.date("2026-12-12T10:30:00+01:00")))
+        // Due after now (18:00) but already taken: it counts, at the time it was taken.
+        let early = HealthAggregates.medications(active: ["Vitamin D"], doses: [taken(due: "12T20:00", at: "12T17:00", "Vitamin D")],
+                                                 windows: windows)
+        #expect(early["health.medications.lastTaken.date"]?.value == .date(Fixtures.date("2026-12-12T17:00:00+01:00")))
+        #expect(early["health.medications.lastTaken.name"]?.value == .text("Vitamin D"))
     }
 
     @Test func dosesNotLoggedYetAreNotMissed() {

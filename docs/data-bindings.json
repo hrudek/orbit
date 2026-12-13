@@ -175,8 +175,8 @@
         { "key": "health.medications.active.count", "field": "activeCount", "kind": "number", "display": "count", "summary": "Shared medications that are not archived." },
         { "key": "health.medications.active.names", "field": "activeNames", "kind": "text", "summary": "Their names (the nickname when set), e.g. `Ibuprofen, Vitamin D`." },
         { "key": "health.medications.today.scheduled", "field": "todayScheduled", "kind": "number", "display": "count", "summary": "Scheduled doses whose scheduled time is today, logged or not; doses taken as needed count by when they were logged." },
-        { "key": "health.medications.today.taken", "field": "todayTaken", "kind": "number", "display": "count", "summary": "Doses marked as taken since midnight, scheduled or as needed." },
-        { "key": "health.medications.today.skipped", "field": "todaySkipped", "kind": "number", "display": "count", "summary": "Doses marked as skipped since midnight." },
+        { "key": "health.medications.today.taken", "field": "todayTaken", "kind": "number", "display": "count", "summary": "Doses scheduled for today that were marked as taken, plus doses taken as needed today (by when they were logged)." },
+        { "key": "health.medications.today.skipped", "field": "todaySkipped", "kind": "number", "display": "count", "summary": "Doses scheduled for today that were marked as skipped." },
         { "key": "health.medications.today.missed", "field": "todayMissed", "kind": "number", "display": "count", "summary": "Scheduled doses of today whose reminder got no answer; doses not logged yet do not count." },
         { "key": "health.medications.lastTaken.name", "field": "lastTakenName", "kind": "text", "summary": "The medication of the latest dose marked as taken." },
         { "key": "health.medications.lastTaken.date", "field": "lastTakenDate", "kind": "date", "summary": "When that dose was taken." }
