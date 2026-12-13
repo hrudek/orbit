@@ -209,32 +209,39 @@ struct HealthNoticeTests {
 
     @Test func asksForAccessUntilItWasRequested() throws {
         let context = DataContext(snapshot: DataSnapshot())
-        #expect(HealthNotice.notice(for: sleep, state: .notRequested, readKeys: [], context: context) == .request)
-        #expect(HealthNotice.notice(for: sleep, state: .unavailable, readKeys: [], context: context) == nil)
+        #expect(HealthNotice.notice(for: sleep, state: .notRequested, recordsRequested: false, readKeys: [], context: context) == .request)
+        #expect(HealthNotice.notice(for: sleep, state: .unavailable, recordsRequested: false, readKeys: [], context: context) == nil)
         let hello = try ManifestExtractor.manifest(from: AIFixtures.manifestJSON).get()
-        #expect(HealthNotice.notice(for: hello, state: .notRequested, readKeys: [], context: context) == nil)
+        #expect(HealthNotice.notice(for: hello, state: .notRequested, recordsRequested: false, readKeys: [], context: context) == nil)
     }
 
     @Test func namesSourcesThatHadNoData() {
         let context = DataContext(snapshot: DataSnapshot())
-        #expect(HealthNotice.notice(for: sleep, state: .requested, readKeys: [], context: context) == nil)
+        #expect(HealthNotice.notice(for: sleep, state: .requested, recordsRequested: false, readKeys: [], context: context) == nil)
         let read = Set(sleep.dataBindings)
-        #expect(HealthNotice.notice(for: sleep, state: .requested, readKeys: read, context: context) == .noData(["Keine Schlafdaten"]))
+        #expect(HealthNotice.notice(for: sleep, state: .requested, recordsRequested: false, readKeys: read, context: context) == .noData(["Keine Schlafdaten"]))
         let points = Dictionary(uniqueKeysWithValues: sleep.dataBindings.map { ($0, DataPoint(.number(1), updatedAt: .now)) })
-        #expect(HealthNotice.notice(for: sleep, state: .requested, readKeys: read,
+        #expect(HealthNotice.notice(for: sleep, state: .requested, recordsRequested: false, readKeys: read,
                                     context: DataContext(snapshot: DataSnapshot(points: points))) == nil)
     }
 
-    @Test func medicationsAskForTheirOwnSharing() {
+    @Test func medicationsAskForTheirOwnSharingFromTheFirstLaunch() {
         var pills = sleep
         pills.dataBindings = ["health.medications.today.taken", "health.visionPrescription.latest.type"]
         let context = DataContext(snapshot: DataSnapshot())
-        // Medications do not need the Health step, so its request card does not show.
-        #expect(HealthNotice.notice(for: pills, state: .notRequested, readKeys: [], context: context) == nil)
-        #expect(HealthNotice.notice(for: pills, state: .notRequested, readKeys: Set(pills.dataBindings), context: context)
-            == .shareRecords(["Keine Medikamente freigegeben", "Keine Sehhilfen-Rezepte freigegeben"]))
+        let records = ["Keine Medikamente freigegeben", "Keine Sehhilfen-Rezepte freigegeben"]
+        // A fresh install has read nothing yet and still offers the step.
+        #expect(HealthNotice.notice(for: pills, state: .notRequested, recordsRequested: false, readKeys: [], context: context)
+            == .shareRecords(records: records, noData: []))
+        // Once asked, only records that were read and are still empty show the card.
+        #expect(HealthNotice.notice(for: pills, state: .notRequested, recordsRequested: true, readKeys: [], context: context) == nil)
+        #expect(HealthNotice.notice(for: pills, state: .notRequested, recordsRequested: true, readKeys: Set(pills.dataBindings),
+                                    context: context) == .shareRecords(records: records, noData: []))
         pills.dataBindings.append("health.sleep.asleep")
-        #expect(HealthNotice.notice(for: pills, state: .notRequested, readKeys: [], context: context) == .request)
+        #expect(HealthNotice.notice(for: pills, state: .notRequested, recordsRequested: false, readKeys: [], context: context) == .request)
+        // Other sources without data keep their settings hint next to the sharing step.
+        #expect(HealthNotice.notice(for: pills, state: .requested, recordsRequested: false, readKeys: ["health.sleep.asleep"],
+                                    context: context) == .shareRecords(records: records, noData: ["Keine Schlafdaten"]))
     }
 }
 
@@ -268,6 +275,24 @@ struct MedicationTests {
         #expect(points["health.medications.today.taken"]?.expiredValue == .number(0))
         #expect(points["health.medications.lastTaken.name"]?.value == .text("Ibuprofen"))
         #expect(points["health.medications.lastTaken.date"]?.value == .date(Fixtures.date("2026-12-12T15:00:00+01:00")))
+    }
+
+    @Test func scheduledDosesCountForTheDayTheyWereDue() {
+        let lateLog = MedicationDose(scheduledDate: Fixtures.date("2026-12-11T23:30:00+01:00"),
+                                     loggedAt: Fixtures.date("2026-12-12T00:10:00+01:00"), name: "Ibuprofen", scheduled: true, status: .taken)
+        let early = MedicationDose(scheduledDate: Fixtures.date("2026-12-12T08:00:00+01:00"),
+                                   loggedAt: Fixtures.date("2026-12-11T23:50:00+01:00"), name: "Vitamin D", scheduled: true, status: .taken)
+        let asNeeded = MedicationDose(scheduledDate: nil, loggedAt: Fixtures.date("2026-12-12T13:00:00+01:00"), name: "Ibuprofen",
+                                      scheduled: false, status: .taken)
+        let points = HealthAggregates.medications(active: ["Ibuprofen"], doses: [lateLog, early, asNeeded], windows: windows)
+        #expect(points["health.medications.today.scheduled"]?.value == .number(1))
+        #expect(points["health.medications.today.taken"]?.value == .number(2))
+    }
+
+    @Test func dosesNotLoggedYetAreNotMissed() {
+        let points = HealthAggregates.medications(active: ["Ibuprofen"], doses: [dose("12T12:00", "Ibuprofen", .open)], windows: windows)
+        #expect(points["health.medications.today.missed"]?.value == .number(0))
+        #expect(points["health.medications.today.scheduled"]?.value == .number(1))
     }
 
     @Test func withoutActiveMedicationsTheNamesAreMissing() {

@@ -76,10 +76,31 @@ final class HealthReader: @unchecked Sendable {
     }
 
     /// "Medikamente & Sehhilfen freigeben": iOS shows one sheet per type where the owner picks
-    /// each medication and prescription to share.
-    func requestPerObjectAuthorization() async throws {
-        for type in Self.perObjectTypes {
+    /// each medication and prescription to share. A failing request does not stop the next.
+    func requestPerObjectAuthorization() async {
+        await Self.requestEach(Self.perObjectTypes) { [store] type in
             try await store.requestPerObjectReadAuthorization(for: type, predicate: nil)
+        }
+    }
+
+    static func requestEach(_ types: [HKObjectType], _ request: (HKObjectType) async throws -> Void) async {
+        for type in types {
+            do {
+                try await request(type)
+            } catch {
+                Logger.orbit.error("Per-object authorization for \(type.identifier) failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// A dose's state for the `health.medications.today.*` counts: only a reminder nobody answered is
+    /// missed; a dose that is not logged yet is still open.
+    static func doseStatus(_ status: HKMedicationDoseEvent.LogStatus) -> MedicationDose.Status {
+        switch status {
+        case .taken: .taken
+        case .skipped: .skipped
+        case .notInteracted: .missed
+        default: .open
         }
     }
 
@@ -407,14 +428,9 @@ final class HealthReader: @unchecked Sendable {
             }
             let names = Dictionary(medications.map { ($0.medication.identifier, name($0)) }, uniquingKeysWith: { first, _ in first })
             func dose(_ event: HKMedicationDoseEvent) -> MedicationDose {
-                let status: MedicationDose.Status = switch event.logStatus {
-                case .taken: .taken
-                case .skipped: .skipped
-                case .notInteracted, .notLogged: .missed
-                default: .open
-                }
-                return MedicationDose(date: event.startDate, name: names[event.medicationConceptIdentifier],
-                                      scheduled: event.scheduleType == .schedule, status: status)
+                MedicationDose(scheduledDate: event.scheduledDate, loggedAt: event.startDate,
+                               name: names[event.medicationConceptIdentifier], scheduled: event.scheduleType == .schedule,
+                               status: Self.doseStatus(event.logStatus))
             }
             let doseType = HKObjectType.medicationDoseEventType()
             let monthAgo = windows.calendar.date(byAdding: .day, value: -30, to: windows.todayStart) ?? windows.weekAgoStart

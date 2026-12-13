@@ -43,11 +43,7 @@ final class HealthAccess {
     /// "Medikamente & Sehhilfen freigeben": iOS shows a sheet per type where the owner picks what to share.
     func requestRecordAccess(thenRead keys: Set<String>) async {
         guard state != .unavailable else { return }
-        do {
-            try await reader.requestPerObjectAuthorization()
-        } catch {
-            Logger.orbit.error("HealthKit per-object authorization failed: \(error.localizedDescription)")
-        }
+        await reader.requestPerObjectAuthorization()
         recordsRequested = true
         UserDefaults.standard.set(true, forKey: Self.recordsRequestedKey)
         await refresh(keys)

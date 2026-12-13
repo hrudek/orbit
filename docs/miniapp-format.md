@@ -248,10 +248,10 @@ Medications from the Health app and their logged doses. iOS shares them only aft
 |---|---|---|---|
 | `health.medications.active.count` | number | count | Shared medications that are not archived. |
 | `health.medications.active.names` | text | – | Their names (the nickname when set), e.g. `Ibuprofen, Vitamin D`. |
-| `health.medications.today.scheduled` | number | count | Scheduled doses logged or due since midnight. |
+| `health.medications.today.scheduled` | number | count | Scheduled doses whose scheduled time is today, logged or not; doses taken as needed count by when they were logged. |
 | `health.medications.today.taken` | number | count | Doses marked as taken since midnight, scheduled or as needed. |
 | `health.medications.today.skipped` | number | count | Doses marked as skipped since midnight. |
-| `health.medications.today.missed` | number | count | Scheduled doses since midnight that were not logged. |
+| `health.medications.today.missed` | number | count | Scheduled doses of today whose reminder got no answer; doses not logged yet do not count. |
 | `health.medications.lastTaken.name` | text | – | The medication of the latest dose marked as taken. |
 | `health.medications.lastTaken.date` | date | – | When that dose was taken. |
 
@@ -567,7 +567,7 @@ not asked for yet, and when one of its Health sources has no data at all.
 Medications and vision prescriptions are not part of that sheet: iOS shares them one by one.
 Einrichtung › Health › "Medikamente & Sehhilfen freigeben" shows a sheet per type where the owner
 picks what Orbit may read. Until then, and for anything not picked, their keys are missing, and a
-mini-app that reads them offers that step ("Keine Medikamente freigegeben").
+mini-app that reads them offers that step ("Keine Medikamente freigegeben"), from the first launch on.
 
 ## Versioning
 

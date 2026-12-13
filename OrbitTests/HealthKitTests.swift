@@ -31,6 +31,23 @@ struct HealthKitTests {
         #expect(types.contains(HKCharacteristicType(.dateOfBirth)))
     }
 
+    @Test func onlyUnansweredRemindersAreMissedDoses() {
+        #expect(HealthReader.doseStatus(.taken) == .taken)
+        #expect(HealthReader.doseStatus(.skipped) == .skipped)
+        #expect(HealthReader.doseStatus(.notInteracted) == .missed)
+        #expect(HealthReader.doseStatus(.notLogged) == .open)
+        #expect(HealthReader.doseStatus(.snoozed) == .open)
+    }
+
+    @Test func aFailingPerObjectRequestDoesNotStopTheNext() async {
+        let asked = Asked()
+        await HealthReader.requestEach(HealthReader.perObjectTypes) { type in
+            await asked.add(type.identifier)
+            if type == HKObjectType.userAnnotatedMedicationType() { throw CancellationError() }
+        }
+        #expect(await asked.identifiers == HealthReader.perObjectTypes.map(\.identifier))
+    }
+
     @Test func workoutNamesUseHealthKitsRawValues() {
         let names = DataCatalog.workoutActivityNames
         #expect(names[HKWorkoutActivityType.running.rawValue] == "Laufen")
@@ -61,5 +78,13 @@ struct HealthKitTests {
         #expect(HKCategoryValueAppleStandHour.stood.rawValue == 0)
         #expect(HKCategoryValueSeverity.notPresent.rawValue == 1)
         #expect(HKCategoryValueVaginalBleeding.none.rawValue == 5)
+    }
+}
+
+private actor Asked {
+    var identifiers: [String] = []
+
+    func add(_ identifier: String) {
+        identifiers.append(identifier)
     }
 }

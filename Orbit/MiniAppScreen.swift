@@ -157,8 +157,8 @@ private struct HealthNoticeView: View {
                     .foregroundStyle(.secondary)
                 Button("Alle Health-Daten freigeben", systemImage: "checkmark.shield", action: requestAccess)
                     .buttonStyle(.borderedProminent)
-            case .shareRecords(let texts):
-                Label(texts.joined(separator: ", "), systemImage: "pills")
+            case .shareRecords(let records, let noData):
+                Label(records.joined(separator: ", "), systemImage: "pills")
                     .font(.headline)
                     .foregroundStyle(.orange)
                 Text("Medikamente und Brillenrezepte gibt iOS einzeln frei. Tippe auf „Medikamente & Sehhilfen freigeben“ und wähle in den Fenstern von iOS aus, was Orbit sehen darf. Ohne Freigabe bleiben diese Werte leer.")
@@ -166,22 +166,31 @@ private struct HealthNoticeView: View {
                     .foregroundStyle(.secondary)
                 Button("Medikamente & Sehhilfen freigeben", systemImage: "checkmark.shield", action: requestRecords)
                     .buttonStyle(.borderedProminent)
-            case .noData(let texts):
-                Label(texts.joined(separator: ", ") + " – in Health freigeben?", systemImage: "exclamationmark.triangle")
-                    .font(.headline)
-                    .foregroundStyle(.orange)
-                Text("iOS sagt Apps nicht, ob der Zugriff abgelehnt wurde. Prüfe in Einstellungen › Apps › Orbit › Health, ob alle Daten aktiviert sind, oder ob Health dafür überhaupt Daten hat.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Button("Einstellungen öffnen", systemImage: "gear") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                if !noData.isEmpty {
+                    settingsHint(noData)
                 }
-                .buttonStyle(.bordered)
+            case .noData(let texts):
+                settingsHint(texts)
             }
         }
         .frame(maxWidth: 560, alignment: .leading)
         .padding()
         .background(.background.secondary, in: .rect(cornerRadius: 16))
         .frame(maxWidth: .infinity)
+    }
+
+    /// Sources without data that the Health settings switch on.
+    @ViewBuilder
+    private func settingsHint(_ texts: [String]) -> some View {
+        Label(texts.joined(separator: ", ") + " – in Health freigeben?", systemImage: "exclamationmark.triangle")
+            .font(.headline)
+            .foregroundStyle(.orange)
+        Text("iOS sagt Apps nicht, ob der Zugriff abgelehnt wurde. Prüfe in Einstellungen › Apps › Orbit › Health, ob alle Daten aktiviert sind, oder ob Health dafür überhaupt Daten hat.")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        Button("Einstellungen öffnen", systemImage: "gear") {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
+        .buttonStyle(.bordered)
     }
 }

@@ -105,7 +105,8 @@ final class OrbitModel {
 
     func healthNotice(for manifest: MiniAppManifest) -> HealthNotice? {
         guard !demoMode else { return nil }
-        return HealthNotice.notice(for: manifest, state: health.state, readKeys: health.readKeys,
+        return HealthNotice.notice(for: manifest, state: health.state, recordsRequested: health.recordsRequested,
+                                   readKeys: health.readKeys,
                                    context: DataContext(snapshot: snapshot))
     }
 

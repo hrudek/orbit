@@ -238,6 +238,7 @@ public struct MedicationDose: Hashable, Sendable {
         case open
     }
 
+    /// The day it counts for: its scheduled time, or when it was logged for doses taken as needed.
     public var date: Date
     /// The medication's name; nil when it is not shared.
     public var name: String?
@@ -249,6 +250,10 @@ public struct MedicationDose: Hashable, Sendable {
         self.name = name
         self.scheduled = scheduled
         self.status = status
+    }
+
+    public init(scheduledDate: Date?, loggedAt: Date, name: String?, scheduled: Bool, status: Status) {
+        self.init(date: scheduledDate ?? loggedAt, name: name, scheduled: scheduled, status: status)
     }
 }
 
