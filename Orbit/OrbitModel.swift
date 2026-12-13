@@ -19,6 +19,7 @@ final class OrbitModel {
     let aiSettings = AISettings()
     /// The default provider has a key.
     private(set) var aiReady = false
+    let executor: ExecutorService
 
     @ObservationIgnored private let miniAppStore = MiniAppStore.shared
     @ObservationIgnored private let snapshotStore = SnapshotStore.shared
@@ -28,26 +29,38 @@ final class OrbitModel {
     private init() {
         demoMode = UserDefaults.standard.bool(forKey: "OrbitDemoData")
         let builtinURLs = MiniAppStore.builtinURLs(in: .main)
-        builtins = Dictionary(builtinURLs.compactMap { try? MiniAppManifest.decode(Data(contentsOf: $0)) }.map { ($0.id, $0) },
-                              uniquingKeysWith: { first, _ in first })
+        let bundled = Dictionary(builtinURLs.compactMap { try? MiniAppManifest.decode(Data(contentsOf: $0)) }.map { ($0.id, $0) },
+                                 uniquingKeysWith: { first, _ in first })
+        builtins = bundled
         miniAppStore.installBuiltins(from: builtinURLs)
         miniApps = miniAppStore.all()
         snapshot = snapshotStore.load()
+        executor = ExecutorService(store: KeychainExecutorCredentialStore(),
+                                   applier: MiniAppSyncApplier(store: .shared, builtinIDs: Set(bundled.keys)),
+                                   clientVersion: Bundle.main.marketingVersion)
         steps.publish = { [weak self] points in self?.publish(points) }
+        executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
         refreshAIStatus()
     }
 
     // MARK: Mini-apps
 
     /// Saves a generated or edited mini-app; the widget picker reads the store on its next query.
-    func save(_ manifest: MiniAppManifest) throws {
-        try miniAppStore.save(manifest)
+    /// Own mini-apps also go to Executor when "In Executor speichern" is on.
+    /// `base` is the version an edit started from, so a sync that changed the mini-app meanwhile
+    /// turns the save into a conflict instead of losing Executor's version.
+    func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) throws {
+        if builtins[manifest.id] == nil {
+            try executor.save(manifest, base: base)
+        } else {
+            try miniAppStore.save(manifest)
+        }
         miniAppsChanged()
     }
 
-    func delete(id: String) throws {
+    func delete(id: String) async throws {
         guard builtins[id] == nil else { return }
-        try miniAppStore.delete(id: id)
+        try await executor.delete(id: id)
         miniAppsChanged()
     }
 
@@ -105,6 +118,10 @@ final class OrbitModel {
         if demoMode {
             publish(DataSnapshot.steps(6_843, at: .now))
             return
+        }
+        Task {
+            await executor.syncIfStale()
+            await executor.refreshTasks()
         }
         await steps.requestAuthorization()
         steps.startObserving()

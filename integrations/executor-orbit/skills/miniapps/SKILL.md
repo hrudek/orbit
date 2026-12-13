@@ -14,7 +14,7 @@ here reaches the phone on its next sync, without an app release.
 | Tool | Use |
 |---|---|
 | `tools.orbit.miniapps.validate({ manifest })` | Check a manifest; returns `{ valid, issues: [{ path, message }] }`. Stores nothing. |
-| `tools.orbit.miniapps.put({ manifest, source })` | Create or replace by `manifest.id`. Fails with every problem listed when invalid. |
+| `tools.orbit.miniapps.put({ manifest, source, baseRevision })` | Create or replace by `manifest.id`. Fails with every problem listed when invalid. With `baseRevision` (the `revision` you read, 0 for a new id) it fails with `MINIAPP_CONFLICT` if the mini-app changed since. |
 | `tools.orbit.miniapps.list({})` | Stored mini-apps: `id`, `name`, `version`, `revision`, `updatedAt`, `source`. |
 | `tools.orbit.miniapps.get({ id })` | One mini-app with its manifest. |
 | `tools.orbit.miniapps.delete({ id })` | Remove it; the phone drops it on its next sync. |
@@ -22,7 +22,8 @@ here reaches the phone on its next sync, without an app release.
 
 Workflow: `validate`, fix every issue, then `put` with `source` naming yourself, such as
 `"t3-code thread <id>"` or `"claude"`. To change a mini-app, `get` it, edit it, raise `version` by
-one and `put` it again. `steps` (Schritte) is built into Orbit and cannot be replaced or deleted.
+one and `put` it again with `baseRevision` set to the `revision` from `get`, so a change made on the
+phone meanwhile is not overwritten; on `MINIAPP_CONFLICT`, `get` it again and merge. `steps` (Schritte) is built into Orbit and cannot be replaced or deleted.
 
 ## Manifest
 

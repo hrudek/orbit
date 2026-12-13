@@ -25,7 +25,7 @@ struct MiniAppPrompt: Sendable {
 
         Rules:
         - Reply with exactly one complete manifest as JSON. If the save_miniapp tool is available, call it once with the \
-        manifest as its input and write nothing else; otherwise reply with the bare JSON object, no Markdown.
+        manifest as its input and write nothing else; otherwise reply with the bare json object, no Markdown.
         - The manifest must validate against the JSON Schema below. Use only the listed components, fields and data keys, \
         and list every data key a layout reads in dataBindings (date.now may be omitted).
         - Write all user-visible text in German. Never hard-code numbers or dates that should follow the device: \

@@ -93,14 +93,14 @@ shoot() {
   sleep "${SETTLE_SECONDS:-8}"
   capture "$udid" "$out/$name"
   if [[ "$bundle" == dev.rudek.orbit ]]; then
-    for route in overview miniapp/steps widgets/steps widgets watch keyboard ai; do
+    for route in overview miniapp/steps widgets/steps widgets watch keyboard ai executor; do
       launch "$udid" "$bundle" -OrbitRoute "$route"
-      sleep 4
+      sleep "${ROUTE_SECONDS:-7}"
       capture "$udid" "$out/$name-${route//\//-}"
     done
     xcrun simctl ui "$udid" appearance dark
     launch "$udid" "$bundle" -OrbitRoute miniapp/steps
-    sleep 4
+    sleep "${ROUTE_SECONDS:-7}"
     capture "$udid" "$out/$name-dark"
   fi
   xcrun simctl shutdown "$udid" || true

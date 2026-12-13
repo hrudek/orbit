@@ -10,7 +10,7 @@ publish a mini-app with `tools.orbit.miniapps.put`; the phone pulls it with
 | `miniapps.list({})` | query | `{ revision, miniapps: [{ id, name, version, revision, updatedAt, source }] }` |
 | `miniapps.get({ id })` | query | One mini-app with `manifest`. Unknown id fails. |
 | `miniapps.validate({ manifest })` | query | `{ valid, issues: [{ path, message }] }`; stores nothing. |
-| `miniapps.put({ manifest, source? })` | mutation | Validates, then stores by `manifest.id` and bumps the revision. Invalid manifests fail with every issue. An identical manifest returns `changed: false` without a new revision; a different `source` is saved, also without a new revision, since the phone does not use it. |
+| `miniapps.put({ manifest, source?, baseRevision? })` | mutation | Validates, then stores by `manifest.id` and bumps the revision. Invalid manifests fail with every issue. With `baseRevision` (the revision the caller last read, 0 for a new id) it fails with `MINIAPP_CONFLICT` when the stored revision differs; without it, it replaces unconditionally. An identical manifest returns `changed: false` without a new revision; a different `source` is saved, also without a new revision, since the phone does not use it. |
 | `miniapps.delete({ id })` | mutation | Marks it deleted and bumps the revision; `deleted: false` when it was not stored. |
 | `miniapps.changes({ sinceRevision })` | query | `{ revision, changes }`: each mini-app whose revision is newer, with its manifest or `deleted: true`. |
 

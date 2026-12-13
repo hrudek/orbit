@@ -38,47 +38,62 @@ struct KeychainError: Error, LocalizedError, Equatable {
 #if canImport(Security)
 /// Generic passwords in the app's own Keychain: readable after the first unlock, never synced,
 /// not shared with the App Group or the extensions.
-struct KeychainAPIKeyStore: APIKeyStore {
-    var service = "dev.rudek.orbit.ai-provider"
+struct Keychain: Sendable {
+    var service: String
 
-    func key(for provider: AIProviderKind) throws -> String? {
-        var query = baseQuery(provider)
+    func data(account: String) throws -> Data? {
+        var query = baseQuery(account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = result as? Data else { throw KeychainError(status: status) }
-        return String(decoding: data, as: UTF8.self)
+        return data
     }
 
-    func setKey(_ key: String, for provider: AIProviderKind) throws {
-        let data = Data(key.utf8)
+    func set(_ data: Data, account: String) throws {
         let update: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
-        var status = SecItemUpdate(baseQuery(provider) as CFDictionary, update as CFDictionary)
+        var status = SecItemUpdate(baseQuery(account) as CFDictionary, update as CFDictionary)
         if status == errSecItemNotFound {
-            var add = baseQuery(provider)
+            var add = baseQuery(account)
             add.merge(update) { _, new in new }
             status = SecItemAdd(add as CFDictionary, nil)
         }
         guard status == errSecSuccess else { throw KeychainError(status: status) }
     }
 
-    func deleteKey(for provider: AIProviderKind) throws {
-        let status = SecItemDelete(baseQuery(provider) as CFDictionary)
+    func delete(account: String) throws {
+        let status = SecItemDelete(baseQuery(account) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError(status: status) }
     }
 
-    private func baseQuery(_ provider: AIProviderKind) -> [String: Any] {
+    private func baseQuery(_ account: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: provider.rawValue,
+            kSecAttrAccount as String: account,
             kSecAttrSynchronizable as String: false,
         ]
+    }
+}
+
+struct KeychainAPIKeyStore: APIKeyStore {
+    var keychain = Keychain(service: "dev.rudek.orbit.ai-provider")
+
+    func key(for provider: AIProviderKind) throws -> String? {
+        try keychain.data(account: provider.rawValue).map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    func setKey(_ key: String, for provider: AIProviderKind) throws {
+        try keychain.set(Data(key.utf8), account: provider.rawValue)
+    }
+
+    func deleteKey(for provider: AIProviderKind) throws {
+        try keychain.delete(account: provider.rawValue)
     }
 }
 #endif

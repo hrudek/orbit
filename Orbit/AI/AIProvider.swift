@@ -75,6 +75,7 @@ struct URLSessionHTTPClient: HTTPClient {
 enum AIError: Error, Equatable, LocalizedError {
     case missingKey(AIProviderKind)
     case unauthorized(AIProviderKind)
+    case forbidden(AIProviderKind)
     case insufficientBalance(AIProviderKind)
     case rateLimited(AIProviderKind)
     case overloaded(AIProviderKind)
@@ -92,6 +93,8 @@ enum AIError: Error, Equatable, LocalizedError {
             "Für \(provider.title) ist kein API-Schlüssel hinterlegt. Trage ihn unter „KI-Anbieter“ ein."
         case .unauthorized(let provider):
             "\(provider.title) hat den API-Schlüssel abgelehnt (401). Prüfe oder ersetze ihn unter „KI-Anbieter“."
+        case .forbidden(let provider):
+            "\(provider.title) erlaubt diesem API-Schlüssel die Anfrage nicht (403). Prüfe die Berechtigungen des Schlüssels und das Modell unter „KI-Anbieter“."
         case .insufficientBalance(let provider):
             "Das Guthaben bei \(provider.title) reicht nicht aus."
         case .rateLimited(let provider):
@@ -119,7 +122,8 @@ enum AIError: Error, Equatable, LocalizedError {
     /// Maps an unsuccessful HTTP status; `body` supplies the provider's message for 400 and 422.
     static func from(status: Int, body: Data, provider: AIProviderKind) -> AIError {
         switch status {
-        case 401, 403: .unauthorized(provider)
+        case 401: .unauthorized(provider)
+        case 403: .forbidden(provider)
         case 402: .insufficientBalance(provider)
         case 429: .rateLimited(provider)
         case 503, 529: .overloaded(provider)

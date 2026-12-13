@@ -1,0 +1,251 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+enum ExecutorError: Error, Equatable, LocalizedError {
+    case notConnected
+    case signInCancelled
+    case signInFailed(String)
+    /// The grant or token was rejected even after a refresh.
+    case unauthorized
+    /// The owner lost access to the organization.
+    case forbidden
+    case network(String)
+    case server(Int)
+    case unreadableResponse(String)
+    case toolFailed(String)
+    case approvalDeclined
+
+    var errorDescription: String? {
+        switch self {
+        case .notConnected: "Orbit ist nicht mit Executor verbunden."
+        case .signInCancelled: "Die Anmeldung wurde abgebrochen."
+        case .signInFailed(let reason): "Die Anmeldung bei Executor ist fehlgeschlagen: \(reason)"
+        case .unauthorized: "Executor hat die Anmeldung abgelehnt (401). Verbinde Orbit erneut."
+        case .forbidden: "Executor verweigert den Zugriff auf die Organisation (403)."
+        case .network(let message): "Keine Verbindung zu Executor: \(message)"
+        case .server(let status): "Executor hat einen Fehler gemeldet (\(status))."
+        case .unreadableResponse(let detail): "Die Antwort von Executor war nicht lesbar (\(detail))."
+        case .toolFailed(let message): message
+        case .approvalDeclined: "Die Freigabe wurde abgelehnt."
+        }
+    }
+}
+
+/// How Orbit signs in to Executor.
+enum ExecutorCredential: Codable, Equatable, Sendable {
+    case oauth(clientID: String, tokens: ExecutorTokens)
+    /// A personal access token from the dashboard; not scoped, no refresh.
+    case personalToken(String)
+
+    var mcpURL: URL {
+        switch self {
+        case .oauth: ExecutorConfig.mcpURL
+        case .personalToken: ExecutorConfig.personalTokenMCPURL
+        }
+    }
+
+    var accessToken: String {
+        switch self {
+        case .oauth(_, let tokens): tokens.accessToken
+        case .personalToken(let token): token
+        }
+    }
+}
+
+/// Where the credential and the registered client id live. The app uses the Keychain, tests a fake.
+protocol ExecutorCredentialStore: Sendable {
+    func credential() throws -> ExecutorCredential?
+    func setCredential(_ credential: ExecutorCredential?) throws
+    /// Registered once per install and kept across disconnects.
+    func clientID() throws -> String?
+    func setClientID(_ id: String) throws
+}
+
+#if canImport(Security)
+/// Same rules as the AI keys: this device only, after first unlock, never synced.
+struct KeychainExecutorCredentialStore: ExecutorCredentialStore {
+    var keychain = Keychain(service: "dev.rudek.orbit.executor")
+
+    func credential() throws -> ExecutorCredential? {
+        try keychain.data(account: "credential").flatMap { try? JSONDecoder().decode(ExecutorCredential.self, from: $0) }
+    }
+
+    func setCredential(_ credential: ExecutorCredential?) throws {
+        if let credential {
+            try keychain.set(try JSONEncoder().encode(credential), account: "credential")
+        } else {
+            try keychain.delete(account: "credential")
+        }
+    }
+
+    func clientID() throws -> String? {
+        try keychain.data(account: "client-id").map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    func setClientID(_ id: String) throws {
+        try keychain.set(Data(id.utf8), account: "client-id")
+    }
+}
+#endif
+
+/// A sign-in waiting for the browser's redirect.
+struct PendingSignIn: Sendable {
+    var authorizationURL: URL
+    var tokenEndpoint: URL
+    var clientID: String
+    var verifier: String
+    var state: String
+}
+
+/// The bearer token for the next MCP request and the endpoint it belongs to.
+struct MCPAuthorization: Equatable, Sendable {
+    var token: String
+    var endpoint: URL
+}
+
+protocol MCPAuthorizing: Sendable {
+    func authorization() async throws -> MCPAuthorization
+    /// Called after a 401 with the rejected token; refreshes once, else throws `.unauthorized`.
+    func authorization(afterRejecting token: String) async throws -> MCPAuthorization
+}
+
+/// Holds the credential: sign-in, refresh before expiry and after a 401, sign-out.
+actor ExecutorAuth: MCPAuthorizing {
+    private let store: any ExecutorCredentialStore
+    private let http: any HTTPClient
+    private let now: @Sendable () -> Date
+    private var metadata: OAuthServerMetadata?
+    private var refreshing: Task<ExecutorCredential, any Error>?
+
+    init(store: any ExecutorCredentialStore, http: any HTTPClient, now: @escaping @Sendable () -> Date = { .now }) {
+        self.store = store
+        self.http = http
+        self.now = now
+    }
+
+    func credential() -> ExecutorCredential? {
+        try? store.credential()
+    }
+
+    // MARK: Sign-in
+
+    #if canImport(CryptoKit)
+    /// Reads the metadata, registers the client if this install has none, and builds the browser URL.
+    func beginSignIn() async throws -> PendingSignIn {
+        let metadata = try await serverMetadata()
+        let clientID: String
+        if let stored = try store.clientID() {
+            clientID = stored
+        } else {
+            let (data, response) = try await send(try ExecutorOAuth.registrationRequest(endpoint: metadata.registrationEndpoint))
+            guard (200..<300).contains(response.statusCode) else { throw ExecutorError.signInFailed("Registrierung (\(response.statusCode))") }
+            clientID = try ExecutorOAuth.clientID(fromRegistration: data)
+            try store.setClientID(clientID)
+        }
+        let pkce = PKCE.generate()
+        let state = ExecutorOAuth.randomToken()
+        return PendingSignIn(
+            authorizationURL: ExecutorOAuth.authorizationURL(endpoint: metadata.authorizationEndpoint, clientID: clientID,
+                                                             challenge: pkce.challenge, state: state),
+            tokenEndpoint: metadata.tokenEndpoint, clientID: clientID, verifier: pkce.verifier, state: state)
+    }
+    #endif
+
+    /// Exchanges the redirect's code for tokens and stores them.
+    func completeSignIn(callback: URL, pending: PendingSignIn) async throws {
+        let code = try ExecutorOAuth.code(fromCallback: callback, state: pending.state)
+        let (data, response) = try await send(ExecutorOAuth.tokenRequest(endpoint: pending.tokenEndpoint, code: code,
+                                                                          clientID: pending.clientID, verifier: pending.verifier))
+        guard response.statusCode == 200 else {
+            throw ExecutorError.signInFailed((try? JSONValue.decode(data))?["error_description"]?.string ?? "Token (\(response.statusCode))")
+        }
+        try store.setCredential(.oauth(clientID: pending.clientID, tokens: try ExecutorOAuth.tokens(from: data, now: now())))
+    }
+
+    func usePersonalToken(_ token: String) throws {
+        try store.setCredential(.personalToken(token))
+    }
+
+    /// Forgets the credential; an OAuth refresh token is revoked first when possible.
+    func signOut() async {
+        if case .oauth(let clientID, let tokens)? = credential(),
+           let endpoint = try? await serverMetadata().revocationEndpoint {
+            _ = try? await send(ExecutorOAuth.revokeRequest(endpoint: endpoint, token: tokens.refreshToken ?? tokens.accessToken,
+                                                            clientID: clientID))
+        }
+        try? store.setCredential(nil)
+    }
+
+    // MARK: MCPAuthorizing
+
+    func authorization() async throws -> MCPAuthorization {
+        guard var credential = credential() else { throw ExecutorError.notConnected }
+        if case .oauth(_, let tokens) = credential, tokens.needsRefresh(at: now()), tokens.refreshToken != nil {
+            credential = try await refreshed()
+        }
+        return MCPAuthorization(token: credential.accessToken, endpoint: credential.mcpURL)
+    }
+
+    func authorization(afterRejecting token: String) async throws -> MCPAuthorization {
+        guard let credential = credential() else { throw ExecutorError.notConnected }
+        if credential.accessToken != token {
+            return MCPAuthorization(token: credential.accessToken, endpoint: credential.mcpURL)
+        }
+        guard case .oauth(_, let tokens) = credential, tokens.refreshToken != nil else { throw ExecutorError.unauthorized }
+        let fresh = try await refreshed()
+        return MCPAuthorization(token: fresh.accessToken, endpoint: fresh.mcpURL)
+    }
+
+    /// One refresh at a time; concurrent callers share it.
+    private func refreshed() async throws -> ExecutorCredential {
+        if let refreshing { return try await refreshing.value }
+        let task = Task { try await performRefresh() }
+        refreshing = task
+        defer { refreshing = nil }
+        return try await task.value
+    }
+
+    private func performRefresh() async throws -> ExecutorCredential {
+        guard case .oauth(let clientID, let tokens)? = credential(), let refreshToken = tokens.refreshToken else {
+            throw ExecutorError.unauthorized
+        }
+        let metadata = try await serverMetadata()
+        let (data, response) = try await send(ExecutorOAuth.refreshRequest(endpoint: metadata.tokenEndpoint,
+                                                                            refreshToken: refreshToken, clientID: clientID))
+        switch response.statusCode {
+        case 200: break
+        case 400, 401: throw ExecutorError.unauthorized
+        default: throw ExecutorError.server(response.statusCode)
+        }
+        let credential = ExecutorCredential.oauth(clientID: clientID,
+                                                  tokens: try ExecutorOAuth.tokens(from: data, now: now(), previousRefreshToken: refreshToken))
+        try store.setCredential(credential)
+        return credential
+    }
+
+    private func serverMetadata() async throws -> OAuthServerMetadata {
+        if let metadata { return metadata }
+        let (data, response) = try await send(URLRequest(url: ExecutorConfig.authorizationServerMetadataURL))
+        guard response.statusCode == 200 else { throw ExecutorError.server(response.statusCode) }
+        let loaded = try OAuthServerMetadata(data: data)
+        metadata = loaded
+        return loaded
+    }
+
+    private func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        try await ExecutorHTTP.send(request, with: http)
+    }
+}
+
+enum ExecutorHTTP {
+    /// The shared HTTP client words its network errors for the AI providers; say Executor instead.
+    static func send(_ request: URLRequest, with http: any HTTPClient) async throws -> (Data, HTTPURLResponse) {
+        do {
+            return try await http.send(request)
+        } catch AIError.network(let message) {
+            throw ExecutorError.network(message)
+        }
+    }
+}

@@ -23,6 +23,8 @@ final class MiniAppComposer: Identifiable {
     @ObservationIgnored private let existingIDs: Set<String>
     @ObservationIgnored private let makeGenerator: @MainActor () throws -> MiniAppGenerator
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// The generation whose result counts; a cancelled or superseded one finishes unseen.
+    @ObservationIgnored private var run: UUID?
 
     init(original: MiniAppManifest?, existingIDs: Set<String>, makeGenerator: @escaping @MainActor () throws -> MiniAppGenerator) {
         self.original = original
@@ -34,8 +36,10 @@ final class MiniAppComposer: Identifiable {
         phase != .generating && !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    func submit() {
-        guard canSubmit else { return }
+    /// Starts a generation. The returned task ends when its result is applied or dropped.
+    @discardableResult
+    func submit() -> Task<Void, Never>? {
+        guard canSubmit else { return nil }
         let request = MiniAppRequest(
             instruction: instruction.trimmingCharacters(in: .whitespacesAndNewlines),
             current: draft ?? original,
@@ -45,23 +49,28 @@ final class MiniAppComposer: Identifiable {
             generator = try makeGenerator()
         } catch {
             phase = .failed(Self.message(for: error))
-            return
+            return nil
         }
         phase = .generating
-        task = Task { [weak self] in
+        let run = UUID()
+        self.run = run
+        let task = Task { [weak self] in
             do {
                 let manifest = try await generator.generate(request)
-                self?.finish(manifest)
+                self?.finish(manifest, run: run)
             } catch is CancellationError {
             } catch {
-                self?.fail(error)
+                self?.fail(error, run: run)
             }
         }
+        self.task = task
+        return task
     }
 
     func cancel() {
         task?.cancel()
         task = nil
+        run = nil
         if phase == .generating {
             phase = draft == nil ? .prompting : .preview
         }
@@ -78,22 +87,20 @@ final class MiniAppComposer: Identifiable {
         phase = draft == nil ? .prompting : .preview
     }
 
-    func waitForRequest() async {
-        await task?.value
-    }
-
-    private func finish(_ manifest: MiniAppManifest) {
-        guard phase == .generating else { return }
+    private func finish(_ manifest: MiniAppManifest, run: UUID) {
+        guard run == self.run, phase == .generating else { return }
         draft = manifest
         instruction = ""
         phase = .preview
         task = nil
+        self.run = nil
     }
 
-    private func fail(_ error: any Error) {
-        guard phase == .generating else { return }
+    private func fail(_ error: any Error, run: UUID) {
+        guard run == self.run, phase == .generating else { return }
         phase = .failed(Self.message(for: error))
         task = nil
+        self.run = nil
     }
 
     static func message(for error: any Error) -> String {
