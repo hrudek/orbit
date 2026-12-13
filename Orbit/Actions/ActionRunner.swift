@@ -72,6 +72,8 @@ final class ActionRunner {
     @ObservationIgnored private let performer: any ActionPerforming
     @ObservationIgnored private let demoMode: Bool
     @ObservationIgnored private var limiter = ActionRateLimiter()
+    /// The mini-apps that exist, as of the last prune; nil until the first one.
+    @ObservationIgnored private var liveIDs: Set<String>?
     @ObservationIgnored private let log = OrbitLog(source: .app, category: "actions")
     /// A Health action saved something: read the mini-apps' Health keys again.
     @ObservationIgnored var healthWritten: (ActionSpec, [String: ActionValue]) -> Void = { _, _ in }
@@ -136,6 +138,7 @@ final class ActionRunner {
     /// Forgets grants, state and journal entries of mini-apps that are gone, so a later mini-app with the
     /// same id starts without them (Executor may delete one and publish another under its id).
     func prune(keeping ids: Set<String>) {
+        liveIDs = ids
         let known = Set(grants.appIDs).union(stateStore.ids()).union(journal.entries().map(\.appID))
         for id in known.subtracting(ids) {
             removeState(of: id)
@@ -188,6 +191,8 @@ final class ActionRunner {
                 log.info("\(app.id): \(names) not allowed by the owner")
                 return false
             }
+            // A sync may have deleted the mini-app while the sheet was open: grant nothing to a gone id.
+            guard liveIDs?.contains(app.id) ?? true else { return fail(app, names, "This mini-app was removed.", outcome: "rejected (mini-app removed)") }
             grants.grant(missing.values.flatMap { $0 }, for: app.id)
             grantsRevision += 1
             log.info("\(app.id): granted \(missing.keys.map(\.rawValue).sorted().joined(separator: ", "))")
@@ -200,6 +205,7 @@ final class ActionRunner {
                 return false
             }
         }
+        guard liveIDs?.contains(app.id) ?? true else { return fail(app, names, "This mini-app was removed.", outcome: "rejected (mini-app removed)") }
         guard limiter.allow(plan.specs.map(\.id), app: app.id) else {
             return fail(app, names, "Too many actions in a short time. Try again in a minute.", outcome: "rate-limited")
         }

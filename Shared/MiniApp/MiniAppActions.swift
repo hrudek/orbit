@@ -300,6 +300,10 @@ public enum ActionResolver {
                     let schemes = ActionCatalog.urlSchemes.sorted().map { "\($0):" }.joined(separator: ", ")
                     return .failure(ActionFailure("\(label) must be a link starting with one of \(schemes)"))
                 }
+                // A web link without a host ("https:evil.com") would get a host-less grant that covers any site.
+                if scheme == "http" || scheme == "https", (url.host() ?? "").isEmpty {
+                    return .failure(ActionFailure("\(label) must be a web link with a host, like https://example.com"))
+                }
             }
             return .success(.text(text))
         case .bool:

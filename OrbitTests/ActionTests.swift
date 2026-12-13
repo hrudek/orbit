@@ -226,6 +226,9 @@ struct ActionResolverTests {
         #expect(throws: Never.self) { try resolve("system.openURL", ["url": .literal(.text("mailto:me@example.com"))]).get() }
         #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("javascript:alert(1)"))]).get() }
         #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("ftp://example.com"))]).get() }
+        #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("https:evil.com"))]).get() }
+        #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("https:"))]).get() }
+        #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("http:/path"))]).get() }
         // Like the schema's pattern: lowercase schemes only.
         #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("HTTPS://example.com"))]).get() }
         // Links from inputs are checked the same way at run time.
