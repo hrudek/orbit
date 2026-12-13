@@ -25,10 +25,26 @@ struct NavigationTests {
         #expect(OrbitShared.miniAppID(in: URL(string: "https://miniapp/sleep")!) == nil)
     }
 
+    @Test func parsesShellRoutes() {
+        #expect(OrbitRoute(route: "home") == OrbitRoute(destination: .overview))
+        #expect(OrbitRoute(route: "drawer") == OrbitRoute(destination: .overview, drawer: true))
+        #expect(OrbitRoute(route: "prompt") == OrbitRoute(destination: .overview, prompt: true))
+        #expect(OrbitRoute(route: "apps") == OrbitRoute(destination: .apps))
+        #expect(OrbitRoute(route: "settings") == OrbitRoute(destination: .settings))
+        #expect(OrbitRoute(route: "logs") == OrbitRoute(destination: .logs))
+    }
+
+    @Test func settingsPagesSitOnTopOfSettings() {
+        #expect(OrbitRoute(destination: .overview).path == [])
+        #expect(OrbitRoute(destination: .miniApp("steps")).path == [.miniApp("steps")])
+        #expect(OrbitRoute(destination: .setup(.ai)).path == [.settings, .setup(.ai)])
+        #expect(OrbitRoute(destination: .settings).path == [.settings])
+    }
+
     @Test func rejectsUnknownLinks() {
         #expect(OrbitRoute(url: URL(string: "https://miniapp/steps")!) == nil)
         #expect(OrbitRoute(route: "miniapp") == nil)
-        #expect(OrbitRoute(route: "settings") == nil)
+        #expect(OrbitRoute(route: "settings/steps") == nil)
         #expect(OrbitRoute(route: "watch/steps") == nil)
     }
 

@@ -95,6 +95,7 @@ targets:
       - Shared
       - Orbit/LegacyBuiltins.swift
       - Orbit/Navigation.swift
+      - Orbit/Design/Appearance.swift
       - Orbit/SetupState.swift
       - Orbit/SystemData
       - Orbit/HealthAccess.swift

@@ -1,6 +1,8 @@
 import SwiftUI
 import UIKit
 
+/// A mini-app as a standalone app window: icon, name, sync state, Close, Edit (AI) and More. The manifest's
+/// layout renders the content.
 struct MiniAppScreen: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot
@@ -9,51 +11,91 @@ struct MiniAppScreen: View {
     let source: String?
     let hasConflict: Bool
     let canSendToT3: Bool
+    let close: () -> Void
     let perform: (Action) -> Void
+    @Environment(\.orbitTheme) private var theme
 
     enum Action {
         case showWidgets, edit, delete, sendToT3, takeExecutorVersion, requestHealth, requestHealthRecords
     }
 
+    private var subtitle: String {
+        if hasConflict { return "Mini-app · conflict" }
+        return source == nil ? "Mini-app · on this iPhone" : "Mini-app · synced"
+    }
+
     var body: some View {
-        TimelineView(.everyMinute) { timeline in
-            ScrollView {
-                if let healthNotice {
-                    HealthNoticeView(notice: healthNotice, requestAccess: { perform(.requestHealth) },
-                                     requestRecords: { perform(.requestHealthRecords) })
-                        .padding()
-                }
-                MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: timeline.date), tint: app.tintColor)
-                    .frame(maxWidth: 560)
-                    .frame(maxWidth: .infinity)
-                if hasConflict {
-                    Label("Konflikt · lokal behalten", systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
-                        .padding()
-                } else if let source {
-                    Label("Über Executor · \(source)", systemImage: "arrow.triangle.2.circlepath")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding()
+        OrbitWindow(title: app.name, subtitle: subtitle, icon: .app(symbol: app.symbol, tint: app.tintColor), tint: app.tintColor,
+                    close: close) {
+            OrbitEditButton { perform(.edit) }
+            more
+        } content: {
+            TimelineView(.everyMinute) { timeline in
+                ScrollView {
+                    if let healthNotice {
+                        HealthNoticeView(notice: healthNotice, requestAccess: { perform(.requestHealth) },
+                                         requestRecords: { perform(.requestHealthRecords) })
+                            .padding()
+                    }
+                    MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: timeline.date), tint: app.tintColor)
+                        .frame(maxWidth: 560)
+                        .frame(maxWidth: .infinity)
+                    if !app.widgets.families.isEmpty {
+                        Button { perform(.showWidgets) } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "square.grid.2x2")
+                                    .foregroundStyle(theme.secondary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Widgets")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(theme.primary)
+                                    Text("Preview the Home Screen and Lock Screen sizes")
+                                        .font(.caption)
+                                        .foregroundStyle(theme.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.forward")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(theme.tertiary)
+                            }
+                            .padding(14)
+                            .orbitSurface(.row, radius: theme.panelRadius - 6)
+                        }
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: 560)
+                        .padding(.horizontal)
+                    }
+                    if hasConflict {
+                        Label("Conflict · keeping the version on this iPhone", systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                            .padding()
+                    } else if let source {
+                        Label("Synced with Executor · \(source)", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.footnote)
+                            .foregroundStyle(theme.secondary)
+                            .padding()
+                    }
                 }
             }
         }
-        .navigationTitle(app.name)
-        .toolbar {
+    }
+
+    private var more: some View {
+        Menu {
+            Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
             if !app.widgets.families.isEmpty {
                 Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
             }
-            Menu("Mehr", systemImage: "ellipsis.circle") {
-                Button("Mit KI ändern …", systemImage: "sparkles") { perform(.edit) }
-                if hasConflict {
-                    Button("Executor-Version übernehmen", systemImage: "arrow.down.circle") { perform(.takeExecutorVersion) }
-                }
-                if canSendToT3 {
-                    Button("An T3 Code senden …", systemImage: "paperplane") { perform(.sendToT3) }
-                }
-                Button("Löschen", systemImage: "trash", role: .destructive) { perform(.delete) }
+            if hasConflict {
+                Button("Use the Executor version", systemImage: "arrow.down.circle") { perform(.takeExecutorVersion) }
             }
+            if canSendToT3 {
+                Button("Send to T3 Code …", systemImage: "paperplane") { perform(.sendToT3) }
+            }
+            Button("Delete", systemImage: "trash", role: .destructive) { perform(.delete) }
+        } label: {
+            OrbitMoreLabel()
         }
     }
 }
@@ -111,12 +153,12 @@ private struct WidgetFrame: View {
 private extension MiniAppWidgetFamily {
     var title: String {
         switch self {
-        case .systemSmall: "Klein"
-        case .systemMedium: "Mittel"
-        case .systemLarge: "Groß"
-        case .accessoryCircular: "Sperrbildschirm rund"
-        case .accessoryRectangular: "Sperrbildschirm rechteckig"
-        case .accessoryInline: "Sperrbildschirm Zeile"
+        case .systemSmall: "Small"
+        case .systemMedium: "Medium"
+        case .systemLarge: "Large"
+        case .accessoryCircular: "Lock Screen circular"
+        case .accessoryRectangular: "Lock Screen rectangular"
+        case .accessoryInline: "Lock Screen inline"
         }
     }
 
@@ -143,21 +185,21 @@ private struct HealthNoticeView: View {
         VStack(alignment: .leading, spacing: 8) {
             switch notice {
             case .request:
-                Label("Diese Mini-App zeigt Health-Daten", systemImage: "heart.text.square")
+                Label("This mini-app shows Health data", systemImage: "heart.text.square")
                     .font(.headline)
-                Text("Orbit fragt einmal nach allen Health-Daten. iOS zeigt dann ein eigenes Fenster: Tippe dort auf „Alle aktivieren“ und „Erlauben“.")
+                Text("Orbit asks once for all Health data. iOS then shows its own sheet: tap “Turn On All” and “Allow” there.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Button("Alle Health-Daten freigeben", systemImage: "checkmark.shield", action: requestAccess)
+                Button("Allow All Health Data", systemImage: "checkmark.shield", action: requestAccess)
                     .buttonStyle(.borderedProminent)
             case .shareRecords(let records, let noData):
                 Label(records.joined(separator: ", "), systemImage: "pills")
                     .font(.headline)
                     .foregroundStyle(.orange)
-                Text("Medikamente und Brillenrezepte gibt iOS einzeln frei. Tippe auf „Medikamente & Sehhilfen freigeben“ und wähle in den Fenstern von iOS aus, was Orbit sehen darf. Ohne Freigabe bleiben diese Werte leer.")
+                Text("iOS shares medications and vision prescriptions one by one. Tap “Allow Medications & Vision” and choose in the iOS sheets what Orbit may see. Without access these values stay empty.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Button("Medikamente & Sehhilfen freigeben", systemImage: "checkmark.shield", action: requestRecords)
+                Button("Allow Medications & Vision", systemImage: "checkmark.shield", action: requestRecords)
                     .buttonStyle(.borderedProminent)
                 if !noData.isEmpty {
                     settingsHint(noData)
@@ -175,13 +217,13 @@ private struct HealthNoticeView: View {
     /// Sources without data that the Health settings switch on.
     @ViewBuilder
     private func settingsHint(_ texts: [String]) -> some View {
-        Label(texts.joined(separator: ", ") + " – in Health freigeben?", systemImage: "exclamationmark.triangle")
+        Label(texts.joined(separator: ", ") + " – allow in Health?", systemImage: "exclamationmark.triangle")
             .font(.headline)
             .foregroundStyle(.orange)
-        Text("iOS sagt Apps nicht, ob der Zugriff abgelehnt wurde. Prüfe in Einstellungen › Apps › Orbit › Health, ob alle Daten aktiviert sind, oder ob Health dafür überhaupt Daten hat.")
+        Text("iOS doesn’t tell apps whether access was denied. Check in Settings › Apps › Orbit › Health that all data is turned on, or whether Health has data for it at all.")
             .font(.footnote)
             .foregroundStyle(.secondary)
-        Button("Einstellungen öffnen", systemImage: "gear") {
+        Button("Open Settings", systemImage: "gear") {
             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
         }
         .buttonStyle(.bordered)
