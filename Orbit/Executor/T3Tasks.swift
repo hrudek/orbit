@@ -1,0 +1,115 @@
+import Foundation
+
+/// A T3 Code thread Orbit started, shown under "Aufgaben".
+struct T3Task: Codable, Equatable, Identifiable, Sendable {
+    var threadID: String
+    var title: String
+    var link: URL?
+    var status: String
+    var createdAt: Date
+    var miniAppID: String?
+
+    var id: String { threadID }
+
+    var statusTitle: String {
+        switch status {
+        case "preparing", "queued", "starting": "Startet"
+        case "running": "Läuft"
+        case "waiting": "Wartet auf Antwort"
+        case "idle", "completed": "Fertig"
+        case "interrupted": "Unterbrochen"
+        case "failed": "Fehlgeschlagen"
+        case "cancelled": "Abgebrochen"
+        case "rolled_back": "Zurückgerollt"
+        default: status
+        }
+    }
+
+    var isActive: Bool {
+        ["preparing", "queued", "starting", "running", "waiting"].contains(status)
+    }
+}
+
+/// Requests for T3 Code's `t3_thread_launch` and `t3_thread_read`, wrapped with the account id.
+enum T3TaskRequest {
+    static func title(instruction: String, miniApp: MiniAppManifest?) -> String {
+        let firstLine = instruction.split(whereSeparator: \.isNewline).first.map(String.init) ?? instruction
+        let short = firstLine.count > 60 ? String(firstLine.prefix(59)) + "…" : firstLine
+        return miniApp.map { "Orbit: \($0.name) – \(short)" } ?? "Orbit: \(short)"
+    }
+
+    /// Tells the agent to publish a mini-app through Executor when the format suffices, and to open
+    /// a pull request only when native code is needed.
+    static func prompt(instruction: String, miniApp: MiniAppManifest?) -> String {
+        var parts = ["Aufgabe aus der Orbit-App auf dem iPhone:\n\(instruction)"]
+        if let miniApp, let json = try? miniApp.encoded() {
+            parts.append("""
+            Sie betrifft die Mini-App „\(miniApp.name)“ (id `\(miniApp.id)`, version \(miniApp.version)). Aktuelles Manifest:
+            ```json
+            \(String(decoding: json, as: UTF8.self))
+            ```
+            """)
+        }
+        parts.append("""
+        So gehst du vor:
+        1. Bevorzugt, ohne Release: Lies über Executor `skills({ app: "orbit", name: "miniapps" })`, baue oder ändere \
+        die Mini-App als Manifest (formatVersion 1, Texte auf Deutsch, Zahlen und Daten über Template-Formate), prüfe es mit \
+        `tools.orbit.miniapps.validate` und veröffentliche es mit `tools.orbit.miniapps.put` (source: "t3-code thread <deine Thread-ID>"). \
+        Erhöhe `version` bei jeder Änderung. Orbit synchronisiert es beim nächsten Öffnen von selbst.
+        2. Nur wenn das Manifest-Format nicht reicht (neue Datenquelle, neue Komponente, nativer Code): Öffne einen PR in \
+        hrudek/orbit mit der kleinsten nativen Änderung und beschreibe, welche Mini-App danach möglich ist.
+        Schreib am Ende die id der veröffentlichten Mini-App oder die PR-URL.
+        """)
+        return parts.joined(separator: "\n\n")
+    }
+
+    static func launchInput(instruction: String, miniApp: MiniAppManifest?, clientRequestID: UUID) -> JSONValue {
+        wrap([
+            "projectId": .string(ExecutorConfig.t3OrbitProjectID),
+            "title": .string(title(instruction: instruction, miniApp: miniApp)),
+            "message": .string(prompt(instruction: instruction, miniApp: miniApp)),
+            "workspaceStrategy": ["type": "worktree", "baseRef": "origin/main", "startFromOrigin": true],
+            "clientRequestId": .string(clientRequestID.uuidString.lowercased()),
+        ])
+    }
+
+    static func readInput(threadID: String) -> JSONValue {
+        wrap(["threadId": .string(threadID), "limit": 1])
+    }
+
+    private static func wrap(_ input: JSONValue) -> JSONValue {
+        ["accountId": .string(ExecutorConfig.t3AccountID), "input": input]
+    }
+
+    static func task(fromLaunch value: JSONValue, title: String, miniAppID: String?, now: Date) throws -> T3Task {
+        let result = try ExecutorClient.mcpToolValue(value)
+        guard let threadID = result["threadId"]?.string else { throw ExecutorError.unreadableResponse("t3_thread_launch") }
+        return T3Task(threadID: threadID, title: title, link: result["link"]?.string.flatMap(URL.init(string:)),
+                      status: result["status"]?.string ?? "starting", createdAt: now, miniAppID: miniAppID)
+    }
+
+    /// Updates status, title and link from `t3_thread_read`.
+    static func update(_ task: T3Task, fromRead value: JSONValue) throws -> T3Task {
+        guard let thread = try ExecutorClient.mcpToolValue(value)["thread"] else { throw ExecutorError.unreadableResponse("t3_thread_read") }
+        var task = task
+        task.status = thread["status"]?.string ?? task.status
+        task.title = thread["title"]?.string ?? task.title
+        task.link = thread["link"]?.string.flatMap(URL.init(string:)) ?? task.link
+        return task
+    }
+}
+
+/// The launched threads, newest first, in app defaults (no secrets).
+struct T3TaskStore {
+    var defaults: UserDefaults = .standard
+    static let limit = 20
+
+    func load() -> [T3Task] {
+        guard let data = defaults.data(forKey: "ExecutorTasks") else { return [] }
+        return (try? JSONDecoder().decode([T3Task].self, from: data)) ?? []
+    }
+
+    func save(_ tasks: [T3Task]) {
+        defaults.set(try? JSONEncoder().encode(Array(tasks.prefix(Self.limit))), forKey: "ExecutorTasks")
+    }
+}

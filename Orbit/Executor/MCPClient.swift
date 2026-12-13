@@ -1,0 +1,245 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// A paused tool call waiting for the owner's decision.
+struct ExecutorApproval: Equatable, Identifiable, Sendable {
+    enum Decision: String, Sendable {
+        case accept, decline, cancel
+    }
+
+    var requestID: String
+    var message: String
+    /// Browser approval mode: the owner approves here, signed in to Executor, then Orbit resumes.
+    var approvalURL: URL?
+
+    var id: String { requestID }
+}
+
+enum ExecutorToolResult: Equatable, Sendable {
+    case value(JSONValue)
+    case approvalRequired(ExecutorApproval)
+}
+
+/// Calls app tools through Executor's `call` tool and continues paused calls with `resume`.
+protocol ExecutorToolCalling: Sendable {
+    func call(_ path: String, input: JSONValue) async throws -> ExecutorToolResult
+    func resume(_ approval: ExecutorApproval, decision: ExecutorApproval.Decision) async throws -> ExecutorToolResult
+}
+
+extension ExecutorToolCalling {
+    /// Calls a tool and, while it pauses, asks `approve` and resumes; never repeats the call itself.
+    func perform(_ path: String, input: JSONValue,
+                 approve: @Sendable (ExecutorApproval) async -> ExecutorApproval.Decision) async throws -> JSONValue {
+        var result = try await call(path, input: input)
+        for _ in 0..<5 {
+            guard case .approvalRequired(let approval) = result else { break }
+            let decision = await approve(approval)
+            result = try await resume(approval, decision: decision)
+            if decision != .accept, case .approvalRequired = result { throw ExecutorError.approvalDeclined }
+        }
+        guard case .value(let value) = result else { throw ExecutorError.approvalDeclined }
+        return value
+    }
+}
+
+/// One MCP session over the Streamable HTTP transport (2025-06-18): a POST per JSON-RPC message,
+/// replies as JSON or as an SSE stream, `Mcp-Session-Id` from `initialize` on every later request.
+actor MCPSession {
+    private let auth: any MCPAuthorizing
+    private let http: any HTTPClient
+    private let clientVersion: String
+    private var session: (id: String?, endpoint: URL)?
+    private var nextID = 1
+
+    init(auth: any MCPAuthorizing, http: any HTTPClient, clientVersion: String) {
+        self.auth = auth
+        self.http = http
+        self.clientVersion = clientVersion
+    }
+
+    /// Sends a request and returns its `result`. An expired session (404) starts over once.
+    func request(_ method: String, params: JSONValue) async throws -> JSONValue {
+        let authorization = try await auth.authorization()
+        do {
+            try await initializeIfNeeded(authorization)
+            return try await send(method, params: params, authorization: authorization) ?? .null
+        } catch MCPSessionExpired.expired {
+            session = nil
+            try await initializeIfNeeded(authorization)
+            return try await send(method, params: params, authorization: authorization) ?? .null
+        }
+    }
+
+    func reset() {
+        session = nil
+    }
+
+    private func initializeIfNeeded(_ authorization: MCPAuthorization) async throws {
+        if let session, session.endpoint == authorization.endpoint { return }
+        session = nil
+        let params: JSONValue = [
+            "protocolVersion": .string(ExecutorConfig.protocolVersion),
+            "capabilities": [:],
+            "clientInfo": ["name": "Orbit", "version": .string(clientVersion)],
+        ]
+        _ = try await send("initialize", params: params, authorization: authorization)
+        _ = try await send("notifications/initialized", params: nil, authorization: authorization)
+    }
+
+    /// Posts one message; a 401 gets one retry with a refreshed token.
+    private func send(_ method: String, params: JSONValue?, authorization: MCPAuthorization) async throws -> JSONValue? {
+        let isNotification = method.hasPrefix("notifications/")
+        let id = nextID
+        if !isNotification { nextID += 1 }
+        var message: [String: JSONValue] = ["jsonrpc": "2.0", "method": .string(method)]
+        if !isNotification { message["id"] = .int(id) }
+        if let params { message["params"] = params }
+        let body = try JSONValue.object(message).encoded()
+
+        var token = authorization.token
+        for attempt in 0..<2 {
+            let request = MCPMessages.request(endpoint: authorization.endpoint, token: token, sessionID: session?.id,
+                                              isInitialize: method == "initialize", body: body)
+            let (data, response) = try await ExecutorHTTP.send(request, with: http)
+            switch response.statusCode {
+            case 401 where attempt == 0:
+                token = try await auth.authorization(afterRejecting: token).token
+                continue
+            case 401:
+                throw ExecutorError.unauthorized
+            case 403:
+                throw ExecutorError.forbidden
+            case 404 where session?.id != nil && method != "initialize":
+                throw MCPSessionExpired.expired
+            case 202 where isNotification:
+                return nil
+            case 200..<300:
+                if method == "initialize" {
+                    session = (response.value(forHTTPHeaderField: "Mcp-Session-Id"), authorization.endpoint)
+                }
+                if isNotification { return nil }
+                return try MCPMessages.result(for: id, data: data, response: response)
+            default:
+                throw ExecutorError.server(response.statusCode)
+            }
+        }
+        throw ExecutorError.unauthorized
+    }
+}
+
+private enum MCPSessionExpired: Error {
+    case expired
+}
+
+/// Building and reading Streamable HTTP messages.
+enum MCPMessages {
+    static func request(endpoint: URL, token: String, sessionID: String?, isInitialize: Bool, body: Data) -> URLRequest {
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 120
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !isInitialize {
+            request.setValue(ExecutorConfig.protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
+        }
+        if let sessionID {
+            request.setValue(sessionID, forHTTPHeaderField: "Mcp-Session-Id")
+        }
+        request.httpBody = body
+        return request
+    }
+
+    /// The `result` of the response with this id, from a JSON body or from the SSE stream's events.
+    static func result(for id: Int, data: Data, response: HTTPURLResponse) throws -> JSONValue {
+        let messages: [JSONValue]
+        if ServerSentEvents.isEventStream(response) {
+            messages = ServerSentEvents.parse(String(decoding: data, as: UTF8.self))
+                .compactMap { try? JSONValue.decode(Data($0.data.utf8)) }
+        } else {
+            guard let json = try? JSONValue.decode(data) else { throw ExecutorError.unreadableResponse("kein JSON") }
+            messages = json.array ?? [json]
+        }
+        guard let reply = messages.first(where: { $0["id"]?.int == id && ($0["result"] != nil || $0["error"] != nil) }) else {
+            throw ExecutorError.unreadableResponse("keine Antwort auf Anfrage \(id)")
+        }
+        if let error = reply["error"] {
+            throw ExecutorError.toolFailed(error["message"]?.string ?? "MCP-Fehler \(error["code"]?.int ?? 0)")
+        }
+        return reply["result"] ?? .null
+    }
+}
+
+/// Executor's `call` and `resume` tools on top of an MCP session.
+struct ExecutorClient: ExecutorToolCalling {
+    var session: MCPSession
+
+    func call(_ path: String, input: JSONValue) async throws -> ExecutorToolResult {
+        let result = try await session.request("tools/call", params: Self.callParams(path, input: input))
+        return try Self.toolResult(from: result)
+    }
+
+    func resume(_ approval: ExecutorApproval, decision: ExecutorApproval.Decision) async throws -> ExecutorToolResult {
+        let params: JSONValue = ["name": "resume", "arguments": [
+            "requestId": .string(approval.requestID),
+            "response": ["action": .string(decision.rawValue), "content": [:]],
+        ]]
+        return try Self.toolResult(from: try await session.request("tools/call", params: params))
+    }
+
+    static func callParams(_ path: String, input: JSONValue) -> JSONValue {
+        ["name": "call", "arguments": ["calls": ["path": .string(path), "input": input]]]
+    }
+
+    /// Reads the MCP tool result of `call` or `resume`: `completed` with the tool's value or error,
+    /// or a pause waiting for approval.
+    static func toolResult(from result: JSONValue) throws -> ExecutorToolResult {
+        let text = result["content"]?.array?.compactMap { $0["type"]?.string == "text" ? $0["text"]?.string : nil }.joined(separator: "\n") ?? ""
+        let payload: JSONValue
+        if let structured = result["structuredContent"], structured["status"] != nil {
+            payload = structured
+        } else if let parsed = try? JSONValue.decode(Data(text.utf8)), parsed["status"] != nil {
+            payload = parsed
+        } else if result["isError"]?.bool == true {
+            throw ExecutorError.toolFailed(text.isEmpty ? "Executor hat den Aufruf abgelehnt." : text)
+        } else {
+            throw ExecutorError.unreadableResponse("unbekanntes Ergebnis")
+        }
+
+        switch payload["status"]?.string {
+        case "completed":
+            guard let execution = payload["execution"] else { throw ExecutorError.unreadableResponse("ohne execution") }
+            guard execution["ok"]?.bool != false else { throw ExecutorError.toolFailed(errorMessage(execution["error"])) }
+            let outcome = execution["value"] ?? .null
+            // `call` wraps each tool's result as {path, ok, value | error}.
+            if outcome["path"] != nil, let ok = outcome["ok"]?.bool {
+                guard ok else { throw ExecutorError.toolFailed(errorMessage(outcome["error"])) }
+                return .value(outcome["value"] ?? .null)
+            }
+            return .value(outcome)
+        case "approval-required", "input-required":
+            guard let requestID = payload["requestId"]?.string else { throw ExecutorError.unreadableResponse("Freigabe ohne requestId") }
+            return .approvalRequired(ExecutorApproval(
+                requestID: requestID,
+                message: payload["elicitation"]?["message"]?.string ?? payload["message"]?.string ?? "Executor bittet um Freigabe.",
+                approvalURL: (payload["approvalUrl"] ?? payload["elicitation"]?["url"])?.string.flatMap(URL.init(string:))))
+        default:
+            throw ExecutorError.toolFailed(errorMessage(payload["error"]))
+        }
+    }
+
+    private static func errorMessage(_ error: JSONValue?) -> String {
+        error?["response"]?["message"]?.string ?? error?["message"]?.string ?? error?.string ?? "Der Aufruf in Executor ist fehlgeschlagen."
+    }
+
+    /// A T3 Code tool answers like an MCP tool: `structuredContent`, or `isError` with text content.
+    static func mcpToolValue(_ value: JSONValue) throws -> JSONValue {
+        if value["isError"]?.bool == true {
+            let text = value["content"]?.array?.compactMap { $0["text"]?.string }.joined(separator: "\n")
+            throw ExecutorError.toolFailed(text?.isEmpty == false ? text! : "T3 Code hat einen Fehler gemeldet.")
+        }
+        return value["structuredContent"] ?? value
+    }
+}

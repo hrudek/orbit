@@ -76,6 +76,7 @@ targets:
       - Orbit/Navigation.swift
       - Orbit/SetupState.swift
       - Orbit/AI
+      - Orbit/Executor
       - path: docs/miniapp-format.md
         buildPhase: resources
       - path: docs/miniapp.schema.json
