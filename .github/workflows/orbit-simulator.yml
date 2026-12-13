@@ -40,7 +40,7 @@ jobs:
             run=true
             echo "Label \`simulator\` is set: the simulator job runs." >> "$GITHUB_STEP_SUMMARY"
           else
-            run=$(git diff --name-only "$BASE...HEAD" | python3 -I .github/orbit/simulator-paths.py 2> matches.txt)
+            run=$(python3 -I .github/orbit/simulator-paths.py "$BASE" 2> matches.txt)
             if [ "$run" = true ]; then
               { echo "Changed paths that need the simulator:"; sed 's/^/- `/; s/$/`/' matches.txt; } >> "$GITHUB_STEP_SUMMARY"
             else
