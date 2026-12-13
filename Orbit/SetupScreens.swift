@@ -155,7 +155,7 @@ struct HealthScreen: View {
                     Text("iOS sagt Apps nicht, ob du einzelne Daten abgelehnt hast; abgelehnte Daten sehen für Orbit aus wie fehlende. Ändern kannst du das unter Einstellungen › Apps › Orbit › Health.")
                 }
                 Section("Nicht enthalten") {
-                    Text("Gesundheitsakten (brauchen eine eigene Berechtigung), Brillenrezepte und Medikamente (iOS fragt pro Eintrag) sowie EKGs, Herzschlagreihen, Audiogramme, Trainingsrouten und Gemütszustände.")
+                    Text("Gesundheitsakten und Impfnachweise (brauchen eine eigene Berechtigung), Medikamente und Brillenrezepte (iOS fragt pro Eintrag) sowie EKGs, Herzschlagreihen, Audiogramme und Trainingsrouten.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

@@ -9,11 +9,19 @@ public enum WorkoutField: String, CaseIterable, Sendable {
 }
 
 public enum ActivityField: String, CaseIterable, Sendable {
-    case move, moveGoal, exercise, exerciseGoal, stand, standGoal
+    case move, moveGoal, moveTime, moveTimeGoal, moveProgress, exercise, exerciseGoal, stand, standGoal
 }
 
 public enum CharacteristicField: String, CaseIterable, Sendable {
     case dateOfBirth, age, biologicalSex, bloodType, fitzpatrickSkinType, wheelchairUse, activityMoveMode
+}
+
+public enum StateOfMindField: String, CaseIterable, Sendable {
+    case latestValence, latestFeeling, latestKind, latestLabels, latestAssociations, latestDate, count7d, valenceAvg7d
+}
+
+public enum AssessmentField: String, CaseIterable, Sendable {
+    case gad7Score, gad7Risk, gad7Date, phq9Score, phq9Risk, phq9Date
 }
 
 public enum HealthAggregation: String, CaseIterable, Sendable {
@@ -49,6 +57,9 @@ extension DataCatalog {
         DataBinding(key: "health.workout.week.activeEnergy", kind: .number, display: .energy, source: .health(.workout(.weekActiveEnergy))),
         DataBinding(key: "health.activity.move", kind: .number, display: .energy, source: .health(.activity(.move))),
         DataBinding(key: "health.activity.moveGoal", kind: .number, display: .energy, source: .health(.activity(.moveGoal))),
+        DataBinding(key: "health.activity.moveTime", kind: .number, display: .duration, source: .health(.activity(.moveTime))),
+        DataBinding(key: "health.activity.moveTimeGoal", kind: .number, display: .duration, source: .health(.activity(.moveTimeGoal))),
+        DataBinding(key: "health.activity.moveProgress", kind: .number, display: .percent, source: .health(.activity(.moveProgress))),
         DataBinding(key: "health.activity.exercise", kind: .number, display: .duration, source: .health(.activity(.exercise))),
         DataBinding(key: "health.activity.exerciseGoal", kind: .number, display: .duration, source: .health(.activity(.exerciseGoal))),
         DataBinding(key: "health.activity.stand", kind: .number, display: .count, source: .health(.activity(.stand))),
@@ -60,6 +71,20 @@ extension DataCatalog {
         DataBinding(key: "health.characteristic.fitzpatrickSkinType", kind: .text, display: nil, source: .health(.characteristic(.fitzpatrickSkinType))),
         DataBinding(key: "health.characteristic.wheelchairUse", kind: .text, display: nil, source: .health(.characteristic(.wheelchairUse))),
         DataBinding(key: "health.characteristic.activityMoveMode", kind: .text, display: nil, source: .health(.characteristic(.activityMoveMode))),
+        DataBinding(key: "health.stateOfMind.latest.valence", kind: .number, display: .decimal, source: .health(.stateOfMind(.latestValence))),
+        DataBinding(key: "health.stateOfMind.latest.feeling", kind: .text, display: nil, source: .health(.stateOfMind(.latestFeeling))),
+        DataBinding(key: "health.stateOfMind.latest.kind", kind: .text, display: nil, source: .health(.stateOfMind(.latestKind))),
+        DataBinding(key: "health.stateOfMind.latest.labels", kind: .text, display: nil, source: .health(.stateOfMind(.latestLabels))),
+        DataBinding(key: "health.stateOfMind.latest.associations", kind: .text, display: nil, source: .health(.stateOfMind(.latestAssociations))),
+        DataBinding(key: "health.stateOfMind.latest.date", kind: .date, display: nil, source: .health(.stateOfMind(.latestDate))),
+        DataBinding(key: "health.stateOfMind.count7d", kind: .number, display: .count, source: .health(.stateOfMind(.count7d))),
+        DataBinding(key: "health.stateOfMind.valenceAvg7d", kind: .number, display: .decimal, source: .health(.stateOfMind(.valenceAvg7d))),
+        DataBinding(key: "health.gad7.score", kind: .number, display: .count, source: .health(.assessment(.gad7Score))),
+        DataBinding(key: "health.gad7.risk", kind: .text, display: nil, source: .health(.assessment(.gad7Risk))),
+        DataBinding(key: "health.gad7.date", kind: .date, display: nil, source: .health(.assessment(.gad7Date))),
+        DataBinding(key: "health.phq9.score", kind: .number, display: .count, source: .health(.assessment(.phq9Score))),
+        DataBinding(key: "health.phq9.risk", kind: .text, display: nil, source: .health(.assessment(.phq9Risk))),
+        DataBinding(key: "health.phq9.date", kind: .date, display: nil, source: .health(.assessment(.phq9Date))),
     ]
 
     static let sourceTitles: [String: SourceTitle] = [
@@ -69,6 +94,8 @@ extension DataCatalog {
         "workout": SourceTitle(title: "Trainings", noData: "Keine Trainings"),
         "activity": SourceTitle(title: "Aktivitätsringe", noData: "Keine Aktivitätsdaten"),
         "characteristic": SourceTitle(title: "Profil", noData: "Keine Profildaten"),
+        "stateOfMind": SourceTitle(title: "Gefühle und Stimmung", noData: "Keine Gefühle oder Stimmungen erfasst"),
+        "assessment": SourceTitle(title: "Fragebögen zur psychischen Gesundheit", noData: "Kein Fragebogen ausgefüllt"),
     ]
 
     static let cumulativeAggregations: [AggregationSpec] = [
@@ -107,7 +134,7 @@ extension DataCatalog {
         HealthType(id: "distanceWheelchair", identifier: "HKQuantityTypeIdentifierDistanceWheelchair", title: "Rollstuhl (Strecke)",
                    sample: .quantity(cumulative: true, unit: "m"), display: .distance, symbol: nil),
         HealthType(id: "distanceSwimming", identifier: "HKQuantityTypeIdentifierDistanceSwimming", title: "Schwimmen (Strecke)",
-                   sample: .quantity(cumulative: true, unit: "m"), display: .distance, symbol: nil),
+                   sample: .quantity(cumulative: true, unit: "m"), display: .swimDistance, symbol: nil),
         HealthType(id: "distanceDownhillSnowSports", identifier: "HKQuantityTypeIdentifierDistanceDownhillSnowSports", title: "Wintersport (Strecke)",
                    sample: .quantity(cumulative: true, unit: "m"), display: .distance, symbol: nil),
         HealthType(id: "distanceRowing", identifier: "HKQuantityTypeIdentifierDistanceRowing", title: "Rudern (Strecke)",
@@ -119,6 +146,8 @@ extension DataCatalog {
         HealthType(id: "distanceSkatingSports", identifier: "HKQuantityTypeIdentifierDistanceSkatingSports", title: "Eislaufen (Strecke)",
                    sample: .quantity(cumulative: true, unit: "m"), display: .distance, symbol: nil),
         HealthType(id: "flightsClimbed", identifier: "HKQuantityTypeIdentifierFlightsClimbed", title: "Etagen",
+                   sample: .quantity(cumulative: true, unit: "count"), display: .count, symbol: nil),
+        HealthType(id: "nikeFuel", identifier: "HKQuantityTypeIdentifierNikeFuel", title: "NikeFuel",
                    sample: .quantity(cumulative: true, unit: "count"), display: .count, symbol: nil),
         HealthType(id: "pushCount", identifier: "HKQuantityTypeIdentifierPushCount", title: "Rollstuhlschübe",
                    sample: .quantity(cumulative: true, unit: "count"), display: .count, symbol: nil),
@@ -185,7 +214,7 @@ extension DataCatalog {
         HealthType(id: "estimatedWorkoutEffortScore", identifier: "HKQuantityTypeIdentifierEstimatedWorkoutEffortScore", title: "Geschätzte Trainingsanstrengung",
                    sample: .quantity(cumulative: false, unit: "appleEffortScore"), display: .decimal, symbol: nil),
         HealthType(id: "underwaterDepth", identifier: "HKQuantityTypeIdentifierUnderwaterDepth", title: "Tauchtiefe",
-                   sample: .quantity(cumulative: false, unit: "m"), display: .length, symbol: nil),
+                   sample: .quantity(cumulative: false, unit: "m"), display: .depth, symbol: nil),
         HealthType(id: "waterTemperature", identifier: "HKQuantityTypeIdentifierWaterTemperature", title: "Wassertemperatur",
                    sample: .quantity(cumulative: false, unit: "degC"), display: .temperature, symbol: nil),
         HealthType(id: "height", identifier: "HKQuantityTypeIdentifierHeight", title: "Größe",
@@ -213,6 +242,8 @@ extension DataCatalog {
         HealthType(id: "walkingHeartRateAverage", identifier: "HKQuantityTypeIdentifierWalkingHeartRateAverage", title: "Gehpuls",
                    sample: .quantity(cumulative: false, unit: "count/min"), display: .symbol, symbol: "/min"),
         HealthType(id: "heartRateVariabilitySDNN", identifier: "HKQuantityTypeIdentifierHeartRateVariabilitySDNN", title: "Herzfrequenzvariabilität",
+                   sample: .quantity(cumulative: false, unit: "ms"), display: .symbol, symbol: "ms"),
+        HealthType(id: "heartRateVariabilityRMSSD", identifier: "HKQuantityTypeIdentifierHeartRateVariabilityRMSSD", title: "Herzfrequenzvariabilität (RMSSD)",
                    sample: .quantity(cumulative: false, unit: "ms"), display: .symbol, symbol: "ms"),
         HealthType(id: "heartRateRecoveryOneMinute", identifier: "HKQuantityTypeIdentifierHeartRateRecoveryOneMinute", title: "Herzfrequenzerholung",
                    sample: .quantity(cumulative: false, unit: "count/min"), display: .symbol, symbol: "/min"),
@@ -360,6 +391,8 @@ extension DataCatalog {
                    sample: .category(countValues: nil, ignoreValues: []), display: .count, symbol: nil),
         HealthType(id: "sleepApneaEvent", identifier: "HKCategoryTypeIdentifierSleepApneaEvent", title: "Atemaussetzer im Schlaf",
                    sample: .category(countValues: nil, ignoreValues: []), display: .count, symbol: nil),
+        HealthType(id: "hypertensionEvent", identifier: "HKCategoryTypeIdentifierHypertensionEvent", title: "Bluthochdruck",
+                   sample: .category(countValues: nil, ignoreValues: []), display: .count, symbol: nil),
         HealthType(id: "menstrualFlow", identifier: "HKCategoryTypeIdentifierMenstrualFlow", title: "Menstruation",
                    sample: .category(countValues: [1, 2, 3, 4], ignoreValues: []), display: .count, symbol: nil),
         HealthType(id: "intermenstrualBleeding", identifier: "HKCategoryTypeIdentifierIntermenstrualBleeding", title: "Zwischenblutung",
@@ -391,6 +424,10 @@ extension DataCatalog {
         HealthType(id: "bleedingAfterPregnancy", identifier: "HKCategoryTypeIdentifierBleedingAfterPregnancy", title: "Blutung nach der Schwangerschaft",
                    sample: .category(countValues: [1, 2, 3, 4], ignoreValues: []), display: .count, symbol: nil),
         HealthType(id: "bleedingDuringPregnancy", identifier: "HKCategoryTypeIdentifierBleedingDuringPregnancy", title: "Blutung in der Schwangerschaft",
+                   sample: .category(countValues: [1, 2, 3, 4], ignoreValues: []), display: .count, symbol: nil),
+        HealthType(id: "menopausalState", identifier: "HKCategoryTypeIdentifierMenopausalState", title: "Menopause",
+                   sample: .category(countValues: nil, ignoreValues: []), display: .count, symbol: nil),
+        HealthType(id: "bleedingAfterMenopause", identifier: "HKCategoryTypeIdentifierBleedingAfterMenopause", title: "Blutung nach der Menopause",
                    sample: .category(countValues: [1, 2, 3, 4], ignoreValues: []), display: .count, symbol: nil),
         HealthType(id: "abdominalCramps", identifier: "HKCategoryTypeIdentifierAbdominalCramps", title: "Bauchkrämpfe",
                    sample: .category(countValues: nil, ignoreValues: [1]), display: .count, symbol: nil),

@@ -101,6 +101,8 @@ struct UnitFormatterTests {
         "health.dietaryWater.today": .number(1500),
         "health.walkingSpeed.latest": .number(1.25),
         "health.workout.last.type": .text("Laufen"),
+        "health.distanceSwimming.today": .number(1500),
+        "health.underwaterDepth.latest": .number(12.5),
     ]
 
     /// Rendered text with narrow and no-break spaces as plain spaces: ICU versions differ in which they use.
@@ -122,6 +124,8 @@ struct UnitFormatterTests {
         #expect(render("de_DE", "{health.dietaryWater.today:unit}") == "1,5 l")
         #expect(render("de_DE", "{health.walkingSpeed.latest:unit}") == "4,5 km/h")
         #expect(render("de_DE", "{health.workout.last.type}") == "Laufen")
+        #expect(render("de_DE", "{health.distanceSwimming.today:unit}") == "1.500 m")
+        #expect(render("de_DE", "{health.underwaterDepth.latest:unit}") == "12,5 m")
         #expect(render("de_DE", "{health.distanceWalkingRunning.today:number}") == "4.200")
     }
 
@@ -133,6 +137,8 @@ struct UnitFormatterTests {
         #expect(render("en_US", "{health.height.latest:unit}") == "5′ 11″")
         #expect(render("en_US", "{health.dietaryWater.today:unit}") == "50.7 fl oz")
         #expect(render("en_US", "{health.walkingSpeed.latest:unit}") == "2.8 mph")
+        #expect(render("en_US", "{health.distanceSwimming.today:unit}") == "1,640 yd")
+        #expect(render("en_US", "{health.underwaterDepth.latest:unit}") == "41 ft")
     }
 
     @Test func otherRegionsFollowTheirOwnFormats() {

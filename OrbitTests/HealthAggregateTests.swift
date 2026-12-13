@@ -40,6 +40,14 @@ struct SleepAnalysisTests {
         #expect(session.inBed == 8.5 * 3600)
     }
 
+    @Test func awakeFromOneSourceWinsOverAnotherSourcesStage() throws {
+        let samples = [sample("11T23:00", "12T03:00", .core), sample("12T01:00", "12T01:30", .awake)]
+        let session = try #require(SleepAnalysis.sessions(from: samples).first)
+        #expect(session.duration(.awake) == 30 * 60)
+        #expect(session.duration(.core) == 3.5 * 3600)
+        #expect(session.asleep == 3.5 * 3600)
+    }
+
     @Test func duplicateSamplesFromTwoSourcesDoNotAddUp() {
         let twice = [sample("11T23:00", "12T07:00", .asleepUnspecified), sample("11T23:00", "12T07:00", .asleepUnspecified)]
         #expect(SleepAnalysis.sessions(from: twice).map(\.asleep) == [8 * 3600])
@@ -140,6 +148,59 @@ struct CategoryAggregateTests {
         #expect(windows.point(.number(3), for: .avg7d).expiredValue == nil)
         #expect(windows.point(.number(3), for: .latest).expiresAt == nil)
         #expect(windows.range(for: .sum7d) == Fixtures.date("2026-12-05T00:00:00+01:00")..<Fixtures.date("2026-12-12T00:00:00+01:00"))
+    }
+}
+
+struct StateOfMindAndActivityTests {
+    var windows: HealthWindows {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Fixtures.berlin
+        return HealthWindows(now: Fixtures.date("2026-12-12T18:00:00+01:00"), calendar: calendar)
+    }
+
+    func mood(_ day: String, _ valence: Double, labels: [String] = []) -> MoodEntry {
+        MoodEntry(date: Fixtures.date("2026-12-\(day):00+01:00"), valence: valence, feeling: "angenehm", kind: "Gefühl",
+                  labels: labels, associations: [])
+    }
+
+    @Test func stateOfMindShowsTheLatestEntryAndTheWeekBeforeToday() {
+        let latest = mood("12T08:00", 0.5, labels: ["Ruhig", "Dankbar"])
+        let week = [mood("05T09:00", -0.25), mood("10T21:00", 0.75), mood("04T23:00", 1)]
+        let points = HealthAggregates.stateOfMind(latest: latest, week: week + [latest], windows: windows)
+        #expect(points["health.stateOfMind.latest.valence"]?.value == .number(0.5))
+        #expect(points["health.stateOfMind.latest.feeling"]?.value == .text("angenehm"))
+        #expect(points["health.stateOfMind.latest.labels"]?.value == .text("Ruhig, Dankbar"))
+        #expect(points["health.stateOfMind.latest.associations"] == nil)
+        #expect(points["health.stateOfMind.count7d"]?.value == .number(2))
+        #expect(points["health.stateOfMind.valenceAvg7d"]?.value == .number(0.25))
+    }
+
+    @Test func withoutEntriesOnlyTheWeekCountIsKnown() {
+        let points = HealthAggregates.stateOfMind(latest: nil, week: [], windows: windows)
+        #expect(points.keys.sorted() == ["health.stateOfMind.count7d"])
+    }
+
+    func rings(movesInTime: Bool) -> ActivityRings {
+        ActivityRings(movesInTime: movesInTime, activeEnergy: 300, activeEnergyGoal: 600, moveTime: 1800, moveTimeGoal: 2400,
+                      exerciseTime: 900, exerciseGoal: 1800, standHours: 6, standGoal: 12)
+    }
+
+    @Test func moveRingFollowsTheCalorieMode() {
+        let points = HealthAggregates.activity(rings(movesInTime: false), windows: windows)
+        #expect(points["health.activity.move"]?.value == .number(300))
+        #expect(points["health.activity.moveProgress"]?.value == .number(0.5))
+        #expect(points["health.activity.moveTime"] == nil)
+        #expect(points["health.activity.move"]?.expiredValue == .number(0))
+    }
+
+    @Test func moveRingFollowsTheMoveTimeMode() {
+        let points = HealthAggregates.activity(rings(movesInTime: true), windows: windows)
+        #expect(points["health.activity.move"] == nil)
+        #expect(points["health.activity.moveGoal"] == nil)
+        #expect(points["health.activity.moveTime"]?.value == .number(1800))
+        #expect(points["health.activity.moveTimeGoal"]?.value == .number(2400))
+        #expect(points["health.activity.moveProgress"]?.value == .number(0.75))
+        #expect(points["health.activity.standGoal"]?.expiresAt == nil)
     }
 }
 

@@ -19,7 +19,10 @@ struct HealthKitTests {
 
     @Test func readTypesCoverEveryTypeAndSource() {
         let types = HealthReader.readTypes
-        #expect(types.count == DataCatalog.healthTypes.count + 9)
+        // Sleep, workouts, Activity summaries, state of mind, GAD-7, PHQ-9 and six characteristics.
+        #expect(HealthReader.assessmentTypes.count == 2)
+        #expect(types.count == DataCatalog.healthTypes.count + 12)
+        #expect(types.contains(HKSampleType.stateOfMindType()))
         #expect(types.contains(HKCategoryType(.sleepAnalysis)))
         #expect(types.contains(HKObjectType.workoutType()))
         #expect(types.contains(HKCharacteristicType(.dateOfBirth)))

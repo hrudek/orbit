@@ -130,3 +130,100 @@ public enum HealthAggregates {
         return points
     }
 }
+
+/// One state of mind entry, independent of HealthKit; texts are German.
+public struct MoodEntry: Hashable, Sendable {
+    public var date: Date
+    public var valence: Double
+    public var feeling: String?
+    public var kind: String?
+    public var labels: [String]
+    public var associations: [String]
+
+    public init(date: Date, valence: Double, feeling: String?, kind: String?, labels: [String], associations: [String]) {
+        self.date = date
+        self.valence = valence
+        self.feeling = feeling
+        self.kind = kind
+        self.labels = labels
+        self.associations = associations
+    }
+}
+
+/// Today's Activity summary, independent of HealthKit: calories in kcal, times in seconds.
+public struct ActivityRings: Hashable, Sendable {
+    /// Whether the Move ring counts minutes (the Move time mode) instead of calories.
+    public var movesInTime: Bool
+    public var activeEnergy: Double
+    public var activeEnergyGoal: Double
+    public var moveTime: Double
+    public var moveTimeGoal: Double
+    public var exerciseTime: Double
+    public var exerciseGoal: Double
+    public var standHours: Double
+    public var standGoal: Double
+
+    public init(movesInTime: Bool, activeEnergy: Double, activeEnergyGoal: Double, moveTime: Double, moveTimeGoal: Double,
+                exerciseTime: Double, exerciseGoal: Double, standHours: Double, standGoal: Double) {
+        self.movesInTime = movesInTime
+        self.activeEnergy = activeEnergy
+        self.activeEnergyGoal = activeEnergyGoal
+        self.moveTime = moveTime
+        self.moveTimeGoal = moveTimeGoal
+        self.exerciseTime = exerciseTime
+        self.exerciseGoal = exerciseGoal
+        self.standHours = standHours
+        self.standGoal = standGoal
+    }
+}
+
+extension HealthAggregates {
+    /// The `health.stateOfMind.*` values: the latest entry, and the entries of the 7 days before today.
+    public static func stateOfMind(latest: MoodEntry?, week: [MoodEntry], windows: HealthWindows) -> [String: DataPoint] {
+        var points: [String: DataPoint] = [:]
+        func set(_ field: StateOfMindField, _ value: DataValue?, expiresAt: Date? = nil) {
+            guard let value, let key = DataCatalog.key(for: .stateOfMind(field)) else { return }
+            points[key] = DataPoint(value, updatedAt: windows.now, expiresAt: expiresAt)
+        }
+        func text(_ list: [String]) -> DataValue? {
+            list.isEmpty ? nil : .text(list.joined(separator: ", "))
+        }
+        if let latest {
+            set(.latestValence, .number(latest.valence))
+            set(.latestFeeling, latest.feeling.map(DataValue.text))
+            set(.latestKind, latest.kind.map(DataValue.text))
+            set(.latestLabels, text(latest.labels))
+            set(.latestAssociations, text(latest.associations))
+            set(.latestDate, .date(latest.date))
+        }
+        let range = windows.range(for: .count7d)
+        let inWeek = week.filter { range.contains($0.date) }
+        set(.count7d, .number(Double(inWeek.count)), expiresAt: windows.tomorrowStart)
+        if !inWeek.isEmpty {
+            set(.valenceAvg7d, .number(inWeek.map(\.valence).reduce(0, +) / Double(inWeek.count)), expiresAt: windows.tomorrowStart)
+        }
+        return points
+    }
+
+    /// The `health.activity.*` values. Calorie keys are left out in the Move time mode and the
+    /// Move time keys in the calorie mode; `moveProgress` follows the mode.
+    public static func activity(_ rings: ActivityRings, windows: HealthWindows) -> [String: DataPoint] {
+        let move = rings.movesInTime ? (rings.moveTime, rings.moveTimeGoal) : (rings.activeEnergy, rings.activeEnergyGoal)
+        var values: [(ActivityField, Double)] = [
+            (.moveProgress, move.1 > 0 ? move.0 / move.1 : 0),
+            (.exercise, rings.exerciseTime), (.exerciseGoal, rings.exerciseGoal),
+            (.stand, rings.standHours), (.standGoal, rings.standGoal),
+        ]
+        values += rings.movesInTime
+            ? [(.moveTime, rings.moveTime), (.moveTimeGoal, rings.moveTimeGoal)]
+            : [(.move, rings.activeEnergy), (.moveGoal, rings.activeEnergyGoal)]
+        var points: [String: DataPoint] = [:]
+        for (field, value) in values {
+            guard let key = DataCatalog.key(for: .activity(field)) else { continue }
+            let today = [.move, .moveTime, .moveProgress, .exercise, .stand].contains(field)
+            points[key] = DataPoint(.number(value), updatedAt: windows.now, expiresAt: today ? windows.tomorrowStart : nil,
+                                    expiredValue: today ? .number(0) : nil)
+        }
+        return points
+    }
+}

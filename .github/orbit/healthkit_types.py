@@ -44,7 +44,9 @@ def main(headers, path):
     if not sdk:
         sys.exit(f"No type identifiers found in {headers}")
     bound = bound_identifiers(source)
-    excluded = {name for entry in source.get("unsupported", []) for name in entry["identifiers"]}
+    unsupported = source["unsupported"]
+    excluded = {name for entry in unsupported for name in entry.get("identifiers", [])}
+    excluded |= {name for name in sdk for entry in unsupported for prefix in entry.get("prefixes", []) if name.startswith(prefix)}
     problems = []
     for name in sorted(bound | excluded):
         if name not in sdk:

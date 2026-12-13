@@ -108,6 +108,8 @@ device's region, `{key:duration}` shows seconds as hours and minutes.
 | `temperature` | Degrees Celsius as °C, or °F in the US: 36,6 °C |
 | `speed` | Meters per second as km/h, or mph where the region uses miles: 5,2 km/h |
 | `water` | Milliliters as ml or l, or fl oz in the US: 1,5 l |
+| `swimDistance` | Meters as m, or yd in the US: 1.500 m |
+| `depth` | Meters as m, or ft in the US: 12,5 m |
 | `symbol` | The number with the unit symbol given for the key: 62 /min |
 
 ### Datum und Uhrzeit
@@ -129,7 +131,7 @@ Today's steps from HealthKit and, while the app is open, the motion coprocessor.
 
 ### Schlaf
 
-Last night: the latest sleep session that ended in the last 24 hours with at least 3 hours asleep, else the longest one that ended in that time. Samples from all sources are merged first: where they overlap, a sleep stage wins over awake, awake over unspecified sleep, unspecified sleep over in bed, so no time counts twice. Samples less than an hour apart belong to one session. The values read as missing 24 hours after the session ended.
+Last night: the latest sleep session that ended in the last 24 hours with at least 3 hours asleep, else the longest one that ended in that time. Samples from all sources are merged first: where they overlap, awake wins over a sleep stage (when any source saw the owner awake, that time counts as awake), a stage over unspecified sleep, unspecified sleep over in bed, so no time counts twice. Samples less than an hour apart belong to one session. The values read as missing 24 hours after the session ended.
 
 | Key | Kind | Display | |
 |---|---|---|---|
@@ -161,12 +163,15 @@ Last night: the latest sleep session that ended in the last 24 hours with at lea
 
 ### Aktivitätsringe
 
-Today's Activity rings, as the Fitness app shows them.
+Today's Activity rings, as the Fitness app shows them. The Move ring counts active calories or, in the Move time mode (`health.characteristic.activityMoveMode`), minutes.
 
 | Key | Kind | Display | |
 |---|---|---|---|
-| `health.activity.move` | number | energy | Move ring: active energy today. |
-| `health.activity.moveGoal` | number | energy | Move goal. |
+| `health.activity.move` | number | energy | Move ring in calories: active energy today; missing when the owner uses Move time instead. |
+| `health.activity.moveGoal` | number | energy | Move goal in calories; missing when the owner uses Move time instead. |
+| `health.activity.moveTime` | number | duration | Move ring in minutes (the Move time mode): move time today; missing in the calorie mode. |
+| `health.activity.moveTimeGoal` | number | duration | Move time goal; missing in the calorie mode. |
+| `health.activity.moveProgress` | number | percent | Move ring progress in whichever mode the owner uses (1 = closed), for `percent` or a ring with goal 1. |
 | `health.activity.exercise` | number | duration | Exercise ring: exercise time today. |
 | `health.activity.exerciseGoal` | number | duration | Exercise goal. |
 | `health.activity.stand` | number | count | Stand ring: stand hours today. |
@@ -185,6 +190,34 @@ What the owner entered in the Health profile; texts are German.
 | `health.characteristic.fitzpatrickSkinType` | text | – | Skin type `I` to `VI`. |
 | `health.characteristic.wheelchairUse` | text | – | `ja` or `nein`. |
 | `health.characteristic.activityMoveMode` | text | – | `Aktivkalorien` or `Bewegungsminuten`. |
+
+### Gefühle und Stimmung
+
+State of mind entries from the Health app's mood log (momentary emotions and daily moods). Valence runs from -1 (very unpleasant) to 1 (very pleasant); texts are German.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `health.stateOfMind.latest.valence` | number | decimal | Valence of the latest entry, -1 to 1. |
+| `health.stateOfMind.latest.feeling` | text | – | The latest entry's valence in words: `sehr unangenehm` to `sehr angenehm`. |
+| `health.stateOfMind.latest.kind` | text | – | `Gefühl` (a momentary emotion) or `Tagesstimmung` (a daily mood). |
+| `health.stateOfMind.latest.labels` | text | – | The latest entry's labels, e.g. `Ruhig, Dankbar`; missing without labels. |
+| `health.stateOfMind.latest.associations` | text | – | What the latest entry relates to, e.g. `Arbeit, Familie`; missing without any. |
+| `health.stateOfMind.latest.date` | date | – | When the latest entry was logged. |
+| `health.stateOfMind.count7d` | number | count | Entries in the 7 days before today. |
+| `health.stateOfMind.valenceAvg7d` | number | decimal | Average valence of the entries in the 7 days before today. |
+
+### Fragebögen zur psychischen Gesundheit
+
+The latest anxiety (GAD-7) and depression (PHQ-9) questionnaires from the Health app; risk texts are German.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `health.gad7.score` | number | count | Score of the latest GAD-7 questionnaire, 0 to 21. |
+| `health.gad7.risk` | text | – | Its anxiety risk: `minimal`, `leicht`, `mittelgradig` or `schwer`. |
+| `health.gad7.date` | date | – | When it was filled in. |
+| `health.phq9.score` | number | count | Score of the latest PHQ-9 questionnaire, 0 to 27. |
+| `health.phq9.risk` | text | – | Its depression risk: `minimal`, `leicht`, `mittelgradig`, `mittelgradig bis schwer` or `schwer`. |
+| `health.phq9.date` | date | – | When it was filled in. |
 
 ### Health data by type
 
@@ -233,13 +266,14 @@ Category types (entries such as mindful sessions, symptoms or notifications):
 | `distanceWalkingRunning` | Gehen und Laufen (Strecke) | cumulative | distance |
 | `distanceCycling` | Radfahren (Strecke) | cumulative | distance |
 | `distanceWheelchair` | Rollstuhl (Strecke) | cumulative | distance |
-| `distanceSwimming` | Schwimmen (Strecke) | cumulative | distance |
+| `distanceSwimming` | Schwimmen (Strecke) | cumulative | swimDistance |
 | `distanceDownhillSnowSports` | Wintersport (Strecke) | cumulative | distance |
 | `distanceRowing` | Rudern (Strecke) | cumulative | distance |
 | `distancePaddleSports` | Paddeln (Strecke) | cumulative | distance |
 | `distanceCrossCountrySkiing` | Skilanglauf (Strecke) | cumulative | distance |
 | `distanceSkatingSports` | Eislaufen (Strecke) | cumulative | distance |
 | `flightsClimbed` | Etagen | cumulative | count |
+| `nikeFuel` | NikeFuel | cumulative | count |
 | `pushCount` | Rollstuhlschübe | cumulative | count |
 | `swimmingStrokeCount` | Schwimmzüge | cumulative | count |
 | `activeEnergyBurned` | Aktivenergie | cumulative | energy |
@@ -272,7 +306,7 @@ Category types (entries such as mindful sessions, symptoms or notifications):
 | `physicalEffort` | Körperliche Anstrengung | discrete | symbol (kcal/(kg·h)) |
 | `workoutEffortScore` | Trainingsanstrengung | discrete | decimal |
 | `estimatedWorkoutEffortScore` | Geschätzte Trainingsanstrengung | discrete | decimal |
-| `underwaterDepth` | Tauchtiefe | discrete | length |
+| `underwaterDepth` | Tauchtiefe | discrete | depth |
 | `waterTemperature` | Wassertemperatur | discrete | temperature |
 
 **Körpermaße**
@@ -297,6 +331,7 @@ Category types (entries such as mindful sessions, symptoms or notifications):
 | `restingHeartRate` | Ruhepuls | discrete | symbol (/min) |
 | `walkingHeartRateAverage` | Gehpuls | discrete | symbol (/min) |
 | `heartRateVariabilitySDNN` | Herzfrequenzvariabilität | discrete | symbol (ms) |
+| `heartRateVariabilityRMSSD` | Herzfrequenzvariabilität (RMSSD) | discrete | symbol (ms) |
 | `heartRateRecoveryOneMinute` | Herzfrequenzerholung | discrete | symbol (/min) |
 | `atrialFibrillationBurden` | Vorhofflimmern-Anteil | discrete | percent |
 | `oxygenSaturation` | Blutsauerstoff | discrete | percent |
@@ -387,6 +422,7 @@ Category types:
 | `environmentalAudioExposureEvent` | Laute Umgebung |
 | `headphoneAudioExposureEvent` | Laute Kopfhörer |
 | `sleepApneaEvent` | Atemaussetzer im Schlaf |
+| `hypertensionEvent` | Bluthochdruck |
 
 **Zyklus**
 
@@ -408,6 +444,8 @@ Category types:
 | `lactation` | Stillzeit |
 | `bleedingAfterPregnancy` | Blutung nach der Schwangerschaft |
 | `bleedingDuringPregnancy` | Blutung in der Schwangerschaft |
+| `menopausalState` | Menopause |
+| `bleedingAfterMenopause` | Blutung nach der Menopause |
 
 **Symptome** – Entries marked as not present are not counted.
 
@@ -453,7 +491,14 @@ Category types:
 | `vomiting` | Erbrechen |
 | `wheezing` | Pfeifende Atmung |
 
-Not available: Clinical and verifiable health records: they need the health-records entitlement and an extra permission. Vision prescriptions and medications: HealthKit asks for each record separately. Electrocardiograms, heartbeat series, audiograms, workout routes and state of mind: series and structured records with no single value to show. Sleep analysis is not a generic category type: the `health.sleep.*` keys above cover it.
+Not available:
+
+- Clinical records and documents (allergies, conditions, lab results, medications, immunizations, procedures, vital signs, notes, coverage, CDA documents): they need the Health Records entitlement and the owner's extra consent per provider.
+- Medications, dose events and vision prescriptions: HealthKit asks for each medication or prescription separately, not with the one Health step.
+- Blood pressure and food correlations: they only group samples the keys above already read (`bloodPressureSystolic`, `bloodPressureDiastolic`, the `dietary` types).
+- Heartbeat series and workout routes: beat-to-beat timings and GPS tracks have no single value to show; heart rate variability and workout distance cover them.
+- Electrocardiograms and audiograms: recordings and hearing curves with no single value to show. Verifiable health records (vaccination certificates): HealthKit only hands them out one at a time in its own sheet.
+- Sleep analysis is not a generic category type: the `health.sleep.*` keys above cover it.
 <!-- data-keys:end -->
 
 Providers write their latest values with a timestamp and an optional expiry to `snapshot.json` in

@@ -3,7 +3,7 @@ import Foundation
 /// How `{key:unit}` shows a number. Values are stored in one fixed unit per key: meters, seconds,
 /// kilograms, kilocalories, degrees Celsius, milliliters, meters per second, fractions for percent.
 public enum DataDisplay: String, Hashable, Sendable {
-    case count, decimal, percent, duration, distance, height, length, weight, energy, temperature, speed, water, symbol
+    case count, decimal, percent, duration, distance, height, length, weight, energy, temperature, speed, water, swimDistance, depth, symbol
 }
 
 /// One data key a manifest may read: what kind of value it holds and which provider fills it in.
@@ -49,6 +49,8 @@ public enum HealthSource: Hashable, Sendable {
     case workout(WorkoutField)
     case activity(ActivityField)
     case characteristic(CharacteristicField)
+    case stateOfMind(StateOfMindField)
+    case assessment(AssessmentField)
 
     public var name: String {
         switch self {
@@ -57,6 +59,8 @@ public enum HealthSource: Hashable, Sendable {
         case .workout: "workout"
         case .activity: "activity"
         case .characteristic: "characteristic"
+        case .stateOfMind: "stateOfMind"
+        case .assessment: "assessment"
         }
     }
 }
@@ -159,7 +163,7 @@ public enum DataCatalog {
 
     /// German list of what mini-apps can show, for explanations.
     public static var availableSummary: String {
-        let titles = ["clock", "steps", "sleep", "workout", "activity", "characteristic"].compactMap { sourceTitles[$0]?.title }
+        let titles = ["clock", "steps", "sleep", "workout", "activity", "characteristic", "stateOfMind", "assessment"].compactMap { sourceTitles[$0]?.title }
         return titles.joined(separator: ", ")
             + " und \(healthTypes.count) weitere Health-Datentypen wie Herzfrequenz, Gewicht, Ernährung und Symptome"
     }

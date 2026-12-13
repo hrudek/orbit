@@ -1,5 +1,6 @@
 // Writes the data key registry from docs/data-bindings.json, the one source of mini-app data keys:
-// Shared/MiniApp/DataBindings.generated.swift, the data key definitions in docs/miniapp.schema.json
+// Shared/MiniApp/DataBindings.generated.swift, Orbit/Health/HealthKitNames.generated.swift, the data
+// key definitions in docs/miniapp.schema.json
 // and the "Data keys" sections of docs/miniapp-format.md and the Executor app's miniapps skill.
 // `node scripts/generate-bindings.mjs --check` fails when one of them is out of date.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -7,13 +8,17 @@ import { fileURLToPath } from "node:url";
 
 const path = (relative) => fileURLToPath(new URL(`../${relative}`, import.meta.url));
 const source = JSON.parse(readFileSync(path("docs/data-bindings.json"), "utf8"));
-const healthSources = ["sleep", "workout", "activity", "characteristic"];
+const healthSources = ["sleep", "workout", "activity", "characteristic", "stateOfMind", "assessment"];
 const kinds = ["number", "date", "text"];
 const displays = Object.keys(source.displays);
 
 const quantityTypes = source.quantities.flatMap((group) => group.types.map((type) => ({ ...type, group: group.group })));
 const categoryTypes = source.categories.flatMap((group) => group.types.map((type) => ({ ...type, group: group.group })));
 const allTypes = [...quantityTypes, ...categoryTypes];
+
+function fixedSegments() {
+  return source.sources.flatMap((entry) => entry.keys.map((binding) => binding.key.split(".")[1]).filter(Boolean));
+}
 
 function fail(message) {
   console.error(`docs/data-bindings.json: ${message}`);
@@ -30,7 +35,8 @@ for (const { keys } of source.sources) {
     if (binding.kind === "number" && !binding.display) fail(`${binding.key}: a number needs a display`);
   }
 }
-const seenTypes = new Set(["sleep", "workout", "activity", "characteristic", "steps"]);
+// The second segment of every fixed health key, so no type id shadows one.
+const seenTypes = new Set(fixedSegments());
 for (const type of allTypes) {
   if (seenTypes.has(type.id)) fail(`duplicate type id ${type.id}`);
   seenTypes.add(type.id);
@@ -127,6 +133,22 @@ ${allTypes.map(swiftType).join("\n")}
 }
 `;
 
+// MARK: HealthKit names
+
+const names = Object.entries(source.healthKitNames).filter(([name]) => !name.startsWith("$"));
+// HKGAD7Assessment.Risk → gad7AssessmentRisk, HKStateOfMind.Kind → stateOfMindKind.
+const lowerFirst = (text) => text.replace(/^[A-Z0-9]+(?=[A-Z][a-z])|^[A-Z]/, (head) => head.toLowerCase());
+const namesProperty = (type) => lowerFirst(type.replace(/^HK/, "").replace(/\./g, ""));
+const healthKitNames = `// Generated from docs/data-bindings.json by scripts/generate-bindings.mjs. Do not edit.
+import HealthKit
+
+/// German texts for HealthKit values, keyed by HealthKit's own enums so the compiler checks every name.
+enum HealthKitNames {
+${names.map(([type, values]) => `    static let ${namesProperty(type)}: [${type}: String] = ${swiftDictionary(
+  Object.entries(values).map(([name, text]) => `.${name}: ${swiftString(text)}`), "        ")}`).join("\n\n")}
+}
+`;
+
 // MARK: Schema
 
 const fixedKeys = source.sources.flatMap((entry) => entry.keys);
@@ -220,7 +242,10 @@ Category types:
 
 ${typeTable(source.categories, false)}
 
-Not available: ${source.excluded.join(" ")}`;
+Not available:
+
+${[...source.unsupported.map((entry) => entry.reason), source.unsupportedWithoutIdentifier,
+  "Sleep analysis is not a generic category type: the `health.sleep.*` keys above cover it."].map((text) => `- ${text}`).join("\n")}`;
 
 function withKeySection(relative) {
   const text = readFileSync(path(relative), "utf8");
@@ -237,6 +262,7 @@ const skillPath = "integrations/executor-orbit/skills/miniapps/SKILL.md";
 
 const outputs = [
   ["Shared/MiniApp/DataBindings.generated.swift", swift],
+  ["Orbit/Health/HealthKitNames.generated.swift", healthKitNames],
   ["docs/miniapp.schema.json", schema],
   ["docs/miniapp-format.md", withKeySection("docs/miniapp-format.md")],
   [skillPath, withKeySection(skillPath)],

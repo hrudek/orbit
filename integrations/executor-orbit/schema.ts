@@ -110,6 +110,9 @@ export const manifestSchema = {
             "health.workout.week.activeEnergy",
             "health.activity.move",
             "health.activity.moveGoal",
+            "health.activity.moveTime",
+            "health.activity.moveTimeGoal",
+            "health.activity.moveProgress",
             "health.activity.exercise",
             "health.activity.exerciseGoal",
             "health.activity.stand",
@@ -120,20 +123,34 @@ export const manifestSchema = {
             "health.characteristic.bloodType",
             "health.characteristic.fitzpatrickSkinType",
             "health.characteristic.wheelchairUse",
-            "health.characteristic.activityMoveMode"
+            "health.characteristic.activityMoveMode",
+            "health.stateOfMind.latest.valence",
+            "health.stateOfMind.latest.feeling",
+            "health.stateOfMind.latest.kind",
+            "health.stateOfMind.latest.labels",
+            "health.stateOfMind.latest.associations",
+            "health.stateOfMind.latest.date",
+            "health.stateOfMind.count7d",
+            "health.stateOfMind.valenceAvg7d",
+            "health.gad7.score",
+            "health.gad7.risk",
+            "health.gad7.date",
+            "health.phq9.score",
+            "health.phq9.risk",
+            "health.phq9.date"
           ]
         },
         {
           "type": "string",
-          "pattern": "^health\\.(stepCount|distanceWalkingRunning|distanceCycling|distanceWheelchair|distanceSwimming|distanceDownhillSnowSports|distanceRowing|distancePaddleSports|distanceCrossCountrySkiing|distanceSkatingSports|flightsClimbed|pushCount|swimmingStrokeCount|activeEnergyBurned|basalEnergyBurned|appleExerciseTime|appleMoveTime|appleStandTime|timeInDaylight|insulinDelivery|numberOfAlcoholicBeverages|inhalerUsage|numberOfTimesFallen|dietaryEnergyConsumed|dietaryWater|dietaryCaffeine|dietaryProtein|dietaryCarbohydrates|dietaryFiber|dietarySugar|dietaryFatTotal|dietaryFatSaturated|dietaryFatMonounsaturated|dietaryFatPolyunsaturated|dietaryCholesterol|dietarySodium|dietaryPotassium|dietaryCalcium|dietaryIron|dietaryMagnesium|dietaryPhosphorus|dietaryZinc|dietaryCopper|dietaryManganese|dietaryChloride|dietarySelenium|dietaryIodine|dietaryChromium|dietaryMolybdenum|dietaryVitaminA|dietaryVitaminB6|dietaryVitaminB12|dietaryVitaminC|dietaryVitaminD|dietaryVitaminE|dietaryVitaminK|dietaryThiamin|dietaryRiboflavin|dietaryNiacin|dietaryPantothenicAcid|dietaryFolate|dietaryBiotin)\\.(today|yesterday|sum7d|avg7d)$"
+          "pattern": "^health\\.(stepCount|distanceWalkingRunning|distanceCycling|distanceWheelchair|distanceSwimming|distanceDownhillSnowSports|distanceRowing|distancePaddleSports|distanceCrossCountrySkiing|distanceSkatingSports|flightsClimbed|nikeFuel|pushCount|swimmingStrokeCount|activeEnergyBurned|basalEnergyBurned|appleExerciseTime|appleMoveTime|appleStandTime|timeInDaylight|insulinDelivery|numberOfAlcoholicBeverages|inhalerUsage|numberOfTimesFallen|dietaryEnergyConsumed|dietaryWater|dietaryCaffeine|dietaryProtein|dietaryCarbohydrates|dietaryFiber|dietarySugar|dietaryFatTotal|dietaryFatSaturated|dietaryFatMonounsaturated|dietaryFatPolyunsaturated|dietaryCholesterol|dietarySodium|dietaryPotassium|dietaryCalcium|dietaryIron|dietaryMagnesium|dietaryPhosphorus|dietaryZinc|dietaryCopper|dietaryManganese|dietaryChloride|dietarySelenium|dietaryIodine|dietaryChromium|dietaryMolybdenum|dietaryVitaminA|dietaryVitaminB6|dietaryVitaminB12|dietaryVitaminC|dietaryVitaminD|dietaryVitaminE|dietaryVitaminK|dietaryThiamin|dietaryRiboflavin|dietaryNiacin|dietaryPantothenicAcid|dietaryFolate|dietaryBiotin)\\.(today|yesterday|sum7d|avg7d)$"
         },
         {
           "type": "string",
-          "pattern": "^health\\.(vo2Max|walkingSpeed|walkingStepLength|walkingAsymmetryPercentage|walkingDoubleSupportPercentage|appleWalkingSteadiness|sixMinuteWalkTestDistance|stairAscentSpeed|stairDescentSpeed|runningSpeed|runningStrideLength|runningPower|runningGroundContactTime|runningVerticalOscillation|cyclingSpeed|cyclingPower|cyclingFunctionalThresholdPower|cyclingCadence|crossCountrySkiingSpeed|paddleSportsSpeed|rowingSpeed|physicalEffort|workoutEffortScore|estimatedWorkoutEffortScore|underwaterDepth|waterTemperature|height|bodyMass|bodyMassIndex|leanBodyMass|bodyFatPercentage|waistCircumference|bodyTemperature|basalBodyTemperature|appleSleepingWristTemperature|heartRate|restingHeartRate|walkingHeartRateAverage|heartRateVariabilitySDNN|heartRateRecoveryOneMinute|atrialFibrillationBurden|oxygenSaturation|respiratoryRate|bloodPressureSystolic|bloodPressureDiastolic|bloodGlucose|bloodAlcoholContent|electrodermalActivity|forcedExpiratoryVolume1|forcedVitalCapacity|peakExpiratoryFlowRate|peripheralPerfusionIndex|appleSleepingBreathingDisturbances|environmentalAudioExposure|headphoneAudioExposure|environmentalSoundReduction|uvExposure)\\.(latest|latestDate|todayAvg|todayMin|todayMax|avg7d|min7d|max7d)$"
+          "pattern": "^health\\.(vo2Max|walkingSpeed|walkingStepLength|walkingAsymmetryPercentage|walkingDoubleSupportPercentage|appleWalkingSteadiness|sixMinuteWalkTestDistance|stairAscentSpeed|stairDescentSpeed|runningSpeed|runningStrideLength|runningPower|runningGroundContactTime|runningVerticalOscillation|cyclingSpeed|cyclingPower|cyclingFunctionalThresholdPower|cyclingCadence|crossCountrySkiingSpeed|paddleSportsSpeed|rowingSpeed|physicalEffort|workoutEffortScore|estimatedWorkoutEffortScore|underwaterDepth|waterTemperature|height|bodyMass|bodyMassIndex|leanBodyMass|bodyFatPercentage|waistCircumference|bodyTemperature|basalBodyTemperature|appleSleepingWristTemperature|heartRate|restingHeartRate|walkingHeartRateAverage|heartRateVariabilitySDNN|heartRateVariabilityRMSSD|heartRateRecoveryOneMinute|atrialFibrillationBurden|oxygenSaturation|respiratoryRate|bloodPressureSystolic|bloodPressureDiastolic|bloodGlucose|bloodAlcoholContent|electrodermalActivity|forcedExpiratoryVolume1|forcedVitalCapacity|peakExpiratoryFlowRate|peripheralPerfusionIndex|appleSleepingBreathingDisturbances|environmentalAudioExposure|headphoneAudioExposure|environmentalSoundReduction|uvExposure)\\.(latest|latestDate|todayAvg|todayMin|todayMax|avg7d|min7d|max7d)$"
         },
         {
           "type": "string",
-          "pattern": "^health\\.(appleStandHour|mindfulSession|handwashingEvent|toothbrushingEvent|highHeartRateEvent|lowHeartRateEvent|irregularHeartRhythmEvent|lowCardioFitnessEvent|appleWalkingSteadinessEvent|environmentalAudioExposureEvent|headphoneAudioExposureEvent|sleepApneaEvent|menstrualFlow|intermenstrualBleeding|infrequentMenstrualCycles|irregularMenstrualCycles|persistentIntermenstrualBleeding|prolongedMenstrualPeriods|ovulationTestResult|pregnancyTestResult|progesteroneTestResult|cervicalMucusQuality|sexualActivity|contraceptive|pregnancy|lactation|bleedingAfterPregnancy|bleedingDuringPregnancy|abdominalCramps|acne|appetiteChanges|bladderIncontinence|bloating|breastPain|chestTightnessOrPain|chills|constipation|coughing|diarrhea|dizziness|drySkin|fainting|fatigue|fever|generalizedBodyAche|hairLoss|headache|heartburn|hotFlashes|lossOfSmell|lossOfTaste|lowerBackPain|memoryLapse|moodChanges|nausea|nightSweats|pelvicPain|rapidPoundingOrFlutteringHeartbeat|runnyNose|shortnessOfBreath|sinusCongestion|skippedHeartbeat|sleepChanges|soreThroat|vaginalDryness|vomiting|wheezing)\\.(countToday|count7d|durationToday|duration7d|latestDate)$"
+          "pattern": "^health\\.(appleStandHour|mindfulSession|handwashingEvent|toothbrushingEvent|highHeartRateEvent|lowHeartRateEvent|irregularHeartRhythmEvent|lowCardioFitnessEvent|appleWalkingSteadinessEvent|environmentalAudioExposureEvent|headphoneAudioExposureEvent|sleepApneaEvent|hypertensionEvent|menstrualFlow|intermenstrualBleeding|infrequentMenstrualCycles|irregularMenstrualCycles|persistentIntermenstrualBleeding|prolongedMenstrualPeriods|ovulationTestResult|pregnancyTestResult|progesteroneTestResult|cervicalMucusQuality|sexualActivity|contraceptive|pregnancy|lactation|bleedingAfterPregnancy|bleedingDuringPregnancy|menopausalState|bleedingAfterMenopause|abdominalCramps|acne|appetiteChanges|bladderIncontinence|bloating|breastPain|chestTightnessOrPain|chills|constipation|coughing|diarrhea|dizziness|drySkin|fainting|fatigue|fever|generalizedBodyAche|hairLoss|headache|heartburn|hotFlashes|lossOfSmell|lossOfTaste|lowerBackPain|memoryLapse|moodChanges|nausea|nightSweats|pelvicPain|rapidPoundingOrFlutteringHeartbeat|runnyNose|shortnessOfBreath|sinusCongestion|skippedHeartbeat|sleepChanges|soreThroat|vaginalDryness|vomiting|wheezing)\\.(countToday|count7d|durationToday|duration7d|latestDate)$"
         }
       ]
     },
@@ -162,24 +179,32 @@ export const manifestSchema = {
             "health.workout.week.activeEnergy",
             "health.activity.move",
             "health.activity.moveGoal",
+            "health.activity.moveTime",
+            "health.activity.moveTimeGoal",
+            "health.activity.moveProgress",
             "health.activity.exercise",
             "health.activity.exerciseGoal",
             "health.activity.stand",
             "health.activity.standGoal",
-            "health.characteristic.age"
+            "health.characteristic.age",
+            "health.stateOfMind.latest.valence",
+            "health.stateOfMind.count7d",
+            "health.stateOfMind.valenceAvg7d",
+            "health.gad7.score",
+            "health.phq9.score"
           ]
         },
         {
           "type": "string",
-          "pattern": "^health\\.(stepCount|distanceWalkingRunning|distanceCycling|distanceWheelchair|distanceSwimming|distanceDownhillSnowSports|distanceRowing|distancePaddleSports|distanceCrossCountrySkiing|distanceSkatingSports|flightsClimbed|pushCount|swimmingStrokeCount|activeEnergyBurned|basalEnergyBurned|appleExerciseTime|appleMoveTime|appleStandTime|timeInDaylight|insulinDelivery|numberOfAlcoholicBeverages|inhalerUsage|numberOfTimesFallen|dietaryEnergyConsumed|dietaryWater|dietaryCaffeine|dietaryProtein|dietaryCarbohydrates|dietaryFiber|dietarySugar|dietaryFatTotal|dietaryFatSaturated|dietaryFatMonounsaturated|dietaryFatPolyunsaturated|dietaryCholesterol|dietarySodium|dietaryPotassium|dietaryCalcium|dietaryIron|dietaryMagnesium|dietaryPhosphorus|dietaryZinc|dietaryCopper|dietaryManganese|dietaryChloride|dietarySelenium|dietaryIodine|dietaryChromium|dietaryMolybdenum|dietaryVitaminA|dietaryVitaminB6|dietaryVitaminB12|dietaryVitaminC|dietaryVitaminD|dietaryVitaminE|dietaryVitaminK|dietaryThiamin|dietaryRiboflavin|dietaryNiacin|dietaryPantothenicAcid|dietaryFolate|dietaryBiotin)\\.(today|yesterday|sum7d|avg7d)$"
+          "pattern": "^health\\.(stepCount|distanceWalkingRunning|distanceCycling|distanceWheelchair|distanceSwimming|distanceDownhillSnowSports|distanceRowing|distancePaddleSports|distanceCrossCountrySkiing|distanceSkatingSports|flightsClimbed|nikeFuel|pushCount|swimmingStrokeCount|activeEnergyBurned|basalEnergyBurned|appleExerciseTime|appleMoveTime|appleStandTime|timeInDaylight|insulinDelivery|numberOfAlcoholicBeverages|inhalerUsage|numberOfTimesFallen|dietaryEnergyConsumed|dietaryWater|dietaryCaffeine|dietaryProtein|dietaryCarbohydrates|dietaryFiber|dietarySugar|dietaryFatTotal|dietaryFatSaturated|dietaryFatMonounsaturated|dietaryFatPolyunsaturated|dietaryCholesterol|dietarySodium|dietaryPotassium|dietaryCalcium|dietaryIron|dietaryMagnesium|dietaryPhosphorus|dietaryZinc|dietaryCopper|dietaryManganese|dietaryChloride|dietarySelenium|dietaryIodine|dietaryChromium|dietaryMolybdenum|dietaryVitaminA|dietaryVitaminB6|dietaryVitaminB12|dietaryVitaminC|dietaryVitaminD|dietaryVitaminE|dietaryVitaminK|dietaryThiamin|dietaryRiboflavin|dietaryNiacin|dietaryPantothenicAcid|dietaryFolate|dietaryBiotin)\\.(today|yesterday|sum7d|avg7d)$"
         },
         {
           "type": "string",
-          "pattern": "^health\\.(vo2Max|walkingSpeed|walkingStepLength|walkingAsymmetryPercentage|walkingDoubleSupportPercentage|appleWalkingSteadiness|sixMinuteWalkTestDistance|stairAscentSpeed|stairDescentSpeed|runningSpeed|runningStrideLength|runningPower|runningGroundContactTime|runningVerticalOscillation|cyclingSpeed|cyclingPower|cyclingFunctionalThresholdPower|cyclingCadence|crossCountrySkiingSpeed|paddleSportsSpeed|rowingSpeed|physicalEffort|workoutEffortScore|estimatedWorkoutEffortScore|underwaterDepth|waterTemperature|height|bodyMass|bodyMassIndex|leanBodyMass|bodyFatPercentage|waistCircumference|bodyTemperature|basalBodyTemperature|appleSleepingWristTemperature|heartRate|restingHeartRate|walkingHeartRateAverage|heartRateVariabilitySDNN|heartRateRecoveryOneMinute|atrialFibrillationBurden|oxygenSaturation|respiratoryRate|bloodPressureSystolic|bloodPressureDiastolic|bloodGlucose|bloodAlcoholContent|electrodermalActivity|forcedExpiratoryVolume1|forcedVitalCapacity|peakExpiratoryFlowRate|peripheralPerfusionIndex|appleSleepingBreathingDisturbances|environmentalAudioExposure|headphoneAudioExposure|environmentalSoundReduction|uvExposure)\\.(latest|todayAvg|todayMin|todayMax|avg7d|min7d|max7d)$"
+          "pattern": "^health\\.(vo2Max|walkingSpeed|walkingStepLength|walkingAsymmetryPercentage|walkingDoubleSupportPercentage|appleWalkingSteadiness|sixMinuteWalkTestDistance|stairAscentSpeed|stairDescentSpeed|runningSpeed|runningStrideLength|runningPower|runningGroundContactTime|runningVerticalOscillation|cyclingSpeed|cyclingPower|cyclingFunctionalThresholdPower|cyclingCadence|crossCountrySkiingSpeed|paddleSportsSpeed|rowingSpeed|physicalEffort|workoutEffortScore|estimatedWorkoutEffortScore|underwaterDepth|waterTemperature|height|bodyMass|bodyMassIndex|leanBodyMass|bodyFatPercentage|waistCircumference|bodyTemperature|basalBodyTemperature|appleSleepingWristTemperature|heartRate|restingHeartRate|walkingHeartRateAverage|heartRateVariabilitySDNN|heartRateVariabilityRMSSD|heartRateRecoveryOneMinute|atrialFibrillationBurden|oxygenSaturation|respiratoryRate|bloodPressureSystolic|bloodPressureDiastolic|bloodGlucose|bloodAlcoholContent|electrodermalActivity|forcedExpiratoryVolume1|forcedVitalCapacity|peakExpiratoryFlowRate|peripheralPerfusionIndex|appleSleepingBreathingDisturbances|environmentalAudioExposure|headphoneAudioExposure|environmentalSoundReduction|uvExposure)\\.(latest|todayAvg|todayMin|todayMax|avg7d|min7d|max7d)$"
         },
         {
           "type": "string",
-          "pattern": "^health\\.(appleStandHour|mindfulSession|handwashingEvent|toothbrushingEvent|highHeartRateEvent|lowHeartRateEvent|irregularHeartRhythmEvent|lowCardioFitnessEvent|appleWalkingSteadinessEvent|environmentalAudioExposureEvent|headphoneAudioExposureEvent|sleepApneaEvent|menstrualFlow|intermenstrualBleeding|infrequentMenstrualCycles|irregularMenstrualCycles|persistentIntermenstrualBleeding|prolongedMenstrualPeriods|ovulationTestResult|pregnancyTestResult|progesteroneTestResult|cervicalMucusQuality|sexualActivity|contraceptive|pregnancy|lactation|bleedingAfterPregnancy|bleedingDuringPregnancy|abdominalCramps|acne|appetiteChanges|bladderIncontinence|bloating|breastPain|chestTightnessOrPain|chills|constipation|coughing|diarrhea|dizziness|drySkin|fainting|fatigue|fever|generalizedBodyAche|hairLoss|headache|heartburn|hotFlashes|lossOfSmell|lossOfTaste|lowerBackPain|memoryLapse|moodChanges|nausea|nightSweats|pelvicPain|rapidPoundingOrFlutteringHeartbeat|runnyNose|shortnessOfBreath|sinusCongestion|skippedHeartbeat|sleepChanges|soreThroat|vaginalDryness|vomiting|wheezing)\\.(countToday|count7d|durationToday|duration7d)$"
+          "pattern": "^health\\.(appleStandHour|mindfulSession|handwashingEvent|toothbrushingEvent|highHeartRateEvent|lowHeartRateEvent|irregularHeartRhythmEvent|lowCardioFitnessEvent|appleWalkingSteadinessEvent|environmentalAudioExposureEvent|headphoneAudioExposureEvent|sleepApneaEvent|hypertensionEvent|menstrualFlow|intermenstrualBleeding|infrequentMenstrualCycles|irregularMenstrualCycles|persistentIntermenstrualBleeding|prolongedMenstrualPeriods|ovulationTestResult|pregnancyTestResult|progesteroneTestResult|cervicalMucusQuality|sexualActivity|contraceptive|pregnancy|lactation|bleedingAfterPregnancy|bleedingDuringPregnancy|menopausalState|bleedingAfterMenopause|abdominalCramps|acne|appetiteChanges|bladderIncontinence|bloating|breastPain|chestTightnessOrPain|chills|constipation|coughing|diarrhea|dizziness|drySkin|fainting|fatigue|fever|generalizedBodyAche|hairLoss|headache|heartburn|hotFlashes|lossOfSmell|lossOfTaste|lowerBackPain|memoryLapse|moodChanges|nausea|nightSweats|pelvicPain|rapidPoundingOrFlutteringHeartbeat|runnyNose|shortnessOfBreath|sinusCongestion|skippedHeartbeat|sleepChanges|soreThroat|vaginalDryness|vomiting|wheezing)\\.(countToday|count7d|durationToday|duration7d)$"
         }
       ]
     },

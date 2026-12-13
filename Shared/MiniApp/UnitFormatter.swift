@@ -46,6 +46,10 @@ struct UnitFormatter {
         case .water:
             if isUS { return unit(value / 29.5735295625, "fl oz", digits: 0...1) }
             return value < 1000 ? unit(value, "ml", digits: 0...0) : unit(value / 1000, "l", digits: 0...2)
+        case .swimDistance:
+            return isUS ? unit(value / 0.9144, "yd", digits: 0...0) : unit(value, "m", digits: 0...0)
+        case .depth:
+            return isUS ? unit(value / 0.3048, "ft", digits: 0...1) : unit(value, "m", digits: 0...1)
         case .symbol:
             return symbol.map { unit(value, $0, digits: 0...1) } ?? number(value, digits: 0...1)
         }

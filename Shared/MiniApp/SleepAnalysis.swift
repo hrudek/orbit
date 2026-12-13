@@ -6,13 +6,15 @@ public struct SleepSample: Hashable, Sendable {
     public enum Stage: Int, Sendable {
         case inBed = 0, asleepUnspecified = 1, awake = 2, core = 3, deep = 4, rem = 5
 
-        /// Where samples from several sources overlap, the higher rank decides.
+        /// Where samples from several sources overlap, the higher rank decides. Awake ranks highest:
+        /// when any source saw the owner awake, that time is awake, even if another source scored
+        /// it as a sleep stage.
         var rank: Int {
             switch self {
             case .inBed: 0
             case .asleepUnspecified: 1
-            case .awake: 2
-            case .core, .deep, .rem: 3
+            case .core, .deep, .rem: 2
+            case .awake: 3
             }
         }
 
@@ -62,7 +64,7 @@ public enum SleepAnalysis {
     /// A session with this much sleep is a main sleep, not a nap.
     public static let mainSleep: TimeInterval = 3 * 60 * 60
 
-    /// Merges overlapping samples (a stage wins over awake, awake over unspecified sleep, that over
+    /// Merges overlapping samples (awake wins over a stage, a stage over unspecified sleep, that over
     /// in bed) and splits them into sessions, oldest first.
     public static func sessions(from samples: [SleepSample]) -> [SleepSession] {
         let samples = samples.filter { $0.end > $0.start }
