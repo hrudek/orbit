@@ -2,66 +2,58 @@ import SwiftUI
 
 struct ContentView: View {
     let model: OrbitModel
-    @State private var selection: OrbitDestination?
+    /// Home is the root; mini-apps, Apps, Settings and settings pages open on top as windows.
+    @State private var path: [OrbitDestination] = []
+    @State private var drawerOpen = false
+    @State private var prompt = ""
+    @AppStorage(Appearance.designKey) private var design = OrbitDesign.default
+    @AppStorage(Appearance.wallpaperKey) private var wallpaper = WallpaperChoice.automatic
     @State private var widgetPreview: MiniAppManifest?
     @State private var composer: MiniAppComposer?
     @State private var deleting: MiniAppManifest?
     @State private var t3Task: T3TaskDraft?
     @State private var failure: String?
     @State private var offerDataAccess = false
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// Logs open as a sheet: the screen brings its own navigation, toolbar and search.
+    @State private var logsShown = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var theme: OrbitTheme {
+        OrbitTheme(design: design, night: colorScheme == .dark)
+    }
 
     var body: some View {
-        NavigationSplitView {
-            List(selection: $selection) {
-                Label("Übersicht", systemImage: "circle.hexagongrid")
-                    .tag(OrbitDestination.overview)
-                Section("Mini-Apps") {
-                    ForEach(model.miniApps) { app in
-                        MiniAppRow(app: app)
-                            .tag(OrbitDestination.miniApp(app.id))
-                    }
-                    if model.miniApps.isEmpty {
-                        Text("Keine Mini-Apps")
-                            .foregroundStyle(.secondary)
-                    }
-                    Button("Neue Mini-App", systemImage: "plus") { compose(nil) }
-                }
-                Section("Einrichtung") {
-                    ForEach(SetupArea.allCases) { area in
-                        SetupRow(area: area, status: status(of: area))
-                            .tag(OrbitDestination.setup(area))
-                    }
-                }
-                Section("Diagnostics") {
-                    Label("Logs", systemImage: "doc.text.magnifyingglass")
-                        .tag(OrbitDestination.logs)
-                }
-            }
-            .navigationTitle("Orbit")
-            .refreshable { await model.executor.sync() }
-            .safeAreaInset(edge: .bottom) {
-                Text("Version \(Bundle.main.marketingVersion)")
-                    .font(.footnote.monospaced())
-                    .foregroundStyle(.tertiary)
-                    .padding(.bottom, 8)
-            }
-        } detail: {
-            detail
+        GeometryReader { geometry in
+            // The inner (unfolded) display is big in both orientations (about 700 × 1000 pt); the outer display
+            // and a phone, also in landscape, are not.
+            let wide = min(geometry.size.width, geometry.size.height) >= 560 && geometry.size.width >= 600
+            // The iPhone Duo's system column is a trailing inset in portrait, which other iPhones don't have.
+            let column = wide || (geometry.safeAreaInsets.trailing > 20 && geometry.size.height > geometry.size.width)
+            shell(wide: wide, column: column, size: geometry.size)
         }
+        .environment(\.orbitTheme, theme)
+        .tint(theme.accent)
         .sheet(item: $widgetPreview) { app in
             NavigationStack {
                 WidgetGallery(app: app, snapshot: model.snapshot)
                     .toolbar {
-                        Button("Fertig") { widgetPreview = nil }
+                        Button("Done") { widgetPreview = nil }
                     }
             }
+            .environment(\.orbitTheme, theme)
+            .tint(theme.accent)
         }
         .sheet(item: $composer) { composer in
             MiniAppComposerSheet(composer: composer, provider: model.aiProvider ?? model.aiSettings.provider, snapshot: model.snapshot,
                                  executor: model.executor, current: composer.original.flatMap { model.manifest(id: $0.id) }) {
                 save($0, base: composer.original)
             }
+            .environment(\.orbitTheme, theme)
+            .tint(theme.accent)
+        }
+        .sheet(isPresented: $logsShown) {
+            LogsScreen(model: model, logs: .shared)
+                .tint(theme.accent)
         }
         .sheet(isPresented: $offerDataAccess) {
             PermissionsOnboarding(permissions: model.permissions, changed: model.dataAccessChanged) {
@@ -73,25 +65,20 @@ struct ContentView: View {
             T3TaskSheet(executor: model.executor, miniApp: draft.miniApp, instruction: "")
         }
         .modifier(ExecutorApprovalAlert(executor: model.executor))
-        .confirmationDialog("Mini-App löschen?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
+        .confirmationDialog("Delete mini-app?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
                             titleVisibility: .visible, presenting: deleting) { app in
-            Button("„\(app.name)“ löschen", role: .destructive) { delete(app) }
+            Button("Delete “\(app.name)”", role: .destructive) { delete(app) }
         } message: { _ in
-            Text("Widgets, die sie zeigen, werden leer.")
+            Text("Widgets that show it become empty.")
         }
-        .alert("Fehler", isPresented: Binding { failure != nil } set: { if !$0 { failure = nil } }) {
+        .alert("Error", isPresented: Binding { failure != nil } set: { if !$0 { failure = nil } }) {
             Button("OK") {}
         } message: {
             Text(failure ?? "")
         }
-        .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
-            if sizeClass == .regular, selection == nil {
-                selection = .overview
-            }
-        }
         .onOpenURL { url in
             if url.isFileURL {
-                selection = .logs
+                logsShown = true
                 Task { await LogsModel.shared.importFiles([url]) }
             } else if let route = OrbitRoute(url: url) {
                 open(route)
@@ -105,19 +92,145 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder private var detail: some View {
-        switch selection {
-        case .overview:
-            OverviewScreen(apps: model.miniApps, snapshot: model.snapshot,
-                           statuses: Dictionary(uniqueKeysWithValues: SetupArea.allCases.map { ($0, status(of: $0)) }),
-                           create: { compose(nil) }) {
-                selection = $0
+    @ViewBuilder private func shell(wide: Bool, column: Bool, size: CGSize) -> some View {
+        let showsSidebar = wide && design == .bergsee
+        ZStack(alignment: .leading) {
+            WallpaperView(design: design, choice: wallpaper,
+                          display: WallpaperDisplay(width: size.width, height: size.height))
+            HStack(spacing: 0) {
+                if showsSidebar {
+                    OrbitSidebar(content: sidebarContent)
+                        .frame(width: theme.sidebarWidth)
+                        .orbitSurface(.panel, radius: theme.windowRadius - 6)
+                        .padding(10)
+                } else if wide {
+                    OrbitRail(content: sidebarContent, needsAttention: needsAttention) { setDrawer(true) }
+                        .padding(10)
+                }
+                NavigationStack(path: $path) {
+                    OrbitHome(design: design, wide: wide, apps: model.miniApps, prompt: $prompt,
+                              needsAttention: needsAttention,
+                              actions: HomeActions(openDrawer: { setDrawer(true) }, open: navigate, newMiniApp: { compose(nil) },
+                                                   submit: submitPrompt))
+                        .containerBackground(.clear, for: .navigation)
+                        .modifier(systemColumn(visible: column))
+                        .navigationDestination(for: OrbitDestination.self) { destination in
+                            screen(for: destination)
+                                .containerBackground(.clear, for: .navigation)
+                                .modifier(systemColumn(visible: column))
+                        }
+                }
             }
+            if !showsSidebar {
+                drawer(width: min(320, size.width * 0.84))
+            }
+        }
+        .animation(.smooth(duration: 0.3), value: drawerOpen)
+    }
+
+    @ViewBuilder private func drawer(width: CGFloat) -> some View {
+        if drawerOpen {
+            theme.scrim
+                .ignoresSafeArea()
+                .onTapGesture { setDrawer(false) }
+                .transition(.opacity)
+            OrbitSidebar(content: sidebarContent) { setDrawer(false) }
+                .frame(width: width)
+                .frame(maxHeight: .infinity)
+                .orbitSurface(.window, radius: theme.windowRadius)
+                .padding(.vertical, 6)
+                .padding(.leading, 6)
+                .transition(.move(edge: .leading))
+                .gesture(DragGesture().onEnded { value in
+                    if value.translation.width < -60 { setDrawer(false) }
+                })
+        }
+    }
+
+    private func systemColumn(visible: Bool) -> SystemColumnToolbar {
+        SystemColumnToolbar(visible: visible, canGoBack: !path.isEmpty, back: goBack, newMiniApp: { compose(nil) })
+    }
+
+    private var sidebarContent: SidebarContent {
+        SidebarContent(apps: model.miniApps, synced: model.executor.isConnected,
+                       statuses: [(SetupArea.executor, "Executor"), (.ai, "AI provider"), (.permissions, "Data access"), (.watch, "Watch")]
+                           .map { SidebarStatus(area: $0.0, title: $0.1, status: status(of: $0.0)) },
+                       current: path.last ?? .overview, version: Bundle.main.marketingVersion,
+                       open: { destination in
+                           setDrawer(false)
+                           navigate(destination)
+                       },
+                       newMiniApp: {
+                           setDrawer(false)
+                           compose(nil)
+                       })
+    }
+
+    /// The dot on the Orbit button: Executor needs a new sign-in or the AI flow has no provider.
+    private var needsAttention: Bool {
+        model.executor.needsSignIn || model.aiProvider == nil
+    }
+
+    private func setDrawer(_ open: Bool) {
+        drawerOpen = open
+    }
+
+    private func navigate(_ destination: OrbitDestination) {
+        if destination == .logs {
+            logsShown = true
+        } else {
+            path = OrbitRoute(destination: destination).path
+        }
+    }
+
+    private func goBack() {
+        if !path.isEmpty {
+            path.removeLast()
+        }
+    }
+
+    private func submitPrompt() {
+        let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else {
+            compose(nil)
+            return
+        }
+        prompt = ""
+        compose(nil, instruction: text)
+    }
+
+    @ViewBuilder private func screen(for destination: OrbitDestination) -> some View {
+        switch destination {
+        case .overview:
+            EmptyView()
+        case .apps:
+            AppsScreen(apps: model.miniApps, synced: model.executor.isConnected, close: goBack, open: navigate,
+                       newMiniApp: { compose(nil) }, ask: { compose(nil, instruction: $0) })
+        case .settings:
+            SettingsScreen(design: $design, wallpaper: $wallpaper,
+                           statuses: Dictionary(uniqueKeysWithValues: SetupArea.allCases.map { ($0, status(of: $0)) }),
+                           version: Bundle.main.marketingVersion, close: goBack, openLogs: { logsShown = true })
+        case .logs:
+            EmptyView()
+        case .setup(let area):
+            OrbitWindow(title: area.title, subtitle: status(of: area).text, icon: .system(area.symbol),
+                        closeIsBack: path.count > 1, close: goBack) {
+                detail(for: destination)
+                    .scrollContentBackground(.hidden)
+            }
+        case .miniApp:
+            detail(for: destination)
+        }
+    }
+
+    @ViewBuilder private func detail(for destination: OrbitDestination) -> some View {
+        switch destination {
         case .miniApp(let id):
             if let app = model.manifest(id: id) {
                 MiniAppScreen(app: app, snapshot: model.snapshot, healthNotice: model.healthNotice(for: app),
                               source: model.executor.source(of: app.id),
-                              hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected) { action in
+                              hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected,
+                              close: goBack) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
                     case .edit: compose(app)
@@ -129,7 +242,9 @@ struct ContentView: View {
                     }
                 }
             } else {
-                ContentUnavailableView("Mini-App nicht gefunden", systemImage: "circle.hexagongrid")
+                OrbitWindow(title: "Not found", icon: .system("circle.hexagongrid"), close: goBack) {
+                    ContentUnavailableView("This mini-app no longer exists", systemImage: "circle.hexagongrid")
+                }
             }
         case .setup(.health):
             HealthScreen(state: model.health.state, status: status(of: .health), recordsRequested: model.health.recordsRequested,
@@ -145,10 +260,8 @@ struct ContentView: View {
             AIProvidersScreen(model: model)
         case .setup(.executor):
             ExecutorScreen(executor: model.executor)
-        case .logs:
-            LogsScreen(model: model, logs: .shared)
-        case nil:
-            ContentUnavailableView("Bereich wählen", systemImage: "circle.hexagongrid")
+        case .overview, .apps, .settings, .logs:
+            EmptyView()
         }
     }
 
@@ -156,21 +269,21 @@ struct ContentView: View {
         switch area {
         case .health:
             switch model.health.state {
-            case .unavailable: SetupStatus("Nicht verfügbar", .secondary)
-            case .notRequested: SetupStatus("Freigeben", .orange)
-            case .requested: SetupStatus("Angefragt", .green)
+            case .unavailable: SetupStatus("Not available", .secondary)
+            case .notRequested: SetupStatus("Allow", .orange)
+            case .requested: SetupStatus("Requested", .green)
             }
         case .widgets:
             model.miniApps.contains { !$0.widgets.families.isEmpty }
-                ? SetupStatus("Bereit", .green)
-                : SetupStatus("Keine Widgets", .secondary)
+                ? SetupStatus("Ready", .green)
+                : SetupStatus("No widgets", .secondary)
         case .watch:
             switch model.watch.state {
-            case .checking: SetupStatus("Wird geprüft", .secondary)
-            case .unsupported: SetupStatus("Nicht verfügbar", .secondary)
-            case .notPaired: SetupStatus("Keine Watch", .secondary)
-            case .appMissing: SetupStatus("Nicht installiert", .orange)
-            case .connected: SetupStatus("Verbunden", .green)
+            case .checking: SetupStatus("Checking", .secondary)
+            case .unsupported: SetupStatus("Not available", .secondary)
+            case .notPaired: SetupStatus("No watch", .secondary)
+            case .appMissing: SetupStatus("Not installed", .orange)
+            case .connected: SetupStatus("Connected", .green)
             }
         case .permissions:
             model.permissions.status
@@ -181,22 +294,31 @@ struct ContentView: View {
             case nil: SetupStatus(model.aiSettings.provider == .appleIntelligence ? "Not available" : "No key", .orange)
             }
         case .executor:
-            model.executor.needsSignIn ? SetupStatus("Erneut anmelden", .orange)
-                : model.executor.isConnected ? SetupStatus("Verbunden", .green) : SetupStatus("Nicht verbunden", .secondary)
+            model.executor.needsSignIn ? SetupStatus("Sign in again", .orange)
+                : !model.executor.isConnected ? SetupStatus("Not connected", .secondary)
+                : model.executor.lastSync.map { SetupStatus("Synced \($0.formatted(date: .omitted, time: .shortened))", .green) }
+                ?? SetupStatus("Connected", .green)
         }
     }
 
-    private func compose(_ original: MiniAppManifest?) {
-        composer = MiniAppComposer(original: original, existingIDs: Set(model.miniApps.map(\.id))) {
+    /// Opens the prompt sheet: empty for a new mini-app, with the manifest for an edit, or already sending
+    /// an instruction from the home field, a chip or the Apps search.
+    private func compose(_ original: MiniAppManifest?, instruction: String? = nil) {
+        let composer = MiniAppComposer(original: original, existingIDs: Set(model.miniApps.map(\.id))) {
             try model.makeGenerator()
         }
+        if let instruction {
+            composer.instruction = instruction
+            composer.submit()
+        }
+        self.composer = composer
     }
 
     private func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) {
         perform {
             try model.save(manifest, base: base)
             composer = nil
-            selection = .miniApp(manifest.id)
+            navigate(.miniApp(manifest.id))
         }
     }
 
@@ -204,9 +326,7 @@ struct ContentView: View {
         Task {
             do {
                 try await model.delete(id: app.id)
-                if selection == .miniApp(app.id) {
-                    selection = horizontalSizeClass == .regular ? .overview : nil
-                }
+                path.removeAll { $0 == .miniApp(app.id) }
             } catch {
                 failure = error.localizedDescription
             }
@@ -225,7 +345,12 @@ struct ContentView: View {
         if case .miniApp(let id) = route.destination, model.manifest(id: id) == nil {
             return
         }
-        selection = route.destination
+        path = route.destination == .logs ? [] : route.path
+        logsShown = route.destination == .logs
+        drawerOpen = route.drawer
+        if route.prompt {
+            compose(nil)
+        }
         widgetPreview = route.widgetPreview.flatMap { model.manifest(id: $0) }
     }
 }

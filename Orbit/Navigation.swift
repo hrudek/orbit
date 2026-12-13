@@ -16,7 +16,7 @@ enum SetupArea: String, CaseIterable, Identifiable {
         case .widgets: "Widgets"
         case .watch: "Watch"
         case .permissions: "Data Access"
-        case .ai: "KI-Anbieter"
+        case .ai: "AI providers"
         case .executor: "Executor"
         }
     }
@@ -34,29 +34,53 @@ enum SetupArea: String, CaseIterable, Identifiable {
 }
 
 enum OrbitDestination: Hashable {
+    /// Home: the clock and the prompt.
     case overview
     case miniApp(String)
     case setup(SetupArea)
+    /// The launcher with every mini-app, shortcuts and system pages.
+    case apps
+    case settings
     case logs
 }
 
-/// Where `orbit://<route>` leads: `overview`, `miniapp/<id>`, `health`, `widgets`, `widgets/<id>` (the mini-app
-/// with its widget preview on top), `watch`, `permissions`, `ai`, `executor`, `logs`. Screenshots pass the same route as `-OrbitRoute`.
+/// Where `orbit://<route>` leads: `overview` (home), `drawer` (home with the drawer open), `prompt` (the prompt
+/// sheet), `apps`, `settings`, `logs`, `miniapp/<id>`, `health`, `widgets`, `widgets/<id>` (the mini-app with its widget
+/// preview on top), `watch`, `permissions`, `ai`, `executor`. Screenshots pass the same route as `-OrbitRoute`.
 struct OrbitRoute: Equatable {
     var destination: OrbitDestination
     var widgetPreview: String?
+    /// Opens the drawer over home (outer display) on top of the destination.
+    var drawer = false
+    /// Opens the prompt sheet for a new mini-app.
+    var prompt = false
 
-    init(destination: OrbitDestination, widgetPreview: String? = nil) {
+    init(destination: OrbitDestination, widgetPreview: String? = nil, drawer: Bool = false, prompt: Bool = false) {
         self.destination = destination
         self.widgetPreview = widgetPreview
+        self.drawer = drawer
+        self.prompt = prompt
+    }
+
+    /// The navigation path that shows the destination: home is the root, settings pages sit on top of Settings.
+    var path: [OrbitDestination] {
+        switch destination {
+        case .overview: []
+        case .setup: [.settings, destination]
+        default: [destination]
+        }
     }
 
     init?(url: URL) {
         guard url.scheme == OrbitShared.urlScheme, let host = url.host() else { return nil }
         let id = url.pathComponents.dropFirst().first
         switch (host, id) {
-        case ("overview", nil): self.init(destination: .overview)
+        case ("overview", nil), ("home", nil): self.init(destination: .overview)
+        case ("drawer", nil): self.init(destination: .overview, drawer: true)
+        case ("prompt", nil): self.init(destination: .overview, prompt: true)
         case ("logs", nil): self.init(destination: .logs)
+        case ("apps", nil): self.init(destination: .apps)
+        case ("settings", nil): self.init(destination: .settings)
         case ("miniapp", let id?): self.init(destination: .miniApp(id))
         case ("widgets", let id?): self.init(destination: .miniApp(id), widgetPreview: id)
         case (let name, nil):

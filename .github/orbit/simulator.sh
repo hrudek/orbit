@@ -82,6 +82,21 @@ launch() {
   xcrun simctl launch "$udid" "$bundle" -OrbitDemoData YES "$@" >/dev/null
 }
 
+# Both designs (Settings › Design, -OrbitDesign e|f): home, the drawer, Apps, a mini-app window, Settings with the
+# design and wallpaper pickers, and the prompt. In dark mode only home and a window, to check the night wallpapers.
+shoot_designs() {
+  local udid=$1 name=$2 appearance=$3 design route routes
+  routes=(overview drawer apps miniapp/steps settings prompt)
+  [[ "$appearance" == dark ]] && routes=(overview miniapp/steps)
+  for design in e f; do
+    for route in "${routes[@]}"; do
+      launch "$udid" dev.rudek.orbit -OrbitDemoMiniApps "$fixtures" -OrbitDesign "$design" -OrbitRoute "$route"
+      sleep "${ROUTE_SECONDS:-7}"
+      capture "$udid" "$out/$name-$design-$appearance-${route//\//-}"
+    done
+  done
+}
+
 shoot() {
   local name=$1 type=$2 runtime=$3 app=$4 bundle=$5 udid route
   udid=$(xcrun simctl create "Orbit $name" "$type" "$runtime")
@@ -105,10 +120,12 @@ shoot() {
       sleep "${ROUTE_SECONDS:-7}"
       capture "$udid" "$out/$name-${route//\//-}"
     done
+    shoot_designs "$udid" "$name" light
     xcrun simctl ui "$udid" appearance dark
     launch "$udid" "$bundle" -OrbitDemoMiniApps "$fixtures" -OrbitRoute miniapp/steps
     sleep "${ROUTE_SECONDS:-7}"
     capture "$udid" "$out/$name-dark"
+    shoot_designs "$udid" "$name" dark
   else
     launch "$udid" "$bundle" -OrbitDemoMiniApps "$fixtures" -OrbitMiniApp steps
     sleep "${ROUTE_SECONDS:-7}"
