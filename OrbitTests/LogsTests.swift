@@ -232,6 +232,19 @@ private func entry(_ message: String, level: OrbitLogLevel = .info, source: Orbi
     @Test func readsBase256Sizes() {
         #expect(TarScanner.size([0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01, 0x00]) == 256)
         #expect(TarScanner.size(Array("00000001750\0".utf8)[...]) == 1000)
+        #expect(TarScanner.size(([0x80] + [UInt8](repeating: 0xFF, count: 11))[...]) == nil)
+        #expect(TarScanner.size([UInt8](repeating: 0xFF, count: 12)[...]) == nil)
+    }
+
+    @Test func stopsAtADamagedSize() {
+        var header = [UInt8](repeating: 0, count: 512)
+        header.replaceSubrange(0..<5, with: Array("a.log".utf8))
+        header.replaceSubrange(124..<136, with: [0x80] + Array(repeating: 0xFF, count: 11))
+        header[156] = UInt8(ascii: "0")
+        var scanner = TarScanner()
+        scanner.feed(Data(header) + Data(repeating: 0x41, count: 1024))
+        #expect(scanner.finished)
+        #expect(scanner.texts.isEmpty)
     }
 
     @Test func gzipHeaders() {

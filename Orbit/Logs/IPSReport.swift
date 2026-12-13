@@ -29,8 +29,23 @@ struct IPSReport: Sendable {
 
     enum ParseError: Error, LocalizedError {
         case notIPS
+        case tooLarge
 
-        var errorDescription: String? { "The file is not an .ips diagnostic report." }
+        var errorDescription: String? {
+            switch self {
+            case .notIPS: "The file is not an .ips diagnostic report."
+            case .tooLarge: "The file is too large for an .ips diagnostic report."
+            }
+        }
+    }
+
+    /// Real reports are well under a megabyte; anything far larger is not read into memory.
+    static let maxFileBytes = 16 * 1024 * 1024
+
+    init(url: URL) throws {
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size <= Self.maxFileBytes else { throw ParseError.tooLarge }
+        try self.init(data: Data(contentsOf: url))
     }
 
     var kind: String {

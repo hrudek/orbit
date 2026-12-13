@@ -378,7 +378,7 @@ struct ImportedLogView: View {
             do {
                 switch item.kind {
                 case .report:
-                    return .text(try IPSReport(data: Data(contentsOf: item.url)).summary)
+                    return .text(try IPSReport(url: item.url).summary)
                 case .sysdiagnose:
                     return .archive(try SysdiagnoseArchive.read(url: item.url))
                 case .text:

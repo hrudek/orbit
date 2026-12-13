@@ -87,7 +87,11 @@ struct TarScanner {
             finished = true
             return
         }
-        let size = Self.size(bytes[124..<136])
+        // A size that is negative or does not fit means the archive is damaged: stop reading it.
+        guard let size = Self.size(bytes[124..<136]) else {
+            finished = true
+            return
+        }
         let type = bytes[156]
         var name = Self.string(bytes[0..<100])
         if bytes[257..<262].elementsEqual("ustar".utf8) {
@@ -135,9 +139,16 @@ struct TarScanner {
     }
 
     /// Octal, NUL- or space-terminated; GNU base-256 when the high bit of the first byte is set.
-    static func size(_ field: ArraySlice<UInt8>) -> Int {
+    /// Nil for a negative base-256 value (sign bit 0x40) or one that does not fit in an `Int`.
+    static func size(_ field: ArraySlice<UInt8>) -> Int? {
         if let first = field.first, first & 0x80 != 0 {
-            return field.dropFirst().reduce(Int(first & 0x7F)) { $0 << 8 | Int($1) }
+            guard first & 0x40 == 0 else { return nil }
+            var value = Int(first & 0x3F)
+            for byte in field.dropFirst() {
+                guard value <= Int.max >> 8 else { return nil }
+                value = value << 8 | Int(byte)
+            }
+            return value
         }
         let digits = field.prefix { $0 != 0 && $0 != 0x20 }.drop { $0 == 0x20 }
         return Int(String(decoding: digits, as: UTF8.self), radix: 8) ?? 0

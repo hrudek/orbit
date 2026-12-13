@@ -79,7 +79,7 @@ final class LogsModel {
                 let copy = folder.appending(path: url.lastPathComponent)
                 try FileManager.default.copyItem(at: url, to: copy)
                 if ImportedLog.kind(of: copy) == .report {
-                    _ = try IPSReport(data: Data(contentsOf: copy))
+                    _ = try IPSReport(url: copy)
                 }
             } catch {
                 problems.append("\(url.lastPathComponent): \(error.localizedDescription)")
@@ -169,7 +169,7 @@ final class LogsModel {
     nonisolated private static func entries(for item: ImportedLog) -> [OrbitLogEntry] {
         switch item.kind {
         case .report:
-            guard let report = try? IPSReport(data: Data(contentsOf: item.url)) else { return [] }
+            guard let report = try? IPSReport(url: item.url) else { return [] }
             return [report.entry(fileName: item.name, importedAt: item.importedAt)]
         case .sysdiagnose:
             return [OrbitLogEntry(date: item.importedAt, level: .notice, source: .imported, subsystem: "sysdiagnose", category: "Sysdiagnose",
