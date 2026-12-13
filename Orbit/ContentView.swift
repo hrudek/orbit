@@ -5,6 +5,8 @@ struct ContentView: View {
     /// Home is the root; mini-apps, Apps, Settings and settings pages open on top as windows.
     @State private var path: [OrbitDestination] = []
     @State private var drawerOpen = false
+    /// How far the edge swipe has pulled the drawer out, while the finger is down.
+    @State private var drawerPull: CGFloat?
     @State private var prompt = ""
     @AppStorage(Appearance.designKey) private var design = OrbitDesign.default
     @AppStorage(Appearance.wallpaperKey) private var wallpaper = WallpaperChoice.automatic
@@ -112,7 +114,7 @@ struct ContentView: View {
                 }
                 NavigationStack(path: $path) {
                     OrbitHome(design: design, wide: wide, apps: model.miniApps, prompt: $prompt,
-                              needsAttention: needsAttention, drawerOpen: drawerOpen && !showsSidebar,
+                              needsAttention: needsAttention, drawerOpen: (drawerOpen || drawerPull != nil) && !showsSidebar,
                               executorConnected: model.executor.isConnected,
                               actions: HomeActions(openDrawer: { setDrawer(true) }, open: navigate, newMiniApp: { compose(nil) },
                                                    submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) }))
@@ -124,18 +126,58 @@ struct ContentView: View {
                                 .modifier(systemColumn(visible: column))
                         }
                 }
+                .simultaneousGesture(edgeSwipe(width: drawerWidth(size)), including: edgeSwipeEnabled(wide: wide) ? .all : .subviews)
             }
             if !showsSidebar {
-                drawer(width: min(320, size.width * 0.84))
+                drawer(width: drawerWidth(size))
             }
         }
         .animation(.smooth(duration: 0.3), value: drawerOpen)
     }
 
+    private func drawerWidth(_ size: CGSize) -> CGFloat {
+        min(320, size.width * 0.84)
+    }
+
+    /// The swipe from the left edge works on home only: not in a pushed window, where the system swipes back,
+    /// not under a sheet, and not on the inner display, where the sidebar or rail stays visible.
+    private func edgeSwipeEnabled(wide: Bool) -> Bool {
+        !wide && !drawerOpen && path.isEmpty && composer == nil && widgetPreview == nil && t3Task == nil
+            && !logsShown && !offerDataAccess
+    }
+
+    /// Pulls the drawer out with the finger from the left edge; it opens past 40 % or on a quick flick, else snaps back.
+    private func edgeSwipe(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .onChanged { value in
+                guard drawerPull != nil || (value.startLocation.x <= 22
+                    && value.translation.width > abs(value.translation.height)) else { return }
+                drawerPull = min(max(value.translation.width, 0), width)
+            }
+            .onEnded { value in
+                guard let pull = drawerPull else { return }
+                let flick = value.predictedEndTranslation.width - value.translation.width > 120
+                if pull > width * 0.4 || (flick && pull > 0) {
+                    withAnimation(.smooth(duration: 0.3)) {
+                        drawerOpen = true
+                        drawerPull = nil
+                    }
+                } else {
+                    withAnimation(.smooth(duration: 0.25)) {
+                        drawerPull = 0
+                    } completion: {
+                        drawerPull = nil
+                    }
+                }
+            }
+    }
+
     @ViewBuilder private func drawer(width: CGFloat) -> some View {
-        if drawerOpen {
+        if drawerOpen || drawerPull != nil {
+            let progress = drawerPull.map { $0 / width } ?? 1
             theme.scrim
                 .ignoresSafeArea()
+                .opacity(progress)
                 .onTapGesture { setDrawer(false) }
                 .transition(.opacity)
             OrbitSidebar(content: sidebarContent) { setDrawer(false) }
@@ -144,6 +186,7 @@ struct ContentView: View {
                 .orbitSurface(.window, radius: theme.windowRadius)
                 .padding(.vertical, 6)
                 .padding(.leading, 6)
+                .offset(x: drawerPull.map { $0 - width - 6 } ?? 0)
                 .transition(.move(edge: .leading))
                 .gesture(DragGesture().onEnded { value in
                     if value.translation.width < -60 { setDrawer(false) }
