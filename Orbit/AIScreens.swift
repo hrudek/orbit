@@ -53,7 +53,7 @@ private struct AIProviderSection: View {
         Section(kind.title) {
             LabeledContent("API-Schlüssel") {
                 Text(masked ?? "Nicht hinterlegt")
-                    .foregroundStyle(masked == nil ? .orange : .secondary)
+                    .foregroundStyle(masked == nil ? Color.orange : Color.secondary)
             }
             SecureField(masked == nil ? "Schlüssel einfügen" : "Neuen Schlüssel einfügen", text: $newKey)
                 .textInputAutocapitalization(.never)
@@ -77,7 +77,6 @@ private struct AIProviderSection: View {
                     .multilineTextAlignment(.trailing)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .onSubmit { model.aiSettings.setModel(modelID, for: kind) }
             }
             if let message {
                 Text(message).foregroundStyle(.red)

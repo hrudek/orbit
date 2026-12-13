@@ -53,7 +53,6 @@ final class MiniAppComposer: Identifiable {
                 let manifest = try await generator.generate(request)
                 self?.finish(manifest)
             } catch is CancellationError {
-                // cancel() already moved on.
             } catch {
                 self?.fail(error)
             }
@@ -79,7 +78,6 @@ final class MiniAppComposer: Identifiable {
         phase = draft == nil ? .prompting : .preview
     }
 
-    /// Tests wait for the running request.
     func waitForRequest() async {
         await task?.value
     }

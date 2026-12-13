@@ -48,7 +48,6 @@ enum ManifestExtractor {
         guard parts.count >= 3 else { return [] }
         return stride(from: 1, to: parts.count - 1, by: 2).map { index in
             let block = parts[index]
-            // Drop the info string (`json`) on the fence line.
             if let newline = block.firstIndex(of: "\n") { return block[block.index(after: newline)...] }
             return block[...]
         }
