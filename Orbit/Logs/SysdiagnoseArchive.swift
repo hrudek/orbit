@@ -66,8 +66,8 @@ struct TarScanner {
                     textBytes += kept.count
                     kind = .text(index: index, room: room - kept.count)
                     if kept.count < piece.count { texts[index].truncated = true }
-                case .longName(let name): kind = .longName(name + piece)
-                case .pax(let records): kind = .pax(records + piece)
+                case .longName(let name): kind = .longName(name + piece.prefix(Self.maxMetadataBytes - name.count))
+                case .pax(let records): kind = .pax(records + piece.prefix(Self.maxMetadataBytes - records.count))
                 }
                 data = Data(data.dropFirst(take))
                 remaining -= take
@@ -88,7 +88,7 @@ struct TarScanner {
             return
         }
         // A size that is negative or does not fit means the archive is damaged: stop reading it.
-        guard let size = Self.size(bytes[124..<136]) else {
+        guard let size = Self.size(bytes[124..<136]), size >= 0 else {
             finished = true
             return
         }
@@ -138,8 +138,12 @@ struct TarScanner {
         }
     }
 
+    /// The most of a long name or PAX header kept; the rest is skipped.
+    static let maxMetadataBytes = 64 * 1024
+
     /// Octal, NUL- or space-terminated; GNU base-256 when the high bit of the first byte is set.
-    /// Nil for a negative base-256 value (sign bit 0x40) or one that does not fit in an `Int`.
+    /// Nil for a negative base-256 value (sign bit 0x40), one that does not fit in an `Int`, or a field
+    /// with anything but octal digits.
     static func size(_ field: ArraySlice<UInt8>) -> Int? {
         if let first = field.first, first & 0x80 != 0 {
             guard first & 0x40 == 0 else { return nil }
@@ -151,7 +155,9 @@ struct TarScanner {
             return value
         }
         let digits = field.prefix { $0 != 0 && $0 != 0x20 }.drop { $0 == 0x20 }
-        return Int(String(decoding: digits, as: UTF8.self), radix: 8) ?? 0
+        // Octal digits only: `Int(_:radix:)` would also take a sign, and "-1" is no size.
+        guard digits.allSatisfy({ (0x30...0x37).contains($0) }) else { return nil }
+        return digits.isEmpty ? 0 : Int(String(decoding: digits, as: UTF8.self), radix: 8)
     }
 
     private static func string<C: Collection<UInt8>>(_ bytes: C) -> String {

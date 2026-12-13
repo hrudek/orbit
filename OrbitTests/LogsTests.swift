@@ -234,17 +234,27 @@ private func entry(_ message: String, level: OrbitLogLevel = .info, source: Orbi
         #expect(TarScanner.size(Array("00000001750\0".utf8)[...]) == 1000)
         #expect(TarScanner.size(([0x80] + [UInt8](repeating: 0xFF, count: 11))[...]) == nil)
         #expect(TarScanner.size([UInt8](repeating: 0xFF, count: 12)[...]) == nil)
+        #expect(TarScanner.size(Array("-1\0\0\0\0\0\0\0\0\0\0".utf8)[...]) == nil)
+        #expect(TarScanner.size(Array("+7\0\0\0\0\0\0\0\0\0\0".utf8)[...]) == nil)
+        #expect(TarScanner.size(Array("00000000009\0".utf8)[...]) == nil)
+        #expect(TarScanner.size([UInt8](repeating: 0, count: 12)[...]) == 0)
     }
 
-    @Test func stopsAtADamagedSize() {
+    @Test(arguments: [[0x80] + [UInt8](repeating: 0xFF, count: 11), Array("-1\0\0\0\0\0\0\0\0\0\0".utf8)])
+    func stopsAtADamagedSize(field: [UInt8]) {
         var header = [UInt8](repeating: 0, count: 512)
         header.replaceSubrange(0..<5, with: Array("a.log".utf8))
-        header.replaceSubrange(124..<136, with: [0x80] + Array(repeating: 0xFF, count: 11))
+        header.replaceSubrange(124..<136, with: field)
         header[156] = UInt8(ascii: "0")
-        var scanner = TarScanner()
-        scanner.feed(Data(header) + Data(repeating: 0x41, count: 1024))
-        #expect(scanner.finished)
-        #expect(scanner.texts.isEmpty)
+        for chunk in [1, 4096] {
+            var scanner = TarScanner()
+            let archive = Data(header) + Data(repeating: 0x41, count: 1024)
+            for start in stride(from: 0, to: archive.count, by: chunk) {
+                scanner.feed(archive.subdata(in: start..<min(start + chunk, archive.count)))
+            }
+            #expect(scanner.finished)
+            #expect(scanner.texts.isEmpty)
+        }
     }
 
     @Test func gzipHeaders() {
