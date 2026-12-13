@@ -19,6 +19,7 @@ final class OrbitModel {
     let aiSettings = AISettings()
     /// The default provider has a key.
     private(set) var aiReady = false
+    let executor: ExecutorService
 
     @ObservationIgnored private let miniAppStore = MiniAppStore.shared
     @ObservationIgnored private let snapshotStore = SnapshotStore.shared
@@ -28,21 +29,30 @@ final class OrbitModel {
     private init() {
         demoMode = UserDefaults.standard.bool(forKey: "OrbitDemoData")
         let builtinURLs = MiniAppStore.builtinURLs(in: .main)
-        builtins = Dictionary(builtinURLs.compactMap { try? MiniAppManifest.decode(Data(contentsOf: $0)) }.map { ($0.id, $0) },
-                              uniquingKeysWith: { first, _ in first })
+        let bundled = Dictionary(builtinURLs.compactMap { try? MiniAppManifest.decode(Data(contentsOf: $0)) }.map { ($0.id, $0) },
+                                 uniquingKeysWith: { first, _ in first })
+        builtins = bundled
         miniAppStore.installBuiltins(from: builtinURLs)
         miniApps = miniAppStore.all()
         snapshot = snapshotStore.load()
+        executor = ExecutorService(store: KeychainExecutorCredentialStore(),
+                                   applier: MiniAppSyncApplier(store: .shared, builtinIDs: Set(bundled.keys)),
+                                   clientVersion: Bundle.main.marketingVersion)
         steps.publish = { [weak self] points in self?.publish(points) }
+        executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
         refreshAIStatus()
     }
 
     // MARK: Mini-apps
 
     /// Saves a generated or edited mini-app; the widget picker reads the store on its next query.
+    /// Own mini-apps also go to Executor when "In Executor speichern" is on.
     func save(_ manifest: MiniAppManifest) throws {
         try miniAppStore.save(manifest)
         miniAppsChanged()
+        if builtins[manifest.id] == nil {
+            Task { await executor.publish(manifest) }
+        }
     }
 
     func delete(id: String) throws {
@@ -105,6 +115,10 @@ final class OrbitModel {
         if demoMode {
             publish(DataSnapshot.steps(6_843, at: .now))
             return
+        }
+        Task {
+            await executor.syncIfStale()
+            await executor.refreshTasks()
         }
         await steps.requestAuthorization()
         steps.startObserving()

@@ -131,7 +131,9 @@ struct MiniAppComposerSheet: View {
     @Bindable var composer: MiniAppComposer
     let providerTitle: String
     let snapshot: DataSnapshot
+    @Bindable var executor: ExecutorService
     let save: (MiniAppManifest) -> Void
+    @State private var sendingToT3 = false
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
 
@@ -144,6 +146,10 @@ struct MiniAppComposerSheet: View {
         }
         .interactiveDismissDisabled(composer.phase == .generating || composer.draft != nil)
         .onDisappear { composer.cancel() }
+        .sheet(isPresented: $sendingToT3) {
+            T3TaskSheet(executor: executor, miniApp: composer.original, launched: { dismiss() },
+                        instruction: composer.instruction)
+        }
     }
 
     private var title: String {
@@ -181,6 +187,14 @@ struct MiniAppComposerSheet: View {
         case .preview:
             if let draft = composer.draft {
                 MiniAppDraftPreview(app: draft, snapshot: snapshot)
+                    .safeAreaInset(edge: .top) {
+                        if executor.isConnected {
+                            Toggle("In Executor speichern", isOn: $executor.publishMiniApps)
+                                .padding(.horizontal)
+                                .padding(.vertical, 8)
+                                .background(.bar)
+                        }
+                    }
             }
         case .failed(let message):
             ContentUnavailableView {
@@ -200,6 +214,10 @@ struct MiniAppComposerSheet: View {
         ToolbarItemGroup(placement: .bottomBar) {
             if composer.phase == .preview {
                 Button("Ändern …", systemImage: "sparkles") { composer.refine() }
+            }
+            if composer.phase == .prompting, executor.isConnected {
+                Button("An T3 Code senden", systemImage: "paperplane") { sendingToT3 = true }
+                    .disabled(!composer.canSubmit)
             }
         }
     }

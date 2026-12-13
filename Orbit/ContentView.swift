@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var keyboard = KeyboardStatus.current()
     @State private var composer: MiniAppComposer?
     @State private var deleting: MiniAppManifest?
+    @State private var t3Task: T3TaskDraft?
     @State private var failure: String?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
@@ -36,6 +37,7 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("Orbit")
+            .refreshable { await model.executor.sync() }
             .safeAreaInset(edge: .bottom) {
                 Text("Version \(Bundle.main.marketingVersion)")
                     .font(.footnote.monospaced())
@@ -54,10 +56,15 @@ struct ContentView: View {
             }
         }
         .sheet(item: $composer) { composer in
-            MiniAppComposerSheet(composer: composer, providerTitle: model.aiSettings.provider.title, snapshot: model.snapshot) {
+            MiniAppComposerSheet(composer: composer, providerTitle: model.aiSettings.provider.title, snapshot: model.snapshot,
+                                 executor: model.executor) {
                 save($0)
             }
         }
+        .sheet(item: $t3Task) { draft in
+            T3TaskSheet(executor: model.executor, miniApp: draft.miniApp, instruction: "")
+        }
+        .modifier(ExecutorApprovalAlert(executor: model.executor))
         .confirmationDialog("Mini-App löschen?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
                             titleVisibility: .visible, presenting: deleting) { app in
             Button("„\(app.name)“ löschen", role: .destructive) { delete(app) }
@@ -102,12 +109,14 @@ struct ContentView: View {
         case .miniApp(let id):
             if let app = model.manifest(id: id) {
                 MiniAppScreen(app: app, snapshot: model.snapshot, isBuiltin: model.builtins[app.id] != nil,
-                              isModifiedBuiltin: model.isModifiedBuiltin(app)) { action in
+                              isModifiedBuiltin: model.isModifiedBuiltin(app), source: model.executor.source(of: app.id),
+                              canSendToT3: model.executor.isConnected) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
                     case .edit: compose(app)
                     case .delete: deleting = app
                     case .restore: perform { try model.restoreBuiltin(id: app.id) }
+                    case .sendToT3: t3Task = T3TaskDraft(miniApp: app)
                     }
                 }
             } else {
@@ -121,6 +130,8 @@ struct ContentView: View {
             KeyboardScreen(status: status(of: .keyboard))
         case .setup(.ai):
             AIProvidersScreen(model: model)
+        case .setup(.executor):
+            ExecutorScreen(executor: model.executor)
         case nil:
             ContentUnavailableView("Bereich wählen", systemImage: "circle.hexagongrid")
         }
@@ -148,6 +159,8 @@ struct ContentView: View {
             }
         case .ai:
             model.aiReady ? SetupStatus("Bereit", .green) : SetupStatus("Kein Schlüssel", .orange)
+        case .executor:
+            model.executor.isConnected ? SetupStatus("Verbunden", .green) : SetupStatus("Nicht verbunden", .secondary)
         }
     }
 
@@ -189,6 +202,12 @@ struct ContentView: View {
         selection = route.destination
         widgetPreview = route.widgetPreview.flatMap { model.manifest(id: $0) }
     }
+}
+
+/// A mini-app to send to T3 Code from its menu.
+struct T3TaskDraft: Identifiable {
+    let id = UUID()
+    var miniApp: MiniAppManifest?
 }
 
 struct MiniAppRow: View {
