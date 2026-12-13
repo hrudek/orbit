@@ -45,8 +45,6 @@ check_intents() {
   done
   echo "- $(basename "$appex") lists the mini-app picker (intent, entity, query)" >> "$summary"
 }
-check_intents "$watch_app/PlugIns/OrbitWatchWidgets.appex"
-check_intents "$ios_app/PlugIns/OrbitWidgets.appex"
 
 xcrun simctl help > "$RUNNER_TEMP/simulator-logs/simctl-help.txt" 2>&1 || true
 for command in $(grep -oiE '^ +[a-z_-]*(fold|posture|hinge|state)[a-z_-]*' "$RUNNER_TEMP/simulator-logs/simctl-help.txt" | tr -d ' '); do
@@ -86,6 +84,8 @@ build OrbitWatch 'watchOS Simulator'
 ios_app="$derived/Build/Products/Debug-iphonesimulator/Orbit.app"
 watch_app="$derived/Build/Products/Debug-watchsimulator/OrbitWatch.app"
 [[ -d "$ios_app/Watch/OrbitWatch.app" ]] || { echo 'The iOS app does not embed the Watch app'; exit 1; }
+check_intents "$watch_app/PlugIns/OrbitWatchWidgets.appex"
+check_intents "$ios_app/PlugIns/OrbitWidgets.appex"
 
 # A multi-display device (iPhone Duo: inner and outer screen) needs --display; the error lists them. The simulator
 # can't unfold, so the inner display (`LCD-1`) is always black: only the others are captured. The first capture of
