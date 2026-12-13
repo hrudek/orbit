@@ -75,7 +75,7 @@ enum LogHandoff {
 /// (DeepSeek runs in JSON mode), so the reply is `{"summary": …}`; plain text is shown as is.
 enum LogAnalysis {
     static let system = """
-    You review logs exported from Orbit, an iPhone app with widgets and a keyboard extension. \
+    You review logs exported from Orbit, an iPhone app with widgets. \
     Reply in English with JSON only, shaped {"summary": "<text>"}. The summary lists the errors that matter, \
     each with its likely cause and a next step, as at most 8 short bullet points starting with "• ". \
     Ignore routine info and debug noise. If there are no errors, say so in one sentence. \

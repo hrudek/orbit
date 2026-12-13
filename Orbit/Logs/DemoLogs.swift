@@ -11,7 +11,6 @@ enum DemoLogs {
             OrbitLogEntry(date: at(4), level: .notice, source: .widgets, category: "timeline", message: "Built timeline for Steps (systemSmall)"),
             OrbitLogEntry(date: at(6), level: .debug, source: .osLog, subsystem: "com.apple.network", category: "connection",
                           message: "nw_connection_start [C4] started"),
-            OrbitLogEntry(date: at(9), level: .info, source: .keyboard, category: "lifecycle", message: "Keyboard opened"),
             OrbitLogEntry(date: at(30), level: .error, source: .metricKit, category: "Hang", message: "Hang: 2.4 sec",
                           detail: "MetricKit hang\nhangDuration: 2.4 sec\n\nCall stack (attributed thread):\n0  Orbit  + 482112\n1  SwiftUI  + 91234"),
             OrbitLogEntry(date: at(95), level: .fault, source: .imported, subsystem: "dev.rudek.orbit", category: "Crash",

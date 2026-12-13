@@ -67,7 +67,7 @@ struct LogsScreen: View {
                 if filtered.isEmpty && !logs.isLoading {
                     if logs.entries.isEmpty {
                         ContentUnavailableView("No logs yet", systemImage: "doc.text.magnifyingglass",
-                                               description: Text("Orbit, its widgets and its keyboard write here. Import .ips reports or a sysdiagnose with the menu."))
+                                               description: Text("Orbit and its widgets write here. Import .ips reports or a sysdiagnose with the menu."))
                     } else {
                         ContentUnavailableView.search(text: filter.text)
                     }
@@ -108,7 +108,7 @@ struct LogsScreen: View {
             .confirmationDialog("Clear the Orbit log?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Clear", role: .destructive) { Task { await logs.clearBuffer() } }
             } message: {
-                Text("Removes what the app, widgets and keyboard wrote. Imported files and MetricKit reports stay.")
+                Text("Removes what the app and widgets wrote. Imported files and MetricKit reports stay.")
             }
         }
     }

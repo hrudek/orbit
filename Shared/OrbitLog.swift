@@ -19,13 +19,12 @@ public enum OrbitLogLevel: String, Codable, CaseIterable, Comparable, Sendable {
 /// Where an entry came from. The app and its extensions write to the shared ring buffer; the
 /// other sources are read or imported by the Logs screen.
 public enum OrbitLogSource: String, Codable, CaseIterable, Sendable {
-    case app, widgets, keyboard, osLog, metricKit, imported
+    case app, widgets, osLog, metricKit, imported
 
     public var title: String {
         switch self {
         case .app: "Orbit app"
         case .widgets: "Widgets"
-        case .keyboard: "Keyboard"
         case .osLog: "System log (this launch)"
         case .metricKit: "MetricKit"
         case .imported: "Imported files"

@@ -5,14 +5,14 @@ The Logs screen (sidebar › Diagnostics › Logs, or `orbit://logs`) shows what
 ## What an iOS app cannot do
 
 - **Read the whole device's log.** `OSLogStore(scope: .system)` is unavailable on iOS; only `.currentProcessIdentifier` works. There is no public API or entitlement that gives an App Store or TestFlight app other processes' unified log entries. Private entitlements are out of scope.
-- **Read its extensions' unified log.** Widgets and the keyboard are separate processes, so the app's `OSLogStore` never contains their entries. The Watch app runs on another device and is not covered.
+- **Read its extensions' unified log.** Widgets are a separate process, so the app's `OSLogStore` never contains their entries. The Watch app runs on another device and is not covered.
 - **Stream device logs live.** That needs a computer: on Linux, libimobiledevice's `idevicesyslog` over USB (or `pymobiledevice3 syslog live`); on a Mac, Console.app or `log stream` against a paired device. This is out of scope for the app.
 
 ## Sources the app does read
 
 | Source | What | Limits |
 | --- | --- | --- |
-| Orbit app, Widgets, Keyboard | `OrbitLog` (Shared/OrbitLog.swift) writes JSON Lines to `Logs/orbit-log.jsonl` in the App Group and mirrors each entry to `os.Logger` (subsystem `dev.rudek.orbit`). | The file is capped at 512 KB; past that, the oldest lines are dropped down to 384 KB. Writers in one process share a lock, and writers in different processes use `flock` on a lock file. The keyboard runs without Full Access, so iOS can deny it the App Group container and its entries may be missing. |
+| Orbit app, Widgets | `OrbitLog` (Shared/OrbitLog.swift) writes JSON Lines to `Logs/orbit-log.jsonl` in the App Group and mirrors each entry to `os.Logger` (subsystem `dev.rudek.orbit`). | The file is capped at 512 KB; past that, the oldest lines are dropped down to 384 KB. Writers in one process share a lock, and writers in different processes use `flock` on a lock file. |
 | System log (this launch) | `OSLogStore(scope: .currentProcessIdentifier)`: Orbit's own process, including messages from Apple frameworks inside it. | Only the current launch. At most the newest 2,000 entries. Entries already in the shared buffer are not shown twice. |
 | MetricKit | `MXDiagnosticPayload`s for Orbit: crashes, hangs, CPU and disk-write exceptions, slow launches. Stored as JSON in `Logs/MetricKit/`. | Since iOS 15, diagnostics arrive at the next launch after the event. iOS collects them only while Share With App Developers is on (Analytics & Improvements). The simulator gets none. |
 | Imported files | Files the user exports from iOS and opens in Orbit. See below. | Copied into Application Support/ImportedLogs. Delete them by swiping. |
