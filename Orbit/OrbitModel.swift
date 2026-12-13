@@ -14,6 +14,8 @@ final class OrbitModel {
     let demoMode: Bool
     let steps = StepCounter()
     let health = HealthAccess()
+    let systemData: SystemDataProvider
+    let permissions: DataPermissions
     /// Built-in mini-apps: not deletable, restorable after an AI edit.
     let builtins: [String: MiniAppManifest]
     let apiKeys: any APIKeyStore = KeychainAPIKeyStore()
@@ -39,9 +41,15 @@ final class OrbitModel {
         executor = ExecutorService(store: KeychainExecutorCredentialStore(),
                                    applier: MiniAppSyncApplier(store: .shared, builtinIDs: Set(bundled.keys)),
                                    clientVersion: Bundle.main.marketingVersion)
+        let live = LiveSystemDataReaders(health: health)
+        let readers: any SystemDataReading = demoMode ? DemoSystemDataReaders() : live
+        systemData = SystemDataProvider(readers: readers)
+        permissions = DataPermissions(readers: readers)
         steps.publish = { [weak self] points in self?.publish(points) }
         health.publish = { [weak self] points in self?.publish(points) }
+        systemData.publish = { [weak self] sources in self?.publish(sources) }
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
+        live.requestHealth = { [weak self] in await self?.requestHealthAccess() }
         refreshAIStatus()
     }
 
@@ -155,6 +163,7 @@ final class OrbitModel {
     func becameActive() async {
         if demoMode {
             publish(DataSnapshot.steps(6_843, at: .now))
+            await permissions.refresh()
             return
         }
         Task {
@@ -165,15 +174,36 @@ final class OrbitModel {
         await steps.refresh()
         steps.startLiveUpdates()
         await readHealth()
+        await permissions.refresh()
+        await systemData.refresh()
+        systemData.startLiveUpdates()
+    }
+
+    /// After a permission dialog: read the sources that became available.
+    func dataAccessChanged() async {
+        guard !demoMode else { return }
+        await readHealth()
+        await systemData.refresh()
+        systemData.startLiveUpdates()
     }
 
     func enteredBackground() {
         steps.stopLiveUpdates()
+        systemData.stopLiveUpdates()
         reloadWidgetsIfNeeded(force: true)
     }
 
     private func publish(_ points: [String: DataPoint]) {
         snapshot.merge(points)
+        snapshotChanged()
+    }
+
+    private func publish(_ sources: [SystemDataKey.Source: [String: DataPoint]]) {
+        snapshot.replace(sources)
+        snapshotChanged()
+    }
+
+    private func snapshotChanged() {
         do {
             try snapshotStore.save(snapshot)
         } catch {

@@ -51,7 +51,11 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSHealthShareUsageDescription: Orbit liest deine Health-Daten wie Schritte, Schlaf, Herzfrequenz und Trainings, um sie in deinen Mini-Apps und Widgets anzuzeigen.
         NSHealthUpdateUsageDescription: Orbit schreibt Gesundheitsdaten nur, wenn eine Mini-App das ausdrücklich tut.
-        NSMotionUsageDescription: Orbit nutzt Bewegungsdaten für Schrittzähler und Aktivität.
+        NSMotionUsageDescription: Orbit uses motion data for the step counter and shows in mini-apps whether you are walking, running, cycling or driving.
+        NSCalendarsFullAccessUsageDescription: Orbit shows your next events in mini-apps and widgets. Orbit only reads and never changes events.
+        NSRemindersFullAccessUsageDescription: Orbit shows open and due reminders in mini-apps and widgets. Orbit only reads.
+        NSLocationWhenInUseUsageDescription: Orbit shows your place and its weather in mini-apps and widgets. For the weather, your location rounded to about one kilometer is sent to Open-Meteo.
+        NSContactsUsageDescription: Orbit shows upcoming birthdays of your contacts in mini-apps and widgets. Orbit only reads names and birthdays.
         NFCReaderUsageDescription: Orbit liest NFC-Tags, um Mini-Apps und Aktionen auszulösen.
         NSHomeKitUsageDescription: Orbit steuert dein Zuhause aus Mini-Apps und Widgets.
         NSSiriUsageDescription: Orbit stellt Aktionen seiner Mini-Apps für Siri bereit.
@@ -75,6 +79,8 @@ targets:
       - Orbit/MiniApps
       - Orbit/Navigation.swift
       - Orbit/SetupState.swift
+      - Orbit/SystemData
+      - Orbit/HealthAccess.swift
       - Orbit/AI
       - Orbit/Executor
       - Orbit/Health
@@ -99,6 +105,8 @@ targets:
       - OrbitWidgets
       - Shared
       - Orbit/Health
+      - Orbit/SystemData/EventKitReader.swift
+      - Orbit/SystemData/BatteryReader.swift
     info:
       path: OrbitWidgets/Info.plist
       properties:
@@ -108,6 +116,10 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
         NSHealthShareUsageDescription: Orbit liest deine Health-Daten, um sie in deinen Widgets anzuzeigen.
+        NSCalendarsFullAccessUsageDescription: Orbit shows your next events in widgets.
+        NSRemindersFullAccessUsageDescription: Orbit shows due reminders in widgets.
+        NSLocationWhenInUseUsageDescription: Orbit shows the weather where you are in widgets.
+        NSWidgetWantsLocation: true
     settings:
       base:
         APPLICATION_EXTENSION_API_ONLY: YES

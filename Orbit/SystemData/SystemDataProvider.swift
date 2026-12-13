@@ -1,0 +1,159 @@
+import Foundation
+#if canImport(os)
+import os
+#endif
+
+/// The system frameworks behind the non-Health data keys. The live implementation wraps EventKit,
+/// Contacts, CoreLocation, CoreMotion and UIDevice; tests use a fake.
+@MainActor
+protocol SystemDataReading: AnyObject {
+    func access(_ source: Permission) async -> DataAccess
+    /// Shows the iOS dialog for the source when iOS still allows one.
+    func request(_ source: Permission) async
+    func events(in interval: DateInterval) async -> [CalendarEvent]
+    func openReminders() async -> [ReminderItem]
+    func birthdays() async -> [Birthday]
+    /// The current coordinates (no names yet), nil when unknown.
+    func currentLocation() async -> Place?
+    /// The place with its town and a short address filled in, where the geocoder knows them.
+    func geocode(_ place: Place) async -> Place
+    func battery() -> BatteryStatus
+    /// Calls `update` with each detected activity while the app is open.
+    func startMotionUpdates(_ update: @escaping @MainActor (MotionActivity) -> Void)
+    func stopMotionUpdates()
+}
+
+/// Reads calendar, reminders, contacts, location and weather when the app becomes active, keeps the
+/// raw data, and publishes the keys of every source: again every minute while the app is open, so
+/// "next event" and "overdue" follow the clock.
+@MainActor
+final class SystemDataProvider {
+    /// Replaces all keys of each given source in the snapshot.
+    var publish: ([SystemDataKey.Source: [String: DataPoint]]) -> Void = { _ in }
+
+    let readers: any SystemDataReading
+    private let weather: WeatherClient
+    private let cacheStore: SystemDataCacheStore
+    private let calendar: Calendar
+    private let clock: () -> Date
+    private var cache: SystemDataCache
+    private var events: [CalendarEvent]?
+    private var reminders: [ReminderItem]?
+    private var published: [SystemDataKey.Source: [String: DataPoint]] = [:]
+    private var ticker: Task<Void, Never>?
+    private var lastRefresh: Date?
+
+    /// A known place is geocoded again after moving this far or after `placeLifetime`.
+    static let placeDistance: Double = 500
+    static let placeLifetime: TimeInterval = 60 * 60
+    /// While the app is open, calendar, reminders and location are read again this often.
+    static let refreshInterval: TimeInterval = 5 * 60
+
+    init(readers: any SystemDataReading, weather: WeatherClient = WeatherClient(), cacheStore: SystemDataCacheStore = .shared,
+         calendar: Calendar = .autoupdatingCurrent, clock: @escaping () -> Date = { .now }) {
+        self.readers = readers
+        self.weather = weather
+        self.cacheStore = cacheStore
+        self.calendar = calendar
+        self.clock = clock
+        cache = cacheStore.load()
+    }
+
+    func refresh() async {
+        let now = clock()
+        lastRefresh = now
+        events = await readers.access(.calendar).allowsReading
+            ? await readers.events(in: CalendarData.window(at: now, calendar: calendar)) : nil
+        reminders = await readers.access(.reminders).allowsReading ? await readers.openReminders() : nil
+        cache.birthdays = await readers.access(.contacts).allowsReading ? await readers.birthdays() : nil
+        if await readers.access(.location).allowsReading {
+            if let here = await readers.currentLocation() {
+                await update(place: here, at: now)
+            }
+        } else {
+            cache.place = nil
+            cache.weather = nil
+        }
+        do {
+            try cacheStore.save(cache)
+        } catch {
+            log("Saving the system data cache failed: \(error.localizedDescription)")
+        }
+        recompute()
+    }
+
+    private func update(place here: Place, at now: Date) async {
+        let moved = cache.place.map {
+            $0.distance(toLatitude: here.latitude, longitude: here.longitude) >= Self.placeDistance
+                || now.timeIntervalSince($0.updatedAt) >= Self.placeLifetime
+        } ?? true
+        if moved {
+            cache.place = await readers.geocode(here)
+        }
+        guard cache.weatherIsStale(at: now, latitude: here.latitude, longitude: here.longitude) else { return }
+        do {
+            cache.weather = try await weather.report(latitude: here.latitude, longitude: here.longitude, at: now)
+        } catch {
+            log("Fetching the weather failed: \(error.localizedDescription)")
+        }
+    }
+
+    /// Computes the keys at the current time from what was last read; publishes only what changed.
+    func recompute() {
+        let now = clock()
+        var sources = cache.points(at: now, timeZone: calendar.timeZone)
+        for source in [SystemDataKey.Source.contacts, .location, .weather] where sources[source] == nil {
+            sources[source] = [:]
+        }
+        sources[.calendar] = events.map { CalendarData.points($0, at: now, calendar: calendar) } ?? [:]
+        sources[.reminders] = reminders.map { ReminderData.points($0, at: now, calendar: calendar) } ?? [:]
+        sources[.battery] = readers.battery().points(at: now)
+        let changed = sources.filter { source, points in !Self.sameValues(published[source], points) }
+        guard !changed.isEmpty else { return }
+        published.merge(changed) { _, new in new }
+        publish(changed)
+    }
+
+    /// Motion updates and the minute ticker, while the app is in the foreground.
+    func startLiveUpdates() {
+        readers.startMotionUpdates { [weak self] activity in
+            guard let self else { return }
+            publish([.motion: activity.points(at: clock())])
+        }
+        ticker?.cancel()
+        ticker = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                await self?.tick()
+            }
+        }
+    }
+
+    private func tick() async {
+        if let lastRefresh, clock().timeIntervalSince(lastRefresh) < Self.refreshInterval {
+            recompute()
+        } else {
+            await refresh()
+        }
+    }
+
+    func stopLiveUpdates() {
+        readers.stopMotionUpdates()
+        ticker?.cancel()
+        ticker = nil
+    }
+
+    /// Values and expiry, not `updatedAt`: recomputing every minute must not count as a change.
+    private static func sameValues(_ old: [String: DataPoint]?, _ new: [String: DataPoint]) -> Bool {
+        guard let old, old.count == new.count else { return false }
+        return new.allSatisfy { key, point in
+            old[key].map { $0.value == point.value && $0.expiresAt == point.expiresAt } ?? false
+        }
+    }
+
+    private func log(_ message: String) {
+        #if canImport(os)
+        Logger.orbit.error("\(message, privacy: .public)")
+        #endif
+    }
+}

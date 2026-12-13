@@ -32,6 +32,8 @@ public enum DataSource: Hashable, Sendable {
     /// `health.steps.*`: the app's step counter (HealthKit and CoreMotion).
     case steps
     case health(HealthSource)
+    /// Calendar, reminders, contacts, location, weather, motion and battery (`Orbit/SystemData`).
+    case system(SystemDataKey.Source)
 
     /// Identifies the source in `DataCatalog.sourceTitles`.
     public var name: String {
@@ -39,6 +41,7 @@ public enum DataSource: Hashable, Sendable {
         case .clock: "clock"
         case .steps: "steps"
         case .health(let health): health.name
+        case .system(let system): system.rawValue
         }
     }
 }
@@ -174,7 +177,8 @@ public enum DataCatalog {
     /// German list of what mini-apps can show, for explanations.
     public static var availableSummary: String {
         let titles = ["clock", "steps", "sleep", "workout", "activity", "characteristic", "stateOfMind", "assessment", "ecg",
-                      "recordings", "medication", "visionPrescription"].compactMap { sourceTitles[$0]?.title }
+                      "recordings", "medication", "visionPrescription", "calendar", "reminders", "contacts", "location",
+                      "weather", "motion", "battery"].compactMap { sourceTitles[$0]?.title }
         return titles.joined(separator: ", ")
             + " und \(healthTypes.count) weitere Health-Datentypen wie Herzfrequenz, Gewicht, Ernährung und Symptome"
     }

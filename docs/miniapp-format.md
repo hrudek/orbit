@@ -265,6 +265,124 @@ Glasses and contact lens prescriptions from the Health app. iOS shares them only
 | `health.visionPrescription.latest.issued` | date | – | When the latest prescription was issued. |
 | `health.visionPrescription.latest.expires` | date | – | When it expires; missing without an expiry date. |
 
+### Calendar
+
+Read with EventKit once calendar access is allowed; widgets read the calendar themselves. Keys a source leaves out (fewer than three events) read as missing.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `calendar.next.title` | text | – | The next timed event that has not ended (today or tomorrow, a running one included): its title. |
+| `calendar.next.start` | date | – | Its start. |
+| `calendar.next.end` | date | – | Its end. |
+| `calendar.next.location` | text | – | Its location, if set. |
+| `calendar.next.calendar` | text | – | The name of its calendar. |
+| `calendar.next.color` | text | – | Its calendar color as `#RRGGBB`. |
+| `calendar.next2.title` | text | – | The second timed event that has not ended (today or tomorrow, a running one included): its title. |
+| `calendar.next2.start` | date | – | Its start. |
+| `calendar.next2.end` | date | – | Its end. |
+| `calendar.next2.location` | text | – | Its location, if set. |
+| `calendar.next2.calendar` | text | – | The name of its calendar. |
+| `calendar.next2.color` | text | – | Its calendar color as `#RRGGBB`. |
+| `calendar.next3.title` | text | – | The third timed event that has not ended (today or tomorrow, a running one included): its title. |
+| `calendar.next3.start` | date | – | Its start. |
+| `calendar.next3.end` | date | – | Its end. |
+| `calendar.next3.location` | text | – | Its location, if set. |
+| `calendar.next3.calendar` | text | – | The name of its calendar. |
+| `calendar.next3.color` | text | – | Its calendar color as `#RRGGBB`. |
+| `calendar.today.count` | number | count | Events today, all-day events included. |
+| `calendar.today.remaining` | number | count | Events today that have not ended. |
+| `calendar.tomorrow.count` | number | count | Events tomorrow. |
+| `calendar.freeUntil` | date | – | While no timed event is running: the start of the next one (today or tomorrow). |
+| `calendar.busyUntil` | date | – | While a timed event is running: its end, extended by events that follow without a gap. |
+
+### Reminders
+
+Open reminders from all lists, read with EventKit; widgets read them themselves.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `reminders.open.count` | number | count | Open reminders. |
+| `reminders.today.count` | number | count | Open reminders due today or earlier, like the Today list. |
+| `reminders.overdue.count` | number | count | Open reminders past their due time; one with a date but no time is overdue after its day. |
+| `reminders.next.title` | text | – | The next open reminder by due date (overdue ones first): its title. |
+| `reminders.next.due` | date | – | Its due date. |
+| `reminders.next.list` | text | – | Its list. |
+| `reminders.next2.title` | text | – | The second open reminder by due date (overdue ones first): its title. |
+| `reminders.next2.due` | date | – | Its due date. |
+| `reminders.next2.list` | text | – | Its list. |
+| `reminders.next3.title` | text | – | The third open reminder by due date (overdue ones first): its title. |
+| `reminders.next3.due` | date | – | Its due date. |
+| `reminders.next3.list` | text | – | Its list. |
+
+### Birthdays
+
+Birthdays from Contacts, read by the app and cached for widgets.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `contacts.birthdays.count` | number | count | Contacts' birthdays in the next 30 days, today included. |
+| `contacts.birthdays.next.name` | text | – | The next birthday within 30 days: the contact's name. |
+| `contacts.birthdays.next.date` | date | – | The day of the birthday; 29 February falls on 28 February in other years. |
+| `contacts.birthdays.next.days` | number | count | Days until it, 0 is today. |
+| `contacts.birthdays.next.age` | number | count | The age reached, when the birth year is known. |
+| `contacts.birthdays.next2.name` | text | – | The second birthday within 30 days: the contact's name. |
+| `contacts.birthdays.next2.date` | date | – | The day of the birthday; 29 February falls on 28 February in other years. |
+| `contacts.birthdays.next2.days` | number | count | Days until it, 0 is today. |
+| `contacts.birthdays.next2.age` | number | count | The age reached, when the birth year is known. |
+| `contacts.birthdays.next3.name` | text | – | The third birthday within 30 days: the contact's name. |
+| `contacts.birthdays.next3.date` | date | – | The day of the birthday; 29 February falls on 28 February in other years. |
+| `contacts.birthdays.next3.days` | number | count | Days until it, 0 is today. |
+| `contacts.birthdays.next3.age` | number | count | The age reached, when the birth year is known. |
+
+### Location
+
+The device location while the app is open (when-in-use access), reverse-geocoded.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `location.place` | text | – | The town or city of the last known location. |
+| `location.name` | text | – | A short address or place name there. |
+| `location.latitude` | number | decimal | Its latitude in degrees. |
+| `location.longitude` | number | decimal | Its longitude in degrees. |
+| `location.updated` | date | – | When the location was determined. |
+
+### Weather
+
+A 2-day Open-Meteo forecast for the last known location (rounded to about 1 km), fetched at most every 30 minutes by the app or a widget. Values follow the hour and day of the view's date.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `weather.temperature` | number | temperature | Temperature this hour. |
+| `weather.condition` | text | – | The condition, e.g. `Light rain`. |
+| `weather.symbol` | text | – | An SF Symbol name for the condition (night variants at night). |
+| `weather.code` | number | count | The WMO weather code. |
+| `weather.high` | number | temperature | Today's high. |
+| `weather.low` | number | temperature | Today's low. |
+| `weather.precipitation` | number | percent | Today's highest chance of precipitation. |
+| `weather.sunrise` | date | – | Today's sunrise. |
+| `weather.sunset` | date | – | Today's sunset. |
+| `weather.updated` | date | – | When the forecast was fetched. |
+
+### Motion
+
+Core Motion's activity detection while the app is open.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `motion.activity` | text | – | The current activity: `Still`, `Walking`, `Running`, `Cycling`, `Driving` or `Unknown`. Missing 30 minutes after the app last saw it. |
+| `motion.activity.symbol` | text | – | An SF Symbol name for it. |
+| `motion.updated` | date | – | When the activity was detected. |
+
+### Battery
+
+The device battery; widgets read it themselves.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `device.battery.level` | number | percent | Battery charge. |
+| `device.battery.state` | text | – | `Charging`, `Full`, `On battery` or `Unknown`. |
+| `device.battery.charging` | number | count | 1 while plugged in, else 0. |
+
 ### Health data by type
 
 Every readable HealthKit quantity and category type is a key `health.<type>.<aggregation>`, for
