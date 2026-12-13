@@ -34,6 +34,20 @@ step() {
   note "$1 ($((took / 60))m $((took % 60))s)"
 }
 
+# The face editor runs the complication's mini-app picker from the App Intents metadata of the watch widget
+# extension: the intent, the entity and its query must all be extracted there.
+check_intents() {
+  local appex=$1 metadata type
+  metadata=$(find "$appex" -type d -name Metadata.appintents | head -n 1)
+  [[ -n "$metadata" ]] || { echo "No App Intents metadata in $(basename "$appex")"; return 1; }
+  for type in SelectMiniAppIntent MiniAppEntity MiniAppQuery; do
+    grep -rqa "$type" "$metadata" || { echo "$type is missing from the App Intents metadata of $(basename "$appex")"; return 1; }
+  done
+  echo "- $(basename "$appex") lists the mini-app picker (intent, entity, query)" >> "$summary"
+}
+check_intents "$watch_app/PlugIns/OrbitWatchWidgets.appex"
+check_intents "$ios_app/PlugIns/OrbitWidgets.appex"
+
 xcrun simctl help > "$RUNNER_TEMP/simulator-logs/simctl-help.txt" 2>&1 || true
 for command in $(grep -oiE '^ +[a-z_-]*(fold|posture|hinge|state)[a-z_-]*' "$RUNNER_TEMP/simulator-logs/simctl-help.txt" | tr -d ' '); do
   xcrun simctl help "$command" > "$RUNNER_TEMP/simulator-logs/simctl-help-$command.txt" 2>&1 || true
