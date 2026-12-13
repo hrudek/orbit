@@ -21,7 +21,7 @@ struct MiniAppScreen: View {
 
     private var subtitle: String {
         if hasConflict { return "Mini-app · conflict" }
-        return source == nil ? "Mini-app · on this iPhone" : "Mini-app · synced"
+        return source == nil ? "Mini-app · local" : "Mini-app · synced"
     }
 
     var body: some View {

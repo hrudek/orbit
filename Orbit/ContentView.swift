@@ -24,8 +24,9 @@ struct ContentView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            // The inner (unfolded) display is wide; the outer display and a phone in portrait are not.
-            let wide = geometry.size.width > geometry.size.height && geometry.size.width >= 700
+            // The inner (unfolded) display is big in both orientations (about 700 × 1000 pt); the outer display
+            // and a phone, also in landscape, are not.
+            let wide = min(geometry.size.width, geometry.size.height) >= 560 && geometry.size.width >= 600
             shell(wide: wide, size: geometry.size)
         }
         .environment(\.orbitTheme, theme)
@@ -92,7 +93,8 @@ struct ContentView: View {
     @ViewBuilder private func shell(wide: Bool, size: CGSize) -> some View {
         let showsSidebar = wide && design == .bergsee
         ZStack(alignment: .leading) {
-            WallpaperView(design: design, choice: wallpaper, display: wide ? .inner : .outer)
+            WallpaperView(design: design, choice: wallpaper,
+                          display: WallpaperDisplay(width: size.width, height: size.height))
             HStack(spacing: 0) {
                 if showsSidebar {
                     OrbitSidebar(content: sidebarContent)

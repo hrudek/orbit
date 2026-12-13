@@ -27,7 +27,7 @@ struct OrbitWindow<Actions: View, Content: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(alignment: .top) {
-            LinearGradient(colors: [(tint ?? theme.accent).opacity(theme.night ? 0.28 : 0.18), .clear],
+            LinearGradient(colors: [(tint ?? theme.accent).opacity(theme.isGlass ? (theme.night ? 0.28 : 0.18) : 0.07), .clear],
                            startPoint: .top, endPoint: .bottom)
                 .frame(height: 220)
                 .allowsHitTesting(false)
