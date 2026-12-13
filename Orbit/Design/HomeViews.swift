@@ -234,7 +234,7 @@ private struct ChipLabelStyle: LabelStyle {
     }
 }
 
-/// The dock: the Apps launcher, then the first mini-apps.
+/// The dock: the mini-apps pinned to it, then, set apart by a faint divider, the Apps launcher on the right.
 private struct OrbitDock: View {
     let apps: [MiniAppManifest]
     let openApps: () -> Void
@@ -244,6 +244,21 @@ private struct OrbitDock: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            ForEach(apps) { app in
+                Button { open(app.id) } label: {
+                    OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 52)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(app.name)
+                .unpinMenu(from: .dock) { unpin(app.id) }
+            }
+            if !apps.isEmpty {
+                Capsule()
+                    .fill(theme.night ? Color.white.opacity(0.18) : theme.primary.opacity(0.14))
+                    .frame(width: 1, height: 32)
+                    .padding(.horizontal, 4)
+                    .accessibilityHidden(true)
+            }
             Button(action: openApps) {
                 Image(systemName: "square.grid.2x2")
                     .font(.system(size: 20, weight: .semibold))
@@ -254,14 +269,6 @@ private struct OrbitDock: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Apps")
-            ForEach(apps) { app in
-                Button { open(app.id) } label: {
-                    OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 52)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(app.name)
-                .unpinMenu(from: .dock) { unpin(app.id) }
-            }
         }
         .padding(10)
         .orbitSurface(.panel, radius: theme.dockRadius)
