@@ -97,6 +97,25 @@ struct StoreTests {
         #expect(WatchPayload(context: [:]) == nil)
     }
 
+    @Test func watchPayloadKeepsOnlyBoundValuesAndWhatFits() throws {
+        let now = Fixtures.date("2026-12-12T14:05:00Z")
+        let steps = try Fixtures.stepsManifest()
+        let sleep = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/sleep.miniapp.json")))
+        var points = DataSnapshot.steps(6_843, at: now)
+        points["calendar.next.title"] = DataPoint(.text("Unrelated"), updatedAt: now)
+        let payload = WatchPayload(miniApps: [steps, sleep], snapshot: DataSnapshot(points: points))
+
+        let all = payload.trimmed()
+        #expect(all.leftOut.isEmpty)
+        #expect(all.payload.miniApps == [steps, sleep])
+        #expect(all.payload.snapshot.points["calendar.next.title"] == nil)
+        #expect(all.payload.snapshot.points[DataKey.stepsToday] != nil)
+
+        let small = payload.trimmed(toBytes: try steps.encoded().count + 2_000)
+        #expect(small.payload.miniApps == [steps])
+        #expect(small.leftOut == ["Sleep"])
+    }
+
     @Test func snapshotRoundTrip() throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let snapshots = SnapshotStore(url: directory.appending(path: "snapshot.json"))

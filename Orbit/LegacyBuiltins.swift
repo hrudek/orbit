@@ -1,9 +1,29 @@
 import Foundation
+#if canImport(os)
+import os
+#endif
 
 /// Orbit used to ship a German "Schritte" mini-app (id `steps`) and install it into the store. Mini-apps
 /// now only come from AI creation or Executor sync. An update drops the installed copy when it is still
 /// the original, so Executor's `steps` can take its place; an edited copy stays as the owner's own mini-app.
 enum LegacyBuiltins {
+    /// Builds that shipped Schritte skipped Executor's `steps` without recording it, so the sync cursor may
+    /// already be past it. While the store has (or just had) an untracked `steps`, the next sync starts from 0:
+    /// Executor's `steps` then replaces the removed original, or meets an edited copy as a conflict.
+    static func migrate(store: MiniAppStore, syncState: ExecutorSyncStateStore) {
+        let removed = !removeUnedited(from: store).isEmpty
+        var state = syncState.load()
+        guard removed || store.manifest(id: steps.id) != nil, state.apps[steps.id] == nil, state.revision > 0 else { return }
+        state.revision = 0
+        do {
+            try syncState.save(state)
+        } catch {
+            #if canImport(os)
+            Logger.orbit.error("Resetting the sync cursor failed: \(error.localizedDescription)")
+            #endif
+        }
+    }
+
     /// The last shipped Schritte manifest (version 1, the only one there was).
     static let steps = try! MiniAppManifest.decode(Data(stepsJSON.utf8))
 

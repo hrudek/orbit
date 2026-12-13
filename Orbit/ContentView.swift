@@ -138,7 +138,7 @@ struct ContentView: View {
         case .setup(.widgets):
             WidgetsScreen(apps: model.miniApps) { widgetPreview = $0 }
         case .setup(.watch):
-            WatchScreen(state: model.watch.state, status: status(of: .watch))
+            WatchScreen(state: model.watch.state, status: status(of: .watch), leftOut: model.watch.leftOut)
         case .setup(.keyboard):
             KeyboardScreen(status: status(of: .keyboard))
         case .setup(.permissions):

@@ -11,6 +11,7 @@ let logic = [
     "Orbit/SystemData/DataPermissions.swift",
     "Orbit/SystemData/DemoSystemDataReaders.swift",
     "Orbit/SystemData/SystemDataProvider.swift",
+    "Orbit/LegacyBuiltins.swift",
 ]
 let sources = logic + ["OrbitTests"]
 

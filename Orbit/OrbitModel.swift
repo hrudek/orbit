@@ -33,7 +33,7 @@ final class OrbitModel {
         demoMode = UserDefaults.standard.bool(forKey: "OrbitDemoData")
         apiKeys = demoMode ? DemoAI.keys : KeychainAPIKeyStore()
         modelCache = demoMode ? DemoAI.modelCache() : AIModelCache()
-        LegacyBuiltins.removeUnedited(from: miniAppStore)
+        LegacyBuiltins.migrate(store: miniAppStore, syncState: .shared)
         if demoMode {
             miniAppStore.installDemoMiniApps()
         }

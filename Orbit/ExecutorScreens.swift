@@ -109,7 +109,7 @@ struct ExecutorScreen: View {
         } header: {
             Text("Mini-Apps")
         } footer: {
-            Text("Orbit synchronisiert beim Öffnen. Mini-Apps, die du hier erstellst, änderst oder löschst, ändern sich auch in Executor, damit alle Agents sie sehen. Eingebaute Mini-Apps bleiben lokal.")
+            Text("Orbit syncs when it opens. Mini-apps you create, change or delete here change in Executor too, so every agent sees them.")
         }
         if !executor.syncState.conflicts.isEmpty {
             Section {

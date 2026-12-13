@@ -184,6 +184,45 @@ struct MiniAppSyncTests {
         #expect(stateStore.load().revision == 3)
     }
 
+    /// An old build skipped Executor's `steps` (revision 18) as built-in, so its cursor is already past it.
+    @Test func anUpdateRefetchesTheStepsAnOldBuildSkipped() async throws {
+        try store.save(LegacyBuiltins.steps)
+        try stateStore.save(ExecutorSyncState(revision: 19))
+        LegacyBuiltins.migrate(store: store, syncState: stateStore)
+        #expect(store.manifest(id: "steps") == nil)
+        #expect(stateStore.load().revision == 0)
+
+        let executor = FakeExecutor([
+            Self.changes(19, [["id": "steps", "revision": 18, "deleted": false, "manifest": Self.manifest("steps", name: "Steps")]]),
+        ])
+        _ = try await syncer(executor).sync(push: false) { _ in .accept }
+        #expect(executor.calls[0].input == ["sinceRevision": 0])
+        #expect(store.manifest(id: "steps")?.name == "Steps")
+
+        LegacyBuiltins.migrate(store: store, syncState: stateStore)
+        #expect(stateStore.load().revision == 19)
+    }
+
+    @Test func anEditedFormerBuiltinMeetsExecutorsStepsAsAConflict() async throws {
+        var edited = LegacyBuiltins.steps
+        edited.version = 2
+        try store.save(edited)
+        try stateStore.save(ExecutorSyncState(revision: 19))
+        LegacyBuiltins.migrate(store: store, syncState: stateStore)
+        #expect(store.manifest(id: "steps") == edited)
+        #expect(stateStore.load().revision == 0)
+
+        let executor = FakeExecutor([
+            Self.changes(19, [["id": "steps", "revision": 18, "deleted": false, "manifest": Self.manifest("steps", name: "Steps")]]),
+        ])
+        let report = try await syncer(executor).sync(push: false) { _ in .accept }
+        #expect(report.conflicts.map(\.id) == ["steps"])
+        #expect(store.manifest(id: "steps") == edited)
+
+        LegacyBuiltins.migrate(store: store, syncState: stateStore)
+        #expect(stateStore.load().revision == 19)
+    }
+
     @Test func aPushNeverReplacesANewerExecutorVersion() async throws {
         try stateStore.save(try editedOnPhone())
         let executor = FakeExecutor([Self.changes(7, [["id": "wasser", "revision": 7, "deleted": false, "manifest": Self.manifest("wasser", name: "Agent", version: 2)]])])

@@ -11,7 +11,7 @@ struct MiniAppWidget: Widget {
             MiniAppWidgetView(entry: entry)
         }
         .configurationDisplayName("Mini-App")
-        .description("Zeigt eine deiner Mini-Apps.")
+        .description("Shows one of your mini-apps.")
         .supportedFamilies(Self.families)
     }
 
@@ -28,8 +28,8 @@ struct MiniAppWidget: Widget {
 // MARK: - Configuration
 
 struct SelectMiniAppIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource { "Mini-App wählen" }
-    static var description: IntentDescription { "Welche Mini-App das Widget zeigt." }
+    static var title: LocalizedStringResource { "Choose Mini-App" }
+    static var description: IntentDescription { "Which mini-app the widget shows." }
 
     @Parameter(title: "Mini-App")
     var miniApp: MiniAppEntity?

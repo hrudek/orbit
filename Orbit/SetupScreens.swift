@@ -73,6 +73,7 @@ struct WidgetsScreen: View {
 struct WatchScreen: View {
     let state: WatchStatus.State
     let status: SetupStatus
+    let leftOut: [String]
 
     var body: some View {
         List {
@@ -94,11 +95,17 @@ struct WatchScreen: View {
             } header: {
                 Text("Mini-App complication")
             }
+            if !leftOut.isEmpty {
+                Section("Not on the watch") {
+                    Text("Too large to send to the watch: \(leftOut.formatted(.list(type: .and))).")
+                        .foregroundStyle(.orange)
+                }
+            }
             if state == .appMissing {
-                Section("Orbit auf der Watch installieren") {
+                Section("Install Orbit on the watch") {
                     Steps([
-                        "Öffne die Watch-App auf dem iPhone.",
-                        "Tippe unter „Verfügbare Apps“ bei Orbit auf „Installieren“.",
+                        "Open the Watch app on your iPhone.",
+                        "Under Available Apps, tap Install next to Orbit.",
                     ])
                 }
             }
@@ -108,11 +115,11 @@ struct WatchScreen: View {
 
     private var explanation: String {
         switch state {
-        case .checking: "Orbit prüft die Verbindung zur Apple Watch."
-        case .unsupported: "Dieses Gerät kann keine Apple Watch koppeln."
-        case .notPaired: "Mit diesem iPhone ist keine Apple Watch gekoppelt."
-        case .appMissing: "Deine Apple Watch ist gekoppelt, Orbit ist dort aber noch nicht installiert."
-        case .connected: "Orbit ist auf deiner Apple Watch installiert."
+        case .checking: "Orbit is checking the connection to your Apple Watch."
+        case .unsupported: "This device cannot pair with an Apple Watch."
+        case .notPaired: "No Apple Watch is paired with this iPhone."
+        case .appMissing: "Your Apple Watch is paired, but Orbit is not installed on it yet."
+        case .connected: "Orbit is installed on your Apple Watch."
         }
     }
 }

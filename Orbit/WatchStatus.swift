@@ -15,6 +15,8 @@ final class WatchStatus: NSObject, WCSessionDelegate {
     }
 
     private(set) var state = State.checking
+    /// Mini-apps that did not fit into what WatchConnectivity carries; the watch does not show them.
+    private(set) var leftOut: [String] = []
     /// The newest payload the watch has not received yet; sent once the session is active and the app installed.
     @ObservationIgnored private var pending: WatchPayload?
 
@@ -29,7 +31,9 @@ final class WatchStatus: NSObject, WCSessionDelegate {
     }
 
     func send(_ payload: WatchPayload) {
-        pending = payload
+        let trimmed = payload.trimmed()
+        pending = trimmed.payload
+        leftOut = trimmed.leftOut
         flush()
     }
 
