@@ -1,0 +1,98 @@
+{
+  "formatVersion": 1,
+  "id": "water",
+  "name": "Water",
+  "symbol": "drop.fill",
+  "tint": "cyan",
+  "version": 1,
+  "summary": "Today's water with quick logs to Health and an undo.",
+  "dataBindings": [
+    "health.dietaryWater.today"
+  ],
+  "state": {
+    "goal": { "kind": "number", "initial": 2500, "min": 500, "max": 5000 }
+  },
+  "layout": {
+    "type": "vstack",
+    "spacing": 20,
+    "padding": 24,
+    "children": [
+      { "type": "text", "text": "Today, {date.now:weekday}", "style": "headline", "color": "secondary" },
+      {
+        "type": "zstack",
+        "children": [
+          { "type": "ring", "value": "health.dietaryWater.today", "goal": "state.goal", "lineWidth": 20, "size": 200, "color": "tint" },
+          {
+            "type": "vstack",
+            "spacing": 4,
+            "children": [
+              { "type": "symbol", "name": "drop.fill", "style": "title", "color": "tint" },
+              { "type": "text", "text": "{health.dietaryWater.today:unit}", "style": "title", "weight": "bold" },
+              { "type": "text", "text": "of {state.goal:number} ml", "style": "subheadline", "color": "secondary" }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "vstack",
+        "spacing": 10,
+        "children": [
+          {
+            "type": "quickLog", "title": "Glass", "subtitle": "250 ml", "symbol": "cup.and.saucer.fill", "label": "+250 ml",
+            "actions": [
+              { "action": "health.logWater", "params": { "milliliters": 250 } },
+              { "action": "system.haptic", "params": { "style": "light" } }
+            ]
+          },
+          {
+            "type": "quickLog", "title": "Bottle", "subtitle": "500 ml", "symbol": "waterbottle.fill", "label": "+500 ml",
+            "actions": [
+              { "action": "health.logWater", "params": { "milliliters": 500 } },
+              { "action": "system.haptic", "params": { "style": "light" } }
+            ]
+          },
+          {
+            "type": "form",
+            "submitTitle": "Log",
+            "symbol": "plus",
+            "children": [
+              { "type": "field", "name": "amount", "label": "Other amount (ml)", "placeholder": "e.g. 330", "kind": "number" }
+            ],
+            "actions": [
+              { "action": "health.logWater", "params": { "milliliters": { "input": "amount" } } }
+            ]
+          }
+        ]
+      },
+      { "type": "stepper", "title": "Daily goal: {state.goal:number} ml", "state": "goal", "step": 250, "min": 500, "max": 5000 },
+      {
+        "type": "button", "title": "Undo last entry", "symbol": "arrow.uturn.backward", "style": "bordered",
+        "actions": [{ "action": "health.undoLast" }]
+      }
+    ]
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "zstack",
+      "expand": true,
+      "children": [
+        { "type": "ring", "value": "health.dietaryWater.today", "goal": "state.goal", "lineWidth": 12, "color": "tint" },
+        {
+          "type": "vstack",
+          "spacing": 2,
+          "children": [
+            { "type": "symbol", "name": "drop.fill", "style": "headline", "color": "tint" },
+            { "type": "text", "text": "{health.dietaryWater.today:unit}", "style": "headline", "weight": "bold" },
+            { "type": "text", "text": "Water", "style": "caption2", "color": "secondary" }
+          ]
+        }
+      ]
+    },
+    "accessoryCircular": {
+      "type": "gauge",
+      "value": "health.dietaryWater.today",
+      "goal": "state.goal",
+      "symbol": "drop.fill"
+    }
+  }
+}

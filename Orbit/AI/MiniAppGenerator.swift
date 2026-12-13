@@ -15,12 +15,22 @@ struct MiniAppPrompt: Sendable {
                              schema: try JSONValue.decode(Data(contentsOf: schemaURL)))
     }
 
+    /// The full system prompt: everything, including every action's parameters.
     var system: String {
-        let schemaText = (try? schema.encoded(pretty: true)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        system(interactive: true)
+    }
+
+    /// Without `interactive` the Actions section and the schema's per-action parameter rules shrink to a
+    /// list of action ids, which keeps requests that only show data about half as large.
+    func system(interactive: Bool) -> String {
+        let schemaText = (try? schema(interactive: interactive).encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         return """
         You design mini-apps for Orbit, a personal iOS app. A mini-app is a JSON manifest (formatVersion 1) \
         that Orbit draws with fixed SwiftUI components in the app and in home and lock screen widgets. \
-        Manifests cannot run code, fetch data or store input: they only lay out components and show data keys.
+        Manifests cannot run code or fetch data. They lay out components and show data keys, and they can request \
+        actions: interactive components (button, quickLog, stepper, toggle, field, form) log to Health, add calendar \
+        events or reminders, schedule notifications or change the mini-app's own state, which keeps counters, \
+        switches, notes and lists on the device. Orbit asks the owner before any action runs.
 
         Rules:
         - Reply with exactly one complete manifest as JSON. If the save_miniapp tool is available, call it once with the \
@@ -28,10 +38,13 @@ struct MiniAppPrompt: Sendable {
         - The manifest must validate against the JSON Schema below. Use only the listed components and fields, and only \
         the data keys in the "Data keys" section of the format description: its fixed keys and \
         health.<type>.<aggregation> for the listed types and their aggregations. List every data key a layout reads in \
-        dataBindings (date.now may be omitted).
+        dataBindings (date.now may be omitted; state.<name> keys are declared in state instead).
         - Write all user-visible text in German. Never hard-code numbers, units or dates that should follow the device: \
         use template formats such as {health.steps.today:number}, {health.distanceWalkingRunning.today:unit}, \
         {health.sleep.asleep:duration} or {date.now:weekday}. Values with a unit take the unit format.
+        - When the request asks to log, track, count, tick off, note or remind, use interactive components with actions \
+        and state, only in layout (widgets are read-only). For logging, prefer one quickLog per common amount, a form \
+        with a field for other amounts, and a button with an undo action. Use only the actions in the Actions section.
         - Always include widget layouts: at least systemSmall, and accessoryRectangular when it fits.
         - Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
         - If the request needs data no data key provides (for example calendar events, weather or location), do not \
@@ -42,12 +55,50 @@ struct MiniAppPrompt: Sendable {
 
         # Format description (docs/miniapp-format.md)
 
-        \(formatDocument)
+        \(interactive ? formatDocument : Self.withActionList(formatDocument))
 
         # JSON Schema (docs/miniapp.schema.json)
 
         \(schemaText)
         """
+    }
+
+    static let actionsBegin = "<!-- actions:begin -->\n"
+    static let actionsEnd = "\n<!-- actions:end -->"
+
+    /// The format document with the generated Actions section replaced by the action ids.
+    static func withActionList(_ document: String) -> String {
+        guard let begin = document.range(of: actionsBegin), let end = document.range(of: actionsEnd),
+              begin.upperBound <= end.lowerBound else { return document }
+        let list = "Available action ids (ask for an interactive mini-app to get their parameters): "
+            + ActionCatalog.actions.map(\.id).joined(separator: ", ") + "."
+        return document.replacingCharacters(in: begin.upperBound..<end.lowerBound, with: list)
+    }
+
+    /// Without `interactive` the invocation keeps only the list of action ids, not each action's parameter rules.
+    func schema(interactive: Bool) -> JSONValue {
+        guard !interactive, case .object(var root) = schema, case .object(var defs)? = root["$defs"],
+              case .object(var invocation)? = defs["invocation"] else { return schema }
+        invocation["allOf"] = nil
+        defs["invocation"] = .object(invocation)
+        root["$defs"] = .object(defs)
+        return .object(root)
+    }
+
+    /// Words that ask for a mini-app that writes, in English and German (lowercase word prefixes).
+    static let interactiveWords = [
+        "log", "track", "record", "add", "enter", "tap", "button", "count", "counter", "toggle", "checklist", "tick",
+        "note", "form", "input", "save", "remind", "notif", "timer", "schedule", "shortcut", "undo", "drink", "journal",
+        "eintrag", "erfass", "protokoll", "hinzufüg", "zähl", "knopf", "taste", "schalter", "abhak", "liste", "notiz",
+        "eingab", "speicher", "erinner", "benachricht", "kurzbefehl", "rückgängig", "trink", "tagebuch", "notier", "aufschreib",
+    ]
+
+    /// Whether a request needs the full action reference: the mini-app being changed already has actions or
+    /// state, or the instruction asks for something it would write.
+    static func isInteractive(instruction: String, current: MiniAppManifest?) -> Bool {
+        if let current, current.isInteractive || current.state?.isEmpty == false { return true }
+        let words = instruction.lowercased().split { !$0.isLetter }
+        return words.contains { word in interactiveWords.contains { word.hasPrefix($0) } }
     }
 
     func user(instruction: String, current: MiniAppManifest?) -> String {
@@ -121,9 +172,10 @@ struct MiniAppGenerator: Sendable {
     var maxRepairs = 2
 
     func generate(_ request: MiniAppRequest) async throws -> MiniAppManifest {
-        var conversation = AIConversation(system: prompt.system,
+        let interactive = MiniAppPrompt.isInteractive(instruction: request.instruction, current: request.current)
+        var conversation = AIConversation(system: prompt.system(interactive: interactive),
                                           turns: [.user(prompt.user(instruction: request.instruction, current: request.current))],
-                                          request: request)
+                                          request: request, schema: prompt.schema(interactive: interactive))
         var round = 0
         while true {
             try Task.checkCancellation()

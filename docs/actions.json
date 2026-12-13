@@ -1,0 +1,210 @@
+{
+  "$comment": "The one source of mini-app actions. scripts/generate-bindings.mjs writes Shared/MiniApp/Actions.generated.swift, the invocation definition in docs/miniapp.schema.json and the Actions sections of docs/miniapp-format.md and the Executor miniapps skill from it. Parameter types: number, text, bool, choice (one of values; \"$symptoms\" and \"$names:<table>\" expand from docs/data-bindings.json), state (the name of a declared state of one of stateKinds). A health block makes the action a HealthKit quantity sample: type is a quantity type id from docs/data-bindings.json, unit an HKUnit string, scale multiplies the parameter before saving.",
+  "limits": {
+    "actionsPerComponent": 5,
+    "perMiniAppPerMinute": 30,
+    "perActionPerMinute": 12,
+    "textLength": 500,
+    "listLength": 100
+  },
+  "urlSchemes": ["https", "http", "mailto", "tel", "sms", "maps", "orbit"],
+  "categories": [
+    { "id": "health", "title": "Health", "symbol": "heart.fill", "grant": true, "permission": "Health: write access, asked per data type the first time an action saves it." },
+    { "id": "calendar", "title": "Calendar", "symbol": "calendar", "grant": true, "permission": "Calendar: full access (EventKit)." },
+    { "id": "reminders", "title": "Reminders", "symbol": "checklist", "grant": true, "permission": "Reminders: full access (EventKit)." },
+    { "id": "contacts", "title": "Contacts", "symbol": "person.crop.circle.badge.plus", "grant": true, "permission": "Contacts access." },
+    { "id": "notifications", "title": "Notifications", "symbol": "bell.badge", "grant": true, "permission": "Notifications (alerts and sounds)." },
+    { "id": "shortcuts", "title": "Shortcuts and links", "symbol": "arrow.up.forward.app", "grant": true, "permission": "None from iOS; Orbit asks before a mini-app opens other apps." },
+    { "id": "local", "title": "This mini-app", "symbol": "square.stack.3d.up", "grant": false, "permission": "None: the mini-app's own state, haptics and the clipboard." }
+  ],
+  "actions": [
+    { "id": "health.logWater", "category": "health", "title": "Log water", "grant": "log water to Health",
+      "health": { "type": "dietaryWater", "param": "milliliters", "unit": "mL" },
+      "params": [{ "name": "milliliters", "type": "number", "required": true, "min": 1, "max": 5000, "summary": "Amount in ml (up to 5 l)." }] },
+    { "id": "health.logCaffeine", "category": "health", "title": "Log caffeine", "grant": "log caffeine to Health",
+      "health": { "type": "dietaryCaffeine", "param": "milligrams", "unit": "mg" },
+      "params": [{ "name": "milligrams", "type": "number", "required": true, "min": 1, "max": 1000, "summary": "Amount in mg; an espresso has about 65." }] },
+    { "id": "health.logEnergy", "category": "health", "title": "Log food energy", "grant": "log food energy to Health",
+      "health": { "type": "dietaryEnergyConsumed", "param": "kilocalories", "unit": "kcal" },
+      "params": [{ "name": "kilocalories", "type": "number", "required": true, "min": 1, "max": 10000, "summary": "Energy eaten, in kcal." }] },
+    { "id": "health.logProtein", "category": "health", "title": "Log protein", "grant": "log protein to Health",
+      "health": { "type": "dietaryProtein", "param": "grams", "unit": "g" },
+      "params": [{ "name": "grams", "type": "number", "required": true, "min": 0.1, "max": 500, "summary": "Grams." }] },
+    { "id": "health.logCarbohydrates", "category": "health", "title": "Log carbohydrates", "grant": "log carbohydrates to Health",
+      "health": { "type": "dietaryCarbohydrates", "param": "grams", "unit": "g" },
+      "params": [{ "name": "grams", "type": "number", "required": true, "min": 0.1, "max": 1000, "summary": "Grams." }] },
+    { "id": "health.logFat", "category": "health", "title": "Log fat", "grant": "log fat to Health",
+      "health": { "type": "dietaryFatTotal", "param": "grams", "unit": "g" },
+      "params": [{ "name": "grams", "type": "number", "required": true, "min": 0.1, "max": 500, "summary": "Grams." }] },
+    { "id": "health.logWeight", "category": "health", "title": "Log weight", "grant": "log your weight to Health",
+      "health": { "type": "bodyMass", "param": "kilograms", "unit": "kg" },
+      "params": [{ "name": "kilograms", "type": "number", "required": true, "min": 20, "max": 400, "summary": "Body weight in kg." }] },
+    { "id": "health.logBodyMassIndex", "category": "health", "title": "Log BMI", "grant": "log your body mass index to Health",
+      "health": { "type": "bodyMassIndex", "param": "value", "unit": "count" },
+      "params": [{ "name": "value", "type": "number", "required": true, "min": 10, "max": 80, "summary": "Body mass index." }] },
+    { "id": "health.logBodyFat", "category": "health", "title": "Log body fat", "grant": "log your body fat to Health",
+      "health": { "type": "bodyFatPercentage", "param": "percent", "unit": "%", "scale": 0.01 },
+      "params": [{ "name": "percent", "type": "number", "required": true, "min": 2, "max": 75, "summary": "Body fat in percent (2–75)." }] },
+    { "id": "health.logHeight", "category": "health", "title": "Log height", "grant": "log your height to Health",
+      "health": { "type": "height", "param": "centimeters", "unit": "cm" },
+      "params": [{ "name": "centimeters", "type": "number", "required": true, "min": 40, "max": 250, "summary": "Height in cm." }] },
+    { "id": "health.logHeartRate", "category": "health", "title": "Log heart rate", "grant": "log a heart rate to Health",
+      "health": { "type": "heartRate", "param": "bpm", "unit": "count/min" },
+      "params": [{ "name": "bpm", "type": "number", "required": true, "min": 25, "max": 250, "summary": "Beats per minute, measured by hand." }] },
+    { "id": "health.logBloodGlucose", "category": "health", "title": "Log blood glucose", "grant": "log blood glucose to Health",
+      "health": { "type": "bloodGlucose", "param": "mgPerDeciliter", "unit": "mg/dL" },
+      "params": [{ "name": "mgPerDeciliter", "type": "number", "required": true, "min": 20, "max": 600, "summary": "Blood glucose in mg/dl." }] },
+    { "id": "health.logBloodPressure", "category": "health", "title": "Log blood pressure", "grant": "log blood pressure to Health",
+      "params": [
+        { "name": "systolic", "type": "number", "required": true, "min": 60, "max": 250, "summary": "mmHg; must be higher than diastolic." },
+        { "name": "diastolic", "type": "number", "required": true, "min": 30, "max": 150, "summary": "mmHg." }
+      ] },
+    { "id": "health.logMindfulMinutes", "category": "health", "title": "Log mindful minutes", "grant": "log mindful minutes to Health",
+      "params": [{ "name": "minutes", "type": "number", "required": true, "min": 1, "max": 180, "summary": "A session of this length that ends now." }] },
+    { "id": "health.logMood", "category": "health", "title": "Log mood", "grant": "log your mood (State of Mind) to Health",
+      "params": [
+        { "name": "valence", "type": "number", "required": true, "min": -1, "max": 1, "summary": "-1 very unpleasant … 0 neutral … 1 very pleasant." },
+        { "name": "kind", "type": "choice", "values": ["momentaryEmotion", "dailyMood"], "default": "momentaryEmotion", "summary": "An emotion right now or the mood of the day." },
+        { "name": "label", "type": "choice", "values": "$names:HKStateOfMind.Label", "summary": "Optional, one feeling." }
+      ] },
+    { "id": "health.logSleep", "category": "health", "title": "Log sleep", "grant": "log sleep to Health",
+      "params": [
+        { "name": "hours", "type": "number", "required": true, "min": 0.25, "max": 16, "summary": "Hours asleep." },
+        { "name": "endedHoursAgo", "type": "number", "min": 0, "max": 24, "default": 0, "summary": "When the sleep ended; 0 is now." }
+      ] },
+    { "id": "health.logWorkout", "category": "health", "title": "Log workout", "grant": "log workouts to Health",
+      "params": [
+        { "name": "activity", "type": "choice", "required": true,
+          "values": ["walking", "running", "cycling", "swimming", "hiking", "yoga", "pilates", "dance", "functionalStrengthTraining", "traditionalStrengthTraining", "highIntensityIntervalTraining", "rowing", "elliptical", "stairClimbing", "mindAndBody", "other"],
+          "summary": "The kind of workout." },
+        { "name": "minutes", "type": "number", "required": true, "min": 1, "max": 600, "summary": "Duration; the workout ends now." },
+        { "name": "kilocalories", "type": "number", "min": 1, "max": 5000, "summary": "Optional active energy." }
+      ] },
+    { "id": "health.logMenstrualFlow", "category": "health", "title": "Log menstrual flow", "grant": "log menstrual flow to Health",
+      "params": [
+        { "name": "flow", "type": "choice", "required": true, "values": "$names:HKCategoryValueVaginalBleeding", "summary": "How heavy." },
+        { "name": "cycleStart", "type": "bool", "default": false, "summary": "Whether this is the first day of a cycle." }
+      ] },
+    { "id": "health.logSymptom", "category": "health", "title": "Log symptom", "grant": "log symptoms to Health",
+      "params": [
+        { "name": "symptom", "type": "choice", "required": true, "values": "$symptoms", "summary": "A symptom type." },
+        { "name": "severity", "type": "choice", "values": "$names:HKCategoryValueSeverity", "default": "unspecified", "summary": "How strong." }
+      ] },
+    { "id": "health.undoLast", "category": "health", "title": "Undo last Health entry", "grant": "delete the last Health entry it saved", "destructive": true,
+      "params": [],
+      "summary": "Deletes the newest Health sample this mini-app saved. It never deletes other data." },
+
+    { "id": "calendar.createEvent", "category": "calendar", "title": "Add event", "grant": "add events to your calendar",
+      "params": [
+        { "name": "title", "type": "text", "required": true, "maxLength": 200, "summary": "Event title." },
+        { "name": "startsInMinutes", "type": "number", "min": 0, "max": 525600, "default": 0, "summary": "Start, in minutes from now." },
+        { "name": "durationMinutes", "type": "number", "min": 1, "max": 10080, "default": 60, "summary": "Length in minutes." },
+        { "name": "allDay", "type": "bool", "default": false, "summary": "An all-day event on the start's day." },
+        { "name": "notes", "type": "text", "maxLength": 500, "summary": "Optional notes." }
+      ] },
+    { "id": "calendar.updateLastEvent", "category": "calendar", "title": "Change last event", "grant": "change events it added",
+      "params": [
+        { "name": "title", "type": "text", "maxLength": 200, "summary": "New title." },
+        { "name": "startsInMinutes", "type": "number", "min": 0, "max": 525600, "summary": "New start, in minutes from now." },
+        { "name": "durationMinutes", "type": "number", "min": 1, "max": 10080, "summary": "New length in minutes." }
+      ],
+      "summary": "Changes the newest event this mini-app added." },
+    { "id": "calendar.deleteLastEvent", "category": "calendar", "title": "Delete last event", "grant": "delete events it added", "destructive": true,
+      "params": [],
+      "summary": "Deletes the newest event this mini-app added; never other events." },
+
+    { "id": "reminders.create", "category": "reminders", "title": "Add reminder", "grant": "add reminders",
+      "params": [
+        { "name": "title", "type": "text", "required": true, "maxLength": 200, "summary": "Reminder title." },
+        { "name": "list", "type": "text", "maxLength": 100, "summary": "List name; the default list when missing or not found." },
+        { "name": "dueInMinutes", "type": "number", "min": 0, "max": 525600, "summary": "Optional due time, in minutes from now." },
+        { "name": "notes", "type": "text", "maxLength": 500, "summary": "Optional notes." }
+      ] },
+    { "id": "reminders.setCompleted", "category": "reminders", "title": "Complete reminder", "grant": "complete reminders",
+      "params": [
+        { "name": "title", "type": "text", "required": true, "maxLength": 200, "summary": "Title of the reminder (case-insensitive)." },
+        { "name": "list", "type": "text", "maxLength": 100, "summary": "Optional list name." },
+        { "name": "completed", "type": "bool", "default": true, "summary": "false marks it open again." }
+      ] },
+    { "id": "reminders.completeAll", "category": "reminders", "title": "Complete all in list", "grant": "complete every reminder in a list", "destructive": true,
+      "params": [{ "name": "list", "type": "text", "required": true, "maxLength": 100, "summary": "List name." }] },
+    { "id": "reminders.deleteLast", "category": "reminders", "title": "Delete last reminder", "grant": "delete reminders it added", "destructive": true,
+      "params": [],
+      "summary": "Deletes the newest reminder this mini-app added; never other reminders." },
+
+    { "id": "contacts.create", "category": "contacts", "title": "Add contact", "grant": "add contacts",
+      "params": [
+        { "name": "givenName", "type": "text", "required": true, "maxLength": 100, "summary": "First name." },
+        { "name": "familyName", "type": "text", "maxLength": 100, "summary": "Last name." },
+        { "name": "phone", "type": "text", "maxLength": 40, "summary": "Phone number." },
+        { "name": "email", "type": "text", "maxLength": 200, "summary": "Email address." }
+      ] },
+
+    { "id": "notifications.schedule", "category": "notifications", "title": "Schedule notification", "grant": "send you notifications",
+      "params": [
+        { "name": "name", "type": "text", "required": true, "maxLength": 40, "summary": "Names it, so a later schedule replaces it and cancel finds it." },
+        { "name": "title", "type": "text", "required": true, "maxLength": 100, "summary": "Notification title." },
+        { "name": "body", "type": "text", "maxLength": 300, "summary": "Optional text." },
+        { "name": "inMinutes", "type": "number", "required": true, "min": 1, "max": 10080, "summary": "Delay in minutes (up to 7 days)." }
+      ] },
+    { "id": "notifications.cancel", "category": "notifications", "title": "Cancel notification", "grant": "cancel its notifications",
+      "params": [{ "name": "name", "type": "text", "required": true, "maxLength": 40, "summary": "The name given to schedule." }] },
+
+    { "id": "system.openURL", "category": "shortcuts", "title": "Open link", "grant": "open links and other apps",
+      "params": [{ "name": "url", "type": "text", "required": true, "maxLength": 2000, "format": "url", "summary": "A link starting with https:, http:, mailto:, tel:, sms:, maps: or orbit:. Shortcuts go through system.runShortcut." }] },
+    { "id": "system.runShortcut", "category": "shortcuts", "title": "Run shortcut", "grant": "run Shortcuts",
+      "params": [
+        { "name": "name", "type": "text", "required": true, "maxLength": 100, "summary": "The shortcut's name." },
+        { "name": "input", "type": "text", "maxLength": 500, "summary": "Optional text passed as input." }
+      ] },
+    { "id": "system.haptic", "category": "local", "title": "Haptic", "grant": "play haptics",
+      "params": [{ "name": "style", "type": "choice", "values": ["success", "warning", "error", "light", "medium", "heavy", "selection"], "default": "success", "summary": "Feedback style." }] },
+    { "id": "system.copy", "category": "local", "title": "Copy", "grant": "copy text",
+      "params": [{ "name": "text", "type": "text", "required": true, "maxLength": 2000, "summary": "Text to copy to the clipboard." }] },
+
+    { "id": "state.increment", "category": "local", "title": "Count up or down", "grant": "change its own counters",
+      "params": [
+        { "name": "state", "type": "state", "required": true, "stateKinds": ["number"], "summary": "A number state." },
+        { "name": "by", "type": "number", "min": -100000, "max": 100000, "default": 1, "summary": "Amount; negative counts down. The result stays within the state's min and max." }
+      ] },
+    { "id": "state.setNumber", "category": "local", "title": "Set number", "grant": "change its own numbers",
+      "params": [
+        { "name": "state", "type": "state", "required": true, "stateKinds": ["number"], "summary": "A number state." },
+        { "name": "value", "type": "number", "required": true, "min": -1000000, "max": 1000000, "summary": "The new value, clamped to the state's min and max." }
+      ] },
+    { "id": "state.setText", "category": "local", "title": "Set text", "grant": "change its own notes",
+      "params": [
+        { "name": "state", "type": "state", "required": true, "stateKinds": ["text"], "summary": "A text state." },
+        { "name": "text", "type": "text", "required": true, "maxLength": 500, "summary": "The new text." }
+      ] },
+    { "id": "state.toggle", "category": "local", "title": "Toggle", "grant": "change its own switches",
+      "params": [{ "name": "state", "type": "state", "required": true, "stateKinds": ["flag"], "summary": "A flag state." }] },
+    { "id": "state.append", "category": "local", "title": "Add to list", "grant": "change its own lists",
+      "params": [
+        { "name": "state", "type": "state", "required": true, "stateKinds": ["list"], "summary": "A list state." },
+        { "name": "text", "type": "text", "required": true, "maxLength": 500, "summary": "The new last item." }
+      ] },
+    { "id": "state.removeLast", "category": "local", "title": "Remove last item", "grant": "change its own lists",
+      "params": [{ "name": "state", "type": "state", "required": true, "stateKinds": ["list"], "summary": "A list state." }] },
+    { "id": "state.reset", "category": "local", "title": "Reset", "grant": "reset its own state", "destructive": true,
+      "params": [{ "name": "state", "type": "state", "required": true, "stateKinds": ["number", "text", "flag", "list"], "summary": "Any state; it goes back to its initial value." }] }
+  ],
+  "unsupported": [
+    { "id": "health.logMedicationDose", "title": "Log a medication dose",
+      "reason": "iOS 26 opened medications to apps read-only: HKUserAnnotatedMedication and HKMedicationDoseEvent can be read with per-object authorization, but the SDK has no way for third-party apps to create dose events (no public initializer, not in the share types). Unclear for iOS 27 betas; recheck when the SDK documents writing." },
+    { "id": "health.deleteOthers", "title": "Delete other apps' Health data",
+      "reason": "HealthKit only lets an app delete samples it saved itself; Orbit additionally limits deleting to samples the same mini-app saved (health.undoLast)." },
+    { "id": "health.clinical", "title": "Write health records, ECGs, audiograms, cycle tracking predictions or Activity ring goals",
+      "reason": "Clinical records and ECGs are read-only; audiograms and other device-measured types are out of scope for manual entry; Activity goals belong to the Fitness app." },
+    { "id": "location.set", "title": "Change the location",
+      "reason": "Core Location reports where the device is; no API lets an app set it." },
+    { "id": "motion.write", "title": "Write motion and fitness data",
+      "reason": "Core Motion is read-only (activity and pedometer history come from the motion coprocessor). Steps can only be added through Health." },
+    { "id": "battery.write", "title": "Change battery or charging settings",
+      "reason": "UIDevice battery state is read-only; Low Power Mode and charging limits are Settings-only." },
+    { "id": "weather.write", "title": "Change weather data",
+      "reason": "Weather is fetched from Open-Meteo; there is nothing to write." },
+    { "id": "apps.data", "title": "Change other apps' data or settings (Focus, Screen Time, Wi-Fi, alarms)",
+      "reason": "iOS sandboxes apps. Run a Shortcut by name (system.runShortcut) for what Shortcuts can do; Focus and alarms need App Intents the owner sets up there." }
+  ]
+}

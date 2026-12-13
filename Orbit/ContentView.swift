@@ -227,10 +227,10 @@ struct ContentView: View {
         switch destination {
         case .miniApp(let id):
             if let app = model.manifest(id: id) {
-                MiniAppScreen(app: app, snapshot: model.snapshot, healthNotice: model.healthNotice(for: app),
+                MiniAppScreen(app: app, snapshot: model.actions.snapshot(model.snapshot, for: app), healthNotice: model.healthNotice(for: app),
                               source: model.executor.source(of: app.id),
                               hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected,
-                              close: goBack) { action in
+                              actions: model.actions, close: goBack) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
                     case .edit: compose(app)
@@ -255,7 +255,7 @@ struct ContentView: View {
         case .setup(.watch):
             WatchScreen(state: model.watch.state, status: status(of: .watch), leftOut: model.watch.leftOut)
         case .setup(.permissions):
-            PermissionsScreen(permissions: model.permissions, changed: model.dataAccessChanged)
+            PermissionsScreen(permissions: model.permissions, changed: model.dataAccessChanged, miniApps: model.miniApps, actions: model.actions)
         case .setup(.ai):
             AIProvidersScreen(model: model)
         case .setup(.executor):

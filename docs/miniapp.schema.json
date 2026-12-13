@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit mini-app manifest",
-  "description": "formatVersion 1, revision 1.1. See docs/miniapp-format.md.",
+  "description": "formatVersion 1, revision 1.2. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["formatVersion", "id", "name", "symbol", "tint", "version", "dataBindings", "layout", "widgets"],
@@ -18,6 +18,13 @@
       "type": "array",
       "uniqueItems": true,
       "items": { "$ref": "#/$defs/dataKey" }
+    },
+    "state": {
+      "description": "Values the mini-app keeps on this device: counters, switches, notes and lists. Read as state.<name>.",
+      "type": "object",
+      "maxProperties": 20,
+      "propertyNames": { "$ref": "#/$defs/stateName" },
+      "additionalProperties": { "$ref": "#/$defs/stateSpec" }
     },
     "layout": { "$ref": "#/$defs/node" },
     "widgets": {
@@ -285,8 +292,13 @@
       ]
     },
     "operand": {
-      "description": "A number is a constant, a string is a numeric data key.",
-      "oneOf": [{ "type": "number" }, { "$ref": "#/$defs/numericKey" }]
+      "description": "A number is a constant, a string is a numeric data key or state.<name>.",
+      "oneOf": [{ "type": "number" }, { "$ref": "#/$defs/numericKey" }, { "$ref": "#/$defs/stateKey" }]
+    },
+    "stateKey": {
+      "description": "A value declared in state: state.<name>, or state.<name>.count for a list.",
+      "type": "string",
+      "pattern": "^state\\.[a-z][A-Za-z0-9]{0,31}(\\.count)?$"
     },
     "template": {
       "description": "Literal text; {key} or {key:format} inserts a data value; {{ and }} are literal braces.",
@@ -322,7 +334,13 @@
         { "$ref": "#/$defs/gauge" },
         { "$ref": "#/$defs/symbol" },
         { "$ref": "#/$defs/spacer" },
-        { "$ref": "#/$defs/divider" }
+        { "$ref": "#/$defs/divider" },
+        { "$ref": "#/$defs/button" },
+        { "$ref": "#/$defs/quickLog" },
+        { "$ref": "#/$defs/stepper" },
+        { "$ref": "#/$defs/toggle" },
+        { "$ref": "#/$defs/field" },
+        { "$ref": "#/$defs/form" }
       ]
     },
     "stack": {
@@ -435,6 +453,246 @@
         "padding": { "$ref": "#/$defs/length" },
         "color": { "$ref": "#/$defs/color" },
         "expand": { "type": "boolean" }
+      }
+    },
+    "actions": {
+      "description": "Actions run in order; the first failure stops the rest. Only in layout, never in widgets.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": { "$ref": "#/$defs/invocation" }
+    },
+    "buttonStyle": { "enum": ["prominent", "bordered", "plain"] },
+    "button": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "title", "actions"],
+      "properties": {
+        "type": { "const": "button" },
+        "title": { "$ref": "#/$defs/template" },
+        "symbol": { "$ref": "#/$defs/symbolName" },
+        "style": { "$ref": "#/$defs/buttonStyle" },
+        "actions": { "$ref": "#/$defs/actions" },
+        "padding": { "$ref": "#/$defs/length" },
+        "color": { "$ref": "#/$defs/color" },
+        "expand": { "type": "boolean" }
+      }
+    },
+    "quickLog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "title", "label", "actions"],
+      "properties": {
+        "type": { "const": "quickLog" },
+        "title": { "$ref": "#/$defs/template" },
+        "subtitle": { "$ref": "#/$defs/template" },
+        "symbol": { "$ref": "#/$defs/symbolName" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 20, "description": "The button, e.g. \"+250 ml\"." },
+        "actions": { "$ref": "#/$defs/actions" },
+        "padding": { "$ref": "#/$defs/length" },
+        "color": { "$ref": "#/$defs/color" },
+        "expand": { "type": "boolean" }
+      }
+    },
+    "stepper": {
+      "description": "Changes a number state (state) or a number input (name); exactly one of them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "title"],
+      "oneOf": [{ "required": ["state"] }, { "required": ["name"] }],
+      "properties": {
+        "type": { "const": "stepper" },
+        "title": { "$ref": "#/$defs/template" },
+        "state": { "$ref": "#/$defs/stateName" },
+        "name": { "$ref": "#/$defs/inputName" },
+        "step": { "type": "number", "exclusiveMinimum": 0 },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "padding": { "$ref": "#/$defs/length" },
+        "color": { "$ref": "#/$defs/color" },
+        "expand": { "type": "boolean" }
+      }
+    },
+    "toggle": {
+      "description": "Switches a flag state (state) or a yes/no input (name); exactly one of them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "title"],
+      "oneOf": [{ "required": ["state"] }, { "required": ["name"] }],
+      "properties": {
+        "type": { "const": "toggle" },
+        "title": { "$ref": "#/$defs/template" },
+        "state": { "$ref": "#/$defs/stateName" },
+        "name": { "$ref": "#/$defs/inputName" },
+        "padding": { "$ref": "#/$defs/length" },
+        "color": { "$ref": "#/$defs/color" },
+        "expand": { "type": "boolean" }
+      }
+    },
+    "field": {
+      "description": "A text or number input that actions read with {\"input\": name}.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "name"],
+      "properties": {
+        "type": { "const": "field" },
+        "name": { "$ref": "#/$defs/inputName" },
+        "label": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "kind": { "enum": ["text", "number"] },
+        "padding": { "$ref": "#/$defs/length" },
+        "color": { "$ref": "#/$defs/color" },
+        "expand": { "type": "boolean" }
+      }
+    },
+    "form": {
+      "description": "Fields and a submit button; the inputs inside are cleared after the actions succeed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "children", "submitTitle", "actions"],
+      "properties": {
+        "type": { "const": "form" },
+        "children": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+        "submitTitle": { "type": "string", "minLength": 1 },
+        "symbol": { "$ref": "#/$defs/symbolName" },
+        "actions": { "$ref": "#/$defs/actions" },
+        "spacing": { "$ref": "#/$defs/length" },
+        "padding": { "$ref": "#/$defs/length" },
+        "color": { "$ref": "#/$defs/color" },
+        "expand": { "type": "boolean" }
+      }
+    },
+    "invocation": {
+      "description": "One action a component runs; see the Actions section of docs/miniapp-format.md.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action"
+      ],
+      "properties": {
+        "action": {
+          "enum": [
+            "health.logWater",
+            "health.logCaffeine",
+            "health.logEnergy",
+            "health.logProtein",
+            "health.logCarbohydrates",
+            "health.logFat",
+            "health.logWeight",
+            "health.logBodyMassIndex",
+            "health.logBodyFat",
+            "health.logHeight",
+            "health.logHeartRate",
+            "health.logBloodGlucose",
+            "health.logBloodPressure",
+            "health.logMindfulMinutes",
+            "health.logMood",
+            "health.logSleep",
+            "health.logWorkout",
+            "health.logMenstrualFlow",
+            "health.logSymptom",
+            "health.undoLast",
+            "calendar.createEvent",
+            "calendar.updateLastEvent",
+            "calendar.deleteLastEvent",
+            "reminders.create",
+            "reminders.setCompleted",
+            "reminders.completeAll",
+            "reminders.deleteLast",
+            "contacts.create",
+            "notifications.schedule",
+            "notifications.cancel",
+            "system.openURL",
+            "system.runShortcut",
+            "system.haptic",
+            "system.copy",
+            "state.increment",
+            "state.setNumber",
+            "state.setText",
+            "state.toggle",
+            "state.append",
+            "state.removeLast",
+            "state.reset"
+          ]
+        },
+        "params": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logWater"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["milliliters"],"properties":{"milliliters":{"anyOf":[{"type":"number","minimum":1,"maximum":5000},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logCaffeine"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["milligrams"],"properties":{"milligrams":{"anyOf":[{"type":"number","minimum":1,"maximum":1000},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logEnergy"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["kilocalories"],"properties":{"kilocalories":{"anyOf":[{"type":"number","minimum":1,"maximum":10000},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logProtein"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["grams"],"properties":{"grams":{"anyOf":[{"type":"number","minimum":0.1,"maximum":500},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logCarbohydrates"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["grams"],"properties":{"grams":{"anyOf":[{"type":"number","minimum":0.1,"maximum":1000},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logFat"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["grams"],"properties":{"grams":{"anyOf":[{"type":"number","minimum":0.1,"maximum":500},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logWeight"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["kilograms"],"properties":{"kilograms":{"anyOf":[{"type":"number","minimum":20,"maximum":400},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logBodyMassIndex"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["value"],"properties":{"value":{"anyOf":[{"type":"number","minimum":10,"maximum":80},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logBodyFat"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["percent"],"properties":{"percent":{"anyOf":[{"type":"number","minimum":2,"maximum":75},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logHeight"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["centimeters"],"properties":{"centimeters":{"anyOf":[{"type":"number","minimum":40,"maximum":250},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logHeartRate"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["bpm"],"properties":{"bpm":{"anyOf":[{"type":"number","minimum":25,"maximum":250},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logBloodGlucose"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["mgPerDeciliter"],"properties":{"mgPerDeciliter":{"anyOf":[{"type":"number","minimum":20,"maximum":600},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logBloodPressure"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["systolic","diastolic"],"properties":{"systolic":{"anyOf":[{"type":"number","minimum":60,"maximum":250},{"$ref":"#/$defs/paramRef"}]},"diastolic":{"anyOf":[{"type":"number","minimum":30,"maximum":150},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logMindfulMinutes"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["minutes"],"properties":{"minutes":{"anyOf":[{"type":"number","minimum":1,"maximum":180},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logMood"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["valence"],"properties":{"valence":{"anyOf":[{"type":"number","minimum":-1,"maximum":1},{"$ref":"#/$defs/paramRef"}]},"kind":{"enum":["momentaryEmotion","dailyMood"]},"label":{"enum":["amazed","amused","angry","annoyed","anxious","ashamed","brave","calm","confident","content","disappointed","discouraged","disgusted","drained","embarrassed","excited","frustrated","grateful","guilty","happy","hopeful","hopeless","indifferent","irritated","jealous","joyful","lonely","overwhelmed","passionate","peaceful","proud","relieved","sad","satisfied","scared","stressed","surprised","worried"]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logSleep"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["hours"],"properties":{"hours":{"anyOf":[{"type":"number","minimum":0.25,"maximum":16},{"$ref":"#/$defs/paramRef"}]},"endedHoursAgo":{"anyOf":[{"type":"number","minimum":0,"maximum":24},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logWorkout"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["activity","minutes"],"properties":{"activity":{"enum":["walking","running","cycling","swimming","hiking","yoga","pilates","dance","functionalStrengthTraining","traditionalStrengthTraining","highIntensityIntervalTraining","rowing","elliptical","stairClimbing","mindAndBody","other"]},"minutes":{"anyOf":[{"type":"number","minimum":1,"maximum":600},{"$ref":"#/$defs/paramRef"}]},"kilocalories":{"anyOf":[{"type":"number","minimum":1,"maximum":5000},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logMenstrualFlow"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["flow"],"properties":{"flow":{"enum":["unspecified","light","medium","heavy","none"]},"cycleStart":{"anyOf":[{"type":"boolean"},{"$ref":"#/$defs/inputRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.logSymptom"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["symptom"],"properties":{"symptom":{"enum":["abdominalCramps","acne","bladderIncontinence","bloating","breastPain","chestTightnessOrPain","chills","constipation","coughing","diarrhea","dizziness","drySkin","fainting","fatigue","fever","generalizedBodyAche","hairLoss","headache","heartburn","hotFlashes","lossOfSmell","lossOfTaste","lowerBackPain","memoryLapse","nausea","nightSweats","pelvicPain","rapidPoundingOrFlutteringHeartbeat","runnyNose","shortnessOfBreath","sinusCongestion","skippedHeartbeat","soreThroat","vaginalDryness","vomiting","wheezing"]},"severity":{"enum":["unspecified","notPresent","mild","moderate","severe"]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"health.undoLast"}}},"then":{"properties":{"params":{"type":"object","additionalProperties":false,"properties":{}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"calendar.createEvent"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["title"],"properties":{"title":{"anyOf":[{"type":"string","minLength":1,"maxLength":200},{"$ref":"#/$defs/paramRef"}]},"startsInMinutes":{"anyOf":[{"type":"number","minimum":0,"maximum":525600},{"$ref":"#/$defs/paramRef"}]},"durationMinutes":{"anyOf":[{"type":"number","minimum":1,"maximum":10080},{"$ref":"#/$defs/paramRef"}]},"allDay":{"anyOf":[{"type":"boolean"},{"$ref":"#/$defs/inputRef"}]},"notes":{"anyOf":[{"type":"string","minLength":0,"maxLength":500},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"calendar.updateLastEvent"}}},"then":{"properties":{"params":{"type":"object","additionalProperties":false,"properties":{"title":{"anyOf":[{"type":"string","minLength":0,"maxLength":200},{"$ref":"#/$defs/paramRef"}]},"startsInMinutes":{"anyOf":[{"type":"number","minimum":0,"maximum":525600},{"$ref":"#/$defs/paramRef"}]},"durationMinutes":{"anyOf":[{"type":"number","minimum":1,"maximum":10080},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"calendar.deleteLastEvent"}}},"then":{"properties":{"params":{"type":"object","additionalProperties":false,"properties":{}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"reminders.create"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["title"],"properties":{"title":{"anyOf":[{"type":"string","minLength":1,"maxLength":200},{"$ref":"#/$defs/paramRef"}]},"list":{"anyOf":[{"type":"string","minLength":0,"maxLength":100},{"$ref":"#/$defs/paramRef"}]},"dueInMinutes":{"anyOf":[{"type":"number","minimum":0,"maximum":525600},{"$ref":"#/$defs/paramRef"}]},"notes":{"anyOf":[{"type":"string","minLength":0,"maxLength":500},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"reminders.setCompleted"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["title"],"properties":{"title":{"anyOf":[{"type":"string","minLength":1,"maxLength":200},{"$ref":"#/$defs/paramRef"}]},"list":{"anyOf":[{"type":"string","minLength":0,"maxLength":100},{"$ref":"#/$defs/paramRef"}]},"completed":{"anyOf":[{"type":"boolean"},{"$ref":"#/$defs/inputRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"reminders.completeAll"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["list"],"properties":{"list":{"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"reminders.deleteLast"}}},"then":{"properties":{"params":{"type":"object","additionalProperties":false,"properties":{}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"contacts.create"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["givenName"],"properties":{"givenName":{"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"$ref":"#/$defs/paramRef"}]},"familyName":{"anyOf":[{"type":"string","minLength":0,"maxLength":100},{"$ref":"#/$defs/paramRef"}]},"phone":{"anyOf":[{"type":"string","minLength":0,"maxLength":40},{"$ref":"#/$defs/paramRef"}]},"email":{"anyOf":[{"type":"string","minLength":0,"maxLength":200},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"notifications.schedule"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["name","title","inMinutes"],"properties":{"name":{"anyOf":[{"type":"string","minLength":1,"maxLength":40},{"$ref":"#/$defs/paramRef"}]},"title":{"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"$ref":"#/$defs/paramRef"}]},"body":{"anyOf":[{"type":"string","minLength":0,"maxLength":300},{"$ref":"#/$defs/paramRef"}]},"inMinutes":{"anyOf":[{"type":"number","minimum":1,"maximum":10080},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"notifications.cancel"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["name"],"properties":{"name":{"anyOf":[{"type":"string","minLength":1,"maxLength":40},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"system.openURL"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["url"],"properties":{"url":{"anyOf":[{"type":"string","minLength":1,"maxLength":2000,"pattern":"^(https|http|mailto|tel|sms|maps|orbit):"},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"system.runShortcut"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["name"],"properties":{"name":{"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"$ref":"#/$defs/paramRef"}]},"input":{"anyOf":[{"type":"string","minLength":0,"maxLength":500},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"system.haptic"}}},"then":{"properties":{"params":{"type":"object","additionalProperties":false,"properties":{"style":{"enum":["success","warning","error","light","medium","heavy","selection"]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"system.copy"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["text"],"properties":{"text":{"anyOf":[{"type":"string","minLength":1,"maxLength":2000},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"state.increment"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["state"],"properties":{"state":{"$ref":"#/$defs/stateName","$comment":"stateKinds: number"},"by":{"anyOf":[{"type":"number","minimum":-100000,"maximum":100000},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"state.setNumber"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["state","value"],"properties":{"state":{"$ref":"#/$defs/stateName","$comment":"stateKinds: number"},"value":{"anyOf":[{"type":"number","minimum":-1000000,"maximum":1000000},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"state.setText"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["state","text"],"properties":{"state":{"$ref":"#/$defs/stateName","$comment":"stateKinds: text"},"text":{"anyOf":[{"type":"string","minLength":1,"maxLength":500},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"state.toggle"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["state"],"properties":{"state":{"$ref":"#/$defs/stateName","$comment":"stateKinds: flag"}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"state.append"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["state","text"],"properties":{"state":{"$ref":"#/$defs/stateName","$comment":"stateKinds: list"},"text":{"anyOf":[{"type":"string","minLength":1,"maxLength":500},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"state.removeLast"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["state"],"properties":{"state":{"$ref":"#/$defs/stateName","$comment":"stateKinds: list"}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"state.reset"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["state"],"properties":{"state":{"$ref":"#/$defs/stateName","$comment":"stateKinds: number, text, flag, list"}}}}}}
+      ]
+    },
+    "inputRef": {
+      "description": "The current value of the field, stepper or toggle with this name.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input"],
+      "properties": { "input": { "$ref": "#/$defs/inputName" } }
+    },
+    "dataRef": {
+      "description": "The current value of a data key from dataBindings, or of state.<name>.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["data"],
+      "properties": { "data": { "type": "string", "minLength": 1 } }
+    },
+    "paramRef": {
+      "description": "A value from an input or a data key instead of a literal.",
+      "oneOf": [{ "$ref": "#/$defs/inputRef" }, { "$ref": "#/$defs/dataRef" }]
+    },
+    "inputName": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]{0,31}$" },
+    "stateName": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]{0,31}$" },
+    "stateSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["number", "text", "flag", "list"] },
+        "initial": { "type": ["number", "string", "boolean"], "description": "number: a number, text: a string, flag: a boolean; lists start empty." },
+        "min": { "type": "number", "description": "number only" },
+        "max": { "type": "number", "description": "number only" },
+        "daily": { "type": "boolean", "description": "Back to initial at midnight, e.g. a counter for today." }
       }
     }
   }

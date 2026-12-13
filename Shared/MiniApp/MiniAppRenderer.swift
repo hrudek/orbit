@@ -2,11 +2,13 @@
 import SwiftUI
 
 /// Renders a mini-app component tree. The same view draws the app screen and every widget family,
-/// so it only uses views WidgetKit can archive (no scroll views, no interaction).
+/// so it only uses views WidgetKit can archive (no scroll views). Interactive components run only
+/// where the app sets `miniAppActions`; elsewhere they draw disabled.
 public struct MiniAppView: View {
     let node: MiniAppNode
     let context: DataContext
     let tint: Color
+    @State private var inputs = MiniAppInputs()
 
     public init(node: MiniAppNode, context: DataContext, tint: Color) {
         self.node = node
@@ -17,6 +19,7 @@ public struct MiniAppView: View {
     public var body: some View {
         NodeView(node: node, context: context)
             .miniAppTint(tint)
+            .environment(inputs)
     }
 }
 
@@ -194,6 +197,26 @@ private struct NodeView: View {
             Spacer(minLength: spacer.minLength.map { CGFloat($0) })
         case .divider:
             Divider()
+        case .button(let button):
+            ActionButtonView(title: TextTemplate.render(button.title, in: context), symbol: button.symbol,
+                             style: button.style ?? .prominent, actions: button.actions)
+        case .quickLog(let quickLog):
+            QuickLogView(quickLog: quickLog, context: context)
+        case .stepper(let stepper):
+            StepperNodeView(stepper: stepper, context: context)
+        case .toggle(let toggle):
+            ToggleNodeView(toggle: toggle, context: context)
+        case .field(let field):
+            FieldNodeView(field: field)
+        case .form(let form):
+            VStack(alignment: .leading, spacing: form.spacing.map { CGFloat($0) } ?? 12) {
+                ForEach(form.children.indices, id: \.self) { index in
+                    AnyView(NodeView(node: form.children[index], context: context))
+                }
+                ActionButtonView(title: form.submitTitle, symbol: form.symbol, style: .prominent, actions: form.actions,
+                                 clears: node.inputNames)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         case .unknown, .invalid:
             EmptyView()
         }
