@@ -523,14 +523,24 @@ struct LogsT3Sheet: View {
 struct LogAnalysisSheet: View {
     let model: OrbitModel
     let export: LogExport
-    @State private var engine = Engine.provider
+    @State private var engine: Engine?
     @State private var running = false
     @State private var summary: String?
     @State private var failure: String?
     @Environment(\.dismiss) private var dismiss
 
+    /// The Apple Intelligence provider only drafts manifests, so the summary runs its own on-device session.
     enum Engine: Hashable {
-        case provider, onDevice
+        case cloud(AIProviderKind)
+        case onDevice
+    }
+
+    private static let cloudKinds = AIProviderKind.allCases.filter { $0 != .appleIntelligence }
+
+    private var defaultEngine: Engine {
+        let preferred = model.aiSettings.provider
+        if preferred == .appleIntelligence, onDeviceAvailable { return .onDevice }
+        return .cloud(Self.cloudKinds.contains(preferred) ? preferred : Self.cloudKinds[0])
     }
 
     /// The on-device model has a small context window.
@@ -545,14 +555,17 @@ struct LogAnalysisSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Model", selection: $engine) {
-                        Text(model.aiSettings.provider.title).tag(Engine.provider)
+                    Picker("Model", selection: Binding { engine ?? defaultEngine } set: { engine = $0 }) {
+                        ForEach(Self.cloudKinds) { Text($0.title).tag(Engine.cloud($0)) }
                         if onDeviceAvailable { Text("On device").tag(Engine.onDevice) }
                     }
                 } footer: {
-                    Text(engine == .provider
-                         ? "Sends the logs to \(model.aiSettings.provider.title) with your API key (set under Setup › AI providers)."
-                         : "Apple Intelligence runs on this iPhone; only the newest logs fit.")
+                    switch engine ?? defaultEngine {
+                    case .cloud(let kind):
+                        Text("Sends the logs to \(kind.title) with your API key (set under Setup › AI providers).")
+                    case .onDevice:
+                        Text("Apple Intelligence runs on this iPhone; only the newest logs fit.")
+                    }
                 }
                 if running { ProgressView("Reading the logs…") }
                 if let summary {
@@ -582,7 +595,7 @@ struct LogAnalysisSheet: View {
     private func run() {
         running = true
         failure = nil
-        let engine = engine
+        let engine = engine ?? defaultEngine
         Task {
             defer { running = false }
             do {
@@ -595,8 +608,8 @@ struct LogAnalysisSheet: View {
 
     private func analyze(with engine: Engine) async throws -> String {
         switch engine {
-        case .provider:
-            let provider = try model.makeProvider(model.aiSettings.provider)
+        case .cloud(let kind):
+            let provider = try model.makeProvider(kind)
             let logs = export.render(.text, maxBytes: LogHandoff.analysisLimit).text
             return LogAnalysis.summary(from: try await provider.reply(to: LogAnalysis.conversation(logs: logs)))
         case .onDevice:
