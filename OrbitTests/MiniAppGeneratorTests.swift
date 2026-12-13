@@ -1,0 +1,220 @@
+import Foundation
+import Testing
+
+/// Answers with scripted replies and records every conversation it was sent.
+final class FakeProvider: AIProvider, @unchecked Sendable {
+    private let lock = NSLock()
+    private var replies: [String]
+    private(set) var conversations: [AIConversation] = []
+    var delay: Duration?
+
+    init(_ replies: [String]) {
+        self.replies = replies
+    }
+
+    func reply(to conversation: AIConversation) async throws -> AIReply {
+        if let delay { try await Task.sleep(for: delay) }
+        let text = lock.withLock {
+            conversations.append(conversation)
+            return replies.isEmpty ? "" : replies.removeFirst()
+        }
+        return AIReply(text: text)
+    }
+
+    func testConnection() async throws {}
+}
+
+final class FakeKeyStore: APIKeyStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var keys: [AIProviderKind: String] = [:]
+
+    func key(for provider: AIProviderKind) throws -> String? { lock.withLock { keys[provider] } }
+    func setKey(_ key: String, for provider: AIProviderKind) throws { lock.withLock { keys[provider] = key } }
+    func deleteKey(for provider: AIProviderKind) throws { lock.withLock { keys[provider] = nil } }
+}
+
+struct MiniAppGeneratorTests {
+    let prompt = MiniAppPrompt(formatDocument: "FORMAT", schema: ["type": "object"])
+    let invalid = AIFixtures.manifestJSON.replacingOccurrences(of: "{date.now:weekday}.", with: "{weather.today}.")
+
+    @Test func returnsAValidManifestRightAway() async throws {
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        let generator = MiniAppGenerator(provider: provider, prompt: prompt)
+        let manifest = try await generator.generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))
+        #expect(manifest.id == "hello")
+        #expect(provider.conversations.count == 1)
+        #expect(provider.conversations[0].turns == [.user("Create a new mini-app:\nHallo")])
+    }
+
+    @Test func sendsValidationErrorsBackUntilTheManifestIsValid() async throws {
+        let provider = FakeProvider([invalid, "```json\n\(AIFixtures.manifestJSON)\n```"])
+        let manifest = try await MiniAppGenerator(provider: provider, prompt: prompt)
+            .generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))
+        #expect(manifest.name == "Hallo")
+        #expect(provider.conversations.count == 2)
+        let repair = provider.conversations[1].turns
+        #expect(repair.count == 3)
+        guard case .repair(let feedback) = repair[2] else {
+            Issue.record("no repair turn")
+            return
+        }
+        #expect(feedback.contains("layout.text: unknown data key \"weather.today\""))
+    }
+
+    @Test func givesUpAfterTwoRepairs() async throws {
+        let provider = FakeProvider([invalid, "kein JSON", invalid, AIFixtures.manifestJSON])
+        await #expect(throws: AIError.invalidOutput(["layout.text: unknown data key \"weather.today\""])) {
+            try await MiniAppGenerator(provider: provider, prompt: prompt)
+                .generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))
+        }
+        #expect(provider.conversations.count == 3)
+    }
+
+    @Test func asksForWidgets() async throws {
+        let noWidgets = AIFixtures.manifestJSON.replacingOccurrences(of: "\"widgets\"", with: "\"unused\"")
+        let provider = FakeProvider([noWidgets, AIFixtures.manifestJSON])
+        _ = try await MiniAppGenerator(provider: provider, prompt: prompt)
+            .generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))
+        #expect(provider.conversations.count == 2)
+    }
+
+    @Test func anEditKeepsTheIDAndSendsTheCurrentManifest() async throws {
+        let steps = try Fixtures.stepsManifest()
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        let manifest = try await MiniAppGenerator(provider: provider, prompt: prompt)
+            .generate(MiniAppRequest(instruction: "Größer", current: steps, target: .replace(id: steps.id, version: steps.version)))
+        #expect(manifest.id == "steps")
+        #expect(manifest.version == steps.version + 1)
+        guard case .user(let message) = provider.conversations[0].turns[0] else {
+            Issue.record("no user turn")
+            return
+        }
+        #expect(message.contains("\"id\" : \"steps\""))
+        #expect(message.hasSuffix("Größer"))
+    }
+
+    @Test func aNewMiniAppNeverReplacesAnother() {
+        var manifest = try! ManifestExtractor.manifest(from: AIFixtures.manifestJSON).get()
+        manifest.version = 7
+        MiniAppGenerator.apply(.new(existingIDs: ["hello", "hello-2"]), to: &manifest)
+        #expect(manifest.id == "hello-3")
+        #expect(manifest.version == 1)
+    }
+
+    @Test func cancellingStopsTheRequest() async throws {
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        provider.delay = .seconds(30)
+        let generator = MiniAppGenerator(provider: provider, prompt: prompt)
+        let task = Task { try await generator.generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: []))) }
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+
+    @Test func systemPromptCarriesTheDocsTheSchemaAndTheDataKeys() throws {
+        let prompt = MiniAppPrompt(formatDocument: try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8),
+                                   schema: try AIFixtures.schema())
+        let system = prompt.system
+        #expect(system.contains("# Mini-app format (formatVersion 1)"))
+        #expect(system.contains("\"$defs\""))
+        for key in DataKey.catalog.keys {
+            #expect(system.contains("`\(key)`"))
+        }
+        #expect(system.contains("json") || system.contains("JSON"))
+    }
+}
+
+struct APIKeyTests {
+    @Test func masksStoredKeys() throws {
+        let keys = FakeKeyStore()
+        #expect(keys.maskedKey(for: .anthropic) == nil)
+        try keys.setKey("sk-ant-api03-abcdefgh1234", for: .anthropic)
+        #expect(keys.maskedKey(for: .anthropic) == "hinterlegt · …1234")
+        try keys.setKey("short", for: .deepseek)
+        #expect(keys.maskedKey(for: .deepseek) == "hinterlegt")
+        try keys.deleteKey(for: .anthropic)
+        #expect(keys.maskedKey(for: .anthropic) == nil)
+        #expect(APIKeyMask.normalized("  sk-1\n") == "sk-1")
+    }
+
+    @Test func factoryNeedsAKey() throws {
+        let keys = FakeKeyStore()
+        let factory = AIProviderFactory(keys: keys, schema: [:])
+        #expect(throws: AIError.missingKey(.anthropic)) { try factory.provider(.anthropic, model: "m") }
+        try keys.setKey("sk-ds", for: .deepseek)
+        let provider = try #require(try factory.provider(.deepseek, model: "deepseek-flash") as? DeepSeekProvider)
+        #expect(provider.apiKey == "sk-ds")
+        #expect(provider.model == "deepseek-flash")
+    }
+
+    @Test func settingsFallBackToDefaultModels() {
+        let suite = "orbit-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AISettings(defaults: defaults)
+        #expect(settings.provider == .anthropic)
+        #expect(settings.model(for: .anthropic) == "claude-sonnet-5-5")
+        #expect(settings.model(for: .deepseek) == "deepseek-flash")
+        settings.provider = .deepseek
+        settings.setModel(" deepseek-v4-pro ", for: .deepseek)
+        #expect(settings.provider == .deepseek)
+        #expect(settings.model(for: .deepseek) == "deepseek-v4-pro")
+        settings.setModel("", for: .deepseek)
+        #expect(settings.model(for: .deepseek) == "deepseek-flash")
+    }
+}
+
+@MainActor
+struct MiniAppComposerTests {
+    let prompt = MiniAppPrompt(formatDocument: "FORMAT", schema: ["type": "object"])
+
+    func composer(_ provider: FakeProvider, original: MiniAppManifest? = nil) -> MiniAppComposer {
+        MiniAppComposer(original: original, existingIDs: ["hello"]) { [prompt] in
+            MiniAppGenerator(provider: provider, prompt: prompt)
+        }
+    }
+
+    @Test func generatesAPreviewAndRefinesTheDraft() async throws {
+        let renamed = AIFixtures.manifestJSON.replacingOccurrences(of: "\"Hallo\"", with: "\"Servus\"")
+        let provider = FakeProvider([AIFixtures.manifestJSON, renamed])
+        let composer = composer(provider)
+        #expect(!composer.canSubmit)
+        composer.instruction = "Begrüßung"
+        composer.submit()
+        #expect(composer.phase == .generating)
+        await composer.waitForRequest()
+        #expect(composer.phase == .preview)
+        #expect(composer.draft?.id == "hello-2")
+
+        composer.refine()
+        composer.instruction = "Auf Bairisch"
+        composer.submit()
+        await composer.waitForRequest()
+        #expect(composer.draft?.name == "Servus")
+        guard case .user(let message) = provider.conversations[1].turns[0] else {
+            Issue.record("no user turn")
+            return
+        }
+        #expect(message.contains("\"id\" : \"hello-2\""))
+    }
+
+    @Test func showsErrorsInGerman() async throws {
+        let composer = MiniAppComposer(original: nil, existingIDs: []) { throw AIError.missingKey(.anthropic) }
+        composer.instruction = "x"
+        composer.submit()
+        #expect(composer.phase == .failed(AIError.missingKey(.anthropic).errorDescription!))
+        composer.back()
+        #expect(composer.phase == .prompting)
+        #expect(composer.instruction == "x")
+    }
+
+    @Test func cancelReturnsToThePrompt() async throws {
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        provider.delay = .seconds(30)
+        let composer = composer(provider)
+        composer.instruction = "Begrüßung"
+        composer.submit()
+        composer.cancel()
+        #expect(composer.phase == .prompting)
+        #expect(composer.draft == nil)
+    }
+}

@@ -3,7 +3,13 @@ import SwiftUI
 struct MiniAppScreen: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot
-    let showWidgets: () -> Void
+    let isBuiltin: Bool
+    let isModifiedBuiltin: Bool
+    let perform: (Action) -> Void
+
+    enum Action {
+        case showWidgets, edit, delete, restore
+    }
 
     var body: some View {
         TimelineView(.everyMinute) { timeline in
@@ -16,7 +22,16 @@ struct MiniAppScreen: View {
         .navigationTitle(app.name)
         .toolbar {
             if !app.widgets.families.isEmpty {
-                Button("Widgets", systemImage: "square.grid.2x2", action: showWidgets)
+                Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
+            }
+            Menu("Mehr", systemImage: "ellipsis.circle") {
+                Button("Mit KI ändern …", systemImage: "sparkles") { perform(.edit) }
+                if isModifiedBuiltin {
+                    Button("Original wiederherstellen", systemImage: "arrow.uturn.backward") { perform(.restore) }
+                }
+                if !isBuiltin {
+                    Button("Löschen", systemImage: "trash", role: .destructive) { perform(.delete) }
+                }
             }
         }
     }

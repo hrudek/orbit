@@ -93,6 +93,17 @@ Providers write their latest values with a timestamp and an optional expiry to `
 the App Group. The app reloads widgets when a value changed and 15 minutes passed, the step goal was
 reached, or the app goes to the background.
 
+## KI-Erstellung
+
+Orbit can create and change mini-apps from a description ("Neue Mini-App", "Mit KI ändern …"), using
+Anthropic (Messages API, the schema as the input schema of a `save_miniapp` tool) or DeepSeek (chat
+completions in JSON mode). The system prompt is this document and the JSON Schema, bundled with the
+app, plus the data key catalog. The app decodes the reply leniently, runs `MiniAppValidator` and
+sends the problems back for up to two repair rounds; it also asks for at least a `systemSmall`
+widget layout. The host sets `id` and `version`: a change keeps the id and counts the version up, a
+new mini-app never replaces another. Nothing is saved until the preview is confirmed. API keys stay
+in the app's Keychain (this device only, not synced, not shared with extensions).
+
 ## Example
 
 The built-in "Schritte" mini-app: [`Orbit/MiniApps/steps.miniapp.json`](../Orbit/MiniApps/steps.miniapp.json).

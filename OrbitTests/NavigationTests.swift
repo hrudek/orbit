@@ -7,6 +7,7 @@ struct NavigationTests {
         #expect(OrbitRoute(route: "widgets") == OrbitRoute(destination: .setup(.widgets)))
         #expect(OrbitRoute(route: "watch") == OrbitRoute(destination: .setup(.watch)))
         #expect(OrbitRoute(route: "keyboard") == OrbitRoute(destination: .setup(.keyboard)))
+        #expect(OrbitRoute(route: "ai") == OrbitRoute(destination: .setup(.ai)))
     }
 
     @Test func parsesMiniAppLinks() {

@@ -4,6 +4,7 @@ enum SetupArea: String, CaseIterable, Identifiable {
     case widgets
     case watch
     case keyboard
+    case ai
 
     var id: Self { self }
 
@@ -12,6 +13,7 @@ enum SetupArea: String, CaseIterable, Identifiable {
         case .widgets: "Widgets"
         case .watch: "Watch"
         case .keyboard: "Tastatur"
+        case .ai: "KI-Anbieter"
         }
     }
 
@@ -20,6 +22,7 @@ enum SetupArea: String, CaseIterable, Identifiable {
         case .widgets: "square.grid.2x2"
         case .watch: "applewatch"
         case .keyboard: "keyboard"
+        case .ai: "sparkles"
         }
     }
 }
@@ -31,7 +34,7 @@ enum OrbitDestination: Hashable {
 }
 
 /// Where `orbit://<route>` leads: `overview`, `miniapp/<id>`, `widgets`, `widgets/<id>` (the mini-app
-/// with its widget preview on top), `watch`, `keyboard`. Screenshots pass the same route as `-OrbitRoute`.
+/// with its widget preview on top), `watch`, `keyboard`, `ai`. Screenshots pass the same route as `-OrbitRoute`.
 struct OrbitRoute: Equatable {
     var destination: OrbitDestination
     var widgetPreview: String?
