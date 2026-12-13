@@ -123,6 +123,9 @@ struct MiniAppProvider: AppIntentTimelineProvider {
         }
         let hourly = WidgetData.readsHealth(manifest) || !sources.isEmpty
         let refresh = hourly ? min(midnight, now.addingTimeInterval(60 * 60)) : midnight
+        #if os(iOS)
+        OrbitLog(source: .widgets, category: "timeline").info("Timeline for \(manifest?.id ?? "no mini-app") (\(context.family))")
+        #endif
         return Timeline(entries: entries, policy: .after(refresh))
     }
 

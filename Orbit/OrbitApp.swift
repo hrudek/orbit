@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // HealthKit background delivery needs the observer registered at every launch.
         OrbitModel.shared.launched()
+        MetricKitCollector.shared.start()
         return true
     }
 }

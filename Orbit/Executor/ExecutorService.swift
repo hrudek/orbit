@@ -168,6 +168,7 @@ final class ExecutorService {
             needsSignIn = true
         }
         lastError = [prefix, Self.message(for: error)].compactMap { $0 }.joined(separator: " ")
+        OrbitLog(source: .app, category: "executor").error(String(describing: error))
     }
 
     // MARK: Mini-apps

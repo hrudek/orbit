@@ -57,6 +57,25 @@ targets:
         NFCReaderUsageDescription: Orbit liest NFC-Tags, um Mini-Apps und Aktionen auszulösen.
         NSHomeKitUsageDescription: Orbit steuert dein Zuhause aus Mini-Apps und Widgets.
         NSSiriUsageDescription: Orbit stellt Aktionen seiner Mini-Apps für Siri bereit.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Diagnostic logs
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - dev.rudek.orbit.ips
+              - com.apple.crashreport
+              - public.log
+              - org.gnu.gnu-zip-archive
+              - org.gnu.gnu-zip-tar-archive
+              - public.tar-archive
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: dev.rudek.orbit.ips
+            UTTypeDescription: Diagnostic report
+            UTTypeConformsTo:
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - ips
+        LSSupportsOpeningDocumentsInPlace: false
         CFBundleURLTypes:
           - CFBundleURLName: dev.rudek.orbit
             CFBundleURLSchemes:
@@ -82,6 +101,7 @@ targets:
       - Orbit/AI
       - Orbit/Executor
       - Orbit/Health
+      - Orbit/Logs
       - path: docs/miniapp-format.md
         buildPhase: resources
       - path: docs/miniapp.schema.json

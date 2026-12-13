@@ -353,3 +353,15 @@ private func entry(_ message: String, level: OrbitLogLevel = .info, source: Orbi
         #expect(LogAnalysis.conversation(logs: "L").turns == [.user(LogHandoff.prompt(logs: "L"))])
     }
 }
+
+@Suite struct LogMergeTests {
+    @Test func dropsUnifiedLogCopiesOfBufferEntries() {
+        let date = Date(timeIntervalSince1970: 1_800_000_000.9)
+        let written = entry("sync failed", level: .error, date: date)
+        let mirror = OrbitLogEntry(date: date.addingTimeInterval(0.2), level: .error, source: .osLog, category: "executor", message: "sync failed")
+        let foreign = OrbitLogEntry(date: date, level: .info, source: .osLog, subsystem: "com.apple.network", category: "c", message: "sync failed")
+        let unrelated = OrbitLogEntry(date: date.addingTimeInterval(5), level: .error, source: .osLog, category: "executor", message: "sync failed")
+        let merged = LogMerge.merge(buffer: [written], osLog: [mirror, foreign, unrelated])
+        #expect(merged.map(\.id) == [written.id, foreign.id, unrelated.id])
+    }
+}

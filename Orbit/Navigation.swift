@@ -37,10 +37,11 @@ enum OrbitDestination: Hashable {
     case overview
     case miniApp(String)
     case setup(SetupArea)
+    case logs
 }
 
 /// Where `orbit://<route>` leads: `overview`, `miniapp/<id>`, `health`, `widgets`, `widgets/<id>` (the mini-app
-/// with its widget preview on top), `watch`, `permissions`, `ai`, `executor`. Screenshots pass the same route as `-OrbitRoute`.
+/// with its widget preview on top), `watch`, `permissions`, `ai`, `executor`, `logs`. Screenshots pass the same route as `-OrbitRoute`.
 struct OrbitRoute: Equatable {
     var destination: OrbitDestination
     var widgetPreview: String?
@@ -55,6 +56,7 @@ struct OrbitRoute: Equatable {
         let id = url.pathComponents.dropFirst().first
         switch (host, id) {
         case ("overview", nil): self.init(destination: .overview)
+        case ("logs", nil): self.init(destination: .logs)
         case ("miniapp", let id?): self.init(destination: .miniApp(id))
         case ("widgets", let id?): self.init(destination: .miniApp(id), widgetPreview: id)
         case (let name, nil):
