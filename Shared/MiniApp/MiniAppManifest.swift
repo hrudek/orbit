@@ -17,11 +17,13 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
     /// Every data key the layouts read. Lets the host start providers and ask for permissions
     /// without walking the tree.
     public var dataBindings: [String]
+    /// Values the mini-app keeps on this device, read as `state.<name>`.
+    public var state: [String: MiniAppStateSpec]?
     public var layout: MiniAppNode
     public var widgets: MiniAppWidgets
 
     enum CodingKeys: String, CodingKey {
-        case formatVersion, id, name, symbol, tint, version, summary, dataBindings, layout, widgets
+        case formatVersion, id, name, symbol, tint, version, summary, dataBindings, state, layout, widgets
     }
 
     public init(from decoder: any Decoder) throws {
@@ -37,6 +39,7 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
         version = try container.decode(Int.self, forKey: .version)
         summary = container.lenient(String.self, forKey: .summary)
         dataBindings = container.lenient([String].self, forKey: .dataBindings) ?? []
+        state = container.lenient([String: MiniAppStateSpec].self, forKey: .state)
         layout = try container.decode(MiniAppNode.self, forKey: .layout)
         widgets = container.lenient(MiniAppWidgets.self, forKey: .widgets) ?? MiniAppWidgets()
     }
@@ -140,6 +143,12 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case symbol(Symbol)
         case spacer(Spacer)
         case divider
+        case button(Button)
+        case quickLog(QuickLog)
+        case stepper(Stepper)
+        case toggle(Toggle)
+        case field(Field)
+        case form(Form)
         /// A `type` this build does not know. Renders as nothing; the validator reports it.
         case unknown(String)
         /// A known `type` whose required fields are missing or unreadable. Renders as nothing;
@@ -159,9 +168,74 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
             case .symbol: "symbol"
             case .spacer: "spacer"
             case .divider: "divider"
+            case .button: "button"
+            case .quickLog: "quickLog"
+            case .stepper: "stepper"
+            case .toggle: "toggle"
+            case .field: "field"
+            case .form: "form"
             case .unknown(let type), .invalid(let type, _): type
             }
         }
+
+        /// Runs actions, changes state or takes input: only in `layout`, never in widgets.
+        public var isInteractive: Bool {
+            switch self {
+            case .button, .quickLog, .stepper, .toggle, .field, .form: true
+            default: false
+            }
+        }
+    }
+
+    /// Runs `actions`, in order.
+    public struct Button: Codable, Hashable, Sendable {
+        public var title: String
+        public var symbol: String?
+        public var style: MiniAppButtonStyle?
+        public var actions: [MiniAppInvocation]
+    }
+
+    /// A row with a title and a trailing button, such as "Water … +250 ml".
+    public struct QuickLog: Codable, Hashable, Sendable {
+        public var title: String
+        public var subtitle: String?
+        public var symbol: String?
+        public var label: String
+        public var actions: [MiniAppInvocation]
+    }
+
+    /// − and + for a number `state` or a number input `name`.
+    public struct Stepper: Codable, Hashable, Sendable {
+        public var title: String
+        public var state: String?
+        public var name: String?
+        public var step: Double?
+        public var min: Double?
+        public var max: Double?
+    }
+
+    /// A switch for a flag `state` or a yes/no input `name`.
+    public struct Toggle: Codable, Hashable, Sendable {
+        public var title: String
+        public var state: String?
+        public var name: String?
+    }
+
+    /// A text or number input that actions read with `{"input": name}`.
+    public struct Field: Codable, Hashable, Sendable {
+        public var name: String
+        public var label: String?
+        public var placeholder: String?
+        public var kind: MiniAppFieldKind?
+    }
+
+    /// Fields and a submit button.
+    public struct Form: Codable, Hashable, Sendable {
+        public var children: [MiniAppNode]
+        public var submitTitle: String
+        public var symbol: String?
+        public var actions: [MiniAppInvocation]
+        public var spacing: Double?
     }
 
     public struct Stack: Codable, Hashable, Sendable {
@@ -260,6 +334,12 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case "symbol": .symbol(try Symbol(from: decoder))
         case "spacer": .spacer(try Spacer(from: decoder))
         case "divider": .divider
+        case "button": .button(try Button(from: decoder))
+        case "quickLog": .quickLog(try QuickLog(from: decoder))
+        case "stepper": .stepper(try Stepper(from: decoder))
+        case "toggle": .toggle(try Toggle(from: decoder))
+        case "field": .field(try Field(from: decoder))
+        case "form": .form(try Form(from: decoder))
         case "": throw DecodingError.keyNotFound(CodingKeys.type, .init(codingPath: decoder.codingPath, debugDescription: ""))
         default: .unknown(type)
         }
@@ -288,17 +368,37 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .gauge(let gauge): try gauge.encode(to: encoder)
         case .symbol(let symbol): try symbol.encode(to: encoder)
         case .spacer(let spacer): try spacer.encode(to: encoder)
+        case .button(let button): try button.encode(to: encoder)
+        case .quickLog(let quickLog): try quickLog.encode(to: encoder)
+        case .stepper(let stepper): try stepper.encode(to: encoder)
+        case .toggle(let toggle): try toggle.encode(to: encoder)
+        case .field(let field): try field.encode(to: encoder)
+        case .form(let form): try form.encode(to: encoder)
         case .divider, .unknown, .invalid: break
+        }
+    }
+
+    /// The direct children of stacks and forms.
+    public var children: [MiniAppNode] {
+        switch content {
+        case .vstack(let stack), .hstack(let stack), .zstack(let stack): stack.children
+        case .form(let form): form.children
+        default: []
         }
     }
 
     /// This node and all its descendants, depth first.
     public var allNodes: [MiniAppNode] {
+        [self] + children.flatMap(\.allNodes)
+    }
+
+    /// The actions this node itself runs (not its children's).
+    public var invocations: [MiniAppInvocation] {
         switch content {
-        case .vstack(let stack), .hstack(let stack), .zstack(let stack):
-            [self] + stack.children.flatMap(\.allNodes)
-        default:
-            [self]
+        case .button(let button): button.actions
+        case .quickLog(let quickLog): quickLog.actions
+        case .form(let form): form.actions
+        default: []
         }
     }
 }
@@ -397,6 +497,89 @@ extension MiniAppNode.Spacer {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(minLength: container.lenient(Double.self, forKey: .minLength))
     }
+}
+
+extension MiniAppNode.Button {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            title: try container.decode(String.self, forKey: .title),
+            symbol: container.lenient(String.self, forKey: .symbol),
+            style: container.lenient(MiniAppButtonStyle.self, forKey: .style),
+            actions: try container.decode([MiniAppInvocation].self, forKey: .actions)
+        )
+    }
+}
+
+extension MiniAppNode.QuickLog {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            title: try container.decode(String.self, forKey: .title),
+            subtitle: container.lenient(String.self, forKey: .subtitle),
+            symbol: container.lenient(String.self, forKey: .symbol),
+            label: try container.decode(String.self, forKey: .label),
+            actions: try container.decode([MiniAppInvocation].self, forKey: .actions)
+        )
+    }
+}
+
+extension MiniAppNode.Stepper {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            title: try container.decode(String.self, forKey: .title),
+            state: container.lenient(String.self, forKey: .state),
+            name: container.lenient(String.self, forKey: .name),
+            step: container.lenient(Double.self, forKey: .step),
+            min: container.lenient(Double.self, forKey: .min),
+            max: container.lenient(Double.self, forKey: .max)
+        )
+    }
+}
+
+extension MiniAppNode.Toggle {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            title: try container.decode(String.self, forKey: .title),
+            state: container.lenient(String.self, forKey: .state),
+            name: container.lenient(String.self, forKey: .name)
+        )
+    }
+}
+
+extension MiniAppNode.Field {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            name: try container.decode(String.self, forKey: .name),
+            label: container.lenient(String.self, forKey: .label),
+            placeholder: container.lenient(String.self, forKey: .placeholder),
+            kind: container.lenient(MiniAppFieldKind.self, forKey: .kind)
+        )
+    }
+}
+
+extension MiniAppNode.Form {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            children: try container.decode([MiniAppNode].self, forKey: .children),
+            submitTitle: try container.decode(String.self, forKey: .submitTitle),
+            symbol: container.lenient(String.self, forKey: .symbol),
+            actions: try container.decode([MiniAppInvocation].self, forKey: .actions),
+            spacing: container.lenient(Double.self, forKey: .spacing)
+        )
+    }
+}
+
+public enum MiniAppButtonStyle: String, Codable, Sendable {
+    case prominent, bordered, plain
+}
+
+public enum MiniAppFieldKind: String, Codable, Sendable {
+    case text, number
 }
 
 extension KeyedDecodingContainer {

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The data for a widget entry: the snapshot the app last wrote, with the mini-app's Health keys
-/// read from HealthKit directly. When the device is locked, Health data is protected and the
+/// read from HealthKit directly and its `state.*` values. When the device is locked, Health data is protected and the
 /// stored values stay.
 enum WidgetData {
     static func snapshot(for manifest: MiniAppManifest?, stored: DataSnapshot, at now: Date) async -> DataSnapshot {
@@ -11,7 +11,8 @@ enum WidgetData {
         if !sources.isEmpty, HealthReader.isAvailable {
             snapshot.merge(await HealthReader().points(for: sources, now: now))
         }
-        return snapshot
+        // Counters, notes and lists the app's interactive components keep in the App Group.
+        return snapshot.with(state: MiniAppStateStore.shared.load(manifest.id), specs: manifest.state, now: now)
     }
 
     /// Whether the mini-app reads Health data that changes during the day, so its timeline should refresh hourly.

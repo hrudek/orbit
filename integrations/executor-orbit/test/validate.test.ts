@@ -64,10 +64,10 @@ test("names the field of a wrong option", () => {
 
 test("reports unknown components and missing required fields", () => {
   const manifest = hallo();
-  manifest.layout.children.push({ type: "button", label: "Hi" }, { type: "ring", value: 1 });
+  manifest.layout.children.push({ type: "slider", label: "Hi" }, { type: "ring", value: 1 });
   delete manifest.name;
   const issues = validateManifest(manifest);
-  assert.ok(issues.some((issue) => issue.path === "layout.children[4].type" && /unknown component type "button"/.test(issue.message)));
+  assert.ok(issues.some((issue) => issue.path === "layout.children[4].type" && /unknown component type "slider"/.test(issue.message)));
   assert.ok(issues.some((issue) => issue.path === "layout.children[5]" && /goal/.test(issue.message)));
   assert.ok(issues.some((issue) => /name/.test(issue.message)));
 });
@@ -101,4 +101,63 @@ test("the skill's example is examples/hallo-orbit.json", () => {
   const skill = readFileSync("skills/miniapps/SKILL.md", "utf8");
   const example = JSON.parse(skill.match(/```json\n([\s\S]*?)```/)![1]);
   assert.deepEqual(example, hallo());
+});
+
+test("accepts the water example with actions, a form and state", () => {
+  assert.deepEqual(validateManifest(read("../../docs/examples/water.miniapp.json")), []);
+});
+
+const withActions = (node: Record<string, unknown>, extra: Record<string, unknown> = {}) => {
+  const manifest = { ...hallo(), ...extra };
+  manifest.layout.children.push(node);
+  return validateManifest(manifest);
+};
+const has = (issues: { path: string; message: string }[], path: string, pattern: RegExp) =>
+  issues.some((issue) => issue.path === path && pattern.test(issue.message));
+
+test("rejects unknown actions, unknown and missing parameters, wrong types and ranges", () => {
+  const issues = withActions({
+    type: "button", title: "Go",
+    actions: [
+      { action: "health.logWaterz", params: {} },
+      { action: "health.logWater", params: { milliliters: 6000 } },
+      { action: "health.logWater", params: { liters: 1 } },
+      { action: "health.logWater", params: { milliliters: "250" } },
+      { action: "health.logWater" },
+    ],
+  });
+  assert.ok(has(issues, "layout.children[4].actions[0].action", /must be one of/), JSON.stringify(issues));
+  assert.ok(issues.some((issue) => issue.path.startsWith("layout.children[4].actions[1].params.milliliters")), JSON.stringify(issues));
+  assert.ok(issues.some((issue) => issue.path.startsWith("layout.children[4].actions[2].params")), JSON.stringify(issues));
+  assert.ok(issues.some((issue) => issue.path.startsWith("layout.children[4].actions[3].params.milliliters")), JSON.stringify(issues));
+  assert.ok(issues.some((issue) => issue.path.startsWith("layout.children[4].actions[4]")), JSON.stringify(issues));
+});
+
+test("checks inputs, data references and state names", () => {
+  const issues = withActions({
+    type: "form", submitTitle: "Save",
+    children: [{ type: "field", name: "note" }, { type: "toggle", title: "Done", name: "done" }],
+    actions: [
+      { action: "health.logWater", params: { milliliters: { input: "note" } } },
+      { action: "health.logWater", params: { milliliters: { input: "missing" } } },
+      { action: "health.logWater", params: { milliliters: { data: "health.steps.goal" } } },
+      { action: "state.increment", params: { state: "notes" } },
+      { action: "state.toggle", params: { state: "count" } },
+    ],
+  }, { state: { count: { kind: "number" }, notes: { kind: "list" } } });
+  assert.ok(has(issues, "layout.children[4].actions[0].params.milliliters", /holds text, not number/), JSON.stringify(issues));
+  assert.ok(has(issues, "layout.children[4].actions[1].params.milliliters", /no field/), JSON.stringify(issues));
+  assert.ok(has(issues, "layout.children[4].actions[2].params.milliliters", /missing from dataBindings/), JSON.stringify(issues));
+  assert.ok(has(issues, "layout.children[4].actions[3].params.state", /is a list, not number/), JSON.stringify(issues));
+  assert.ok(has(issues, "layout.children[4].actions[4].params.state", /is a number, not flag/), JSON.stringify(issues));
+});
+
+test("keeps widgets read-only and requires declared state", () => {
+  const manifest = hallo();
+  manifest.widgets.systemSmall = { type: "button", title: "Log", actions: [{ action: "system.haptic" }] };
+  manifest.layout.children.push({ type: "number", value: "state.glasses" }, { type: "stepper", title: "x", state: "glasses" });
+  const issues = validateManifest(manifest);
+  assert.ok(has(issues, "widgets.systemSmall.type", /widgets are read-only/), JSON.stringify(issues));
+  assert.ok(has(issues, "layout.children[4].value", /not declared in state/), JSON.stringify(issues));
+  assert.ok(has(issues, "layout.children[5].state", /not declared in state/), JSON.stringify(issues));
 });

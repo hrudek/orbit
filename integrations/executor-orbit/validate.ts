@@ -129,7 +129,97 @@ export function templateKeys(text: string): string[] | string {
   return keys;
 }
 
-function checkNode(node: unknown, path: string, declared: Set<string>, issues: Issue[]): void {
+type InputKind = "text" | "number" | "bool";
+type Scope = { declared: Set<string>; state: Record<string, { kind?: unknown }>; inputs: Map<string, InputKind> };
+type ParamSchema = { enum?: string[]; $ref?: string; $comment?: string; anyOf?: { type?: string }[] };
+
+const interactiveTypes = new Set(["button", "quickLog", "stepper", "toggle", "field", "form"]);
+const namePattern = /^[a-z][A-Za-z0-9]{0,31}$/;
+const invocationDefinition = schema.$defs.invocation as unknown as {
+  allOf: { if: { properties: { action: { const: string } } }; then: { properties: { params: { properties: Record<string, ParamSchema> } } } }[];
+};
+const paramSchemas = new Map(invocationDefinition.allOf.map((branch) => [branch.if.properties.action.const, branch.then.properties.params.properties]));
+
+function paramKind(param: ParamSchema): "number" | "text" | "bool" | "choice" | "state" {
+  if (param.enum) return "choice";
+  if (param.$ref?.endsWith("/stateName")) return "state";
+  const type = param.anyOf?.[0]?.type;
+  return type === "number" ? "number" : type === "boolean" ? "bool" : "text";
+}
+
+/** The kind a `state.<name>` or `state.<name>.count` key reads as, or undefined when it is not declared. */
+function stateKind(key: string, scope: Scope): "number" | "text" | undefined {
+  const parts = key.split(".");
+  if (parts[0] !== "state" || parts.length < 2 || parts.length > 3) return undefined;
+  const kind = scope.state[parts[1]]?.kind;
+  if (kind === undefined) return undefined;
+  if (parts.length === 3) return parts[2] === "count" && kind === "list" ? "number" : undefined;
+  return kind === "text" || kind === "list" ? "text" : "number";
+}
+
+function collectInputs(node: unknown, path: string, inputs: Map<string, InputKind>, issues: Issue[]): void {
+  if (typeof node !== "object" || node === null || Array.isArray(node)) return;
+  const component = node as Record<string, unknown>;
+  const kind: InputKind | undefined =
+    component.type === "field" ? (component.kind === "number" ? "number" : "text")
+    : component.type === "stepper" ? "number"
+    : component.type === "toggle" ? "bool"
+    : undefined;
+  if (kind && typeof component.name === "string") {
+    if (inputs.has(component.name)) issues.push({ path: `${path}.name`, message: `duplicate input name "${component.name}"` });
+    else inputs.set(component.name, kind);
+  }
+  if (Array.isArray(component.children)) {
+    component.children.forEach((child, index) => collectInputs(child, `${path}.children[${index}]`, inputs, issues));
+  }
+}
+
+/** What the schema cannot see in an invocation: inputs, data keys and state names it refers to. */
+function checkInvocation(invocation: unknown, path: string, scope: Scope, issues: Issue[]): void {
+  if (typeof invocation !== "object" || invocation === null) return;
+  const { action, params } = invocation as { action?: unknown; params?: unknown };
+  const specs = typeof action === "string" ? paramSchemas.get(action) : undefined;
+  if (!specs || typeof params !== "object" || params === null) return;
+  for (const [name, value] of Object.entries(params as Record<string, unknown>)) {
+    const spec = specs[name];
+    if (!spec) continue;
+    const kind = paramKind(spec);
+    const field = `${path}.params.${name}`;
+    if (kind === "state" && typeof value === "string") {
+      const declared = scope.state[value]?.kind;
+      const allowed = (spec.$comment ?? "").replace("stateKinds:", "").split(",").map((entry) => entry.trim());
+      if (declared === undefined) issues.push({ path: field, message: `"${value}" is not declared in state` });
+      else if (!allowed.includes(String(declared))) issues.push({ path: field, message: `state "${value}" is a ${declared}, not ${allowed.join(" or ")}` });
+      continue;
+    }
+    if (typeof value !== "object" || value === null) continue;
+    const reference = value as { input?: unknown; data?: unknown };
+    if (typeof reference.input === "string") {
+      const input = scope.inputs.get(reference.input);
+      if (!input) issues.push({ path: field, message: `no field, stepper or toggle named "${reference.input}"` });
+      else if (!(kind === input || (kind === "text" && input === "number"))) {
+        issues.push({ path: field, message: `input "${reference.input}" holds ${input}, not ${kind}` });
+      }
+    } else if (typeof reference.data === "string") {
+      const key = reference.data;
+      let held: "number" | "text" | undefined;
+      if (key.startsWith("state.")) {
+        held = stateKind(key, scope);
+        if (!held) issues.push({ path: field, message: `"${key}" is not declared in state` });
+      } else if (!isDataKey(key)) {
+        issues.push({ path: field, message: unknownKey(key) });
+      } else {
+        if (key !== dateNow && !scope.declared.has(key)) issues.push({ path: field, message: `"${key}" is missing from dataBindings` });
+        held = numericKeyValidator.validate(key).valid ? "number" : "text";
+      }
+      if (held && !(kind === held || (kind === "text" && held === "number"))) {
+        issues.push({ path: field, message: `"${key}" holds ${held}, which ${name} (${kind}) cannot take` });
+      }
+    }
+  }
+}
+
+function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], interactive = true): void {
   if (typeof node !== "object" || node === null || Array.isArray(node)) {
     issues.push({ path, message: "must be a component object with a type" });
     return;
@@ -143,6 +233,10 @@ function checkNode(node: unknown, path: string, declared: Set<string>, issues: I
     });
     return;
   }
+  if (!interactive && interactiveTypes.has(component.type as string)) {
+    issues.push({ path: `${path}.type`, message: `"${component.type}" only works in layout; widgets are read-only` });
+    return;
+  }
   const { root, validator } = byDefinition.get(definition)!;
   const result = validator.validate(node);
   if (!result.valid) {
@@ -150,7 +244,14 @@ function checkNode(node: unknown, path: string, declared: Set<string>, issues: I
     issues.push(...schemaIssues(root, result.errors, path).filter((issue) => !keyFields.has(issue.path)));
   }
 
+  const declared = scope.declared;
   const binding = (key: string, field: string, numeric: boolean) => {
+    if (key.startsWith("state.")) {
+      const kind = stateKind(key, scope);
+      if (!kind) issues.push({ path: `${path}.${field}`, message: `"${key}" is not declared in state` });
+      else if (numeric && kind !== "number") issues.push({ path: `${path}.${field}`, message: `"${key}" is not a number` });
+      return;
+    }
     if (!isDataKey(key)) {
       issues.push({ path: `${path}.${field}`, message: unknownKey(key) });
       return;
@@ -165,13 +266,24 @@ function checkNode(node: unknown, path: string, declared: Set<string>, issues: I
   for (const field of ["value", "goal"]) {
     if (typeof component[field] === "string") binding(component[field] as string, field, true);
   }
-  if ((component.type === "text" || component.type === "gauge") && typeof component.text === "string") {
-    const keys = templateKeys(component.text);
-    if (typeof keys === "string") issues.push({ path: `${path}.text`, message: `invalid template: ${keys}` });
-    else for (const key of keys) binding(key, "text", false);
+  const templateFields = component.type === "text" || component.type === "gauge" ? ["text"] : ["title", "subtitle"];
+  for (const field of templateFields) {
+    if (typeof component[field] !== "string") continue;
+    const keys = templateKeys(component[field] as string);
+    if (typeof keys === "string") issues.push({ path: `${path}.${field}`, message: `invalid template: ${keys}` });
+    else for (const key of keys) binding(key, field, false);
+  }
+  if ((component.type === "stepper" || component.type === "toggle") && typeof component.state === "string") {
+    const wanted = component.type === "stepper" ? "number" : "flag";
+    const kind = scope.state[component.state]?.kind;
+    if (kind === undefined) issues.push({ path: `${path}.state`, message: `"${component.state}" is not declared in state` });
+    else if (kind !== wanted) issues.push({ path: `${path}.state`, message: `"${component.state}" is a ${kind} state, not ${wanted}` });
+  }
+  if (Array.isArray(component.actions)) {
+    component.actions.forEach((invocation, index) => checkInvocation(invocation, `${path}.actions[${index}]`, scope, issues));
   }
   if (Array.isArray(component.children)) {
-    component.children.forEach((child, index) => checkNode(child, `${path}.children[${index}]`, declared, issues));
+    component.children.forEach((child, index) => checkNode(child, `${path}.children[${index}]`, scope, issues, interactive));
   }
 }
 
@@ -190,14 +302,30 @@ export function validateManifest(manifest: unknown): Issue[] {
     for (const [path, key] of badKeys) issues.push({ path, message: unknownKey(key) });
   }
 
-  const { name, dataBindings, layout, widgets } = manifest as Record<string, unknown>;
+  const { name, dataBindings, state, layout, widgets } = manifest as Record<string, unknown>;
   if (typeof name === "string" && name.length > 0 && /^[\p{Zs}\t]*$/u.test(name)) {
     issues.push({ path: "name", message: "must not be only whitespace" });
   }
-  const declared = new Set(Array.isArray(dataBindings) ? dataBindings.filter((key) => typeof key === "string") : []);
-  if (layout !== undefined) checkNode(layout, "layout", declared, issues);
+  const scope: Scope = {
+    declared: new Set(Array.isArray(dataBindings) ? dataBindings.filter((key) => typeof key === "string") : []),
+    state: typeof state === "object" && state !== null && !Array.isArray(state) ? (state as Scope["state"]) : {},
+    inputs: new Map(),
+  };
+  for (const [stateName, spec] of Object.entries(scope.state)) {
+    if (typeof spec !== "object" || spec === null || !namePattern.test(stateName)) continue;
+    const { kind, initial, min, max } = spec as Record<string, unknown>;
+    const fits = initial === undefined || (kind === "number" && typeof initial === "number") || (kind === "text" && typeof initial === "string") ||
+      (kind === "flag" && typeof initial === "boolean");
+    if (!fits) issues.push({ path: `state.${stateName}.initial`, message: `does not fit kind ${kind}${kind === "list" ? " (lists start empty)" : ""}` });
+    if (kind !== "number" && (min !== undefined || max !== undefined)) issues.push({ path: `state.${stateName}`, message: "min and max are for number state only" });
+    if (typeof min === "number" && typeof max === "number" && min > max) issues.push({ path: `state.${stateName}`, message: "min must not be above max" });
+  }
+  if (layout !== undefined) {
+    collectInputs(layout, "layout", scope.inputs, issues);
+    checkNode(layout, "layout", scope, issues);
+  }
   if (typeof widgets === "object" && widgets !== null) {
-    for (const [family, node] of Object.entries(widgets)) checkNode(node, `widgets.${family}`, declared, issues);
+    for (const [family, node] of Object.entries(widgets)) checkNode(node, `widgets.${family}`, scope, issues, false);
   }
   if (issues.length === 0) {
     const strict = full.validate(manifest);

@@ -198,6 +198,66 @@ enum HealthKitNames {
         HKPHQ9Assessment.Risk.severe: "schwer",
     ]
 
+    /// The values mini-app actions name, by their case name.
+    static let stateOfMindLabelByName: [String: HKStateOfMind.Label] = [
+        "amazed": HKStateOfMind.Label.amazed,
+        "amused": HKStateOfMind.Label.amused,
+        "angry": HKStateOfMind.Label.angry,
+        "annoyed": HKStateOfMind.Label.annoyed,
+        "anxious": HKStateOfMind.Label.anxious,
+        "ashamed": HKStateOfMind.Label.ashamed,
+        "brave": HKStateOfMind.Label.brave,
+        "calm": HKStateOfMind.Label.calm,
+        "confident": HKStateOfMind.Label.confident,
+        "content": HKStateOfMind.Label.content,
+        "disappointed": HKStateOfMind.Label.disappointed,
+        "discouraged": HKStateOfMind.Label.discouraged,
+        "disgusted": HKStateOfMind.Label.disgusted,
+        "drained": HKStateOfMind.Label.drained,
+        "embarrassed": HKStateOfMind.Label.embarrassed,
+        "excited": HKStateOfMind.Label.excited,
+        "frustrated": HKStateOfMind.Label.frustrated,
+        "grateful": HKStateOfMind.Label.grateful,
+        "guilty": HKStateOfMind.Label.guilty,
+        "happy": HKStateOfMind.Label.happy,
+        "hopeful": HKStateOfMind.Label.hopeful,
+        "hopeless": HKStateOfMind.Label.hopeless,
+        "indifferent": HKStateOfMind.Label.indifferent,
+        "irritated": HKStateOfMind.Label.irritated,
+        "jealous": HKStateOfMind.Label.jealous,
+        "joyful": HKStateOfMind.Label.joyful,
+        "lonely": HKStateOfMind.Label.lonely,
+        "overwhelmed": HKStateOfMind.Label.overwhelmed,
+        "passionate": HKStateOfMind.Label.passionate,
+        "peaceful": HKStateOfMind.Label.peaceful,
+        "proud": HKStateOfMind.Label.proud,
+        "relieved": HKStateOfMind.Label.relieved,
+        "sad": HKStateOfMind.Label.sad,
+        "satisfied": HKStateOfMind.Label.satisfied,
+        "scared": HKStateOfMind.Label.scared,
+        "stressed": HKStateOfMind.Label.stressed,
+        "surprised": HKStateOfMind.Label.surprised,
+        "worried": HKStateOfMind.Label.worried,
+    ]
+
+    /// The values mini-app actions name, by their case name.
+    static let categoryValueSeverityByName: [String: HKCategoryValueSeverity] = [
+        "unspecified": HKCategoryValueSeverity.unspecified,
+        "notPresent": HKCategoryValueSeverity.notPresent,
+        "mild": HKCategoryValueSeverity.mild,
+        "moderate": HKCategoryValueSeverity.moderate,
+        "severe": HKCategoryValueSeverity.severe,
+    ]
+
+    /// The values mini-app actions name, by their case name.
+    static let categoryValueVaginalBleedingByName: [String: HKCategoryValueVaginalBleeding] = [
+        "unspecified": HKCategoryValueVaginalBleeding.unspecified,
+        "light": HKCategoryValueVaginalBleeding.light,
+        "medium": HKCategoryValueVaginalBleeding.medium,
+        "heavy": HKCategoryValueVaginalBleeding.heavy,
+        "none": HKCategoryValueVaginalBleeding.none,
+    ]
+
     /// The German text of a category sample's value, for `health.<type>.latestValue`.
     static func categoryValueText(typeID: String, value: Int) -> String? {
         switch typeID {

@@ -31,11 +31,11 @@ public enum Permission: String, CaseIterable, Identifiable, Sendable {
 
     public var explanation: String {
         switch self {
-        case .health: "Steps, sleep, heart rate, workouts and every other Health type. Orbit only reads."
+        case .health: "Steps, sleep, heart rate, workouts and every other Health type. Orbit writes only what a mini-app you allowed logs."
         case .calendar: "Your next events today and tomorrow, how many are left today and until when you are free."
         case .reminders: "Open, due and overdue reminders."
         case .location: "Your place and its weather. For the weather, your location rounded to about one kilometer is sent to Open-Meteo."
-        case .contacts: "Your contacts' birthdays in the next 30 days. Orbit only reads names and birthdays."
+        case .contacts: "Your contacts' birthdays in the next 30 days. Orbit adds a contact only for a mini-app you allowed to."
         case .motion: "Whether you are walking, running, cycling or driving, and the step counter while Orbit is open."
         }
     }

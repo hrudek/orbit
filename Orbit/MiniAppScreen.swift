@@ -11,9 +11,12 @@ struct MiniAppScreen: View {
     let source: String?
     let hasConflict: Bool
     let canSendToT3: Bool
+    /// Runs the actions of interactive components; the snapshot already holds the mini-app's state.
+    let actions: ActionRunner
     let close: () -> Void
     let perform: (Action) -> Void
     @Environment(\.orbitTheme) private var theme
+    @State private var grantsShown = false
 
     enum Action {
         case showWidgets, edit, delete, sendToT3, takeExecutorVersion, requestHealth, requestHealthRecords
@@ -38,6 +41,7 @@ struct MiniAppScreen: View {
                             .padding()
                     }
                     MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: timeline.date), tint: app.tintColor)
+                        .environment(\.miniAppActions, actions.handler(for: app) { [snapshot = self.snapshot] in DataContext(snapshot: snapshot) })
                         .frame(maxWidth: 560)
                         .frame(maxWidth: .infinity)
                     if !app.widgets.families.isEmpty {
@@ -79,6 +83,10 @@ struct MiniAppScreen: View {
                 }
             }
         }
+        .modifier(MiniAppActionPrompts(runner: actions))
+        .sheet(isPresented: $grantsShown) {
+            MiniAppGrantsSheet(app: app, runner: actions)
+        }
     }
 
     private var more: some View {
@@ -89,6 +97,9 @@ struct MiniAppScreen: View {
             }
             if hasConflict {
                 Button("Use the Executor version", systemImage: "arrow.down.circle") { perform(.takeExecutorVersion) }
+            }
+            if !app.actionIDs.isEmpty {
+                Button("Action Permissions", systemImage: "hand.raised") { grantsShown = true }
             }
             if canSendToT3 {
                 Button("Send to T3 Code …", systemImage: "paperplane") { perform(.sendToT3) }

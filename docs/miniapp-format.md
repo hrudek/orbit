@@ -1,4 +1,4 @@
-# Mini-app format (formatVersion 1, revision 1.1)
+# Mini-app format (formatVersion 1, revision 1.2)
 
 A mini-app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
 (`group.dev.rudek.orbit`, folder `MiniApps/<id>.json`) and draws them with one SwiftUI renderer in
@@ -31,6 +31,7 @@ values the decoder ignored are only caught by the schema.
 | `version` | integer ≥ 1 | Content version. A bundled mini-app replaces a stored one only when its version is higher. |
 | `summary` | string | Optional, one line under the name. |
 | `dataBindings` | data keys | Every key the layouts read (see [Data keys](#data-keys)). |
+| `state` | object | Optional values the mini-app keeps on the device (see [State](#state)). |
 | `layout` | component | The full-screen mini-app. |
 | `widgets` | object | One optional component per family: `systemSmall`, `systemMedium`, `systemLarge`, `accessoryCircular`, `accessoryRectangular`, `accessoryInline`. |
 
@@ -62,6 +63,60 @@ Every component is an object with a `type`. All components also take `padding` (
 `footnote`, `caption`, `caption2`. `weight`: `regular`, `medium`, `semibold`, `bold`, `heavy`, `black`.
 
 Rings and progress bars draw in the component's `color`, else the tint.
+
+### Interactive components
+
+These run [actions](#actions) or change [state](#state). They belong in `layout` only: widgets, the
+watch and the complication stay read-only (the validator rejects them in `widgets`; the watch draws
+them disabled).
+
+| `type` | Fields | Notes |
+|---|---|---|
+| `button` | `title` (required, template), `actions` (required), `symbol`, `style` | `style`: `prominent` (default), `bordered`, `plain`. |
+| `quickLog` | `title` (required, template), `label` (required), `actions` (required), `subtitle` (template), `symbol` | A row with a trailing button, e.g. title "Water", label "+250 ml". |
+| `stepper` | `title` (required, template), `state` or `name` (one), `step`, `min`, `max` | − and + for a number state or a number input. |
+| `toggle` | `title` (required, template), `state` or `name` (one) | A switch for a flag state or a yes/no input. |
+| `field` | `name` (required), `label`, `placeholder`, `kind` | A text (default) or `number` input. |
+| `form` | `children` (required), `submitTitle` (required), `actions` (required), `symbol`, `spacing` | Fields and a submit button; clears its inputs after the actions succeed. |
+
+`actions` is a list of 1 to 5 invocations, run in order; the first failure stops the rest:
+
+```json
+{ "type": "quickLog", "title": "Water", "symbol": "drop.fill", "label": "+250 ml",
+  "actions": [{ "action": "health.logWater", "params": { "milliliters": 250 } }] }
+```
+
+A parameter value is a literal (number, string or boolean, checked against the action's type and
+range), `{"input": "<name>"}` (the current value of a `field`, `stepper` or `toggle` with that
+`name`; names are unique per layout), or `{"data": "<key>"}` (a data key from `dataBindings`, or
+`state.<name>`). Choices and state names are literals only. Text from a number field is read as a
+number where the action wants one.
+
+### State
+
+`state` declares up to 20 values the mini-app keeps on this device, in the App Group, so its widgets
+can show them. They are not synced to Executor or other devices.
+
+```json
+"state": {
+  "glasses": { "kind": "number", "initial": 0, "min": 0, "max": 20, "daily": true },
+  "note": { "kind": "text" },
+  "done": { "kind": "flag" },
+  "shopping": { "kind": "list" }
+}
+```
+
+| `kind` | Reads as | |
+|---|---|---|
+| `number` | `state.<name>` (number) | `min`/`max` clamp every change. |
+| `text` | `state.<name>` (text) | Up to 500 characters. |
+| `flag` | `state.<name>` (number: 1 on, 0 off) | |
+| `list` | `state.<name>` (text, one item per line), `state.<name>.count` (number) | Up to 100 items. |
+
+`initial` is the value before the first change (0, empty, off). `daily: true` returns it to `initial`
+at midnight, for counters such as "glasses today". `state.*` keys work in templates and operands
+like data keys but are not listed in `dataBindings`; they must be declared in `state`. Change them
+with a `stepper` or `toggle` bound to `state`, or with the `state.*` actions.
 
 ## Templates
 
@@ -688,12 +743,141 @@ Einrichtung › Health › "Medikamente & Sehhilfen freigeben" shows a sheet per
 picks what Orbit may read. Until then, and for anything not picked, their keys are missing, and a
 mini-app that reads them offers that step ("Keine Medikamente freigegeben"), from the first launch on.
 
+## Actions
+
+Mini-apps only request actions; the app decides. Before a mini-app first uses an action category
+that needs a grant, Orbit shows a sheet ("Water wants to: log water to Health") with Allow and Don't
+Allow. Grants are per mini-app and cover the actions it uses at that time: a new version that adds an
+action in the category asks again. They are revoked in the mini-app's More menu (Action Permissions)
+and in Settings › Data Access › Mini-app actions. Destructive actions always ask for confirmation.
+iOS permissions are asked when an action first needs them (Health asks per data type). Orbit checks
+every parameter again before it runs, limits how often actions run, and logs only action names and
+outcomes, never values. Deleting is limited to what the same mini-app created: `health.undoLast`,
+`calendar.deleteLastEvent` and `reminders.deleteLast` find their target in a journal of the
+mini-app's own entries.
+
+<!-- actions:begin -->
+<!-- Generated from docs/actions.json by scripts/generate-bindings.mjs. Do not edit. -->
+Parameters in bold are required. A component runs at most 5 actions; Orbit runs at most
+30 actions a minute per mini-app and 12 of the same action. Destructive actions always ask
+for confirmation.
+
+### Health
+
+Needs the owner's grant for this mini-app. Health: write access, asked per data type the first time an action saves it.
+
+| Action | Parameters | |
+|---|---|---|
+| `health.logWater` | **`milliliters`**: number 1…5000. Amount in ml (up to 5 l). | Log water |
+| `health.logCaffeine` | **`milligrams`**: number 1…1000. Amount in mg; an espresso has about 65. | Log caffeine |
+| `health.logEnergy` | **`kilocalories`**: number 1…10000. Energy eaten, in kcal. | Log food energy |
+| `health.logProtein` | **`grams`**: number 0.1…500. Grams. | Log protein |
+| `health.logCarbohydrates` | **`grams`**: number 0.1…1000. Grams. | Log carbohydrates |
+| `health.logFat` | **`grams`**: number 0.1…500. Grams. | Log fat |
+| `health.logWeight` | **`kilograms`**: number 20…400. Body weight in kg. | Log weight |
+| `health.logBodyMassIndex` | **`value`**: number 10…80. Body mass index. | Log BMI |
+| `health.logBodyFat` | **`percent`**: number 2…75. Body fat in percent (2–75). | Log body fat |
+| `health.logHeight` | **`centimeters`**: number 40…250. Height in cm. | Log height |
+| `health.logHeartRate` | **`bpm`**: number 25…250. Beats per minute, measured by hand. | Log heart rate |
+| `health.logBloodGlucose` | **`mgPerDeciliter`**: number 20…600. Blood glucose in mg/dl. | Log blood glucose |
+| `health.logBloodPressure` | **`systolic`**: number 60…250. mmHg; must be higher than diastolic.<br>**`diastolic`**: number 30…150. mmHg. | Log blood pressure |
+| `health.logMindfulMinutes` | **`minutes`**: number 1…180. A session of this length that ends now. | Log mindful minutes |
+| `health.logMood` | **`valence`**: number -1…1. -1 very unpleasant … 0 neutral … 1 very pleasant.<br>`kind`: one of `momentaryEmotion`, `dailyMood`, default `"momentaryEmotion"`. An emotion right now or the mood of the day.<br>`label`: one of `amazed`, `amused`, `angry`, `annoyed`, `anxious`, `ashamed`, `brave`, `calm`, … (38). Optional, one feeling. | Log mood |
+| `health.logSleep` | **`hours`**: number 0.25…16. Hours asleep.<br>`endedHoursAgo`: number 0…24, default `0`. When the sleep ended; 0 is now. | Log sleep |
+| `health.logWorkout` | **`activity`**: one of `walking`, `running`, `cycling`, `swimming`, `hiking`, `yoga`, `pilates`, `dance`, … (16). The kind of workout.<br>**`minutes`**: number 1…600. Duration; the workout ends now.<br>`kilocalories`: number 1…5000. Optional active energy. | Log workout |
+| `health.logMenstrualFlow` | **`flow`**: one of `unspecified`, `light`, `medium`, `heavy`, `none`. How heavy.<br>`cycleStart`: bool, default `false`. Whether this is the first day of a cycle. | Log menstrual flow |
+| `health.logSymptom` | **`symptom`**: one of `abdominalCramps`, `acne`, `bladderIncontinence`, `bloating`, `breastPain`, `chestTightnessOrPain`, `chills`, `constipation`, … (36). A symptom type.<br>`severity`: one of `unspecified`, `notPresent`, `mild`, `moderate`, `severe`, default `"unspecified"`. How strong. | Log symptom |
+| `health.undoLast` (destructive) | – | Deletes the newest Health sample this mini-app saved. It never deletes other data. |
+
+### Calendar
+
+Needs the owner's grant for this mini-app. Calendar: full access (EventKit).
+
+| Action | Parameters | |
+|---|---|---|
+| `calendar.createEvent` | **`title`**: text ≤ 200. Event title.<br>`startsInMinutes`: number 0…525600, default `0`. Start, in minutes from now.<br>`durationMinutes`: number 1…10080, default `60`. Length in minutes.<br>`allDay`: bool, default `false`. An all-day event on the start's day.<br>`notes`: text ≤ 500. Optional notes. | Add event |
+| `calendar.updateLastEvent` | `title`: text ≤ 200. New title.<br>`startsInMinutes`: number 0…525600. New start, in minutes from now.<br>`durationMinutes`: number 1…10080. New length in minutes. | Changes the newest event this mini-app added. |
+| `calendar.deleteLastEvent` (destructive) | – | Deletes the newest event this mini-app added; never other events. |
+
+### Reminders
+
+Needs the owner's grant for this mini-app. Reminders: full access (EventKit).
+
+| Action | Parameters | |
+|---|---|---|
+| `reminders.create` | **`title`**: text ≤ 200. Reminder title.<br>`list`: text ≤ 100. List name; the default list when missing or not found.<br>`dueInMinutes`: number 0…525600. Optional due time, in minutes from now.<br>`notes`: text ≤ 500. Optional notes. | Add reminder |
+| `reminders.setCompleted` | **`title`**: text ≤ 200. Title of the reminder (case-insensitive).<br>`list`: text ≤ 100. Optional list name.<br>`completed`: bool, default `true`. false marks it open again. | Complete reminder |
+| `reminders.completeAll` (destructive) | **`list`**: text ≤ 100. List name. | Complete all in list |
+| `reminders.deleteLast` (destructive) | – | Deletes the newest reminder this mini-app added; never other reminders. |
+
+### Contacts
+
+Needs the owner's grant for this mini-app. Contacts access.
+
+| Action | Parameters | |
+|---|---|---|
+| `contacts.create` | **`givenName`**: text ≤ 100. First name.<br>`familyName`: text ≤ 100. Last name.<br>`phone`: text ≤ 40. Phone number.<br>`email`: text ≤ 200. Email address. | Add contact |
+
+### Notifications
+
+Needs the owner's grant for this mini-app. Notifications (alerts and sounds).
+
+| Action | Parameters | |
+|---|---|---|
+| `notifications.schedule` | **`name`**: text ≤ 40. Names it, so a later schedule replaces it and cancel finds it.<br>**`title`**: text ≤ 100. Notification title.<br>`body`: text ≤ 300. Optional text.<br>**`inMinutes`**: number 1…10080. Delay in minutes (up to 7 days). | Schedule notification |
+| `notifications.cancel` | **`name`**: text ≤ 40. The name given to schedule. | Cancel notification |
+
+### Shortcuts and links
+
+Needs the owner's grant for this mini-app. None from iOS; Orbit asks before a mini-app opens other apps.
+
+| Action | Parameters | |
+|---|---|---|
+| `system.openURL` | **`url`**: text ≤ 2000, a link. https, http, mailto, tel, sms, maps or orbit link. | Open link |
+| `system.runShortcut` | **`name`**: text ≤ 100. The shortcut's name.<br>`input`: text ≤ 500. Optional text passed as input. | Run shortcut |
+
+### This mini-app
+
+Needs no grant. None: the mini-app's own state, haptics and the clipboard.
+
+| Action | Parameters | |
+|---|---|---|
+| `system.haptic` | `style`: one of `success`, `warning`, `error`, `light`, `medium`, `heavy`, `selection`, default `"success"`. Feedback style. | Haptic |
+| `system.copy` | **`text`**: text ≤ 2000. Text to copy to the clipboard. | Copy |
+| `state.increment` | **`state`**: state name (number). A number state.<br>`by`: number -100000…100000, default `1`. Amount; negative counts down. The result stays within the state's min and max. | Count up or down |
+| `state.setNumber` | **`state`**: state name (number). A number state.<br>**`value`**: number -1000000…1000000. The new value, clamped to the state's min and max. | Set number |
+| `state.setText` | **`state`**: state name (text). A text state.<br>**`text`**: text ≤ 500. The new text. | Set text |
+| `state.toggle` | **`state`**: state name (flag). A flag state. | Toggle |
+| `state.append` | **`state`**: state name (list). A list state.<br>**`text`**: text ≤ 500. The new last item. | Add to list |
+| `state.removeLast` | **`state`**: state name (list). A list state. | Remove last item |
+| `state.reset` (destructive) | **`state`**: state name (number, text, flag, list). Any state; it goes back to its initial value. | Reset |
+
+Long value lists:
+
+- `health.logMood` `label`: `amazed`, `amused`, `angry`, `annoyed`, `anxious`, `ashamed`, `brave`, `calm`, `confident`, `content`, `disappointed`, `discouraged`, `disgusted`, `drained`, `embarrassed`, `excited`, `frustrated`, `grateful`, `guilty`, `happy`, `hopeful`, `hopeless`, `indifferent`, `irritated`, `jealous`, `joyful`, `lonely`, `overwhelmed`, `passionate`, `peaceful`, `proud`, `relieved`, `sad`, `satisfied`, `scared`, `stressed`, `surprised`, `worried`
+- `health.logWorkout` `activity`: `walking`, `running`, `cycling`, `swimming`, `hiking`, `yoga`, `pilates`, `dance`, `functionalStrengthTraining`, `traditionalStrengthTraining`, `highIntensityIntervalTraining`, `rowing`, `elliptical`, `stairClimbing`, `mindAndBody`, `other`
+- `health.logSymptom` `symptom`: `abdominalCramps`, `acne`, `bladderIncontinence`, `bloating`, `breastPain`, `chestTightnessOrPain`, `chills`, `constipation`, `coughing`, `diarrhea`, `dizziness`, `drySkin`, `fainting`, `fatigue`, `fever`, `generalizedBodyAche`, `hairLoss`, `headache`, `heartburn`, `hotFlashes`, `lossOfSmell`, `lossOfTaste`, `lowerBackPain`, `memoryLapse`, `nausea`, `nightSweats`, `pelvicPain`, `rapidPoundingOrFlutteringHeartbeat`, `runnyNose`, `shortnessOfBreath`, `sinusCongestion`, `skippedHeartbeat`, `soreThroat`, `vaginalDryness`, `vomiting`, `wheezing`
+
+### Not possible
+
+- `health.logMedicationDose` – Log a medication dose: iOS 26 opened medications to apps read-only: HKUserAnnotatedMedication and HKMedicationDoseEvent can be read with per-object authorization, but the SDK has no way for third-party apps to create dose events (no public initializer, not in the share types). Unclear for iOS 27 betas; recheck when the SDK documents writing.
+- `health.deleteOthers` – Delete other apps' Health data: HealthKit only lets an app delete samples it saved itself; Orbit additionally limits deleting to samples the same mini-app saved (health.undoLast).
+- `health.clinical` – Write health records, ECGs, audiograms, cycle tracking predictions or Activity ring goals: Clinical records and ECGs are read-only; audiograms and other device-measured types are out of scope for manual entry; Activity goals belong to the Fitness app.
+- `location.set` – Change the location: Core Location reports where the device is; no API lets an app set it.
+- `motion.write` – Write motion and fitness data: Core Motion is read-only (activity and pedometer history come from the motion coprocessor). Steps can only be added through Health.
+- `battery.write` – Change battery or charging settings: UIDevice battery state is read-only; Low Power Mode and charging limits are Settings-only.
+- `weather.write` – Change weather data: Weather is fetched from Open-Meteo; there is nothing to write.
+- `apps.data` – Change other apps' data or settings (Focus, Screen Time, Wi-Fi, alarms): iOS sandboxes apps. Run a Shortcut by name (system.runShortcut) for what Shortcuts can do; Focus and alarms need App Intents the owner sets up there.
+<!-- actions:end -->
+
 ## Versioning
 
 `formatVersion` changes only for changes older apps cannot read; they skip such manifests. Additions
 (new data keys, formats, optional fields) raise the revision in the title instead and keep
 `formatVersion`. An older app shows a key it does not know as `–` and an unknown format as `plain`.
 
+- 1.2: actions, interactive components (`button`, `quickLog`, `stepper`, `toggle`, `field`, `form`)
+  and `state`. Older apps skip these components and show `state.*` keys as `–`.
 - 1.1: Health data by type, sleep, workouts, Activity rings and profile keys; text values; the
   `duration` and `unit` formats.
 - 1.0: steps and `date.now`.
@@ -739,6 +923,7 @@ parts stay. An edit that changes nothing this way ("swap the order") asks for an
 
 Orbit ships no mini-apps; these examples are stored in Executor and reach the phone by sync.
 Today's steps with the daily goal: [`examples/steps.miniapp.json`](examples/steps.miniapp.json).
+Today's water with +250/+500 ml quick logs and an undo: [`examples/water.miniapp.json`](examples/water.miniapp.json).
 Last night's sleep with stages and a weekly average: [`examples/sleep.miniapp.json`](examples/sleep.miniapp.json). A minimal one:
 
 ```json
