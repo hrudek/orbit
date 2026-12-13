@@ -73,6 +73,7 @@ struct WidgetsScreen: View {
 struct WatchScreen: View {
     let state: WatchStatus.State
     let status: SetupStatus
+    let leftOut: [String]
 
     var body: some View {
         List {
@@ -85,20 +86,26 @@ struct WatchScreen: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Text("Zeigt deine heutigen Schritte und den Fortschritt zum Tagesziel auf dem Zifferblatt.")
+                Text("The watch app shows the mini-apps on this iPhone. Its complication shows one of them on the watch face.")
                 Steps([
-                    "Halte das Zifferblatt der Apple Watch gedrückt und tippe auf „Bearbeiten“.",
-                    "Wische bis zu den Komplikationen und tippe auf einen Platz.",
-                    "Wähle unter „Orbit“ die Komplikation „Schritte“ und drücke die Digital Crown.",
+                    "Touch and hold the Apple Watch face, then tap Edit.",
+                    "Swipe to the complications and tap a slot.",
+                    "Under Orbit, choose a “Mini-App” complication and press the Digital Crown.",
                 ])
             } header: {
-                Text("Komplikation „Schritte“")
+                Text("Mini-App complication")
+            }
+            if !leftOut.isEmpty {
+                Section("Not on the watch") {
+                    Text("Too large to send to the watch: \(leftOut.formatted(.list(type: .and))).")
+                        .foregroundStyle(.orange)
+                }
             }
             if state == .appMissing {
-                Section("Orbit auf der Watch installieren") {
+                Section("Install Orbit on the watch") {
                     Steps([
-                        "Öffne die Watch-App auf dem iPhone.",
-                        "Tippe unter „Verfügbare Apps“ bei Orbit auf „Installieren“.",
+                        "Open the Watch app on your iPhone.",
+                        "Under Available Apps, tap Install next to Orbit.",
                     ])
                 }
             }
@@ -108,11 +115,11 @@ struct WatchScreen: View {
 
     private var explanation: String {
         switch state {
-        case .checking: "Orbit prüft die Verbindung zur Apple Watch."
-        case .unsupported: "Dieses Gerät kann keine Apple Watch koppeln."
-        case .notPaired: "Mit diesem iPhone ist keine Apple Watch gekoppelt."
-        case .appMissing: "Deine Apple Watch ist gekoppelt, Orbit ist dort aber noch nicht installiert."
-        case .connected: "Orbit ist auf deiner Apple Watch installiert."
+        case .checking: "Orbit is checking the connection to your Apple Watch."
+        case .unsupported: "This device cannot pair with an Apple Watch."
+        case .notPaired: "No Apple Watch is paired with this iPhone."
+        case .appMissing: "Your Apple Watch is paired, but Orbit is not installed on it yet."
+        case .connected: "Orbit is installed on your Apple Watch."
         }
     }
 }

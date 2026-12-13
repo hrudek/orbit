@@ -4,7 +4,6 @@ struct ContentView: View {
     let model: OrbitModel
     @State private var selection: OrbitDestination?
     @State private var widgetPreview: MiniAppManifest?
-    @State private var watch = WatchStatus()
     @State private var keyboard = KeyboardStatus.current()
     @State private var composer: MiniAppComposer?
     @State private var deleting: MiniAppManifest?
@@ -99,7 +98,6 @@ struct ContentView: View {
             }
         }
         .task {
-            watch.start()
             offerDataAccess = DataAccessOnboarding.isDue && !model.demoMode
             if let route = UserDefaults.standard.string(forKey: "OrbitRoute").flatMap(OrbitRoute.init(route:)) {
                 open(route)
@@ -111,20 +109,19 @@ struct ContentView: View {
         switch selection {
         case .overview:
             OverviewScreen(apps: model.miniApps, snapshot: model.snapshot,
-                           statuses: Dictionary(uniqueKeysWithValues: SetupArea.allCases.map { ($0, status(of: $0)) })) {
+                           statuses: Dictionary(uniqueKeysWithValues: SetupArea.allCases.map { ($0, status(of: $0)) }),
+                           create: { compose(nil) }) {
                 selection = $0
             }
         case .miniApp(let id):
             if let app = model.manifest(id: id) {
                 MiniAppScreen(app: app, snapshot: model.snapshot, healthNotice: model.healthNotice(for: app),
-                              isBuiltin: model.builtins[app.id] != nil,
-                              isModifiedBuiltin: model.isModifiedBuiltin(app), source: model.executor.source(of: app.id),
+                              source: model.executor.source(of: app.id),
                               hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
                     case .edit: compose(app)
                     case .delete: deleting = app
-                    case .restore: perform { try model.restoreBuiltin(id: app.id) }
                     case .sendToT3: t3Task = T3TaskDraft(miniApp: app)
                     case .takeExecutorVersion: Task { await model.executor.resolveConflict(id: app.id, keepPhone: false) }
                     case .requestHealth: Task { await model.requestHealthAccess() }
@@ -141,7 +138,7 @@ struct ContentView: View {
         case .setup(.widgets):
             WidgetsScreen(apps: model.miniApps) { widgetPreview = $0 }
         case .setup(.watch):
-            WatchScreen(state: watch.state, status: status(of: .watch))
+            WatchScreen(state: model.watch.state, status: status(of: .watch), leftOut: model.watch.leftOut)
         case .setup(.keyboard):
             KeyboardScreen(status: status(of: .keyboard))
         case .setup(.permissions):
@@ -168,7 +165,7 @@ struct ContentView: View {
                 ? SetupStatus("Bereit", .green)
                 : SetupStatus("Keine Widgets", .secondary)
         case .watch:
-            switch watch.state {
+            switch model.watch.state {
             case .checking: SetupStatus("Wird geprüft", .secondary)
             case .unsupported: SetupStatus("Nicht verfügbar", .secondary)
             case .notPaired: SetupStatus("Keine Watch", .secondary)
@@ -196,7 +193,7 @@ struct ContentView: View {
     }
 
     private func compose(_ original: MiniAppManifest?) {
-        composer = MiniAppComposer(original: original, existingIDs: Set(model.miniApps.map(\.id)).union(model.builtins.keys)) {
+        composer = MiniAppComposer(original: original, existingIDs: Set(model.miniApps.map(\.id))) {
             try model.makeGenerator()
         }
     }

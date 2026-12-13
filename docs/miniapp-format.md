@@ -2,7 +2,8 @@
 
 A mini-app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
 (`group.dev.rudek.orbit`, folder `MiniApps/<id>.json`) and draws them with one SwiftUI renderer in
-the app and in the generic "Mini-App" widget. New manifests appear in the app and in the widget
+the app, in the generic "Mini-App" widget, in the Apple Watch app and in its "Mini-App" complication
+(the phone sends them over WatchConnectivity; on the watch a `ring`'s `size` is a maximum). New manifests appear in the app and in the widget
 picker without an app update.
 
 The JSON Schema in [`miniapp.schema.json`](miniapp.schema.json) is the strict contract; emit
@@ -736,9 +737,9 @@ parts stay. An edit that changes nothing this way ("swap the order") asks for an
 
 ## Example
 
-The built-in "Schritte" mini-app: [`Orbit/MiniApps/steps.miniapp.json`](../Orbit/MiniApps/steps.miniapp.json).
-Last night's sleep with stages and a weekly average: [`examples/sleep.miniapp.json`](examples/sleep.miniapp.json)
-(not built in; publish it through Executor or ask the AI for a sleep mini-app). A minimal one:
+Orbit ships no mini-apps; these examples are stored in Executor and reach the phone by sync.
+Today's steps with the daily goal: [`examples/steps.miniapp.json`](examples/steps.miniapp.json).
+Last night's sleep with stages and a weekly average: [`examples/sleep.miniapp.json`](examples/sleep.miniapp.json). A minimal one:
 
 ```json
 {

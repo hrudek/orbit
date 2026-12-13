@@ -181,7 +181,7 @@ private struct NodeView: View {
                 .contentTransition(.numericText())
         case .ring(let meter):
             RingView(fraction: context.fraction(value: meter.value, goal: meter.goal), lineWidth: meter.lineWidth ?? 10, color: accent)
-                .frame(width: meter.size.map { CGFloat($0) }, height: meter.size.map { CGFloat($0) })
+                .ringSize(meter.size.map { CGFloat($0) })
         case .gauge(let gauge):
             GaugeView(gauge: gauge, context: context)
         case .progress(let meter):
@@ -221,6 +221,17 @@ private struct NodeModifiers: ViewModifier {
             .padding(node.padding.map { CGFloat($0) } ?? 0)
             .frame(maxWidth: node.expand == true ? .infinity : nil, maxHeight: node.expand == true ? .infinity : nil)
             .foregroundStyle(optional: node.color?.color(tint: tint))
+    }
+}
+
+extension View {
+    /// A ring's `size` is fixed on the phone; the watch screen is narrower than most rings, so there it is a maximum.
+    @ViewBuilder fileprivate func ringSize(_ size: CGFloat?) -> some View {
+        #if os(watchOS)
+        frame(maxWidth: size, maxHeight: size)
+        #else
+        frame(width: size, height: size)
+        #endif
     }
 }
 

@@ -225,7 +225,7 @@ struct OnDeviceProviderTests {
     @Test func refusesToEditAManifestTooLargeForTheDevice() async throws {
         let model = FakeOnDeviceModel([OnDeviceFixtures.stepsDraft])
         let generator = MiniAppGenerator(provider: OnDeviceProvider(model: model, prompt: compact), prompt: prompt, maxRepairs: 1)
-        var large = try MiniAppManifest.decode(Data(contentsOf: Fixtures.stepsManifestURL))
+        var large = try Fixtures.stepsManifest()
         large.summary = String(repeating: "Viel Text ", count: CompactPrompt.maxPromptCharacters / 10)
         await #expect(throws: AIError.tooLargeToEditOnDevice) {
             try await generator.generate(MiniAppRequest(instruction: "Mach es blau", current: large, target: .replace(id: large.id, version: 1)))

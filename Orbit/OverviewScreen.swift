@@ -4,6 +4,7 @@ struct OverviewScreen: View {
     let apps: [MiniAppManifest]
     let snapshot: DataSnapshot
     let statuses: [SetupArea: SetupStatus]
+    let create: () -> Void
     let open: (OrbitDestination) -> Void
 
     var body: some View {
@@ -30,8 +31,7 @@ struct OverviewScreen: View {
                         .listRowInsets(EdgeInsets())
                     }
                     if apps.isEmpty {
-                        Text("Keine Mini-Apps")
-                            .foregroundStyle(.secondary)
+                        EmptyMiniApps(create: create, connectExecutor: { open(.setup(.executor)) })
                     }
                 }
 
@@ -56,6 +56,28 @@ struct OverviewScreen: View {
         }
         .navigationTitle("Übersicht")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Orbit ships no mini-apps: they come from AI creation or from Executor.
+private struct EmptyMiniApps: View {
+    let create: () -> Void
+    let connectExecutor: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("No mini-apps yet. Describe one to the AI, or connect Executor to sync the ones your agents published.")
+                .foregroundStyle(.secondary)
+            Button(action: create) {
+                Label("Create with AI", systemImage: "sparkles")
+                    .symbolRenderingMode(.monochrome)
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.borderedProminent)
+            Button("Connect Executor", systemImage: "arrow.triangle.2.circlepath", action: connectExecutor)
+                .buttonStyle(.bordered)
+        }
+        .padding(.vertical, 8)
     }
 }
 

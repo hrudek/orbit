@@ -6,16 +6,6 @@ enum Fixtures {
     static let german = Locale(identifier: "de_DE")
     static let berlin = TimeZone(identifier: "Europe/Berlin")!
 
-    /// The bundled Schritte manifest: a test-bundle resource on Apple platforms, the source file elsewhere.
-    static var stepsManifestURL: URL {
-        #if canImport(Darwin)
-        Bundle(for: BundleMarker.self).url(forResource: "steps.miniapp", withExtension: "json")!
-        #else
-        URL(filePath: #filePath).resolvingSymlinksInPath().deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "Orbit/MiniApps/steps.miniapp.json")
-        #endif
-    }
-
     /// `docs/<name>`: bundled into the app and the test bundle as a resource.
     static func docURL(_ name: String) -> URL {
         #if canImport(Darwin)
@@ -28,8 +18,9 @@ enum Fixtures {
         #endif
     }
 
+    /// `docs/examples/steps.miniapp.json`, the step counter that Executor serves as a normal mini-app.
     static func stepsManifest() throws -> MiniAppManifest {
-        try MiniAppManifest.decode(Data(contentsOf: stepsManifestURL))
+        try MiniAppManifest.decode(Data(contentsOf: docURL("examples/steps.miniapp.json")))
     }
 
     static func date(_ text: String) -> Date {

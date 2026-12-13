@@ -41,30 +41,80 @@ struct StoreTests {
         #expect(store.all().map(\.id) == ["steps"])
     }
 
-    @Test func installsBuiltinsOnceAndUpgradesOnNewerVersions() throws {
+    @Test func replaceAllMirrorsTheGivenManifests() throws {
         defer { try? FileManager.default.removeItem(at: directory) }
-        let bundled = Fixtures.stepsManifestURL
-        #expect(store.installBuiltins(from: [bundled]) == ["steps"])
-        #expect(store.installBuiltins(from: [bundled]) == [])
-
-        var newer = try Fixtures.stepsManifest()
-        newer.version += 1
-        newer.name = "Schritte 2"
-        let newerURL = directory.appending(path: "newer.miniapp.json")
-        try newer.encoded().write(to: newerURL)
-        #expect(store.installBuiltins(from: [newerURL]) == ["steps"])
-        #expect(store.manifest(id: "steps")?.name == "Schritte 2")
-        #expect(store.installBuiltins(from: [bundled]) == [])
-        #expect(store.manifest(id: "steps")?.version == newer.version)
+        let steps = try Fixtures.stepsManifest()
+        var stale = steps
+        stale.id = "stale"
+        try store.save(stale)
+        try store.replaceAll(with: [steps])
+        #expect(store.all() == [steps])
+        try store.replaceAll(with: [])
+        #expect(store.all().isEmpty)
     }
 
-    #if canImport(Darwin)
-    @Test func findsBuiltinsInTheBundle() {
-        let urls = MiniAppStore.builtinURLs(in: Bundle(for: BundleMarker.self))
-        // The test bundle also holds docs/examples/sleep.miniapp.json for the manifest tests.
-        #expect(urls.map(\.lastPathComponent).sorted() == ["sleep.miniapp.json", "steps.miniapp.json"])
+    @Test func demoModeInstallsFixturesOnlyWhenAFolderIsGiven() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let defaults = try #require(UserDefaults(suiteName: "orbit-tests-\(UUID().uuidString)"))
+        store.installDemoMiniApps(defaults: defaults)
+        #expect(store.all().isEmpty)
+
+        let fixtures = MiniAppStore(directory: directory.appending(path: "Fixtures"))
+        try fixtures.save(Fixtures.stepsManifest())
+        defaults.set(fixtures.directory.path, forKey: "OrbitDemoMiniApps")
+        store.installDemoMiniApps(defaults: defaults)
+        #expect(store.all().map(\.id) == ["steps"])
     }
-    #endif
+
+    @Test func updateDropsTheUneditedFormerBuiltinAndKeepsAnEditedOne() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        #expect(LegacyBuiltins.steps.name == "Schritte")
+        #expect(LegacyBuiltins.steps.version == 1)
+        #expect(LegacyBuiltins.removeUnedited(from: store).isEmpty)
+
+        try store.save(LegacyBuiltins.steps)
+        #expect(LegacyBuiltins.removeUnedited(from: store) == ["steps"])
+        #expect(store.manifest(id: "steps") == nil)
+
+        var edited = LegacyBuiltins.steps
+        edited.name = "Meine Schritte"
+        edited.version = 2
+        try store.save(edited)
+        #expect(LegacyBuiltins.removeUnedited(from: store).isEmpty)
+        #expect(store.manifest(id: "steps") == edited)
+
+        // Executor's English steps replaces nothing on a later launch.
+        let synced = try Fixtures.stepsManifest()
+        try store.save(synced)
+        #expect(LegacyBuiltins.removeUnedited(from: store).isEmpty)
+        #expect(store.manifest(id: "steps") == synced)
+    }
+
+    @Test func watchPayloadRoundTripsThroughTheApplicationContext() throws {
+        let now = Fixtures.date("2026-12-12T14:05:00Z")
+        let payload = WatchPayload(miniApps: [try Fixtures.stepsManifest()], snapshot: DataSnapshot(points: DataSnapshot.steps(6_843, at: now)))
+        #expect(WatchPayload(context: try payload.context()) == payload)
+        #expect(WatchPayload(context: [:]) == nil)
+    }
+
+    @Test func watchPayloadKeepsOnlyBoundValuesAndWhatFits() throws {
+        let now = Fixtures.date("2026-12-12T14:05:00Z")
+        let steps = try Fixtures.stepsManifest()
+        let sleep = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/sleep.miniapp.json")))
+        var points = DataSnapshot.steps(6_843, at: now)
+        points["calendar.next.title"] = DataPoint(.text("Unrelated"), updatedAt: now)
+        let payload = WatchPayload(miniApps: [steps, sleep], snapshot: DataSnapshot(points: points))
+
+        let all = payload.trimmed()
+        #expect(all.leftOut.isEmpty)
+        #expect(all.payload.miniApps == [steps, sleep])
+        #expect(all.payload.snapshot.points["calendar.next.title"] == nil)
+        #expect(all.payload.snapshot.points[DataKey.stepsToday] != nil)
+
+        let small = payload.trimmed(toBytes: try steps.encoded().count + 2_000)
+        #expect(small.payload.miniApps == [steps])
+        #expect(small.leftOut == ["Sleep"])
+    }
 
     @Test func snapshotRoundTrip() throws {
         defer { try? FileManager.default.removeItem(at: directory) }

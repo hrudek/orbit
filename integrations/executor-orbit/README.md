@@ -14,7 +14,8 @@ publish a mini-app with `tools.orbit.miniapps.put`; the phone pulls it with
 | `miniapps.delete({ id })` | mutation | Marks it deleted and bumps the revision; `deleted: false` when it was not stored. |
 | `miniapps.changes({ sinceRevision })` | query | `{ revision, changes }`: each mini-app whose revision is newer, with its manifest or `deleted: true`. |
 
-`steps` (Schritte, bundled with Orbit) and `schritte` are reserved: `put` and `delete` refuse them.
+Orbit ships no mini-apps of its own: every id is free, including `steps` and `sleep`, which this
+store holds as normal mini-apps (`docs/examples/`).
 
 The revision is one counter for the whole store. The phone keeps the last `revision` it saw and
 calls `changes` with it; `sinceRevision: 0` returns every stored mini-app and every deletion.

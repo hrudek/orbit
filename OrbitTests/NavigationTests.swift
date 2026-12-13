@@ -19,6 +19,12 @@ struct NavigationTests {
             == OrbitRoute(destination: .miniApp("steps"), widgetPreview: "steps"))
     }
 
+    @Test func watchReadsTheMiniAppOfAComplicationLink() {
+        #expect(OrbitShared.miniAppID(in: OrbitShared.miniAppURL(id: "sleep")) == "sleep")
+        #expect(OrbitShared.miniAppID(in: URL(string: "orbit://widgets/sleep")!) == nil)
+        #expect(OrbitShared.miniAppID(in: URL(string: "https://miniapp/sleep")!) == nil)
+    }
+
     @Test func rejectsUnknownLinks() {
         #expect(OrbitRoute(url: URL(string: "https://miniapp/steps")!) == nil)
         #expect(OrbitRoute(route: "miniapp") == nil)
