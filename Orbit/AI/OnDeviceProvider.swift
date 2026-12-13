@@ -68,10 +68,10 @@ struct OnDeviceProvider: AIProvider {
         guard let request = conversation.request else { throw AIError.unreadableResponse(.appleIntelligence) }
         let plan = prompt.plan(for: request.instruction, types: try await types(for: request.instruction))
         let text = Self.text(for: conversation.turns, request: request)
-        guard plan.instructions.count + text.count <= CompactPrompt.maxPromptCharacters else {
+        let instructions = request.current == nil ? plan.instructions : Self.editInstructions + plan.instructions
+        guard instructions.count + text.count <= CompactPrompt.maxPromptCharacters else {
             throw request.current == nil ? AIError.contextTooLong : AIError.tooLargeToEditOnDevice
         }
-        let instructions = request.current == nil ? plan.instructions : Self.editInstructions + plan.instructions
         let json = try await model.draft(instructions: instructions, prompt: text,
                                          schema: OnDeviceDraftSchema(keys: plan.bindings.map(\.key), minBlocks: request.current == nil ? 1 : 0))
         guard let draft = try? JSONValue.decode(Data(json.utf8)) else { throw AIError.unreadableResponse(.appleIntelligence) }

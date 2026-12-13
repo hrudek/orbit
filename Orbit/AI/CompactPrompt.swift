@@ -23,6 +23,8 @@ struct DataTopic: Sendable {
     var terms: [String]
     /// Types in `CompactBinding.type`, most likely first.
     var types: [String]
+    /// Comes before the other named topics: "calories I ate" means eaten, not burned, calories.
+    var leads = false
 }
 
 /// The instructions for the on-device model: a short format summary and the keys of at most
@@ -54,14 +56,37 @@ struct CompactPrompt: Sendable {
 
     /// The types `request` names: topics first, then types whose key part or title contains a word of
     /// the request (fewest other words first). Whole words only, no guessing at stems.
+    /// Topics come in the order the request names them; a whole word goes before a compound it starts
+    /// ("herzfrequenzvariabilitat" is the HRV, not the heart rate).
     func namedTypes(in request: String) -> [String] {
         let words = Self.words(in: request)
         let phrase = " " + words.joined(separator: " ") + " "
         var named: [String] = []
-        for topic in topics where topic.terms.contains(where: { term in
-            term.contains(" ") ? phrase.contains(" \(term) ") : words.contains { $0 == term || (term.count >= 5 && $0.hasPrefix(term)) }
+        let matches = topics.enumerated().compactMap { index, topic -> (leads: Bool, whole: Bool, position: Int, index: Int, types: [String])? in
+            var best: (whole: Bool, position: Int)?
+            for term in topic.terms {
+                let found: (whole: Bool, position: Int)?
+                if term.contains(" ") {
+                    found = phrase.range(of: " \(term) ").map { range in
+                        (true, phrase[..<range.lowerBound].split(separator: " ").count)
+                    }
+                } else if let position = words.firstIndex(of: term) {
+                    found = (true, position)
+                } else if term.count >= 5, let position = words.firstIndex(where: { $0.hasPrefix(term) }) {
+                    found = (false, position)
+                } else {
+                    found = nil
+                }
+                if let found, best.map({ (found.whole ? 1 : 0, -found.position) > ($0.whole ? 1 : 0, -$0.position) }) ?? true {
+                    best = found
+                }
+            }
+            return best.map { (topic.leads, $0.whole, $0.position, index, topic.types) }
+        }
+        for match in matches.sorted(by: { a, b in
+            (a.leads ? 1 : 0, a.whole ? 1 : 0, -a.position, -a.index) > (b.leads ? 1 : 0, b.whole ? 1 : 0, -b.position, -b.index)
         }) {
-            named += topic.types
+            named += match.types
         }
         let content = Set(words.filter { $0.count >= 4 && !Self.stopwords.contains($0) })
         let titles = Dictionary(bindings.map { ($0.type, $0.title) }) { first, _ in first }
@@ -192,7 +217,8 @@ extension DataTopic {
                   types: ["distanceWalkingRunning"]),
         DataTopic(terms: ["calories", "calorie", "kalorien", "kcal", "energy", "energie", "verbrannt", "burned", "burnt"],
                   types: ["activeEnergyBurned", "basalEnergyBurned"]),
-        DataTopic(terms: ["gegessen", "eaten", "ernahrung", "nutrition", "food"], types: ["dietaryEnergyConsumed", "dietaryProtein"]),
+        DataTopic(terms: ["gegessen", "essen", "esse", "isst", "eat", "eaten", "ate", "eating", "ernahrung", "nutrition", "food"],
+                  types: ["dietaryEnergyConsumed", "dietaryProtein"], leads: true),
         DataTopic(terms: ["heart", "heart rate", "herz", "herzfrequenz", "puls", "pulse", "herzschlag"], types: ["heartRate", "restingHeartRate"]),
         DataTopic(terms: ["ruhepuls", "resting"], types: ["restingHeartRate"]),
         DataTopic(terms: ["hrv", "variability", "variabilitat", "herzfrequenzvariabilitat"], types: ["heartRateVariabilitySDNN"]),

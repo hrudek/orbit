@@ -104,6 +104,11 @@ struct CompactPromptTests {
         ("Wie viel Wasser habe ich getrunken?", ["dietaryWater"]),
         ("Mein Blutdruck", ["bloodPressureSystolic", "bloodPressureDiastolic"]),
         ("Minutes of mindfulness this week", ["mindfulSession"]),
+        ("Herzfrequenzvariabilität heute", ["heartRateVariabilitySDNN"]),
+        ("Wie viel Kaffee habe ich getrunken?", ["dietaryCaffeine"]),
+        ("Herzfrequenz beim Laufen", ["heartRate"]),
+        ("How many calories did I eat today?", ["dietaryEnergyConsumed"]),
+        ("Wie viele Kalorien habe ich gegessen?", ["dietaryEnergyConsumed"]),
     ])
     func namesTheRequestedTypes(request: String, expected: [String]) {
         let named = prompt.namedTypes(in: request)
