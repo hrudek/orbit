@@ -113,7 +113,9 @@ capture() {
 # Unit tests (OrbitTests) on the first iPhone simulator, which is screenshotted afterwards.
 run_tests() {
   local udid=$1
+  echo "Waiting for the test simulator to boot"
   xcrun simctl bootstatus "$udid" -b >/dev/null
+  step "Test simulator booted"
   xcodebuild test -project Orbit.xcodeproj -scheme Orbit -destination "id=$udid" -derivedDataPath "$derived" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
     > "$RUNNER_TEMP/simulator-logs/tests.log" 2>&1 \
@@ -169,7 +171,9 @@ shoot_designs() {
 shoot() {
   local name=$1 udid=$2 app=$3 bundle=$4 route
   displays=()
+  echo "Waiting for $name to boot"
   xcrun simctl bootstatus "$udid" -b >/dev/null
+  step "$name booted"
   xcrun simctl status_bar "$udid" override --time 9:41 >/dev/null 2>&1 || true
   xcrun simctl install "$udid" "$app"
   if [[ "$bundle" == dev.rudek.orbit ]]; then

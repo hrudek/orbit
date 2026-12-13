@@ -64,6 +64,8 @@ jobs:
           XCODE_PATH: ${{ vars.XCODE_PATH }}
         run: bash .github/orbit/select-xcode.sh
       - name: Build for iOS and watchOS simulators, screenshot the app
+        # Below the job limit, so a hang still ends with the log and the screenshots taken so far.
+        timeout-minutes: 45
         env:
           # Both designs (light and dark) on pull requests, also those forced with the `simulator` label; main stays short.
           SHOOT_DESIGNS: ${{ github.event_name == 'pull_request' }}
