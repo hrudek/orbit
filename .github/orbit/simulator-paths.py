@@ -23,7 +23,6 @@ def changed_paths(base, repo='.'):
 
 
 def project_paths(project_yml):
-    """Files outside the app folders that project.yml builds in, such as docs bundled as resources."""
     return set(re.findall(r'^\s*- path: (\S+)\s*$', project_yml, re.M))
 
 

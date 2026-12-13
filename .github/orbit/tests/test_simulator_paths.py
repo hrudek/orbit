@@ -32,7 +32,6 @@ class SimulatorPathTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertFalse(paths.needs_simulator(path))
 
-
     def test_files_project_yml_bundles_need_the_simulator(self):
         project = paths.project_paths((REPO / 'project.yml').read_text())
         self.assertLessEqual({'docs/miniapp-format.md', 'docs/miniapp.schema.json'}, project)
