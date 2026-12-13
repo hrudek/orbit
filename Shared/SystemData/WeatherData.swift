@@ -147,7 +147,7 @@ public enum WeatherData {
     }
 }
 
-/// A WMO weather interpretation code (as Open-Meteo reports it) with a German description and SF Symbol.
+/// A WMO weather interpretation code (as Open-Meteo reports it) with a description and SF Symbol.
 public struct WeatherCondition: Hashable, Sendable {
     public let code: Int
     public let text: String
@@ -157,32 +157,32 @@ public struct WeatherCondition: Hashable, Sendable {
     public init(code: Int) {
         self.code = code
         let (text, day, night): (String, String, String?) = switch code {
-        case 0: ("Klar", "sun.max.fill", "moon.stars.fill")
-        case 1: ("Überwiegend klar", "sun.max.fill", "moon.fill")
-        case 2: ("Teilweise bewölkt", "cloud.sun.fill", "cloud.moon.fill")
-        case 3: ("Bedeckt", "cloud.fill", nil)
-        case 45: ("Nebel", "cloud.fog.fill", nil)
-        case 48: ("Nebel mit Reif", "cloud.fog.fill", nil)
-        case 51: ("Leichter Nieselregen", "cloud.drizzle.fill", nil)
-        case 53: ("Nieselregen", "cloud.drizzle.fill", nil)
-        case 55: ("Starker Nieselregen", "cloud.drizzle.fill", nil)
-        case 56, 57: ("Gefrierender Nieselregen", "cloud.sleet.fill", nil)
-        case 61: ("Leichter Regen", "cloud.rain.fill", nil)
-        case 63: ("Regen", "cloud.rain.fill", nil)
-        case 65: ("Starker Regen", "cloud.heavyrain.fill", nil)
-        case 66, 67: ("Gefrierender Regen", "cloud.sleet.fill", nil)
-        case 71: ("Leichter Schneefall", "cloud.snow.fill", nil)
-        case 73: ("Schneefall", "cloud.snow.fill", nil)
-        case 75: ("Starker Schneefall", "snowflake", nil)
-        case 77: ("Schneegriesel", "cloud.snow.fill", nil)
-        case 80: ("Leichte Regenschauer", "cloud.sun.rain.fill", "cloud.moon.rain.fill")
-        case 81: ("Regenschauer", "cloud.rain.fill", nil)
-        case 82: ("Heftige Regenschauer", "cloud.heavyrain.fill", nil)
-        case 85: ("Leichte Schneeschauer", "cloud.snow.fill", nil)
-        case 86: ("Schneeschauer", "cloud.snow.fill", nil)
-        case 95: ("Gewitter", "cloud.bolt.fill", nil)
-        case 96, 99: ("Gewitter mit Hagel", "cloud.bolt.rain.fill", nil)
-        default: ("Unbekannt", "cloud.fill", nil)
+        case 0: ("Clear", "sun.max.fill", "moon.stars.fill")
+        case 1: ("Mostly clear", "sun.max.fill", "moon.fill")
+        case 2: ("Partly cloudy", "cloud.sun.fill", "cloud.moon.fill")
+        case 3: ("Overcast", "cloud.fill", nil)
+        case 45: ("Fog", "cloud.fog.fill", nil)
+        case 48: ("Rime fog", "cloud.fog.fill", nil)
+        case 51: ("Light drizzle", "cloud.drizzle.fill", nil)
+        case 53: ("Drizzle", "cloud.drizzle.fill", nil)
+        case 55: ("Heavy drizzle", "cloud.drizzle.fill", nil)
+        case 56, 57: ("Freezing drizzle", "cloud.sleet.fill", nil)
+        case 61: ("Light rain", "cloud.rain.fill", nil)
+        case 63: ("Rain", "cloud.rain.fill", nil)
+        case 65: ("Heavy rain", "cloud.heavyrain.fill", nil)
+        case 66, 67: ("Freezing rain", "cloud.sleet.fill", nil)
+        case 71: ("Light snow", "cloud.snow.fill", nil)
+        case 73: ("Snow", "cloud.snow.fill", nil)
+        case 75: ("Heavy snow", "snowflake", nil)
+        case 77: ("Snow grains", "cloud.snow.fill", nil)
+        case 80: ("Light showers", "cloud.sun.rain.fill", "cloud.moon.rain.fill")
+        case 81: ("Showers", "cloud.rain.fill", nil)
+        case 82: ("Heavy showers", "cloud.heavyrain.fill", nil)
+        case 85: ("Light snow showers", "cloud.snow.fill", nil)
+        case 86: ("Snow showers", "cloud.snow.fill", nil)
+        case 95: ("Thunderstorm", "cloud.bolt.fill", nil)
+        case 96, 99: ("Thunderstorm with hail", "cloud.bolt.rain.fill", nil)
+        default: ("Unknown", "cloud.fill", nil)
         }
         self.text = text
         daySymbol = day

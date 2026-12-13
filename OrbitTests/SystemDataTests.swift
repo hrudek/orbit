@@ -176,7 +176,7 @@ struct WeatherDataTests {
         let values = points.mapValues(\.value)
         #expect(values["weather.temperature"] == .number(3.6))
         #expect(values["weather.code"] == .number(80))
-        #expect(values["weather.condition"] == .text("Leichte Regenschauer"))
+        #expect(values["weather.condition"] == .text("Light showers"))
         #expect(values["weather.symbol"] == .text("cloud.moon.rain.fill"))
         #expect(values["weather.high"] == .number(4.2))
         #expect(values["weather.low"] == .number(-1.5))
@@ -190,18 +190,18 @@ struct WeatherDataTests {
         let report = try report()
         let lastHour = WeatherData.points(report, at: Date(timeIntervalSince1970: 1_765_537_300))
         #expect(lastHour["weather.temperature"] == nil)
-        #expect(lastHour["weather.condition"]?.value == .text("Bedeckt"))
+        #expect(lastHour["weather.condition"]?.value == .text("Overcast"))
         let later = WeatherData.points(report, at: Date(timeIntervalSince1970: 1_765_700_000))
         #expect(Set(later.keys) == ["weather.updated"])
     }
 
     @Test func mapsWMOCodes() {
-        #expect(WeatherCondition(code: 0).text == "Klar")
+        #expect(WeatherCondition(code: 0).text == "Clear")
         #expect(WeatherCondition(code: 0).symbol(isDay: false) == "moon.stars.fill")
         #expect(WeatherCondition(code: 3).symbol(isDay: false) == "cloud.fill")
         #expect(WeatherCondition(code: 65).symbol(isDay: true) == "cloud.heavyrain.fill")
-        #expect(WeatherCondition(code: 99).text == "Gewitter mit Hagel")
-        #expect(WeatherCondition(code: 42).text == "Unbekannt")
+        #expect(WeatherCondition(code: 99).text == "Thunderstorm with hail")
+        #expect(WeatherCondition(code: 42).text == "Unknown")
     }
 
     @Test func roundsCoordinatesInTheRequest() {
@@ -224,7 +224,7 @@ struct DeviceDataTests {
     @Test func motionPrefersTheMostSpecificActivity() {
         #expect(MotionActivity(stationary: true, walking: false, running: false, cycling: false, automotive: true) == .automotive)
         #expect(MotionActivity(stationary: false, walking: true, running: true, cycling: false, automotive: false) == .running)
-        #expect(MotionActivity(stationary: true, walking: false, running: false, cycling: false, automotive: false).text == "Ruhig")
+        #expect(MotionActivity(stationary: true, walking: false, running: false, cycling: false, automotive: false).text == "Still")
         #expect(MotionActivity(stationary: false, walking: false, running: false, cycling: false, automotive: false) == .unknown)
         let now = Fixtures.date("2026-12-12T13:00:00Z")
         #expect(MotionActivity.walking.points(at: now)["motion.activity"]?.expiresAt == now.addingTimeInterval(1800))
@@ -235,7 +235,7 @@ struct DeviceDataTests {
         let charging = BatteryStatus(level: 0.42, state: .charging).points(at: now).mapValues(\.value)
         #expect(charging["device.battery.level"] == .number(0.42))
         #expect(charging["device.battery.charging"] == .number(1))
-        #expect(charging["device.battery.state"] == .text("Lädt"))
+        #expect(charging["device.battery.state"] == .text("Charging"))
         let unknown = BatteryStatus(level: -1, state: .unknown).points(at: now).mapValues(\.value)
         #expect(unknown["device.battery.level"] == nil)
         #expect(unknown["device.battery.charging"] == .number(0))
@@ -258,7 +258,45 @@ struct DeviceDataTests {
         #expect(!DataAccess.denied.canRequest)
         #expect(DataAccess.limited.allowsReading)
         #expect(!DataAccess.writeOnly.allowsReading)
-        #expect(Set(SystemDataKey.specs.map(\.key)).count == SystemDataKey.specs.count)
-        #expect(SystemDataKey.specs.allSatisfy { SystemDataKey.Source.of(key: $0.key) != nil })
+    }
+}
+
+struct SystemRegistryTests {
+    /// Every key a provider writes is in the registry, under its source and with the kind it holds.
+    @Test func providerKeysAreRegistered() throws {
+        let now = Date(timeIntervalSince1970: 1_765_534_000)
+        let calendar = Calendar(identifier: .gregorian)
+        let events = (0..<4).map {
+            CalendarEvent(title: "E\($0)", start: now.addingTimeInterval(Double($0) * 3600 - 1800),
+                          end: now.addingTimeInterval(Double($0) * 3600 + 1800), location: "Ort", calendar: "Privat", color: "#FFFFFF")
+        } + [CalendarEvent(title: "Später", start: now.addingTimeInterval(7200), end: now.addingTimeInterval(9000), calendar: "Privat")]
+        let reminders = (0..<4).map { ReminderItem(title: "R\($0)", due: now.addingTimeInterval(Double($0) * 3600), dueHasTime: true, list: "L") }
+        let birthdays = (1...4).map { Birthday(name: "B\($0)", month: 12, day: 13 + $0, year: 1990) }
+        let sources: [SystemDataKey.Source: [String: DataPoint]] = [
+            .calendar: CalendarData.points(events, at: now, calendar: calendar)
+                .merging(CalendarData.points(events, at: now.addingTimeInterval(-3600), calendar: calendar)) { new, _ in new },
+            .reminders: ReminderData.points(reminders, at: now, calendar: calendar),
+            .contacts: BirthdayData.points(birthdays, at: now, timeZone: Fixtures.berlin),
+            .location: Place(latitude: 1, longitude: 2, locality: "A", name: "B", updatedAt: now).points,
+            .weather: WeatherData.points(try WeatherData.decode(Data(WeatherDataTests.json.utf8), fetchedAt: now), at: now),
+            .motion: MotionActivity.walking.points(at: now),
+            .battery: BatteryStatus(level: 0.5, state: .charging).points(at: now),
+        ]
+        var written: Set<String> = []
+        for (source, points) in sources {
+            for (key, point) in points {
+                written.insert(key)
+                let binding = try #require(DataCatalog.binding(for: key), "\(key) is not registered")
+                #expect(binding.source == .system(source), "\(key)")
+                let kind: DataKey.Kind = switch point.value {
+                case .number: .number
+                case .date: .date
+                case .text: .text
+                }
+                #expect(binding.kind == kind, "\(key)")
+            }
+        }
+        let registered = DataCatalog.sourceKeys.filter { if case .system = $0.source { true } else { false } }.map(\.key)
+        #expect(Set(registered) == written)
     }
 }

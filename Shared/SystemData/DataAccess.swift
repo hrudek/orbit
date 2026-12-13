@@ -1,6 +1,6 @@
 import Foundation
 
-/// A source the "Alles erlauben" flow asks iOS for. iOS shows its own dialog for each; the app
+/// A source the "Allow All" flow asks iOS for. iOS shows its own dialog for each; the app
 /// cannot grant itself anything.
 public enum Permission: String, CaseIterable, Identifiable, Sendable {
     case health, calendar, reminders, location, contacts, motion
@@ -10,11 +10,11 @@ public enum Permission: String, CaseIterable, Identifiable, Sendable {
     public var title: String {
         switch self {
         case .health: "Health"
-        case .calendar: "Kalender"
-        case .reminders: "Erinnerungen"
-        case .location: "Standort und Wetter"
-        case .contacts: "Kontakte"
-        case .motion: "Bewegung und Fitness"
+        case .calendar: "Calendar"
+        case .reminders: "Reminders"
+        case .location: "Location and Weather"
+        case .contacts: "Contacts"
+        case .motion: "Motion and Fitness"
         }
     }
 
@@ -31,12 +31,12 @@ public enum Permission: String, CaseIterable, Identifiable, Sendable {
 
     public var explanation: String {
         switch self {
-        case .health: "Schritte und weitere Gesundheitsdaten für Mini-Apps und Widgets. Orbit liest nur."
-        case .calendar: "Die nächsten Termine von heute und morgen, wie viele heute anstehen und bis wann du frei bist."
-        case .reminders: "Offene, heute fällige und überfällige Erinnerungen."
-        case .location: "Dein Ort und das Wetter dort. Für das Wetter geht der auf etwa einen Kilometer gerundete Standort an Open-Meteo."
-        case .contacts: "Geburtstage deiner Kontakte in den nächsten 30 Tagen. Orbit liest nur Namen und Geburtstage."
-        case .motion: "Ob du gerade gehst, läufst, Rad oder Auto fährst; dazu der Schrittzähler, solange Orbit offen ist."
+        case .health: "Steps, sleep, heart rate, workouts and every other Health type. Orbit only reads."
+        case .calendar: "Your next events today and tomorrow, how many are left today and until when you are free."
+        case .reminders: "Open, due and overdue reminders."
+        case .location: "Your place and its weather. For the weather, your location rounded to about one kilometer is sent to Open-Meteo."
+        case .contacts: "Your contacts' birthdays in the next 30 days. Orbit only reads names and birthdays."
+        case .motion: "Whether you are walking, running, cycling or driving, and the step counter while Orbit is open."
         }
     }
 }
@@ -57,14 +57,14 @@ public enum DataAccess: Hashable, Sendable {
 
     public var label: String {
         switch self {
-        case .notDetermined: "Nicht gefragt"
-        case .granted: "Erlaubt"
-        case .limited: "Eingeschränkt"
-        case .writeOnly: "Nur hinzufügen"
-        case .requested: "Angefragt"
-        case .denied: "Abgelehnt"
-        case .restricted: "Gesperrt"
-        case .unavailable: "Nicht verfügbar"
+        case .notDetermined: "Not asked"
+        case .granted: "Allowed"
+        case .limited: "Limited"
+        case .writeOnly: "Add only"
+        case .requested: "Asked"
+        case .denied: "Denied"
+        case .restricted: "Restricted"
+        case .unavailable: "Not available"
         }
     }
 

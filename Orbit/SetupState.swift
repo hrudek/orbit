@@ -33,7 +33,7 @@ enum Greeting {
     }
 }
 
-/// The first launch offers "Alles erlauben" once; it stays in the settings afterwards.
+/// The first launch offers "Allow All" once; it stays in the settings afterwards.
 enum DataAccessOnboarding {
     static let key = "OrbitDataAccessOffered"
 

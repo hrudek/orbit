@@ -16,12 +16,12 @@ public enum MotionActivity: String, Codable, Sendable {
 
     public var text: String {
         switch self {
-        case .still: "Ruhig"
-        case .walking: "Gehen"
-        case .running: "Laufen"
-        case .cycling: "Radfahren"
-        case .automotive: "Fahren"
-        case .unknown: "Unbekannt"
+        case .still: "Still"
+        case .walking: "Walking"
+        case .running: "Running"
+        case .cycling: "Cycling"
+        case .automotive: "Driving"
+        case .unknown: "Unknown"
         }
     }
 
@@ -65,10 +65,10 @@ public struct BatteryStatus: Hashable, Sendable {
 
     public func points(at date: Date) -> [String: DataPoint] {
         let text = switch state {
-        case .unknown: "Unbekannt"
-        case .unplugged: "Akku"
-        case .charging: "Lädt"
-        case .full: "Voll"
+        case .unknown: "Unknown"
+        case .unplugged: "On battery"
+        case .charging: "Charging"
+        case .full: "Full"
         }
         var points = [
             "device.battery.state": DataPoint(.text(text), updatedAt: date),

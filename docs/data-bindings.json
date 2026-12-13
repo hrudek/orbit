@@ -194,6 +194,138 @@
         { "key": "health.visionPrescription.latest.issued", "field": "latestIssued", "kind": "date", "summary": "When the latest prescription was issued." },
         { "key": "health.visionPrescription.latest.expires", "field": "latestExpires", "kind": "date", "summary": "When it expires; missing without an expiry date." }
       ]
+    },
+    {
+      "source": "calendar",
+      "system": true,
+      "title": "Calendar",
+      "noData": "No events",
+      "summary": "Read with EventKit once calendar access is allowed; widgets read the calendar themselves. Keys a source leaves out (fewer than three events) read as missing.",
+      "keys": [
+        { "key": "calendar.next.title", "kind": "text", "summary": "The next timed event that has not ended (today or tomorrow, a running one included): its title." },
+        { "key": "calendar.next.start", "kind": "date", "summary": "Its start." },
+        { "key": "calendar.next.end", "kind": "date", "summary": "Its end." },
+        { "key": "calendar.next.location", "kind": "text", "summary": "Its location, if set." },
+        { "key": "calendar.next.calendar", "kind": "text", "summary": "The name of its calendar." },
+        { "key": "calendar.next.color", "kind": "text", "summary": "Its calendar color as `#RRGGBB`." },
+        { "key": "calendar.next2.title", "kind": "text", "summary": "The second timed event that has not ended (today or tomorrow, a running one included): its title." },
+        { "key": "calendar.next2.start", "kind": "date", "summary": "Its start." },
+        { "key": "calendar.next2.end", "kind": "date", "summary": "Its end." },
+        { "key": "calendar.next2.location", "kind": "text", "summary": "Its location, if set." },
+        { "key": "calendar.next2.calendar", "kind": "text", "summary": "The name of its calendar." },
+        { "key": "calendar.next2.color", "kind": "text", "summary": "Its calendar color as `#RRGGBB`." },
+        { "key": "calendar.next3.title", "kind": "text", "summary": "The third timed event that has not ended (today or tomorrow, a running one included): its title." },
+        { "key": "calendar.next3.start", "kind": "date", "summary": "Its start." },
+        { "key": "calendar.next3.end", "kind": "date", "summary": "Its end." },
+        { "key": "calendar.next3.location", "kind": "text", "summary": "Its location, if set." },
+        { "key": "calendar.next3.calendar", "kind": "text", "summary": "The name of its calendar." },
+        { "key": "calendar.next3.color", "kind": "text", "summary": "Its calendar color as `#RRGGBB`." },
+        { "key": "calendar.today.count", "kind": "number", "display": "count", "summary": "Events today, all-day events included." },
+        { "key": "calendar.today.remaining", "kind": "number", "display": "count", "summary": "Events today that have not ended." },
+        { "key": "calendar.tomorrow.count", "kind": "number", "display": "count", "summary": "Events tomorrow." },
+        { "key": "calendar.freeUntil", "kind": "date", "summary": "While no timed event is running: the start of the next one (today or tomorrow)." },
+        { "key": "calendar.busyUntil", "kind": "date", "summary": "While a timed event is running: its end, extended by events that follow without a gap." }
+      ]
+    },
+    {
+      "source": "reminders",
+      "system": true,
+      "title": "Reminders",
+      "noData": "No reminders",
+      "summary": "Open reminders from all lists, read with EventKit; widgets read them themselves.",
+      "keys": [
+        { "key": "reminders.open.count", "kind": "number", "display": "count", "summary": "Open reminders." },
+        { "key": "reminders.today.count", "kind": "number", "display": "count", "summary": "Open reminders due today or earlier, like the Today list." },
+        { "key": "reminders.overdue.count", "kind": "number", "display": "count", "summary": "Open reminders past their due time; one with a date but no time is overdue after its day." },
+        { "key": "reminders.next.title", "kind": "text", "summary": "The next open reminder by due date (overdue ones first): its title." },
+        { "key": "reminders.next.due", "kind": "date", "summary": "Its due date." },
+        { "key": "reminders.next.list", "kind": "text", "summary": "Its list." },
+        { "key": "reminders.next2.title", "kind": "text", "summary": "The second open reminder by due date (overdue ones first): its title." },
+        { "key": "reminders.next2.due", "kind": "date", "summary": "Its due date." },
+        { "key": "reminders.next2.list", "kind": "text", "summary": "Its list." },
+        { "key": "reminders.next3.title", "kind": "text", "summary": "The third open reminder by due date (overdue ones first): its title." },
+        { "key": "reminders.next3.due", "kind": "date", "summary": "Its due date." },
+        { "key": "reminders.next3.list", "kind": "text", "summary": "Its list." }
+      ]
+    },
+    {
+      "source": "contacts",
+      "system": true,
+      "title": "Birthdays",
+      "noData": "No birthdays",
+      "summary": "Birthdays from Contacts, read by the app and cached for widgets.",
+      "keys": [
+        { "key": "contacts.birthdays.count", "kind": "number", "display": "count", "summary": "Contacts' birthdays in the next 30 days, today included." },
+        { "key": "contacts.birthdays.next.name", "kind": "text", "summary": "The next birthday within 30 days: the contact's name." },
+        { "key": "contacts.birthdays.next.date", "kind": "date", "summary": "The day of the birthday; 29 February falls on 28 February in other years." },
+        { "key": "contacts.birthdays.next.days", "kind": "number", "display": "count", "summary": "Days until it, 0 is today." },
+        { "key": "contacts.birthdays.next.age", "kind": "number", "display": "count", "summary": "The age reached, when the birth year is known." },
+        { "key": "contacts.birthdays.next2.name", "kind": "text", "summary": "The second birthday within 30 days: the contact's name." },
+        { "key": "contacts.birthdays.next2.date", "kind": "date", "summary": "The day of the birthday; 29 February falls on 28 February in other years." },
+        { "key": "contacts.birthdays.next2.days", "kind": "number", "display": "count", "summary": "Days until it, 0 is today." },
+        { "key": "contacts.birthdays.next2.age", "kind": "number", "display": "count", "summary": "The age reached, when the birth year is known." },
+        { "key": "contacts.birthdays.next3.name", "kind": "text", "summary": "The third birthday within 30 days: the contact's name." },
+        { "key": "contacts.birthdays.next3.date", "kind": "date", "summary": "The day of the birthday; 29 February falls on 28 February in other years." },
+        { "key": "contacts.birthdays.next3.days", "kind": "number", "display": "count", "summary": "Days until it, 0 is today." },
+        { "key": "contacts.birthdays.next3.age", "kind": "number", "display": "count", "summary": "The age reached, when the birth year is known." }
+      ]
+    },
+    {
+      "source": "location",
+      "system": true,
+      "title": "Location",
+      "noData": "No location",
+      "summary": "The device location while the app is open (when-in-use access), reverse-geocoded.",
+      "keys": [
+        { "key": "location.place", "kind": "text", "summary": "The town or city of the last known location." },
+        { "key": "location.name", "kind": "text", "summary": "A short address or place name there." },
+        { "key": "location.latitude", "kind": "number", "display": "decimal", "summary": "Its latitude in degrees." },
+        { "key": "location.longitude", "kind": "number", "display": "decimal", "summary": "Its longitude in degrees." },
+        { "key": "location.updated", "kind": "date", "summary": "When the location was determined." }
+      ]
+    },
+    {
+      "source": "weather",
+      "system": true,
+      "title": "Weather",
+      "noData": "No weather",
+      "summary": "A 2-day Open-Meteo forecast for the last known location (rounded to about 1 km), fetched at most every 30 minutes by the app or a widget. Values follow the hour and day of the view's date.",
+      "keys": [
+        { "key": "weather.temperature", "kind": "number", "display": "temperature", "summary": "Temperature this hour." },
+        { "key": "weather.condition", "kind": "text", "summary": "The condition, e.g. `Light rain`." },
+        { "key": "weather.symbol", "kind": "text", "summary": "An SF Symbol name for the condition (night variants at night)." },
+        { "key": "weather.code", "kind": "number", "display": "count", "summary": "The WMO weather code." },
+        { "key": "weather.high", "kind": "number", "display": "temperature", "summary": "Today's high." },
+        { "key": "weather.low", "kind": "number", "display": "temperature", "summary": "Today's low." },
+        { "key": "weather.precipitation", "kind": "number", "display": "percent", "summary": "Today's highest chance of precipitation." },
+        { "key": "weather.sunrise", "kind": "date", "summary": "Today's sunrise." },
+        { "key": "weather.sunset", "kind": "date", "summary": "Today's sunset." },
+        { "key": "weather.updated", "kind": "date", "summary": "When the forecast was fetched." }
+      ]
+    },
+    {
+      "source": "motion",
+      "system": true,
+      "title": "Motion",
+      "noData": "No motion data",
+      "summary": "Core Motion's activity detection while the app is open.",
+      "keys": [
+        { "key": "motion.activity", "kind": "text", "summary": "The current activity: `Still`, `Walking`, `Running`, `Cycling`, `Driving` or `Unknown`. Missing 30 minutes after the app last saw it." },
+        { "key": "motion.activity.symbol", "kind": "text", "summary": "An SF Symbol name for it." },
+        { "key": "motion.updated", "kind": "date", "summary": "When the activity was detected." }
+      ]
+    },
+    {
+      "source": "battery",
+      "system": true,
+      "title": "Battery",
+      "noData": "No battery data",
+      "summary": "The device battery; widgets read it themselves.",
+      "keys": [
+        { "key": "device.battery.level", "kind": "number", "display": "percent", "summary": "Battery charge." },
+        { "key": "device.battery.state", "kind": "text", "summary": "`Charging`, `Full`, `On battery` or `Unknown`." },
+        { "key": "device.battery.charging", "kind": "number", "display": "count", "summary": "1 while plugged in, else 0." }
+      ]
     }
   ],
   "characteristicValues": {

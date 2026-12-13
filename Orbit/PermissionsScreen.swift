@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Settings › Datenzugriff: one row per source and "Alles erlauben".
+/// Setup › Data Access: one row per source and "Allow All".
 struct PermissionsScreen: View {
     let permissions: DataPermissions
     let changed: () async -> Void
@@ -13,7 +13,7 @@ struct PermissionsScreen: View {
             } footer: {
                 Text(PermissionsText.intro)
             }
-            Section("Quellen") {
+            Section("Sources") {
                 ForEach(Permission.allCases) { source in
                     PermissionRow(source: source, access: permissions.access[source]) {
                         await permissions.request([source])
@@ -27,12 +27,12 @@ struct PermissionsScreen: View {
                 Text(PermissionsText.settings)
             }
         }
-        .navigationTitle("Datenzugriff")
+        .navigationTitle("Data Access")
         .task { await permissions.refresh() }
     }
 }
 
-/// Offered once at first launch; "Später" leaves everything as it is.
+/// Offered once at first launch; "Later" leaves everything as it is.
 struct PermissionsOnboarding: View {
     let permissions: DataPermissions
     let changed: () async -> Void
@@ -42,7 +42,7 @@ struct PermissionsOnboarding: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Mini-Apps zeigen Termine, Erinnerungen, Wetter, Geburtstage, Bewegung und Gesundheitsdaten. Dafür braucht Orbit deine Erlaubnis.")
+                    Text("Mini-apps show events, reminders, weather, birthdays, motion and Health data. Orbit needs your permission for each.")
                 }
                 Section {
                     ForEach(Permission.allCases) { source in
@@ -61,14 +61,14 @@ struct PermissionsOnboarding: View {
                     Text(PermissionsText.intro)
                 }
             }
-            .navigationTitle("Datenzugriff")
+            .navigationTitle("Data Access")
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 12) {
                     AllowAllButton(permissions: permissions) {
                         await changed()
                         done()
                     }
-                    Button("Später") { done() }
+                    Button("Later") { done() }
                 }
                 .padding()
                 .background(.bar)
@@ -79,8 +79,8 @@ struct PermissionsOnboarding: View {
 }
 
 private enum PermissionsText {
-    static let intro = "iOS fragt für jede Quelle mit einem eigenen Dialog nach; Orbit kann sich nichts selbst erlauben. Orbit liest nur und ändert nichts an deinen Daten."
-    static let settings = "Abgelehnte Zugriffe fragt iOS kein zweites Mal ab. Ändere sie in den Einstellungen bei Orbit, für Health in der Health-App unter Profil › Apps › Orbit. Der Fokus-Status ist noch nicht verfügbar."
+    static let intro = "iOS asks for each source in its own dialog; Orbit cannot grant itself anything. Orbit only reads and never changes your data."
+    static let settings = "iOS does not ask a second time after you deny access. Change it in Settings › Apps › Orbit; for Health, in the Health app under Profile › Apps › Orbit. Focus status is not available yet."
 }
 
 private struct AllowAllButton: View {
@@ -95,7 +95,7 @@ private struct AllowAllButton: View {
             }
         } label: {
             HStack {
-                Label("Alles erlauben", systemImage: "checkmark.shield")
+                Label("Allow All", systemImage: "checkmark.shield")
                 if permissions.isRequesting {
                     Spacer()
                     ProgressView()
@@ -127,10 +127,10 @@ private struct PermissionRow: View {
             }
             Spacer()
             if let access, access.canRequest {
-                Button("Erlauben") { Task { await request() } }
+                Button("Allow") { Task { await request() } }
                     .buttonStyle(.bordered)
             } else {
-                Text(access?.label ?? "Wird geprüft")
+                Text(access?.label ?? "Checking")
                     .font(.footnote)
                     .foregroundStyle(access.map(\.color) ?? .secondary)
             }
@@ -162,13 +162,13 @@ extension DataAccess {
 }
 
 extension DataPermissions {
-    /// The row in Einrichtung: how many sources Orbit can read.
+    /// The row in Setup: how many sources Orbit can read.
     var status: SetupStatus {
-        guard !access.isEmpty else { return SetupStatus("Wird geprüft", .secondary) }
+        guard !access.isEmpty else { return SetupStatus("Checking", .secondary) }
         let available = Permission.allCases.filter { access[$0] != .unavailable }
         let readable = readable.count
         return readable == available.count
-            ? SetupStatus("Alles erlaubt", .green)
-            : SetupStatus("\(readable) von \(available.count)", .orange)
+            ? SetupStatus("All allowed", .green)
+            : SetupStatus("\(readable) of \(available.count)", .orange)
     }
 }

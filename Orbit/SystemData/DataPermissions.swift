@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// What iOS currently allows per data source, and the "Alles erlauben" walk through every dialog.
+/// What iOS currently allows per data source, and the "Allow All" walk through every dialog.
 @MainActor
 @Observable
 final class DataPermissions {

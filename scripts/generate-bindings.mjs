@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 
 const path = (relative) => fileURLToPath(new URL(`../${relative}`, import.meta.url));
 const source = JSON.parse(readFileSync(path("docs/data-bindings.json"), "utf8"));
-const healthSources = source.sources.map((entry) => entry.source).filter((name) => !["clock", "steps"].includes(name));
+// `system` sources (calendar, weather, …) are read by Orbit/SystemData, not HealthKit.
+const healthSources = source.sources.filter((entry) => !entry.system).map((entry) => entry.source).filter((name) => !["clock", "steps"].includes(name));
 const kinds = ["number", "date", "text"];
 const displays = Object.keys(source.displays);
 
@@ -70,6 +71,7 @@ const swiftInts = (values) => `[${values.join(", ")}]`;
 function swiftSource(entry, binding) {
   if (entry.source === "clock") return ".clock";
   if (entry.source === "steps") return ".steps";
+  if (entry.system) return `.system(.${entry.source})`;
   return `.health(.${entry.source}(.${binding.field}))`;
 }
 

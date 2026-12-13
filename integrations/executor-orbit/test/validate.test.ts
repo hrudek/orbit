@@ -28,6 +28,19 @@ test("accepts the sleep example and generic Health keys", () => {
   assert.deepEqual(validateManifest(manifest), []);
 });
 
+test("accepts calendar, reminder, birthday, weather, motion and battery keys", () => {
+  const manifest = hallo();
+  manifest.dataBindings.push("calendar.next.title", "calendar.next.start", "reminders.overdue.count", "contacts.birthdays.next.name",
+    "weather.temperature", "weather.precipitation", "motion.activity", "device.battery.level");
+  manifest.layout.children.push(
+    { type: "text", text: "{calendar.next.title} {calendar.next.start:time} · {contacts.birthdays.next.name}" },
+    { type: "text", text: "{weather.temperature:unit} {weather.precipitation:percent} · {motion.activity}" },
+    { type: "number", value: "reminders.overdue.count" },
+    { type: "progress", value: "device.battery.level", goal: 1 },
+  );
+  assert.deepEqual(validateManifest(manifest), []);
+});
+
 test("explains unknown and non-numeric Health keys", () => {
   const manifest = hallo();
   manifest.dataBindings = ["health.heartRate.today", "health.workout.last.type"];

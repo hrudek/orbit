@@ -9,13 +9,16 @@ import os
 final class LiveSystemDataReaders: NSObject, SystemDataReading, CLLocationManagerDelegate {
     private let eventKit = EventKitReader()
     private let contacts = CNContactStore()
-    private let health = HealthStepSource()
+    private let health: HealthAccess
+    /// The app's "Allow All Health Data" request, which also starts reading the mini-apps' keys.
+    var requestHealth: () async -> Void = {}
     private let motion = CMMotionActivityManager()
     private let locationManager = CLLocationManager()
     private var authorizationWaiters: [CheckedContinuation<Void, Never>] = []
     private var locationWaiters: [CheckedContinuation<CLLocation?, Never>] = []
 
-    override init() {
+    init(health: HealthAccess) {
+        self.health = health
         super.init()
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters
@@ -24,8 +27,12 @@ final class LiveSystemDataReaders: NSObject, SystemDataReading, CLLocationManage
     func access(_ source: Permission) async -> DataAccess {
         switch source {
         case .health:
-            guard health.isAvailable else { return .unavailable }
-            return await health.authorizationRequested() ? .requested : .notDetermined
+            await health.updateState()
+            return switch health.state {
+            case .unavailable: .unavailable
+            case .notRequested: .notDetermined
+            case .requested: .requested
+            }
         case .calendar: return EventKitReader.calendarAccess
         case .reminders: return EventKitReader.reminderAccess
         case .location: return DataAccess(locationManager.authorizationStatus)
@@ -39,7 +46,7 @@ final class LiveSystemDataReaders: NSObject, SystemDataReading, CLLocationManage
     func request(_ source: Permission) async {
         do {
             switch source {
-            case .health: try await health.requestAuthorization()
+            case .health: await requestHealth()
             case .calendar: _ = try await eventKit.store.requestFullAccessToEvents()
             case .reminders: _ = try await eventKit.store.requestFullAccessToReminders()
             case .contacts: _ = try await contacts.requestAccess(for: .contacts)

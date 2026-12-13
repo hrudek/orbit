@@ -80,6 +80,7 @@ targets:
       - Orbit/Navigation.swift
       - Orbit/SetupState.swift
       - Orbit/SystemData
+      - Orbit/HealthAccess.swift
       - Orbit/AI
       - Orbit/Executor
       - Orbit/Health
