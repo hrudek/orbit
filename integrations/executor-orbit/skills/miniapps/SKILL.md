@@ -217,6 +217,52 @@ The latest anxiety (GAD-7) and depression (PHQ-9) questionnaires from the Health
 | `health.phq9.risk` | text | – | Its depression risk: `minimal`, `leicht`, `mittelgradig`, `mittelgradig bis schwer` or `schwer`. |
 | `health.phq9.date` | date | – | When it was filled in. |
 
+### EKG
+
+Electrocardiograms recorded with the ECG app on Apple Watch; texts are German.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `health.ecg.latest.classification` | text | – | Result of the latest ECG, e.g. `Sinusrhythmus`, `Vorhofflimmern` or `Nicht eindeutig: hohe Herzfrequenz`. |
+| `health.ecg.latest.averageHeartRate` | number | symbol | Average heart rate during the latest ECG. |
+| `health.ecg.latest.symptoms` | text | – | `Symptome` or `keine Symptome`, as entered after the latest ECG; missing when nothing was entered. |
+| `health.ecg.latest.date` | date | – | When the latest ECG was recorded. |
+| `health.ecg.count7d` | number | count | ECGs in the 7 days before today. |
+
+### Hörtests und Herzschlagreihen
+
+Audiograms and beat-to-beat heartbeat series have no single value to show; these keys say when the latest was recorded.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `health.audiogram.latestDate` | date | – | When the latest hearing test (audiogram) was taken. |
+| `health.heartbeatSeries.latestDate` | date | – | When the latest heartbeat series was recorded (Apple Watch records them with HRV and irregular-rhythm checks). |
+
+### Medikamente
+
+Medications from the Health app and their logged doses. iOS shares them only after the separate step „Medikamente & Sehhilfen freigeben“, where the owner picks each medication; until then and for unshared medications these keys are missing. HealthKit does not share schedules, so there is no next-dose key.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `health.medications.active.count` | number | count | Shared medications that are not archived. |
+| `health.medications.active.names` | text | – | Their names (the nickname when set), e.g. `Ibuprofen, Vitamin D`. |
+| `health.medications.today.scheduled` | number | count | Scheduled doses logged or due since midnight. |
+| `health.medications.today.taken` | number | count | Doses marked as taken since midnight, scheduled or as needed. |
+| `health.medications.today.skipped` | number | count | Doses marked as skipped since midnight. |
+| `health.medications.today.missed` | number | count | Scheduled doses since midnight that were not logged. |
+| `health.medications.lastTaken.name` | text | – | The medication of the latest dose marked as taken. |
+| `health.medications.lastTaken.date` | date | – | When that dose was taken. |
+
+### Sehhilfen
+
+Glasses and contact lens prescriptions from the Health app. iOS shares them only after the step „Medikamente & Sehhilfen freigeben“, where the owner picks each prescription.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `health.visionPrescription.latest.type` | text | – | `Brille` or `Kontaktlinsen`. |
+| `health.visionPrescription.latest.issued` | date | – | When the latest prescription was issued. |
+| `health.visionPrescription.latest.expires` | date | – | When it expires; missing without an expiry date. |
+
 ### Health data by type
 
 Every readable HealthKit quantity and category type is a key `health.<type>.<aggregation>`, for
@@ -255,6 +301,12 @@ Category types (entries such as mindful sessions, symptoms or notifications):
 | `durationToday` | number (duration) | Time the entries since midnight cover, overlaps counted once. |
 | `duration7d` | number (duration) | Time the entries of the 7 days before today cover. |
 | `latestDate` | date | When the latest entry started. |
+
+Category types with value texts (listed below) also have:
+
+| Aggregation | Kind | |
+|---|---|---|
+| `latestValue` | text | The latest entry's value in German, e.g. `leicht` or `Perimenopause`; only types with value texts below have it. |
 
 **Aktivität**
 
@@ -401,101 +453,100 @@ Category types:
 
 **Aktivität und Achtsamkeit**
 
-| Type | |
-|---|---|
-| `appleStandHour` | Stehstunden |
-| `mindfulSession` | Achtsamkeit |
-| `handwashingEvent` | Händewaschen |
-| `toothbrushingEvent` | Zähneputzen |
+| Type | | Value texts |
+|---|---|---|
+| `appleStandHour` | Stehstunden | `gestanden`, `nicht gestanden` |
+| `mindfulSession` | Achtsamkeit | – |
+| `handwashingEvent` | Händewaschen | – |
+| `toothbrushingEvent` | Zähneputzen | – |
 
 **Mitteilungen**
 
-| Type | |
-|---|---|
-| `highHeartRateEvent` | Hohe Herzfrequenz |
-| `lowHeartRateEvent` | Niedrige Herzfrequenz |
-| `irregularHeartRhythmEvent` | Unregelmäßiger Herzrhythmus |
-| `lowCardioFitnessEvent` | Niedrige Cardiofitness |
-| `appleWalkingSteadinessEvent` | Gehsicherheit (Mitteilung) |
-| `environmentalAudioExposureEvent` | Laute Umgebung |
-| `headphoneAudioExposureEvent` | Laute Kopfhörer |
-| `sleepApneaEvent` | Atemaussetzer im Schlaf |
-| `hypertensionEvent` | Bluthochdruck |
+| Type | | Value texts |
+|---|---|---|
+| `highHeartRateEvent` | Hohe Herzfrequenz | – |
+| `lowHeartRateEvent` | Niedrige Herzfrequenz | – |
+| `irregularHeartRhythmEvent` | Unregelmäßiger Herzrhythmus | – |
+| `lowCardioFitnessEvent` | Niedrige Cardiofitness | – |
+| `appleWalkingSteadinessEvent` | Gehsicherheit (Mitteilung) | `niedrig`, `sehr niedrig`, `weiterhin niedrig`, `weiterhin sehr niedrig` |
+| `environmentalAudioExposureEvent` | Laute Umgebung | – |
+| `headphoneAudioExposureEvent` | Laute Kopfhörer | – |
+| `sleepApneaEvent` | Atemaussetzer im Schlaf | – |
+| `hypertensionEvent` | Bluthochdruck | – |
 
 **Zyklus**
 
-| Type | |
-|---|---|
-| `menstrualFlow` | Menstruation |
-| `intermenstrualBleeding` | Zwischenblutung |
-| `infrequentMenstrualCycles` | Seltene Zyklen |
-| `irregularMenstrualCycles` | Unregelmäßige Zyklen |
-| `persistentIntermenstrualBleeding` | Anhaltende Zwischenblutung |
-| `prolongedMenstrualPeriods` | Verlängerte Periode |
-| `ovulationTestResult` | Ovulationstest |
-| `pregnancyTestResult` | Schwangerschaftstest |
-| `progesteroneTestResult` | Progesterontest |
-| `cervicalMucusQuality` | Zervixschleim |
-| `sexualActivity` | Sexuelle Aktivität |
-| `contraceptive` | Verhütung |
-| `pregnancy` | Schwangerschaft |
-| `lactation` | Stillzeit |
-| `bleedingAfterPregnancy` | Blutung nach der Schwangerschaft |
-| `bleedingDuringPregnancy` | Blutung in der Schwangerschaft |
-| `menopausalState` | Menopause |
-| `bleedingAfterMenopause` | Blutung nach der Menopause |
+| Type | | Value texts |
+|---|---|---|
+| `menstrualFlow` | Menstruation | `Blutung`, `leicht`, `mittel`, `stark`, `keine` |
+| `intermenstrualBleeding` | Zwischenblutung | – |
+| `infrequentMenstrualCycles` | Seltene Zyklen | – |
+| `irregularMenstrualCycles` | Unregelmäßige Zyklen | – |
+| `persistentIntermenstrualBleeding` | Anhaltende Zwischenblutung | – |
+| `prolongedMenstrualPeriods` | Verlängerte Periode | – |
+| `ovulationTestResult` | Ovulationstest | `negativ`, `LH-Anstieg`, `unklar`, `Östrogenanstieg` |
+| `pregnancyTestResult` | Schwangerschaftstest | `negativ`, `positiv`, `unklar` |
+| `progesteroneTestResult` | Progesterontest | `negativ`, `positiv`, `unklar` |
+| `cervicalMucusQuality` | Zervixschleim | `trocken`, `klebrig`, `cremig`, `wässrig`, `spinnbar` |
+| `sexualActivity` | Sexuelle Aktivität | – |
+| `contraceptive` | Verhütung | `nicht angegeben`, `Implantat`, `Spritze`, `Spirale`, `Vaginalring`, `Pille`, `Pflaster` |
+| `pregnancy` | Schwangerschaft | – |
+| `lactation` | Stillzeit | – |
+| `bleedingAfterPregnancy` | Blutung nach der Schwangerschaft | `Blutung`, `leicht`, `mittel`, `stark`, `keine` |
+| `bleedingDuringPregnancy` | Blutung in der Schwangerschaft | `Blutung`, `leicht`, `mittel`, `stark`, `keine` |
+| `menopausalState` | Menopause | `Menopause`, `Perimenopause`, `keine` |
+| `bleedingAfterMenopause` | Blutung nach der Menopause | `Blutung`, `leicht`, `mittel`, `stark`, `keine` |
 
 **Symptome** – Entries marked as not present are not counted.
 
-| Type | |
-|---|---|
-| `abdominalCramps` | Bauchkrämpfe |
-| `acne` | Akne |
-| `appetiteChanges` | Appetitveränderungen |
-| `bladderIncontinence` | Blasenschwäche |
-| `bloating` | Blähungen |
-| `breastPain` | Brustschmerzen |
-| `chestTightnessOrPain` | Engegefühl in der Brust |
-| `chills` | Schüttelfrost |
-| `constipation` | Verstopfung |
-| `coughing` | Husten |
-| `diarrhea` | Durchfall |
-| `dizziness` | Schwindel |
-| `drySkin` | Trockene Haut |
-| `fainting` | Ohnmacht |
-| `fatigue` | Erschöpfung |
-| `fever` | Fieber |
-| `generalizedBodyAche` | Gliederschmerzen |
-| `hairLoss` | Haarausfall |
-| `headache` | Kopfschmerzen |
-| `heartburn` | Sodbrennen |
-| `hotFlashes` | Hitzewallungen |
-| `lossOfSmell` | Geruchsverlust |
-| `lossOfTaste` | Geschmacksverlust |
-| `lowerBackPain` | Schmerzen im unteren Rücken |
-| `memoryLapse` | Gedächtnislücken |
-| `moodChanges` | Stimmungsschwankungen |
-| `nausea` | Übelkeit |
-| `nightSweats` | Nachtschweiß |
-| `pelvicPain` | Beckenschmerzen |
-| `rapidPoundingOrFlutteringHeartbeat` | Herzrasen oder -flattern |
-| `runnyNose` | Laufende Nase |
-| `shortnessOfBreath` | Kurzatmigkeit |
-| `sinusCongestion` | Verstopfte Nebenhöhlen |
-| `skippedHeartbeat` | Herzstolpern |
-| `sleepChanges` | Schlafveränderungen |
-| `soreThroat` | Halsschmerzen |
-| `vaginalDryness` | Scheidentrockenheit |
-| `vomiting` | Erbrechen |
-| `wheezing` | Pfeifende Atmung |
+| Type | | Value texts |
+|---|---|---|
+| `abdominalCramps` | Bauchkrämpfe | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `acne` | Akne | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `appetiteChanges` | Appetitveränderungen | `verändert`, `unverändert`, `weniger`, `mehr` |
+| `bladderIncontinence` | Blasenschwäche | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `bloating` | Blähungen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `breastPain` | Brustschmerzen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `chestTightnessOrPain` | Engegefühl in der Brust | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `chills` | Schüttelfrost | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `constipation` | Verstopfung | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `coughing` | Husten | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `diarrhea` | Durchfall | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `dizziness` | Schwindel | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `drySkin` | Trockene Haut | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `fainting` | Ohnmacht | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `fatigue` | Erschöpfung | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `fever` | Fieber | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `generalizedBodyAche` | Gliederschmerzen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `hairLoss` | Haarausfall | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `headache` | Kopfschmerzen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `heartburn` | Sodbrennen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `hotFlashes` | Hitzewallungen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `lossOfSmell` | Geruchsverlust | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `lossOfTaste` | Geschmacksverlust | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `lowerBackPain` | Schmerzen im unteren Rücken | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `memoryLapse` | Gedächtnislücken | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `moodChanges` | Stimmungsschwankungen | `vorhanden`, `nicht vorhanden` |
+| `nausea` | Übelkeit | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `nightSweats` | Nachtschweiß | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `pelvicPain` | Beckenschmerzen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `rapidPoundingOrFlutteringHeartbeat` | Herzrasen oder -flattern | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `runnyNose` | Laufende Nase | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `shortnessOfBreath` | Kurzatmigkeit | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `sinusCongestion` | Verstopfte Nebenhöhlen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `skippedHeartbeat` | Herzstolpern | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `sleepChanges` | Schlafveränderungen | `vorhanden`, `nicht vorhanden` |
+| `soreThroat` | Halsschmerzen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `vaginalDryness` | Scheidentrockenheit | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `vomiting` | Erbrechen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `wheezing` | Pfeifende Atmung | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
 
 Not available:
 
-- Clinical records and documents (allergies, conditions, lab results, medications, immunizations, procedures, vital signs, notes, coverage, CDA documents): they need the Health Records entitlement and the owner's extra consent per provider.
-- Medications, dose events and vision prescriptions: HealthKit asks for each medication or prescription separately, not with the one Health step.
+- Clinical records and documents (allergies, conditions, lab results, medications from providers, immunizations, procedures, vital signs, notes, coverage, CDA documents): reading them needs the Health Records capability in Orbit's entitlements and a regenerated provisioning profile; planned for a later signing batch.
 - Blood pressure and food correlations: they only group samples the keys above already read (`bloodPressureSystolic`, `bloodPressureDiastolic`, the `dietary` types).
-- Heartbeat series and workout routes: beat-to-beat timings and GPS tracks have no single value to show; heart rate variability and workout distance cover them.
-- Electrocardiograms and audiograms: recordings and hearing curves with no single value to show. Verifiable health records (vaccination certificates): HealthKit only hands them out one at a time in its own sheet.
+- Workout routes: GPS tracks have no single value to show; `health.workout.last.distance` covers the distance.
+- Verifiable health records (vaccination certificates): HealthKit hands them out only one at a time through its own sheet, not to a widget.
 - Sleep analysis is not a generic category type: the `health.sleep.*` keys above cover it.
 <!-- data-keys:end -->
 

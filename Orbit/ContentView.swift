@@ -120,15 +120,16 @@ struct ContentView: View {
                     case .sendToT3: t3Task = T3TaskDraft(miniApp: app)
                     case .takeExecutorVersion: Task { await model.executor.resolveConflict(id: app.id, keepPhone: false) }
                     case .requestHealth: Task { await model.requestHealthAccess() }
+                    case .requestHealthRecords: Task { await model.requestHealthRecordAccess() }
                     }
                 }
             } else {
                 ContentUnavailableView("Mini-App nicht gefunden", systemImage: "circle.hexagongrid")
             }
         case .setup(.health):
-            HealthScreen(state: model.health.state, status: status(of: .health)) {
-                Task { await model.requestHealthAccess() }
-            }
+            HealthScreen(state: model.health.state, status: status(of: .health), recordsRequested: model.health.recordsRequested,
+                         requestAccess: { Task { await model.requestHealthAccess() } },
+                         requestRecords: { Task { await model.requestHealthRecordAccess() } })
         case .setup(.widgets):
             WidgetsScreen(apps: model.miniApps) { widgetPreview = $0 }
         case .setup(.watch):

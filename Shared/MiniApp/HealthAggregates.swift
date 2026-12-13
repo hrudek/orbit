@@ -26,7 +26,7 @@ public struct HealthWindows: Sendable {
         case .today, .todayAvg, .todayMin, .todayMax, .countToday, .durationToday: todayStart..<now
         case .yesterday: yesterdayStart..<todayStart
         case .sum7d, .avg7d, .min7d, .max7d, .count7d, .duration7d: weekAgoStart..<todayStart
-        case .latest, .latestDate: .distantPast..<now
+        case .latest, .latestDate, .latestValue: .distantPast..<now
         }
     }
 
@@ -37,7 +37,7 @@ public struct HealthWindows: Sendable {
             DataPoint(value, updatedAt: now, expiresAt: tomorrowStart, expiredValue: .number(0))
         case .todayAvg, .todayMin, .todayMax, .yesterday, .sum7d, .avg7d, .min7d, .max7d, .count7d, .duration7d:
             DataPoint(value, updatedAt: now, expiresAt: tomorrowStart)
-        case .latest, .latestDate:
+        case .latest, .latestDate, .latestValue:
             DataPoint(value, updatedAt: now)
         }
     }
@@ -223,6 +223,58 @@ extension HealthAggregates {
             let today = [.move, .moveTime, .moveProgress, .exercise, .stand].contains(field)
             points[key] = DataPoint(.number(value), updatedAt: windows.now, expiresAt: today ? windows.tomorrowStart : nil,
                                     expiredValue: today ? .number(0) : nil)
+        }
+        return points
+    }
+}
+
+/// One logged medication dose, independent of HealthKit.
+public struct MedicationDose: Hashable, Sendable {
+    public enum Status: Hashable, Sendable {
+        case taken, skipped
+        /// A scheduled dose nobody logged.
+        case missed
+        /// Snoozed, or its reminder was not sent yet.
+        case open
+    }
+
+    public var date: Date
+    /// The medication's name; nil when it is not shared.
+    public var name: String?
+    public var scheduled: Bool
+    public var status: Status
+
+    public init(date: Date, name: String?, scheduled: Bool, status: Status) {
+        self.date = date
+        self.name = name
+        self.scheduled = scheduled
+        self.status = status
+    }
+}
+
+extension HealthAggregates {
+    /// The `health.medications.*` values from the shared medications that are not archived and the
+    /// doses of the last 30 days. Today's counts read 0 after midnight.
+    public static func medications(active: [String], doses: [MedicationDose], windows: HealthWindows) -> [String: DataPoint] {
+        var points: [String: DataPoint] = [:]
+        func set(_ field: MedicationField, _ value: DataValue?, today: Bool = false) {
+            guard let value, let key = DataCatalog.key(for: .medication(field)) else { return }
+            points[key] = DataPoint(value, updatedAt: windows.now, expiresAt: today ? windows.tomorrowStart : nil,
+                                    expiredValue: today ? .number(0) : nil)
+        }
+        set(.activeCount, .number(Double(active.count)))
+        set(.activeNames, active.isEmpty ? nil : .text(active.joined(separator: ", ")))
+        let today = doses.filter { $0.date >= windows.todayStart && $0.date < windows.tomorrowStart }
+        func count(_ include: (MedicationDose) -> Bool) -> DataValue {
+            .number(Double(today.filter(include).count))
+        }
+        set(.todayScheduled, count(\.scheduled), today: true)
+        set(.todayTaken, count { $0.status == .taken }, today: true)
+        set(.todaySkipped, count { $0.status == .skipped }, today: true)
+        set(.todayMissed, count { $0.scheduled && $0.status == .missed }, today: true)
+        if let last = doses.filter({ $0.status == .taken && $0.date <= windows.now }).max(by: { $0.date < $1.date }) {
+            set(.lastTakenName, last.name.map(DataValue.text))
+            set(.lastTakenDate, .date(last.date))
         }
         return points
     }

@@ -137,7 +137,25 @@ export const manifestSchema = {
             "health.gad7.date",
             "health.phq9.score",
             "health.phq9.risk",
-            "health.phq9.date"
+            "health.phq9.date",
+            "health.ecg.latest.classification",
+            "health.ecg.latest.averageHeartRate",
+            "health.ecg.latest.symptoms",
+            "health.ecg.latest.date",
+            "health.ecg.count7d",
+            "health.audiogram.latestDate",
+            "health.heartbeatSeries.latestDate",
+            "health.medications.active.count",
+            "health.medications.active.names",
+            "health.medications.today.scheduled",
+            "health.medications.today.taken",
+            "health.medications.today.skipped",
+            "health.medications.today.missed",
+            "health.medications.lastTaken.name",
+            "health.medications.lastTaken.date",
+            "health.visionPrescription.latest.type",
+            "health.visionPrescription.latest.issued",
+            "health.visionPrescription.latest.expires"
           ]
         },
         {
@@ -151,6 +169,10 @@ export const manifestSchema = {
         {
           "type": "string",
           "pattern": "^health\\.(appleStandHour|mindfulSession|handwashingEvent|toothbrushingEvent|highHeartRateEvent|lowHeartRateEvent|irregularHeartRhythmEvent|lowCardioFitnessEvent|appleWalkingSteadinessEvent|environmentalAudioExposureEvent|headphoneAudioExposureEvent|sleepApneaEvent|hypertensionEvent|menstrualFlow|intermenstrualBleeding|infrequentMenstrualCycles|irregularMenstrualCycles|persistentIntermenstrualBleeding|prolongedMenstrualPeriods|ovulationTestResult|pregnancyTestResult|progesteroneTestResult|cervicalMucusQuality|sexualActivity|contraceptive|pregnancy|lactation|bleedingAfterPregnancy|bleedingDuringPregnancy|menopausalState|bleedingAfterMenopause|abdominalCramps|acne|appetiteChanges|bladderIncontinence|bloating|breastPain|chestTightnessOrPain|chills|constipation|coughing|diarrhea|dizziness|drySkin|fainting|fatigue|fever|generalizedBodyAche|hairLoss|headache|heartburn|hotFlashes|lossOfSmell|lossOfTaste|lowerBackPain|memoryLapse|moodChanges|nausea|nightSweats|pelvicPain|rapidPoundingOrFlutteringHeartbeat|runnyNose|shortnessOfBreath|sinusCongestion|skippedHeartbeat|sleepChanges|soreThroat|vaginalDryness|vomiting|wheezing)\\.(countToday|count7d|durationToday|duration7d|latestDate)$"
+        },
+        {
+          "type": "string",
+          "pattern": "^health\\.(appleStandHour|appleWalkingSteadinessEvent|menstrualFlow|ovulationTestResult|pregnancyTestResult|progesteroneTestResult|cervicalMucusQuality|contraceptive|bleedingAfterPregnancy|bleedingDuringPregnancy|menopausalState|bleedingAfterMenopause|abdominalCramps|acne|appetiteChanges|bladderIncontinence|bloating|breastPain|chestTightnessOrPain|chills|constipation|coughing|diarrhea|dizziness|drySkin|fainting|fatigue|fever|generalizedBodyAche|hairLoss|headache|heartburn|hotFlashes|lossOfSmell|lossOfTaste|lowerBackPain|memoryLapse|moodChanges|nausea|nightSweats|pelvicPain|rapidPoundingOrFlutteringHeartbeat|runnyNose|shortnessOfBreath|sinusCongestion|skippedHeartbeat|sleepChanges|soreThroat|vaginalDryness|vomiting|wheezing)\\.(latestValue)$"
         }
       ]
     },
@@ -191,7 +213,14 @@ export const manifestSchema = {
             "health.stateOfMind.count7d",
             "health.stateOfMind.valenceAvg7d",
             "health.gad7.score",
-            "health.phq9.score"
+            "health.phq9.score",
+            "health.ecg.latest.averageHeartRate",
+            "health.ecg.count7d",
+            "health.medications.active.count",
+            "health.medications.today.scheduled",
+            "health.medications.today.taken",
+            "health.medications.today.skipped",
+            "health.medications.today.missed"
           ]
         },
         {

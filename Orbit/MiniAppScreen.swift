@@ -14,14 +14,15 @@ struct MiniAppScreen: View {
     let perform: (Action) -> Void
 
     enum Action {
-        case showWidgets, edit, delete, restore, sendToT3, takeExecutorVersion, requestHealth
+        case showWidgets, edit, delete, restore, sendToT3, takeExecutorVersion, requestHealth, requestHealthRecords
     }
 
     var body: some View {
         TimelineView(.everyMinute) { timeline in
             ScrollView {
                 if let healthNotice {
-                    HealthNoticeView(notice: healthNotice) { perform(.requestHealth) }
+                    HealthNoticeView(notice: healthNotice, requestAccess: { perform(.requestHealth) },
+                                     requestRecords: { perform(.requestHealthRecords) })
                         .padding()
                 }
                 MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: timeline.date), tint: app.tintColor)
@@ -142,6 +143,7 @@ private extension MiniAppWidgetFamily {
 private struct HealthNoticeView: View {
     let notice: HealthNotice
     let requestAccess: () -> Void
+    let requestRecords: () -> Void
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -154,6 +156,15 @@ private struct HealthNoticeView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Button("Alle Health-Daten freigeben", systemImage: "checkmark.shield", action: requestAccess)
+                    .buttonStyle(.borderedProminent)
+            case .shareRecords(let texts):
+                Label(texts.joined(separator: ", "), systemImage: "pills")
+                    .font(.headline)
+                    .foregroundStyle(.orange)
+                Text("Medikamente und Brillenrezepte gibt iOS einzeln frei. Tippe auf „Medikamente & Sehhilfen freigeben“ und wähle in den Fenstern von iOS aus, was Orbit sehen darf. Ohne Freigabe bleiben diese Werte leer.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button("Medikamente & Sehhilfen freigeben", systemImage: "checkmark.shield", action: requestRecords)
                     .buttonStyle(.borderedProminent)
             case .noData(let texts):
                 Label(texts.joined(separator: ", ") + " – in Health freigeben?", systemImage: "exclamationmark.triangle")

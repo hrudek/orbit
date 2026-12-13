@@ -15,11 +15,14 @@ test("accepts the sleep example and generic Health keys", () => {
   assert.deepEqual(validateManifest(read("../../docs/examples/sleep.miniapp.json")), []);
   const manifest = hallo();
   manifest.dataBindings.push("health.restingHeartRate.latest", "health.activity.move", "health.activity.moveGoal",
-    "health.stateOfMind.latest.feeling", "health.gad7.score", "health.menopausalState.latestDate");
+    "health.stateOfMind.latest.feeling", "health.gad7.score", "health.menopausalState.latestDate",
+    "health.menopausalState.latestValue", "health.ecg.latest.classification", "health.medications.today.taken");
   manifest.layout.children.push(
     { type: "text", text: "{health.restingHeartRate.latest:unit}" },
     { type: "text", text: "{health.stateOfMind.latest.feeling} · {health.menopausalState.latestDate:date}" },
     { type: "number", value: "health.gad7.score" },
+    { type: "text", text: "{health.menopausalState.latestValue} · {health.ecg.latest.classification}" },
+    { type: "progress", value: "health.medications.today.taken", goal: 2 },
     { type: "ring", value: "health.activity.move", goal: "health.activity.moveGoal" },
   );
   assert.deepEqual(validateManifest(manifest), []);

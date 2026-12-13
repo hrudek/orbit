@@ -51,6 +51,10 @@ public enum HealthSource: Hashable, Sendable {
     case characteristic(CharacteristicField)
     case stateOfMind(StateOfMindField)
     case assessment(AssessmentField)
+    case ecg(EcgField)
+    case recordings(RecordingsField)
+    case medication(MedicationField)
+    case visionPrescription(VisionPrescriptionField)
 
     public var name: String {
         switch self {
@@ -61,6 +65,10 @@ public enum HealthSource: Hashable, Sendable {
         case .characteristic: "characteristic"
         case .stateOfMind: "stateOfMind"
         case .assessment: "assessment"
+        case .ecg: "ecg"
+        case .recordings: "recordings"
+        case .medication: "medication"
+        case .visionPrescription: "visionPrescription"
         }
     }
 }
@@ -71,7 +79,8 @@ public struct HealthType: Hashable, Sendable {
         /// `unit` is the HealthKit unit string values are read in.
         case quantity(cumulative: Bool, unit: String)
         /// Counts only entries with one of `countValues` when given, never those with `ignoreValues`.
-        case category(countValues: [Int]?, ignoreValues: [Int])
+        /// `hasValueTexts`: the values have German texts, read with `latestValue`.
+        case category(countValues: [Int]?, ignoreValues: [Int], hasValueTexts: Bool)
     }
 
     public var id: String
@@ -87,13 +96,14 @@ public struct HealthType: Hashable, Sendable {
         switch sample {
         case .quantity(cumulative: true, _): DataCatalog.cumulativeAggregations
         case .quantity(cumulative: false, _): DataCatalog.discreteAggregations
-        case .category: DataCatalog.categoryAggregations
+        case .category(_, _, let hasValueTexts):
+            DataCatalog.categoryAggregations + (hasValueTexts ? DataCatalog.categoryValueAggregations : [])
         }
     }
 
     /// Whether a category entry with this value counts.
     public func counts(categoryValue value: Int) -> Bool {
-        guard case .category(let countValues, let ignoreValues) = sample else { return true }
+        guard case .category(let countValues, let ignoreValues, _) = sample else { return true }
         return countValues?.contains(value) ?? !ignoreValues.contains(value)
     }
 }
@@ -163,7 +173,8 @@ public enum DataCatalog {
 
     /// German list of what mini-apps can show, for explanations.
     public static var availableSummary: String {
-        let titles = ["clock", "steps", "sleep", "workout", "activity", "characteristic", "stateOfMind", "assessment"].compactMap { sourceTitles[$0]?.title }
+        let titles = ["clock", "steps", "sleep", "workout", "activity", "characteristic", "stateOfMind", "assessment", "ecg",
+                      "recordings", "medication", "visionPrescription"].compactMap { sourceTitles[$0]?.title }
         return titles.joined(separator: ", ")
             + " und \(healthTypes.count) weitere Health-Datentypen wie Herzfrequenz, Gewicht, Ernährung und Symptome"
     }

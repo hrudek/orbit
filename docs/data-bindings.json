@@ -139,6 +139,61 @@
         { "key": "health.phq9.risk", "field": "phq9Risk", "kind": "text", "summary": "Its depression risk: `minimal`, `leicht`, `mittelgradig`, `mittelgradig bis schwer` or `schwer`." },
         { "key": "health.phq9.date", "field": "phq9Date", "kind": "date", "summary": "When it was filled in." }
       ]
+    },
+    {
+      "source": "ecg",
+      "title": "EKG",
+      "noData": "Keine EKGs",
+      "summary": "Electrocardiograms recorded with the ECG app on Apple Watch; texts are German.",
+      "keys": [
+        { "key": "health.ecg.latest.classification", "field": "latestClassification", "kind": "text", "summary": "Result of the latest ECG, e.g. `Sinusrhythmus`, `Vorhofflimmern` or `Nicht eindeutig: hohe Herzfrequenz`." },
+        { "key": "health.ecg.latest.averageHeartRate", "field": "latestAverageHeartRate", "kind": "number", "display": "symbol", "symbol": "/min", "summary": "Average heart rate during the latest ECG." },
+        { "key": "health.ecg.latest.symptoms", "field": "latestSymptoms", "kind": "text", "summary": "`Symptome` or `keine Symptome`, as entered after the latest ECG; missing when nothing was entered." },
+        { "key": "health.ecg.latest.date", "field": "latestDate", "kind": "date", "summary": "When the latest ECG was recorded." },
+        { "key": "health.ecg.count7d", "field": "count7d", "kind": "number", "display": "count", "summary": "ECGs in the 7 days before today." }
+      ]
+    },
+    {
+      "source": "recordings",
+      "identifiers": ["HKDataTypeIdentifierHeartbeatSeries"],
+      "title": "Hörtests und Herzschlagreihen",
+      "noData": "Keine Hörtests oder Herzschlagreihen",
+      "summary": "Audiograms and beat-to-beat heartbeat series have no single value to show; these keys say when the latest was recorded.",
+      "keys": [
+        { "key": "health.audiogram.latestDate", "field": "audiogramDate", "kind": "date", "summary": "When the latest hearing test (audiogram) was taken." },
+        { "key": "health.heartbeatSeries.latestDate", "field": "heartbeatSeriesDate", "kind": "date", "summary": "When the latest heartbeat series was recorded (Apple Watch records them with HRV and irregular-rhythm checks)." }
+      ]
+    },
+    {
+      "source": "medication",
+      "identifiers": ["HKDataTypeIdentifierUserAnnotatedMedicationConcept", "HKMedicationDoseEventTypeIdentifierMedicationDoseEvent"],
+      "perObject": true,
+      "title": "Medikamente",
+      "noData": "Keine Medikamente freigegeben",
+      "summary": "Medications from the Health app and their logged doses. iOS shares them only after the separate step „Medikamente & Sehhilfen freigeben“, where the owner picks each medication; until then and for unshared medications these keys are missing. HealthKit does not share schedules, so there is no next-dose key.",
+      "keys": [
+        { "key": "health.medications.active.count", "field": "activeCount", "kind": "number", "display": "count", "summary": "Shared medications that are not archived." },
+        { "key": "health.medications.active.names", "field": "activeNames", "kind": "text", "summary": "Their names (the nickname when set), e.g. `Ibuprofen, Vitamin D`." },
+        { "key": "health.medications.today.scheduled", "field": "todayScheduled", "kind": "number", "display": "count", "summary": "Scheduled doses logged or due since midnight." },
+        { "key": "health.medications.today.taken", "field": "todayTaken", "kind": "number", "display": "count", "summary": "Doses marked as taken since midnight, scheduled or as needed." },
+        { "key": "health.medications.today.skipped", "field": "todaySkipped", "kind": "number", "display": "count", "summary": "Doses marked as skipped since midnight." },
+        { "key": "health.medications.today.missed", "field": "todayMissed", "kind": "number", "display": "count", "summary": "Scheduled doses since midnight that were not logged." },
+        { "key": "health.medications.lastTaken.name", "field": "lastTakenName", "kind": "text", "summary": "The medication of the latest dose marked as taken." },
+        { "key": "health.medications.lastTaken.date", "field": "lastTakenDate", "kind": "date", "summary": "When that dose was taken." }
+      ]
+    },
+    {
+      "source": "visionPrescription",
+      "identifiers": ["HKVisionPrescriptionTypeIdentifier"],
+      "perObject": true,
+      "title": "Sehhilfen",
+      "noData": "Keine Sehhilfen-Rezepte freigegeben",
+      "summary": "Glasses and contact lens prescriptions from the Health app. iOS shares them only after the step „Medikamente & Sehhilfen freigeben“, where the owner picks each prescription.",
+      "keys": [
+        { "key": "health.visionPrescription.latest.type", "field": "latestType", "kind": "text", "summary": "`Brille` or `Kontaktlinsen`." },
+        { "key": "health.visionPrescription.latest.issued", "field": "latestIssued", "kind": "date", "summary": "When the latest prescription was issued." },
+        { "key": "health.visionPrescription.latest.expires", "field": "latestExpires", "kind": "date", "summary": "When it expires; missing without an expiry date." }
+      ]
     }
   ],
   "characteristicValues": {
@@ -171,12 +226,39 @@
       "partner": "Partnerschaft", "selfCare": "Selbstfürsorge", "spirituality": "Spiritualität", "tasks": "Aufgaben", "travel": "Reisen",
       "weather": "Wetter", "work": "Arbeit"
     },
+    "HKElectrocardiogram.Classification": {
+      "sinusRhythm": "Sinusrhythmus", "atrialFibrillation": "Vorhofflimmern",
+      "inconclusiveLowHeartRate": "Nicht eindeutig: niedrige Herzfrequenz", "inconclusiveHighHeartRate": "Nicht eindeutig: hohe Herzfrequenz",
+      "inconclusivePoorReading": "Nicht eindeutig: schlechte Aufzeichnung", "inconclusiveOther": "Nicht eindeutig", "unrecognized": "Nicht erkannt"
+    },
+    "HKElectrocardiogram.SymptomsStatus": { "none": "keine Symptome", "present": "Symptome" },
+    "HKVisionPrescriptionType": { "glasses": "Brille", "contacts": "Kontaktlinsen" },
+    "HKCategoryValueSeverity": { "unspecified": "vorhanden", "notPresent": "nicht vorhanden", "mild": "leicht", "moderate": "mittel", "severe": "stark" },
+    "HKCategoryValuePresence": { "present": "vorhanden", "notPresent": "nicht vorhanden" },
+    "HKCategoryValueAppetiteChanges": { "unspecified": "verändert", "noChange": "unverändert", "decreased": "weniger", "increased": "mehr" },
+    "HKCategoryValueAppleStandHour": { "stood": "gestanden", "idle": "nicht gestanden" },
+    "HKCategoryValueAppleWalkingSteadinessEvent": {
+      "initialLow": "niedrig", "initialVeryLow": "sehr niedrig", "repeatLow": "weiterhin niedrig", "repeatVeryLow": "weiterhin sehr niedrig"
+    },
+    "HKCategoryValueCervicalMucusQuality": { "dry": "trocken", "sticky": "klebrig", "creamy": "cremig", "watery": "wässrig", "eggWhite": "spinnbar" },
+    "HKCategoryValueContraceptive": {
+      "unspecified": "nicht angegeben", "implant": "Implantat", "injection": "Spritze", "intrauterineDevice": "Spirale",
+      "intravaginalRing": "Vaginalring", "oral": "Pille", "patch": "Pflaster"
+    },
+    "HKCategoryValueMenopausalState": { "menopause": "Menopause", "perimenopause": "Perimenopause", "none": "keine" },
+    "HKCategoryValueVaginalBleeding": { "unspecified": "Blutung", "light": "leicht", "medium": "mittel", "heavy": "stark", "none": "keine" },
+    "HKCategoryValueOvulationTestResult": { "negative": "negativ", "luteinizingHormoneSurge": "LH-Anstieg", "indeterminate": "unklar", "estrogenSurge": "Östrogenanstieg" },
+    "HKCategoryValuePregnancyTestResult": { "negative": "negativ", "positive": "positiv", "indeterminate": "unklar" },
+    "HKCategoryValueProgesteroneTestResult": { "negative": "negativ", "positive": "positiv", "indeterminate": "unklar" },
     "HKGAD7Assessment.Risk": { "noneToMinimal": "minimal", "mild": "leicht", "moderate": "mittelgradig", "severe": "schwer" },
     "HKPHQ9Assessment.Risk": {
       "noneToMinimal": "minimal", "mild": "leicht", "moderate": "mittelgradig", "moderatelySevere": "mittelgradig bis schwer", "severe": "schwer"
     }
   },
   "aggregations": {
+    "categoryValue": [
+      { "suffix": "latestValue", "kind": "text", "summary": "The latest entry's value in German, e.g. `leicht` or `Perimenopause`; only types with value texts below have it." }
+    ],
     "cumulative": [
       { "suffix": "today", "kind": "number", "unit": "type", "summary": "Sum since midnight; 0 after midnight until new data arrives." },
       { "suffix": "yesterday", "kind": "number", "unit": "type", "summary": "Sum of yesterday." },
@@ -334,7 +416,7 @@
   ],
   "categories": [
     { "group": "Aktivität und Achtsamkeit", "types": [
-      { "id": "appleStandHour", "title": "Stehstunden", "countValues": [0] },
+      { "id": "appleStandHour", "values": "HKCategoryValueAppleStandHour", "title": "Stehstunden", "countValues": [0] },
       { "id": "mindfulSession", "title": "Achtsamkeit" },
       { "id": "handwashingEvent", "title": "Händewaschen" },
       { "id": "toothbrushingEvent", "title": "Zähneputzen" }
@@ -344,36 +426,36 @@
       { "id": "lowHeartRateEvent", "title": "Niedrige Herzfrequenz" },
       { "id": "irregularHeartRhythmEvent", "title": "Unregelmäßiger Herzrhythmus" },
       { "id": "lowCardioFitnessEvent", "title": "Niedrige Cardiofitness" },
-      { "id": "appleWalkingSteadinessEvent", "title": "Gehsicherheit (Mitteilung)" },
+      { "id": "appleWalkingSteadinessEvent", "values": "HKCategoryValueAppleWalkingSteadinessEvent", "title": "Gehsicherheit (Mitteilung)" },
       { "id": "environmentalAudioExposureEvent", "rawValue": "HKCategoryTypeIdentifierAudioExposureEvent", "title": "Laute Umgebung" },
       { "id": "headphoneAudioExposureEvent", "title": "Laute Kopfhörer" },
       { "id": "sleepApneaEvent", "title": "Atemaussetzer im Schlaf" },
       { "id": "hypertensionEvent", "title": "Bluthochdruck" }
     ] },
     { "group": "Zyklus", "types": [
-      { "id": "menstrualFlow", "title": "Menstruation", "countValues": [1, 2, 3, 4] },
+      { "id": "menstrualFlow", "values": "HKCategoryValueVaginalBleeding", "title": "Menstruation", "countValues": [1, 2, 3, 4] },
       { "id": "intermenstrualBleeding", "title": "Zwischenblutung" },
       { "id": "infrequentMenstrualCycles", "title": "Seltene Zyklen" },
       { "id": "irregularMenstrualCycles", "title": "Unregelmäßige Zyklen" },
       { "id": "persistentIntermenstrualBleeding", "title": "Anhaltende Zwischenblutung" },
       { "id": "prolongedMenstrualPeriods", "title": "Verlängerte Periode" },
-      { "id": "ovulationTestResult", "title": "Ovulationstest" },
-      { "id": "pregnancyTestResult", "title": "Schwangerschaftstest" },
-      { "id": "progesteroneTestResult", "title": "Progesterontest" },
-      { "id": "cervicalMucusQuality", "title": "Zervixschleim" },
+      { "id": "ovulationTestResult", "values": "HKCategoryValueOvulationTestResult", "title": "Ovulationstest" },
+      { "id": "pregnancyTestResult", "values": "HKCategoryValuePregnancyTestResult", "title": "Schwangerschaftstest" },
+      { "id": "progesteroneTestResult", "values": "HKCategoryValueProgesteroneTestResult", "title": "Progesterontest" },
+      { "id": "cervicalMucusQuality", "values": "HKCategoryValueCervicalMucusQuality", "title": "Zervixschleim" },
       { "id": "sexualActivity", "title": "Sexuelle Aktivität" },
-      { "id": "contraceptive", "title": "Verhütung" },
+      { "id": "contraceptive", "values": "HKCategoryValueContraceptive", "title": "Verhütung" },
       { "id": "pregnancy", "title": "Schwangerschaft" },
       { "id": "lactation", "title": "Stillzeit" },
-      { "id": "bleedingAfterPregnancy", "title": "Blutung nach der Schwangerschaft", "countValues": [1, 2, 3, 4] },
-      { "id": "bleedingDuringPregnancy", "title": "Blutung in der Schwangerschaft", "countValues": [1, 2, 3, 4] },
-      { "id": "menopausalState", "title": "Menopause" },
-      { "id": "bleedingAfterMenopause", "title": "Blutung nach der Menopause", "countValues": [1, 2, 3, 4] }
+      { "id": "bleedingAfterPregnancy", "values": "HKCategoryValueVaginalBleeding", "title": "Blutung nach der Schwangerschaft", "countValues": [1, 2, 3, 4] },
+      { "id": "bleedingDuringPregnancy", "values": "HKCategoryValueVaginalBleeding", "title": "Blutung in der Schwangerschaft", "countValues": [1, 2, 3, 4] },
+      { "id": "menopausalState", "values": "HKCategoryValueMenopausalState", "title": "Menopause" },
+      { "id": "bleedingAfterMenopause", "values": "HKCategoryValueVaginalBleeding", "title": "Blutung nach der Menopause", "countValues": [1, 2, 3, 4] }
     ] },
-    { "group": "Symptome", "summary": "Entries marked as not present are not counted.", "types": [
+    { "group": "Symptome", "summary": "Entries marked as not present are not counted.", "values": "HKCategoryValueSeverity", "types": [
       { "id": "abdominalCramps", "title": "Bauchkrämpfe", "ignoreValues": [1] },
       { "id": "acne", "title": "Akne", "ignoreValues": [1] },
-      { "id": "appetiteChanges", "title": "Appetitveränderungen", "ignoreValues": [1] },
+      { "id": "appetiteChanges", "values": "HKCategoryValueAppetiteChanges", "title": "Appetitveränderungen", "ignoreValues": [1] },
       { "id": "bladderIncontinence", "title": "Blasenschwäche", "ignoreValues": [1] },
       { "id": "bloating", "title": "Blähungen", "ignoreValues": [1] },
       { "id": "breastPain", "title": "Brustschmerzen", "ignoreValues": [1] },
@@ -396,7 +478,7 @@
       { "id": "lossOfTaste", "title": "Geschmacksverlust", "ignoreValues": [1] },
       { "id": "lowerBackPain", "title": "Schmerzen im unteren Rücken", "ignoreValues": [1] },
       { "id": "memoryLapse", "title": "Gedächtnislücken", "ignoreValues": [1] },
-      { "id": "moodChanges", "title": "Stimmungsschwankungen", "ignoreValues": [1] },
+      { "id": "moodChanges", "values": "HKCategoryValuePresence", "title": "Stimmungsschwankungen", "ignoreValues": [1] },
       { "id": "nausea", "title": "Übelkeit", "ignoreValues": [1] },
       { "id": "nightSweats", "title": "Nachtschweiß", "ignoreValues": [1] },
       { "id": "pelvicPain", "title": "Beckenschmerzen", "ignoreValues": [1] },
@@ -405,7 +487,7 @@
       { "id": "shortnessOfBreath", "title": "Kurzatmigkeit", "ignoreValues": [1] },
       { "id": "sinusCongestion", "title": "Verstopfte Nebenhöhlen", "ignoreValues": [1] },
       { "id": "skippedHeartbeat", "title": "Herzstolpern", "ignoreValues": [1] },
-      { "id": "sleepChanges", "title": "Schlafveränderungen", "ignoreValues": [1] },
+      { "id": "sleepChanges", "values": "HKCategoryValuePresence", "title": "Schlafveränderungen", "ignoreValues": [1] },
       { "id": "soreThroat", "title": "Halsschmerzen", "ignoreValues": [1] },
       { "id": "vaginalDryness", "title": "Scheidentrockenheit", "ignoreValues": [1] },
       { "id": "vomiting", "title": "Erbrechen", "ignoreValues": [1] },
@@ -413,16 +495,14 @@
     ] }
   ],
   "unsupported": [
-    { "reason": "Clinical records and documents (allergies, conditions, lab results, medications, immunizations, procedures, vital signs, notes, coverage, CDA documents): they need the Health Records entitlement and the owner's extra consent per provider.",
+    { "reason": "Clinical records and documents (allergies, conditions, lab results, medications from providers, immunizations, procedures, vital signs, notes, coverage, CDA documents): reading them needs the Health Records capability in Orbit's entitlements and a regenerated provisioning profile; planned for a later signing batch.",
       "prefixes": ["HKClinicalTypeIdentifier"], "identifiers": ["HKDocumentTypeIdentifierCDA"] },
-    { "reason": "Medications, dose events and vision prescriptions: HealthKit asks for each medication or prescription separately, not with the one Health step.",
-      "identifiers": ["HKDataTypeIdentifierUserAnnotatedMedicationConcept", "HKMedicationDoseEventTypeIdentifierMedicationDoseEvent", "HKVisionPrescriptionTypeIdentifier"] },
     { "reason": "Blood pressure and food correlations: they only group samples the keys above already read (`bloodPressureSystolic`, `bloodPressureDiastolic`, the `dietary` types).",
       "identifiers": ["HKCorrelationTypeIdentifierBloodPressure", "HKCorrelationTypeIdentifierFood"] },
-    { "reason": "Heartbeat series and workout routes: beat-to-beat timings and GPS tracks have no single value to show; heart rate variability and workout distance cover them.",
-      "identifiers": ["HKDataTypeIdentifierHeartbeatSeries", "HKWorkoutRouteTypeIdentifier"] }
+    { "reason": "Workout routes: GPS tracks have no single value to show; `health.workout.last.distance` covers the distance.",
+      "identifiers": ["HKWorkoutRouteTypeIdentifier"] }
   ],
-  "unsupportedWithoutIdentifier": "Electrocardiograms and audiograms: recordings and hearing curves with no single value to show. Verifiable health records (vaccination certificates): HealthKit only hands them out one at a time in its own sheet.",
+  "unsupportedWithoutIdentifier": "Verifiable health records (vaccination certificates): HealthKit hands them out only one at a time through its own sheet, not to a widget.",
   "workoutActivities": {
     "1": "American Football", "2": "Bogenschießen", "3": "Australian Football", "4": "Badminton", "5": "Baseball",
     "6": "Basketball", "7": "Bowling", "8": "Boxen", "9": "Klettern", "10": "Cricket", "11": "Cross-Training",

@@ -15,10 +15,17 @@ final class HealthReader: @unchecked Sendable {
     static var readTypes: Set<HKObjectType> {
         var types = Set<HKObjectType>(DataCatalog.healthTypes.compactMap(sampleType))
         types.formUnion([HKQuantityType(.stepCount), HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(),
-                         HKObjectType.activitySummaryType(), HKSampleType.stateOfMindType()])
+                         HKObjectType.activitySummaryType(), HKSampleType.stateOfMindType(), HKObjectType.electrocardiogramType(),
+                         HKObjectType.audiogramSampleType(), HKSeriesType.heartbeat()])
         types.formUnion(assessmentTypes)
         types.formUnion(CharacteristicField.allCases.map(characteristicType))
         return types
+    }
+
+    /// Medications and vision prescriptions: iOS shares them only through its per-object sheet, one
+    /// request per type, never with `readTypes`.
+    static var perObjectTypes: [HKObjectType] {
+        [HKObjectType.userAnnotatedMedicationType(), HKObjectType.visionPrescriptionType()]
     }
 
     static var assessmentTypes: [HKScoredAssessmentType] {
@@ -50,9 +57,14 @@ final class HealthReader: @unchecked Sendable {
             case .sample(let type, _): sampleType(for: type).map { [$0] } ?? []
             case .sleep: [HKCategoryType(.sleepAnalysis)]
             case .workout: [HKObjectType.workoutType()]
-            case .activity: [HKQuantityType(.activeEnergyBurned), HKQuantityType(.appleMoveTime)]
+            case .activity: [HKQuantityType(.activeEnergyBurned), HKQuantityType(.appleMoveTime), HKQuantityType(.appleExerciseTime),
+                             HKCategoryType(.appleStandHour)]
             case .stateOfMind: [HKSampleType.stateOfMindType()]
             case .assessment: assessmentTypes
+            case .ecg: [HKObjectType.electrocardiogramType()]
+            case .recordings: [HKObjectType.audiogramSampleType(), HKSeriesType.heartbeat()]
+            case .medication: [HKObjectType.medicationDoseEventType()]
+            case .visionPrescription: [HKObjectType.visionPrescriptionType()]
             case .characteristic: []
             }
         })
@@ -61,6 +73,14 @@ final class HealthReader: @unchecked Sendable {
     /// Asks once for read access to every type; iOS shows its own sheet.
     func requestAuthorization() async throws {
         try await store.requestAuthorization(toShare: [], read: Self.readTypes)
+    }
+
+    /// "Medikamente & Sehhilfen freigeben": iOS shows one sheet per type where the owner picks
+    /// each medication and prescription to share.
+    func requestPerObjectAuthorization() async throws {
+        for type in Self.perObjectTypes {
+            try await store.requestPerObjectReadAuthorization(for: type, predicate: nil)
+        }
     }
 
     /// Whether the app already asked for every type. HealthKit never tells whether reading was
@@ -94,6 +114,10 @@ final class HealthReader: @unchecked Sendable {
         if families.contains("characteristic") { points.merge(characteristics(windows), uniquingKeysWith: { $1 }) }
         if families.contains("stateOfMind") { points.merge(await stateOfMind(windows), uniquingKeysWith: { $1 }) }
         if families.contains("assessment") { points.merge(await assessments(windows), uniquingKeysWith: { $1 }) }
+        if families.contains("ecg") { points.merge(await electrocardiograms(windows), uniquingKeysWith: { $1 }) }
+        if families.contains("recordings") { points.merge(await recordings(windows), uniquingKeysWith: { $1 }) }
+        if families.contains("medication") { points.merge(await medications(windows), uniquingKeysWith: { $1 }) }
+        if families.contains("visionPrescription") { points.merge(await visionPrescriptions(windows), uniquingKeysWith: { $1 }) }
         return points.filter { sources[$0.key] != nil }
     }
 
@@ -161,10 +185,16 @@ final class HealthReader: @unchecked Sendable {
 
     private func category(_ type: HealthType, _ categoryType: HKCategoryType, _ aggregation: HealthAggregation,
                           windows: HealthWindows) async throws -> DataValue? {
+        if aggregation == .latestValue {
+            let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: categoryType)],
+                                                sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)], limit: 1)
+            return try await query.result(for: store).first
+                .flatMap { HealthKitNames.categoryValueText(typeID: type.id, value: $0.value) }.map(DataValue.text)
+        }
         let range = windows.range(for: aggregation)
         // latestDate asks HealthKit for the newest entry that counts, however many ignored ones came after it.
         var predicates: [NSPredicate] = []
-        if case .category(let countValues, let ignoreValues) = type.sample {
+        if case .category(let countValues, let ignoreValues, _) = type.sample {
             if let countValues {
                 predicates.append(NSPredicate(format: "%K IN %@", HKPredicateKeyPathCategoryValue, countValues))
             } else if !ignoreValues.isEmpty {
@@ -312,6 +342,102 @@ final class HealthReader: @unchecked Sendable {
             } catch {
                 Logger.orbit.error("Reading \(type.identifier) failed: \(error.localizedDescription)")
             }
+        }
+        return points
+    }
+
+    /// The newest sample of `type`, or nil.
+    private func latest(_ type: HKSampleType) async throws -> HKSample? {
+        try await HKSampleQueryDescriptor(predicates: [.sample(type: type, predicate: nil)],
+                                          sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)],
+                                          limit: 1).result(for: store).first
+    }
+
+    private func samples(_ type: HKSampleType, in range: Range<Date>) async throws -> [HKSample] {
+        let predicate = HKQuery.predicateForSamples(withStart: range.lowerBound, end: range.upperBound, options: [])
+        return try await HKSampleQueryDescriptor(predicates: [.sample(type: type, predicate: predicate)], sortDescriptors: [])
+            .result(for: store)
+    }
+
+    private func electrocardiograms(_ windows: HealthWindows) async -> [String: DataPoint] {
+        var points: [String: DataPoint] = [:]
+        func set(_ field: EcgField, _ value: DataValue?, expiresAt: Date? = nil) {
+            if let value, let key = DataCatalog.key(for: .ecg(field)) {
+                points[key] = DataPoint(value, updatedAt: windows.now, expiresAt: expiresAt)
+            }
+        }
+        do {
+            let type = HKObjectType.electrocardiogramType()
+            if let ecg = try await latest(type) as? HKElectrocardiogram {
+                set(.latestClassification, HealthKitNames.electrocardiogramClassification[ecg.classification].map(DataValue.text))
+                set(.latestAverageHeartRate, ecg.averageHeartRate.map { .number($0.doubleValue(for: .count().unitDivided(by: .minute()))) })
+                set(.latestSymptoms, HealthKitNames.electrocardiogramSymptomsStatus[ecg.symptomsStatus].map(DataValue.text))
+                set(.latestDate, .date(ecg.startDate))
+            }
+            let week = try await samples(type, in: windows.range(for: .count7d))
+            set(.count7d, .number(Double(week.count)), expiresAt: windows.tomorrowStart)
+        } catch {
+            Logger.orbit.error("Reading ECGs failed: \(error.localizedDescription)")
+        }
+        return points
+    }
+
+    private func recordings(_ windows: HealthWindows) async -> [String: DataPoint] {
+        var points: [String: DataPoint] = [:]
+        for (field, type) in [(RecordingsField.audiogramDate, HKObjectType.audiogramSampleType() as HKSampleType),
+                              (.heartbeatSeriesDate, HKSeriesType.heartbeat())] {
+            do {
+                if let sample = try await latest(type), let key = DataCatalog.key(for: .recordings(field)) {
+                    points[key] = DataPoint(.date(sample.startDate), updatedAt: windows.now)
+                }
+            } catch {
+                Logger.orbit.error("Reading \(type.identifier) failed: \(error.localizedDescription)")
+            }
+        }
+        return points
+    }
+
+    /// Shared medications and their doses of today; nothing when none is shared.
+    private func medications(_ windows: HealthWindows) async -> [String: DataPoint] {
+        do {
+            let medications = try await HKUserAnnotatedMedicationQueryDescriptor(predicate: nil, limit: nil).result(for: store)
+            guard !medications.isEmpty else { return [:] }
+            func name(_ medication: HKUserAnnotatedMedication) -> String {
+                medication.nickname ?? medication.medication.displayText
+            }
+            let names = Dictionary(medications.map { ($0.medication.identifier, name($0)) }, uniquingKeysWith: { first, _ in first })
+            func dose(_ event: HKMedicationDoseEvent) -> MedicationDose {
+                let status: MedicationDose.Status = switch event.logStatus {
+                case .taken: .taken
+                case .skipped: .skipped
+                case .notInteracted, .notLogged: .missed
+                default: .open
+                }
+                return MedicationDose(date: event.startDate, name: names[event.medicationConceptIdentifier],
+                                      scheduled: event.scheduleType == .schedule, status: status)
+            }
+            let doseType = HKObjectType.medicationDoseEventType()
+            let monthAgo = windows.calendar.date(byAdding: .day, value: -30, to: windows.todayStart) ?? windows.weekAgoStart
+            let recent = try await samples(doseType, in: monthAgo..<windows.tomorrowStart).compactMap { $0 as? HKMedicationDoseEvent }.map(dose)
+            return HealthAggregates.medications(active: medications.filter { !$0.isArchived }.map(name), doses: recent, windows: windows)
+        } catch {
+            Logger.orbit.error("Reading medications failed: \(error.localizedDescription)")
+            return [:]
+        }
+    }
+
+    private func visionPrescriptions(_ windows: HealthWindows) async -> [String: DataPoint] {
+        var points: [String: DataPoint] = [:]
+        func set(_ field: VisionPrescriptionField, _ value: DataValue?) {
+            if let value, let key = DataCatalog.key(for: .visionPrescription(field)) { points[key] = DataPoint(value, updatedAt: windows.now) }
+        }
+        do {
+            guard let prescription = try await latest(HKObjectType.visionPrescriptionType()) as? HKVisionPrescription else { return [:] }
+            set(.latestType, HealthKitNames.visionPrescriptionType[prescription.prescriptionType].map(DataValue.text))
+            set(.latestIssued, .date(prescription.dateIssued))
+            set(.latestExpires, prescription.expirationDate.map(DataValue.date))
+        } catch {
+            Logger.orbit.error("Reading vision prescriptions failed: \(error.localizedDescription)")
         }
         return points
     }

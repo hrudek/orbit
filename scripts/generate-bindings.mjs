@@ -8,12 +8,13 @@ import { fileURLToPath } from "node:url";
 
 const path = (relative) => fileURLToPath(new URL(`../${relative}`, import.meta.url));
 const source = JSON.parse(readFileSync(path("docs/data-bindings.json"), "utf8"));
-const healthSources = ["sleep", "workout", "activity", "characteristic", "stateOfMind", "assessment"];
+const healthSources = source.sources.map((entry) => entry.source).filter((name) => !["clock", "steps"].includes(name));
 const kinds = ["number", "date", "text"];
 const displays = Object.keys(source.displays);
 
 const quantityTypes = source.quantities.flatMap((group) => group.types.map((type) => ({ ...type, group: group.group })));
-const categoryTypes = source.categories.flatMap((group) => group.types.map((type) => ({ ...type, group: group.group })));
+const categoryTypes = source.categories.flatMap((group) =>
+  group.types.map((type) => ({ values: group.values, ...type, group: group.group })));
 const allTypes = [...quantityTypes, ...categoryTypes];
 
 function fixedSegments() {
@@ -33,6 +34,7 @@ for (const { keys } of source.sources) {
     if (!kinds.includes(binding.kind)) fail(`${binding.key}: unknown kind ${binding.kind}`);
     if (binding.display && !displays.includes(binding.display)) fail(`${binding.key}: unknown display ${binding.display}`);
     if (binding.kind === "number" && !binding.display) fail(`${binding.key}: a number needs a display`);
+    if ((binding.display === "symbol") !== Boolean(binding.symbol)) fail(`${binding.key}: a symbol goes with display "symbol" only`);
   }
 }
 // The second segment of every fixed health key, so no type id shadows one.
@@ -41,6 +43,9 @@ for (const type of allTypes) {
   if (seenTypes.has(type.id)) fail(`duplicate type id ${type.id}`);
   seenTypes.add(type.id);
   if (!/^[a-z][A-Za-z0-9]*$/.test(type.id)) fail(`type id ${type.id} must be lowerCamelCase`);
+}
+for (const type of categoryTypes) {
+  if (type.values && !source.healthKitNames[type.values]) fail(`${type.id}: no value texts ${type.values} in healthKitNames`);
 }
 for (const type of quantityTypes) {
   if (!["cumulative", "discrete"].includes(type.aggregation)) fail(`${type.id}: unknown aggregation ${type.aggregation}`);
@@ -82,7 +87,8 @@ function swiftAggregations(name) {
 function swiftType(type) {
   const sample = type.aggregation
     ? `.quantity(cumulative: ${type.aggregation === "cumulative"}, unit: ${swiftString(type.unit)})`
-    : `.category(countValues: ${swiftOptional(type.countValues, swiftInts)}, ignoreValues: ${swiftInts(type.ignoreValues ?? [])})`;
+    : `.category(countValues: ${swiftOptional(type.countValues, swiftInts)}, ignoreValues: ${swiftInts(type.ignoreValues ?? [])}, ` +
+      `hasValueTexts: ${Boolean(type.values)})`;
   const prefix = type.aggregation ? "HKQuantityTypeIdentifier" : "HKCategoryTypeIdentifier";
   return `        HealthType(id: ${swiftString(type.id)}, identifier: ${swiftString(identifier(type, prefix))}, title: ${swiftString(type.title)},\n` +
     `                   sample: ${sample}, display: .${type.display ?? "count"}, symbol: ${swiftOptional(type.symbol)}),`;
@@ -102,7 +108,8 @@ public enum HealthAggregation: String, CaseIterable, Sendable {
 extension DataCatalog {
     static let sourceKeys: [DataBinding] = [
 ${source.sources.flatMap((entry) => entry.keys.map((binding) =>
-  `        DataBinding(key: ${swiftString(binding.key)}, kind: .${binding.kind}, display: ${binding.display ? `.${binding.display}` : "nil"}, source: ${swiftSource(entry, binding)}),`)).join("\n")}
+  `        DataBinding(key: ${swiftString(binding.key)}, kind: .${binding.kind}, display: ${binding.display ? `.${binding.display}` : "nil"}, ` +
+  `${binding.symbol ? `symbol: ${swiftString(binding.symbol)}, ` : ""}source: ${swiftSource(entry, binding)}),`)).join("\n")}
     ]
 
     static let sourceTitles: [String: SourceTitle] = ${swiftDictionary(source.sources.map((entry) =>
@@ -119,6 +126,13 @@ ${swiftAggregations("discrete")}
     static let categoryAggregations: [AggregationSpec] = [
 ${swiftAggregations("category")}
     ]
+
+    static let categoryValueAggregations: [AggregationSpec] = [
+${swiftAggregations("categoryValue")}
+    ]
+
+    /// Sources iOS shares only through its per-object sheet.
+    static let perObjectSources: Set<String> = [${source.sources.filter((entry) => entry.perObject).map((entry) => swiftString(entry.source)).join(", ")}]
 
     static let healthTypes: [HealthType] = [
 ${allTypes.map(swiftType).join("\n")}
@@ -145,7 +159,17 @@ import HealthKit
 /// German texts for HealthKit values, keyed by HealthKit's own enums so the compiler checks every name.
 enum HealthKitNames {
 ${names.map(([type, values]) => `    static let ${namesProperty(type)}: [${type}: String] = ${swiftDictionary(
-  Object.entries(values).map(([name, text]) => `.${name}: ${swiftString(text)}`), "        ")}`).join("\n\n")}
+  Object.entries(values).map(([name, text]) => `${type}.${name}: ${swiftString(text)}`), "        ")}`).join("\n\n")}
+
+    /// The German text of a category sample's value, for \`health.<type>.latestValue\`.
+    static func categoryValueText(typeID: String, value: Int) -> String? {
+        switch typeID {
+${Object.entries(Object.groupBy(categoryTypes.filter((type) => type.values), (type) => type.values)).map(([table, types]) =>
+  `        case ${types.map((type) => swiftString(type.id)).join(", ")}:\n` +
+  `            ${table}(rawValue: value).flatMap { ${namesProperty(table)}[$0] }`).join("\n")}
+        default: nil
+        }
+    }
 }
 `;
 
@@ -160,10 +184,14 @@ function patterns(numericOnly) {
     return { type: "string", pattern: `^health\\.(${regex(ids)})\\.(${regex(allowed)})$` };
   });
 }
+function valuePattern() {
+  const ids = categoryTypes.filter((type) => type.values).map((type) => type.id);
+  return { type: "string", pattern: `^health\\.(${regex(ids)})\\.(${regex(suffixes("categoryValue").map((entry) => entry.suffix))})$` };
+}
 const keyDefinitions = {
   dataKey: {
     description: "A data key; see the Data keys section of docs/miniapp-format.md.",
-    anyOf: [{ enum: fixedKeys.map((binding) => binding.key) }, ...patterns(false)],
+    anyOf: [{ enum: fixedKeys.map((binding) => binding.key) }, ...patterns(false), valuePattern()],
   },
   numericKey: {
     description: "A data key that holds a number.",
@@ -194,14 +222,18 @@ function aggregationTable(name) {
   return ["| Aggregation | Kind | |", "|---|---|---|",
     ...suffixes(name).map((entry) => `| ${code(entry.suffix)} | ${entry.kind}${entry.display ? ` (${entry.display})` : ""} | ${entry.summary} |`)].join("\n");
 }
+function valueTexts(type, group) {
+  const table = type.values ?? group.values;
+  return table ? Object.values(source.healthKitNames[table]).map(code).join(", ") : "–";
+}
 function typeTable(groups, quantity) {
   return groups.map((group) => [
     `**${group.group}**${group.summary ? ` – ${group.summary}` : ""}`,
     "",
-    quantity ? "| Type | | Aggregation | Display |\n|---|---|---|---|" : "| Type | |\n|---|---|",
+    quantity ? "| Type | | Aggregation | Display |\n|---|---|---|---|" : "| Type | | Value texts |\n|---|---|---|",
     ...group.types.map((type) => quantity
       ? `| ${code(type.id)} | ${type.title} | ${type.aggregation} | ${type.display}${type.symbol ? ` (${cell(type.symbol)})` : ""} |`
-      : `| ${code(type.id)} | ${type.title} |`),
+      : `| ${code(type.id)} | ${type.title} | ${valueTexts(type, group)} |`),
   ].join("\n")).join("\n\n");
 }
 
@@ -235,6 +267,10 @@ ${aggregationTable("discrete")}
 Category types (entries such as mindful sessions, symptoms or notifications):
 
 ${aggregationTable("category")}
+
+Category types with value texts (listed below) also have:
+
+${aggregationTable("categoryValue")}
 
 ${typeTable(source.quantities, true)}
 

@@ -30,6 +30,9 @@ struct DataCatalogTests {
         #expect(DataCatalog.binding(for: "health.mindfulSession.durationToday")?.display == .duration)
         #expect(DataCatalog.binding(for: "health.headache.countToday")?.display == .count)
         #expect(DataCatalog.binding(for: "health.headache.today") == nil)
+        #expect(DataCatalog.binding(for: "health.headache.latestValue")?.kind == .text)
+        #expect(DataCatalog.binding(for: "health.menopausalState.latestValue")?.kind == .text)
+        #expect(DataCatalog.binding(for: "health.mindfulSession.latestValue") == nil)
 
         #expect(DataCatalog.binding(for: "health.sleepAnalysis.countToday") == nil)
         #expect(DataCatalog.binding(for: "health.unknownType.latest") == nil)
@@ -68,6 +71,7 @@ struct DataCatalogTests {
         }
         #expect(!schemaAccepts("health.restingHeartRate.today"))
         #expect(!schemaAccepts("health.sleepAnalysis.countToday"))
+        #expect(!schemaAccepts("health.mindfulSession.latestValue"))
         let formats = schema["$defs"]?["format"]?["enum"]?.array?.compactMap(\.string)
         #expect(formats?.contains("duration") == true)
         #expect(formats?.contains("unit") == true)

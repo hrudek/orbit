@@ -13,6 +13,10 @@ final class HealthAccess {
     private(set) var state: State = HealthReader.isAvailable ? .notRequested : .unavailable
     /// Keys read at least once since launch; only these can be reported as having no data.
     private(set) var readKeys: Set<String> = []
+    /// Whether "Medikamente & Sehhilfen freigeben" was tapped on this device. iOS never tells which
+    /// medications and prescriptions were shared.
+    private(set) var recordsRequested = UserDefaults.standard.bool(forKey: HealthAccess.recordsRequestedKey)
+    private static let recordsRequestedKey = "health.recordsRequested"
     var publish: ([String: DataPoint]) -> Void = { _ in }
 
     @ObservationIgnored private let reader = HealthReader()
@@ -36,8 +40,22 @@ final class HealthAccess {
         await refresh(keys)
     }
 
+    /// "Medikamente & Sehhilfen freigeben": iOS shows a sheet per type where the owner picks what to share.
+    func requestRecordAccess(thenRead keys: Set<String>) async {
+        guard state != .unavailable else { return }
+        do {
+            try await reader.requestPerObjectAuthorization()
+        } catch {
+            Logger.orbit.error("HealthKit per-object authorization failed: \(error.localizedDescription)")
+        }
+        recordsRequested = true
+        UserDefaults.standard.set(true, forKey: Self.recordsRequestedKey)
+        await refresh(keys)
+    }
+
+    /// Reads `keys`. Before the Health step only medications and prescriptions can have data.
     func refresh(_ keys: Set<String>) async {
-        guard state == .requested else { return }
+        guard state == .requested || recordsRequested else { return }
         let sources = DataCatalog.healthSources(in: keys)
         guard !sources.isEmpty else { return }
         let points = await reader.points(for: sources)
@@ -47,7 +65,7 @@ final class HealthAccess {
 
     /// Registers observers with hourly background delivery for the types behind `keys`, once per type.
     func observe(_ keys: Set<String>) {
-        guard state == .requested else { return }
+        guard state == .requested || recordsRequested else { return }
         observedKeys.formUnion(keys)
         let types = HealthReader.sampleTypes(for: Array(DataCatalog.healthSources(in: keys).values)).subtracting(observed)
         for type in types {

@@ -224,4 +224,56 @@ struct HealthNoticeTests {
         #expect(HealthNotice.notice(for: sleep, state: .requested, readKeys: read,
                                     context: DataContext(snapshot: DataSnapshot(points: points))) == nil)
     }
+
+    @Test func medicationsAskForTheirOwnSharing() {
+        var pills = sleep
+        pills.dataBindings = ["health.medications.today.taken", "health.visionPrescription.latest.type"]
+        let context = DataContext(snapshot: DataSnapshot())
+        // Medications do not need the Health step, so its request card does not show.
+        #expect(HealthNotice.notice(for: pills, state: .notRequested, readKeys: [], context: context) == nil)
+        #expect(HealthNotice.notice(for: pills, state: .notRequested, readKeys: Set(pills.dataBindings), context: context)
+            == .shareRecords(["Keine Medikamente freigegeben", "Keine Sehhilfen-Rezepte freigegeben"]))
+        pills.dataBindings.append("health.sleep.asleep")
+        #expect(HealthNotice.notice(for: pills, state: .notRequested, readKeys: [], context: context) == .request)
+    }
+}
+
+struct MedicationTests {
+    var windows: HealthWindows {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Fixtures.berlin
+        return HealthWindows(now: Fixtures.date("2026-12-12T18:00:00+01:00"), calendar: calendar)
+    }
+
+    func dose(_ time: String, _ name: String?, scheduled: Bool = true, _ status: MedicationDose.Status) -> MedicationDose {
+        MedicationDose(date: Fixtures.date("2026-12-\(time):00+01:00"), name: name, scheduled: scheduled, status: status)
+    }
+
+    @Test func countsTodaysDosesAndFindsTheLastOneTaken() {
+        let doses = [
+            dose("11T20:00", "Ibuprofen", .taken),
+            dose("12T08:00", "Vitamin D", .taken),
+            dose("12T12:00", "Ibuprofen", .skipped),
+            dose("12T14:00", "Ibuprofen", .missed),
+            dose("12T15:00", "Ibuprofen", scheduled: false, .taken),
+            dose("12T17:00", "Vitamin D", .open),
+        ]
+        let points = HealthAggregates.medications(active: ["Ibuprofen", "Vitamin D"], doses: doses, windows: windows)
+        #expect(points["health.medications.active.count"]?.value == .number(2))
+        #expect(points["health.medications.active.names"]?.value == .text("Ibuprofen, Vitamin D"))
+        #expect(points["health.medications.today.scheduled"]?.value == .number(4))
+        #expect(points["health.medications.today.taken"]?.value == .number(2))
+        #expect(points["health.medications.today.skipped"]?.value == .number(1))
+        #expect(points["health.medications.today.missed"]?.value == .number(1))
+        #expect(points["health.medications.today.taken"]?.expiredValue == .number(0))
+        #expect(points["health.medications.lastTaken.name"]?.value == .text("Ibuprofen"))
+        #expect(points["health.medications.lastTaken.date"]?.value == .date(Fixtures.date("2026-12-12T15:00:00+01:00")))
+    }
+
+    @Test func withoutActiveMedicationsTheNamesAreMissing() {
+        let points = HealthAggregates.medications(active: [], doses: [], windows: windows)
+        #expect(points["health.medications.active.count"]?.value == .number(0))
+        #expect(points["health.medications.active.names"] == nil)
+        #expect(points["health.medications.lastTaken.date"] == nil)
+    }
 }

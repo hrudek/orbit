@@ -97,6 +97,12 @@ final class OrbitModel {
         await steps.refresh()
     }
 
+    /// "Medikamente & Sehhilfen freigeben".
+    func requestHealthRecordAccess() async {
+        await health.requestRecordAccess(thenRead: boundKeys)
+        health.observe(boundKeys)
+    }
+
     func healthNotice(for manifest: MiniAppManifest) -> HealthNotice? {
         guard !demoMode else { return nil }
         return HealthNotice.notice(for: manifest, state: health.state, readKeys: health.readKeys,
