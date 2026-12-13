@@ -42,7 +42,7 @@ final class ActionRunner {
     struct GrantRequest: Identifiable {
         let id = UUID()
         let app: MiniAppManifest
-        let actions: [ActionCategory: [ActionSpec]]
+        let actions: [ActionCategory: [ActionGrant]]
         let reply: (Bool) -> Void
     }
 
@@ -128,9 +128,19 @@ final class ActionRunner {
         return grants.categories(for: appID)
     }
 
-    func grantedActions(for appID: String) -> [ActionSpec] {
+    func grants(for appID: String) -> [ActionGrant] {
         _ = grantsRevision
-        return grants.grantedActions(for: appID)
+        return grants.grants(for: appID)
+    }
+
+    /// Forgets grants, state and journal entries of mini-apps that are gone, so a later mini-app with the
+    /// same id starts without them (Executor may delete one and publish another under its id).
+    func prune(keeping ids: Set<String>) {
+        let known = Set(grants.appIDs).union(stateStore.ids()).union(journal.entries().map(\.appID))
+        for id in known.subtracting(ids) {
+            removeState(of: id)
+            log.info("\(id): removed grants and state of a deleted mini-app")
+        }
     }
 
     // MARK: Running
@@ -161,15 +171,15 @@ final class ActionRunner {
         guard !invocations.isEmpty, invocations.count <= ActionCatalog.actionsPerComponent else {
             return fail(app, "component", "This button runs too many actions.")
         }
-        var steps: [(ActionSpec, [String: ActionValue])] = []
+        var steps: [ActionStep] = []
         for invocation in invocations {
             switch ActionResolver.resolve(invocation, inputs: inputs, context: context, state: app.state ?? [:]) {
-            case .success(let step): steps.append(step)
+            case .success(let (spec, params)): steps.append(ActionStep(spec: spec, params: params, invocation: invocation))
             // The message names the parameter and its range, never the value.
             case .failure(let failure): return fail(app, invocation.action, failure.message, outcome: "rejected (invalid parameters)")
             }
         }
-        let plan = ActionPlan(steps.map(\.0))
+        let plan = ActionPlan(steps)
         let names = plan.specs.map(\.id).joined(separator: ", ")
 
         let missing = plan.missingGrants(for: app, in: grants)
@@ -183,9 +193,8 @@ final class ActionRunner {
             log.info("\(app.id): granted \(missing.keys.map(\.rawValue).sorted().joined(separator: ", "))")
         }
         if plan.needsConfirmation {
-            let title = plan.specs.filter(\.destructive).map(\.title).joined(separator: ", ")
             guard await ask({ reply in
-                confirmation = Confirmation(title: "\(title)?", message: plan.confirmationMessage(appName: app.name), reply: reply)
+                confirmation = Confirmation(title: "\(plan.confirmationTitle)?", message: plan.confirmationMessage(appName: app.name), reply: reply)
             }) else {
                 log.info("\(app.id): \(names) canceled at confirmation")
                 return false
@@ -196,7 +205,8 @@ final class ActionRunner {
         }
 
         var message = ""
-        for (spec, params) in steps {
+        for step in steps {
+            let (spec, params) = (step.spec, step.params)
             do {
                 message = try await perform(spec, params, app: app)
                 log.info("\(app.id): \(spec.id) succeeded")

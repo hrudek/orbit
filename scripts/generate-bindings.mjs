@@ -120,6 +120,11 @@ const actions = actionSource.actions.map((action) => {
   }
   return { ...action, params };
 });
+const urlSchemes = actionSource.urlSchemes;
+if (!urlSchemes?.length || !urlSchemes.every((scheme) => /^[a-z][a-z0-9+.-]*$/.test(scheme))) failAction("urlSchemes must be lowercase schemes");
+if (urlSchemes.includes("shortcuts")) failAction("shortcuts: links go through system.runShortcut only");
+// The literal links the schema accepts; the app checks links from inputs and data the same way.
+const urlPattern = `^(${urlSchemes.join("|")}):`;
 for (const entry of actionSource.unsupported) {
   if (seenActions.has(entry.id)) failAction(`${entry.id} is both supported and unsupported`);
 }
@@ -401,6 +406,8 @@ extension ActionCatalog {
     public static let perActionPerMinute = ${limits.perActionPerMinute}
     public static let textLength = ${limits.textLength}
     public static let listLength = ${limits.listLength}
+    /// Schemes \`system.openURL\` opens; the schema requires a literal link to match \`${urlPattern}\`.
+    public static let urlSchemes: Set<String> = [${urlSchemes.map(swiftString).join(", ")}]
 
     public static let categories: [ActionCategoryInfo] = [
 ${actionSource.categories.map((category) => `        ActionCategoryInfo(category: .${category.id}, title: ${swiftString(category.title)}, symbol: ${swiftString(category.symbol)}, ` +
@@ -423,7 +430,8 @@ const ref = (name) => ({ $ref: `#/$defs/${name}` });
 function paramSchema(param) {
   switch (param.type) {
     case "number": return { anyOf: [{ type: "number", minimum: param.min, maximum: param.max }, ref("paramRef")] };
-    case "text": return { anyOf: [{ type: "string", minLength: param.required ? 1 : 0, maxLength: param.maxLength }, ref("paramRef")] };
+    case "text": return { anyOf: [{ type: "string", minLength: param.required ? 1 : 0, maxLength: param.maxLength,
+      ...(param.format === "url" ? { pattern: urlPattern } : {}) }, ref("paramRef")] };
     case "bool": return { anyOf: [{ type: "boolean" }, ref("inputRef")] };
     case "choice": return { enum: param.values };
     case "state": return { ...ref("stateName"), $comment: `stateKinds: ${param.stateKinds.join(", ")}` };

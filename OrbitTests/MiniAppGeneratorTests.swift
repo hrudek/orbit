@@ -141,6 +141,36 @@ struct MiniAppGeneratorTests {
         #expect(ManifestExtractor.missingData(from: AIFixtures.manifestJSON) == nil)
     }
 
+    @Test func readOnlyRequestsGetTheActionIdsInsteadOfTheirParameters() throws {
+        let prompt = MiniAppPrompt(formatDocument: try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8),
+                                   schema: try AIFixtures.schema())
+        let full = prompt.system(interactive: true)
+        let slim = prompt.system(interactive: false)
+        #expect(full.contains("| `health.logWater` |"))
+        #expect(full.contains("\"allOf\""))
+        #expect(!slim.contains("| `health.logWater` |"))
+        #expect(!slim.contains("\"allOf\""))
+        #expect(slim.contains("Available action ids"))
+        for action in ActionCatalog.actions {
+            #expect(slim.contains(action.id))
+        }
+        // The schema is sent compact, and the slim prompt is far smaller.
+        #expect(full.contains("{\"$defs\":{"))
+        #expect(slim.utf8.count + 20_000 < full.utf8.count)
+        #expect(prompt.schema(interactive: false)["$defs"]?["invocation"]?["allOf"] == nil)
+        #expect(prompt.schema(interactive: true)["$defs"]?["invocation"]?["allOf"] != nil)
+    }
+
+    @Test func interactiveRequestsAreRecognized() throws {
+        #expect(MiniAppPrompt.isInteractive(instruction: "Ein Wasserzähler zum Eintragen", current: nil))
+        #expect(MiniAppPrompt.isInteractive(instruction: "Log my coffee with a button", current: nil))
+        #expect(MiniAppPrompt.isInteractive(instruction: "Erinnere mich ans Trinken", current: nil))
+        #expect(!MiniAppPrompt.isInteractive(instruction: "Zeig meine Schritte und den Schlaf", current: nil))
+        let water = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/water.miniapp.json")))
+        #expect(MiniAppPrompt.isInteractive(instruction: "Mach es blau", current: water))
+        #expect(!MiniAppPrompt.isInteractive(instruction: "Mach es blau", current: try Fixtures.stepsManifest()))
+    }
+
     @Test func systemPromptCarriesTheDocsTheSchemaAndTheDataKeys() throws {
         let prompt = MiniAppPrompt(formatDocument: try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8),
                                    schema: try AIFixtures.schema())

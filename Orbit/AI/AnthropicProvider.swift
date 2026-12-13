@@ -56,7 +56,7 @@ struct AnthropicProvider: AIProvider {
                 [
                     "name": .string(Self.toolName),
                     "description": "Saves the complete Orbit mini-app manifest. Call it exactly once with the whole manifest as input.",
-                    "input_schema": Self.inputSchema(from: schema),
+                    "input_schema": Self.inputSchema(from: conversation.schema ?? schema),
                 ],
                 [
                     "name": .string(Self.missingDataToolName),

@@ -2608,7 +2608,8 @@ export const manifestSchema = {
                       {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 2000
+                        "maxLength": 2000,
+                        "pattern": "^(https|http|mailto|tel|sms|maps|orbit):"
                       },
                       {
                         "$ref": "#/$defs/paramRef"

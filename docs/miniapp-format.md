@@ -748,7 +748,10 @@ mini-app that reads them offers that step ("Keine Medikamente freigegeben"), fro
 Mini-apps only request actions; the app decides. Before a mini-app first uses an action category
 that needs a grant, Orbit shows a sheet ("Water wants to: log water to Health") with Allow and Don't
 Allow. Grants are per mini-app and cover the actions it uses at that time: a new version that adds an
-action in the category asks again. They are revoked in the mini-app's More menu (Action Permissions)
+action in the category asks again. Shortcuts are granted per shortcut name and links per scheme and
+host, so an update that changes them asks again, and a shortcut that gets text from a field or a data
+value asks every time. When a mini-app disappears (deleted here or by a sync), its grants, state and
+journal entries go with it. They are revoked in the mini-app's More menu (Action Permissions)
 and in Settings › Data Access › Mini-app actions. Destructive actions always ask for confirmation.
 iOS permissions are asked when an action first needs them (Health asks per data type). Orbit checks
 every parameter again before it runs, limits how often actions run, and logs only action names and
@@ -833,7 +836,7 @@ Needs the owner's grant for this mini-app. None from iOS; Orbit asks before a mi
 
 | Action | Parameters | |
 |---|---|---|
-| `system.openURL` | **`url`**: text ≤ 2000, a link. https, http, mailto, tel, sms, maps or orbit link. | Open link |
+| `system.openURL` | **`url`**: text ≤ 2000, a link. A link starting with https:, http:, mailto:, tel:, sms:, maps: or orbit:. Shortcuts go through system.runShortcut. | Open link |
 | `system.runShortcut` | **`name`**: text ≤ 100. The shortcut's name.<br>`input`: text ≤ 500. Optional text passed as input. | Run shortcut |
 
 ### This mini-app
@@ -887,7 +890,10 @@ Long value lists:
 Orbit can create and change mini-apps from a description ("Neue Mini-App", "Mit KI ändern …"), using
 Anthropic (Messages API, the schema as the input schema of a `save_miniapp` tool) or DeepSeek (chat
 completions in JSON mode). The system prompt is this document and the JSON Schema, bundled with the
-app. When a request needs data no key provides, the model reports it instead of a manifest
+app (the schema compact, without line breaks). A request that does not ask to log, track, count, note or
+remind, for a mini-app without actions or state, gets only the list of action ids instead of the
+generated Actions section and the per-action parameter rules, which keeps it about as small as
+before actions existed. When a request needs data no key provides, the model reports it instead of a manifest
 (Anthropic: the `report_missing_data` tool; DeepSeek: `{"missingData": {"data", "reason", "suggestedKey"}}`);
 the app explains what is missing, names the available sources and offers "An T3 Code senden" with a
 prefilled task to add the binding. The app decodes the reply leniently, runs `MiniAppValidator` and

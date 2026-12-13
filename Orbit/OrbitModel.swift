@@ -54,6 +54,7 @@ final class OrbitModel {
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
         actions.healthWritten = { [weak self] spec, params in self?.healthWritten(spec, params) }
         actions.stateChanged = { _ in WidgetCenter.shared.reloadAllTimelines() }
+        actions.prune(keeping: Set(miniApps.map(\.id)))
         live.requestHealth = { [weak self] in await self?.requestHealthAccess() }
         refreshAIStatus()
         watch.start()
@@ -73,12 +74,13 @@ final class OrbitModel {
 
     func delete(id: String) async throws {
         try await executor.delete(id: id)
-        actions.removeState(of: id)
         miniAppsChanged()
     }
 
     private func miniAppsChanged() {
         miniApps = miniAppStore.all()
+        // Also when a sync removed one: its grants must not pass to a later mini-app with the same id.
+        actions.prune(keeping: Set(miniApps.map(\.id)))
         WidgetCenter.shared.reloadAllTimelines()
         sendToWatch()
         Task { await readHealth() }

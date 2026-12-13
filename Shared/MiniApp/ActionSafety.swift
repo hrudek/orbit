@@ -1,8 +1,63 @@
 import Foundation
 
+/// What a grant names. Most actions are granted by id. Actions that reach other apps are granted per
+/// target, so a synced update that changes the shortcut or the link asks again: `system.runShortcut|<name>`,
+/// `system.openURL|https://example.com` (scheme and host) or `system.openURL|mailto:`.
+public struct ActionGrant: Hashable, Sendable, Identifiable {
+    public var spec: ActionSpec
+    public var target: String?
+
+    public init(spec: ActionSpec, target: String? = nil) {
+        self.spec = spec
+        self.target = target
+    }
+
+    public init?(key: String) {
+        let parts = key.split(separator: "|", maxSplits: 1).map(String.init)
+        guard let spec = parts.first.flatMap(ActionCatalog.spec) else { return nil }
+        self.init(spec: spec, target: parts.count == 2 ? parts[1] : nil)
+    }
+
+    /// The grant an action with these resolved parameters needs.
+    public init(spec: ActionSpec, params: [String: ActionValue]) {
+        switch spec.id {
+        case "system.runShortcut": self.init(spec: spec, target: params["name"]?.text ?? "")
+        case "system.openURL": self.init(spec: spec, target: Self.linkTarget(params["url"]?.text))
+        default: self.init(spec: spec)
+        }
+    }
+
+    /// Whether the grant depends on a parameter, so the action itself is never granted as a whole.
+    public static func isTargeted(_ spec: ActionSpec) -> Bool {
+        spec.id == "system.runShortcut" || spec.id == "system.openURL"
+    }
+
+    /// `scheme://host` for web-like links, `scheme:` for the others.
+    public static func linkTarget(_ text: String?) -> String {
+        guard let text, let url = URL(string: text), let scheme = url.scheme else { return "" }
+        if let host = url.host(), !host.isEmpty { return "\(scheme)://\(host.lowercased())" }
+        return "\(scheme):"
+    }
+
+    public var key: String {
+        target.map { "\(spec.id)|\($0)" } ?? spec.id
+    }
+
+    public var id: String { key }
+
+    /// Completes "<Mini-app> wants to: …".
+    public var text: String {
+        switch (spec.id, target) {
+        case ("system.runShortcut", let name?): "run the Shortcut “\(name)”"
+        case ("system.openURL", let link?): "open \(link) links"
+        default: spec.grantText
+        }
+    }
+}
+
 /// The owner's per-mini-app grants. A grant covers the actions of one category that the mini-app
-/// used when the owner allowed it: a new version that adds an action in that category asks again.
-/// The app only; widgets and the watch never run actions.
+/// used when the owner allowed it: a new version that adds an action in that category asks again,
+/// and so does a different shortcut or link host. The app only; widgets and the watch never run actions.
 public final class ActionGrantStore {
     private let defaults: UserDefaults
     private let key: String
@@ -12,7 +67,7 @@ public final class ActionGrantStore {
         self.key = key
     }
 
-    /// Mini-app id → granted action ids.
+    /// Mini-app id → granted keys (`ActionGrant.key`).
     private var all: [String: Set<String>] {
         get {
             (defaults.data(forKey: key)).flatMap { try? JSONDecoder().decode([String: Set<String>].self, from: $0) } ?? [:]
@@ -22,37 +77,36 @@ public final class ActionGrantStore {
         }
     }
 
-    public func isGranted(_ action: ActionSpec, for appID: String) -> Bool {
-        !action.needsGrant || all[appID]?.contains(action.id) == true
+    public func isGranted(_ grant: ActionGrant, for appID: String) -> Bool {
+        !grant.spec.needsGrant || all[appID]?.contains(grant.key) == true
     }
 
-    public func grant(_ actions: [ActionSpec], for appID: String) {
-        var grants = all
-        grants[appID, default: []].formUnion(actions.filter(\.needsGrant).map(\.id))
-        all = grants
+    public func grant(_ grants: [ActionGrant], for appID: String) {
+        var stored = all
+        stored[appID, default: []].formUnion(grants.filter(\.spec.needsGrant).map(\.key))
+        all = stored
     }
 
     /// Categories the mini-app holds a grant for, in catalog order.
     public func categories(for appID: String) -> [ActionCategory] {
-        let ids = all[appID] ?? []
-        let categories = Set(ids.compactMap { ActionCatalog.spec($0)?.category })
+        let categories = Set(grants(for: appID).map(\.spec.category))
         return ActionCategory.allCases.filter(categories.contains)
     }
 
-    public func grantedActions(for appID: String) -> [ActionSpec] {
-        (all[appID] ?? []).compactMap(ActionCatalog.spec).sorted { $0.id < $1.id }
+    public func grants(for appID: String) -> [ActionGrant] {
+        (all[appID] ?? []).compactMap(ActionGrant.init(key:)).sorted { $0.key < $1.key }
     }
 
     public func revoke(_ category: ActionCategory, for appID: String) {
-        var grants = all
-        grants[appID] = grants[appID]?.filter { ActionCatalog.spec($0)?.category != category }
-        all = grants
+        var stored = all
+        stored[appID] = stored[appID]?.filter { ActionGrant(key: $0)?.spec.category != category }
+        all = stored
     }
 
     public func revokeAll(for appID: String) {
-        var grants = all
-        grants[appID] = nil
-        all = grants
+        var stored = all
+        stored[appID] = nil
+        all = stored
     }
 
     /// Mini-app ids with at least one grant.
@@ -61,31 +115,76 @@ public final class ActionGrantStore {
     }
 }
 
+/// One action about to run: its spec, the checked parameters and how the manifest gave them.
+public struct ActionStep: Sendable {
+    public var spec: ActionSpec
+    public var params: [String: ActionValue]
+    public var invocation: MiniAppInvocation
+
+    public init(spec: ActionSpec, params: [String: ActionValue], invocation: MiniAppInvocation) {
+        self.spec = spec
+        self.params = params
+        self.invocation = invocation
+    }
+
+    public var grant: ActionGrant {
+        ActionGrant(spec: spec, params: params)
+    }
+
+    /// A shortcut that gets text typed into a field or read from data: the owner sees it every time.
+    public var passesInputToShortcut: Bool {
+        guard spec.id == "system.runShortcut" else { return false }
+        switch invocation.params["input"] {
+        case .input?, .data?: return true
+        default: return false
+        }
+    }
+}
+
 /// What has to happen before a list of actions runs.
 public struct ActionPlan: Sendable {
-    public var specs: [ActionSpec]
+    public var steps: [ActionStep]
 
-    public init(_ specs: [ActionSpec]) {
-        self.specs = specs
+    public init(_ steps: [ActionStep]) {
+        self.steps = steps
     }
 
-    /// Categories the owner still has to allow, with every action of `manifest` in them, so one
-    /// sheet covers what the mini-app can do there.
-    public func missingGrants(for manifest: MiniAppManifest, in store: ActionGrantStore) -> [ActionCategory: [ActionSpec]] {
-        let missing = Set(specs.filter { !store.isGranted($0, for: manifest.id) }.map(\.category))
+    public var specs: [ActionSpec] {
+        steps.map(\.spec)
+    }
+
+    /// Categories the owner still has to allow. One sheet covers what the mini-app can do there: every
+    /// untargeted action of `manifest` in the category, and the targeted grants this run needs.
+    public func missingGrants(for manifest: MiniAppManifest, in store: ActionGrantStore) -> [ActionCategory: [ActionGrant]] {
+        let missing = steps.map(\.grant).filter { !store.isGranted($0, for: manifest.id) }
         guard !missing.isEmpty else { return [:] }
-        let used = manifest.actionIDs.compactMap(ActionCatalog.spec)
-        return Dictionary(grouping: used.filter { missing.contains($0.category) && $0.needsGrant }, by: \.category)
+        let categories = Set(missing.map(\.spec.category))
+        var grants = manifest.actionIDs.compactMap(ActionCatalog.spec)
+            .filter { categories.contains($0.category) && $0.needsGrant && !ActionGrant.isTargeted($0) }
+            .map { ActionGrant(spec: $0) }
+        for grant in missing where !grants.contains(grant) { grants.append(grant) }
+        return Dictionary(grouping: grants, by: \.spec.category)
     }
 
-    /// Destructive actions always ask, every time.
+    /// Destructive actions always ask, every time, and so does a shortcut that gets text from an input or data.
     public var needsConfirmation: Bool {
-        specs.contains(where: \.destructive)
+        steps.contains { $0.spec.destructive || $0.passesInputToShortcut }
+    }
+
+    public var confirmationTitle: String {
+        steps.filter { $0.spec.destructive || $0.passesInputToShortcut }.map(\.spec.title).joined(separator: ", ")
     }
 
     public func confirmationMessage(appName: String) -> String {
-        let titles = specs.filter(\.destructive).map(\.title)
-        return "\(appName) wants to: \(titles.joined(separator: ", ")). This can't be undone."
+        var parts: [String] = []
+        let destructive = steps.filter(\.spec.destructive).map(\.spec.title)
+        if !destructive.isEmpty { parts.append("\(appName) wants to: \(destructive.joined(separator: ", ")). This can't be undone.") }
+        for step in steps where step.passesInputToShortcut {
+            let name = step.params["name"]?.text ?? ""
+            let input = step.params["input"]?.text.map { "“\($0)”" } ?? "no text"
+            parts.append("\(appName) wants to run the Shortcut “\(name)” with \(input).")
+        }
+        return parts.joined(separator: "\n")
     }
 }
 

@@ -234,9 +234,6 @@ public struct ActionFailure: Error, Hashable, Sendable, CustomStringConvertible 
 /// Turns a manifest's invocation into checked values. The validator already rejects most mistakes;
 /// this runs again right before every action because manifests come from outside the app.
 public enum ActionResolver {
-    /// Link schemes `system.openURL` opens. `shortcuts:` goes through `system.runShortcut` only.
-    public static let allowedURLSchemes: Set<String> = ["https", "http", "mailto", "tel", "sms", "maps", OrbitShared.urlScheme]
-
     public static func resolve(_ invocation: MiniAppInvocation, inputs: [String: ActionValue], context: DataContext,
                                state: [String: MiniAppStateSpec]) -> Result<(ActionSpec, [String: ActionValue]), ActionFailure> {
         guard let spec = ActionCatalog.spec(invocation.action) else {
@@ -297,9 +294,11 @@ public enum ActionResolver {
             if let maxLength = param.maxLength, text.count > maxLength {
                 return .failure(ActionFailure("\(label) is longer than \(maxLength) characters"))
             }
+            // Exactly as the schema's pattern: a lowercase allowed scheme, then a colon.
             if param.isURL {
-                guard let url = URL(string: text), let scheme = url.scheme?.lowercased(), allowedURLSchemes.contains(scheme) else {
-                    return .failure(ActionFailure("\(label) must be a link starting with one of \(allowedURLSchemes.sorted().joined(separator: ", "))"))
+                guard let url = URL(string: text), let scheme = url.scheme, ActionCatalog.urlSchemes.contains(scheme) else {
+                    let schemes = ActionCatalog.urlSchemes.sorted().map { "\($0):" }.joined(separator: ", ")
+                    return .failure(ActionFailure("\(label) must be a link starting with one of \(schemes)"))
                 }
             }
             return .success(.text(text))

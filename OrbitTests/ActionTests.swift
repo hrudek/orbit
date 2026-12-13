@@ -223,6 +223,15 @@ struct ActionResolverTests {
 
     @Test func linksNeedAnAllowedScheme() throws {
         #expect(throws: Never.self) { try resolve("system.openURL", ["url": .literal(.text("https://example.com"))]).get() }
+        #expect(throws: Never.self) { try resolve("system.openURL", ["url": .literal(.text("mailto:me@example.com"))]).get() }
+        #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("javascript:alert(1)"))]).get() }
+        #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("ftp://example.com"))]).get() }
+        // Like the schema's pattern: lowercase schemes only.
+        #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("HTTPS://example.com"))]).get() }
+        // Links from inputs are checked the same way at run time.
+        #expect(throws: ActionFailure.self) {
+            try resolve("system.openURL", ["url": .input("link")], inputs: ["link": .text("shortcuts://run-shortcut?name=x")]).get()
+        }
         #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("shortcuts://run-shortcut?name=x"))]).get() }
         #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("file:///etc/passwd"))]).get() }
     }
@@ -241,12 +250,16 @@ struct ActionSafetyTests {
         ActionGrantStore(defaults: UserDefaults(suiteName: "orbit-tests-\(UUID().uuidString)")!)
     }
 
+    func step(_ id: String, _ params: [String: ActionValue] = [:], invocation: [String: ActionParamValue] = [:]) throws -> ActionStep {
+        ActionStep(spec: try #require(ActionCatalog.spec(id)), params: params, invocation: MiniAppInvocation(action: id, params: invocation))
+    }
+
     @Test func grantsArePerMiniAppPerActionAndRevocablePerCategory() throws {
         let store = grants()
-        let water = try #require(ActionCatalog.spec("health.logWater"))
-        let undo = try #require(ActionCatalog.spec("health.undoLast"))
-        let reminder = try #require(ActionCatalog.spec("reminders.create"))
-        let haptic = try #require(ActionCatalog.spec("system.haptic"))
+        let water = ActionGrant(spec: try #require(ActionCatalog.spec("health.logWater")))
+        let undo = ActionGrant(spec: try #require(ActionCatalog.spec("health.undoLast")))
+        let reminder = ActionGrant(spec: try #require(ActionCatalog.spec("reminders.create")))
+        let haptic = ActionGrant(spec: try #require(ActionCatalog.spec("system.haptic")))
         #expect(!store.isGranted(water, for: "water"))
         #expect(store.isGranted(haptic, for: "water"))
         store.grant([water, reminder, haptic], for: "water")
@@ -262,27 +275,62 @@ struct ActionSafetyTests {
         #expect(store.appIDs.isEmpty)
     }
 
+    @Test func shortcutsAndLinksAreGrantedPerTarget() throws {
+        let store = grants()
+        let morning = try step("system.runShortcut", ["name": .text("Morning")]).grant
+        let evening = try step("system.runShortcut", ["name": .text("Evening")]).grant
+        let site = try step("system.openURL", ["url": .text("https://Example.com/a")]).grant
+        let otherPage = try step("system.openURL", ["url": .text("https://example.com/b?q=1")]).grant
+        let otherHost = try step("system.openURL", ["url": .text("https://evil.example/")]).grant
+        let mail = try step("system.openURL", ["url": .text("mailto:me@example.com")]).grant
+        #expect(morning.key == "system.runShortcut|Morning")
+        #expect(site.key == "system.openURL|https://example.com")
+        #expect(mail.key == "system.openURL|mailto:")
+        #expect(morning.text == "run the Shortcut “Morning”")
+        store.grant([morning, site], for: "app")
+        #expect(store.isGranted(morning, for: "app"))
+        // A synced update that changes the shortcut or the host asks again; another page of the same host does not.
+        #expect(!store.isGranted(evening, for: "app"))
+        #expect(store.isGranted(otherPage, for: "app"))
+        #expect(!store.isGranted(otherHost, for: "app"))
+        #expect(store.grants(for: "app").map(\.key) == ["system.openURL|https://example.com", "system.runShortcut|Morning"])
+        #expect(store.categories(for: "app") == [.shortcuts])
+    }
+
     @Test func aPlanAsksForEveryActionOfTheMiniAppInTheMissingCategories() throws {
         let manifest = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/water.miniapp.json")))
         let store = grants()
-        let plan = ActionPlan([try #require(ActionCatalog.spec("health.logWater")), try #require(ActionCatalog.spec("system.haptic"))])
+        let plan = ActionPlan([try step("health.logWater", ["milliliters": .number(250)]), try step("system.haptic")])
         let missing = plan.missingGrants(for: manifest, in: store)
         #expect(missing.keys.sorted { $0.rawValue < $1.rawValue } == [.health])
-        #expect(missing[.health]?.map(\.id) == ["health.logWater", "health.undoLast"])
+        #expect(missing[.health]?.map(\.key) == ["health.logWater", "health.undoLast"])
         store.grant(missing.values.flatMap { $0 }, for: manifest.id)
         #expect(plan.missingGrants(for: manifest, in: store).isEmpty)
     }
 
     @Test func destructiveActionsAlwaysNeedConfirmation() throws {
-        let water = try #require(ActionCatalog.spec("health.logWater"))
-        let undo = try #require(ActionCatalog.spec("health.undoLast"))
+        let water = try step("health.logWater", ["milliliters": .number(250)])
+        let undo = try step("health.undoLast")
         #expect(!ActionPlan([water]).needsConfirmation)
         #expect(ActionPlan([water, undo]).needsConfirmation)
         #expect(ActionPlan([undo]).confirmationMessage(appName: "Water") == "Water wants to: Undo last Health entry. This can't be undone.")
         // A grant never skips the confirmation.
         let store = grants()
-        store.grant([undo], for: "water")
+        store.grant([undo.grant], for: "water")
         #expect(ActionPlan([undo]).needsConfirmation)
+    }
+
+    @Test func aShortcutWithTextFromAnInputOrDataAsksEveryTime() throws {
+        let literal = try step("system.runShortcut", ["name": .text("Log"), "input": .text("fixed")],
+                               invocation: ["name": .literal(.text("Log")), "input": .literal(.text("fixed"))])
+        let typed = try step("system.runShortcut", ["name": .text("Log"), "input": .text("milk")],
+                             invocation: ["name": .literal(.text("Log")), "input": .input("note")])
+        let bound = try step("system.runShortcut", ["name": .text("Log"), "input": .text("Hi")],
+                             invocation: ["name": .literal(.text("Log")), "input": .data("state.note")])
+        #expect(!ActionPlan([literal]).needsConfirmation)
+        #expect(ActionPlan([typed]).needsConfirmation)
+        #expect(ActionPlan([bound]).needsConfirmation)
+        #expect(ActionPlan([typed]).confirmationMessage(appName: "Notes") == "Notes wants to run the Shortcut “Log” with “milk”.")
     }
 
     @Test func rateLimitsPerMiniAppAndPerAction() {

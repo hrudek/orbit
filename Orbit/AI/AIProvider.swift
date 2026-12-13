@@ -53,6 +53,8 @@ struct AIConversation: Sendable {
     var turns: [AITurn]
     /// What the conversation generates; Apple Intelligence builds its own short prompt from it.
     var request: MiniAppRequest?
+    /// The manifest schema for this request (Anthropic's tool input schema); nil uses the provider's own.
+    var schema: JSONValue?
 }
 
 protocol AIProvider: Sendable {

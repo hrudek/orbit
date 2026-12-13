@@ -73,9 +73,9 @@ struct ActionGrantSheet: View {
                 ForEach(categories, id: \.self) { category in
                     let info = ActionCatalog.info(category)
                     Section {
-                        ForEach(request.actions[category] ?? []) { action in
-                            Label(action.grantText, systemImage: action.destructive ? "trash" : "checkmark")
-                                .foregroundStyle(action.destructive ? Color.red : Color.primary)
+                        ForEach(request.actions[category] ?? []) { grant in
+                            Label(grant.text, systemImage: grant.spec.destructive ? "trash" : "checkmark")
+                                .foregroundStyle(grant.spec.destructive ? Color.red : Color.primary)
                         }
                     } header: {
                         Label(info.title, systemImage: info.symbol)
@@ -116,7 +116,7 @@ struct MiniAppGrantsList: View {
 
     var body: some View {
         let categories = runner.grantedCategories(for: appID)
-        let actions = runner.grantedActions(for: appID)
+        let grants = runner.grants(for: appID)
         if categories.isEmpty {
             Text("\(appName) has not been allowed to do anything yet. It asks the first time it needs to.")
                 .font(.footnote)
@@ -128,7 +128,7 @@ struct MiniAppGrantsList: View {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(info.title)
-                        Text(actions.filter { $0.category == category }.map(\.grantText).joined(separator: ", "))
+                        Text(grants.filter { $0.spec.category == category }.map(\.text).joined(separator: ", "))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

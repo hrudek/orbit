@@ -169,6 +169,12 @@ public final class MiniAppStateStore: @unchecked Sendable {
         }
     }
 
+    /// Mini-app ids with stored state.
+    public func ids() -> [String] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return names.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }.sorted()
+    }
+
     public func remove(_ id: String) {
         lock.withLock { _ = try? FileManager.default.removeItem(at: url(id)) }
     }

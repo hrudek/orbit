@@ -102,17 +102,22 @@ final class HealthWriter: @unchecked Sendable {
         configuration.activityType = Self.activity(params["activity"]?.text ?? "other")
         let start = now.addingTimeInterval(-(params["minutes"]?.number ?? 1) * 60)
         let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
+        let tag: [String: Any] = [Self.miniAppKey: app.id]
         try await builder.beginCollection(at: start)
+        // The energy sample carries the tag too, so undo deletes it with the workout.
+        var extras: [HKSample] = []
         if let kilocalories = params["kilocalories"]?.number {
             let energy = HKQuantitySample(type: energyType, quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kilocalories),
-                                          start: start, end: now)
+                                          start: start, end: now, metadata: tag)
             try await builder.addSamples([energy])
+            extras.append(energy)
         }
-        try await builder.addMetadata([Self.miniAppKey: app.id])
+        try await builder.addMetadata(tag)
         try await builder.endCollection(at: now)
         guard let workout = try await builder.finishWorkout() else { throw ActionFailure("Health did not save the workout.") }
-        journal.append(ActionJournalEntry(appID: app.id, action: spec.id, kind: .health, identifiers: [workout.uuid.uuidString],
-                                          types: [Self.journalType(workout)]))
+        let saved: [HKObject] = [workout] + extras.map { $0 as HKObject }
+        journal.append(ActionJournalEntry(appID: app.id, action: spec.id, kind: .health, identifiers: saved.map(\.uuid.uuidString),
+                                          types: saved.map(Self.journalType)))
         return "Workout saved to Health"
     }
 
