@@ -1,3 +1,4 @@
+#if canImport(HealthKit)
 import Foundation
 import HealthKit
 import Testing
@@ -88,3 +89,4 @@ private actor Asked {
         identifiers.append(identifier)
     }
 }
+#endif
