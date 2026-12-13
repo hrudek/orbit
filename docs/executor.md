@@ -37,7 +37,8 @@ Orbit syncs on launch and on foreground (at most once a minute), on pull-to-refr
 `orbit.miniapps.changes` since the last revision, then, with „In Executor speichern“ on (the default),
 pushes the phone's changes. A save writes its file at once; its sync state, deletes and syncs go through
 one queue, and a push skips a mini-app whose save is not recorded yet, so they never overwrite each
-other's files or state. A deletion Orbit pushed keeps its revision, so its echo in the next pull is ignored. When a sync wrote or
+other's files or state. A deletion Orbit pushed keeps its revision, so its echo in the next pull is
+ignored. When a sync wrote or
 deleted mini-apps, Orbit reloads them even if the push afterwards failed.
 
 For each mini-app that came from or went to Executor, `executor-sync.json` in the App Group container
@@ -45,7 +46,8 @@ stores the revision and a fingerprint of the version both sides last agreed on. 
 leaves a tombstone until Executor has deleted the app too. Pulling then works like this:
 
 - A changed manifest is validated again (`MiniAppValidator`) and written. Widget timelines are reloaded.
-- A built-in mini-app (`steps`) and a mini-app that only exists on the phone are never touched.
+- A built-in mini-app (`steps`) and a mini-app that only exists on the phone are never touched. If
+  Executor has a different mini-app with the same id, that becomes a conflict.
 - If a mini-app was changed or deleted on the phone since the last sync, a remote change or deletion
   does not replace it. It becomes a conflict („Konflikt · lokal behalten“). Under Executor › Konflikte, or in
   the mini-app's menu, „Executor-Version übernehmen“ takes Executor's version; „Lokal behalten“ publishes
@@ -57,7 +59,8 @@ Pushing calls `orbit.miniapps.put` (source „Orbit iOS“) for mini-apps whose 
 `orbit.miniapps.delete` for tombstones. Each put sends `baseRevision`, the revision both sides last
 agreed on (0 for a new mini-app). If Executor has a newer version, it rejects the put with
 `MINIAPP_CONFLICT`; Orbit then pulls again in the same sync, and the change becomes a conflict instead of
-replacing that version. Each mini-app is pushed on its own: a failed push is listed under the sync status
+replacing that version. If that pull does not bring the newer version, Orbit reads it with
+`orbit.miniapps.get`. Each mini-app is pushed on its own: a failed push is listed under the sync status
 and retried on the next sync without holding back the others. Built-in mini-apps stay local. A synced
 mini-app shows „Über Executor · <source>“.
 

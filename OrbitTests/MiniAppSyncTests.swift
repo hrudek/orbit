@@ -88,14 +88,16 @@ struct MiniAppSyncTests {
         ]), to: &state)
         #expect(report.written.isEmpty)
         #expect(report.deleted.isEmpty)
-        #expect(report.skipped.map(\.id) == ["steps", "mein-zaehler", "mein-zaehler", "kaputt", "anders"])
+        #expect(report.skipped.map(\.id) == ["steps", "kaputt", "anders"])
         #expect(report.skipped[0].reason == "eingebaute Mini-App")
-        #expect(report.skipped[3].reason.contains("unknown data key"))
+        #expect(report.skipped[1].reason.contains("unknown data key"))
+        #expect(report.conflicts.map(\.id) == ["mein-zaehler", "mein-zaehler"])
         #expect(store.manifest(id: "steps") == builtin)
         #expect(store.manifest(id: "mein-zaehler") == phoneOnly)
         #expect(store.manifest(id: "kaputt") == nil)
         #expect(state.revision == 12)
-        #expect(state.apps.isEmpty)
+        #expect(state.apps.keys.sorted() == ["mein-zaehler"])
+        #expect(state.apps["mein-zaehler"]?.conflict == .init(revision: 10, manifest: nil))
     }
 
     /// Synced at revision 3, then edited on the phone without publishing.
@@ -275,6 +277,71 @@ struct MiniAppSyncTests {
         let state = stateStore.load()
         #expect(state.revision == 3)
         #expect(Set(state.apps.keys) == ["hallo-orbit", "neu"])
+    }
+
+    @Test func aNewMiniAppSavedWhileAPullBringsTheSameIDBecomesAConflict() async throws {
+        let pulling = Gate(), approved = Gate()
+        let executor = FakeExecutor([Self.changes(3, [Self.putJSON("x", revision: 3, name: "Agent")]), Self.changes(3)])
+        executor.beforeCall = {
+            await pulling.open()
+            await approved.wait()
+        }
+        let syncer = syncer(executor)
+        let pulled = Task { try await syncer.sync(push: false) { _ in .accept } }
+        await pulling.wait()
+        let recorded = try syncer.save(try local("x", name: "Mine"), base: nil, publish: true)
+        await approved.open()
+        let report = try await pulled.value
+        try await recorded.value
+        #expect(report.conflicts.map(\.id) == ["x"])
+        #expect(stateStore.load().apps["x"]?.conflict?.manifest?["name"] == "Agent")
+
+        let next = try await syncer.sync(push: true) { _ in .accept }
+        #expect(next.failed.isEmpty && next.published.isEmpty)
+        #expect(!executor.calls.contains { $0.path == "tools.orbit.miniapps.put" })
+        #expect(try await syncer.resolve(id: "x", keepPhone: false))
+        #expect(store.manifest(id: "x")?.name == "Agent")
+    }
+
+    @Test func aDeleteSomeoneElseDidFirstForgetsTheMiniApp() async throws {
+        var state = ExecutorSyncState()
+        _ = applier.apply(MiniAppChangeSet(revision: 2, changes: [Self.put("w", revision: 2)]), to: &state)
+        try stateStore.save(state)
+        let executor = FakeExecutor([
+            Self.changes(2), .value(["deleted": false, "revision": 4]),
+            Self.changes(4, [["id": "w", "revision": 3, "deleted": true], Self.putJSON("o", revision: 4)]),
+            .value(["id": "w", "revision": 5, "changed": true]),
+        ])
+        let syncer = syncer(executor)
+        try await syncer.delete(id: "w")
+        _ = try await syncer.sync(push: true) { _ in .accept }
+        #expect(stateStore.load().apps["w"] == nil)
+
+        try await syncer.save(try local("w", name: "Neu"), base: nil, publish: true).value
+        let report = try await syncer.sync(push: true) { _ in .accept }
+        #expect(report.published == ["w"])
+        #expect(executor.calls.last?.input["baseRevision"] == 0)
+    }
+
+    @Test func aRejectedPutThePullDoesNotExplainReadsExecutorsVersion() async throws {
+        var state = ExecutorSyncState(revision: 9)
+        state.apps["wasser"] = .init(revision: 8)
+        try stateStore.save(state)
+        try store.save(try local("wasser", name: "Lokal"))
+        let executor = FakeExecutor([
+            Self.changes(9), Self.changes(9),
+            .value(["id": "wasser", "revision": 6, "source": "claude", "manifest": Self.manifest("wasser", name: "Agent", version: 2)]),
+        ])
+        executor.failures["tools.orbit.miniapps.put"] = .toolFailed(#"MINIAPP_CONFLICT: "wasser" is at revision 6, not baseRevision 8."#)
+        let syncer = syncer(executor)
+        let report = try await syncer.sync(push: true) { _ in .accept }
+        #expect(executor.calls.last?.path == "tools.orbit.miniapps.get")
+        #expect(report.conflicts.map(\.id) == ["wasser"])
+        #expect(report.failed.isEmpty)
+        #expect(stateStore.load().apps["wasser"]?.conflict == .init(revision: 6, source: "claude", manifest: Self.manifest("wasser", name: "Agent", version: 2)))
+
+        _ = try await syncer.resolve(id: "wasser", keepPhone: true)
+        #expect(stateStore.load().apps["wasser"]?.revision == 6)
     }
 
     @Test func aMiniAppRecreatedAfterItsDeletionWasPushedIsNoConflict() async throws {

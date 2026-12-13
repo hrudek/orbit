@@ -178,6 +178,9 @@ struct MiniAppSyncApplier: Sendable {
         let conflict = ExecutorSyncState.Conflict(revision: change.revision, source: change.source, manifest: change.manifest)
 
         if change.deleted {
+            if known.revision == 0, known.conflict == nil, !known.deletedOnPhone {
+                return .unchanged
+            }
             if known.deletedOnPhone || local == nil {
                 state.apps[change.id] = nil
                 return .unchanged
@@ -229,7 +232,10 @@ struct MiniAppSyncApplier: Sendable {
         }
         let remote = MiniAppFingerprint.of(manifest)
         if let local {
-            guard MiniAppFingerprint.of(local) == remote else { return .skipped("nur auf diesem iPhone") }
+            guard MiniAppFingerprint.of(local) == remote else {
+                state.apps[change.id] = .init(revision: 0, conflict: .init(revision: change.revision, source: change.source, manifest: change.manifest))
+                return .conflict("gleiche ID auf diesem iPhone")
+            }
             state.apps[change.id] = .init(source: change.source, revision: change.revision, fingerprint: remote)
             return .unchanged
         }
@@ -326,12 +332,28 @@ final class MiniAppSyncer: Sendable {
                 let rejected = await pushLocalChanges(&state, report: &report, approve: approve)
                 if !rejected.isEmpty {
                     report.merge(try await pull(&state, approve: approve))
-                    for id in rejected where state.apps[id]?.conflict == nil {
-                        report.failed.append(.init(id: id, reason: "in Executor geändert"))
+                    for id in rejected where state.apps[id] != nil && state.apps[id]?.conflict == nil {
+                        do {
+                            state.apps[id]?.conflict = try await executorVersion(of: id, approve: approve)
+                            try stateStore.save(state)
+                            report.conflicts.append(.init(id: id, reason: "in Executor geändert"))
+                        } catch {
+                            report.failed.append(.init(id: id, reason: ExecutorService.message(for: error)))
+                        }
                     }
                 }
             }
             return report
+        }
+    }
+
+    /// Executor's current version of a mini-app the pull did not bring, or its deletion.
+    private func executorVersion(of id: String, approve: @escaping Approver) async throws -> ExecutorSyncState.Conflict {
+        do {
+            let value = try await client.perform(ExecutorConfig.Tool.miniAppGet, input: ["id": .string(id)], approve: approve)
+            return .init(revision: value["revision"]?.int ?? 0, source: value["source"]?.string, manifest: value["manifest"])
+        } catch ExecutorError.toolFailed(let message) where message.contains("No mini-app with id") {
+            return .init(revision: 0, manifest: nil)
         }
     }
 
@@ -355,7 +377,7 @@ final class MiniAppSyncer: Sendable {
             do {
                 if known.deletedOnPhone {
                     let value = try await client.perform(ExecutorConfig.Tool.miniAppDelete, input: ["id": .string(id)], approve: approve)
-                    state.apps[id] = .init(revision: value["revision"]?.int ?? known.revision)
+                    state.apps[id] = value["deleted"]?.bool == false ? nil : .init(revision: value["revision"]?.int ?? known.revision)
                 } else if let local = files.withLock({ applier.store.manifest(id: id) }), MiniAppFingerprint.of(local) != known.fingerprint {
                     let input: JSONValue = ["manifest": try JSONValue.decode(local.encoded()), "source": .string(ExecutorConfig.publishSource),
                                             "baseRevision": .int(known.revision)]
