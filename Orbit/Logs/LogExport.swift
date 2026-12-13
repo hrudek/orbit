@@ -37,7 +37,6 @@ struct LogExport: Sendable {
     func render(_ format: LogExportFormat, maxBytes: Int = fileLimit) -> Rendered {
         let chronological = entries.sorted { $0.date < $1.date }
         let pieces = chronological.map { format == .text ? Data(Self.line(for: $0).utf8) : Self.json(for: $0) }
-        // Room for the header and the truncation note, which grow by a few digits at most.
         let reserve = header(format, included: entries.count, omitted: entries.count, maxBytes: maxBytes).count + 64
         var budget = maxBytes - reserve
         var kept = 0
