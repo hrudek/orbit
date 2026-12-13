@@ -1,0 +1,129 @@
+import Foundation
+import Testing
+
+@MainActor
+final class FakeReaders: SystemDataReading {
+    var access: [Permission: DataAccess] = [:]
+    /// What `request` turns each source into, as if the person tapped "Erlauben".
+    var answers: [Permission: DataAccess] = [:]
+    var requested: [Permission] = []
+    var events: [CalendarEvent] = []
+    var reminders: [ReminderItem] = []
+    var birthdayList: [Birthday] = []
+    var location: Place?
+    var geocoded = 0
+
+    func access(_ source: Permission) async -> DataAccess { access[source] ?? .notDetermined }
+    func request(_ source: Permission) async {
+        requested.append(source)
+        access[source] = answers[source] ?? .denied
+    }
+    func events(in interval: DateInterval) async -> [CalendarEvent] { events }
+    func openReminders() async -> [ReminderItem] { reminders }
+    func birthdays() async -> [Birthday] { birthdayList }
+    func currentLocation() async -> Place? { location }
+    func geocode(_ place: Place) async -> Place {
+        geocoded += 1
+        var place = place
+        place.locality = "Berlin"
+        return place
+    }
+    func battery() -> BatteryStatus { BatteryStatus(level: 0.5, state: .unplugged) }
+    func startMotionUpdates(_ update: @escaping @MainActor (MotionActivity) -> Void) {}
+    func stopMotionUpdates() {}
+}
+
+/// Counts forecast requests and answers with a fixed report.
+final class FakeWeather: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var requests: Int { lock.withLock { count } }
+
+    var client: WeatherClient {
+        WeatherClient { [self] _ in
+            lock.withLock { count += 1 }
+            return Data(WeatherDataTests.json.utf8)
+        }
+    }
+}
+
+@MainActor
+struct SystemDataProviderTests {
+    let readers = FakeReaders()
+    let weather = FakeWeather()
+    let store = SystemDataCacheStore(url: Fixtures.temporaryDirectory().appending(path: "system-data.json"))
+    var now = Date(timeIntervalSince1970: 1_765_534_000)
+
+    func provider() -> (SystemDataProvider, () -> DataSnapshot) {
+        let clock = Clock(now)
+        let provider = SystemDataProvider(readers: readers, weather: weather.client, cacheStore: store,
+                                          calendar: Calendar(identifier: .gregorian), clock: { clock.now })
+        let published = Published()
+        provider.publish = { published.snapshot.replace($0) }
+        return (provider, { published.snapshot })
+    }
+
+    final class Clock {
+        var now: Date
+        init(_ now: Date) { self.now = now }
+    }
+
+    final class Published {
+        var snapshot = DataSnapshot()
+    }
+
+    @Test func readsOnlyAllowedSources() async {
+        readers.access = [.calendar: .granted, .reminders: .denied, .contacts: .limited]
+        readers.events = [CalendarEvent(title: "Arzt", start: now.addingTimeInterval(3600), end: now.addingTimeInterval(7200), calendar: "Privat")]
+        readers.reminders = [ReminderItem(title: "Geheim", due: nil, dueHasTime: false, list: "Privat")]
+        readers.birthdayList = [Birthday(name: "Ada", month: 12, day: 13)]
+        let (provider, snapshot) = provider()
+        await provider.refresh()
+        let points = snapshot().points
+        #expect(points["calendar.next.title"]?.value == .text("Arzt"))
+        #expect(points["reminders.open.count"] == nil)
+        #expect(points["contacts.birthdays.count"] != nil)
+        #expect(points["device.battery.level"]?.value == .number(0.5))
+        #expect(points["weather.updated"] == nil)
+    }
+
+    @Test func revokedAccessClearsTheKeys() async {
+        readers.access = [.calendar: .granted]
+        readers.events = [CalendarEvent(title: "Arzt", start: now.addingTimeInterval(3600), end: now.addingTimeInterval(7200), calendar: "Privat")]
+        let (provider, snapshot) = provider()
+        await provider.refresh()
+        #expect(snapshot().points["calendar.next.title"] != nil)
+        readers.access[.calendar] = .denied
+        await provider.refresh()
+        #expect(!snapshot().points.keys.contains { $0.hasPrefix("calendar.") })
+    }
+
+    @Test func weatherAndGeocodingOnlyWhenNeeded() async throws {
+        readers.access = [.location: .granted]
+        readers.location = Place(latitude: 52.52, longitude: 13.42, locality: nil, name: nil, updatedAt: now)
+        let (provider, snapshot) = provider()
+        await provider.refresh()
+        #expect(weather.requests == 1)
+        #expect(readers.geocoded == 1)
+        #expect(snapshot().points["location.place"]?.value == .text("Berlin"))
+        #expect(snapshot().points["weather.condition"] != nil)
+        // A few meters further and a moment later: nothing is fetched again.
+        readers.location = Place(latitude: 52.5201, longitude: 13.4201, locality: nil, name: nil, updatedAt: now)
+        await provider.refresh()
+        #expect(weather.requests == 1)
+        #expect(readers.geocoded == 1)
+        #expect(store.load().weather != nil)
+    }
+
+    @Test func allowAllAsksOnlyWhatIOSStillAsks() async {
+        readers.access = [.health: .requested, .calendar: .denied, .reminders: .notDetermined, .location: .notDetermined,
+                          .contacts: .notDetermined, .motion: .unavailable]
+        readers.answers = [.reminders: .granted, .location: .granted, .contacts: .limited]
+        let permissions = DataPermissions(readers: readers)
+        await permissions.requestAll()
+        #expect(readers.requested == [.reminders, .location, .contacts])
+        #expect(permissions.access[.location] == .granted)
+        #expect(permissions.readable == [.health, .reminders, .location, .contacts])
+        #expect(!permissions.isRequesting)
+    }
+}

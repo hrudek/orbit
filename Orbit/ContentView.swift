@@ -10,6 +10,7 @@ struct ContentView: View {
     @State private var deleting: MiniAppManifest?
     @State private var t3Task: T3TaskDraft?
     @State private var failure: String?
+    @State private var offerDataAccess = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
 
@@ -61,6 +62,12 @@ struct ContentView: View {
                 save($0, base: composer.original)
             }
         }
+        .sheet(isPresented: $offerDataAccess) {
+            PermissionsOnboarding(permissions: model.permissions, changed: model.dataAccessChanged) {
+                DataAccessOnboarding.markOffered()
+                offerDataAccess = false
+            }
+        }
         .sheet(item: $t3Task) { draft in
             T3TaskSheet(executor: model.executor, miniApp: draft.miniApp, instruction: "")
         }
@@ -93,6 +100,7 @@ struct ContentView: View {
         }
         .task {
             watch.start()
+            offerDataAccess = DataAccessOnboarding.isDue && !model.demoMode
             if let route = UserDefaults.standard.string(forKey: "OrbitRoute").flatMap(OrbitRoute.init(route:)) {
                 open(route)
             }
@@ -136,6 +144,8 @@ struct ContentView: View {
             WatchScreen(state: watch.state, status: status(of: .watch))
         case .setup(.keyboard):
             KeyboardScreen(status: status(of: .keyboard))
+        case .setup(.permissions):
+            PermissionsScreen(permissions: model.permissions, changed: model.dataAccessChanged)
         case .setup(.ai):
             AIProvidersScreen(model: model)
         case .setup(.executor):
@@ -171,6 +181,8 @@ struct ContentView: View {
             case .disabled: SetupStatus("Aus", .orange)
             case .unknown: SetupStatus("In Einstellungen prüfen", .secondary)
             }
+        case .permissions:
+            model.permissions.status
         case .ai:
             model.aiReady ? SetupStatus("Bereit", .green) : SetupStatus("Kein Schlüssel", .orange)
         case .executor:

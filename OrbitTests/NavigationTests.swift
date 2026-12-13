@@ -8,6 +8,7 @@ struct NavigationTests {
         #expect(OrbitRoute(route: "widgets") == OrbitRoute(destination: .setup(.widgets)))
         #expect(OrbitRoute(route: "watch") == OrbitRoute(destination: .setup(.watch)))
         #expect(OrbitRoute(route: "keyboard") == OrbitRoute(destination: .setup(.keyboard)))
+        #expect(OrbitRoute(route: "permissions") == OrbitRoute(destination: .setup(.permissions)))
         #expect(OrbitRoute(route: "ai") == OrbitRoute(destination: .setup(.ai)))
         #expect(OrbitRoute(route: "executor") == OrbitRoute(destination: .setup(.executor)))
     }

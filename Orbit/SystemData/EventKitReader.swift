@@ -1,0 +1,54 @@
+import CoreGraphics
+import EventKit
+
+/// Calendar and reminder reads for the app and the widgets. EKEventStore is thread-safe.
+final class EventKitReader: @unchecked Sendable {
+    let store = EKEventStore()
+
+    static var calendarAccess: DataAccess { DataAccess(EKEventStore.authorizationStatus(for: .event)) }
+    static var reminderAccess: DataAccess { DataAccess(EKEventStore.authorizationStatus(for: .reminder)) }
+
+    func events(in interval: DateInterval) -> [CalendarEvent] {
+        let predicate = store.predicateForEvents(withStart: interval.start, end: interval.end, calendars: nil)
+        return store.events(matching: predicate).map { event in
+            CalendarEvent(title: event.title ?? "", start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
+                          location: event.location, calendar: event.calendar?.title ?? "",
+                          color: event.calendar?.cgColor.flatMap(Self.hex))
+        }
+    }
+
+    func openReminders() async -> [ReminderItem] {
+        let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
+        return await withCheckedContinuation { continuation in
+            store.fetchReminders(matching: predicate) { reminders in
+                continuation.resume(returning: (reminders ?? []).map(Self.item))
+            }
+        }
+    }
+
+    static func item(_ reminder: EKReminder) -> ReminderItem {
+        let components = reminder.dueDateComponents
+        let due = components.flatMap { ($0.calendar ?? .current).date(from: $0) }
+        return ReminderItem(title: reminder.title ?? "", due: due, dueHasTime: components?.hour != nil,
+                            list: reminder.calendar?.title ?? "")
+    }
+
+    static func hex(_ color: CGColor) -> String? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let rgb = color.converted(to: space, intent: .defaultIntent, options: nil)?.components, rgb.count >= 3 else { return nil }
+        let bytes = rgb.prefix(3).map { Int((min(max($0, 0), 1) * 255).rounded()) }
+        return "#" + bytes.map { String(format: "%02X", $0) }.joined()
+    }
+}
+
+extension DataAccess {
+    init(_ status: EKAuthorizationStatus) {
+        switch status {
+        case .fullAccess: self = .granted
+        case .writeOnly: self = .writeOnly
+        case .notDetermined: self = .notDetermined
+        case .restricted: self = .restricted
+        default: self = .denied
+        }
+    }
+}

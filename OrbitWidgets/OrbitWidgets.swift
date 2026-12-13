@@ -102,7 +102,8 @@ struct MiniAppProvider: AppIntentTimelineProvider {
     func snapshot(for configuration: SelectMiniAppIntent, in context: Context) async -> MiniAppEntry {
         let now = Date.now
         let manifest = MiniAppCatalog.manifest(for: configuration)
-        var snapshot = await WidgetData.snapshot(for: manifest, stored: SnapshotStore.shared.load(), at: now)
+        let stored = await WidgetData.snapshot(for: manifest, stored: SnapshotStore.shared.load(), at: now)
+        var snapshot = await WidgetSystemData.entries(for: WidgetSystemData.sources(of: manifest), stored: stored, at: now)[0].1
         if context.isPreview, snapshot.points.isEmpty {
             snapshot.merge(DataSnapshot.steps(6_843, at: now))
         }
@@ -112,10 +113,16 @@ struct MiniAppProvider: AppIntentTimelineProvider {
     func timeline(for configuration: SelectMiniAppIntent, in context: Context) async -> Timeline<MiniAppEntry> {
         let now = Date.now
         let manifest = MiniAppCatalog.manifest(for: configuration)
-        let snapshot = await WidgetData.snapshot(for: manifest, stored: SnapshotStore.shared.load(), at: now)
+        let stored = await WidgetData.snapshot(for: manifest, stored: SnapshotStore.shared.load(), at: now)
         let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
-        let entries = [now, midnight].map { MiniAppEntry(date: $0, manifest: manifest, snapshot: snapshot) }
-        let refresh = WidgetData.readsHealth(manifest) ? min(midnight, now.addingTimeInterval(60 * 60)) : midnight
+        let sources = WidgetSystemData.sources(of: manifest)
+        var entries = await WidgetSystemData.entries(for: sources, stored: stored, at: now)
+            .map { MiniAppEntry(date: $0.0, manifest: manifest, snapshot: $0.1) }
+        if let last = entries.last, last.date < midnight {
+            entries.append(MiniAppEntry(date: midnight, manifest: manifest, snapshot: last.snapshot))
+        }
+        let hourly = WidgetData.readsHealth(manifest) || !sources.isEmpty
+        let refresh = hourly ? min(midnight, now.addingTimeInterval(60 * 60)) : midnight
         return Timeline(entries: entries, policy: .after(refresh))
     }
 }
