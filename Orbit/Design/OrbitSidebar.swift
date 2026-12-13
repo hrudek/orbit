@@ -118,7 +118,6 @@ struct OrbitSidebar: View {
 
     private var footer: some View {
         VStack(spacing: 2) {
-            row("Logs", symbol: "list.bullet.rectangle", destination: .logs)
             row("Settings", symbol: "gearshape", destination: .settings, trailing: content.version,
                 attention: content.needsAttention)
         }
@@ -247,7 +246,6 @@ struct OrbitRail: View {
             .buttonStyle(.plain)
             .accessibilityLabel("New mini-app")
             Spacer(minLength: 8)
-            icon("list.bullet.rectangle", label: "Logs", destination: .logs)
             icon("gearshape", label: "Settings", destination: .settings)
         }
         .padding(.vertical, 12)

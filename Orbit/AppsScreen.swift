@@ -49,9 +49,6 @@ struct AppsScreen: View {
                             tile("Settings", action: { open(.settings) }) {
                                 OrbitSystemIcon(symbol: "gearshape", size: 56)
                             }
-                            tile("Logs", action: { open(.logs) }) {
-                                OrbitSystemIcon(symbol: "list.bullet.rectangle", size: 56)
-                            }
                         }
                     }
                 }
