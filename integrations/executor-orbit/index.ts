@@ -17,8 +17,6 @@ const requirements = {};
 type Query = QueryContext<typeof requirements>;
 type Mutation = MutationContext<typeof requirements>;
 
-const builtInIds = new Set(["steps", "schritte"]);
-
 type Row = {
   id: string;
   name: string;
@@ -95,7 +93,7 @@ const put = mutation(
   {
     description:
       "Create or replace a mini-app. Validates the manifest against the Orbit format (formatVersion 1) and " +
-      "rejects it with every problem listed; raise manifest.version on each change. Built-in ids cannot be replaced. " +
+      "rejects it with every problem listed; raise manifest.version on each change. " +
       "Pass baseRevision (the revision you last read, 0 for a new mini-app) to fail with MINIAPP_CONFLICT instead of " +
       "replacing a newer version.",
     input: object({
@@ -108,9 +106,6 @@ const put = mutation(
     const issues = validateManifest(manifest);
     if (issues.length > 0) throw new Error(describeIssues(issues));
     const { id, name, version } = manifest as { id: string; name: string; version: number };
-    if (builtInIds.has(id)) {
-      throw new Error(`"${id}" is a built-in Orbit mini-app and cannot be replaced. Choose another id.`);
-    }
     const text = JSON.stringify(manifest);
     return sql.transaction(() => {
       const existing = liveRow(sql, id);
@@ -141,7 +136,6 @@ const put = mutation(
 const remove = mutation(
   { description: "Delete a stored mini-app; the phone removes it on its next sync", input: object({ id: idInput }) },
   async ({ sql }: Mutation, { id }) => {
-    if (builtInIds.has(id)) throw new Error(`"${id}" is a built-in Orbit mini-app and cannot be deleted.`);
     return sql.transaction(() => {
       if (!liveRow(sql, id)) return { deleted: false, revision: currentRevision(sql) };
       const revision = currentRevision(sql) + 1;

@@ -23,7 +23,7 @@ here reaches the phone on its next sync, without an app release.
 Workflow: `validate`, fix every issue, then `put` with `source` naming yourself, such as
 `"t3-code thread <id>"` or `"claude"`. To change a mini-app, `get` it, edit it, raise `version` by
 one and `put` it again with `baseRevision` set to the `revision` from `get`, so a change made on the
-phone meanwhile is not overwritten; on `MINIAPP_CONFLICT`, `get` it again and merge. `steps` (Schritte) is built into Orbit and cannot be replaced or deleted.
+phone meanwhile is not overwritten; on `MINIAPP_CONFLICT`, `get` it again and merge.
 
 ## Manifest
 

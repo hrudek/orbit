@@ -6,8 +6,8 @@ import { templateKeys, validateManifest } from "../validate.js";
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const hallo = () => read("examples/hallo-orbit.json");
 
-test("accepts the built-in Schritte manifest and the Hallo Orbit example", () => {
-  assert.deepEqual(validateManifest(read("../../Orbit/MiniApps/steps.miniapp.json")), []);
+test("accepts the steps example and the Hallo Orbit example", () => {
+  assert.deepEqual(validateManifest(read("../../docs/examples/steps.miniapp.json")), []);
   assert.deepEqual(validateManifest(hallo()), []);
 });
 

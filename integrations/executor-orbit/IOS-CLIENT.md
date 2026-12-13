@@ -187,7 +187,7 @@ Read `execution.value.ok`; on `false` the call failed and `execution.value.error
 1. Load the last `revision` from the App Group (0 on first run).
 2. Call `tools.orbit.miniapps.changes` with `{ "sinceRevision": revision }`.
 3. For each change, in order: `deleted: true` removes `MiniApps/<id>.json`; otherwise write
-   `manifest` there. Skip `steps`; the bundled Schritte wins. The server validated every manifest
+   `manifest` there. The server validated every manifest
    against the same schema as `MiniAppValidator`. Keep a mini-app that was changed or deleted on the
    phone since the last sync instead of overwriting it (a conflict).
 4. Save the revision of the last change that was applied and reload widgets if anything changed.
