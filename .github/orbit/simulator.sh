@@ -67,17 +67,28 @@ done < "$RUNNER_TEMP/simulator-logs/devices.txt"
     "$RUNNER_TEMP/simulator-logs/devicetypes.json"
 } >> "$summary"
 
-# Every simulator boots in the background while the apps build: booting, the iPhone Duo above all, takes minutes,
-# and `simctl boot` itself blocks until the device is up.
+# Booting takes minutes (the iPhone Duo above all), so it overlaps other work, but never more than one boot beside
+# heavy work: three simulators booting next to the build starved the runner until it lost its connection. The
+# first one (the test iPhone) boots during the build; each next one while the previous is screenshotted.
 udids=()
+booting=()
 for device in "${devices[@]}"; do
   IFS='|' read -r name type runtime _ <<< "$device"
-  udid=$(xcrun simctl create "Orbit $name" "$type" "$runtime")
-  udids+=("$udid")
-  { xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b; } > "$RUNNER_TEMP/simulator-logs/boot-$name.log" 2>&1 &
+  udids+=("$(xcrun simctl create "Orbit $name" "$type" "$runtime")")
+  booting+=(false)
 done
+boot_in_background() {
+  local index=$1 name
+  (( index < ${#udids[@]} )) || return 0
+  [[ "${booting[$index]}" == false ]] || return 0
+  booting[index]=true
+  IFS='|' read -r name _ <<< "${devices[$index]}"
+  { xcrun simctl boot "${udids[$index]}"; xcrun simctl bootstatus "${udids[$index]}" -b; } \
+    > "$RUNNER_TEMP/simulator-logs/boot-$name.log" 2>&1 &
+}
+boot_in_background 0
 
-step 'Created and started booting the simulators'
+step 'Created the simulators'
 build Orbit 'iOS Simulator'
 build OrbitWatch 'watchOS Simulator'
 
@@ -217,6 +228,8 @@ done
 
 for index in "${!devices[@]}"; do
   IFS='|' read -r name _ _ platform <<< "${devices[$index]}"
+  boot_in_background "$index"
+  boot_in_background $((index + 1))
   if [[ "$platform" == watchOS ]]; then
     shoot "$name" "${udids[$index]}" "$watch_app" dev.rudek.orbit.watchkitapp
   else
