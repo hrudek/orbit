@@ -4,6 +4,7 @@ import Testing
 struct NavigationTests {
     @Test func parsesSectionRoutes() {
         #expect(OrbitRoute(route: "overview") == OrbitRoute(destination: .overview))
+        #expect(OrbitRoute(route: "health") == OrbitRoute(destination: .setup(.health)))
         #expect(OrbitRoute(route: "widgets") == OrbitRoute(destination: .setup(.widgets)))
         #expect(OrbitRoute(route: "watch") == OrbitRoute(destination: .setup(.watch)))
         #expect(OrbitRoute(route: "keyboard") == OrbitRoute(destination: .setup(.keyboard)))

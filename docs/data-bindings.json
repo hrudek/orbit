@@ -1,0 +1,525 @@
+{
+  "$comment": "The one source of mini-app data keys. scripts/generate-bindings.mjs writes Shared/MiniApp/DataBindings.generated.swift, the data keys in docs/miniapp.schema.json and the Data keys section of docs/miniapp-format.md from it.",
+  "displays": {
+    "count": "Whole number: 6.843",
+    "decimal": "One fraction digit: 23,4",
+    "percent": "A fraction as percent: 0.97 → 97 %",
+    "duration": "Seconds as hours and minutes: 7 Std., 32 Min.",
+    "distance": "Meters as km, or mi where the region uses miles: 4,2 km",
+    "height": "Meters as m, or feet and inches: 1,80 m",
+    "length": "Meters as cm or m, or inches: 74 cm",
+    "weight": "Kilograms as kg, or lb in the US: 72,5 kg",
+    "energy": "Kilocalories: 420 kcal",
+    "temperature": "Degrees Celsius as °C, or °F in the US: 36,6 °C",
+    "speed": "Meters per second as km/h, or mph where the region uses miles: 5,2 km/h",
+    "water": "Milliliters as ml or l, or fl oz in the US: 1,5 l",
+    "swimDistance": "Meters as m, or yd in the US: 1.500 m",
+    "depth": "Meters as m, or ft in the US: 12,5 m",
+    "symbol": "The number with the unit symbol given for the key: 62 /min"
+  },
+  "sources": [
+    {
+      "source": "clock",
+      "title": "Datum und Uhrzeit",
+      "keys": [
+        { "key": "date.now", "kind": "date", "summary": "The time the view is drawn (the widget entry's date)." }
+      ]
+    },
+    {
+      "source": "steps",
+      "identifiers": ["HKQuantityTypeIdentifierStepCount"],
+      "title": "Schritte",
+      "summary": "Today's steps from HealthKit and, while the app is open, the motion coprocessor.",
+      "keys": [
+        { "key": "health.steps.today", "kind": "number", "display": "count", "summary": "Steps since midnight (HealthKit, CoreMotion while the app is open). Reads 0 after midnight until new data arrives." },
+        { "key": "health.steps.goal", "kind": "number", "display": "count", "summary": "Daily step goal (10 000)." },
+        { "key": "health.steps.progress", "kind": "number", "display": "percent", "summary": "`today / goal`, for `percent`. Reads 0 after midnight until new data arrives." },
+        { "key": "health.steps.updated", "kind": "date", "summary": "When the step count was last updated." }
+      ]
+    },
+    {
+      "source": "sleep",
+      "identifiers": ["HKCategoryTypeIdentifierSleepAnalysis"],
+      "title": "Schlaf",
+      "noData": "Keine Schlafdaten",
+      "summary": "Last night: the latest sleep session that ended in the last 24 hours with at least 3 hours asleep, else the longest one that ended in that time. Samples from all sources are merged first: where they overlap, awake wins over a sleep stage (when any source saw the owner awake, that time counts as awake), a stage over unspecified sleep, unspecified sleep over in bed, so no time counts twice. Samples less than an hour apart belong to one session. The values read as missing 24 hours after the session ended.",
+      "keys": [
+        { "key": "health.sleep.asleep", "field": "asleep", "kind": "number", "display": "duration", "summary": "Time asleep last night (all stages)." },
+        { "key": "health.sleep.inBed", "field": "inBed", "kind": "number", "display": "duration", "summary": "Time any sample of last night's session covers: in bed, asleep or awake." },
+        { "key": "health.sleep.bedtime", "field": "bedtime", "kind": "date", "summary": "When last night's session started." },
+        { "key": "health.sleep.wakeTime", "field": "wakeTime", "kind": "date", "summary": "When last night's session ended." },
+        { "key": "health.sleep.core", "field": "core", "kind": "number", "display": "duration", "summary": "Core sleep last night." },
+        { "key": "health.sleep.deep", "field": "deep", "kind": "number", "display": "duration", "summary": "Deep sleep last night." },
+        { "key": "health.sleep.rem", "field": "rem", "kind": "number", "display": "duration", "summary": "REM sleep last night." },
+        { "key": "health.sleep.awake", "field": "awake", "kind": "number", "display": "duration", "summary": "Time awake during last night's session." },
+        { "key": "health.sleep.asleepAvg7d", "field": "asleepAvg7d", "kind": "number", "display": "duration", "summary": "Average time asleep per night over the last 7 days (the main session of each day that has one)." }
+      ]
+    },
+    {
+      "source": "workout",
+      "identifiers": ["HKWorkoutTypeIdentifier"],
+      "title": "Trainings",
+      "noData": "Keine Trainings",
+      "keys": [
+        { "key": "health.workout.last.type", "field": "lastType", "kind": "text", "summary": "Activity of the latest workout, in German (`Laufen`)." },
+        { "key": "health.workout.last.start", "field": "lastStart", "kind": "date", "summary": "When the latest workout started." },
+        { "key": "health.workout.last.end", "field": "lastEnd", "kind": "date", "summary": "When the latest workout ended." },
+        { "key": "health.workout.last.duration", "field": "lastDuration", "kind": "number", "display": "duration", "summary": "Duration of the latest workout." },
+        { "key": "health.workout.last.activeEnergy", "field": "lastActiveEnergy", "kind": "number", "display": "energy", "summary": "Active energy of the latest workout." },
+        { "key": "health.workout.last.distance", "field": "lastDistance", "kind": "number", "display": "distance", "summary": "Distance of the latest workout; missing for workouts without one." },
+        { "key": "health.workout.today.count", "field": "todayCount", "kind": "number", "display": "count", "summary": "Workouts since midnight." },
+        { "key": "health.workout.today.duration", "field": "todayDuration", "kind": "number", "display": "duration", "summary": "Workout time since midnight." },
+        { "key": "health.workout.week.count", "field": "weekCount", "kind": "number", "display": "count", "summary": "Workouts this calendar week (the region's first weekday)." },
+        { "key": "health.workout.week.duration", "field": "weekDuration", "kind": "number", "display": "duration", "summary": "Workout time this calendar week." },
+        { "key": "health.workout.week.activeEnergy", "field": "weekActiveEnergy", "kind": "number", "display": "energy", "summary": "Active energy of this calendar week's workouts." }
+      ]
+    },
+    {
+      "source": "activity",
+      "title": "Aktivitätsringe",
+      "noData": "Keine Aktivitätsdaten",
+      "summary": "Today's Activity rings, as the Fitness app shows them. The Move ring counts active calories or, in the Move time mode (`health.characteristic.activityMoveMode`), minutes.",
+      "keys": [
+        { "key": "health.activity.move", "field": "move", "kind": "number", "display": "energy", "summary": "Move ring in calories: active energy today; missing when the owner uses Move time instead." },
+        { "key": "health.activity.moveGoal", "field": "moveGoal", "kind": "number", "display": "energy", "summary": "Move goal in calories; missing when the owner uses Move time instead." },
+        { "key": "health.activity.moveTime", "field": "moveTime", "kind": "number", "display": "duration", "summary": "Move ring in minutes (the Move time mode): move time today; missing in the calorie mode." },
+        { "key": "health.activity.moveTimeGoal", "field": "moveTimeGoal", "kind": "number", "display": "duration", "summary": "Move time goal; missing in the calorie mode." },
+        { "key": "health.activity.moveProgress", "field": "moveProgress", "kind": "number", "display": "percent", "summary": "Move ring progress in whichever mode the owner uses (1 = closed), for `percent` or a ring with goal 1." },
+        { "key": "health.activity.exercise", "field": "exercise", "kind": "number", "display": "duration", "summary": "Exercise ring: exercise time today." },
+        { "key": "health.activity.exerciseGoal", "field": "exerciseGoal", "kind": "number", "display": "duration", "summary": "Exercise goal." },
+        { "key": "health.activity.stand", "field": "stand", "kind": "number", "display": "count", "summary": "Stand ring: stand hours today." },
+        { "key": "health.activity.standGoal", "field": "standGoal", "kind": "number", "display": "count", "summary": "Stand goal in hours." }
+      ]
+    },
+    {
+      "source": "characteristic",
+      "identifiers": ["HKCharacteristicTypeIdentifierDateOfBirth", "HKCharacteristicTypeIdentifierBiologicalSex", "HKCharacteristicTypeIdentifierBloodType",
+        "HKCharacteristicTypeIdentifierFitzpatrickSkinType", "HKCharacteristicTypeIdentifierWheelchairUse", "HKCharacteristicTypeIdentifierActivityMoveMode"],
+      "title": "Profil",
+      "noData": "Keine Profildaten",
+      "summary": "What the owner entered in the Health profile; texts are German.",
+      "keys": [
+        { "key": "health.characteristic.dateOfBirth", "field": "dateOfBirth", "kind": "date", "summary": "Date of birth." },
+        { "key": "health.characteristic.age", "field": "age", "kind": "number", "display": "count", "summary": "Age in years." },
+        { "key": "health.characteristic.biologicalSex", "field": "biologicalSex", "kind": "text", "summary": "`weiblich`, `männlich` or `divers`." },
+        { "key": "health.characteristic.bloodType", "field": "bloodType", "kind": "text", "summary": "Blood type, e.g. `A+`." },
+        { "key": "health.characteristic.fitzpatrickSkinType", "field": "fitzpatrickSkinType", "kind": "text", "summary": "Skin type `I` to `VI`." },
+        { "key": "health.characteristic.wheelchairUse", "field": "wheelchairUse", "kind": "text", "summary": "`ja` or `nein`." },
+        { "key": "health.characteristic.activityMoveMode", "field": "activityMoveMode", "kind": "text", "summary": "`Aktivkalorien` or `Bewegungsminuten`." }
+      ]
+    },
+    {
+      "source": "stateOfMind",
+      "identifiers": ["HKDataTypeIdentifierStateOfMind"],
+      "title": "Gefühle und Stimmung",
+      "noData": "Keine Gefühle oder Stimmungen erfasst",
+      "summary": "State of mind entries from the Health app's mood log (momentary emotions and daily moods). Valence runs from -1 (very unpleasant) to 1 (very pleasant); texts are German.",
+      "keys": [
+        { "key": "health.stateOfMind.latest.valence", "field": "latestValence", "kind": "number", "display": "decimal", "summary": "Valence of the latest entry, -1 to 1." },
+        { "key": "health.stateOfMind.latest.feeling", "field": "latestFeeling", "kind": "text", "summary": "The latest entry's valence in words: `sehr unangenehm` to `sehr angenehm`." },
+        { "key": "health.stateOfMind.latest.kind", "field": "latestKind", "kind": "text", "summary": "`Gefühl` (a momentary emotion) or `Tagesstimmung` (a daily mood)." },
+        { "key": "health.stateOfMind.latest.labels", "field": "latestLabels", "kind": "text", "summary": "The latest entry's labels, e.g. `Ruhig, Dankbar`; missing without labels." },
+        { "key": "health.stateOfMind.latest.associations", "field": "latestAssociations", "kind": "text", "summary": "What the latest entry relates to, e.g. `Arbeit, Familie`; missing without any." },
+        { "key": "health.stateOfMind.latest.date", "field": "latestDate", "kind": "date", "summary": "When the latest entry was logged." },
+        { "key": "health.stateOfMind.count7d", "field": "count7d", "kind": "number", "display": "count", "summary": "Entries in the 7 days before today." },
+        { "key": "health.stateOfMind.valenceAvg7d", "field": "valenceAvg7d", "kind": "number", "display": "decimal", "summary": "Average valence of the entries in the 7 days before today." }
+      ]
+    },
+    {
+      "source": "assessment",
+      "identifiers": ["HKScoredAssessmentTypeIdentifierGAD7", "HKScoredAssessmentTypeIdentifierPHQ9"],
+      "title": "Fragebögen zur psychischen Gesundheit",
+      "noData": "Kein Fragebogen ausgefüllt",
+      "summary": "The latest anxiety (GAD-7) and depression (PHQ-9) questionnaires from the Health app; risk texts are German.",
+      "keys": [
+        { "key": "health.gad7.score", "field": "gad7Score", "kind": "number", "display": "count", "summary": "Score of the latest GAD-7 questionnaire, 0 to 21." },
+        { "key": "health.gad7.risk", "field": "gad7Risk", "kind": "text", "summary": "Its anxiety risk: `minimal`, `leicht`, `mittelgradig` or `schwer`." },
+        { "key": "health.gad7.date", "field": "gad7Date", "kind": "date", "summary": "When it was filled in." },
+        { "key": "health.phq9.score", "field": "phq9Score", "kind": "number", "display": "count", "summary": "Score of the latest PHQ-9 questionnaire, 0 to 27." },
+        { "key": "health.phq9.risk", "field": "phq9Risk", "kind": "text", "summary": "Its depression risk: `minimal`, `leicht`, `mittelgradig`, `mittelgradig bis schwer` or `schwer`." },
+        { "key": "health.phq9.date", "field": "phq9Date", "kind": "date", "summary": "When it was filled in." }
+      ]
+    },
+    {
+      "source": "ecg",
+      "title": "EKG",
+      "noData": "Keine EKGs",
+      "summary": "Electrocardiograms recorded with the ECG app on Apple Watch; texts are German.",
+      "keys": [
+        { "key": "health.ecg.latest.classification", "field": "latestClassification", "kind": "text", "summary": "Result of the latest ECG, e.g. `Sinusrhythmus`, `Vorhofflimmern` or `Nicht eindeutig: hohe Herzfrequenz`." },
+        { "key": "health.ecg.latest.averageHeartRate", "field": "latestAverageHeartRate", "kind": "number", "display": "symbol", "symbol": "/min", "summary": "Average heart rate during the latest ECG." },
+        { "key": "health.ecg.latest.symptoms", "field": "latestSymptoms", "kind": "text", "summary": "`Symptome` or `keine Symptome`, as entered after the latest ECG; missing when nothing was entered." },
+        { "key": "health.ecg.latest.date", "field": "latestDate", "kind": "date", "summary": "When the latest ECG was recorded." },
+        { "key": "health.ecg.count7d", "field": "count7d", "kind": "number", "display": "count", "summary": "ECGs in the 7 days before today." }
+      ]
+    },
+    {
+      "source": "recordings",
+      "identifiers": ["HKDataTypeIdentifierHeartbeatSeries"],
+      "title": "Hörtests und Herzschlagreihen",
+      "noData": "Keine Hörtests oder Herzschlagreihen",
+      "summary": "Audiograms and beat-to-beat heartbeat series have no single value to show; these keys say when the latest was recorded.",
+      "keys": [
+        { "key": "health.audiogram.latestDate", "field": "audiogramDate", "kind": "date", "summary": "When the latest hearing test (audiogram) was taken." },
+        { "key": "health.heartbeatSeries.latestDate", "field": "heartbeatSeriesDate", "kind": "date", "summary": "When the latest heartbeat series was recorded (Apple Watch records them with HRV and irregular-rhythm checks)." }
+      ]
+    },
+    {
+      "source": "medication",
+      "identifiers": ["HKDataTypeIdentifierUserAnnotatedMedicationConcept", "HKMedicationDoseEventTypeIdentifierMedicationDoseEvent"],
+      "perObject": true,
+      "title": "Medikamente",
+      "noData": "Keine Medikamente freigegeben",
+      "summary": "Medications from the Health app and their logged doses. iOS shares them only after the separate step „Medikamente & Sehhilfen freigeben“, where the owner picks each medication; until then and for unshared medications these keys are missing. HealthKit does not share schedules, so there is no next-dose key.",
+      "keys": [
+        { "key": "health.medications.active.count", "field": "activeCount", "kind": "number", "display": "count", "summary": "Shared medications that are not archived." },
+        { "key": "health.medications.active.names", "field": "activeNames", "kind": "text", "summary": "Their names (the nickname when set), e.g. `Ibuprofen, Vitamin D`." },
+        { "key": "health.medications.today.scheduled", "field": "todayScheduled", "kind": "number", "display": "count", "summary": "Scheduled doses whose scheduled time is today, logged or not; doses taken as needed count by when they were logged." },
+        { "key": "health.medications.today.taken", "field": "todayTaken", "kind": "number", "display": "count", "summary": "Doses scheduled for today that were marked as taken, plus doses taken as needed today (by when they were logged)." },
+        { "key": "health.medications.today.skipped", "field": "todaySkipped", "kind": "number", "display": "count", "summary": "Doses scheduled for today that were marked as skipped." },
+        { "key": "health.medications.today.missed", "field": "todayMissed", "kind": "number", "display": "count", "summary": "Scheduled doses of today whose reminder got no answer; doses not logged yet do not count." },
+        { "key": "health.medications.lastTaken.name", "field": "lastTakenName", "kind": "text", "summary": "The medication of the latest dose marked as taken." },
+        { "key": "health.medications.lastTaken.date", "field": "lastTakenDate", "kind": "date", "summary": "When that dose was taken." }
+      ]
+    },
+    {
+      "source": "visionPrescription",
+      "identifiers": ["HKVisionPrescriptionTypeIdentifier"],
+      "perObject": true,
+      "title": "Sehhilfen",
+      "noData": "Keine Sehhilfen-Rezepte freigegeben",
+      "summary": "Glasses and contact lens prescriptions from the Health app. iOS shares them only after the step „Medikamente & Sehhilfen freigeben“, where the owner picks each prescription.",
+      "keys": [
+        { "key": "health.visionPrescription.latest.type", "field": "latestType", "kind": "text", "summary": "`Brille` or `Kontaktlinsen`." },
+        { "key": "health.visionPrescription.latest.issued", "field": "latestIssued", "kind": "date", "summary": "When the latest prescription was issued." },
+        { "key": "health.visionPrescription.latest.expires", "field": "latestExpires", "kind": "date", "summary": "When it expires; missing without an expiry date." }
+      ]
+    }
+  ],
+  "characteristicValues": {
+    "biologicalSex": { "1": "weiblich", "2": "männlich", "3": "divers" },
+    "bloodType": { "1": "A+", "2": "A−", "3": "B+", "4": "B−", "5": "AB+", "6": "AB−", "7": "0+", "8": "0−" },
+    "fitzpatrickSkinType": { "1": "I", "2": "II", "3": "III", "4": "IV", "5": "V", "6": "VI" },
+    "wheelchairUse": { "1": "nein", "2": "ja" },
+    "activityMoveMode": { "1": "Aktivkalorien", "2": "Bewegungsminuten" }
+  },
+  "healthKitNames": {
+    "$comment": "German texts by Swift case name; the generated Orbit/Health/HealthKitNames.generated.swift keys them by the HealthKit enums, so the compiler checks every name.",
+    "HKStateOfMind.Kind": { "momentaryEmotion": "Gefühl", "dailyMood": "Tagesstimmung" },
+    "HKStateOfMind.ValenceClassification": {
+      "veryUnpleasant": "sehr unangenehm", "unpleasant": "unangenehm", "slightlyUnpleasant": "leicht unangenehm", "neutral": "neutral",
+      "slightlyPleasant": "leicht angenehm", "pleasant": "angenehm", "veryPleasant": "sehr angenehm"
+    },
+    "HKStateOfMind.Label": {
+      "amazed": "Erstaunt", "amused": "Amüsiert", "angry": "Wütend", "annoyed": "Genervt", "anxious": "Ängstlich", "ashamed": "Beschämt",
+      "brave": "Mutig", "calm": "Ruhig", "confident": "Selbstbewusst", "content": "Zufrieden", "disappointed": "Enttäuscht",
+      "discouraged": "Entmutigt", "disgusted": "Angewidert", "drained": "Ausgelaugt", "embarrassed": "Verlegen", "excited": "Aufgeregt",
+      "frustrated": "Frustriert", "grateful": "Dankbar", "guilty": "Schuldig", "happy": "Glücklich", "hopeful": "Hoffnungsvoll",
+      "hopeless": "Hoffnungslos", "indifferent": "Gleichgültig", "irritated": "Gereizt", "jealous": "Eifersüchtig", "joyful": "Freudig",
+      "lonely": "Einsam", "overwhelmed": "Überwältigt", "passionate": "Leidenschaftlich", "peaceful": "Friedlich", "proud": "Stolz",
+      "relieved": "Erleichtert", "sad": "Traurig", "satisfied": "Erfüllt", "scared": "Verängstigt", "stressed": "Gestresst",
+      "surprised": "Überrascht", "worried": "Besorgt"
+    },
+    "HKStateOfMind.Association": {
+      "community": "Gemeinschaft", "currentEvents": "Aktuelles Geschehen", "dating": "Dating", "education": "Bildung", "family": "Familie",
+      "fitness": "Fitness", "friends": "Freunde", "health": "Gesundheit", "hobbies": "Hobbys", "identity": "Identität", "money": "Geld",
+      "partner": "Partnerschaft", "selfCare": "Selbstfürsorge", "spirituality": "Spiritualität", "tasks": "Aufgaben", "travel": "Reisen",
+      "weather": "Wetter", "work": "Arbeit"
+    },
+    "HKElectrocardiogram.Classification": {
+      "sinusRhythm": "Sinusrhythmus", "atrialFibrillation": "Vorhofflimmern",
+      "inconclusiveLowHeartRate": "Nicht eindeutig: niedrige Herzfrequenz", "inconclusiveHighHeartRate": "Nicht eindeutig: hohe Herzfrequenz",
+      "inconclusivePoorReading": "Nicht eindeutig: schlechte Aufzeichnung", "inconclusiveOther": "Nicht eindeutig", "unrecognized": "Nicht erkannt"
+    },
+    "HKElectrocardiogram.SymptomsStatus": { "none": "keine Symptome", "present": "Symptome" },
+    "HKVisionPrescriptionType": { "glasses": "Brille", "contacts": "Kontaktlinsen" },
+    "HKCategoryValueSeverity": { "unspecified": "vorhanden", "notPresent": "nicht vorhanden", "mild": "leicht", "moderate": "mittel", "severe": "stark" },
+    "HKCategoryValuePresence": { "present": "vorhanden", "notPresent": "nicht vorhanden" },
+    "HKCategoryValueAppetiteChanges": { "unspecified": "verändert", "noChange": "unverändert", "decreased": "weniger", "increased": "mehr" },
+    "HKCategoryValueAppleStandHour": { "stood": "gestanden", "idle": "nicht gestanden" },
+    "HKCategoryValueAppleWalkingSteadinessEvent": {
+      "initialLow": "niedrig", "initialVeryLow": "sehr niedrig", "repeatLow": "weiterhin niedrig", "repeatVeryLow": "weiterhin sehr niedrig"
+    },
+    "HKCategoryValueCervicalMucusQuality": { "dry": "trocken", "sticky": "klebrig", "creamy": "cremig", "watery": "wässrig", "eggWhite": "spinnbar" },
+    "HKCategoryValueContraceptive": {
+      "unspecified": "nicht angegeben", "implant": "Implantat", "injection": "Spritze", "intrauterineDevice": "Spirale",
+      "intravaginalRing": "Vaginalring", "oral": "Pille", "patch": "Pflaster"
+    },
+    "HKCategoryValueMenopausalState": { "menopause": "Menopause", "perimenopause": "Perimenopause", "none": "keine" },
+    "HKCategoryValueVaginalBleeding": { "unspecified": "Blutung", "light": "leicht", "medium": "mittel", "heavy": "stark", "none": "keine" },
+    "HKCategoryValueOvulationTestResult": { "negative": "negativ", "luteinizingHormoneSurge": "LH-Anstieg", "indeterminate": "unklar", "estrogenSurge": "Östrogenanstieg" },
+    "HKCategoryValuePregnancyTestResult": { "negative": "negativ", "positive": "positiv", "indeterminate": "unklar" },
+    "HKCategoryValueProgesteroneTestResult": { "negative": "negativ", "positive": "positiv", "indeterminate": "unklar" },
+    "HKGAD7Assessment.Risk": { "noneToMinimal": "minimal", "mild": "leicht", "moderate": "mittelgradig", "severe": "schwer" },
+    "HKPHQ9Assessment.Risk": {
+      "noneToMinimal": "minimal", "mild": "leicht", "moderate": "mittelgradig", "moderatelySevere": "mittelgradig bis schwer", "severe": "schwer"
+    }
+  },
+  "aggregations": {
+    "categoryValue": [
+      { "suffix": "latestValue", "kind": "text", "summary": "The latest entry's value in German, e.g. `leicht` or `Perimenopause`; only types with value texts below have it." }
+    ],
+    "cumulative": [
+      { "suffix": "today", "kind": "number", "unit": "type", "summary": "Sum since midnight; 0 after midnight until new data arrives." },
+      { "suffix": "yesterday", "kind": "number", "unit": "type", "summary": "Sum of yesterday." },
+      { "suffix": "sum7d", "kind": "number", "unit": "type", "summary": "Sum of the 7 days before today." },
+      { "suffix": "avg7d", "kind": "number", "unit": "type", "summary": "Daily average of the 7 days before today." }
+    ],
+    "discrete": [
+      { "suffix": "latest", "kind": "number", "unit": "type", "summary": "The latest sample." },
+      { "suffix": "latestDate", "kind": "date", "summary": "When the latest sample was taken." },
+      { "suffix": "todayAvg", "kind": "number", "unit": "type", "summary": "Average since midnight." },
+      { "suffix": "todayMin", "kind": "number", "unit": "type", "summary": "Lowest since midnight." },
+      { "suffix": "todayMax", "kind": "number", "unit": "type", "summary": "Highest since midnight." },
+      { "suffix": "avg7d", "kind": "number", "unit": "type", "summary": "Average of the 7 days before today." },
+      { "suffix": "min7d", "kind": "number", "unit": "type", "summary": "Lowest of the 7 days before today." },
+      { "suffix": "max7d", "kind": "number", "unit": "type", "summary": "Highest of the 7 days before today." }
+    ],
+    "category": [
+      { "suffix": "countToday", "kind": "number", "display": "count", "summary": "Entries since midnight; 0 after midnight until new data arrives." },
+      { "suffix": "count7d", "kind": "number", "display": "count", "summary": "Entries in the 7 days before today." },
+      { "suffix": "durationToday", "kind": "number", "display": "duration", "summary": "Time the entries since midnight cover, overlaps counted once." },
+      { "suffix": "duration7d", "kind": "number", "display": "duration", "summary": "Time the entries of the 7 days before today cover." },
+      { "suffix": "latestDate", "kind": "date", "summary": "When the latest entry started." }
+    ]
+  },
+  "quantities": [
+    { "group": "Aktivität", "types": [
+      { "id": "stepCount", "title": "Schritte", "aggregation": "cumulative", "unit": "count", "display": "count" },
+      { "id": "distanceWalkingRunning", "title": "Gehen und Laufen (Strecke)", "aggregation": "cumulative", "unit": "m", "display": "distance" },
+      { "id": "distanceCycling", "title": "Radfahren (Strecke)", "aggregation": "cumulative", "unit": "m", "display": "distance" },
+      { "id": "distanceWheelchair", "title": "Rollstuhl (Strecke)", "aggregation": "cumulative", "unit": "m", "display": "distance" },
+      { "id": "distanceSwimming", "title": "Schwimmen (Strecke)", "aggregation": "cumulative", "unit": "m", "display": "swimDistance" },
+      { "id": "distanceDownhillSnowSports", "title": "Wintersport (Strecke)", "aggregation": "cumulative", "unit": "m", "display": "distance" },
+      { "id": "distanceRowing", "title": "Rudern (Strecke)", "aggregation": "cumulative", "unit": "m", "display": "distance" },
+      { "id": "distancePaddleSports", "title": "Paddeln (Strecke)", "aggregation": "cumulative", "unit": "m", "display": "distance" },
+      { "id": "distanceCrossCountrySkiing", "title": "Skilanglauf (Strecke)", "aggregation": "cumulative", "unit": "m", "display": "distance" },
+      { "id": "distanceSkatingSports", "title": "Eislaufen (Strecke)", "aggregation": "cumulative", "unit": "m", "display": "distance" },
+      { "id": "flightsClimbed", "title": "Etagen", "aggregation": "cumulative", "unit": "count", "display": "count" },
+      { "id": "nikeFuel", "title": "NikeFuel", "aggregation": "cumulative", "unit": "count", "display": "count" },
+      { "id": "pushCount", "title": "Rollstuhlschübe", "aggregation": "cumulative", "unit": "count", "display": "count" },
+      { "id": "swimmingStrokeCount", "title": "Schwimmzüge", "aggregation": "cumulative", "unit": "count", "display": "count" },
+      { "id": "activeEnergyBurned", "title": "Aktivenergie", "aggregation": "cumulative", "unit": "kcal", "display": "energy" },
+      { "id": "basalEnergyBurned", "title": "Ruheenergie", "aggregation": "cumulative", "unit": "kcal", "display": "energy" },
+      { "id": "appleExerciseTime", "title": "Trainingszeit", "aggregation": "cumulative", "unit": "s", "display": "duration" },
+      { "id": "appleMoveTime", "title": "Bewegungszeit", "aggregation": "cumulative", "unit": "s", "display": "duration" },
+      { "id": "appleStandTime", "title": "Stehzeit", "aggregation": "cumulative", "unit": "s", "display": "duration" },
+      { "id": "timeInDaylight", "title": "Zeit im Tageslicht", "aggregation": "cumulative", "unit": "s", "display": "duration" },
+      { "id": "vo2Max", "identifier": "HKQuantityTypeIdentifierVO2Max", "title": "Cardiofitness (VO₂max)", "aggregation": "discrete", "unit": "ml/(kg*min)", "display": "symbol", "symbol": "ml/(kg·min)" },
+      { "id": "walkingSpeed", "title": "Gehgeschwindigkeit", "aggregation": "discrete", "unit": "m/s", "display": "speed" },
+      { "id": "walkingStepLength", "title": "Schrittlänge", "aggregation": "discrete", "unit": "m", "display": "length" },
+      { "id": "walkingAsymmetryPercentage", "title": "Gangasymmetrie", "aggregation": "discrete", "unit": "%", "display": "percent" },
+      { "id": "walkingDoubleSupportPercentage", "title": "Doppelstandphase", "aggregation": "discrete", "unit": "%", "display": "percent" },
+      { "id": "appleWalkingSteadiness", "title": "Gehsicherheit", "aggregation": "discrete", "unit": "%", "display": "percent" },
+      { "id": "sixMinuteWalkTestDistance", "title": "Sechs-Minuten-Gehtest", "aggregation": "discrete", "unit": "m", "display": "distance" },
+      { "id": "stairAscentSpeed", "title": "Treppensteigen (aufwärts)", "aggregation": "discrete", "unit": "m/s", "display": "speed" },
+      { "id": "stairDescentSpeed", "title": "Treppensteigen (abwärts)", "aggregation": "discrete", "unit": "m/s", "display": "speed" },
+      { "id": "runningSpeed", "title": "Laufgeschwindigkeit", "aggregation": "discrete", "unit": "m/s", "display": "speed" },
+      { "id": "runningStrideLength", "title": "Schrittlänge beim Laufen", "aggregation": "discrete", "unit": "m", "display": "length" },
+      { "id": "runningPower", "title": "Laufleistung", "aggregation": "discrete", "unit": "W", "display": "symbol", "symbol": "W" },
+      { "id": "runningGroundContactTime", "title": "Bodenkontaktzeit", "aggregation": "discrete", "unit": "ms", "display": "symbol", "symbol": "ms" },
+      { "id": "runningVerticalOscillation", "title": "Vertikale Bewegung beim Laufen", "aggregation": "discrete", "unit": "m", "display": "length" },
+      { "id": "cyclingSpeed", "title": "Radgeschwindigkeit", "aggregation": "discrete", "unit": "m/s", "display": "speed" },
+      { "id": "cyclingPower", "title": "Radleistung", "aggregation": "discrete", "unit": "W", "display": "symbol", "symbol": "W" },
+      { "id": "cyclingFunctionalThresholdPower", "title": "Funktionelle Schwellenleistung", "aggregation": "discrete", "unit": "W", "display": "symbol", "symbol": "W" },
+      { "id": "cyclingCadence", "title": "Trittfrequenz", "aggregation": "discrete", "unit": "count/min", "display": "symbol", "symbol": "/min" },
+      { "id": "crossCountrySkiingSpeed", "title": "Skilanglauf (Tempo)", "aggregation": "discrete", "unit": "m/s", "display": "speed" },
+      { "id": "paddleSportsSpeed", "title": "Paddeln (Tempo)", "aggregation": "discrete", "unit": "m/s", "display": "speed" },
+      { "id": "rowingSpeed", "title": "Rudern (Tempo)", "aggregation": "discrete", "unit": "m/s", "display": "speed" },
+      { "id": "physicalEffort", "title": "Körperliche Anstrengung", "aggregation": "discrete", "unit": "kcal/(kg*hr)", "display": "symbol", "symbol": "kcal/(kg·h)" },
+      { "id": "workoutEffortScore", "title": "Trainingsanstrengung", "aggregation": "discrete", "unit": "appleEffortScore", "display": "decimal" },
+      { "id": "estimatedWorkoutEffortScore", "title": "Geschätzte Trainingsanstrengung", "aggregation": "discrete", "unit": "appleEffortScore", "display": "decimal" },
+      { "id": "underwaterDepth", "title": "Tauchtiefe", "aggregation": "discrete", "unit": "m", "display": "depth" },
+      { "id": "waterTemperature", "title": "Wassertemperatur", "aggregation": "discrete", "unit": "degC", "display": "temperature" }
+    ] },
+    { "group": "Körpermaße", "types": [
+      { "id": "height", "title": "Größe", "aggregation": "discrete", "unit": "m", "display": "height" },
+      { "id": "bodyMass", "title": "Gewicht", "aggregation": "discrete", "unit": "kg", "display": "weight" },
+      { "id": "bodyMassIndex", "title": "Body-Mass-Index", "aggregation": "discrete", "unit": "count", "display": "decimal" },
+      { "id": "leanBodyMass", "title": "Fettfreie Körpermasse", "aggregation": "discrete", "unit": "kg", "display": "weight" },
+      { "id": "bodyFatPercentage", "title": "Körperfettanteil", "aggregation": "discrete", "unit": "%", "display": "percent" },
+      { "id": "waistCircumference", "title": "Taillenumfang", "aggregation": "discrete", "unit": "m", "display": "length" },
+      { "id": "bodyTemperature", "title": "Körpertemperatur", "aggregation": "discrete", "unit": "degC", "display": "temperature" },
+      { "id": "basalBodyTemperature", "title": "Basaltemperatur", "aggregation": "discrete", "unit": "degC", "display": "temperature" },
+      { "id": "appleSleepingWristTemperature", "title": "Handgelenktemperatur im Schlaf", "aggregation": "discrete", "unit": "degC", "display": "temperature" }
+    ] },
+    { "group": "Herz und Vitalwerte", "types": [
+      { "id": "heartRate", "title": "Herzfrequenz", "aggregation": "discrete", "unit": "count/min", "display": "symbol", "symbol": "/min" },
+      { "id": "restingHeartRate", "title": "Ruhepuls", "aggregation": "discrete", "unit": "count/min", "display": "symbol", "symbol": "/min" },
+      { "id": "walkingHeartRateAverage", "title": "Gehpuls", "aggregation": "discrete", "unit": "count/min", "display": "symbol", "symbol": "/min" },
+      { "id": "heartRateVariabilitySDNN", "title": "Herzfrequenzvariabilität", "aggregation": "discrete", "unit": "ms", "display": "symbol", "symbol": "ms" },
+      { "id": "heartRateVariabilityRMSSD", "title": "Herzfrequenzvariabilität (RMSSD)", "aggregation": "discrete", "unit": "ms", "display": "symbol", "symbol": "ms" },
+      { "id": "heartRateRecoveryOneMinute", "title": "Herzfrequenzerholung", "aggregation": "discrete", "unit": "count/min", "display": "symbol", "symbol": "/min" },
+      { "id": "atrialFibrillationBurden", "title": "Vorhofflimmern-Anteil", "aggregation": "discrete", "unit": "%", "display": "percent" },
+      { "id": "oxygenSaturation", "title": "Blutsauerstoff", "aggregation": "discrete", "unit": "%", "display": "percent" },
+      { "id": "respiratoryRate", "title": "Atemfrequenz", "aggregation": "discrete", "unit": "count/min", "display": "symbol", "symbol": "/min" },
+      { "id": "bloodPressureSystolic", "title": "Blutdruck (systolisch)", "aggregation": "discrete", "unit": "mmHg", "display": "symbol", "symbol": "mmHg" },
+      { "id": "bloodPressureDiastolic", "title": "Blutdruck (diastolisch)", "aggregation": "discrete", "unit": "mmHg", "display": "symbol", "symbol": "mmHg" },
+      { "id": "bloodGlucose", "title": "Blutzucker", "aggregation": "discrete", "unit": "mg/dL", "display": "symbol", "symbol": "mg/dl" },
+      { "id": "insulinDelivery", "title": "Insulin", "aggregation": "cumulative", "unit": "IU", "display": "symbol", "symbol": "IE" },
+      { "id": "bloodAlcoholContent", "title": "Blutalkohol", "aggregation": "discrete", "unit": "%", "display": "percent" },
+      { "id": "numberOfAlcoholicBeverages", "title": "Alkoholische Getränke", "aggregation": "cumulative", "unit": "count", "display": "count" },
+      { "id": "electrodermalActivity", "title": "Elektrodermale Aktivität", "aggregation": "discrete", "unit": "mcS", "display": "symbol", "symbol": "µS" },
+      { "id": "forcedExpiratoryVolume1", "title": "Einsekundenkapazität (FEV1)", "aggregation": "discrete", "unit": "L", "display": "symbol", "symbol": "l" },
+      { "id": "forcedVitalCapacity", "title": "Forcierte Vitalkapazität", "aggregation": "discrete", "unit": "L", "display": "symbol", "symbol": "l" },
+      { "id": "peakExpiratoryFlowRate", "title": "Peak-Flow", "aggregation": "discrete", "unit": "L/min", "display": "symbol", "symbol": "l/min" },
+      { "id": "inhalerUsage", "title": "Inhalator-Anwendungen", "aggregation": "cumulative", "unit": "count", "display": "count" },
+      { "id": "numberOfTimesFallen", "title": "Stürze", "aggregation": "cumulative", "unit": "count", "display": "count" },
+      { "id": "peripheralPerfusionIndex", "title": "Perfusionsindex", "aggregation": "discrete", "unit": "%", "display": "percent" },
+      { "id": "appleSleepingBreathingDisturbances", "title": "Atemstörungen im Schlaf", "aggregation": "discrete", "unit": "count", "display": "decimal" },
+      { "id": "environmentalAudioExposure", "title": "Umgebungslautstärke", "aggregation": "discrete", "unit": "dBASPL", "display": "symbol", "symbol": "dB" },
+      { "id": "headphoneAudioExposure", "title": "Kopfhörerlautstärke", "aggregation": "discrete", "unit": "dBASPL", "display": "symbol", "symbol": "dB" },
+      { "id": "environmentalSoundReduction", "title": "Geräuschreduzierung", "aggregation": "discrete", "unit": "dBASPL", "display": "symbol", "symbol": "dB" },
+      { "id": "uvExposure", "identifier": "HKQuantityTypeIdentifierUVExposure", "title": "UV-Belastung", "aggregation": "discrete", "unit": "count", "display": "decimal" }
+    ] },
+    { "group": "Ernährung", "types": [
+      { "id": "dietaryEnergyConsumed", "title": "Nahrungsenergie", "aggregation": "cumulative", "unit": "kcal", "display": "energy" },
+      { "id": "dietaryWater", "title": "Wasser", "aggregation": "cumulative", "unit": "mL", "display": "water" },
+      { "id": "dietaryCaffeine", "title": "Koffein", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryProtein", "title": "Protein", "aggregation": "cumulative", "unit": "g", "display": "symbol", "symbol": "g" },
+      { "id": "dietaryCarbohydrates", "title": "Kohlenhydrate", "aggregation": "cumulative", "unit": "g", "display": "symbol", "symbol": "g" },
+      { "id": "dietaryFiber", "title": "Ballaststoffe", "aggregation": "cumulative", "unit": "g", "display": "symbol", "symbol": "g" },
+      { "id": "dietarySugar", "title": "Zucker", "aggregation": "cumulative", "unit": "g", "display": "symbol", "symbol": "g" },
+      { "id": "dietaryFatTotal", "title": "Fett", "aggregation": "cumulative", "unit": "g", "display": "symbol", "symbol": "g" },
+      { "id": "dietaryFatSaturated", "title": "Gesättigte Fettsäuren", "aggregation": "cumulative", "unit": "g", "display": "symbol", "symbol": "g" },
+      { "id": "dietaryFatMonounsaturated", "title": "Einfach ungesättigte Fettsäuren", "aggregation": "cumulative", "unit": "g", "display": "symbol", "symbol": "g" },
+      { "id": "dietaryFatPolyunsaturated", "title": "Mehrfach ungesättigte Fettsäuren", "aggregation": "cumulative", "unit": "g", "display": "symbol", "symbol": "g" },
+      { "id": "dietaryCholesterol", "title": "Cholesterin", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietarySodium", "title": "Natrium", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryPotassium", "title": "Kalium", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryCalcium", "title": "Calcium", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryIron", "title": "Eisen", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryMagnesium", "title": "Magnesium", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryPhosphorus", "title": "Phosphor", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryZinc", "title": "Zink", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryCopper", "title": "Kupfer", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryManganese", "title": "Mangan", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryChloride", "title": "Chlorid", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietarySelenium", "title": "Selen", "aggregation": "cumulative", "unit": "mcg", "display": "symbol", "symbol": "µg" },
+      { "id": "dietaryIodine", "title": "Jod", "aggregation": "cumulative", "unit": "mcg", "display": "symbol", "symbol": "µg" },
+      { "id": "dietaryChromium", "title": "Chrom", "aggregation": "cumulative", "unit": "mcg", "display": "symbol", "symbol": "µg" },
+      { "id": "dietaryMolybdenum", "title": "Molybdän", "aggregation": "cumulative", "unit": "mcg", "display": "symbol", "symbol": "µg" },
+      { "id": "dietaryVitaminA", "title": "Vitamin A", "aggregation": "cumulative", "unit": "mcg", "display": "symbol", "symbol": "µg" },
+      { "id": "dietaryVitaminB6", "title": "Vitamin B6", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryVitaminB12", "title": "Vitamin B12", "aggregation": "cumulative", "unit": "mcg", "display": "symbol", "symbol": "µg" },
+      { "id": "dietaryVitaminC", "title": "Vitamin C", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryVitaminD", "title": "Vitamin D", "aggregation": "cumulative", "unit": "mcg", "display": "symbol", "symbol": "µg" },
+      { "id": "dietaryVitaminE", "title": "Vitamin E", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryVitaminK", "title": "Vitamin K", "aggregation": "cumulative", "unit": "mcg", "display": "symbol", "symbol": "µg" },
+      { "id": "dietaryThiamin", "title": "Thiamin (B1)", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryRiboflavin", "title": "Riboflavin (B2)", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryNiacin", "title": "Niacin (B3)", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryPantothenicAcid", "title": "Pantothensäure", "aggregation": "cumulative", "unit": "mg", "display": "symbol", "symbol": "mg" },
+      { "id": "dietaryFolate", "title": "Folat", "aggregation": "cumulative", "unit": "mcg", "display": "symbol", "symbol": "µg" },
+      { "id": "dietaryBiotin", "title": "Biotin", "aggregation": "cumulative", "unit": "mcg", "display": "symbol", "symbol": "µg" }
+    ] }
+  ],
+  "categories": [
+    { "group": "Aktivität und Achtsamkeit", "types": [
+      { "id": "appleStandHour", "values": "HKCategoryValueAppleStandHour", "title": "Stehstunden", "countValues": [0] },
+      { "id": "mindfulSession", "title": "Achtsamkeit" },
+      { "id": "handwashingEvent", "title": "Händewaschen" },
+      { "id": "toothbrushingEvent", "title": "Zähneputzen" }
+    ] },
+    { "group": "Mitteilungen", "types": [
+      { "id": "highHeartRateEvent", "title": "Hohe Herzfrequenz" },
+      { "id": "lowHeartRateEvent", "title": "Niedrige Herzfrequenz" },
+      { "id": "irregularHeartRhythmEvent", "title": "Unregelmäßiger Herzrhythmus" },
+      { "id": "lowCardioFitnessEvent", "title": "Niedrige Cardiofitness" },
+      { "id": "appleWalkingSteadinessEvent", "values": "HKCategoryValueAppleWalkingSteadinessEvent", "title": "Gehsicherheit (Mitteilung)" },
+      { "id": "environmentalAudioExposureEvent", "rawValue": "HKCategoryTypeIdentifierAudioExposureEvent", "title": "Laute Umgebung" },
+      { "id": "headphoneAudioExposureEvent", "title": "Laute Kopfhörer" },
+      { "id": "sleepApneaEvent", "title": "Atemaussetzer im Schlaf" },
+      { "id": "hypertensionEvent", "title": "Bluthochdruck" }
+    ] },
+    { "group": "Zyklus", "types": [
+      { "id": "menstrualFlow", "values": "HKCategoryValueVaginalBleeding", "title": "Menstruation", "countValues": [1, 2, 3, 4] },
+      { "id": "intermenstrualBleeding", "title": "Zwischenblutung" },
+      { "id": "infrequentMenstrualCycles", "title": "Seltene Zyklen" },
+      { "id": "irregularMenstrualCycles", "title": "Unregelmäßige Zyklen" },
+      { "id": "persistentIntermenstrualBleeding", "title": "Anhaltende Zwischenblutung" },
+      { "id": "prolongedMenstrualPeriods", "title": "Verlängerte Periode" },
+      { "id": "ovulationTestResult", "values": "HKCategoryValueOvulationTestResult", "title": "Ovulationstest" },
+      { "id": "pregnancyTestResult", "values": "HKCategoryValuePregnancyTestResult", "title": "Schwangerschaftstest" },
+      { "id": "progesteroneTestResult", "values": "HKCategoryValueProgesteroneTestResult", "title": "Progesterontest" },
+      { "id": "cervicalMucusQuality", "values": "HKCategoryValueCervicalMucusQuality", "title": "Zervixschleim" },
+      { "id": "sexualActivity", "title": "Sexuelle Aktivität" },
+      { "id": "contraceptive", "values": "HKCategoryValueContraceptive", "title": "Verhütung" },
+      { "id": "pregnancy", "title": "Schwangerschaft" },
+      { "id": "lactation", "title": "Stillzeit" },
+      { "id": "bleedingAfterPregnancy", "values": "HKCategoryValueVaginalBleeding", "title": "Blutung nach der Schwangerschaft", "countValues": [1, 2, 3, 4] },
+      { "id": "bleedingDuringPregnancy", "values": "HKCategoryValueVaginalBleeding", "title": "Blutung in der Schwangerschaft", "countValues": [1, 2, 3, 4] },
+      { "id": "menopausalState", "values": "HKCategoryValueMenopausalState", "title": "Menopause" },
+      { "id": "bleedingAfterMenopause", "values": "HKCategoryValueVaginalBleeding", "title": "Blutung nach der Menopause", "countValues": [1, 2, 3, 4] }
+    ] },
+    { "group": "Symptome", "summary": "Entries marked as not present are not counted.", "values": "HKCategoryValueSeverity", "types": [
+      { "id": "abdominalCramps", "title": "Bauchkrämpfe", "ignoreValues": [1] },
+      { "id": "acne", "title": "Akne", "ignoreValues": [1] },
+      { "id": "appetiteChanges", "values": "HKCategoryValueAppetiteChanges", "title": "Appetitveränderungen", "ignoreValues": [1] },
+      { "id": "bladderIncontinence", "title": "Blasenschwäche", "ignoreValues": [1] },
+      { "id": "bloating", "title": "Blähungen", "ignoreValues": [1] },
+      { "id": "breastPain", "title": "Brustschmerzen", "ignoreValues": [1] },
+      { "id": "chestTightnessOrPain", "title": "Engegefühl in der Brust", "ignoreValues": [1] },
+      { "id": "chills", "title": "Schüttelfrost", "ignoreValues": [1] },
+      { "id": "constipation", "title": "Verstopfung", "ignoreValues": [1] },
+      { "id": "coughing", "title": "Husten", "ignoreValues": [1] },
+      { "id": "diarrhea", "title": "Durchfall", "ignoreValues": [1] },
+      { "id": "dizziness", "title": "Schwindel", "ignoreValues": [1] },
+      { "id": "drySkin", "title": "Trockene Haut", "ignoreValues": [1] },
+      { "id": "fainting", "title": "Ohnmacht", "ignoreValues": [1] },
+      { "id": "fatigue", "title": "Erschöpfung", "ignoreValues": [1] },
+      { "id": "fever", "title": "Fieber", "ignoreValues": [1] },
+      { "id": "generalizedBodyAche", "title": "Gliederschmerzen", "ignoreValues": [1] },
+      { "id": "hairLoss", "title": "Haarausfall", "ignoreValues": [1] },
+      { "id": "headache", "title": "Kopfschmerzen", "ignoreValues": [1] },
+      { "id": "heartburn", "title": "Sodbrennen", "ignoreValues": [1] },
+      { "id": "hotFlashes", "title": "Hitzewallungen", "ignoreValues": [1] },
+      { "id": "lossOfSmell", "title": "Geruchsverlust", "ignoreValues": [1] },
+      { "id": "lossOfTaste", "title": "Geschmacksverlust", "ignoreValues": [1] },
+      { "id": "lowerBackPain", "title": "Schmerzen im unteren Rücken", "ignoreValues": [1] },
+      { "id": "memoryLapse", "title": "Gedächtnislücken", "ignoreValues": [1] },
+      { "id": "moodChanges", "values": "HKCategoryValuePresence", "title": "Stimmungsschwankungen", "ignoreValues": [1] },
+      { "id": "nausea", "title": "Übelkeit", "ignoreValues": [1] },
+      { "id": "nightSweats", "title": "Nachtschweiß", "ignoreValues": [1] },
+      { "id": "pelvicPain", "title": "Beckenschmerzen", "ignoreValues": [1] },
+      { "id": "rapidPoundingOrFlutteringHeartbeat", "title": "Herzrasen oder -flattern", "ignoreValues": [1] },
+      { "id": "runnyNose", "title": "Laufende Nase", "ignoreValues": [1] },
+      { "id": "shortnessOfBreath", "title": "Kurzatmigkeit", "ignoreValues": [1] },
+      { "id": "sinusCongestion", "title": "Verstopfte Nebenhöhlen", "ignoreValues": [1] },
+      { "id": "skippedHeartbeat", "title": "Herzstolpern", "ignoreValues": [1] },
+      { "id": "sleepChanges", "values": "HKCategoryValuePresence", "title": "Schlafveränderungen", "ignoreValues": [1] },
+      { "id": "soreThroat", "title": "Halsschmerzen", "ignoreValues": [1] },
+      { "id": "vaginalDryness", "title": "Scheidentrockenheit", "ignoreValues": [1] },
+      { "id": "vomiting", "title": "Erbrechen", "ignoreValues": [1] },
+      { "id": "wheezing", "title": "Pfeifende Atmung", "ignoreValues": [1] }
+    ] }
+  ],
+  "unsupported": [
+    { "reason": "Clinical records and documents (allergies, conditions, lab results, medications from providers, immunizations, procedures, vital signs, notes, coverage, CDA documents): reading them needs the Health Records capability in Orbit's entitlements and a regenerated provisioning profile; planned for a later signing batch.",
+      "prefixes": ["HKClinicalTypeIdentifier"], "identifiers": ["HKDocumentTypeIdentifierCDA"] },
+    { "reason": "Blood pressure and food correlations: they only group samples the keys above already read (`bloodPressureSystolic`, `bloodPressureDiastolic`, the `dietary` types).",
+      "identifiers": ["HKCorrelationTypeIdentifierBloodPressure", "HKCorrelationTypeIdentifierFood"] },
+    { "reason": "Workout routes: GPS tracks have no single value to show; `health.workout.last.distance` covers the distance.",
+      "identifiers": ["HKWorkoutRouteTypeIdentifier"] }
+  ],
+  "unsupportedWithoutIdentifier": "Verifiable health records (vaccination certificates): HealthKit hands them out only one at a time through its own sheet, not to a widget.",
+  "workoutActivities": {
+    "1": "American Football", "2": "Bogenschießen", "3": "Australian Football", "4": "Badminton", "5": "Baseball",
+    "6": "Basketball", "7": "Bowling", "8": "Boxen", "9": "Klettern", "10": "Cricket", "11": "Cross-Training",
+    "12": "Curling", "13": "Radfahren", "14": "Tanzen", "15": "Tanztraining", "16": "Ellipsentrainer", "17": "Reiten",
+    "18": "Fechten", "19": "Angeln", "20": "Funktionelles Krafttraining", "21": "Golf", "22": "Turnen",
+    "23": "Handball", "24": "Wandern", "25": "Hockey", "26": "Jagen", "27": "Lacrosse", "28": "Kampfsport",
+    "29": "Körper und Geist", "30": "Gemischtes Cardio", "31": "Paddeln", "32": "Spielen",
+    "33": "Vorbereitung und Erholung", "34": "Racquetball", "35": "Rudern", "36": "Rugby", "37": "Laufen",
+    "38": "Segeln", "39": "Eislaufen", "40": "Schneesport", "41": "Fußball", "42": "Softball", "43": "Squash",
+    "44": "Treppensteigen", "45": "Surfen", "46": "Schwimmen", "47": "Tischtennis", "48": "Tennis",
+    "49": "Leichtathletik", "50": "Klassisches Krafttraining", "51": "Volleyball", "52": "Gehen",
+    "53": "Wasserfitness", "54": "Wasserball", "55": "Wassersport", "56": "Ringen", "57": "Yoga", "58": "Barre",
+    "59": "Core-Training", "60": "Skilanglauf", "61": "Abfahrtsski", "62": "Beweglichkeit", "63": "HIIT",
+    "64": "Seilspringen", "65": "Kickboxen", "66": "Pilates", "67": "Snowboarden", "68": "Treppen",
+    "69": "Step-Training", "70": "Rollstuhl (Gehtempo)", "71": "Rollstuhl (Lauftempo)", "72": "Tai Chi",
+    "73": "Gemischtes Cardio", "74": "Handbike", "75": "Frisbee-Sport", "76": "Fitness-Spiele", "77": "Cardio-Tanz",
+    "78": "Gesellschaftstanz", "79": "Pickleball", "80": "Cooldown", "82": "Triathlon", "83": "Wechsel",
+    "84": "Tauchen", "3000": "Training"
+  }
+}

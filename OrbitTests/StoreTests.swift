@@ -61,7 +61,8 @@ struct StoreTests {
     #if canImport(Darwin)
     @Test func findsBuiltinsInTheBundle() {
         let urls = MiniAppStore.builtinURLs(in: Bundle(for: BundleMarker.self))
-        #expect(urls.map(\.lastPathComponent) == ["steps.miniapp.json"])
+        // The test bundle also holds docs/examples/sleep.miniapp.json for the manifest tests.
+        #expect(urls.map(\.lastPathComponent).sorted() == ["sleep.miniapp.json", "steps.miniapp.json"])
     }
     #endif
 

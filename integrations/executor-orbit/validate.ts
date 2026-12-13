@@ -4,8 +4,6 @@ import { manifestSchema } from "./schema.js";
 export type Issue = { path: string; message: string };
 
 const schema = manifestSchema as unknown as Schema & { $defs: Record<string, Schema & { enum?: string[] }> };
-const dataKeys = new Set(schema.$defs.dataKey.enum);
-const numericKeys = new Set(schema.$defs.numericKey.enum);
 const formats = new Set(schema.$defs.format.enum);
 const dateNow = "date.now";
 
@@ -20,6 +18,12 @@ const shallow = structuredClone(schema);
 shallow.$defs.node = { type: "object", required: ["type"], properties: { type: { type: "string" } } };
 const full = new Validator(schema, "2020-12", false);
 const top = new Validator(shallow, "2020-12", false);
+const definitionValidator = (name: string) =>
+  new Validator({ $id: schema.$id, $defs: schema.$defs, $ref: `#/$defs/${name}` } as Schema, "2020-12", false);
+const dataKeyValidator = definitionValidator("dataKey");
+const numericKeyValidator = definitionValidator("numericKey");
+const isDataKey = (key: unknown) => dataKeyValidator.validate(key).valid;
+const unknownKey = (key: string) => `unknown data key "${key}"; see "Data keys" in the miniapps skill`;
 const byDefinition = new Map(
   [...new Set(definitionByType.values())].map((name) => {
     const root = { $id: shallow.$id, $defs: shallow.$defs, $ref: `#/$defs/${name}` } as Schema;
@@ -141,17 +145,20 @@ function checkNode(node: unknown, path: string, declared: Set<string>, issues: I
   }
   const { root, validator } = byDefinition.get(definition)!;
   const result = validator.validate(node);
-  if (!result.valid) issues.push(...schemaIssues(root, result.errors, path));
+  if (!result.valid) {
+    const keyFields = new Set(["value", "goal"].filter((field) => typeof component[field] === "string").map((field) => `${path}.${field}`));
+    issues.push(...schemaIssues(root, result.errors, path).filter((issue) => !keyFields.has(issue.path)));
+  }
 
   const binding = (key: string, field: string, numeric: boolean) => {
-    if (!dataKeys.has(key)) {
-      issues.push({ path: `${path}.${field}`, message: `unknown data key "${key}"; known keys: ${[...dataKeys].join(", ")}` });
+    if (!isDataKey(key)) {
+      issues.push({ path: `${path}.${field}`, message: unknownKey(key) });
       return;
     }
     if (key !== dateNow && !declared.has(key)) {
       issues.push({ path: `${path}.${field}`, message: `"${key}" is missing from dataBindings` });
     }
-    if (numeric && !numericKeys.has(key)) {
+    if (numeric && !numericKeyValidator.validate(key).valid) {
       issues.push({ path: `${path}.${field}`, message: `"${key}" is not a number` });
     }
   };
@@ -171,8 +178,17 @@ function checkNode(node: unknown, path: string, declared: Set<string>, issues: I
 /** Every problem with the manifest, each with a dotted path such as `layout.children[1].text`. */
 export function validateManifest(manifest: unknown): Issue[] {
   const result = top.validate(manifest);
-  const issues = result.valid ? [] : schemaIssues(shallow, result.errors, "");
+  let issues = result.valid ? [] : schemaIssues(shallow, result.errors, "");
   if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) return issues;
+  const bindings = (manifest as Record<string, unknown>).dataBindings;
+  if (Array.isArray(bindings)) {
+    const badKeys = new Map<string, string>();
+    bindings.forEach((key, index) => {
+      if (typeof key === "string" && !isDataKey(key)) badKeys.set(`dataBindings[${index}]`, key);
+    });
+    issues = issues.filter((issue) => !badKeys.has(issue.path));
+    for (const [path, key] of badKeys) issues.push({ path, message: unknownKey(key) });
+  }
 
   const { name, dataBindings, layout, widgets } = manifest as Record<string, unknown>;
   if (typeof name === "string" && name.length > 0 && /^[\p{Zs}\t]*$/u.test(name)) {

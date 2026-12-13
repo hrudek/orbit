@@ -32,7 +32,7 @@ public enum MiniAppValidator {
             issues.append(Issue(path: "version", message: "must be 1 or more"))
         }
         for (index, key) in manifest.dataBindings.enumerated() {
-            if DataKey.catalog[key] == nil {
+            if DataCatalog.binding(for: key) == nil {
                 issues.append(Issue(path: "dataBindings[\(index)]", message: "unknown data key \"\(key)\""))
             } else if manifest.dataBindings[..<index].contains(key) {
                 issues.append(Issue(path: "dataBindings[\(index)]", message: "duplicate data key \"\(key)\""))
@@ -51,7 +51,7 @@ public enum MiniAppValidator {
 
     private static func check(_ node: MiniAppNode, path: String, declared: Set<String>, into issues: inout [Issue]) {
         func binding(_ key: String, _ field: String, numeric: Bool) {
-            guard let kind = DataKey.catalog[key] else {
+            guard let kind = DataCatalog.binding(for: key)?.kind else {
                 issues.append(Issue(path: "\(path).\(field)", message: "unknown data key \"\(key)\""))
                 return
             }

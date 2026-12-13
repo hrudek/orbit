@@ -8,6 +8,8 @@ out="$RUNNER_TEMP/screenshots"
 mkdir -p "$out" "$RUNNER_TEMP/simulator-logs"
 bash "$here/prepare.sh"
 cd "$here/../.."
+python3 "$here/healthkit_types.py" \
+  "$(xcrun --sdk iphonesimulator --show-sdk-path)/System/Library/Frameworks/HealthKit.framework/Headers" docs/data-bindings.json
 
 build() {
   local scheme=$1 platform=$2
@@ -93,7 +95,7 @@ shoot() {
   sleep "${SETTLE_SECONDS:-8}"
   capture "$udid" "$out/$name"
   if [[ "$bundle" == dev.rudek.orbit ]]; then
-    for route in overview miniapp/steps widgets/steps widgets watch keyboard ai executor; do
+    for route in overview miniapp/steps widgets/steps health widgets watch keyboard ai executor; do
       launch "$udid" "$bundle" -OrbitRoute "$route"
       sleep "${ROUTE_SECONDS:-7}"
       capture "$udid" "$out/$name-${route//\//-}"

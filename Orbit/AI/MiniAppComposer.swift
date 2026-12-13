@@ -11,6 +11,8 @@ final class MiniAppComposer: Identifiable {
         case generating
         case preview
         case failed(String)
+        /// No data key provides what the request needs.
+        case missingData(MissingData)
     }
 
     let id = UUID()
@@ -59,6 +61,8 @@ final class MiniAppComposer: Identifiable {
                 let manifest = try await generator.generate(request)
                 self?.finish(manifest, run: run)
             } catch is CancellationError {
+            } catch let missing as MissingData {
+                self?.report(missing, run: run)
             } catch {
                 self?.fail(error, run: run)
             }
@@ -92,6 +96,13 @@ final class MiniAppComposer: Identifiable {
         draft = manifest
         instruction = ""
         phase = .preview
+        task = nil
+        self.run = nil
+    }
+
+    private func report(_ missing: MissingData, run: UUID) {
+        guard run == self.run, phase == .generating else { return }
+        phase = .missingData(missing)
         task = nil
         self.run = nil
     }

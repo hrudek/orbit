@@ -10,10 +10,6 @@ final class HealthStepSource: @unchecked Sendable {
         HKHealthStore.isHealthDataAvailable()
     }
 
-    func requestAuthorization() async throws {
-        try await store.requestAuthorization(toShare: [], read: [stepType])
-    }
-
     /// Whether the app already asked for read access. HealthKit never tells whether reading was
     /// allowed: a denied read returns no samples.
     func authorizationRequested() async -> Bool {

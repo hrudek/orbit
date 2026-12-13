@@ -13,6 +13,7 @@ final class OrbitModel {
     /// Screenshots and demos: sample data, no permission prompts (launch argument `-OrbitDemoData YES`).
     let demoMode: Bool
     let steps = StepCounter()
+    let health = HealthAccess()
     /// Built-in mini-apps: not deletable, restorable after an AI edit.
     let builtins: [String: MiniAppManifest]
     let apiKeys: any APIKeyStore = KeychainAPIKeyStore()
@@ -39,6 +40,7 @@ final class OrbitModel {
                                    applier: MiniAppSyncApplier(store: .shared, builtinIDs: Set(bundled.keys)),
                                    clientVersion: Bundle.main.marketingVersion)
         steps.publish = { [weak self] points in self?.publish(points) }
+        health.publish = { [weak self] points in self?.publish(points) }
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
         refreshAIStatus()
     }
@@ -78,6 +80,41 @@ final class OrbitModel {
     private func miniAppsChanged() {
         miniApps = miniAppStore.all()
         WidgetCenter.shared.reloadAllTimelines()
+        Task { await readHealth() }
+    }
+
+    // MARK: Health
+
+    /// Every key the stored mini-apps read.
+    private var boundKeys: Set<String> {
+        Set(miniApps.flatMap(\.dataBindings))
+    }
+
+    /// "Alle Health-Daten freigeben".
+    func requestHealthAccess() async {
+        await health.requestAccess(thenRead: boundKeys)
+        health.observe(boundKeys)
+        await steps.refresh()
+    }
+
+    /// "Medikamente & Sehhilfen freigeben".
+    func requestHealthRecordAccess() async {
+        await health.requestRecordAccess(thenRead: boundKeys)
+        health.observe(boundKeys)
+    }
+
+    func healthNotice(for manifest: MiniAppManifest) -> HealthNotice? {
+        guard !demoMode else { return nil }
+        return HealthNotice.notice(for: manifest, state: health.state, recordsRequested: health.recordsRequested,
+                                   readKeys: health.readKeys,
+                                   context: DataContext(snapshot: snapshot))
+    }
+
+    private func readHealth() async {
+        guard !demoMode else { return }
+        await health.updateState()
+        health.observe(boundKeys)
+        await health.refresh(boundKeys)
     }
 
     // MARK: AI
@@ -112,6 +149,7 @@ final class OrbitModel {
     func launched() {
         guard !demoMode else { return }
         steps.startObserving()
+        Task { await readHealth() }
     }
 
     func becameActive() async {
@@ -123,10 +161,10 @@ final class OrbitModel {
             await executor.syncIfStale()
             await executor.refreshTasks()
         }
-        await steps.requestAuthorization()
         steps.startObserving()
         await steps.refresh()
         steps.startLiveUpdates()
+        await readHealth()
     }
 
     func enteredBackground() {

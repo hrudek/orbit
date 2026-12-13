@@ -1,8 +1,10 @@
 import SwiftUI
+import UIKit
 
 struct MiniAppScreen: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot
+    let healthNotice: HealthNotice?
     let isBuiltin: Bool
     let isModifiedBuiltin: Bool
     /// Who published it to Executor; nil when it only exists on this phone.
@@ -12,12 +14,17 @@ struct MiniAppScreen: View {
     let perform: (Action) -> Void
 
     enum Action {
-        case showWidgets, edit, delete, restore, sendToT3, takeExecutorVersion
+        case showWidgets, edit, delete, restore, sendToT3, takeExecutorVersion, requestHealth, requestHealthRecords
     }
 
     var body: some View {
         TimelineView(.everyMinute) { timeline in
             ScrollView {
+                if let healthNotice {
+                    HealthNoticeView(notice: healthNotice, requestAccess: { perform(.requestHealth) },
+                                     requestRecords: { perform(.requestHealthRecords) })
+                        .padding()
+                }
                 MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: timeline.date), tint: app.tintColor)
                     .frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
@@ -129,5 +136,61 @@ private extension MiniAppWidgetFamily {
         case .accessoryRectangular: CGSize(width: 172, height: 76)
         case .accessoryInline: CGSize(width: 257, height: 26)
         }
+    }
+}
+
+/// Asks for Health access, or says which Health data is missing.
+private struct HealthNoticeView: View {
+    let notice: HealthNotice
+    let requestAccess: () -> Void
+    let requestRecords: () -> Void
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            switch notice {
+            case .request:
+                Label("Diese Mini-App zeigt Health-Daten", systemImage: "heart.text.square")
+                    .font(.headline)
+                Text("Orbit fragt einmal nach allen Health-Daten. iOS zeigt dann ein eigenes Fenster: Tippe dort auf „Alle aktivieren“ und „Erlauben“.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button("Alle Health-Daten freigeben", systemImage: "checkmark.shield", action: requestAccess)
+                    .buttonStyle(.borderedProminent)
+            case .shareRecords(let records, let noData):
+                Label(records.joined(separator: ", "), systemImage: "pills")
+                    .font(.headline)
+                    .foregroundStyle(.orange)
+                Text("Medikamente und Brillenrezepte gibt iOS einzeln frei. Tippe auf „Medikamente & Sehhilfen freigeben“ und wähle in den Fenstern von iOS aus, was Orbit sehen darf. Ohne Freigabe bleiben diese Werte leer.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button("Medikamente & Sehhilfen freigeben", systemImage: "checkmark.shield", action: requestRecords)
+                    .buttonStyle(.borderedProminent)
+                if !noData.isEmpty {
+                    settingsHint(noData)
+                }
+            case .noData(let texts):
+                settingsHint(texts)
+            }
+        }
+        .frame(maxWidth: 560, alignment: .leading)
+        .padding()
+        .background(.background.secondary, in: .rect(cornerRadius: 16))
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Sources without data that the Health settings switch on.
+    @ViewBuilder
+    private func settingsHint(_ texts: [String]) -> some View {
+        Label(texts.joined(separator: ", ") + " – in Health freigeben?", systemImage: "exclamationmark.triangle")
+            .font(.headline)
+            .foregroundStyle(.orange)
+        Text("iOS sagt Apps nicht, ob der Zugriff abgelehnt wurde. Prüfe in Einstellungen › Apps › Orbit › Health, ob alle Daten aktiviert sind, oder ob Health dafür überhaupt Daten hat.")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        Button("Einstellungen öffnen", systemImage: "gear") {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
+        .buttonStyle(.bordered)
     }
 }

@@ -102,7 +102,7 @@ struct MiniAppProvider: AppIntentTimelineProvider {
     func snapshot(for configuration: SelectMiniAppIntent, in context: Context) async -> MiniAppEntry {
         let now = Date.now
         let manifest = MiniAppCatalog.manifest(for: configuration)
-        var snapshot = await WidgetSteps.snapshot(for: manifest, stored: SnapshotStore.shared.load(), at: now)
+        var snapshot = await WidgetData.snapshot(for: manifest, stored: SnapshotStore.shared.load(), at: now)
         if context.isPreview, snapshot.points.isEmpty {
             snapshot.merge(DataSnapshot.steps(6_843, at: now))
         }
@@ -112,10 +112,11 @@ struct MiniAppProvider: AppIntentTimelineProvider {
     func timeline(for configuration: SelectMiniAppIntent, in context: Context) async -> Timeline<MiniAppEntry> {
         let now = Date.now
         let manifest = MiniAppCatalog.manifest(for: configuration)
-        let snapshot = await WidgetSteps.snapshot(for: manifest, stored: SnapshotStore.shared.load(), at: now)
+        let snapshot = await WidgetData.snapshot(for: manifest, stored: SnapshotStore.shared.load(), at: now)
         let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
         let entries = [now, midnight].map { MiniAppEntry(date: $0, manifest: manifest, snapshot: snapshot) }
-        return Timeline(entries: entries, policy: .after(midnight))
+        let refresh = WidgetData.readsHealth(manifest) ? min(midnight, now.addingTimeInterval(60 * 60)) : midnight
+        return Timeline(entries: entries, policy: .after(refresh))
     }
 }
 

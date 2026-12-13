@@ -1,0 +1,77 @@
+{
+  "formatVersion": 1,
+  "id": "schlaf",
+  "name": "Schlaf",
+  "symbol": "bed.double.fill",
+  "tint": "indigo",
+  "version": 1,
+  "summary": "Deine letzte Nacht mit Schlafphasen und dem Wochenschnitt.",
+  "dataBindings": [
+    "health.sleep.asleep",
+    "health.sleep.inBed",
+    "health.sleep.bedtime",
+    "health.sleep.wakeTime",
+    "health.sleep.core",
+    "health.sleep.deep",
+    "health.sleep.rem",
+    "health.sleep.awake",
+    "health.sleep.asleepAvg7d"
+  ],
+  "layout": {
+    "type": "vstack",
+    "spacing": 24,
+    "padding": 24,
+    "alignment": "leading",
+    "children": [
+      { "type": "text", "text": "Letzte Nacht", "style": "headline", "color": "secondary" },
+      { "type": "number", "value": "health.sleep.asleep", "format": "duration", "style": "largeTitle", "weight": "bold" },
+      { "type": "text", "text": "{health.sleep.bedtime:time} – {health.sleep.wakeTime:time} · {health.sleep.inBed:duration} im Bett", "style": "subheadline", "color": "secondary" },
+      { "type": "ring", "value": "health.sleep.asleep", "goal": 28800, "lineWidth": 18, "size": 180, "color": "tint" },
+      { "type": "divider" },
+      {
+        "type": "vstack",
+        "spacing": 10,
+        "alignment": "leading",
+        "children": [
+          { "type": "hstack", "children": [
+            { "type": "text", "text": "Kernschlaf" }, { "type": "spacer" }, { "type": "text", "text": "{health.sleep.core:duration}", "weight": "semibold" }
+          ] },
+          { "type": "hstack", "children": [
+            { "type": "text", "text": "Tiefschlaf" }, { "type": "spacer" }, { "type": "text", "text": "{health.sleep.deep:duration}", "weight": "semibold" }
+          ] },
+          { "type": "hstack", "children": [
+            { "type": "text", "text": "REM" }, { "type": "spacer" }, { "type": "text", "text": "{health.sleep.rem:duration}", "weight": "semibold" }
+          ] },
+          { "type": "hstack", "children": [
+            { "type": "text", "text": "Wach" }, { "type": "spacer" }, { "type": "text", "text": "{health.sleep.awake:duration}", "weight": "semibold" }
+          ] }
+        ]
+      },
+      { "type": "text", "text": "Ø 7 Tage: {health.sleep.asleepAvg7d:duration}", "style": "footnote", "color": "secondary" }
+    ]
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 6,
+      "children": [
+        { "type": "symbol", "name": "bed.double.fill", "style": "title3", "color": "tint" },
+        { "type": "spacer" },
+        { "type": "number", "value": "health.sleep.asleep", "format": "duration", "style": "title2", "weight": "bold" },
+        { "type": "text", "text": "Ø {health.sleep.asleepAvg7d:duration}", "style": "caption", "color": "secondary" }
+      ]
+    },
+    "accessoryRectangular": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 2,
+      "children": [
+        { "type": "text", "text": "Schlaf", "style": "headline" },
+        { "type": "text", "text": "{health.sleep.asleep:duration}" },
+        { "type": "text", "text": "Tief {health.sleep.deep:duration}", "style": "caption" }
+      ]
+    },
+    "accessoryInline": { "type": "text", "text": "Schlaf {health.sleep.asleep:duration}" }
+  }
+}

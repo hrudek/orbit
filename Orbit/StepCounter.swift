@@ -16,15 +16,6 @@ final class StepCounter {
     private var observing = false
     private var live = false
 
-    func requestAuthorization() async {
-        guard health.isAvailable else { return }
-        do {
-            try await health.requestAuthorization()
-        } catch {
-            Logger.orbit.error("HealthKit authorization failed: \(error.localizedDescription)")
-        }
-    }
-
     /// Registers the HealthKit observer and background delivery once per process.
     func startObserving() {
         guard health.isAvailable, !observing else { return }

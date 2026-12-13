@@ -56,7 +56,8 @@ enum T3TaskRequest {
         `tools.orbit.miniapps.validate` und veröffentliche es mit `tools.orbit.miniapps.put` (source: "t3-code thread <deine Thread-ID>"). \
         Erhöhe `version` bei jeder Änderung. Orbit synchronisiert es beim nächsten Öffnen von selbst.
         2. Nur wenn das Manifest-Format nicht reicht (neue Datenquelle, neue Komponente, nativer Code): Öffne einen PR in \
-        hrudek/orbit mit der kleinsten nativen Änderung und beschreibe, welche Mini-App danach möglich ist.
+        hrudek/orbit mit der kleinsten nativen Änderung und beschreibe, welche Mini-App danach möglich ist. Neue Datenschlüssel \
+        kommen in docs/data-bindings.json (dann `node scripts/generate-bindings.mjs`), ihr Provider in die App.
         Schreib am Ende die id der veröffentlichten Mini-App oder die PR-URL.
         """)
         return parts.joined(separator: "\n\n")

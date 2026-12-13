@@ -446,6 +446,10 @@ public enum MiniAppValueFormat: String, Codable, Sendable {
     case date
     /// Weekday name: Samstag
     case weekday
+    /// Seconds as hours and minutes: 7 Std., 32 Min.
+    case duration
+    /// In the key's own display and the region's units: 4,2 km
+    case unit
 }
 
 /// A named system color, `tint` (the mini-app's tint) or `#RRGGBB`.

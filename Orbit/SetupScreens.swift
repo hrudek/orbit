@@ -117,6 +117,74 @@ struct WatchScreen: View {
     }
 }
 
+struct HealthScreen: View {
+    let state: HealthAccessState
+    let status: SetupStatus
+    let recordsRequested: Bool
+    let requestAccess: () -> Void
+    let requestRecords: () -> Void
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        List {
+            Section {
+                LabeledContent("Status") {
+                    Text(status.text)
+                        .foregroundStyle(status.color)
+                }
+            }
+            if state != .unavailable {
+                Section {
+                    Steps([
+                        "Tippe auf „Alle Health-Daten freigeben“.",
+                        "iOS zeigt ein eigenes Fenster: Tippe dort auf „Alle aktivieren“ und dann auf „Erlauben“.",
+                    ])
+                    Button("Alle Health-Daten freigeben", systemImage: "checkmark.shield", action: requestAccess)
+                } header: {
+                    Text("Freigeben")
+                } footer: {
+                    Text("Orbit kann sich den Zugriff nicht selbst geben: Nur du schaltest die Daten im Fenster von iOS frei. Orbit liest sie nur, um sie in Mini-Apps und Widgets zu zeigen, und schreibt nichts in Health. Neue Datentypen nach einem Update fragt der Knopf erneut an.")
+                }
+                Section {
+                    LabeledContent("Status") {
+                        Text(recordsRequested ? "Angefragt" : "Nicht freigegeben")
+                            .foregroundStyle(recordsRequested ? .green : .secondary)
+                    }
+                    Steps([
+                        "Tippe auf „Medikamente & Sehhilfen freigeben“.",
+                        "iOS zeigt zwei Fenster: eins für Medikamente, eins für Brillen- und Kontaktlinsenrezepte. Wähle dort aus, was Orbit sehen darf.",
+                    ])
+                    Button("Medikamente & Sehhilfen freigeben", systemImage: "pills", action: requestRecords)
+                } header: {
+                    Text("Medikamente & Sehhilfen")
+                } footer: {
+                    Text("Diese Daten gibt iOS nicht mit „Alle aktivieren“ frei, sondern nur einzeln. Neue Medikamente oder Rezepte gibst du hier erneut frei. Ohne Freigabe zeigen Mini-Apps „Keine Medikamente freigegeben“.")
+                }
+                Section {
+                    Button("Einstellungen öffnen", systemImage: "gear") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(url)
+                        }
+                    }
+                } header: {
+                    Text("Ändern")
+                } footer: {
+                    Text("iOS sagt Apps nicht, ob du einzelne Daten abgelehnt hast; abgelehnte Daten sehen für Orbit aus wie fehlende. Ändern kannst du das unter Einstellungen › Apps › Orbit › Health.")
+                }
+                Section("Nicht enthalten") {
+                    Text("Gesundheitsakten (Orbit braucht dafür eine eigene Berechtigung, die mit einem späteren Update kommt), Impfnachweise und Trainingsrouten.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Health ist auf diesem Gerät nicht verfügbar.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Health")
+    }
+}
+
 struct KeyboardScreen: View {
     let status: SetupStatus
     @State private var text = ""

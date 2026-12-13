@@ -164,6 +164,19 @@ struct AIResponseTests {
         #expect(manifest.widgets.families == [.systemSmall])
     }
 
+    @Test func anthropicMissingDataToolBecomesAMissingDataReply() throws {
+        let response: JSONValue = ["stop_reason": "tool_use", "content": [
+            ["type": "tool_use", "id": "toolu_2", "name": "report_missing_data",
+             "input": ["data": "Wetter", "reason": "Für die Vorhersage.", "suggestedKey": "weather.today.high"]],
+        ]]
+        let reply = try AnthropicProvider.reply(from: response.encoded())
+        #expect(ManifestExtractor.missingData(from: reply.text)
+            == MissingData(data: "Wetter", reason: "Für die Vorhersage.", suggestedKey: "weather.today.high"))
+        let body = AnthropicProvider(apiKey: "k", model: "m", schema: ["type": "object"])
+            .body(for: AIConversation(system: "s", turns: [.user("u")]))
+        #expect(body["tools"]?.array?.compactMap { $0["name"]?.string } == ["save_miniapp", "report_missing_data"])
+    }
+
     @Test func anthropicTextReplyIsReadToo() throws {
         let response: JSONValue = ["stop_reason": "end_turn", "content": [
             ["type": "text", "text": .string("Hier ist die Mini-App:\n```json\n\(AIFixtures.manifestJSON)\n```\nViel Spaß!")],
