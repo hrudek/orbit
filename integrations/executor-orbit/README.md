@@ -34,9 +34,11 @@ is checked against the schema entry for its `type`, so an error names the compon
 (`layout.children[1].style: must be one of …`) instead of one failed `oneOf` for the whole layout.
 
 The schema has one source, `docs/miniapp.schema.json`. [`schema.ts`](schema.ts) is generated from
-it, and the data keys, formats and component types the validator uses are read from it:
+it, and the data keys, formats and component types the validator uses are read from it. The data
+keys in the schema and the "Data keys" section of the skill come from `docs/data-bindings.json`:
 
 ```sh
+node scripts/generate-bindings.mjs                                 # after changing docs/data-bindings.json
 node integrations/executor-orbit/scripts/sync-schema.mjs          # after changing the schema
 node integrations/executor-orbit/scripts/sync-schema.mjs --check  # run by .github/orbit/checks.sh
 ```

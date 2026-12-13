@@ -1,6 +1,7 @@
 import Foundation
 
 enum SetupArea: String, CaseIterable, Identifiable {
+    case health
     case widgets
     case watch
     case keyboard
@@ -11,6 +12,7 @@ enum SetupArea: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .health: "Health"
         case .widgets: "Widgets"
         case .watch: "Watch"
         case .keyboard: "Tastatur"
@@ -21,6 +23,7 @@ enum SetupArea: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .health: "heart.text.square"
         case .widgets: "square.grid.2x2"
         case .watch: "applewatch"
         case .keyboard: "keyboard"
@@ -36,7 +39,7 @@ enum OrbitDestination: Hashable {
     case setup(SetupArea)
 }
 
-/// Where `orbit://<route>` leads: `overview`, `miniapp/<id>`, `widgets`, `widgets/<id>` (the mini-app
+/// Where `orbit://<route>` leads: `overview`, `miniapp/<id>`, `health`, `widgets`, `widgets/<id>` (the mini-app
 /// with its widget preview on top), `watch`, `keyboard`, `ai`, `executor`. Screenshots pass the same route as `-OrbitRoute`.
 struct OrbitRoute: Equatable {
     var destination: OrbitDestination

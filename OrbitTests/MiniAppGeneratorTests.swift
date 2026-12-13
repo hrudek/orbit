@@ -117,6 +117,30 @@ struct MiniAppGeneratorTests {
         await #expect(throws: CancellationError.self) { try await task.value }
     }
 
+    @Test func missingDataEndsTheGenerationWithAnExplanation() async throws {
+        let reply = #"{"missingData": {"data": "Kalendertermine", "reason": "Die Mini-App soll den nächsten Termin zeigen.", "suggestedKey": "calendar.next.title"}}"#
+        let provider = FakeProvider([reply, AIFixtures.manifestJSON])
+        let generator = MiniAppGenerator(provider: provider, prompt: prompt)
+        let request = MiniAppRequest(instruction: "Mein nächster Termin", target: .new(existingIDs: []))
+        await #expect(throws: MissingData(data: "Kalendertermine", reason: "Die Mini-App soll den nächsten Termin zeigen.",
+                                          suggestedKey: "calendar.next.title")) {
+            try await generator.generate(request)
+        }
+        #expect(provider.conversations.count == 1)
+    }
+
+    @Test func missingDataNamesWhatIsAvailableAndPrefillsTheTask() {
+        let missing = MissingData(data: "Kalendertermine", reason: "Für den nächsten Termin.", suggestedKey: "calendar.next.title")
+        #expect(missing.message.hasPrefix("Dafür hat Orbit noch keine Daten: Kalendertermine. Für den nächsten Termin."))
+        #expect(missing.message.contains("Mini-Apps können zeigen: Datum und Uhrzeit, Schritte, Schlaf"))
+        #expect(missing.task(for: "Mein nächster Termin") == """
+        Neue Datenbindung für Mini-Apps hinzufügen: Kalendertermine (Vorschlag: `calendar.next.title`). Für den nächsten Termin.
+        Danach soll diese Mini-App möglich sein: Mein nächster Termin
+        """)
+        #expect(ManifestExtractor.missingData(from: #"{"missingData": {"data": " "}}"#) == nil)
+        #expect(ManifestExtractor.missingData(from: AIFixtures.manifestJSON) == nil)
+    }
+
     @Test func systemPromptCarriesTheDocsTheSchemaAndTheDataKeys() throws {
         let prompt = MiniAppPrompt(formatDocument: try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8),
                                    schema: try AIFixtures.schema())
@@ -215,6 +239,17 @@ struct MiniAppComposerTests {
         composer.back()
         #expect(composer.phase == .prompting)
         #expect(composer.instruction == "x")
+    }
+
+    @Test func missingDataShowsTheExplanationAndKeepsTheInstruction() async throws {
+        let provider = FakeProvider([#"{"missingData": {"data": "Wetter", "reason": "", "suggestedKey": ""}}"#])
+        let composer = composer(provider)
+        composer.instruction = "Das Wetter heute"
+        await composer.submit()?.value
+        #expect(composer.phase == .missingData(MissingData(data: "Wetter", reason: "", suggestedKey: nil)))
+        composer.back()
+        #expect(composer.phase == .prompting)
+        #expect(composer.instruction == "Das Wetter heute")
     }
 
     @Test func cancelReturnsToThePrompt() async throws {

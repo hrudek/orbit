@@ -11,6 +11,29 @@ test("accepts the built-in Schritte manifest and the Hallo Orbit example", () =>
   assert.deepEqual(validateManifest(hallo()), []);
 });
 
+test("accepts the sleep example and generic Health keys", () => {
+  assert.deepEqual(validateManifest(read("../../docs/examples/sleep.miniapp.json")), []);
+  const manifest = hallo();
+  manifest.dataBindings.push("health.restingHeartRate.latest", "health.activity.move", "health.activity.moveGoal");
+  manifest.layout.children.push(
+    { type: "text", text: "{health.restingHeartRate.latest:unit}" },
+    { type: "ring", value: "health.activity.move", goal: "health.activity.moveGoal" },
+  );
+  assert.deepEqual(validateManifest(manifest), []);
+});
+
+test("explains unknown and non-numeric Health keys", () => {
+  const manifest = hallo();
+  manifest.dataBindings = ["health.heartRate.today", "health.workout.last.type"];
+  manifest.layout.children.push({ type: "number", value: "health.workout.last.type" });
+  const messages = validateManifest(manifest).map((issue) => `${issue.path}: ${issue.message}`);
+  assert.deepEqual(messages, [
+    'dataBindings[0]: unknown data key "health.heartRate.today"; see "Data keys" in the miniapps skill',
+    'layout.children[3].text: "health.steps.today" is missing from dataBindings',
+    'layout.children[4].value: "health.workout.last.type" is not a number',
+  ]);
+});
+
 test("names the field of a wrong option", () => {
   const manifest = hallo();
   manifest.layout.children[1].style = "huge";

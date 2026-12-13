@@ -108,7 +108,8 @@ struct ContentView: View {
             }
         case .miniApp(let id):
             if let app = model.manifest(id: id) {
-                MiniAppScreen(app: app, snapshot: model.snapshot, isBuiltin: model.builtins[app.id] != nil,
+                MiniAppScreen(app: app, snapshot: model.snapshot, healthNotice: model.healthNotice(for: app),
+                              isBuiltin: model.builtins[app.id] != nil,
                               isModifiedBuiltin: model.isModifiedBuiltin(app), source: model.executor.source(of: app.id),
                               hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected) { action in
                     switch action {
@@ -118,10 +119,15 @@ struct ContentView: View {
                     case .restore: perform { try model.restoreBuiltin(id: app.id) }
                     case .sendToT3: t3Task = T3TaskDraft(miniApp: app)
                     case .takeExecutorVersion: Task { await model.executor.resolveConflict(id: app.id, keepPhone: false) }
+                    case .requestHealth: Task { await model.requestHealthAccess() }
                     }
                 }
             } else {
                 ContentUnavailableView("Mini-App nicht gefunden", systemImage: "circle.hexagongrid")
+            }
+        case .setup(.health):
+            HealthScreen(state: model.health.state, status: status(of: .health)) {
+                Task { await model.requestHealthAccess() }
             }
         case .setup(.widgets):
             WidgetsScreen(apps: model.miniApps) { widgetPreview = $0 }
@@ -140,6 +146,12 @@ struct ContentView: View {
 
     private func status(of area: SetupArea) -> SetupStatus {
         switch area {
+        case .health:
+            switch model.health.state {
+            case .unavailable: SetupStatus("Nicht verfügbar", .secondary)
+            case .notRequested: SetupStatus("Freigeben", .orange)
+            case .requested: SetupStatus("Angefragt", .green)
+            }
         case .widgets:
             model.miniApps.contains { !$0.widgets.families.isEmpty }
                 ? SetupStatus("Bereit", .green)

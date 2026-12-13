@@ -49,7 +49,7 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSHealthShareUsageDescription: Orbit liest Gesundheitsdaten wie Schritte, um sie in deinen Mini-Apps und Widgets anzuzeigen.
+        NSHealthShareUsageDescription: Orbit liest deine Health-Daten wie Schritte, Schlaf, Herzfrequenz und Trainings, um sie in deinen Mini-Apps und Widgets anzuzeigen.
         NSHealthUpdateUsageDescription: Orbit schreibt Gesundheitsdaten nur, wenn eine Mini-App das ausdrücklich tut.
         NSMotionUsageDescription: Orbit nutzt Bewegungsdaten für Schrittzähler und Aktivität.
         NFCReaderUsageDescription: Orbit liest NFC-Tags, um Mini-Apps und Aktionen auszulösen.
@@ -77,9 +77,12 @@ targets:
       - Orbit/SetupState.swift
       - Orbit/AI
       - Orbit/Executor
+      - Orbit/Health
       - path: docs/miniapp-format.md
         buildPhase: resources
       - path: docs/miniapp.schema.json
+        buildPhase: resources
+      - path: docs/examples/sleep.miniapp.json
         buildPhase: resources
     info:
       path: OrbitTests/Info.plist
@@ -95,7 +98,7 @@ targets:
     sources:
       - OrbitWidgets
       - Shared
-      - Orbit/HealthStepSource.swift
+      - Orbit/Health
     info:
       path: OrbitWidgets/Info.plist
       properties:
@@ -104,7 +107,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
-        NSHealthShareUsageDescription: Orbit liest deine Schritte, um sie im Widget anzuzeigen.
+        NSHealthShareUsageDescription: Orbit liest deine Health-Daten, um sie in deinen Widgets anzuzeigen.
     settings:
       base:
         APPLICATION_EXTENSION_API_ONLY: YES

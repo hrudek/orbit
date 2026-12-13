@@ -118,6 +118,9 @@ public struct SourceTitle: Hashable, Sendable {
 public enum DataCatalog {
     private static let fixed = Dictionary(uniqueKeysWithValues: sourceKeys.map { ($0.key, $0) })
     private static let typesByID = Dictionary(uniqueKeysWithValues: healthTypes.map { ($0.id, $0) })
+    private static let keysBySource = Dictionary(uniqueKeysWithValues: sourceKeys.compactMap { binding -> (HealthSource, String)? in
+        if case .health(let source) = binding.source { (source, binding.key) } else { nil }
+    })
 
     public static func binding(for key: String) -> DataBinding? {
         if let binding = fixed[key] { return binding }
@@ -131,6 +134,20 @@ public enum DataCatalog {
 
     public static func healthType(id: String) -> HealthType? {
         typesByID[id]
+    }
+
+    /// The fixed key a source fills in, e.g. `health.sleep.asleep` for `.sleep(.asleep)`.
+    public static func key(for source: HealthSource) -> String? {
+        keysBySource[source]
+    }
+
+    /// The keys among `keys` that `HealthReader` reads, with their sources; the step counter's keys are not among them.
+    public static func healthSources(in keys: some Sequence<String>) -> [String: HealthSource] {
+        var sources: [String: HealthSource] = [:]
+        for key in keys {
+            if case .health(let source) = binding(for: key)?.source { sources[key] = source }
+        }
+        return sources
     }
 
     /// German "no data" text for a source, e.g. "Keine Schlafdaten" or "Keine Daten für „Ruhepuls“".

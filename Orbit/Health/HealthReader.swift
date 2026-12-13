@@ -1,0 +1,274 @@
+import Foundation
+import HealthKit
+import os
+
+/// Reads the `health.*` keys of `DataCatalog` (except the step counter's `health.steps.*`) from
+/// HealthKit, for the app and for widgets. HKHealthStore is thread-safe.
+final class HealthReader: @unchecked Sendable {
+    let store = HKHealthStore()
+
+    static var isAvailable: Bool {
+        HKHealthStore.isHealthDataAvailable()
+    }
+
+    /// Every type a mini-app can read. Types this iOS version does not know are left out.
+    static var readTypes: Set<HKObjectType> {
+        var types = Set<HKObjectType>(DataCatalog.healthTypes.compactMap(sampleType))
+        types.formUnion([HKQuantityType(.stepCount), HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(),
+                         HKObjectType.activitySummaryType()])
+        types.formUnion(CharacteristicField.allCases.map(characteristicType))
+        return types
+    }
+
+    static func sampleType(for type: HealthType) -> HKSampleType? {
+        switch type.sample {
+        case .quantity: HKObjectType.quantityType(forIdentifier: HKQuantityTypeIdentifier(rawValue: type.identifier))
+        case .category: HKObjectType.categoryType(forIdentifier: HKCategoryTypeIdentifier(rawValue: type.identifier))
+        }
+    }
+
+    static func characteristicType(for field: CharacteristicField) -> HKCharacteristicType {
+        switch field {
+        case .dateOfBirth, .age: HKCharacteristicType(.dateOfBirth)
+        case .biologicalSex: HKCharacteristicType(.biologicalSex)
+        case .bloodType: HKCharacteristicType(.bloodType)
+        case .fitzpatrickSkinType: HKCharacteristicType(.fitzpatrickSkinType)
+        case .wheelchairUse: HKCharacteristicType(.wheelchairUse)
+        case .activityMoveMode: HKCharacteristicType(.activityMoveMode)
+        }
+    }
+
+    /// The sample types behind these keys, to observe for new data.
+    static func sampleTypes(for sources: [HealthSource]) -> Set<HKSampleType> {
+        Set(sources.compactMap { source -> HKSampleType? in
+            switch source {
+            case .sample(let type, _): sampleType(for: type)
+            case .sleep: HKCategoryType(.sleepAnalysis)
+            case .workout: HKObjectType.workoutType()
+            case .activity: HKQuantityType(.activeEnergyBurned)
+            case .characteristic: nil
+            }
+        })
+    }
+
+    /// Asks once for read access to every type; iOS shows its own sheet.
+    func requestAuthorization() async throws {
+        try await store.requestAuthorization(toShare: [], read: Self.readTypes)
+    }
+
+    /// Whether the app already asked for every type. HealthKit never tells whether reading was
+    /// allowed: a denied type reads like one without data.
+    func authorizationRequested() async -> Bool {
+        (try? await store.statusForAuthorizationRequest(toShare: [], read: Self.readTypes)) == .unnecessary
+    }
+
+    /// The values of these keys at `now`. A key without data is left out; a key whose query fails
+    /// (the device is locked, access is denied) too.
+    func points(for sources: [String: HealthSource], now: Date = .now, calendar: Calendar = .autoupdatingCurrent) async -> [String: DataPoint] {
+        let windows = HealthWindows(now: now, calendar: calendar)
+        var points: [String: DataPoint] = [:]
+        var samples: [HealthType: [(String, HealthAggregation)]] = [:]
+        var families: Set<String> = []
+        for (key, source) in sources {
+            if case .sample(let type, let aggregation) = source {
+                samples[type, default: []].append((key, aggregation))
+            } else {
+                families.insert(source.name)
+            }
+        }
+        for (type, keys) in samples {
+            for (key, value) in await read(type, keys, windows: windows) {
+                points[key] = value
+            }
+        }
+        if families.contains("sleep") { points.merge(await sleep(windows), uniquingKeysWith: { $1 }) }
+        if families.contains("workout") { points.merge(await workouts(windows), uniquingKeysWith: { $1 }) }
+        if families.contains("activity") { points.merge(await activity(windows), uniquingKeysWith: { $1 }) }
+        if families.contains("characteristic") { points.merge(characteristics(windows), uniquingKeysWith: { $1 }) }
+        return points.filter { sources[$0.key] != nil }
+    }
+
+    // MARK: Quantities and categories
+
+    private func read(_ type: HealthType, _ keys: [(String, HealthAggregation)], windows: HealthWindows) async -> [String: DataPoint] {
+        guard let sampleType = Self.sampleType(for: type) else { return [:] }
+        var points: [String: DataPoint] = [:]
+        for (key, aggregation) in keys {
+            let value: DataValue?
+            do {
+                switch (type.sample, sampleType) {
+                case (.quantity(let cumulative, let unit), let quantityType as HKQuantityType):
+                    guard (quantityType.aggregationStyle == .cumulative) == cumulative else {
+                        Logger.orbit.error("\(type.identifier) aggregates differently than docs/data-bindings.json says")
+                        return [:]
+                    }
+                    value = try await quantity(quantityType, aggregation, unit: HKUnit(from: unit), windows: windows)
+                case (.category, let categoryType as HKCategoryType):
+                    value = try await category(type, categoryType, aggregation, windows: windows)
+                default:
+                    value = nil
+                }
+            } catch let error as HKError where error.code == .errorNoData {
+                value = nil
+            } catch {
+                Logger.orbit.error("Reading \(key) failed: \(error.localizedDescription)")
+                continue
+            }
+            if let value { points[key] = windows.point(value, for: aggregation) }
+        }
+        return points
+    }
+
+    private func quantity(_ type: HKQuantityType, _ aggregation: HealthAggregation, unit: HKUnit,
+                          windows: HealthWindows) async throws -> DataValue? {
+        let range = windows.range(for: aggregation)
+        if type.aggregationStyle == .cumulative {
+            guard [.today, .yesterday, .sum7d, .avg7d].contains(aggregation) else { return nil }
+            let sum = try await statistics(type, .cumulativeSum, in: range)?.sumQuantity()?.doubleValue(for: unit) ?? 0
+            return .number(aggregation == .avg7d ? sum / 7 : sum)
+        }
+        switch aggregation {
+        case .latest, .latestDate:
+            let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: type)],
+                                                sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)], limit: 1)
+            guard let sample = try await query.result(for: store).first else { return nil }
+            return aggregation == .latest ? .number(sample.quantity.doubleValue(for: unit)) : .date(sample.endDate)
+        case .todayAvg, .avg7d:
+            return try await statistics(type, .discreteAverage, in: range)?.averageQuantity().map { .number($0.doubleValue(for: unit)) }
+        case .todayMin, .min7d:
+            return try await statistics(type, .discreteMin, in: range)?.minimumQuantity().map { .number($0.doubleValue(for: unit)) }
+        case .todayMax, .max7d:
+            return try await statistics(type, .discreteMax, in: range)?.maximumQuantity().map { .number($0.doubleValue(for: unit)) }
+        default:
+            return nil
+        }
+    }
+
+    private func statistics(_ type: HKQuantityType, _ options: HKStatisticsOptions, in range: Range<Date>) async throws -> HKStatistics? {
+        let predicate = HKQuery.predicateForSamples(withStart: range.lowerBound, end: range.upperBound, options: [])
+        return try await HKStatisticsQueryDescriptor(predicate: .quantitySample(type: type, predicate: predicate), options: options)
+            .result(for: store)
+    }
+
+    private func category(_ type: HealthType, _ categoryType: HKCategoryType, _ aggregation: HealthAggregation,
+                          windows: HealthWindows) async throws -> DataValue? {
+        let range = windows.range(for: aggregation)
+        let predicate = aggregation == .latestDate
+            ? nil
+            : HKQuery.predicateForSamples(withStart: range.lowerBound, end: range.upperBound, options: [])
+        let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: categoryType, predicate: predicate)],
+                                            sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)],
+                                            limit: aggregation == .latestDate ? 50 : nil)
+        let entries = try await query.result(for: store).map { CategoryEntry(start: $0.startDate, end: $0.endDate, value: $0.value) }
+        return HealthAggregates.category(type, aggregation, entries: entries, windows: windows)
+    }
+
+    // MARK: Sleep, workouts, activity, profile
+
+    private func sleep(_ windows: HealthWindows) async -> [String: DataPoint] {
+        let start = windows.calendar.date(byAdding: .day, value: -8, to: windows.todayStart) ?? windows.weekAgoStart
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: windows.now, options: [])
+        let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: predicate)],
+                                            sortDescriptors: [SortDescriptor(\.startDate)])
+        do {
+            let samples = try await query.result(for: store).compactMap { sample in
+                SleepSample.Stage(rawValue: sample.value).map { SleepSample(start: sample.startDate, end: sample.endDate, stage: $0) }
+            }
+            return HealthAggregates.sleep(samples, windows: windows)
+        } catch {
+            Logger.orbit.error("Reading sleep failed: \(error.localizedDescription)")
+            return [:]
+        }
+    }
+
+    private func workouts(_ windows: HealthWindows) async -> [String: DataPoint] {
+        let energy = HKQuantityType(.activeEnergyBurned)
+        func activeEnergy(_ workout: HKWorkout) -> Double {
+            workout.statistics(for: energy)?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
+        }
+        let distances = DataCatalog.healthTypes.filter { $0.id.hasPrefix("distance") }.compactMap { Self.sampleType(for: $0) as? HKQuantityType }
+        func distance(_ workout: HKWorkout) -> Double? {
+            distances.lazy.compactMap { workout.statistics(for: $0)?.sumQuantity()?.doubleValue(for: .meter()) }.first
+        }
+        var points: [String: DataPoint] = [:]
+        func set(_ field: WorkoutField, _ value: DataValue?, expiresAt: Date? = nil) {
+            guard let value, let key = DataCatalog.key(for: .workout(field)) else { return }
+            points[key] = DataPoint(value, updatedAt: windows.now, expiresAt: expiresAt, expiredValue: expiresAt.map { _ in .number(0) })
+        }
+        do {
+            let latest = try await HKSampleQueryDescriptor(predicates: [.workout()], sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)],
+                                                           limit: 1).result(for: store).first
+            let since = min(windows.calendarWeekStart, windows.todayStart)
+            let recent = try await HKSampleQueryDescriptor(
+                predicates: [.workout(HKQuery.predicateForSamples(withStart: since, end: windows.now, options: []))],
+                sortDescriptors: []).result(for: store)
+            let today = recent.filter { $0.startDate >= windows.todayStart }
+            let week = recent.filter { $0.startDate >= windows.calendarWeekStart }
+            let weekEnd = windows.calendar.date(byAdding: .weekOfYear, value: 1, to: windows.calendarWeekStart)
+            set(.todayCount, .number(Double(today.count)), expiresAt: windows.tomorrowStart)
+            set(.todayDuration, .number(today.map(\.duration).reduce(0, +)), expiresAt: windows.tomorrowStart)
+            set(.weekCount, .number(Double(week.count)), expiresAt: weekEnd)
+            set(.weekDuration, .number(week.map(\.duration).reduce(0, +)), expiresAt: weekEnd)
+            set(.weekActiveEnergy, .number(week.map(activeEnergy).reduce(0, +)), expiresAt: weekEnd)
+            if let latest {
+                set(.lastType, .text(DataCatalog.workoutActivityNames[latest.workoutActivityType.rawValue] ?? "Training"))
+                set(.lastStart, .date(latest.startDate))
+                set(.lastEnd, .date(latest.endDate))
+                set(.lastDuration, .number(latest.duration))
+                set(.lastActiveEnergy, .number(activeEnergy(latest)))
+                set(.lastDistance, distance(latest).map(DataValue.number))
+            }
+            return points
+        } catch {
+            Logger.orbit.error("Reading workouts failed: \(error.localizedDescription)")
+            return [:]
+        }
+    }
+
+    private func activity(_ windows: HealthWindows) async -> [String: DataPoint] {
+        var components = windows.calendar.dateComponents([.era, .year, .month, .day], from: windows.now)
+        components.calendar = windows.calendar
+        let predicate = HKQuery.predicate(forActivitySummariesBetweenStart: components, end: components)
+        do {
+            guard let summary = try await HKActivitySummaryQueryDescriptor(predicate: predicate).result(for: store).first else { return [:] }
+            let values: [(ActivityField, Double)] = [
+                (.move, summary.activeEnergyBurned.doubleValue(for: .kilocalorie())),
+                (.moveGoal, summary.activeEnergyBurnedGoal.doubleValue(for: .kilocalorie())),
+                (.exercise, summary.appleExerciseTime.doubleValue(for: .second())),
+                (.exerciseGoal, summary.exerciseTimeGoal?.doubleValue(for: .second()) ?? 30 * 60),
+                (.stand, summary.appleStandHours.doubleValue(for: .count())),
+                (.standGoal, summary.standHoursGoal?.doubleValue(for: .count()) ?? 12),
+            ]
+            var points: [String: DataPoint] = [:]
+            for (field, value) in values {
+                guard let key = DataCatalog.key(for: .activity(field)) else { continue }
+                let today = [.move, .exercise, .stand].contains(field)
+                points[key] = DataPoint(.number(value), updatedAt: windows.now, expiresAt: today ? windows.tomorrowStart : nil,
+                                        expiredValue: today ? .number(0) : nil)
+            }
+            return points
+        } catch {
+            Logger.orbit.error("Reading Activity rings failed: \(error.localizedDescription)")
+            return [:]
+        }
+    }
+
+    private func characteristics(_ windows: HealthWindows) -> [String: DataPoint] {
+        var points: [String: DataPoint] = [:]
+        func set(_ field: CharacteristicField, _ value: DataValue?) {
+            if let value, let key = DataCatalog.key(for: .characteristic(field)) { points[key] = DataPoint(value, updatedAt: windows.now) }
+        }
+        func text(_ field: CharacteristicField, _ raw: Int?) -> DataValue? {
+            raw.flatMap { DataCatalog.characteristicValues[field]?[$0] }.map(DataValue.text)
+        }
+        let birth = (try? store.dateOfBirthComponents()).flatMap { windows.calendar.date(from: $0) }
+        set(.dateOfBirth, birth.map(DataValue.date))
+        set(.age, birth.flatMap { windows.calendar.dateComponents([.year], from: $0, to: windows.now).year }.map { .number(Double($0)) })
+        set(.biologicalSex, text(.biologicalSex, (try? store.biologicalSex())?.biologicalSex.rawValue))
+        set(.bloodType, text(.bloodType, (try? store.bloodType())?.bloodType.rawValue))
+        set(.fitzpatrickSkinType, text(.fitzpatrickSkinType, (try? store.fitzpatrickSkinType())?.skinType.rawValue))
+        set(.wheelchairUse, text(.wheelchairUse, (try? store.wheelchairUse())?.wheelchairUse.rawValue))
+        set(.activityMoveMode, text(.activityMoveMode, (try? store.activityMoveMode())?.activityMoveMode.rawValue))
+        return points
+    }
+}

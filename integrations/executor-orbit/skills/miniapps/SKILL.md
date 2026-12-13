@@ -1,6 +1,6 @@
 ---
 name: miniapps
-description: Publish a mini-app to the owner's Orbit iPhone app. The manifest format (formatVersion 1), its components, data keys and templates, a checked example, and how to validate, store, update and delete one with the orbit tools.
+description: Publish a mini-app to the owner's Orbit iPhone app. The manifest format (formatVersion 1, revision 1.1), its components, data keys (steps, sleep, workouts, Activity rings and every readable Health type) and templates, checked examples, and how to validate, store, update and delete one with the orbit tools.
 ---
 
 # Publish an Orbit mini-app
@@ -72,23 +72,387 @@ the space).
 `tint`, `primary`, `secondary`, `tertiary`, `red`, `orange`, `yellow`, `green`, `mint`, `teal`,
 `cyan`, `blue`, `indigo`, `purple`, `pink`, `brown`, `gray`, `white`, `black`, or `#RRGGBB`.
 
-## Data keys and templates
-
-| Key | Kind |
-|---|---|
-| `health.steps.today` | number: steps since midnight |
-| `health.steps.goal` | number: daily goal (10 000) |
-| `health.steps.progress` | number: today / goal, 0…1 |
-| `health.steps.updated` | date: last step update |
-| `date.now` | date: when the view is drawn |
-
-These are the only keys. A mini-app cannot fetch other data yet; write static text for anything
-else.
+## Templates
 
 A template is literal text with `{key}` or `{key:format}` placeholders; `{{` and `}}` are literal
 braces. Formats: `plain` (default), `number` (`6.843`), `decimal` (`4,2`), `percent` (for 0…1:
-`68 %`), `time` (`14:05`), `date` (`12.12.2026`), `weekday` (`Samstag`). Numbers and dates follow
-the phone's region settings; the examples are for a German region.
+`68 %`), `time` (`14:05`), `date` (`12.12.2026`), `weekday` (`Samstag`), `duration` (seconds:
+`7 Std., 32 Min.`), `unit` (the key's display in the phone's units: `4,2 km`, `36,6 °C`). Numbers,
+dates and units follow the phone's region settings; the examples are for a German region. Use
+`unit` for every key with a unit; `number` shows the stored value (meters, kcal).
+
+Write all text in German. When a mini-app needs data no key below provides (calendar, weather,
+location, …), it needs native code: say so, or with a T3 Code task open a pull request in
+`hrudek/orbit` that adds the source to `docs/data-bindings.json` and its provider in the app.
+
+## Data keys
+
+<!-- data-keys:begin -->
+<!-- Generated from docs/data-bindings.json by scripts/generate-bindings.mjs. Do not edit. -->
+Values are stored in a fixed unit; `{key:unit}` shows a number in its key's display in the
+device's region, `{key:duration}` shows seconds as hours and minutes.
+
+| Display | |
+|---|---|
+| `count` | Whole number: 6.843 |
+| `decimal` | One fraction digit: 23,4 |
+| `percent` | A fraction as percent: 0.97 → 97 % |
+| `duration` | Seconds as hours and minutes: 7 Std., 32 Min. |
+| `distance` | Meters as km, or mi where the region uses miles: 4,2 km |
+| `height` | Meters as m, or feet and inches: 1,80 m |
+| `length` | Meters as cm or m, or inches: 74 cm |
+| `weight` | Kilograms as kg, or lb in the US: 72,5 kg |
+| `energy` | Kilocalories: 420 kcal |
+| `temperature` | Degrees Celsius as °C, or °F in the US: 36,6 °C |
+| `speed` | Meters per second as km/h, or mph where the region uses miles: 5,2 km/h |
+| `water` | Milliliters as ml or l, or fl oz in the US: 1,5 l |
+| `symbol` | The number with the unit symbol given for the key: 62 /min |
+
+### Datum und Uhrzeit
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `date.now` | date | – | The time the view is drawn (the widget entry's date). |
+
+### Schritte
+
+Today's steps from HealthKit and, while the app is open, the motion coprocessor.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `health.steps.today` | number | count | Steps since midnight (HealthKit, CoreMotion while the app is open). Reads 0 after midnight until new data arrives. |
+| `health.steps.goal` | number | count | Daily step goal (10 000). |
+| `health.steps.progress` | number | percent | `today / goal`, for `percent`. Reads 0 after midnight until new data arrives. |
+| `health.steps.updated` | date | – | When the step count was last updated. |
+
+### Schlaf
+
+Last night: the latest sleep session that ended in the last 24 hours with at least 3 hours asleep, else the longest one that ended in that time. Samples from all sources are merged first: where they overlap, a sleep stage wins over awake, awake over unspecified sleep, unspecified sleep over in bed, so no time counts twice. Samples less than an hour apart belong to one session. The values read as missing 24 hours after the session ended.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `health.sleep.asleep` | number | duration | Time asleep last night (all stages). |
+| `health.sleep.inBed` | number | duration | Time from the first to the last sample of last night's session, without gaps. |
+| `health.sleep.bedtime` | date | – | When last night's session started. |
+| `health.sleep.wakeTime` | date | – | When last night's session ended. |
+| `health.sleep.core` | number | duration | Core sleep last night. |
+| `health.sleep.deep` | number | duration | Deep sleep last night. |
+| `health.sleep.rem` | number | duration | REM sleep last night. |
+| `health.sleep.awake` | number | duration | Time awake during last night's session. |
+| `health.sleep.asleepAvg7d` | number | duration | Average time asleep per night over the last 7 days (the main session of each day that has one). |
+
+### Trainings
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `health.workout.last.type` | text | – | Activity of the latest workout, in German (`Laufen`). |
+| `health.workout.last.start` | date | – | When the latest workout started. |
+| `health.workout.last.end` | date | – | When the latest workout ended. |
+| `health.workout.last.duration` | number | duration | Duration of the latest workout. |
+| `health.workout.last.activeEnergy` | number | energy | Active energy of the latest workout. |
+| `health.workout.last.distance` | number | distance | Distance of the latest workout; missing for workouts without one. |
+| `health.workout.today.count` | number | count | Workouts since midnight. |
+| `health.workout.today.duration` | number | duration | Workout time since midnight. |
+| `health.workout.week.count` | number | count | Workouts this calendar week (the region's first weekday). |
+| `health.workout.week.duration` | number | duration | Workout time this calendar week. |
+| `health.workout.week.activeEnergy` | number | energy | Active energy of this calendar week's workouts. |
+
+### Aktivitätsringe
+
+Today's Activity rings, as the Fitness app shows them.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `health.activity.move` | number | energy | Move ring: active energy today. |
+| `health.activity.moveGoal` | number | energy | Move goal. |
+| `health.activity.exercise` | number | duration | Exercise ring: exercise time today. |
+| `health.activity.exerciseGoal` | number | duration | Exercise goal. |
+| `health.activity.stand` | number | count | Stand ring: stand hours today. |
+| `health.activity.standGoal` | number | count | Stand goal in hours. |
+
+### Profil
+
+What the owner entered in the Health profile; texts are German.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `health.characteristic.dateOfBirth` | date | – | Date of birth. |
+| `health.characteristic.age` | number | count | Age in years. |
+| `health.characteristic.biologicalSex` | text | – | `weiblich`, `männlich` or `divers`. |
+| `health.characteristic.bloodType` | text | – | Blood type, e.g. `A+`. |
+| `health.characteristic.fitzpatrickSkinType` | text | – | Skin type `I` to `VI`. |
+| `health.characteristic.wheelchairUse` | text | – | `ja` or `nein`. |
+| `health.characteristic.activityMoveMode` | text | – | `Aktivkalorien` or `Bewegungsminuten`. |
+
+### Health data by type
+
+Every readable HealthKit quantity and category type is a key `health.<type>.<aggregation>`, for
+example `health.restingHeartRate.latest` or `health.dietaryWater.today`. Which aggregations a
+type has depends on how HealthKit adds up its samples. Days, weeks and midnight follow the
+device's calendar and time zone.
+
+Quantities that add up (`cumulative`, such as steps or energy):
+
+| Aggregation | Kind | |
+|---|---|---|
+| `today` | number | Sum since midnight; 0 after midnight until new data arrives. |
+| `yesterday` | number | Sum of yesterday. |
+| `sum7d` | number | Sum of the 7 days before today. |
+| `avg7d` | number | Daily average of the 7 days before today. |
+
+Quantities that are measured (`discrete`, such as heart rate or weight):
+
+| Aggregation | Kind | |
+|---|---|---|
+| `latest` | number | The latest sample. |
+| `latestDate` | date | When the latest sample was taken. |
+| `todayAvg` | number | Average since midnight. |
+| `todayMin` | number | Lowest since midnight. |
+| `todayMax` | number | Highest since midnight. |
+| `avg7d` | number | Average of the 7 days before today. |
+| `min7d` | number | Lowest of the 7 days before today. |
+| `max7d` | number | Highest of the 7 days before today. |
+
+Category types (entries such as mindful sessions, symptoms or notifications):
+
+| Aggregation | Kind | |
+|---|---|---|
+| `countToday` | number (count) | Entries since midnight; 0 after midnight until new data arrives. |
+| `count7d` | number (count) | Entries in the 7 days before today. |
+| `durationToday` | number (duration) | Time the entries since midnight cover, overlaps counted once. |
+| `duration7d` | number (duration) | Time the entries of the 7 days before today cover. |
+| `latestDate` | date | When the latest entry started. |
+
+**Aktivität**
+
+| Type | | Aggregation | Display |
+|---|---|---|---|
+| `stepCount` | Schritte | cumulative | count |
+| `distanceWalkingRunning` | Gehen und Laufen (Strecke) | cumulative | distance |
+| `distanceCycling` | Radfahren (Strecke) | cumulative | distance |
+| `distanceWheelchair` | Rollstuhl (Strecke) | cumulative | distance |
+| `distanceSwimming` | Schwimmen (Strecke) | cumulative | distance |
+| `distanceDownhillSnowSports` | Wintersport (Strecke) | cumulative | distance |
+| `distanceRowing` | Rudern (Strecke) | cumulative | distance |
+| `distancePaddleSports` | Paddeln (Strecke) | cumulative | distance |
+| `distanceCrossCountrySkiing` | Skilanglauf (Strecke) | cumulative | distance |
+| `distanceSkatingSports` | Eislaufen (Strecke) | cumulative | distance |
+| `flightsClimbed` | Etagen | cumulative | count |
+| `pushCount` | Rollstuhlschübe | cumulative | count |
+| `swimmingStrokeCount` | Schwimmzüge | cumulative | count |
+| `activeEnergyBurned` | Aktivenergie | cumulative | energy |
+| `basalEnergyBurned` | Ruheenergie | cumulative | energy |
+| `appleExerciseTime` | Trainingszeit | cumulative | duration |
+| `appleMoveTime` | Bewegungszeit | cumulative | duration |
+| `appleStandTime` | Stehzeit | cumulative | duration |
+| `timeInDaylight` | Zeit im Tageslicht | cumulative | duration |
+| `vo2Max` | Cardiofitness (VO₂max) | discrete | symbol (ml/(kg·min)) |
+| `walkingSpeed` | Gehgeschwindigkeit | discrete | speed |
+| `walkingStepLength` | Schrittlänge | discrete | length |
+| `walkingAsymmetryPercentage` | Gangasymmetrie | discrete | percent |
+| `walkingDoubleSupportPercentage` | Doppelstandphase | discrete | percent |
+| `appleWalkingSteadiness` | Gehsicherheit | discrete | percent |
+| `sixMinuteWalkTestDistance` | Sechs-Minuten-Gehtest | discrete | distance |
+| `stairAscentSpeed` | Treppensteigen (aufwärts) | discrete | speed |
+| `stairDescentSpeed` | Treppensteigen (abwärts) | discrete | speed |
+| `runningSpeed` | Laufgeschwindigkeit | discrete | speed |
+| `runningStrideLength` | Schrittlänge beim Laufen | discrete | length |
+| `runningPower` | Laufleistung | discrete | symbol (W) |
+| `runningGroundContactTime` | Bodenkontaktzeit | discrete | symbol (ms) |
+| `runningVerticalOscillation` | Vertikale Bewegung beim Laufen | discrete | length |
+| `cyclingSpeed` | Radgeschwindigkeit | discrete | speed |
+| `cyclingPower` | Radleistung | discrete | symbol (W) |
+| `cyclingFunctionalThresholdPower` | Funktionelle Schwellenleistung | discrete | symbol (W) |
+| `cyclingCadence` | Trittfrequenz | discrete | symbol (/min) |
+| `crossCountrySkiingSpeed` | Skilanglauf (Tempo) | discrete | speed |
+| `paddleSportsSpeed` | Paddeln (Tempo) | discrete | speed |
+| `rowingSpeed` | Rudern (Tempo) | discrete | speed |
+| `physicalEffort` | Körperliche Anstrengung | discrete | symbol (kcal/(kg·h)) |
+| `workoutEffortScore` | Trainingsanstrengung | discrete | decimal |
+| `estimatedWorkoutEffortScore` | Geschätzte Trainingsanstrengung | discrete | decimal |
+| `underwaterDepth` | Tauchtiefe | discrete | length |
+| `waterTemperature` | Wassertemperatur | discrete | temperature |
+
+**Körpermaße**
+
+| Type | | Aggregation | Display |
+|---|---|---|---|
+| `height` | Größe | discrete | height |
+| `bodyMass` | Gewicht | discrete | weight |
+| `bodyMassIndex` | Body-Mass-Index | discrete | decimal |
+| `leanBodyMass` | Fettfreie Körpermasse | discrete | weight |
+| `bodyFatPercentage` | Körperfettanteil | discrete | percent |
+| `waistCircumference` | Taillenumfang | discrete | length |
+| `bodyTemperature` | Körpertemperatur | discrete | temperature |
+| `basalBodyTemperature` | Basaltemperatur | discrete | temperature |
+| `appleSleepingWristTemperature` | Handgelenktemperatur im Schlaf | discrete | temperature |
+
+**Herz und Vitalwerte**
+
+| Type | | Aggregation | Display |
+|---|---|---|---|
+| `heartRate` | Herzfrequenz | discrete | symbol (/min) |
+| `restingHeartRate` | Ruhepuls | discrete | symbol (/min) |
+| `walkingHeartRateAverage` | Gehpuls | discrete | symbol (/min) |
+| `heartRateVariabilitySDNN` | Herzfrequenzvariabilität | discrete | symbol (ms) |
+| `heartRateRecoveryOneMinute` | Herzfrequenzerholung | discrete | symbol (/min) |
+| `atrialFibrillationBurden` | Vorhofflimmern-Anteil | discrete | percent |
+| `oxygenSaturation` | Blutsauerstoff | discrete | percent |
+| `respiratoryRate` | Atemfrequenz | discrete | symbol (/min) |
+| `bloodPressureSystolic` | Blutdruck (systolisch) | discrete | symbol (mmHg) |
+| `bloodPressureDiastolic` | Blutdruck (diastolisch) | discrete | symbol (mmHg) |
+| `bloodGlucose` | Blutzucker | discrete | symbol (mg/dl) |
+| `insulinDelivery` | Insulin | cumulative | symbol (IE) |
+| `bloodAlcoholContent` | Blutalkohol | discrete | percent |
+| `numberOfAlcoholicBeverages` | Alkoholische Getränke | cumulative | count |
+| `electrodermalActivity` | Elektrodermale Aktivität | discrete | symbol (µS) |
+| `forcedExpiratoryVolume1` | Einsekundenkapazität (FEV1) | discrete | symbol (l) |
+| `forcedVitalCapacity` | Forcierte Vitalkapazität | discrete | symbol (l) |
+| `peakExpiratoryFlowRate` | Peak-Flow | discrete | symbol (l/min) |
+| `inhalerUsage` | Inhalator-Anwendungen | cumulative | count |
+| `numberOfTimesFallen` | Stürze | cumulative | count |
+| `peripheralPerfusionIndex` | Perfusionsindex | discrete | percent |
+| `appleSleepingBreathingDisturbances` | Atemstörungen im Schlaf | discrete | decimal |
+| `environmentalAudioExposure` | Umgebungslautstärke | discrete | symbol (dB) |
+| `headphoneAudioExposure` | Kopfhörerlautstärke | discrete | symbol (dB) |
+| `environmentalSoundReduction` | Geräuschreduzierung | discrete | symbol (dB) |
+| `uvExposure` | UV-Belastung | discrete | decimal |
+
+**Ernährung**
+
+| Type | | Aggregation | Display |
+|---|---|---|---|
+| `dietaryEnergyConsumed` | Nahrungsenergie | cumulative | energy |
+| `dietaryWater` | Wasser | cumulative | water |
+| `dietaryCaffeine` | Koffein | cumulative | symbol (mg) |
+| `dietaryProtein` | Protein | cumulative | symbol (g) |
+| `dietaryCarbohydrates` | Kohlenhydrate | cumulative | symbol (g) |
+| `dietaryFiber` | Ballaststoffe | cumulative | symbol (g) |
+| `dietarySugar` | Zucker | cumulative | symbol (g) |
+| `dietaryFatTotal` | Fett | cumulative | symbol (g) |
+| `dietaryFatSaturated` | Gesättigte Fettsäuren | cumulative | symbol (g) |
+| `dietaryFatMonounsaturated` | Einfach ungesättigte Fettsäuren | cumulative | symbol (g) |
+| `dietaryFatPolyunsaturated` | Mehrfach ungesättigte Fettsäuren | cumulative | symbol (g) |
+| `dietaryCholesterol` | Cholesterin | cumulative | symbol (mg) |
+| `dietarySodium` | Natrium | cumulative | symbol (mg) |
+| `dietaryPotassium` | Kalium | cumulative | symbol (mg) |
+| `dietaryCalcium` | Calcium | cumulative | symbol (mg) |
+| `dietaryIron` | Eisen | cumulative | symbol (mg) |
+| `dietaryMagnesium` | Magnesium | cumulative | symbol (mg) |
+| `dietaryPhosphorus` | Phosphor | cumulative | symbol (mg) |
+| `dietaryZinc` | Zink | cumulative | symbol (mg) |
+| `dietaryCopper` | Kupfer | cumulative | symbol (mg) |
+| `dietaryManganese` | Mangan | cumulative | symbol (mg) |
+| `dietaryChloride` | Chlorid | cumulative | symbol (mg) |
+| `dietarySelenium` | Selen | cumulative | symbol (µg) |
+| `dietaryIodine` | Jod | cumulative | symbol (µg) |
+| `dietaryChromium` | Chrom | cumulative | symbol (µg) |
+| `dietaryMolybdenum` | Molybdän | cumulative | symbol (µg) |
+| `dietaryVitaminA` | Vitamin A | cumulative | symbol (µg) |
+| `dietaryVitaminB6` | Vitamin B6 | cumulative | symbol (mg) |
+| `dietaryVitaminB12` | Vitamin B12 | cumulative | symbol (µg) |
+| `dietaryVitaminC` | Vitamin C | cumulative | symbol (mg) |
+| `dietaryVitaminD` | Vitamin D | cumulative | symbol (µg) |
+| `dietaryVitaminE` | Vitamin E | cumulative | symbol (mg) |
+| `dietaryVitaminK` | Vitamin K | cumulative | symbol (µg) |
+| `dietaryThiamin` | Thiamin (B1) | cumulative | symbol (mg) |
+| `dietaryRiboflavin` | Riboflavin (B2) | cumulative | symbol (mg) |
+| `dietaryNiacin` | Niacin (B3) | cumulative | symbol (mg) |
+| `dietaryPantothenicAcid` | Pantothensäure | cumulative | symbol (mg) |
+| `dietaryFolate` | Folat | cumulative | symbol (µg) |
+| `dietaryBiotin` | Biotin | cumulative | symbol (µg) |
+
+Category types:
+
+**Aktivität und Achtsamkeit**
+
+| Type | |
+|---|---|
+| `appleStandHour` | Stehstunden |
+| `mindfulSession` | Achtsamkeit |
+| `handwashingEvent` | Händewaschen |
+| `toothbrushingEvent` | Zähneputzen |
+
+**Mitteilungen**
+
+| Type | |
+|---|---|
+| `highHeartRateEvent` | Hohe Herzfrequenz |
+| `lowHeartRateEvent` | Niedrige Herzfrequenz |
+| `irregularHeartRhythmEvent` | Unregelmäßiger Herzrhythmus |
+| `lowCardioFitnessEvent` | Niedrige Cardiofitness |
+| `appleWalkingSteadinessEvent` | Gehsicherheit (Mitteilung) |
+| `environmentalAudioExposureEvent` | Laute Umgebung |
+| `headphoneAudioExposureEvent` | Laute Kopfhörer |
+| `sleepApneaEvent` | Atemaussetzer im Schlaf |
+
+**Zyklus**
+
+| Type | |
+|---|---|
+| `menstrualFlow` | Menstruation |
+| `intermenstrualBleeding` | Zwischenblutung |
+| `infrequentMenstrualCycles` | Seltene Zyklen |
+| `irregularMenstrualCycles` | Unregelmäßige Zyklen |
+| `persistentIntermenstrualBleeding` | Anhaltende Zwischenblutung |
+| `prolongedMenstrualPeriods` | Verlängerte Periode |
+| `ovulationTestResult` | Ovulationstest |
+| `pregnancyTestResult` | Schwangerschaftstest |
+| `progesteroneTestResult` | Progesterontest |
+| `cervicalMucusQuality` | Zervixschleim |
+| `sexualActivity` | Sexuelle Aktivität |
+| `contraceptive` | Verhütung |
+| `pregnancy` | Schwangerschaft |
+| `lactation` | Stillzeit |
+| `bleedingAfterPregnancy` | Blutung nach der Schwangerschaft |
+| `bleedingDuringPregnancy` | Blutung in der Schwangerschaft |
+
+**Symptome** – Entries marked as not present are not counted.
+
+| Type | |
+|---|---|
+| `abdominalCramps` | Bauchkrämpfe |
+| `acne` | Akne |
+| `appetiteChanges` | Appetitveränderungen |
+| `bladderIncontinence` | Blasenschwäche |
+| `bloating` | Blähungen |
+| `breastPain` | Brustschmerzen |
+| `chestTightnessOrPain` | Engegefühl in der Brust |
+| `chills` | Schüttelfrost |
+| `constipation` | Verstopfung |
+| `coughing` | Husten |
+| `diarrhea` | Durchfall |
+| `dizziness` | Schwindel |
+| `drySkin` | Trockene Haut |
+| `fainting` | Ohnmacht |
+| `fatigue` | Erschöpfung |
+| `fever` | Fieber |
+| `generalizedBodyAche` | Gliederschmerzen |
+| `hairLoss` | Haarausfall |
+| `headache` | Kopfschmerzen |
+| `heartburn` | Sodbrennen |
+| `hotFlashes` | Hitzewallungen |
+| `lossOfSmell` | Geruchsverlust |
+| `lossOfTaste` | Geschmacksverlust |
+| `lowerBackPain` | Schmerzen im unteren Rücken |
+| `memoryLapse` | Gedächtnislücken |
+| `moodChanges` | Stimmungsschwankungen |
+| `nausea` | Übelkeit |
+| `nightSweats` | Nachtschweiß |
+| `pelvicPain` | Beckenschmerzen |
+| `rapidPoundingOrFlutteringHeartbeat` | Herzrasen oder -flattern |
+| `runnyNose` | Laufende Nase |
+| `shortnessOfBreath` | Kurzatmigkeit |
+| `sinusCongestion` | Verstopfte Nebenhöhlen |
+| `skippedHeartbeat` | Herzstolpern |
+| `sleepChanges` | Schlafveränderungen |
+| `soreThroat` | Halsschmerzen |
+| `vaginalDryness` | Scheidentrockenheit |
+| `vomiting` | Erbrechen |
+| `wheezing` | Pfeifende Atmung |
+
+Not available: Clinical and verifiable health records: they need the health-records entitlement and an extra permission. Vision prescriptions and medications: HealthKit asks for each record separately. Electrocardiograms, heartbeat series, audiograms, workout routes and state of mind: series and structured records with no single value to show. Sleep analysis is not a generic category type: the `health.sleep.*` keys above cover it.
+<!-- data-keys:end -->
 
 ## Example
 
@@ -127,7 +491,9 @@ the phone's region settings; the examples are for a German region.
 ```
 
 A step ring for a small widget: `{ "type": "ring", "value": "health.steps.today", "goal":
-"health.steps.goal", "lineWidth": 10 }` with both keys in `dataBindings`.
+"health.steps.goal", "lineWidth": 10 }` with both keys in `dataBindings`. Last night's sleep as a
+number: `{ "type": "number", "value": "health.sleep.asleep", "format": "duration" }`; a full sleep
+mini-app is `docs/examples/sleep.miniapp.json` in the repository.
 
 The full contract is `docs/miniapp.schema.json` and `docs/miniapp-format.md` in the
 `hrudek/orbit` repository.

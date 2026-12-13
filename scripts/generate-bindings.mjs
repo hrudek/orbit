@@ -1,6 +1,6 @@
 // Writes the data key registry from docs/data-bindings.json, the one source of mini-app data keys:
 // Shared/MiniApp/DataBindings.generated.swift, the data key definitions in docs/miniapp.schema.json
-// and the "Data keys" section of docs/miniapp-format.md.
+// and the "Data keys" sections of docs/miniapp-format.md and the Executor app's miniapps skill.
 // `node scripts/generate-bindings.mjs --check` fails when one of them is out of date.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -183,8 +183,8 @@ function typeTable(groups, quantity) {
 }
 
 const markdown = `<!-- Generated from docs/data-bindings.json by scripts/generate-bindings.mjs. Do not edit. -->
-Values are stored in a fixed unit; \`{key:unit}\` shows a number in its key's display, following the
-device's region (see [Templates](#templates)), \`{key:duration}\` shows seconds as hours and minutes.
+Values are stored in a fixed unit; \`{key:unit}\` shows a number in its key's display in the
+device's region, \`{key:duration}\` shows seconds as hours and minutes.
 
 | Display | |
 |---|---|
@@ -221,21 +221,24 @@ ${typeTable(source.categories, false)}
 
 Not available: ${source.excluded.join(" ")}`;
 
-const docPath = path("docs/miniapp-format.md");
-const docText = readFileSync(docPath, "utf8");
-const begin = "<!-- data-keys:begin -->\n";
-const end = "\n<!-- data-keys:end -->";
-const docStart = docText.indexOf(begin);
-const docEnd = docText.indexOf(end);
-if (docStart < 0 || docEnd < docStart) fail("docs/miniapp-format.md: data-keys markers not found");
-const doc = docText.slice(0, docStart + begin.length) + markdown + docText.slice(docEnd);
+function withKeySection(relative) {
+  const text = readFileSync(path(relative), "utf8");
+  const begin = "<!-- data-keys:begin -->\n";
+  const end = "\n<!-- data-keys:end -->";
+  const start = text.indexOf(begin);
+  const stop = text.indexOf(end);
+  if (start < 0 || stop < start) fail(`${relative}: data-keys markers not found`);
+  return text.slice(0, start + begin.length) + markdown + text.slice(stop);
+}
+const skillPath = "integrations/executor-orbit/skills/miniapps/SKILL.md";
 
 // MARK: Write or check
 
 const outputs = [
   ["Shared/MiniApp/DataBindings.generated.swift", swift],
   ["docs/miniapp.schema.json", schema],
-  ["docs/miniapp-format.md", doc],
+  ["docs/miniapp-format.md", withKeySection("docs/miniapp-format.md")],
+  [skillPath, withKeySection(skillPath)],
 ];
 const check = process.argv.includes("--check");
 let stale = false;

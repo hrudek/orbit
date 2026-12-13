@@ -91,8 +91,8 @@ A constant formatted with `unit` shows as `number`.
 
 <!-- data-keys:begin -->
 <!-- Generated from docs/data-bindings.json by scripts/generate-bindings.mjs. Do not edit. -->
-Values are stored in a fixed unit; `{key:unit}` shows a number in its key's display, following the
-device's region (see [Templates](#templates)), `{key:duration}` shows seconds as hours and minutes.
+Values are stored in a fixed unit; `{key:unit}` shows a number in its key's display in the
+device's region, `{key:duration}` shows seconds as hours and minutes.
 
 | Display | |
 |---|---|

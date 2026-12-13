@@ -135,7 +135,7 @@ struct MiniAppComposerSheet: View {
     /// The saved version of the mini-app being changed, which a sync may have replaced since the sheet opened.
     let current: MiniAppManifest?
     let save: (MiniAppManifest) -> Void
-    @State private var sendingToT3 = false
+    @State private var t3Instruction: String?
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
 
@@ -148,9 +148,9 @@ struct MiniAppComposerSheet: View {
         }
         .interactiveDismissDisabled(composer.phase == .generating || composer.draft != nil)
         .onDisappear { composer.cancel() }
-        .sheet(isPresented: $sendingToT3) {
+        .sheet(isPresented: Binding { t3Instruction != nil } set: { if !$0 { t3Instruction = nil } }) {
             T3TaskSheet(executor: executor, miniApp: composer.original, launched: { dismiss() },
-                        instruction: composer.instruction)
+                        instruction: t3Instruction ?? "")
         }
     }
 
@@ -227,6 +227,24 @@ struct MiniAppComposerSheet: View {
                 Button("Zurück") { composer.back() }
                     .buttonStyle(.bordered)
             }
+        case .missingData(let missing):
+            ContentUnavailableView {
+                Label("Dafür fehlen Orbit noch Daten", systemImage: "puzzlepiece.extension")
+            } description: {
+                Text(missing.message)
+                if !executor.isConnected {
+                    Text("Verbinde Executor, um T3 Code die neue Datenquelle bauen zu lassen.")
+                }
+            } actions: {
+                if executor.isConnected {
+                    Button("An T3 Code senden", systemImage: "paperplane") {
+                        t3Instruction = missing.task(for: composer.instruction)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                Button("Zurück") { composer.back() }
+                    .buttonStyle(.bordered)
+            }
         }
     }
 
@@ -238,7 +256,7 @@ struct MiniAppComposerSheet: View {
                 Button("Ändern …", systemImage: "sparkles") { composer.refine() }
             }
             if composer.phase == .prompting, executor.isConnected {
-                Button("An T3 Code senden", systemImage: "paperplane") { sendingToT3 = true }
+                Button("An T3 Code senden", systemImage: "paperplane") { t3Instruction = composer.instruction }
                     .disabled(!composer.canSubmit)
             }
         }
@@ -264,7 +282,7 @@ struct MiniAppComposerSheet: View {
             Button("Speichern") {
                 if let draft = composer.draft { save(draft) }
             }
-        case .generating, .failed:
+        case .generating, .failed, .missingData:
             EmptyView()
         }
     }

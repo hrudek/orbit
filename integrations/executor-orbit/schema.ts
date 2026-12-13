@@ -3,7 +3,7 @@ export const manifestSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit mini-app manifest",
-  "description": "formatVersion 1. See docs/miniapp-format.md.",
+  "description": "formatVersion 1, revision 1.1. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -79,19 +79,108 @@ export const manifestSchema = {
   },
   "$defs": {
     "dataKey": {
-      "enum": [
-        "health.steps.today",
-        "health.steps.goal",
-        "health.steps.progress",
-        "health.steps.updated",
-        "date.now"
+      "description": "A data key; see the Data keys section of docs/miniapp-format.md.",
+      "anyOf": [
+        {
+          "enum": [
+            "date.now",
+            "health.steps.today",
+            "health.steps.goal",
+            "health.steps.progress",
+            "health.steps.updated",
+            "health.sleep.asleep",
+            "health.sleep.inBed",
+            "health.sleep.bedtime",
+            "health.sleep.wakeTime",
+            "health.sleep.core",
+            "health.sleep.deep",
+            "health.sleep.rem",
+            "health.sleep.awake",
+            "health.sleep.asleepAvg7d",
+            "health.workout.last.type",
+            "health.workout.last.start",
+            "health.workout.last.end",
+            "health.workout.last.duration",
+            "health.workout.last.activeEnergy",
+            "health.workout.last.distance",
+            "health.workout.today.count",
+            "health.workout.today.duration",
+            "health.workout.week.count",
+            "health.workout.week.duration",
+            "health.workout.week.activeEnergy",
+            "health.activity.move",
+            "health.activity.moveGoal",
+            "health.activity.exercise",
+            "health.activity.exerciseGoal",
+            "health.activity.stand",
+            "health.activity.standGoal",
+            "health.characteristic.dateOfBirth",
+            "health.characteristic.age",
+            "health.characteristic.biologicalSex",
+            "health.characteristic.bloodType",
+            "health.characteristic.fitzpatrickSkinType",
+            "health.characteristic.wheelchairUse",
+            "health.characteristic.activityMoveMode"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^health\\.(stepCount|distanceWalkingRunning|distanceCycling|distanceWheelchair|distanceSwimming|distanceDownhillSnowSports|distanceRowing|distancePaddleSports|distanceCrossCountrySkiing|distanceSkatingSports|flightsClimbed|pushCount|swimmingStrokeCount|activeEnergyBurned|basalEnergyBurned|appleExerciseTime|appleMoveTime|appleStandTime|timeInDaylight|insulinDelivery|numberOfAlcoholicBeverages|inhalerUsage|numberOfTimesFallen|dietaryEnergyConsumed|dietaryWater|dietaryCaffeine|dietaryProtein|dietaryCarbohydrates|dietaryFiber|dietarySugar|dietaryFatTotal|dietaryFatSaturated|dietaryFatMonounsaturated|dietaryFatPolyunsaturated|dietaryCholesterol|dietarySodium|dietaryPotassium|dietaryCalcium|dietaryIron|dietaryMagnesium|dietaryPhosphorus|dietaryZinc|dietaryCopper|dietaryManganese|dietaryChloride|dietarySelenium|dietaryIodine|dietaryChromium|dietaryMolybdenum|dietaryVitaminA|dietaryVitaminB6|dietaryVitaminB12|dietaryVitaminC|dietaryVitaminD|dietaryVitaminE|dietaryVitaminK|dietaryThiamin|dietaryRiboflavin|dietaryNiacin|dietaryPantothenicAcid|dietaryFolate|dietaryBiotin)\\.(today|yesterday|sum7d|avg7d)$"
+        },
+        {
+          "type": "string",
+          "pattern": "^health\\.(vo2Max|walkingSpeed|walkingStepLength|walkingAsymmetryPercentage|walkingDoubleSupportPercentage|appleWalkingSteadiness|sixMinuteWalkTestDistance|stairAscentSpeed|stairDescentSpeed|runningSpeed|runningStrideLength|runningPower|runningGroundContactTime|runningVerticalOscillation|cyclingSpeed|cyclingPower|cyclingFunctionalThresholdPower|cyclingCadence|crossCountrySkiingSpeed|paddleSportsSpeed|rowingSpeed|physicalEffort|workoutEffortScore|estimatedWorkoutEffortScore|underwaterDepth|waterTemperature|height|bodyMass|bodyMassIndex|leanBodyMass|bodyFatPercentage|waistCircumference|bodyTemperature|basalBodyTemperature|appleSleepingWristTemperature|heartRate|restingHeartRate|walkingHeartRateAverage|heartRateVariabilitySDNN|heartRateRecoveryOneMinute|atrialFibrillationBurden|oxygenSaturation|respiratoryRate|bloodPressureSystolic|bloodPressureDiastolic|bloodGlucose|bloodAlcoholContent|electrodermalActivity|forcedExpiratoryVolume1|forcedVitalCapacity|peakExpiratoryFlowRate|peripheralPerfusionIndex|appleSleepingBreathingDisturbances|environmentalAudioExposure|headphoneAudioExposure|environmentalSoundReduction|uvExposure)\\.(latest|latestDate|todayAvg|todayMin|todayMax|avg7d|min7d|max7d)$"
+        },
+        {
+          "type": "string",
+          "pattern": "^health\\.(appleStandHour|mindfulSession|handwashingEvent|toothbrushingEvent|highHeartRateEvent|lowHeartRateEvent|irregularHeartRhythmEvent|lowCardioFitnessEvent|appleWalkingSteadinessEvent|environmentalAudioExposureEvent|headphoneAudioExposureEvent|sleepApneaEvent|menstrualFlow|intermenstrualBleeding|infrequentMenstrualCycles|irregularMenstrualCycles|persistentIntermenstrualBleeding|prolongedMenstrualPeriods|ovulationTestResult|pregnancyTestResult|progesteroneTestResult|cervicalMucusQuality|sexualActivity|contraceptive|pregnancy|lactation|bleedingAfterPregnancy|bleedingDuringPregnancy|abdominalCramps|acne|appetiteChanges|bladderIncontinence|bloating|breastPain|chestTightnessOrPain|chills|constipation|coughing|diarrhea|dizziness|drySkin|fainting|fatigue|fever|generalizedBodyAche|hairLoss|headache|heartburn|hotFlashes|lossOfSmell|lossOfTaste|lowerBackPain|memoryLapse|moodChanges|nausea|nightSweats|pelvicPain|rapidPoundingOrFlutteringHeartbeat|runnyNose|shortnessOfBreath|sinusCongestion|skippedHeartbeat|sleepChanges|soreThroat|vaginalDryness|vomiting|wheezing)\\.(countToday|count7d|durationToday|duration7d|latestDate)$"
+        }
       ]
     },
     "numericKey": {
-      "enum": [
-        "health.steps.today",
-        "health.steps.goal",
-        "health.steps.progress"
+      "description": "A data key that holds a number.",
+      "anyOf": [
+        {
+          "enum": [
+            "health.steps.today",
+            "health.steps.goal",
+            "health.steps.progress",
+            "health.sleep.asleep",
+            "health.sleep.inBed",
+            "health.sleep.core",
+            "health.sleep.deep",
+            "health.sleep.rem",
+            "health.sleep.awake",
+            "health.sleep.asleepAvg7d",
+            "health.workout.last.duration",
+            "health.workout.last.activeEnergy",
+            "health.workout.last.distance",
+            "health.workout.today.count",
+            "health.workout.today.duration",
+            "health.workout.week.count",
+            "health.workout.week.duration",
+            "health.workout.week.activeEnergy",
+            "health.activity.move",
+            "health.activity.moveGoal",
+            "health.activity.exercise",
+            "health.activity.exerciseGoal",
+            "health.activity.stand",
+            "health.activity.standGoal",
+            "health.characteristic.age"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^health\\.(stepCount|distanceWalkingRunning|distanceCycling|distanceWheelchair|distanceSwimming|distanceDownhillSnowSports|distanceRowing|distancePaddleSports|distanceCrossCountrySkiing|distanceSkatingSports|flightsClimbed|pushCount|swimmingStrokeCount|activeEnergyBurned|basalEnergyBurned|appleExerciseTime|appleMoveTime|appleStandTime|timeInDaylight|insulinDelivery|numberOfAlcoholicBeverages|inhalerUsage|numberOfTimesFallen|dietaryEnergyConsumed|dietaryWater|dietaryCaffeine|dietaryProtein|dietaryCarbohydrates|dietaryFiber|dietarySugar|dietaryFatTotal|dietaryFatSaturated|dietaryFatMonounsaturated|dietaryFatPolyunsaturated|dietaryCholesterol|dietarySodium|dietaryPotassium|dietaryCalcium|dietaryIron|dietaryMagnesium|dietaryPhosphorus|dietaryZinc|dietaryCopper|dietaryManganese|dietaryChloride|dietarySelenium|dietaryIodine|dietaryChromium|dietaryMolybdenum|dietaryVitaminA|dietaryVitaminB6|dietaryVitaminB12|dietaryVitaminC|dietaryVitaminD|dietaryVitaminE|dietaryVitaminK|dietaryThiamin|dietaryRiboflavin|dietaryNiacin|dietaryPantothenicAcid|dietaryFolate|dietaryBiotin)\\.(today|yesterday|sum7d|avg7d)$"
+        },
+        {
+          "type": "string",
+          "pattern": "^health\\.(vo2Max|walkingSpeed|walkingStepLength|walkingAsymmetryPercentage|walkingDoubleSupportPercentage|appleWalkingSteadiness|sixMinuteWalkTestDistance|stairAscentSpeed|stairDescentSpeed|runningSpeed|runningStrideLength|runningPower|runningGroundContactTime|runningVerticalOscillation|cyclingSpeed|cyclingPower|cyclingFunctionalThresholdPower|cyclingCadence|crossCountrySkiingSpeed|paddleSportsSpeed|rowingSpeed|physicalEffort|workoutEffortScore|estimatedWorkoutEffortScore|underwaterDepth|waterTemperature|height|bodyMass|bodyMassIndex|leanBodyMass|bodyFatPercentage|waistCircumference|bodyTemperature|basalBodyTemperature|appleSleepingWristTemperature|heartRate|restingHeartRate|walkingHeartRateAverage|heartRateVariabilitySDNN|heartRateRecoveryOneMinute|atrialFibrillationBurden|oxygenSaturation|respiratoryRate|bloodPressureSystolic|bloodPressureDiastolic|bloodGlucose|bloodAlcoholContent|electrodermalActivity|forcedExpiratoryVolume1|forcedVitalCapacity|peakExpiratoryFlowRate|peripheralPerfusionIndex|appleSleepingBreathingDisturbances|environmentalAudioExposure|headphoneAudioExposure|environmentalSoundReduction|uvExposure)\\.(latest|todayAvg|todayMin|todayMax|avg7d|min7d|max7d)$"
+        },
+        {
+          "type": "string",
+          "pattern": "^health\\.(appleStandHour|mindfulSession|handwashingEvent|toothbrushingEvent|highHeartRateEvent|lowHeartRateEvent|irregularHeartRhythmEvent|lowCardioFitnessEvent|appleWalkingSteadinessEvent|environmentalAudioExposureEvent|headphoneAudioExposureEvent|sleepApneaEvent|menstrualFlow|intermenstrualBleeding|infrequentMenstrualCycles|irregularMenstrualCycles|persistentIntermenstrualBleeding|prolongedMenstrualPeriods|ovulationTestResult|pregnancyTestResult|progesteroneTestResult|cervicalMucusQuality|sexualActivity|contraceptive|pregnancy|lactation|bleedingAfterPregnancy|bleedingDuringPregnancy|abdominalCramps|acne|appetiteChanges|bladderIncontinence|bloating|breastPain|chestTightnessOrPain|chills|constipation|coughing|diarrhea|dizziness|drySkin|fainting|fatigue|fever|generalizedBodyAche|hairLoss|headache|heartburn|hotFlashes|lossOfSmell|lossOfTaste|lowerBackPain|memoryLapse|moodChanges|nausea|nightSweats|pelvicPain|rapidPoundingOrFlutteringHeartbeat|runnyNose|shortnessOfBreath|sinusCongestion|skippedHeartbeat|sleepChanges|soreThroat|vaginalDryness|vomiting|wheezing)\\.(countToday|count7d|durationToday|duration7d)$"
+        }
       ]
     },
     "operand": {
@@ -153,7 +242,9 @@ export const manifestSchema = {
         "percent",
         "time",
         "date",
-        "weekday"
+        "weekday",
+        "duration",
+        "unit"
       ]
     },
     "textStyle": {

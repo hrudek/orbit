@@ -1,0 +1,59 @@
+import Foundation
+import HealthKit
+import Testing
+
+/// Checks docs/data-bindings.json against HealthKit itself: a wrong identifier, unit or aggregation
+/// would leave a key empty, and a wrong statistics option would crash the query.
+struct HealthKitTests {
+    @Test(arguments: DataCatalog.healthTypes)
+    func everyTypeExistsWithItsUnitAndAggregation(type: HealthType) throws {
+        let sampleType = try #require(HealthReader.sampleType(for: type), "\(type.identifier) is unknown")
+        guard case .quantity(let cumulative, let unit) = type.sample else {
+            #expect(sampleType is HKCategoryType)
+            return
+        }
+        let quantityType = try #require(sampleType as? HKQuantityType)
+        #expect(quantityType.is(compatibleWith: HKUnit(from: unit)), "\(type.identifier) is not measured in \(unit)")
+        #expect((quantityType.aggregationStyle == .cumulative) == cumulative, "\(type.identifier) aggregation")
+    }
+
+    @Test func readTypesCoverEveryTypeAndSource() {
+        let types = HealthReader.readTypes
+        #expect(types.count == DataCatalog.healthTypes.count + 9)
+        #expect(types.contains(HKCategoryType(.sleepAnalysis)))
+        #expect(types.contains(HKObjectType.workoutType()))
+        #expect(types.contains(HKCharacteristicType(.dateOfBirth)))
+    }
+
+    @Test func workoutNamesUseHealthKitsRawValues() {
+        let names = DataCatalog.workoutActivityNames
+        #expect(names[HKWorkoutActivityType.running.rawValue] == "Laufen")
+        #expect(names[HKWorkoutActivityType.walking.rawValue] == "Gehen")
+        #expect(names[HKWorkoutActivityType.cycling.rawValue] == "Radfahren")
+        #expect(names[HKWorkoutActivityType.traditionalStrengthTraining.rawValue] == "Klassisches Krafttraining")
+        #expect(names[HKWorkoutActivityType.highIntensityIntervalTraining.rawValue] == "HIIT")
+        #expect(names[HKWorkoutActivityType.yoga.rawValue] == "Yoga")
+        #expect(names[HKWorkoutActivityType.swimming.rawValue] == "Schwimmen")
+        #expect(names[HKWorkoutActivityType.other.rawValue] == "Training")
+    }
+
+    @Test func characteristicTextsUseHealthKitsRawValues() {
+        let values = DataCatalog.characteristicValues
+        #expect(values[.biologicalSex]?[HKBiologicalSex.female.rawValue] == "weiblich")
+        #expect(values[.bloodType]?[HKBloodType.oNegative.rawValue] == "0−")
+        #expect(values[.wheelchairUse]?[HKWheelchairUse.yes.rawValue] == "ja")
+        #expect(values[.activityMoveMode]?[HKActivityMoveMode.appleMoveTime.rawValue] == "Bewegungsminuten")
+    }
+
+    @Test func sleepStagesUseHealthKitsRawValues() {
+        #expect(SleepSample.Stage.inBed.rawValue == HKCategoryValueSleepAnalysis.inBed.rawValue)
+        #expect(SleepSample.Stage.asleepUnspecified.rawValue == HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue)
+        #expect(SleepSample.Stage.awake.rawValue == HKCategoryValueSleepAnalysis.awake.rawValue)
+        #expect(SleepSample.Stage.core.rawValue == HKCategoryValueSleepAnalysis.asleepCore.rawValue)
+        #expect(SleepSample.Stage.deep.rawValue == HKCategoryValueSleepAnalysis.asleepDeep.rawValue)
+        #expect(SleepSample.Stage.rem.rawValue == HKCategoryValueSleepAnalysis.asleepREM.rawValue)
+        #expect(HKCategoryValueAppleStandHour.stood.rawValue == 0)
+        #expect(HKCategoryValueSeverity.notPresent.rawValue == 1)
+        #expect(HKCategoryValueVaginalBleeding.none.rawValue == 5)
+    }
+}

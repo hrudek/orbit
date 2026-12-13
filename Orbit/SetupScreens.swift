@@ -117,6 +117,57 @@ struct WatchScreen: View {
     }
 }
 
+struct HealthScreen: View {
+    let state: HealthAccessState
+    let status: SetupStatus
+    let requestAccess: () -> Void
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        List {
+            Section {
+                LabeledContent("Status") {
+                    Text(status.text)
+                        .foregroundStyle(status.color)
+                }
+            }
+            if state != .unavailable {
+                Section {
+                    Steps([
+                        "Tippe auf „Alle Health-Daten freigeben“.",
+                        "iOS zeigt ein eigenes Fenster: Tippe dort auf „Alle aktivieren“ und dann auf „Erlauben“.",
+                    ])
+                    Button("Alle Health-Daten freigeben", systemImage: "checkmark.shield", action: requestAccess)
+                } header: {
+                    Text("Freigeben")
+                } footer: {
+                    Text("Orbit kann sich den Zugriff nicht selbst geben: Nur du schaltest die Daten im Fenster von iOS frei. Orbit liest sie nur, um sie in Mini-Apps und Widgets zu zeigen, und schreibt nichts in Health. Neue Datentypen nach einem Update fragt der Knopf erneut an.")
+                }
+                Section {
+                    Button("Einstellungen öffnen", systemImage: "gear") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(url)
+                        }
+                    }
+                } header: {
+                    Text("Ändern")
+                } footer: {
+                    Text("iOS sagt Apps nicht, ob du einzelne Daten abgelehnt hast; abgelehnte Daten sehen für Orbit aus wie fehlende. Ändern kannst du das unter Einstellungen › Apps › Orbit › Health.")
+                }
+                Section("Nicht enthalten") {
+                    Text("Gesundheitsakten (brauchen eine eigene Berechtigung), Brillenrezepte und Medikamente (iOS fragt pro Eintrag) sowie EKGs, Herzschlagreihen, Audiogramme, Trainingsrouten und Gemütszustände.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Health ist auf diesem Gerät nicht verfügbar.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Health")
+    }
+}
+
 struct KeyboardScreen: View {
     let status: SetupStatus
     @State private var text = ""

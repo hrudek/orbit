@@ -104,7 +104,8 @@ public enum HealthAggregates {
     public static func sleep(_ samples: [SleepSample], windows: HealthWindows) -> [String: DataPoint] {
         var points: [String: DataPoint] = [:]
         func set(_ field: SleepField, _ value: DataValue, expiresAt: Date?) {
-            points["health.sleep.\(field.rawValue)"] = DataPoint(value, updatedAt: windows.now, expiresAt: expiresAt)
+            guard let key = DataCatalog.key(for: .sleep(field)) else { return }
+            points[key] = DataPoint(value, updatedAt: windows.now, expiresAt: expiresAt)
         }
         if let night = SleepAnalysis.lastNight(from: samples, now: windows.now) {
             let expiry = night.end.addingTimeInterval(86_400)

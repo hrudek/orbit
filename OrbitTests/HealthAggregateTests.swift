@@ -1,0 +1,166 @@
+import Foundation
+import Testing
+
+struct SleepAnalysisTests {
+    var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Fixtures.berlin
+        return calendar
+    }
+
+    func sample(_ start: String, _ end: String, _ stage: SleepSample.Stage) -> SleepSample {
+        SleepSample(start: Fixtures.date("2026-12-\(start):00+01:00"), end: Fixtures.date("2026-12-\(end):00+01:00"), stage: stage)
+    }
+
+    /// The Watch records stages, the iPhone a coarse in-bed and asleep span over the same night.
+    var night: [SleepSample] {
+        [
+            sample("11T22:30", "12T07:00", .inBed),
+            sample("11T23:00", "12T06:30", .asleepUnspecified),
+            sample("11T23:00", "12T01:00", .core),
+            sample("12T01:00", "12T02:30", .deep),
+            sample("12T02:30", "12T03:00", .awake),
+            sample("12T03:00", "12T05:00", .rem),
+            sample("12T05:00", "12T06:30", .core),
+        ]
+    }
+
+    @Test func overlappingSourcesCountEachMomentOnce() throws {
+        let sessions = SleepAnalysis.sessions(from: night)
+        #expect(sessions.count == 1)
+        let session = try #require(sessions.first)
+        #expect(session.start == Fixtures.date("2026-12-11T22:30:00+01:00"))
+        #expect(session.end == Fixtures.date("2026-12-12T07:00:00+01:00"))
+        #expect(session.duration(.core) == 3.5 * 3600)
+        #expect(session.duration(.deep) == 1.5 * 3600)
+        #expect(session.duration(.rem) == 2 * 3600)
+        #expect(session.duration(.awake) == 0.5 * 3600)
+        #expect(session.duration(.asleepUnspecified) == 0)
+        #expect(session.asleep == 7 * 3600)
+        #expect(session.inBed == 8.5 * 3600)
+    }
+
+    @Test func duplicateSamplesFromTwoSourcesDoNotAddUp() {
+        let twice = [sample("11T23:00", "12T07:00", .asleepUnspecified), sample("11T23:00", "12T07:00", .asleepUnspecified)]
+        #expect(SleepAnalysis.sessions(from: twice).map(\.asleep) == [8 * 3600])
+    }
+
+    @Test func aLongGapStartsANewSession() {
+        let split = [sample("12T14:00", "12T14:30", .asleepUnspecified), sample("12T16:00", "12T16:20", .asleepUnspecified),
+                     sample("12T16:50", "12T17:00", .asleepUnspecified)]
+        #expect(SleepAnalysis.sessions(from: split).map(\.asleep) == [30 * 60, 30 * 60])
+    }
+
+    @Test func lastNightIsTheLatestMainSleepNotAnAfternoonNap() throws {
+        let nap = sample("12T14:00", "12T14:40", .asleepUnspecified)
+        let previous = [sample("10T23:00", "11T06:00", .asleepUnspecified)]
+        let samples = previous + night + [nap]
+        let evening = try #require(SleepAnalysis.lastNight(from: samples, now: Fixtures.date("2026-12-12T21:00:00+01:00")))
+        #expect(evening.asleep == 7 * 3600)
+        let afterMidnight = try #require(SleepAnalysis.lastNight(from: samples, now: Fixtures.date("2026-12-13T01:00:00+01:00")))
+        #expect(afterMidnight.end == Fixtures.date("2026-12-12T07:00:00+01:00"))
+        let nextMorning = try #require(SleepAnalysis.lastNight(from: samples, now: Fixtures.date("2026-12-13T08:00:00+01:00")))
+        #expect(nextMorning.asleep.rounded() == 40 * 60)
+        #expect(SleepAnalysis.lastNight(from: samples, now: Fixtures.date("2026-12-13T15:00:00+01:00")) == nil)
+        #expect(SleepAnalysis.lastNight(from: [], now: Fixtures.date("2026-12-12T21:00:00+01:00")) == nil)
+    }
+
+    @Test func anOngoingNightDoesNotCountBeforeItEnds() {
+        let now = Fixtures.date("2026-12-12T05:00:00+01:00")
+        #expect(SleepAnalysis.lastNight(from: night, now: now) == nil)
+    }
+
+    @Test func weeklyAverageTakesTheLongestSessionPerDay() throws {
+        let samples = night + [
+            sample("12T14:00", "12T14:40", .asleepUnspecified),
+            sample("10T23:00", "11T06:00", .asleepUnspecified),
+            sample("01T23:00", "02T09:00", .asleepUnspecified),
+        ]
+        let average = SleepAnalysis.averageAsleep(from: samples, now: Fixtures.date("2026-12-12T21:00:00+01:00"), calendar: calendar)
+        #expect(average.map { $0.rounded() } == 25_200.0)
+        #expect(SleepAnalysis.averageAsleep(from: [], now: .now, calendar: calendar) == nil)
+    }
+
+    @Test func sleepPointsExpireADayAfterWaking() throws {
+        let windows = HealthWindows(now: Fixtures.date("2026-12-12T21:00:00+01:00"), calendar: calendar)
+        let points = HealthAggregates.sleep(night, windows: windows)
+        #expect(points["health.sleep.asleep"]?.value == .number(7 * 3600))
+        #expect(points["health.sleep.bedtime"]?.value == .date(Fixtures.date("2026-12-11T22:30:00+01:00")))
+        #expect(points["health.sleep.wakeTime"]?.expiresAt == Fixtures.date("2026-12-13T07:00:00+01:00"))
+        #expect(points["health.sleep.asleepAvg7d"]?.value == .number(7 * 3600))
+        #expect(points.count == SleepField.allCases.count)
+        let context = DataContext(snapshot: DataSnapshot(points: points), date: Fixtures.date("2026-12-13T07:00:00+01:00"))
+        #expect(context.value(for: "health.sleep.asleep") == nil)
+        #expect(HealthAggregates.sleep([], windows: windows).isEmpty)
+    }
+}
+
+struct CategoryAggregateTests {
+    var windows: HealthWindows {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Fixtures.berlin
+        return HealthWindows(now: Fixtures.date("2026-12-12T18:00:00+01:00"), calendar: calendar)
+    }
+
+    func entry(_ start: String, minutes: Double, value: Int = 0) -> CategoryEntry {
+        let date = Fixtures.date("2026-12-\(start):00+01:00")
+        return CategoryEntry(start: date, end: date.addingTimeInterval(minutes * 60), value: value)
+    }
+
+    @Test func mindfulMinutesCountOverlapsOnce() throws {
+        let type = try #require(DataCatalog.healthType(id: "mindfulSession"))
+        let entries = [entry("12T07:00", minutes: 10), entry("12T07:05", minutes: 10), entry("11T23:55", minutes: 10),
+                       entry("10T08:00", minutes: 20)]
+        #expect(HealthAggregates.category(type, .durationToday, entries: entries, windows: windows) == .number(20 * 60))
+        #expect(HealthAggregates.category(type, .countToday, entries: entries, windows: windows) == .number(2))
+        #expect(HealthAggregates.category(type, .count7d, entries: entries, windows: windows) == .number(2))
+        #expect(HealthAggregates.category(type, .duration7d, entries: entries, windows: windows) == .number(25 * 60))
+        #expect(HealthAggregates.category(type, .latestDate, entries: entries, windows: windows)
+            == .date(Fixtures.date("2026-12-12T07:05:00+01:00")))
+    }
+
+    @Test func standHoursCountOnlyHoursStood() throws {
+        let type = try #require(DataCatalog.healthType(id: "appleStandHour"))
+        let entries = [entry("12T08:00", minutes: 60, value: 0), entry("12T09:00", minutes: 60, value: 1),
+                       entry("12T10:00", minutes: 60, value: 0)]
+        #expect(HealthAggregates.category(type, .countToday, entries: entries, windows: windows) == .number(2))
+    }
+
+    @Test func symptomsMarkedNotPresentDoNotCount() throws {
+        let type = try #require(DataCatalog.healthType(id: "headache"))
+        let entries = [entry("12T08:00", minutes: 0, value: 1), entry("12T09:00", minutes: 0, value: 3)]
+        #expect(HealthAggregates.category(type, .countToday, entries: entries, windows: windows) == .number(1))
+        #expect(HealthAggregates.category(type, .latestDate, entries: [entry("12T08:00", minutes: 0, value: 1)], windows: windows) == nil)
+    }
+
+    @Test func todayValuesReadZeroAfterMidnightAndWeekValuesExpire() {
+        let today = windows.point(.number(3), for: .countToday)
+        #expect(today.expiresAt == Fixtures.date("2026-12-13T00:00:00+01:00"))
+        #expect(today.expiredValue == .number(0))
+        #expect(windows.point(.number(3), for: .avg7d).expiredValue == nil)
+        #expect(windows.point(.number(3), for: .latest).expiresAt == nil)
+        #expect(windows.range(for: .sum7d) == Fixtures.date("2026-12-05T00:00:00+01:00")..<Fixtures.date("2026-12-12T00:00:00+01:00"))
+    }
+}
+
+struct HealthNoticeTests {
+    let sleep = try! MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/sleep.miniapp.json")))
+
+    @Test func asksForAccessUntilItWasRequested() throws {
+        let context = DataContext(snapshot: DataSnapshot())
+        #expect(HealthNotice.notice(for: sleep, state: .notRequested, readKeys: [], context: context) == .request)
+        #expect(HealthNotice.notice(for: sleep, state: .unavailable, readKeys: [], context: context) == nil)
+        let hello = try ManifestExtractor.manifest(from: AIFixtures.manifestJSON).get()
+        #expect(HealthNotice.notice(for: hello, state: .notRequested, readKeys: [], context: context) == nil)
+    }
+
+    @Test func namesSourcesThatHadNoData() {
+        let context = DataContext(snapshot: DataSnapshot())
+        #expect(HealthNotice.notice(for: sleep, state: .requested, readKeys: [], context: context) == nil)
+        let read = Set(sleep.dataBindings)
+        #expect(HealthNotice.notice(for: sleep, state: .requested, readKeys: read, context: context) == .noData(["Keine Schlafdaten"]))
+        let points = Dictionary(uniqueKeysWithValues: sleep.dataBindings.map { ($0, DataPoint(.number(1), updatedAt: .now)) })
+        #expect(HealthNotice.notice(for: sleep, state: .requested, readKeys: read,
+                                    context: DataContext(snapshot: DataSnapshot(points: points))) == nil)
+    }
+}

@@ -103,8 +103,33 @@ struct ManifestTests {
         ])
     }
 
+    @Test func theSleepExampleIsValid() throws {
+        let manifest = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/sleep.miniapp.json")))
+        #expect(MiniAppValidator.issues(in: manifest).isEmpty)
+        #expect(manifest.widgets.families == [.systemSmall, .accessoryRectangular, .accessoryInline])
+    }
+
+    @Test func validatorAcceptsHealthKeysOfEveryKind() throws {
+        let json = """
+        {"formatVersion": 1, "id": "x", "name": "X", "symbol": "star", "tint": "blue", "version": 1,
+         "dataBindings": ["health.restingHeartRate.latest", "health.dietaryWater.today", "health.mindfulSession.durationToday",
+                          "health.workout.last.type", "health.activity.move", "health.activity.moveGoal"],
+         "layout": {"type": "vstack", "children": [
+           {"type": "text", "text": "{health.restingHeartRate.latest:unit} · {health.workout.last.type}"},
+           {"type": "number", "value": "health.mindfulSession.durationToday", "format": "duration"},
+           {"type": "ring", "value": "health.activity.move", "goal": "health.activity.moveGoal"},
+           {"type": "progress", "value": "health.dietaryWater.today", "goal": 2000}
+         ]}}
+        """
+        #expect(MiniAppValidator.issues(in: try MiniAppManifest.decode(Data(json.utf8))).isEmpty)
+        let text = json.replacingOccurrences(of: #""value": "health.mindfulSession.durationToday""#, with: #""value": "health.workout.last.type""#)
+        #expect(MiniAppValidator.issues(in: try MiniAppManifest.decode(Data(text.utf8))).map(\.description)
+            == ["layout.children[1].value: \"health.workout.last.type\" is not a number"])
+    }
+
     @Test(arguments: [
         (#"{"type": "number", "value": "date.now"}"#, "layout.value: \"date.now\" is not a number"),
+        (#"{"type": "text", "text": "{health.heartRate.today}"}"#, "layout.text: unknown data key \"health.heartRate.today\""),
         (#"{"type": "text", "text": "x", "lineLimit": 0}"#, "layout.lineLimit: must be 1 or more"),
         (#"{"type": "ring", "value": 1, "goal": 2, "size": -5}"#, "layout.size: must be 0 or more"),
     ])
