@@ -25,6 +25,8 @@ final class OrbitModel {
     /// Who generates: the default provider, Apple Intelligence without a key, nil when neither can.
     private(set) var aiProvider: AIProviderKind?
     let executor: ExecutorService
+    /// Runs mini-app actions and keeps their on-device state.
+    let actions: ActionRunner
 
     @ObservationIgnored private let miniAppStore = MiniAppStore.shared
     @ObservationIgnored private let snapshotStore = SnapshotStore.shared
@@ -49,10 +51,14 @@ final class OrbitModel {
         let readers: any SystemDataReading = demoMode ? DemoSystemDataReaders() : live
         systemData = SystemDataProvider(readers: readers)
         permissions = DataPermissions(readers: readers)
+        actions = ActionRunner(demoMode: demoMode)
         steps.publish = { [weak self] points in self?.publish(points) }
         health.publish = { [weak self] points in self?.publish(points) }
         systemData.publish = { [weak self] sources in self?.publish(sources) }
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
+        actions.healthWritten = { [weak self] spec, params in self?.healthWritten(spec, params) }
+        actions.stateChanged = { _ in WidgetCenter.shared.reloadAllTimelines() }
+        actions.prune(keeping: Set(miniApps.map(\.id)))
         live.requestHealth = { [weak self] in await self?.requestHealthAccess() }
         refreshAIStatus()
         watch.start()
@@ -101,6 +107,8 @@ final class OrbitModel {
 
     private func miniAppsChanged() {
         miniApps = miniAppStore.all()
+        // Also when a sync removed one: its grants must not pass to a later mini-app with the same id.
+        actions.prune(keeping: Set(miniApps.map(\.id)))
         WidgetCenter.shared.reloadAllTimelines()
         sendToWatch()
         Task { await readHealth() }
@@ -136,6 +144,19 @@ final class OrbitModel {
         return HealthNotice.notice(for: manifest, state: health.state, recordsRequested: health.recordsRequested,
                                    readKeys: health.readKeys,
                                    context: DataContext(snapshot: snapshot))
+    }
+
+    /// After a Health action: read the keys again. In demo mode nothing was saved, so today's total
+    /// of the logged type goes up in the snapshot instead.
+    private func healthWritten(_ spec: ActionSpec, _ params: [String: ActionValue]) {
+        guard demoMode else {
+            Task { await health.refresh(boundKeys) }
+            return
+        }
+        guard let write = spec.health, let amount = params[write.param]?.number else { return }
+        let key = "health.\(write.typeID).today"
+        let current = DataContext(snapshot: snapshot).value(for: key)?.number ?? 0
+        publish([key: DataPoint(.number(current + amount * write.scale), updatedAt: .now)])
     }
 
     private func readHealth() async {
@@ -199,6 +220,10 @@ final class OrbitModel {
     func becameActive() async {
         if demoMode {
             publish(DataSnapshot.steps(6_843, at: .now))
+            // The Water example's ring.
+            if snapshot.points["health.dietaryWater.today"] == nil {
+                publish(["health.dietaryWater.today": DataPoint(.number(1_250), updatedAt: .now)])
+            }
             await permissions.refresh()
             return
         }

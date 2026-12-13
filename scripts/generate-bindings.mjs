@@ -2,6 +2,9 @@
 // Shared/MiniApp/DataBindings.generated.swift, Orbit/Health/HealthKitNames.generated.swift, the data
 // key definitions in docs/miniapp.schema.json
 // and the "Data keys" sections of docs/miniapp-format.md and the Executor app's miniapps skill.
+// It also writes the action registry from docs/actions.json, the one source of mini-app actions:
+// Shared/MiniApp/Actions.generated.swift, the invocation definition in docs/miniapp.schema.json and
+// the "Actions" sections of the same two documents.
 // `node scripts/generate-bindings.mjs --check` fails when one of them is out of date.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -60,6 +63,71 @@ const aggregationClass = (type) => type.aggregation ?? "category";
 const suffixes = (name) => source.aggregations[name];
 const allSuffixes = [...new Set(Object.values(source.aggregations).flatMap((list) => list.map((entry) => entry.suffix)))];
 const sourceOf = (name) => source.sources.find((entry) => entry.source === name);
+
+
+// MARK: Actions
+
+const actionSource = JSON.parse(readFileSync(path("docs/actions.json"), "utf8"));
+const failAction = (message) => {
+  console.error(`docs/actions.json: ${message}`);
+  process.exit(1);
+};
+const paramTypes = ["number", "text", "bool", "choice", "state"];
+const stateKinds = ["number", "text", "flag", "list"];
+const categoryIDs = actionSource.categories.map((category) => category.id);
+const actionNameTables = new Set();
+// Symptoms rated by HKCategoryValueSeverity: the group's types without a value table of their own.
+const symptomIDs = source.categories.filter((group) => group.values === "HKCategoryValueSeverity")
+  .flatMap((group) => group.types.filter((type) => !type.values).map((type) => type.id));
+if (symptomIDs.length === 0) failAction("no symptom types in docs/data-bindings.json");
+function choiceValues(action, param) {
+  if (Array.isArray(param.values)) return param.values;
+  if (param.values === "$symptoms") return symptomIDs;
+  const table = typeof param.values === "string" && param.values.startsWith("$names:") ? param.values.slice(7) : undefined;
+  if (!table || !source.healthKitNames[table]) failAction(`${action.id}.${param.name}: unknown values ${param.values}`);
+  actionNameTables.add(table);
+  return Object.keys(source.healthKitNames[table]);
+}
+const seenActions = new Set();
+const actions = actionSource.actions.map((action) => {
+  if (seenActions.has(action.id)) failAction(`duplicate action ${action.id}`);
+  seenActions.add(action.id);
+  if (!/^[a-z]+\.[a-z][A-Za-z0-9]*$/.test(action.id)) failAction(`${action.id}: ids are <area>.<lowerCamelCase>`);
+  if (!categoryIDs.includes(action.category)) failAction(`${action.id}: unknown category ${action.category}`);
+  if (!action.title || !action.grant) failAction(`${action.id}: needs a title and a grant text`);
+  const names = new Set();
+  const params = action.params.map((param) => {
+    if (names.has(param.name)) failAction(`${action.id}: duplicate parameter ${param.name}`);
+    names.add(param.name);
+    if (!paramTypes.includes(param.type)) failAction(`${action.id}.${param.name}: unknown type ${param.type}`);
+    if (param.type === "number" && (param.min === undefined || param.max === undefined || param.min > param.max)) {
+      failAction(`${action.id}.${param.name}: a number needs min <= max`);
+    }
+    if (param.type === "text" && !param.maxLength) failAction(`${action.id}.${param.name}: text needs a maxLength`);
+    if (param.type === "state" && !(param.stateKinds ?? []).every((kind) => stateKinds.includes(kind))) {
+      failAction(`${action.id}.${param.name}: unknown state kind`);
+    }
+    const values = param.type === "choice" ? choiceValues(action, param) : undefined;
+    if (param.default !== undefined && param.required) failAction(`${action.id}.${param.name}: a required parameter has no default`);
+    if (values && param.default !== undefined && !values.includes(param.default)) failAction(`${action.id}.${param.name}: default not in values`);
+    return { ...param, values };
+  });
+  if (action.health) {
+    const type = quantityTypes.find((entry) => entry.id === action.health.type);
+    if (!type) failAction(`${action.id}: unknown quantity type ${action.health.type}`);
+    if (!names.has(action.health.param)) failAction(`${action.id}: no parameter ${action.health.param}`);
+    return { ...action, params, health: { ...action.health, identifier: identifier(type, "HKQuantityTypeIdentifier") } };
+  }
+  return { ...action, params };
+});
+const urlSchemes = actionSource.urlSchemes;
+if (!urlSchemes?.length || !urlSchemes.every((scheme) => /^[a-z][a-z0-9+.-]*$/.test(scheme))) failAction("urlSchemes must be lowercase schemes");
+if (urlSchemes.includes("shortcuts")) failAction("shortcuts: links go through system.runShortcut only");
+// The literal links the schema accepts; the app checks links from inputs and data the same way.
+const urlPattern = `^(${urlSchemes.join("|")}):`;
+for (const entry of actionSource.unsupported) {
+  if (seenActions.has(entry.id)) failAction(`${entry.id} is both supported and unsupported`);
+}
 
 // MARK: Swift
 
@@ -161,6 +229,10 @@ import HealthKit
 enum HealthKitNames {
 ${names.map(([type, values]) => `    static let ${namesProperty(type)}: [${type}: String] = ${swiftDictionary(
   Object.entries(values).map(([name, text]) => `${type}.${name}: ${swiftString(text)}`), "        ")}`).join("\n\n")}
+
+${names.filter(([type]) => actionNameTables.has(type)).map(([type, values]) =>
+  `    /// The values mini-app actions name, by their case name.\n    static let ${namesProperty(type)}ByName: [String: ${type}] = ${swiftDictionary(
+  Object.keys(values).map((name) => `${swiftString(name)}: ${type}.${name}`), "        ")}`).join("\n\n")}
 
     /// The German text of a category sample's value, for \`health.<type>.latestValue\`.
     static func categoryValueText(typeID: String, value: Int) -> String? {
@@ -295,14 +367,160 @@ function withKeySection(relative) {
 }
 const skillPath = "integrations/executor-orbit/skills/miniapps/SKILL.md";
 
+
+// MARK: Action outputs
+
+const swiftValue = (value) => typeof value === "boolean" ? `.bool(${value})` : typeof value === "number" ? `.number(${value})` : `.text(${swiftString(value)})`;
+function swiftParam(param) {
+  const parts = [`name: ${swiftString(param.name)}`, `type: .${param.type}`];
+  if (param.required) parts.push("required: true");
+  if (param.min !== undefined) parts.push(`min: ${param.min}`, `max: ${param.max}`);
+  if (param.maxLength) parts.push(`maxLength: ${param.maxLength}`);
+  if (param.values) parts.push(`values: [${param.values.map(swiftString).join(", ")}]`);
+  if (param.stateKinds) parts.push(`stateKinds: [${param.stateKinds.map((kind) => `.${kind}`).join(", ")}]`);
+  if (param.default !== undefined) parts.push(`defaultValue: ${swiftValue(param.default)}`);
+  if (param.format === "url") parts.push("isURL: true");
+  return `ActionParamSpec(${parts.join(", ")})`;
+}
+function swiftAction(action) {
+  const health = action.health
+    ? `,\n                   health: HealthQuantityWrite(typeID: ${swiftString(action.health.type)}, identifier: ${swiftString(action.health.identifier)}, ` +
+      `param: ${swiftString(action.health.param)}, unit: ${swiftString(action.health.unit)}, scale: ${action.health.scale ?? 1})`
+    : "";
+  const params = action.params.length
+    ? `[\n${action.params.map((param) => `                       ${swiftParam(param)},`).join("\n")}\n                   ]`
+    : "[]";
+  return `        ActionSpec(id: ${swiftString(action.id)}, category: .${action.category}, title: ${swiftString(action.title)}, ` +
+    `grantText: ${swiftString(action.grant)}, destructive: ${Boolean(action.destructive)},\n                   params: ${params}${health}),`;
+}
+const limits = actionSource.limits;
+const actionsSwift = `// Generated from docs/actions.json by scripts/generate-bindings.mjs. Do not edit.
+
+public enum ActionCategory: String, CaseIterable, Codable, Sendable {
+    case ${categoryIDs.join(", ")}
+}
+
+extension ActionCatalog {
+    public static let actionsPerComponent = ${limits.actionsPerComponent}
+    public static let perMiniAppPerMinute = ${limits.perMiniAppPerMinute}
+    public static let perActionPerMinute = ${limits.perActionPerMinute}
+    public static let textLength = ${limits.textLength}
+    public static let listLength = ${limits.listLength}
+    /// Schemes \`system.openURL\` opens; the schema requires a literal link to match \`${urlPattern}\`.
+    public static let urlSchemes: Set<String> = [${urlSchemes.map(swiftString).join(", ")}]
+
+    public static let categories: [ActionCategoryInfo] = [
+${actionSource.categories.map((category) => `        ActionCategoryInfo(category: .${category.id}, title: ${swiftString(category.title)}, symbol: ${swiftString(category.symbol)}, ` +
+  `needsGrant: ${category.grant}, permission: ${swiftString(category.permission)}),`).join("\n")}
+    ]
+
+    public static let actions: [ActionSpec] = [
+${actions.map(swiftAction).join("\n")}
+    ]
+
+    public static let unsupported: [UnsupportedAction] = [
+${actionSource.unsupported.map((entry) => `        UnsupportedAction(id: ${swiftString(entry.id)}, title: ${swiftString(entry.title)}, reason: ${swiftString(entry.reason)}),`).join("\n")}
+    ]
+}
+`;
+
+const ref = (name) => ({ $ref: `#/$defs/${name}` });
+// Ranges and choices only: the parameter summaries are in the Actions section of the format document,
+// which the AI prompt carries too.
+function paramSchema(param) {
+  switch (param.type) {
+    case "number": return { anyOf: [{ type: "number", minimum: param.min, maximum: param.max }, ref("paramRef")] };
+    case "text": return { anyOf: [{ type: "string", minLength: param.required ? 1 : 0, maxLength: param.maxLength,
+      ...(param.format === "url" ? { pattern: urlPattern } : {}) }, ref("paramRef")] };
+    case "bool": return { anyOf: [{ type: "boolean" }, ref("inputRef")] };
+    case "choice": return { enum: param.values };
+    case "state": return { ...ref("stateName"), $comment: `stateKinds: ${param.stateKinds.join(", ")}` };
+  }
+}
+const invocationBranches = actions.map((action) => {
+  const required = action.params.filter((param) => param.required).map((param) => param.name);
+  const params = {
+    type: "object",
+    additionalProperties: false,
+    ...(required.length ? { required } : {}),
+    properties: Object.fromEntries(action.params.map((param) => [param.name, paramSchema(param)])),
+  };
+  return {
+    if: { required: ["action"], properties: { action: { const: action.id } } },
+    then: { ...(required.length ? { required: ["params"] } : {}), properties: { params } },
+  };
+});
+const invocationHead = {
+  description: "One action a component runs; see the Actions section of docs/miniapp-format.md.",
+  type: "object",
+  additionalProperties: false,
+  required: ["action"],
+  properties: { action: { enum: actions.map((action) => action.id) }, params: { type: "object" } },
+};
+// One line per action keeps the file readable and the diff small.
+const renderedInvocation = JSON.stringify(invocationHead, null, 2).replace(/\n}$/, ",\n").replace(/\n/g, "\n    ") +
+  `  "allOf": [\n${invocationBranches.map((branch) => `        ${JSON.stringify(branch)}`).join(",\n")}\n      ]\n    }`;
+const invocationStart = schema.indexOf('    "invocation": {');
+const invocationEnd = schema.indexOf('    "inputRef": {');
+if (invocationStart < 0 || invocationEnd < invocationStart) fail("docs/miniapp.schema.json: invocation and inputRef definitions not found");
+const fullSchema = schema.slice(0, invocationStart) +
+  `    "invocation": ${renderedInvocation},\n` + schema.slice(invocationEnd);
+JSON.parse(fullSchema);
+
+function paramText(param) {
+  const parts = [];
+  if (param.type === "number") parts.push(`number ${param.min}…${param.max}`);
+  else if (param.type === "text") parts.push(`text ≤ ${param.maxLength}${param.format === "url" ? ", a link" : ""}`);
+  else if (param.type === "choice") parts.push(param.values.length > 12 ? `one of ${param.values.slice(0, 8).map(code).join(", ")}, … (${param.values.length})` : `one of ${param.values.map(code).join(", ")}`);
+  else if (param.type === "state") parts.push(`state name (${param.stateKinds.join(", ")})`);
+  else parts.push(param.type);
+  if (param.default !== undefined) parts.push(`default ${code(JSON.stringify(param.default))}`);
+  return `${param.required ? `**${code(param.name)}**` : code(param.name)}: ${parts.join(", ")}${param.summary ? `. ${param.summary}` : ""}`;
+}
+const longChoices = actions.flatMap((action) => action.params.filter((param) => param.values && param.values.length > 12)
+  .map((param) => `- ${code(action.id)} ${code(param.name)}: ${param.values.map(code).join(", ")}`));
+const actionsMarkdown = `<!-- Generated from docs/actions.json by scripts/generate-bindings.mjs. Do not edit. -->
+Parameters in bold are required. A component runs at most ${limits.actionsPerComponent} actions; Orbit runs at most
+${limits.perMiniAppPerMinute} actions a minute per mini-app and ${limits.perActionPerMinute} of the same action. Destructive actions always ask
+for confirmation.
+
+${actionSource.categories.map((category) => {
+  const list = actions.filter((action) => action.category === category.id);
+  return `### ${category.title}
+
+${category.grant ? "Needs the owner's grant for this mini-app. " : "Needs no grant. "}${category.permission}
+
+| Action | Parameters | |
+|---|---|---|
+${list.map((action) => `| ${code(action.id)}${action.destructive ? " (destructive)" : ""} | ${action.params.length ? cell(action.params.map(paramText).join("<br>")) : "–"} | ${cell(action.summary ?? action.title)} |`).join("\n")}`;
+}).join("\n\n")}
+
+Long value lists:
+
+${longChoices.join("\n")}
+
+### Not possible
+
+${actionSource.unsupported.map((entry) => `- ${code(entry.id)} – ${entry.title}: ${entry.reason}`).join("\n")}`;
+
+function withActionSection(text, relative) {
+  const begin = "<!-- actions:begin -->\n";
+  const end = "\n<!-- actions:end -->";
+  const start = text.indexOf(begin);
+  const stop = text.indexOf(end);
+  if (start < 0 || stop < start) fail(`${relative}: actions markers not found`);
+  return text.slice(0, start + begin.length) + actionsMarkdown + text.slice(stop);
+}
+
 // MARK: Write or check
 
 const outputs = [
   ["Shared/MiniApp/DataBindings.generated.swift", swift],
   ["Orbit/Health/HealthKitNames.generated.swift", healthKitNames],
-  ["docs/miniapp.schema.json", schema],
-  ["docs/miniapp-format.md", withKeySection("docs/miniapp-format.md")],
-  [skillPath, withKeySection(skillPath)],
+  ["Shared/MiniApp/Actions.generated.swift", actionsSwift],
+  ["docs/miniapp.schema.json", fullSchema],
+  ["docs/miniapp-format.md", withActionSection(withKeySection("docs/miniapp-format.md"), "docs/miniapp-format.md")],
+  [skillPath, withActionSection(withKeySection(skillPath), skillPath)],
 ];
 const check = process.argv.includes("--check");
 let stale = false;

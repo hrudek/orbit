@@ -193,7 +193,7 @@ shoot() {
     capture "$udid" "$out/$name-empty"
     open_route "$udid" -OrbitDemoMiniApps "$fixtures" -OrbitRoute overview
     capture "$udid" "$out/$name"
-    for route in miniapp/steps widgets/steps miniapp/sleep health widgets watch permissions ai executor logs; do
+    for route in miniapp/steps widgets/steps miniapp/sleep miniapp/water health widgets watch permissions ai executor logs; do
       open_route "$udid" -OrbitDemoMiniApps "$fixtures" -OrbitRoute "$route"
       capture "$udid" "$out/$name-${route//\//-}"
     done
