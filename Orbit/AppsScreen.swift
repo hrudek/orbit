@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The launcher: one grid of every app (mini-apps now, shortcuts and links later; long-press pins one to the dock
-/// or the sidebar), then Settings.
+/// or the sidebar). Settings is in the sidebar and drawer.
 /// The field at the bottom finds an app, or asks Orbit when nothing matches.
 struct AppsScreen: View {
     let apps: [MiniAppManifest]
@@ -37,13 +37,6 @@ struct AppsScreen: View {
                             }
                             tile("New", action: newMiniApp) {
                                 OrbitSystemIcon(symbol: "plus", size: 56, dashed: true)
-                            }
-                        }
-                    }
-                    section("System") {
-                        grid {
-                            tile("Settings", action: { open(.settings) }) {
-                                OrbitSystemIcon(symbol: "gearshape", size: 56)
                             }
                         }
                     }
