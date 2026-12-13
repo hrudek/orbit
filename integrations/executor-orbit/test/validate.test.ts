@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { templateKeys, validateManifest } from "../validate.js";
 
-// Run from integrations/executor-orbit (npm run check does).
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const hallo = () => read("examples/hallo-orbit.json");
 

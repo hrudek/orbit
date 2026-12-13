@@ -5,7 +5,7 @@
   "description": "Stores Orbit mini-app manifests so agents can publish them and the phone can sync them.",
   "scripts": {
     "sync-schema": "node scripts/sync-schema.mjs",
-    "check": "node scripts/sync-schema.mjs --check && tsc --ignoreConfig --strict --skipLibCheck --module nodenext --moduleResolution nodenext --target es2022 --types node --outDir .build index.ts test/validate.test.ts && node --test .build/test/"
+    "check": "node scripts/sync-schema.mjs --check && tsc --ignoreConfig --strict --skipLibCheck --module nodenext --moduleResolution nodenext --target es2022 --types node --outDir .build index.ts test/validate.test.ts && node --test .build/test/validate.test.js"
   },
   "dependencies": {
     "@cfworker/json-schema": "4.1.8",

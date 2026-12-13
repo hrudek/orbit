@@ -6,7 +6,9 @@ the app and in the generic "Mini-App" widget. New manifests appear in the app an
 picker without an app update.
 
 The JSON Schema in [`miniapp.schema.json`](miniapp.schema.json) is the strict contract; emit
-manifests that validate against it.
+manifests that validate against it. The `orbit` Executor app validates published manifests with a
+generated copy: after changing the schema, run `node integrations/executor-orbit/scripts/sync-schema.mjs`
+and redeploy it ([README](../integrations/executor-orbit/README.md)).
 
 The app decodes leniently so one mistake does not hide a whole mini-app: unknown fields and
 unreadable optional values (an unknown `weight`, `style`, `color`, …) are ignored, and a component

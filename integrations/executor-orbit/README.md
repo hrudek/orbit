@@ -53,8 +53,8 @@ npm run check   # schema in sync, type check, node tests
 
 ## Deploy
 
-The app is named "Orbit" (slug `orbit`) in the owner's organization; `appManagement.list` gives its
-id. It is private (only the owner can call it) and not published to Explore. Data lives in the app's own SQLite database
+The app is "Orbit" (slug `orbit`, id `app_f9bf8f54-459c-42c0-8bfb-5014618b0f41`) in the owner's
+organization. It is private (only the owner can call it) and not published to Explore. Data lives in the app's own SQLite database
 ([`migrations/`](migrations)), kept across deploys.
 
 `scripts/deploy-files.mjs` prints the deployable files (no tests, scripts or dev dependencies) as

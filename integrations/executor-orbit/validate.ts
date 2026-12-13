@@ -1,5 +1,3 @@
-// Validates a mini-app manifest against docs/miniapp.schema.json (copied into schema.ts) and the
-// rules the schema cannot express, matching Shared/MiniApp/MiniAppValidator.swift.
 import { Validator, type OutputUnit, type Schema } from "@cfworker/json-schema";
 import { manifestSchema } from "./schema.js";
 
@@ -11,7 +9,6 @@ const numericKeys = new Set(schema.$defs.numericKey.enum);
 const formats = new Set(schema.$defs.format.enum);
 const dateNow = "date.now";
 
-// Component type -> the $defs entry that describes it, read from the schema's node.oneOf.
 const definitionByType = new Map<string, string>();
 for (const { $ref } of (schema.$defs.node as { oneOf: { $ref: string }[] }).oneOf) {
   const name = $ref.replace("#/$defs/", "");
@@ -19,8 +16,6 @@ for (const { $ref } of (schema.$defs.node as { oneOf: { $ref: string }[] }).oneO
   for (const value of type.enum ?? [type.const!]) definitionByType.set(value, name);
 }
 
-// The same schema with every component reduced to "an object", so each level reports its own
-// mistakes instead of one opaque oneOf failure for the whole layout.
 const shallow = structuredClone(schema);
 shallow.$defs.node = { type: "object", required: ["type"], properties: { type: { type: "string" } } };
 const full = new Validator(schema, "2020-12", false);
@@ -53,8 +48,7 @@ function schemaAt(root: Schema, keywordLocation: string): unknown {
   return node;
 }
 
-// Errors that only say "a part below failed"; the part below has its own error.
-const wrappers = new Set(["properties", "items", "prefixItems", "$ref", "allOf", "anyOf", "oneOf", "additionalProperties"]);
+const wrapperKeywords = new Set(["properties", "items", "prefixItems", "$ref", "allOf", "anyOf", "oneOf", "additionalProperties"]);
 
 function message(root: Schema, error: OutputUnit): string {
   const value = schemaAt(root, error.keywordLocation);
@@ -78,8 +72,7 @@ function message(root: Schema, error: OutputUnit): string {
 }
 
 function schemaIssues(root: Schema, errors: OutputUnit[], base: string): Issue[] {
-  const leaves = errors.filter((error) => !wrappers.has(error.keyword));
-  // Alternatives of one oneOf (a color name or a hex color) read as one message joined with "or".
+  const leaves = errors.filter((error) => !wrapperKeywords.has(error.keyword));
   const byPath = new Map<string, string[]>();
   for (const error of leaves.length ? leaves : errors) {
     const path = pointerToPath(error.instanceLocation, base);
@@ -188,7 +181,6 @@ export function validateManifest(manifest: unknown): Issue[] {
   if (typeof widgets === "object" && widgets !== null) {
     for (const [family, node] of Object.entries(widgets)) checkNode(node, `widgets.${family}`, declared, issues);
   }
-  // Safety net: the per-level checks above must never accept what the full schema rejects.
   if (issues.length === 0) {
     const strict = full.validate(manifest);
     if (!strict.valid) issues.push(...schemaIssues(schema, strict.errors, ""));

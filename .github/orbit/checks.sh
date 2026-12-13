@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 python3 -m unittest discover -s .github/orbit/tests -v
+node integrations/executor-orbit/scripts/sync-schema.mjs --check
 for script in .github/orbit/*.sh; do bash -n "$script"; done
 shellcheck -x -P .github/orbit .github/orbit/*.sh
 go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.11 -color -ignore SC2016 -ignore SC2129 .github/workflows/orbit-*.yml
