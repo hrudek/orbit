@@ -122,7 +122,8 @@ struct MiniAppGenerator: Sendable {
 
     func generate(_ request: MiniAppRequest) async throws -> MiniAppManifest {
         var conversation = AIConversation(system: prompt.system,
-                                          turns: [.user(prompt.user(instruction: request.instruction, current: request.current))])
+                                          turns: [.user(prompt.user(instruction: request.instruction, current: request.current))],
+                                          request: request)
         var round = 0
         while true {
             try Task.checkCancellation()

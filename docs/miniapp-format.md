@@ -711,6 +711,29 @@ widget layout. The host sets `id` and `version`: a change keeps the id and count
 new mini-app never replaces another. Nothing is saved until the preview is confirmed. API keys stay
 in the app's Keychain (this device only, not synced, not shared with extensions).
 
+With a key stored, "KI-Anbieter" loads the provider's model list (Anthropic `GET /v1/models`, all
+pages, newest first; DeepSeek `GET /models` without embedding models), marks the default and keeps
+"Custom Model ID …" for any other id. The list is cached per provider and reloads on a new key or
+"Refresh Models"; offline the cached list stays.
+
+Apple Intelligence (Foundation Models, `SystemLanguageModel.default`) can be the default provider
+and takes over when the default provider has no key. Its context window is small, so it does not
+get this document. It runs in two steps. First it picks up to 3 data types: types the request names
+through a curated list of German and English words (sleep, schlaf, geschlafen, kalorien, gewicht,
+HRV, …) or a whole word of a type's name come first, then the model picks from all type ids with
+guided generation (only the named types when that fails). Then a short format summary lists up to 3
+keys per picked type (8 in all, under 3 000 characters, always `date.now`), and guided generation
+fills in a simplified draft (name, symbol, tint, summary, up to five blocks: `title`, `text`,
+`value`, `ring`, `progress`, each with one of the listed keys). Orbit turns the draft into a
+manifest (blocks stacked in `layout`, the first value as `systemSmall` and `accessoryRectangular`)
+and validates it as usual, with one repair round. Instructions and request, including a repair
+round, stay under 7 500 characters.
+
+An on-device edit never rebuilds the mini-app: it sees the current name, symbol, tint, summary and
+data keys, and Orbit applies the draft as a patch. Name, symbol, tint and summary change, blocks for
+data or text the mini-app does not show yet are appended to the layout, and widgets and existing
+parts stay. An edit that changes nothing this way ("swap the order") asks for an API key instead.
+
 ## Example
 
 The built-in "Schritte" mini-app: [`Orbit/MiniApps/steps.miniapp.json`](../Orbit/MiniApps/steps.miniapp.json).

@@ -77,7 +77,7 @@ struct AnthropicProvider: AIProvider {
         ]
     }
 
-    private func addHeaders(to request: inout URLRequest) {
+    func addHeaders(to request: inout URLRequest) {
         request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
         request.setValue(Self.apiVersion, forHTTPHeaderField: "anthropic-version")
     }

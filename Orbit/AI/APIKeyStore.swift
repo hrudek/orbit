@@ -127,12 +127,42 @@ struct AIProviderFactory: Sendable {
     var keys: any APIKeyStore
     var schema: JSONValue
     var http: any HTTPClient = URLSessionHTTPClient()
+    var onDevice: any OnDeviceLanguageModel = AIProviderFactory.systemModel
+    var compactPrompt = CompactPrompt(bindings: CompactBinding.catalog, fallbackKeys: CompactBinding.fallbackKeys)
+
+    static var systemModel: any OnDeviceLanguageModel {
+        #if canImport(FoundationModels)
+        FoundationLanguageModel()
+        #else
+        UnavailableOnDeviceModel()
+        #endif
+    }
+
+    func hasKey(_ kind: AIProviderKind) -> Bool {
+        kind != .appleIntelligence && keys.maskedKey(for: kind) != nil
+    }
+
+    /// The provider that generates for `preferred`: itself, or Apple Intelligence without a key.
+    func resolve(_ preferred: AIProviderKind) -> Result<AIProviderKind, AIError> {
+        AIProviderSelection.resolve(preferred: preferred, hasKey: hasKey, onDevice: onDevice.availability)
+    }
 
     func provider(_ kind: AIProviderKind, model: String) throws -> any AIProvider {
-        guard let key = try keys.key(for: kind), !key.isEmpty else { throw AIError.missingKey(kind) }
         switch kind {
-        case .anthropic: return AnthropicProvider(apiKey: key, model: model, schema: schema, http: http)
-        case .deepseek: return DeepSeekProvider(apiKey: key, model: model, http: http)
+        case .anthropic: AnthropicProvider(apiKey: try key(kind), model: model, schema: schema, http: http)
+        case .deepseek: DeepSeekProvider(apiKey: try key(kind), model: model, http: http)
+        case .appleIntelligence: OnDeviceProvider(model: onDevice, prompt: compactPrompt)
         }
+    }
+
+    /// The model list for a provider with a stored key.
+    func modelListing(_ kind: AIProviderKind) throws -> any AIModelListing {
+        guard let listing = try provider(kind, model: kind.defaultModel) as? any AIModelListing else { throw AIError.missingKey(kind) }
+        return listing
+    }
+
+    private func key(_ kind: AIProviderKind) throws -> String {
+        guard let key = try keys.key(for: kind), !key.isEmpty else { throw AIError.missingKey(kind) }
+        return key
     }
 }

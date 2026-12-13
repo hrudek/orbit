@@ -18,10 +18,11 @@ final class OrbitModel {
     let permissions: DataPermissions
     /// Built-in mini-apps: not deletable, restorable after an AI edit.
     let builtins: [String: MiniAppManifest]
-    let apiKeys: any APIKeyStore = KeychainAPIKeyStore()
+    let apiKeys: any APIKeyStore
     let aiSettings = AISettings()
-    /// The default provider has a key.
-    private(set) var aiReady = false
+    let modelCache: AIModelCache
+    /// Who generates: the default provider, Apple Intelligence without a key, nil when neither can.
+    private(set) var aiProvider: AIProviderKind?
     let executor: ExecutorService
 
     @ObservationIgnored private let miniAppStore = MiniAppStore.shared
@@ -31,6 +32,8 @@ final class OrbitModel {
 
     private init() {
         demoMode = UserDefaults.standard.bool(forKey: "OrbitDemoData")
+        apiKeys = demoMode ? DemoAI.keys : KeychainAPIKeyStore()
+        modelCache = demoMode ? DemoAI.modelCache() : AIModelCache()
         let builtinURLs = MiniAppStore.builtinURLs(in: .main)
         let bundled = Dictionary(builtinURLs.compactMap { try? MiniAppManifest.decode(Data(contentsOf: $0)) }.map { ($0.id, $0) },
                                  uniquingKeysWith: { first, _ in first })
@@ -130,16 +133,32 @@ final class OrbitModel {
     @ObservationIgnored private var prompt: MiniAppPrompt?
 
     func refreshAIStatus() {
-        aiReady = apiKeys.maskedKey(for: aiSettings.provider) != nil
+        aiProvider = try? factory().resolve(aiSettings.provider).get()
     }
 
     func makeProvider(_ kind: AIProviderKind) throws -> any AIProvider {
-        let prompt = try loadPrompt()
-        return try AIProviderFactory(keys: apiKeys, schema: prompt.schema).provider(kind, model: aiSettings.model(for: kind))
+        try factory().provider(kind, model: aiSettings.model(for: kind))
     }
 
+    /// Apple Intelligence gets one repair round: each round is a full generation on the device.
     func makeGenerator() throws -> MiniAppGenerator {
-        MiniAppGenerator(provider: try makeProvider(aiSettings.provider), prompt: try loadPrompt())
+        let kind = try factory().resolve(aiSettings.provider).get()
+        return MiniAppGenerator(provider: try makeProvider(kind), prompt: try loadPrompt(), maxRepairs: kind == .appleIntelligence ? 1 : 2)
+    }
+
+    var onDeviceAvailability: OnDeviceAvailability {
+        AIProviderFactory.systemModel.availability
+    }
+
+    /// Fetches the provider's models and caches them; demo mode answers with sample models.
+    func refreshModels(_ kind: AIProviderKind) async throws -> [AIModelInfo] {
+        let models = demoMode ? DemoAI.models : try await factory().modelListing(kind).models()
+        modelCache.store(models, for: kind)
+        return models
+    }
+
+    private func factory() throws -> AIProviderFactory {
+        AIProviderFactory(keys: apiKeys, schema: try loadPrompt().schema)
     }
 
     private func loadPrompt() throws -> MiniAppPrompt {
@@ -220,4 +239,35 @@ final class OrbitModel {
         lastReload = (snapshot, now)
         WidgetCenter.shared.reloadAllTimelines()
     }
+}
+
+/// Screenshots of "KI-Anbieter" with a model list: an Anthropic key and sample models kept in memory.
+private enum DemoAI {
+    static let keys: any APIKeyStore = {
+        let store = MemoryAPIKeyStore()
+        try? store.setKey("sk-ant-demo-0000000000000000", for: .anthropic)
+        return store
+    }()
+
+    static let models = [
+        AIModelInfo(id: "claude-opus-5-5", displayName: "Claude Opus 5.5", createdAt: nil),
+        AIModelInfo(id: "claude-sonnet-5-5", displayName: "Claude Sonnet 5.5", createdAt: nil),
+        AIModelInfo(id: "claude-haiku-5-5", displayName: "Claude Haiku 5.5", createdAt: nil),
+        AIModelInfo(id: "claude-fable-5-2", displayName: "Claude Fable 5.2", createdAt: nil),
+    ]
+
+    static func modelCache() -> AIModelCache {
+        let cache = AIModelCache(defaults: UserDefaults(suiteName: "dev.rudek.orbit.demo") ?? .standard)
+        cache.store(models, for: .anthropic)
+        return cache
+    }
+}
+
+private final class MemoryAPIKeyStore: APIKeyStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var keys: [AIProviderKind: String] = [:]
+
+    func key(for provider: AIProviderKind) throws -> String? { lock.withLock { keys[provider] } }
+    func setKey(_ key: String, for provider: AIProviderKind) throws { lock.withLock { keys[provider] = key } }
+    func deleteKey(for provider: AIProviderKind) throws { lock.withLock { keys[provider] = nil } }
 }
