@@ -142,7 +142,7 @@ private struct SettingsButton: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Button("Einstellungen öffnen", systemImage: "gear") {
+        Button("Open Settings", systemImage: "gear") {
             if let url = URL(string: UIApplication.openSettingsURLString) {
                 openURL(url)
             }

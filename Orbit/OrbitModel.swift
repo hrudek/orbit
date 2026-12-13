@@ -41,14 +41,15 @@ final class OrbitModel {
         executor = ExecutorService(store: KeychainExecutorCredentialStore(),
                                    applier: MiniAppSyncApplier(store: .shared, builtinIDs: Set(bundled.keys)),
                                    clientVersion: Bundle.main.marketingVersion)
-        let readers = LiveSystemDataReaders(health: health)
+        let live = LiveSystemDataReaders(health: health)
+        let readers: any SystemDataReading = demoMode ? DemoSystemDataReaders() : live
         systemData = SystemDataProvider(readers: readers)
         permissions = DataPermissions(readers: readers)
         steps.publish = { [weak self] points in self?.publish(points) }
         health.publish = { [weak self] points in self?.publish(points) }
         systemData.publish = { [weak self] sources in self?.publish(sources) }
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
-        readers.requestHealth = { [weak self] in await self?.requestHealthAccess() }
+        live.requestHealth = { [weak self] in await self?.requestHealthAccess() }
         refreshAIStatus()
     }
 
@@ -162,6 +163,7 @@ final class OrbitModel {
     func becameActive() async {
         if demoMode {
             publish(DataSnapshot.steps(6_843, at: .now))
+            await permissions.refresh()
             return
         }
         Task {

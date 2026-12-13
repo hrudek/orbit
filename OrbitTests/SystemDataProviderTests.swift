@@ -126,4 +126,11 @@ struct SystemDataProviderTests {
         #expect(permissions.readable == [.health, .reminders, .location, .contacts])
         #expect(!permissions.isRequesting)
     }
+
+    @Test func demoModeShowsEverySourceAllowed() async {
+        let permissions = DataPermissions(readers: DemoSystemDataReaders())
+        await permissions.refresh()
+        #expect(permissions.readable == Permission.allCases)
+        #expect(permissions.requestable.isEmpty)
+    }
 }

@@ -8,7 +8,6 @@ import { fileURLToPath } from "node:url";
 
 const path = (relative) => fileURLToPath(new URL(`../${relative}`, import.meta.url));
 const source = JSON.parse(readFileSync(path("docs/data-bindings.json"), "utf8"));
-// `system` sources (calendar, weather, …) are read by Orbit/SystemData, not HealthKit.
 const healthSources = source.sources.filter((entry) => !entry.system).map((entry) => entry.source).filter((name) => !["clock", "steps"].includes(name));
 const kinds = ["number", "date", "text"];
 const displays = Object.keys(source.displays);

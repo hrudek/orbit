@@ -9,6 +9,7 @@ let logic = [
     "Orbit/Navigation.swift",
     "Orbit/SetupState.swift",
     "Orbit/SystemData/DataPermissions.swift",
+    "Orbit/SystemData/DemoSystemDataReaders.swift",
     "Orbit/SystemData/SystemDataProvider.swift",
 ]
 let sources = logic + ["OrbitTests"]
