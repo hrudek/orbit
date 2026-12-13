@@ -354,7 +354,7 @@ extension DataCatalog {
                    sample: .category(countValues: nil, ignoreValues: []), display: .count, symbol: nil),
         HealthType(id: "appleWalkingSteadinessEvent", identifier: "HKCategoryTypeIdentifierAppleWalkingSteadinessEvent", title: "Gehsicherheit (Mitteilung)",
                    sample: .category(countValues: nil, ignoreValues: []), display: .count, symbol: nil),
-        HealthType(id: "environmentalAudioExposureEvent", identifier: "HKCategoryTypeIdentifierEnvironmentalAudioExposureEvent", title: "Laute Umgebung",
+        HealthType(id: "environmentalAudioExposureEvent", identifier: "HKCategoryTypeIdentifierAudioExposureEvent", title: "Laute Umgebung",
                    sample: .category(countValues: nil, ignoreValues: []), display: .count, symbol: nil),
         HealthType(id: "headphoneAudioExposureEvent", identifier: "HKCategoryTypeIdentifierHeadphoneAudioExposureEvent", title: "Laute Kopfhörer",
                    sample: .category(countValues: nil, ignoreValues: []), display: .count, symbol: nil),
