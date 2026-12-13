@@ -176,13 +176,13 @@ struct MiniAppSyncTests {
         #expect(stateStore.load().revision == 3)
         #expect(stateStore.load().lastSync == Date(timeIntervalSince1970: 1_800_000_000))
 
-        try store.save(try local("wasser"))
-        try await syncer.recordSave(id: "wasser", publish: true)
+        try await syncer.save(try local("wasser"), base: nil, publish: true)
         let second = try await syncer.sync(push: true) { _ in .accept }
         #expect(second.published == ["wasser"])
         #expect(executor.calls.map(\.path) == ["tools.orbit.miniapps.changes", "tools.orbit.miniapps.changes", "tools.orbit.miniapps.put"])
         #expect(executor.calls[2].input["source"] == "Orbit iOS")
         #expect(executor.calls[2].input["manifest"]?["id"] == "wasser")
+        #expect(executor.calls[2].input["baseRevision"] == 0)
         #expect(stateStore.load().apps["wasser"] == .init(source: "Orbit iOS", revision: 4, fingerprint: MiniAppFingerprint.of(try local("wasser"))))
         #expect(stateStore.load().revision == 3)
     }
@@ -216,6 +216,7 @@ struct MiniAppSyncTests {
         let report = try await syncer.sync(push: true) { _ in .accept }
         #expect(report.published == ["wasser"])
         #expect(executor.calls[2].input["manifest"]?["name"] == "Lokal")
+        #expect(executor.calls[2].input["baseRevision"] == 7)
         #expect(stateStore.load().apps["wasser"]?.revision == 8)
     }
 
@@ -223,14 +224,14 @@ struct MiniAppSyncTests {
         var state = ExecutorSyncState()
         _ = applier.apply(MiniAppChangeSet(revision: 3, changes: [Self.put("wasser", revision: 3)]), to: &state)
         try stateStore.save(state)
-        try store.delete(id: "wasser")
         let executor = FakeExecutor([
             Self.changes(4, [["id": "wasser", "revision": 4, "deleted": false, "manifest": Self.manifest("wasser", name: "Agent", version: 2)]]),
             Self.changes(4),
             .value(["deleted": true, "revision": 5]),
         ])
         let syncer = syncer(executor)
-        try await syncer.recordDelete(id: "wasser")
+        try await syncer.delete(id: "wasser")
+        #expect(store.manifest(id: "wasser") == nil)
         #expect(stateStore.load().apps["wasser"]?.deletedOnPhone == true)
 
         let first = try await syncer.sync(push: false) { _ in .accept }
@@ -247,25 +248,264 @@ struct MiniAppSyncTests {
 
     @Test func aNeverPublishedAppIsForgottenWhenDeleted() async throws {
         let syncer = syncer(FakeExecutor([]))
-        try await syncer.recordSave(id: "neu", publish: true)
+        try await syncer.save(try local("neu"), base: nil, publish: true)
         #expect(stateStore.load().apps["neu"] == .init(revision: 0))
-        try await syncer.recordDelete(id: "neu")
+        try await syncer.delete(id: "neu")
         #expect(stateStore.load().apps.isEmpty)
-        try await syncer.recordSave(id: "privat", publish: false)
+        try await syncer.save(try local("privat"), base: nil, publish: false)
         #expect(stateStore.load().apps.isEmpty)
+        #expect(store.manifest(id: "privat") != nil)
     }
 
-    @Test func syncAndLocalChangesDoNotOverwriteEachOther() async throws {
+    @Test func aSaveWaitsForARunningSync() async throws {
+        let pulling = Gate(), release = Gate()
         let executor = FakeExecutor([Self.changes(3, [["id": "hallo-orbit", "revision": 3, "deleted": false, "manifest": Self.manifest("hallo-orbit")]])])
-        executor.delay = .milliseconds(100)
+        executor.beforeCall = {
+            await pulling.open()
+            await release.wait()
+        }
         let syncer = syncer(executor)
-        async let pulled = syncer.sync(push: false) { _ in .accept }
-        try await Task.sleep(for: .milliseconds(10))
-        try await syncer.recordSave(id: "neu", publish: true)
-        _ = try await pulled
+        let pulled = Task { try await syncer.sync(push: false) { _ in .accept } }
+        await pulling.wait()
+        let saved = Task { try await syncer.save(try local("neu"), base: nil, publish: true) }
+        for _ in 0..<100 { await Task.yield() }
+        #expect(store.manifest(id: "neu") == nil)
+        await release.open()
+        _ = try await pulled.value
+        try await saved.value
         let state = stateStore.load()
         #expect(state.revision == 3)
         #expect(Set(state.apps.keys) == ["hallo-orbit", "neu"])
+        #expect(store.manifest(id: "neu") != nil)
+    }
+
+    static func putJSON(_ id: String, revision: Int, name: String = "Hallo", version: Int = 1) -> JSONValue {
+        ["id": .string(id), "revision": .int(revision), "deleted": false, "source": "t3", "manifest": manifest(id, name: name, version: version)]
+    }
+
+    /// A folder at `<id>.json` makes writing that mini-app fail.
+    func blockWrites(_ id: String) throws {
+        let folder = store.directory.appending(path: "\(id).json", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: folder.appending(path: "x"))
+    }
+
+    @Test func replayingABatchAfterACrashChangesNothing() throws {
+        var state = ExecutorSyncState()
+        _ = applier.apply(MiniAppChangeSet(revision: 3, changes: [Self.put("a", revision: 2), Self.put("b", revision: 3)]), to: &state)
+        try stateStore.save(state)
+        let batch = MiniAppChangeSet(revision: 6, changes: [Self.put("a", revision: 4, name: "Neu", version: 2),
+                                                            Self.delete("b", revision: 5), Self.put("c", revision: 6)])
+        var applied = stateStore.load()
+        _ = applier.apply(batch, to: &applied)
+        // The app stops before the state is saved; the next sync gets the same batch again.
+        var replay = stateStore.load()
+        let report = applier.apply(batch, to: &replay)
+        #expect(report.conflicts.isEmpty && report.skipped.isEmpty && report.failed.isEmpty)
+        #expect(store.manifest(id: "a")?.name == "Neu")
+        #expect(store.manifest(id: "b") == nil)
+        #expect(replay.apps["a"]?.revision == 4)
+        #expect(replay.apps["c"]?.fingerprint != nil)
+        #expect(replay.revision == 6)
+    }
+
+    @Test func theCursorStopsBeforeTheFirstFailureInAMixedBatch() throws {
+        var state = ExecutorSyncState()
+        _ = applier.apply(MiniAppChangeSet(revision: 2, changes: [Self.put("d", revision: 2)]), to: &state)
+        try blockWrites("b")
+        let batch = MiniAppChangeSet(revision: 6, changes: [Self.put("a", revision: 3), Self.put("b", revision: 4),
+                                                            Self.put("c", revision: 5), Self.delete("d", revision: 6)])
+        let report = applier.apply(batch, to: &state)
+        #expect(report.failed.map(\.id) == ["b"])
+        #expect(state.revision == 3)
+        #expect(state.apps["b"] == nil)
+
+        try FileManager.default.removeItem(at: store.directory.appending(path: "b.json"))
+        let again = applier.apply(MiniAppChangeSet(revision: 6, changes: batch.changes.filter { $0.revision > state.revision }), to: &state)
+        #expect(again.written == ["b"])
+        #expect(again.conflicts.isEmpty && again.failed.isEmpty)
+        #expect(state.revision == 6)
+        #expect(Set(state.apps.keys) == ["a", "b", "c"])
+        #expect(store.manifest(id: "d") == nil)
+    }
+
+    @Test func aFailedLocalDeleteIsRetried() throws {
+        var state = ExecutorSyncState()
+        _ = applier.apply(MiniAppChangeSet(revision: 2, changes: [Self.put("a", revision: 2)]), to: &state)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: store.directory.path)
+        let report = applier.apply(MiniAppChangeSet(revision: 3, changes: [Self.delete("a", revision: 3)]), to: &state)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: store.directory.path)
+        #expect(report.failed.map(\.id) == ["a"])
+        #expect(state.revision == 2)
+        #expect(state.apps["a"] != nil)
+        let again = applier.apply(MiniAppChangeSet(revision: 3, changes: [Self.delete("a", revision: 3)]), to: &state)
+        #expect(again.deleted == ["a"])
+        #expect(state.revision == 3)
+    }
+
+    @Test func aFailedRemoteDeleteKeepsTheTombstone() async throws {
+        var state = ExecutorSyncState()
+        _ = applier.apply(MiniAppChangeSet(revision: 2, changes: [Self.put("a", revision: 2)]), to: &state)
+        try stateStore.save(state)
+        let executor = FakeExecutor([Self.changes(2)])
+        executor.failures["tools.orbit.miniapps.delete"] = .server(500)
+        let syncer = syncer(executor)
+        try await syncer.delete(id: "a")
+        let report = try await syncer.sync(push: true) { _ in .accept }
+        #expect(report.failed.map(\.id) == ["a"])
+        #expect(stateStore.load().apps["a"]?.deletedOnPhone == true)
+
+        let later = FakeExecutor([Self.changes(3, [Self.putJSON("a", revision: 3, name: "Agent", version: 2)])])
+        let next = try await self.syncer(later).sync(push: true) { _ in .accept }
+        #expect(next.conflicts.map(\.id) == ["a"])
+        #expect(store.manifest(id: "a") == nil)
+        #expect(later.calls.count == 1)
+    }
+
+    @Test func oneFailingPushDoesNotHoldBackTheOthers() async throws {
+        let executor = FakeExecutor([Self.changes(0), .value(["revision": 1]), Self.changes(1), .value(["revision": 2])])
+        executor.failures["tools.orbit.miniapps.delete"] = .server(500)
+        var state = ExecutorSyncState()
+        _ = applier.apply(MiniAppChangeSet(revision: 0, changes: [Self.put("alt", revision: 1)]), to: &state)
+        try stateStore.save(state)
+        let syncer = syncer(executor)
+        try await syncer.delete(id: "alt")
+        try await syncer.save(try local("b"), base: nil, publish: true)
+        let first = try await syncer.sync(push: true) { _ in .accept }
+        #expect(first.failed.map(\.id) == ["alt"])
+        #expect(first.published == ["b"])
+
+        try await syncer.save(try local("c"), base: nil, publish: true)
+        let second = try await syncer.sync(push: true) { _ in .accept }
+        #expect(second.failed.map(\.id) == ["alt"])
+        #expect(second.published == ["c"])
+    }
+
+    @Test func twoSyncsAtOncePushOnce() async throws {
+        let executor = FakeExecutor([Self.changes(0), .value(["revision": 1]), Self.changes(1, [Self.putJSON("w", revision: 1)])])
+        let syncer = syncer(executor)
+        try await syncer.save(try local("w"), base: nil, publish: true)
+        async let one = syncer.sync(push: true) { _ in .accept }
+        async let two = syncer.sync(push: true) { _ in .accept }
+        let (first, second) = try await (one, two)
+        #expect(first.published.count + second.published.count == 1)
+        #expect(executor.calls.filter { $0.path == "tools.orbit.miniapps.put" }.count == 1)
+        #expect(stateStore.load().apps["w"]?.conflict == nil)
+        #expect(stateStore.load().revision == 1)
+    }
+
+    @Test func keepingThePhoneVersionAfterARemoteDeletePutsItBack() async throws {
+        try stateStore.save(try editedOnPhone())
+        let executor = FakeExecutor([Self.changes(4, [["id": "wasser", "revision": 4, "deleted": true]]), Self.changes(4), .value(["revision": 5])])
+        let syncer = syncer(executor)
+        _ = try await syncer.sync(push: true) { _ in .accept }
+        #expect(store.manifest(id: "wasser")?.name == "Lokal")
+        _ = try await syncer.resolve(id: "wasser", keepPhone: true)
+        let report = try await syncer.sync(push: true) { _ in .accept }
+        #expect(report.published == ["wasser"])
+        #expect(executor.calls.last?.input["baseRevision"] == 4)
+        #expect(stateStore.load().apps["wasser"]?.revision == 5)
+    }
+
+    @Test func aFailedPushKeepsWhatThePullApplied() async throws {
+        let executor = FakeExecutor([Self.changes(3, [Self.putJSON("vom-agent", revision: 3)]),
+                                     .approvalRequired(.init(requestID: "r", message: "m")), .approvalRequired(.init(requestID: "r", message: "m"))])
+        let syncer = syncer(executor)
+        try await syncer.save(try local("mine"), base: nil, publish: true)
+        let report = try await syncer.sync(push: true) { _ in .decline }
+        #expect(report.written == ["vom-agent"])
+        #expect(report.changedApps)
+        #expect(report.failed == [.init(id: "mine", reason: "Die Freigabe wurde abgelehnt.")])
+        #expect(stateStore.load().apps["mine"] == .init(revision: 0))
+    }
+
+    @Test func anUnauthorizedPushStopsAndAsksForSignIn() async throws {
+        let executor = FakeExecutor([Self.changes(0)])
+        executor.failures["tools.orbit.miniapps.put"] = .unauthorized
+        let syncer = syncer(executor)
+        try await syncer.save(try local("a"), base: nil, publish: true)
+        try await syncer.save(try local("b"), base: nil, publish: true)
+        let report = try await syncer.sync(push: true) { _ in .accept }
+        #expect(report.signInRequired)
+        #expect(report.failed.map(\.id) == ["a"])
+        #expect(executor.calls.filter { $0.path == "tools.orbit.miniapps.put" }.count == 1)
+    }
+
+    @MainActor @Test func theServiceReloadsAfterAPullEvenWhenThePushFails() async throws {
+        let executor = FakeExecutor([Self.changes(3, [Self.putJSON("vom-agent", revision: 3)])])
+        executor.failures["tools.orbit.miniapps.put"] = .server(500)
+        let service = ExecutorService(store: FakeCredentialStore(.personalToken("t")), client: executor, applier: applier,
+                                      stateStore: stateStore, defaults: UserDefaults(suiteName: "sync-\(UUID())")!, clientVersion: "1")
+        var reloads = 0
+        service.miniAppsChanged = { reloads += 1 }
+        try await syncer(FakeExecutor([])).save(try local("mine"), base: nil, publish: true)
+        await service.sync()
+        #expect(store.manifest(id: "vom-agent") != nil)
+        #expect(reloads == 1)
+        #expect(service.lastError?.contains("mine") == true)
+        #expect(service.lastReport?.written == ["vom-agent"])
+    }
+
+    @Test func aMiniAppRecreatedAfterAnUnpushedDeleteIsNewAgain() async throws {
+        var state = ExecutorSyncState()
+        _ = applier.apply(MiniAppChangeSet(revision: 2, changes: [Self.put("wasser", revision: 2)]), to: &state)
+        try stateStore.save(state)
+        let offline = syncer(FakeExecutor([]))
+        try await offline.delete(id: "wasser")
+        try await offline.save(try local("wasser", name: "Ganz neu"), base: nil, publish: true)
+        #expect(stateStore.load().apps["wasser"] == .init(source: "t3-code thread x", revision: 2, fingerprint: nil))
+
+        let executor = FakeExecutor([Self.changes(3, [Self.putJSON("wasser", revision: 3, name: "Agent", version: 2)])])
+        let report = try await syncer(executor).sync(push: true) { _ in .accept }
+        #expect(report.conflicts == [.init(id: "wasser", reason: "auf beiden Seiten geändert")])
+        #expect(store.manifest(id: "wasser")?.name == "Ganz neu")
+
+        let pushed = FakeExecutor([Self.changes(3), .value(["revision": 4])])
+        _ = try await syncer(pushed).resolve(id: "wasser", keepPhone: true)
+        _ = try await syncer(pushed).sync(push: true) { _ in .accept }
+        #expect(pushed.calls.last?.path == "tools.orbit.miniapps.put")
+        #expect(pushed.calls.last?.input["manifest"]?["name"] == "Ganz neu")
+        #expect(pushed.calls.last?.input["baseRevision"] == 3)
+    }
+
+    @Test func anEditOfAVersionASyncReplacedBecomesAConflict() async throws {
+        var state = ExecutorSyncState()
+        _ = applier.apply(MiniAppChangeSet(revision: 2, changes: [Self.put("a", revision: 2, name: "V1")]), to: &state)
+        try stateStore.save(state)
+        let opened = try #require(store.manifest(id: "a"))
+        let executor = FakeExecutor([Self.changes(3, [Self.putJSON("a", revision: 3, name: "Agent", version: 2)]), Self.changes(3)])
+        let syncer = syncer(executor)
+        _ = try await syncer.sync(push: true) { _ in .accept }
+        #expect(store.manifest(id: "a")?.name == "Agent")
+
+        var edited = opened
+        edited.name = "V1 + KI"
+        edited.version = 2
+        try await syncer.save(edited, base: opened, publish: true)
+        let conflict = try #require(stateStore.load().apps["a"]?.conflict)
+        #expect(conflict.revision == 3)
+        #expect(conflict.manifest?["name"] == "Agent")
+        #expect(store.manifest(id: "a")?.name == "V1 + KI")
+
+        let report = try await syncer.sync(push: true) { _ in .accept }
+        #expect(report.published.isEmpty)
+        #expect(!executor.calls.contains { $0.path == "tools.orbit.miniapps.put" })
+        #expect(try await syncer.resolve(id: "a", keepPhone: false))
+        #expect(store.manifest(id: "a")?.name == "Agent")
+    }
+
+    @Test func aPutExecutorRejectsBecomesAConflict() async throws {
+        try stateStore.save(try editedOnPhone())
+        let executor = FakeExecutor([Self.changes(3), Self.changes(7, [Self.putJSON("wasser", revision: 7, name: "Agent", version: 2)])])
+        executor.failures["tools.orbit.miniapps.put"] = .toolFailed(#"The app threw Error: MINIAPP_CONFLICT: "wasser" is at revision 7, not baseRevision 3."#)
+        let report = try await syncer(executor).sync(push: true) { _ in .accept }
+        #expect(executor.calls.map(\.path) == ["tools.orbit.miniapps.changes", "tools.orbit.miniapps.put", "tools.orbit.miniapps.changes"])
+        #expect(executor.calls[1].input["baseRevision"] == 3)
+        #expect(executor.calls[2].input == ["sinceRevision": 3])
+        #expect(report.conflicts.map(\.id) == ["wasser"])
+        #expect(report.failed.isEmpty && report.published.isEmpty)
+        #expect(store.manifest(id: "wasser")?.name == "Lokal")
+        #expect(stateStore.load().apps["wasser"]?.conflict?.revision == 7)
     }
 }
 

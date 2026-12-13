@@ -21,16 +21,20 @@ final class FakeExecutor: ExecutorToolCalling, @unchecked Sendable {
     private var results: [ExecutorToolResult]
     private(set) var calls: [(path: String, input: JSONValue)] = []
     private(set) var resumed: [(String, ExecutorApproval.Decision)] = []
-    var delay: Duration?
+    /// Runs before every call, e.g. to hold it at a `Gate`.
+    var beforeCall: (@Sendable () async -> Void)?
+    /// Tool paths that always fail, without using up a result.
+    var failures: [String: ExecutorError] = [:]
 
     init(_ results: [ExecutorToolResult]) {
         self.results = results
     }
 
     func call(_ path: String, input: JSONValue) async throws -> ExecutorToolResult {
-        if let delay { try await Task.sleep(for: delay) }
+        await beforeCall?()
         return try lock.withLock {
             calls.append((path, input))
+            if let failure = failures[path] { throw failure }
             guard !results.isEmpty else { throw ExecutorError.server(500) }
             return results.removeFirst()
         }
@@ -42,6 +46,23 @@ final class FakeExecutor: ExecutorToolCalling, @unchecked Sendable {
             guard !results.isEmpty else { throw ExecutorError.server(500) }
             return results.removeFirst()
         }
+    }
+}
+
+/// Suspends callers until it is opened; for ordering tests without sleeping.
+actor Gate {
+    private var isOpen = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        waiters.forEach { $0.resume() }
+        waiters = []
     }
 }
 
@@ -173,6 +194,19 @@ struct ExecutorClientTests {
 
         let declined = FakeExecutor([.approvalRequired(approval), .approvalRequired(approval)])
         await #expect(throws: ExecutorError.approvalDeclined) { try await declined.perform("p", input: [:]) { _ in .decline } }
+    }
+
+    @Test func aRejectedPutKeepsTheConflictCode() throws {
+        let rejected: JSONValue = ["status": "completed", "execution": ["ok": true, "value": [
+            "path": "tools.orbit.miniapps.put", "ok": false,
+            "error": ["kind": "ToolFailure", "message": "ToolCallFailed (HTTP 502): …",
+                      "response": ["code": "ToolCallFailed", "status": 502,
+                                   "message": "The app threw Error: MINIAPP_CONFLICT: \"wasser\" is at revision 7, not baseRevision 3."]],
+        ]]]
+        let text = String(decoding: try rejected.encoded(), as: UTF8.self)
+        #expect(throws: ExecutorError.toolFailed("The app threw Error: MINIAPP_CONFLICT: \"wasser\" is at revision 7, not baseRevision 3.")) {
+            try ExecutorClient.toolResult(from: ["content": [["type": "text", "text": .string(text)]]])
+        }
     }
 
     @Test func t3ToolErrorsBecomeMessages() throws {

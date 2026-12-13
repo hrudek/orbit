@@ -113,10 +113,22 @@ struct MiniAppSyncReport: Equatable, Sendable {
     var published: [String] = []
     var skipped: [Item] = []
     var conflicts: [Item] = []
-    /// Not applied; retried on the next sync.
+    /// Not applied or not pushed; retried on the next sync.
     var failed: [Item] = []
+    /// Executor rejected the sign-in while pushing.
+    var signInRequired = false
 
     var changedApps: Bool { !written.isEmpty || !deleted.isEmpty }
+
+    mutating func merge(_ other: MiniAppSyncReport) {
+        written += other.written
+        deleted += other.deleted
+        published += other.published
+        skipped += other.skipped
+        conflicts += other.conflicts
+        failed += other.failed
+        signInRequired = signInRequired || other.signInRequired
+    }
 }
 
 /// Applies Executor's changes to the mini-app files. Built-ins always win, every manifest is validated
@@ -274,58 +286,106 @@ final class MiniAppSyncer: Sendable {
     typealias Approver = @Sendable (ExecutorApproval) async -> ExecutorApproval.Decision
 
     /// Pulls first, so a push never replaces a newer version in Executor: that shows up as a conflict instead.
+    /// Only a failed pull throws; a failed push is listed in the report and retried on the next sync.
     func sync(push: Bool, approve: @escaping Approver) async throws -> MiniAppSyncReport {
         try await queue.run { [self] in
             var state = stateStore.load()
-            let value = try await client.perform(ExecutorConfig.Tool.miniAppChanges,
-                                                 input: ["sinceRevision": .int(state.revision)], approve: approve)
-            var report = applier.apply(try MiniAppChangeSet(json: value), to: &state)
-            state.lastSync = now()
-            try stateStore.save(state)
+            var report = try await pull(&state, approve: approve)
             if push {
-                try await pushLocalChanges(&state, report: &report, approve: approve)
+                let rejected = await pushLocalChanges(&state, report: &report, approve: approve)
+                if !rejected.isEmpty {
+                    // Executor has a newer version: pulling it again turns the rejection into a conflict.
+                    report.merge(try await pull(&state, approve: approve))
+                    for id in rejected where state.apps[id]?.conflict == nil {
+                        report.failed.append(.init(id: id, reason: "in Executor geändert"))
+                    }
+                }
             }
             return report
         }
     }
 
-    private func pushLocalChanges(_ state: inout ExecutorSyncState, report: inout MiniAppSyncReport, approve: @escaping Approver) async throws {
+    private func pull(_ state: inout ExecutorSyncState, approve: @escaping Approver) async throws -> MiniAppSyncReport {
+        let value = try await client.perform(ExecutorConfig.Tool.miniAppChanges,
+                                             input: ["sinceRevision": .int(state.revision)], approve: approve)
+        let report = applier.apply(try MiniAppChangeSet(json: value), to: &state)
+        state.lastSync = now()
+        try stateStore.save(state)
+        return report
+    }
+
+    /// Pushes every app on its own, so one that keeps failing does not hold back the others.
+    /// Returns the ids Executor rejected with `MINIAPP_CONFLICT`.
+    private func pushLocalChanges(_ state: inout ExecutorSyncState, report: inout MiniAppSyncReport,
+                                  approve: @escaping Approver) async -> [String] {
+        var rejected: [String] = []
         for id in state.apps.keys.sorted() {
             guard let known = state.apps[id], known.conflict == nil else { continue }
-            if known.deletedOnPhone {
-                _ = try await client.perform(ExecutorConfig.Tool.miniAppDelete, input: ["id": .string(id)], approve: approve)
-                state.apps[id] = nil
-            } else if let local = applier.store.manifest(id: id), MiniAppFingerprint.of(local) != known.fingerprint {
-                let input: JSONValue = ["manifest": try JSONValue.decode(local.encoded()), "source": .string(ExecutorConfig.publishSource)]
-                let value = try await client.perform(ExecutorConfig.Tool.miniAppPut, input: input, approve: approve)
-                state.apps[id] = .init(source: ExecutorConfig.publishSource, revision: value["revision"]?.int ?? known.revision,
-                                       fingerprint: MiniAppFingerprint.of(local))
-                report.published.append(id)
-            } else {
-                continue
+            do {
+                if known.deletedOnPhone {
+                    _ = try await client.perform(ExecutorConfig.Tool.miniAppDelete, input: ["id": .string(id)], approve: approve)
+                    state.apps[id] = nil
+                } else if let local = applier.store.manifest(id: id), MiniAppFingerprint.of(local) != known.fingerprint {
+                    let input: JSONValue = ["manifest": try JSONValue.decode(local.encoded()), "source": .string(ExecutorConfig.publishSource),
+                                            "baseRevision": .int(known.revision)]
+                    let value = try await client.perform(ExecutorConfig.Tool.miniAppPut, input: input, approve: approve)
+                    state.apps[id] = .init(source: ExecutorConfig.publishSource, revision: value["revision"]?.int ?? known.revision,
+                                           fingerprint: MiniAppFingerprint.of(local))
+                    report.published.append(id)
+                } else {
+                    continue
+                }
+                try stateStore.save(state)
+            } catch ExecutorError.toolFailed(let message) where message.contains(Self.conflictCode) {
+                rejected.append(id)
+            } catch {
+                report.failed.append(.init(id: id, reason: ExecutorService.message(for: error)))
+                if error as? ExecutorError == .unauthorized {
+                    report.signInRequired = true
+                    break
+                }
             }
+        }
+        return rejected
+    }
+
+    /// What `orbit.miniapps.put` answers when `baseRevision` is no longer Executor's revision.
+    static let conflictCode = "MINIAPP_CONFLICT"
+
+    /// Writes a mini-app saved on the phone. `base` is the version the edit started from: when a sync
+    /// replaced it with Executor's newer version meanwhile, the save becomes a conflict instead of
+    /// overwriting that version unseen. With `publish` a new mini-app is queued for Executor; a synced
+    /// one is pushed on the next sync anyway because its fingerprint changed.
+    func save(_ manifest: MiniAppManifest, base: MiniAppManifest?, publish: Bool) async throws {
+        try await queue.run { [self] in
+            var state = stateStore.load()
+            let id = manifest.id
+            if var known = state.apps[id] {
+                if known.deletedOnPhone {
+                    // Recreated after a deletion that was not pushed yet: a new version, not a tombstone.
+                    known.deletedOnPhone = false
+                    known.fingerprint = nil
+                } else if known.conflict == nil, let base, let current = applier.store.manifest(id: id),
+                          MiniAppFingerprint.of(current) == known.fingerprint, MiniAppFingerprint.of(base) != known.fingerprint {
+                    known.conflict = .init(revision: known.revision, source: known.source, manifest: try JSONValue.decode(current.encoded()))
+                }
+                state.apps[id] = known
+            } else if publish {
+                state.apps[id] = .init(revision: 0)
+            }
+            try applier.store.save(manifest)
             try stateStore.save(state)
         }
     }
 
-    /// A mini-app saved on the phone. With `publish` a new one is queued for Executor; a synced one is
-    /// pushed anyway on the next sync because its fingerprint changed.
-    func recordSave(id: String, publish: Bool) async throws {
+    /// Deletes a mini-app on the phone. One Executor has gets a tombstone until the deletion is pushed.
+    func delete(id: String) async throws {
         try await queue.run { [self] in
             var state = stateStore.load()
-            if publish, state.apps[id] == nil {
-                state.apps[id] = .init(revision: 0)
-                try stateStore.save(state)
-            }
-        }
-    }
-
-    /// A mini-app deleted on the phone: one Executor has gets a tombstone until the deletion is pushed.
-    func recordDelete(id: String) async throws {
-        try await queue.run { [self] in
-            var state = stateStore.load()
+            try applier.store.delete(id: id)
             guard var known = state.apps[id] else { return }
-            if known.fingerprint == nil {
+            if known.revision == 0, known.conflict == nil {
+                // Never reached Executor: nothing to delete there.
                 state.apps[id] = nil
             } else {
                 known.deletedOnPhone = true

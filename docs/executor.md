@@ -35,8 +35,9 @@ repeats the original call. If the refresh token is rejected (`invalid_grant`), E
 Orbit syncs on launch and on foreground (at most once a minute), on pull-to-refresh, on
 „Jetzt synchronisieren“, and after a mini-app is saved or deleted on the phone. Each sync first pulls
 `orbit.miniapps.changes` since the last revision, then, with „In Executor speichern“ on (the default),
-pushes the phone's changes. Syncs, saves and deletes run one at a time, so they never overwrite each
-other's state.
+pushes the phone's changes. Syncs and the file writes of saves and deletes go through one queue, so a
+save waits for a running sync and they never overwrite each other's files or state. When a sync wrote or
+deleted mini-apps, Orbit reloads them even if the push afterwards failed.
 
 For each mini-app that came from or went to Executor, `executor-sync.json` in the App Group container
 stores the revision and a fingerprint of the version both sides last agreed on. A deletion on the phone
@@ -52,9 +53,17 @@ leaves a tombstone until Executor has deleted the app too. Pulling then works li
   next sync retries it.
 
 Pushing calls `orbit.miniapps.put` (source „Orbit iOS“) for mini-apps whose fingerprint changed, and
-`orbit.miniapps.delete` for tombstones. A push always follows a pull, so a newer version in Executor
-turns into a conflict instead of being replaced. Built-in mini-apps stay local. A synced mini-app shows
-„Über Executor · <source>“.
+`orbit.miniapps.delete` for tombstones. Each put sends `baseRevision`, the revision both sides last
+agreed on (0 for a new mini-app). If Executor has a newer version, it rejects the put with
+`MINIAPP_CONFLICT`; Orbit then pulls again in the same sync, and the change becomes a conflict instead of
+replacing that version. Each mini-app is pushed on its own: a failed push is listed under the sync status
+and retried on the next sync without holding back the others. Built-in mini-apps stay local. A synced
+mini-app shows „Über Executor · <source>“.
+
+A save also knows the version the edit started from. If a sync replaced that version with Executor's
+while the change sheet was open, the sheet warns, and saving records a conflict instead of overwriting
+Executor's version unseen. A mini-app saved again under the id of one deleted on the phone, before that
+deletion reached Executor, is published as a new version instead of being deleted.
 
 ## T3 Code tasks
 

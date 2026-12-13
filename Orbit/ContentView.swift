@@ -57,8 +57,8 @@ struct ContentView: View {
         }
         .sheet(item: $composer) { composer in
             MiniAppComposerSheet(composer: composer, providerTitle: model.aiSettings.provider.title, snapshot: model.snapshot,
-                                 executor: model.executor) {
-                save($0)
+                                 executor: model.executor, current: composer.original.flatMap { model.manifest(id: $0.id) }) {
+                save($0, base: composer.original)
             }
         }
         .sheet(item: $t3Task) { draft in
@@ -172,19 +172,27 @@ struct ContentView: View {
         }
     }
 
-    private func save(_ manifest: MiniAppManifest) {
-        perform {
-            try model.save(manifest)
-            composer = nil
-            selection = .miniApp(manifest.id)
+    private func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) {
+        Task {
+            do {
+                try await model.save(manifest, base: base)
+                composer = nil
+                selection = .miniApp(manifest.id)
+            } catch {
+                failure = error.localizedDescription
+            }
         }
     }
 
     private func delete(_ app: MiniAppManifest) {
-        perform {
-            try model.delete(id: app.id)
-            if selection == .miniApp(app.id) {
-                selection = horizontalSizeClass == .regular ? .overview : nil
+        Task {
+            do {
+                try await model.delete(id: app.id)
+                if selection == .miniApp(app.id) {
+                    selection = horizontalSizeClass == .regular ? .overview : nil
+                }
+            } catch {
+                failure = error.localizedDescription
             }
         }
     }

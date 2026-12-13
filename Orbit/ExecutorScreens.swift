@@ -291,7 +291,8 @@ struct T3TaskSheet: View {
 }
 
 /// Shows a paused Executor call and answers it. Browser approval takes two steps: open the page, then
-/// continue only after the owner says they approved there.
+/// continue only after the owner says they approved there. Only the buttons answer: SwiftUI dismisses an
+/// alert before its button action runs, so answering in the binding's setter would cancel every choice.
 struct ExecutorApprovalAlert: ViewModifier {
     let executor: ExecutorService
     @Environment(\.openURL) private var openURL
@@ -300,9 +301,7 @@ struct ExecutorApprovalAlert: ViewModifier {
         content
             .alert("Freigabe in Executor", isPresented: Binding {
                 executor.pendingApproval != nil && !executor.approvalOpenedInBrowser
-            } set: { shown in
-                if !shown, executor.pendingApproval != nil, !executor.approvalOpenedInBrowser { executor.answer(.cancel) }
-            }, presenting: executor.pendingApproval) { approval in
+            } set: { _ in }, presenting: executor.pendingApproval) { approval in
                 Button("Erlauben") { executor.answer(.accept) }
                 if let url = approval.approvalURL {
                     Button("Im Browser freigeben") {
@@ -317,9 +316,7 @@ struct ExecutorApprovalAlert: ViewModifier {
             .background {
                 Color.clear.alert("Im Browser freigegeben?", isPresented: Binding {
                     executor.pendingApproval != nil && executor.approvalOpenedInBrowser
-                } set: { shown in
-                    if !shown, executor.pendingApproval != nil, executor.approvalOpenedInBrowser { executor.answer(.cancel) }
-                }) {
+                } set: { _ in }) {
                     Button("Freigegeben, fortsetzen") { executor.answer(.accept) }
                     Button("Abbrechen", role: .cancel) { executor.answer(.cancel) }
                 } message: {

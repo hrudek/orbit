@@ -188,8 +188,18 @@ Read `execution.value.ok`; on `false` the call failed and `execution.value.error
 2. Call `tools.orbit.miniapps.changes` with `{ "sinceRevision": revision }`.
 3. For each change, in order: `deleted: true` removes `MiniApps/<id>.json`; otherwise write
    `manifest` there. Skip `steps`; the bundled Schritte wins. The server validated every manifest
-   against the same schema as `MiniAppValidator`.
-4. Save the response's `revision` and reload widgets if anything changed.
+   against the same schema as `MiniAppValidator`. Keep a mini-app that was changed or deleted on the
+   phone since the last sync instead of overwriting it (a conflict).
+4. Save the revision of the last change that was applied and reload widgets if anything changed.
+5. Push the phone's changes: `tools.orbit.miniapps.put` with
+   `{ "manifest": …, "source": "Orbit iOS", "baseRevision": <revision last synced for this id, 0 if new> }`,
+   and `tools.orbit.miniapps.delete` with `{ "id": … }`.
+
+With `baseRevision`, a `put` fails instead of replacing a newer version. The message starts with
+`MINIAPP_CONFLICT:`, such as `MINIAPP_CONFLICT: "wasser" is at revision 9, not baseRevision 4. …`.
+On that error, pull again: the newer version then arrives as a conflict. A deleted mini-app accepts
+0 or its deletion revision. Without `baseRevision`, `put` replaces the mini-app unconditionally,
+as before.
 
 Run it on launch, on foreground and from a `BGAppRefreshTask`. Nothing is pushed to the phone yet.
 

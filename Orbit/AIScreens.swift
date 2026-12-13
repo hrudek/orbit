@@ -132,6 +132,8 @@ struct MiniAppComposerSheet: View {
     let providerTitle: String
     let snapshot: DataSnapshot
     @Bindable var executor: ExecutorService
+    /// The saved version of the mini-app being changed, which a sync may have replaced since the sheet opened.
+    let current: MiniAppManifest?
     let save: (MiniAppManifest) -> Void
     @State private var sendingToT3 = false
     @Environment(\.dismiss) private var dismiss
@@ -156,10 +158,21 @@ struct MiniAppComposerSheet: View {
         composer.original.map { "\($0.name) ändern" } ?? "Neue Mini-App"
     }
 
+    private var staleWarning: String? {
+        guard let original = composer.original, current != original else { return nil }
+        return current == nil
+            ? "„\(original.name)“ wurde inzwischen gelöscht. Speichern legt sie neu an."
+            : "„\(original.name)“ wurde inzwischen geändert, etwa durch einen Sync. Speichern legt einen Konflikt an, den du in den Executor-Einstellungen auflöst."
+    }
+
     @ViewBuilder private var content: some View {
         switch composer.phase {
         case .prompting:
             Form {
+                if let staleWarning {
+                    Label(staleWarning, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                }
                 Section {
                     TextField(composer.draft == nil && composer.original == nil
                               ? "Zum Beispiel: Ein Ring mit meinen Schritten und dem heutigen Wochentag"
@@ -188,11 +201,20 @@ struct MiniAppComposerSheet: View {
             if let draft = composer.draft {
                 MiniAppDraftPreview(app: draft, snapshot: snapshot)
                     .safeAreaInset(edge: .top) {
-                        if executor.isConnected {
-                            Toggle("In Executor speichern", isOn: $executor.publishMiniApps)
-                                .padding(.horizontal)
-                                .padding(.vertical, 8)
-                                .background(.bar)
+                        if staleWarning != nil || executor.isConnected {
+                            VStack(alignment: .leading, spacing: 8) {
+                                if let staleWarning {
+                                    Label(staleWarning, systemImage: "exclamationmark.triangle")
+                                        .font(.footnote)
+                                        .foregroundStyle(.orange)
+                                }
+                                if executor.isConnected {
+                                    Toggle("In Executor speichern", isOn: $executor.publishMiniApps)
+                                }
+                            }
+                            .padding(.horizontal)
+                            .padding(.vertical, 8)
+                            .background(.bar)
                         }
                     }
             }

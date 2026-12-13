@@ -10,6 +10,7 @@ import {
   type MutationContext,
   type QueryContext,
 } from "apps";
+import { baseRevisionConflict } from "./revision.js";
 import { validateManifest, type Issue } from "./validate.js";
 
 const requirements = {};
@@ -94,13 +95,16 @@ const put = mutation(
   {
     description:
       "Create or replace a mini-app. Validates the manifest against the Orbit format (formatVersion 1) and " +
-      "rejects it with every problem listed; raise manifest.version on each change. Built-in ids cannot be replaced.",
+      "rejects it with every problem listed; raise manifest.version on each change. Built-in ids cannot be replaced. " +
+      "Pass baseRevision (the revision you last read, 0 for a new mini-app) to fail with MINIAPP_CONFLICT instead of " +
+      "replacing a newer version.",
     input: object({
       manifest: manifestInput,
       source: string({ description: "Who published it, e.g. \"t3-code thread <id>\" or \"claude\"" }).optional(),
+      baseRevision: number({ description: "Revision this change is based on, 0 for a new mini-app; omit to replace unconditionally" }).optional(),
     }),
   },
-  async ({ sql }: Mutation, { manifest, source }) => {
+  async ({ sql }: Mutation, { manifest, source, baseRevision }) => {
     const issues = validateManifest(manifest);
     if (issues.length > 0) throw new Error(describeIssues(issues));
     const { id, name, version } = manifest as { id: string; name: string; version: number };
@@ -116,6 +120,9 @@ const put = mutation(
         }
         return { ...summary(liveRow(sql, id)!), changed: false };
       }
+      const stored = sql.exec<{ revision: number; deleted: number }>("SELECT revision, deleted FROM miniapps WHERE id = ?", id).toArray()[0];
+      const conflict = baseRevisionConflict(id, stored && { revision: stored.revision, deleted: stored.deleted === 1 }, baseRevision);
+      if (conflict) throw new Error(conflict);
       const revision = currentRevision(sql) + 1;
       const updatedAt = new Date().toISOString();
       sql.exec(

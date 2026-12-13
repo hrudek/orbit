@@ -181,10 +181,14 @@ final class ExecutorService {
             let report = try await syncer.sync(push: publishMiniApps, approve: approver)
             lastReport = report
             lastSync = .now
-            lastError = nil
+            if report.signInRequired { needsSignIn = true }
+            lastError = report.failed.isEmpty ? nil
+                : "Nicht synchronisiert: " + report.failed.map { "\($0.id) (\($0.reason))" }.joined(separator: ", ")
             if report.changedApps { miniAppsChanged() }
         } catch {
             report(error)
+            // A failed sync may still have written mini-apps before it stopped.
+            miniAppsChanged()
         }
         syncState = syncer.state()
     }
@@ -195,26 +199,19 @@ final class ExecutorService {
         await sync()
     }
 
-    /// A mini-app saved on this phone: queued for Executor and pushed right away when connected.
-    func savedOnPhone(_ manifest: MiniAppManifest) async {
-        do {
-            try await syncer.recordSave(id: manifest.id, publish: publishMiniApps)
-        } catch {
-            report(error, prefix: "„\(manifest.name)“ ist nur auf diesem iPhone gespeichert.")
-        }
-        await sync()
-        syncState = syncer.state()
+    /// Writes a mini-app edited on this phone after any running sync, then publishes it in the background.
+    /// `base` is the version the edit started from; when a sync replaced it meanwhile, the save becomes a conflict.
+    func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) async throws {
+        defer { syncState = syncer.state() }
+        try await syncer.save(manifest, base: base, publish: publishMiniApps)
+        Task { await sync() }
     }
 
-    /// A mini-app deleted on this phone: Executor deletes it too, or a tombstone keeps it from coming back.
-    func deletedOnPhone(id: String) async {
-        do {
-            try await syncer.recordDelete(id: id)
-        } catch {
-            report(error)
-        }
-        await sync()
-        syncState = syncer.state()
+    /// Deletes a mini-app after any running sync; Executor deletes it too, or a tombstone keeps it from coming back.
+    func delete(id: String) async throws {
+        defer { syncState = syncer.state() }
+        try await syncer.delete(id: id)
+        Task { await sync() }
     }
 
     /// "Executor-Version übernehmen" or "Lokal behalten".
@@ -291,7 +288,7 @@ final class ExecutorService {
         approvalContinuation = nil
     }
 
-    static func message(for error: any Error) -> String {
+    nonisolated static func message(for error: any Error) -> String {
         (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
     }
 }

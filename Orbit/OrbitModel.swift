@@ -47,19 +47,21 @@ final class OrbitModel {
 
     /// Saves a generated or edited mini-app; the widget picker reads the store on its next query.
     /// Own mini-apps also go to Executor when "In Executor speichern" is on.
-    func save(_ manifest: MiniAppManifest) throws {
-        try miniAppStore.save(manifest)
-        miniAppsChanged()
+    /// `base` is the version an edit started from, so a sync that changed the mini-app meanwhile
+    /// turns the save into a conflict instead of losing Executor's version.
+    func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) async throws {
         if builtins[manifest.id] == nil {
-            Task { await executor.savedOnPhone(manifest) }
+            try await executor.save(manifest, base: base)
+        } else {
+            try miniAppStore.save(manifest)
         }
+        miniAppsChanged()
     }
 
-    func delete(id: String) throws {
+    func delete(id: String) async throws {
         guard builtins[id] == nil else { return }
-        try miniAppStore.delete(id: id)
+        try await executor.delete(id: id)
         miniAppsChanged()
-        Task { await executor.deletedOnPhone(id: id) }
     }
 
     /// Puts the bundled copy back over an AI edit of a built-in mini-app.
