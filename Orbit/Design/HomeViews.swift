@@ -25,11 +25,14 @@ struct OrbitHome: View {
     let needsAttention: Bool
     /// The drawer covers home: the Orbit button hides so it doesn't peek out beside it.
     let drawerOpen: Bool
+    /// The sidebar or rail sits beside home (inner display, not collapsed): no Orbit button then.
+    let sidebarVisible: Bool
     let executorConnected: Bool
     let actions: HomeActions
 
     var body: some View {
-        let chrome = HomeChrome(drawerOpen: drawerOpen, showsExecutorHint: apps.isEmpty && !executorConnected, dockApps: dockApps)
+        let chrome = HomeChrome(drawerOpen: drawerOpen, showsOrbitButton: !sidebarVisible,
+                                showsExecutorHint: apps.isEmpty && !executorConnected, dockApps: dockApps)
         switch design {
         case .bergsee:
             BergseeHome(wide: wide, apps: apps, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
@@ -42,6 +45,7 @@ struct OrbitHome: View {
 /// What both homes show around the clock and the prompt.
 private struct HomeChrome {
     let drawerOpen: Bool
+    let showsOrbitButton: Bool
     /// A fresh install: no mini-apps and Executor not connected.
     let showsExecutorHint: Bool
     let dockApps: [MiniAppManifest]
@@ -97,7 +101,7 @@ private struct BergseeHome: View {
         TimelineView(.everyMinute) { timeline in
             VStack(spacing: 0) {
                 HStack {
-                    if !wide {
+                    if chrome.showsOrbitButton {
                         OrbitButton(needsAttention: needsAttention, action: actions.openDrawer)
                             .opacity(chrome.drawerOpen ? 0 : 1)
                             .accessibilityHidden(chrome.drawerOpen)
@@ -292,7 +296,7 @@ private struct HorizonHome: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Spacer()
-                    if !wide {
+                    if chrome.showsOrbitButton {
                         OrbitButton(needsAttention: needsAttention, action: actions.openDrawer)
                             .opacity(chrome.drawerOpen ? 0 : 1)
                             .accessibilityHidden(chrome.drawerOpen)

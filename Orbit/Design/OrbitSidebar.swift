@@ -20,6 +20,8 @@ struct OrbitSidebar: View {
     let content: SidebarContent
     /// Shown in the drawer; nil beside home.
     var close: (() -> Void)?
+    /// Beside home on the inner display: hides the sidebar so home takes the full width.
+    var collapse: (() -> Void)?
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
@@ -54,6 +56,9 @@ struct OrbitSidebar: View {
             Text("Orbit")
                 .font(.headline)
             Spacer()
+            if let collapse {
+                SidebarToggle(action: collapse)
+            }
             if let close {
                 Button(action: close) {
                     Image(systemName: "xmark")
@@ -205,10 +210,13 @@ struct OrbitRail: View {
     let content: SidebarContent
     let needsAttention: Bool
     let openDrawer: () -> Void
+    /// Hides the rail so home takes the full width.
+    let collapse: () -> Void
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
         VStack(spacing: 14) {
+            SidebarToggle(action: collapse)
             OrbitButton(needsAttention: needsAttention, action: openDrawer)
             icon("house", label: "Home", destination: .overview)
             icon("square.grid.2x2", label: "Apps", destination: .apps)
@@ -250,5 +258,22 @@ struct OrbitRail: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+/// The `sidebar.left` toggle at the top of the sidebar and the rail on the inner display. The Orbit button on home
+/// or a swipe from the left edge brings the sidebar back.
+struct SidebarToggle: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "sidebar.left")
+                .font(.body)
+                .frame(width: 30, height: 30)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Hide sidebar")
     }
 }

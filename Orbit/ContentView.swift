@@ -10,6 +10,8 @@ struct ContentView: View {
     @State private var prompt = ""
     @AppStorage(Appearance.designKey) private var design = OrbitDesign.default
     @AppStorage(Appearance.wallpaperKey) private var wallpaper = WallpaperChoice.automatic
+    /// The inner display's sidebar (E) or rail (F) is hidden; home takes the full width.
+    @AppStorage("OrbitSidebarCollapsed") private var sidebarCollapsed = false
     @State private var widgetPreview: MiniAppManifest?
     @State private var composer: MiniAppComposer?
     @State private var deleting: MiniAppManifest?
@@ -105,26 +107,31 @@ struct ContentView: View {
     }
 
     @ViewBuilder private func shell(wide: Bool, column: Bool, size: CGSize) -> some View {
-        let showsSidebar = wide && design == .bergsee
+        let showsSidebar = wide && design == .bergsee && !sidebarCollapsed
+        let showsRail = wide && design == .horizon && !sidebarCollapsed
         ZStack(alignment: .leading) {
             WallpaperView(design: design, choice: wallpaper,
                           display: WallpaperDisplay(width: size.width, height: size.height))
             HStack(spacing: 0) {
                 if showsSidebar {
-                    OrbitSidebar(content: sidebarContent)
+                    OrbitSidebar(content: sidebarContent, collapse: { setSidebarCollapsed(true) })
                         .frame(width: theme.sidebarWidth)
                         .orbitSurface(.panel, radius: theme.windowRadius - 6)
                         .padding(10)
-                } else if wide {
-                    OrbitRail(content: sidebarContent, needsAttention: needsAttention) { setDrawer(true) }
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                } else if showsRail {
+                    OrbitRail(content: sidebarContent, needsAttention: needsAttention, openDrawer: { setDrawer(true) },
+                              collapse: { setSidebarCollapsed(true) })
                         .padding(10)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
                 }
                 NavigationStack(path: $path) {
                     OrbitHome(design: design, wide: wide, apps: model.miniApps,
                               dockApps: model.pins.miniApps(.dock, from: model.miniApps), prompt: $prompt,
                               needsAttention: needsAttention, drawerOpen: (drawerOpen || drawerPull != nil) && !showsSidebar,
+                              sidebarVisible: showsSidebar || showsRail,
                               executorConnected: model.executor.isConnected,
-                              actions: HomeActions(openDrawer: { setDrawer(true) }, open: navigate, newMiniApp: { compose(nil) },
+                              actions: HomeActions(openDrawer: { openOrbit(wide: wide) }, open: navigate, newMiniApp: { compose(nil) },
                                                    submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
                                                    unpinFromDock: { model.unpin($0, from: .dock) }))
                         .containerBackground(.clear, for: .navigation)
@@ -135,7 +142,8 @@ struct ContentView: View {
                                 .modifier(systemColumn(visible: column))
                         }
                 }
-                .simultaneousGesture(edgeSwipe(width: drawerWidth(size)), including: edgeSwipeEnabled(wide: wide) ? .all : .subviews)
+                .simultaneousGesture(edgeSwipe(width: drawerWidth(size), wide: wide),
+                                     including: edgeSwipeEnabled(wide: wide) ? .all : .subviews)
             }
             if !showsSidebar {
                 drawer(width: drawerWidth(size))
@@ -149,14 +157,15 @@ struct ContentView: View {
     }
 
     /// The swipe from the left edge works on home only: not in a pushed window, where the system swipes back,
-    /// not under a sheet, and not on the inner display, where the sidebar or rail stays visible.
+    /// not under a sheet, and on the inner display only while the sidebar or rail is collapsed.
     private func edgeSwipeEnabled(wide: Bool) -> Bool {
-        !wide && !drawerOpen && path.isEmpty && composer == nil && widgetPreview == nil && t3Task == nil
+        (!wide || sidebarCollapsed) && !drawerOpen && path.isEmpty && composer == nil && widgetPreview == nil && t3Task == nil
             && !logsShown && !offerDataAccess
     }
 
     /// Pulls the drawer out with the finger from the left edge; it opens past 40 % or on a quick flick, else snaps back.
-    private func edgeSwipe(width: CGFloat) -> some Gesture {
+    /// On the inner display it brings the collapsed sidebar or rail back instead of leaving the drawer open.
+    private func edgeSwipe(width: CGFloat, wide: Bool) -> some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .onChanged { value in
                 guard drawerPull != nil || (value.startLocation.x <= 22
@@ -168,7 +177,11 @@ struct ContentView: View {
                 let flick = value.predictedEndTranslation.width - value.translation.width > 120
                 if pull > width * 0.4 || (flick && pull > 0) {
                     withAnimation(.smooth(duration: 0.3)) {
-                        drawerOpen = true
+                        if wide {
+                            sidebarCollapsed = false
+                        } else {
+                            drawerOpen = true
+                        }
                         drawerPull = nil
                     }
                 } else {
@@ -232,6 +245,21 @@ struct ContentView: View {
             } catch {
                 pinNotice = error.localizedDescription
             }
+        }
+    }
+
+    /// The Orbit button: the drawer, or on the inner display the collapsed sidebar or rail.
+    private func openOrbit(wide: Bool) {
+        if wide && sidebarCollapsed {
+            setSidebarCollapsed(false)
+        } else {
+            setDrawer(true)
+        }
+    }
+
+    private func setSidebarCollapsed(_ collapsed: Bool) {
+        withAnimation(.smooth(duration: 0.3)) {
+            sidebarCollapsed = collapsed
         }
     }
 
