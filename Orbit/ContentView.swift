@@ -199,9 +199,7 @@ struct ContentView: View {
     }
 
     private var sidebarContent: SidebarContent {
-        SidebarContent(apps: model.miniApps, synced: model.executor.isConnected,
-                       statuses: [(SetupArea.executor, "Executor"), (.ai, "AI provider"), (.permissions, "Data access"), (.watch, "Watch")]
-                           .map { SidebarStatus(area: $0.0, title: $0.1, status: status(of: $0.0)) },
+        SidebarContent(apps: model.miniApps, synced: model.executor.isConnected, needsAttention: needsAttention,
                        current: path.last ?? .overview, version: Bundle.main.marketingVersion,
                        open: { destination in
                            setDrawer(false)
