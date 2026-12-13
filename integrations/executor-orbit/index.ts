@@ -1,0 +1,186 @@
+import {
+  defineApp,
+  json,
+  mutation,
+  number,
+  object,
+  query,
+  router,
+  string,
+  type MutationContext,
+  type QueryContext,
+} from "apps";
+import { validateManifest, type Issue } from "./validate.js";
+
+const requirements = {};
+type Query = QueryContext<typeof requirements>;
+type Mutation = MutationContext<typeof requirements>;
+
+const builtInIds = new Set(["steps", "schritte"]);
+
+type Row = {
+  id: string;
+  name: string;
+  version: number;
+  manifest: string | null;
+  source: string;
+  revision: number;
+  updated_at: string;
+  deleted: number;
+};
+
+const manifestInput = json();
+const idInput = string({ description: "Mini-app id, e.g. hallo-orbit" });
+
+function describeIssues(issues: Issue[]): string {
+  const shown = issues.slice(0, 25).map((issue) => `- ${issue.path}: ${issue.message}`);
+  if (issues.length > shown.length) shown.push(`- … and ${issues.length - shown.length} more`);
+  return `Invalid mini-app manifest (${issues.length} problem${issues.length === 1 ? "" : "s"}). ` +
+    `Read the orbit skill "miniapps" for the format.\n${shown.join("\n")}`;
+}
+
+function currentRevision(sql: Query["sql"]): number {
+  return sql.exec<{ revision: number }>("SELECT COALESCE(MAX(revision), 0) AS revision FROM miniapps").one().revision;
+}
+
+function liveRow(sql: Query["sql"], id: string): Row | undefined {
+  return sql.exec<Row>("SELECT * FROM miniapps WHERE id = ? AND deleted = 0", id).toArray()[0];
+}
+
+const summary = (row: Row) => ({
+  id: row.id,
+  name: row.name,
+  version: row.version,
+  revision: row.revision,
+  updatedAt: row.updated_at,
+  source: row.source,
+});
+
+const list = query(
+  {
+    description: "List stored mini-apps (id, name, version, revision, updatedAt, source) and the store's revision",
+    input: object({}),
+  },
+  async ({ sql }: Query) => ({
+    revision: currentRevision(sql),
+    miniapps: sql
+      .exec<Row>("SELECT * FROM miniapps WHERE deleted = 0 ORDER BY name COLLATE NOCASE, id")
+      .toArray()
+      .map(summary),
+  }),
+);
+
+const get = query(
+  { description: "Read one stored mini-app with its full manifest", input: object({ id: idInput }) },
+  async ({ sql }: Query, { id }) => {
+    const row = liveRow(sql, id);
+    if (!row) throw new Error(`No mini-app with id "${id}". miniapps.list shows the stored ids.`);
+    return { ...summary(row), manifest: JSON.parse(row.manifest!) };
+  },
+);
+
+const validate = query(
+  {
+    description: "Check a mini-app manifest without storing it; returns every problem with its path",
+    input: object({ manifest: manifestInput }),
+  },
+  async (_ctx: Query, { manifest }) => {
+    const issues = validateManifest(manifest);
+    return { valid: issues.length === 0, issues };
+  },
+);
+
+const put = mutation(
+  {
+    description:
+      "Create or replace a mini-app. Validates the manifest against the Orbit format (formatVersion 1) and " +
+      "rejects it with every problem listed; raise manifest.version on each change. Built-in ids cannot be replaced.",
+    input: object({
+      manifest: manifestInput,
+      source: string({ description: "Who published it, e.g. \"t3-code thread <id>\" or \"claude\"" }).optional(),
+    }),
+  },
+  async ({ sql }: Mutation, { manifest, source }) => {
+    const issues = validateManifest(manifest);
+    if (issues.length > 0) throw new Error(describeIssues(issues));
+    const { id, name, version } = manifest as { id: string; name: string; version: number };
+    if (builtInIds.has(id)) {
+      throw new Error(`"${id}" is a built-in Orbit mini-app and cannot be replaced. Choose another id.`);
+    }
+    const text = JSON.stringify(manifest);
+    return sql.transaction(() => {
+      const existing = liveRow(sql, id);
+      if (existing && existing.manifest === text) {
+        if (source !== undefined && source !== existing.source) {
+          sql.exec("UPDATE miniapps SET source = ? WHERE id = ?", source, id);
+        }
+        return { ...summary(liveRow(sql, id)!), changed: false };
+      }
+      const revision = currentRevision(sql) + 1;
+      const updatedAt = new Date().toISOString();
+      sql.exec(
+        `INSERT INTO miniapps (id, name, version, manifest, source, revision, updated_at, deleted)
+         VALUES (?, ?, CAST(? AS INTEGER), ?, ?, CAST(? AS INTEGER), ?, 0)
+         ON CONFLICT (id) DO UPDATE SET name = excluded.name, version = excluded.version,
+           manifest = excluded.manifest, source = excluded.source, revision = excluded.revision,
+           updated_at = excluded.updated_at, deleted = 0`,
+        id, name, version, text, source ?? "unknown", revision, updatedAt,
+      );
+      return { ...summary(liveRow(sql, id)!), changed: true };
+    });
+  },
+);
+
+const remove = mutation(
+  { description: "Delete a stored mini-app; the phone removes it on its next sync", input: object({ id: idInput }) },
+  async ({ sql }: Mutation, { id }) => {
+    if (builtInIds.has(id)) throw new Error(`"${id}" is a built-in Orbit mini-app and cannot be deleted.`);
+    return sql.transaction(() => {
+      if (!liveRow(sql, id)) return { deleted: false, revision: currentRevision(sql) };
+      const revision = currentRevision(sql) + 1;
+      sql.exec(
+        "UPDATE miniapps SET deleted = 1, manifest = NULL, revision = CAST(? AS INTEGER), updated_at = ? WHERE id = ?",
+        revision, new Date().toISOString(), id,
+      );
+      return { deleted: true, revision };
+    });
+  },
+);
+
+const changes = query(
+  {
+    description:
+      "Everything changed after a revision, for phone sync: pass the last revision you saw (0 for all). " +
+      "Each change has the manifest, or deleted: true.",
+    input: object({ sinceRevision: number({ description: "Last revision the caller has, 0 for everything" }).default(0) }),
+  },
+  async ({ sql }: Query, { sinceRevision }) => ({
+    revision: currentRevision(sql),
+    changes: sql
+      .exec<Row>("SELECT * FROM miniapps WHERE revision > ? ORDER BY revision", sinceRevision)
+      .toArray()
+      .map((row) =>
+        row.deleted
+          ? { id: row.id, revision: row.revision, updatedAt: row.updated_at, deleted: true }
+          : { ...summary(row), deleted: false, manifest: JSON.parse(row.manifest!) },
+      ),
+  }),
+);
+
+export default defineApp(requirements, {
+  tools: router(
+    {
+      miniapps: router(
+        { list, get, validate, put, delete: remove, changes },
+        {
+          title: "Orbit mini-apps",
+          description: "Mini-app manifests the Orbit iPhone app syncs and draws without an app update.",
+        },
+      ),
+    },
+    {
+      title: "Orbit",
+      description: "The owner's personal iOS app Orbit.",
+    },
+  ),
+});

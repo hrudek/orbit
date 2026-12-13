@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { templateKeys, validateManifest } from "../validate.js";
+
+const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+const hallo = () => read("examples/hallo-orbit.json");
+
+test("accepts the built-in Schritte manifest and the Hallo Orbit example", () => {
+  assert.deepEqual(validateManifest(read("../../Orbit/MiniApps/steps.miniapp.json")), []);
+  assert.deepEqual(validateManifest(hallo()), []);
+});
+
+test("names the field of a wrong option", () => {
+  const manifest = hallo();
+  manifest.layout.children[1].style = "huge";
+  manifest.tint = "rainbow";
+  const paths = validateManifest(manifest).map((issue) => issue.path);
+  assert.ok(paths.includes("layout.children[1].style"), paths.join());
+  assert.ok(paths.includes("tint"), paths.join());
+});
+
+test("reports unknown components and missing required fields", () => {
+  const manifest = hallo();
+  manifest.layout.children.push({ type: "button", label: "Hi" }, { type: "ring", value: 1 });
+  delete manifest.name;
+  const issues = validateManifest(manifest);
+  assert.ok(issues.some((issue) => issue.path === "layout.children[4].type" && /unknown component type "button"/.test(issue.message)));
+  assert.ok(issues.some((issue) => issue.path === "layout.children[5]" && /goal/.test(issue.message)));
+  assert.ok(issues.some((issue) => /name/.test(issue.message)));
+});
+
+test("checks bindings and templates like MiniAppValidator", () => {
+  const manifest = hallo();
+  manifest.dataBindings = [];
+  manifest.layout.children.push({ type: "text", text: "{weather.temp}" }, { type: "text", text: "{date.now:fancy}" });
+  manifest.layout.children.push({ type: "progress", value: "health.steps.today", goal: 10000 });
+  const messages = validateManifest(manifest).map((issue) => `${issue.path}: ${issue.message}`);
+  assert.ok(messages.some((m) => m.startsWith('layout.children[3].text: "health.steps.today" is missing from dataBindings')), messages.join("\n"));
+  assert.ok(messages.some((m) => m.startsWith('layout.children[4].text: unknown data key "weather.temp"')), messages.join("\n"));
+  assert.ok(messages.some((m) => m.startsWith('layout.children[5].text: invalid template: unknown format "fancy"')), messages.join("\n"));
+  assert.ok(messages.some((m) => m.startsWith("layout.children[6].value")), messages.join("\n"));
+});
+
+test("rejects a whitespace-only name like MiniAppValidator", () => {
+  const manifest = hallo();
+  manifest.name = "  \t";
+  assert.deepEqual(validateManifest(manifest), [{ path: "name", message: "must not be only whitespace" }]);
+});
+
+test("parses templates like TextTemplate.swift", () => {
+  assert.deepEqual(templateKeys("{{x}} {a} {b:number}"), ["a", "b"]);
+  assert.match(templateKeys("{a") as string, /unclosed/);
+  assert.match(templateKeys("a}") as string, /unmatched/);
+  assert.match(templateKeys("{ }") as string, /empty/);
+});
+
+test("the skill's example is examples/hallo-orbit.json", () => {
+  const skill = readFileSync("skills/miniapps/SKILL.md", "utf8");
+  const example = JSON.parse(skill.match(/```json\n([\s\S]*?)```/)![1]);
+  assert.deepEqual(example, hallo());
+});

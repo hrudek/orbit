@@ -1,0 +1,266 @@
+# Calling Executor from the Orbit iOS app
+
+How Orbit reaches the `orbit` app (mini-app sync) and the `t3-code` app (start a T3 Code thread)
+on Executor Cloud. Facts marked **verified** were observed on 2026-12-13; the rest comes from
+Executor's docs (<https://executor.sh/docs/mcp>, `/docs/mcp-clients`, `/docs/api-keys`,
+`/docs/mcp/scoped-connections`, `/docs/mcp/approval-modes`) and the API's OpenAPI document
+(<https://api.executor.sh/openapi.json>).
+
+## Identifiers
+
+| | Value |
+|---|---|
+| MCP endpoint | `https://mcp.executor.sh/mcp` (Streamable HTTP) |
+| REST API origin | `https://api.executor.sh` |
+| Authorization server | `https://executor.sh/api/auth` |
+| Organization | `6a61000f-c2eb-4847-a334-5797c6a906c1`, slug `hrudek` |
+| `orbit` app | `app_f9bf8f54-459c-42c0-8bfb-5014618b0f41`, tool paths `tools.orbit.miniapps.*` |
+| `t3-code` app | `app_107ec077-657d-41fc-bc93-8bd3c0a39dc3`, tool paths `tools["t3-code"].*` |
+| T3 Code account (input field `accountId`) | `acc_29545390-78df-45dc-bfc2-1e0b27b014a1` |
+| T3 Code project "Orbit" | `mcp:91a8cba3-f1cb-4f49-9b8b-951fa6d175e8` (`/home/hrudek/code/orbit`) |
+
+None of these are secrets. Tokens are, and they go only into the Keychain.
+
+## Recommendation
+
+Use **OAuth 2.1 with PKCE and dynamic client registration** against the MCP endpoint, the flow every
+MCP client uses, with a **scoped connection** that contains only the Orbit and T3 Code apps. Call
+tools with the MCP `call` tool. A personal access token is a quicker start for development, but it
+carries all of the owner's permissions and cannot be scoped.
+
+| | OAuth + scoped connection | Personal access token |
+|---|---|---|
+| Setup | Sign-in sheet once in the app | Owner creates the token in the dashboard and pastes it into Orbit |
+| Reach | Only the connection's apps and tools; editable and revocable later | Every app and management tool the owner can use |
+| Refresh | `refresh_token` (`offline_access`) | None; optional expiry |
+| Endpoints | MCP only (`/mcp?connection=<id>`) | MCP (`/org/<org>/mcp`) and REST (`api.executor.sh`) |
+
+## 1. Sign in (OAuth 2.1, PKCE, DCR)
+
+**Verified**: an unauthenticated request is refused with a pointer to the metadata:
+
+```http
+POST /mcp HTTP/2
+Host: mcp.executor.sh
+
+HTTP/2 401
+www-authenticate: Bearer resource_metadata="https://mcp.executor.sh/.well-known/oauth-protected-resource/mcp?elicitation_mode=model", scope="mcp offline_access"
+```
+
+**Verified**: protected resource metadata (`GET https://mcp.executor.sh/.well-known/oauth-protected-resource`):
+
+```json
+{ "resource": "https://mcp.executor.sh/mcp", "authorization_servers": ["https://executor.sh/api/auth"],
+  "scopes_supported": ["mcp", "offline_access"], "bearer_methods_supported": ["header"] }
+```
+
+**Verified**: authorization server metadata (`GET https://mcp.executor.sh/.well-known/oauth-authorization-server`)
+gives `authorization_endpoint` `https://executor.sh/api/auth/oauth2/authorize`, `token_endpoint`
+`…/oauth2/token`, `registration_endpoint` `…/oauth2/register`, `revocation_endpoint`
+`…/oauth2/revoke`, `code_challenge_methods_supported: ["S256"]`,
+`token_endpoint_auth_methods_supported` including `none`, grants `authorization_code`,
+`refresh_token` and `urn:ietf:params:oauth:grant-type:device_code`.
+
+Read the metadata at runtime instead of hard-coding the endpoints.
+
+**Verified**: dynamic registration accepts a public native client with a private-use URI scheme:
+
+```http
+POST https://executor.sh/api/auth/oauth2/register
+Content-Type: application/json
+
+{ "client_name": "Orbit iOS", "redirect_uris": ["dev.rudek.orbit:/oauth/executor"],
+  "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],
+  "token_endpoint_auth_method": "none", "scope": "mcp offline_access" }
+```
+
+```json
+{ "client_id": "<generated>", "token_endpoint_auth_method": "none", "application_type": "native",
+  "redirect_uris": ["dev.rudek.orbit:/oauth/executor"], "grant_types": ["authorization_code", "refresh_token"],
+  "resources": ["https://mcp.executor.sh/mcp", "https://mcp.executor.sh/mcp?elicitation_mode=browser", "…",
+                "https://api.executor.sh/api", "…"] }
+```
+
+Register once per install and keep `client_id` in the Keychain. No client secret is issued.
+
+**Verified**: the authorization request redirects (307) to the Executor sign-in and consent page at
+`app.executor.sh`. Open it with `ASWebAuthenticationSession` (callback scheme `dev.rudek.orbit`):
+
+```
+https://executor.sh/api/auth/oauth2/authorize?response_type=code&client_id=<client_id>
+  &redirect_uri=dev.rudek.orbit%3A%2Foauth%2Fexecutor&code_challenge=<S256 of verifier>
+  &code_challenge_method=S256&scope=mcp%20offline_access
+  &resource=https%3A%2F%2Fmcp.executor.sh%2Fmcp&state=<random>
+```
+
+`resource` is `https://mcp.executor.sh/mcp`, one of the registered client's `resources`. The
+scoped connection is chosen on the consent page; the grant is bound to it whichever URL the client
+posts to later.
+
+On the consent page the owner picks **Organization** (hrudek), **Access** (the "Orbit iPhone"
+connection, see 2) and **Approvals** (see 4). The grant keeps these choices; query parameters
+added later never widen them.
+
+The code exchange is standard OAuth (not run, because it needs the owner's consent):
+
+```http
+POST https://executor.sh/api/auth/oauth2/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=authorization_code&code=<code>&redirect_uri=dev.rudek.orbit%3A%2Foauth%2Fexecutor
+&client_id=<client_id>&code_verifier=<verifier>&resource=https%3A%2F%2Fmcp.executor.sh%2Fmcp
+```
+
+Expect `access_token`, `token_type: "Bearer"`, `expires_in`, `refresh_token`, `scope`. Refresh with
+`grant_type=refresh_token&refresh_token=…&client_id=…`. A `401` means the grant was revoked or
+expired: sign in again. A `403` means the owner lost access to the organization.
+
+`GET https://mcp.executor.sh/mcp/whoami` with the bearer token returns the grant's organization,
+scope and approval mode; use it to show the connection state in Settings.
+
+## 2. Limit the phone to Orbit and T3 Code
+
+Scoped connections do this. A scoped connection is a named policy (apps, tools, events, accounts);
+its MCP URL is `https://mcp.executor.sh/mcp?connection=<id>`. OAuth grants issued through it only
+see and call the connection's tools, and policy edits apply to existing grants. Personal access
+tokens are refused at connection URLs, so scoping requires OAuth.
+
+**Needs human**: Executor offers no MCP tool to create connections. In the dashboard, open
+**Connections** → **New connection**, name it "Orbit iPhone", turn on **Orbit** (All tools) and
+**T3 Code** (All tools, or Specific tools: `t3_thread_launch`, `t3_thread_send`, `t3_thread_read`,
+`t3_thread_list`, `t3_project_list`), clear **Events**, and save. Then sign in as in 1 and pick it under **Access**.
+Orbit can post to the connection's URL (`…/mcp?connection=<id>`, shown under **Copy MCP URL**)
+or to the plain `/mcp`; the grant decides what is reachable.
+
+## 3. Call tools over Streamable HTTP
+
+The MCP endpoint speaks the 2025-06-18 Streamable HTTP transport: every message is a `POST` of one
+JSON-RPC message with `Authorization: Bearer <access token>`,
+`Accept: application/json, text/event-stream` and `Content-Type: application/json`. The reply is
+either JSON or an SSE stream whose `data:` lines carry the JSON-RPC response; handle both. Keep
+the `Mcp-Session-Id` response header from `initialize` and send it, plus
+`MCP-Protocol-Version: 2025-06-18`, on later requests. A `404` for a session means start again with
+`initialize`.
+
+```json
+{ "jsonrpc": "2.0", "id": 1, "method": "initialize",
+  "params": { "protocolVersion": "2025-06-18", "capabilities": {},
+              "clientInfo": { "name": "Orbit", "version": "1.0" } } }
+```
+
+then the notification `{ "jsonrpc": "2.0", "method": "notifications/initialized" }`.
+
+The endpoint lists six fixed tools (`skills`, `search`, `describe`, `call`, `execute`, `resume`),
+not one MCP tool per app tool. Call app tools through `call`:
+
+```json
+{ "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+  "params": { "name": "call",
+              "arguments": { "calls": { "path": "tools.orbit.miniapps.changes", "input": { "sinceRevision": 2 } } } } }
+```
+
+**Verified**: the result of that call (the JSON in the MCP result's content):
+
+```json
+{ "status": "completed",
+  "execution": { "ok": true,
+    "value": { "path": "tools.orbit.miniapps.changes", "ok": true,
+      "value": { "revision": 3,
+        "changes": [ { "id": "hallo-orbit", "name": "Hallo Orbit", "version": 1, "revision": 3,
+                       "updatedAt": "2026-12-13T00:02:33.852Z", "source": "claude-code (orbit-v0/7 setup)",
+                       "deleted": false, "manifest": { "formatVersion": 1, "id": "hallo-orbit", "…": "…" } } ] } } },
+  "toolCalls": [ { "name": "tools.orbit.miniapps.changes", "outcome": "success", "durationMs": 186 } ] }
+```
+
+Read `execution.value.ok`; on `false` the call failed and `execution.value.error.response` has
+`code`, `status` and `message`. **Verified**: an invalid `put` fails like this:
+
+```json
+{ "ok": false, "error": { "kind": "ToolFailure", "response": { "code": "ToolCallFailed", "status": 502,
+  "message": "The app threw Error: Invalid mini-app manifest (3 problems). Read the orbit skill \"miniapps\" for the format.\n- tint: must be one of …\n- layout.children[0].type: unknown component type \"button\"; …" } } }
+```
+
+`calls` also takes an array of `{ path, input }`; the results keep its order.
+
+### Sync loop
+
+1. Load the last `revision` from the App Group (0 on first run).
+2. Call `tools.orbit.miniapps.changes` with `{ "sinceRevision": revision }`.
+3. For each change, in order: `deleted: true` removes `MiniApps/<id>.json`; otherwise write
+   `manifest` there. Skip `steps`; the bundled Schritte wins. The server validated every manifest
+   against the same schema as `MiniAppValidator`.
+4. Save the response's `revision` and reload widgets if anything changed.
+
+Run it on launch, on foreground and from a `BGAppRefreshTask`. Nothing is pushed to the phone yet.
+
+### REST alternative (personal access token)
+
+With a personal access token there is also a plain REST route, no MCP session needed (from the
+OpenAPI document, not run here because no token exists yet):
+
+```http
+POST https://api.executor.sh/api/organizations/6a61000f-c2eb-4847-a334-5797c6a906c1/apps/app_f9bf8f54-459c-42c0-8bfb-5014618b0f41/tools/call
+Authorization: Bearer <personal access token>
+Content-Type: application/json
+
+{ "tool": "miniapps.changes", "input": { "sinceRevision": 0 } }
+```
+
+`tool` is the path inside the app. Errors are JSON with `code`, `message` and, for tool failures,
+`reference`. PAT on MCP: `https://mcp.executor.sh/org/hrudek/mcp` with the same bearer header.
+
+**Needs human** for this path: **Account settings → Tokens → Create token**, scope "hrudek",
+an expiry, then enter it in Orbit, which keeps it in the Keychain.
+
+## 4. Approvals
+
+The grant's approval mode decides what happens when a tool asks for approval:
+
+| Mode (consent label) | Behavior for Orbit |
+|---|---|
+| `automatic` (**Automatic**, the default) | No pause; Executor accepts approval requests. Simplest for the phone. |
+| `model` (**Through your agent**) | The call returns a pause; Orbit shows its own confirmation and calls `resume`. |
+| `browser` (**In your browser**) | The pause has an `approvalUrl` the owner opens signed in to Executor; then `resume({ requestId })`. |
+| `native` (**In your client**) | Needs MCP form elicitation over the open request; avoid on iOS. |
+
+The orbit tools declare no approval, so they never pause. Choose **Automatic**, or **Through your
+agent** if Orbit should confirm T3 Code launches itself. A paused call returns
+
+```json
+{ "status": "approval-required", "requestId": "<id>", "elicitation": { "message": "…", "requestedSchema": {} } }
+```
+
+and continues with the `resume` tool:
+`{ "requestId": "<id>", "response": { "action": "accept", "content": {} } }` (or `"decline"`,
+`"cancel"`). A pause expires after 15 minutes; never repeat the original call to continue it.
+
+## 5. Start a T3 Code thread in the Orbit project
+
+Tool `tools["t3-code"].t3_thread_launch`. Its input wraps the T3 arguments with the account id.
+**Verified**: without `accountId` it fails with `Input failed validation: input: Expected object {accountId, input}`.
+
+```json
+{ "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+  "params": { "name": "call", "arguments": { "calls": {
+    "path": "tools[\"t3-code\"].t3_thread_launch",
+    "input": { "accountId": "acc_29545390-78df-45dc-bfc2-1e0b27b014a1",
+               "input": { "projectId": "mcp:91a8cba3-f1cb-4f49-9b8b-951fa6d175e8",
+                          "title": "Mini-App: Wasserzähler",
+                          "message": "Baue eine Orbit-Mini-App …; lies vorher skills({ app: \"orbit\", name: \"miniapps\" }) und veröffentliche sie mit tools.orbit.miniapps.put.",
+                          "workspaceStrategy": { "type": "worktree", "baseRef": "origin/main", "startFromOrigin": true },
+                          "clientRequestId": "<uuid>" } } } } } }
+```
+
+Required: `title`; `projectId` (outside a thread there is no project to inherit). Optional:
+`message` (the first prompt; without it the thread stays idle), `modelSelection`, `runtimeMode`
+(`approval-required`, `auto-accept-edits`, `auto`, `full-access`), `interactionMode` (`default`,
+`plan`), `workspaceStrategy` (`root` is the project checkout; `worktree` makes a branch from
+`baseRef`), `clientRequestId` (reuse it when retrying so a lost reply does not start a second
+thread). The result's `structuredContent` has `threadId`, `link`, `projectId`, `runId` and
+`status`. Follow up with `t3_thread_read` (`{ threadId }`) or `t3_thread_send`
+(`{ threadId, message, mode: "auto" }`), wrapped with `accountId` the same way. Only the input
+shape was checked; no thread was launched.
+
+The project id comes from `tools["t3-code"].t3_project_list` (`{ accountId, input: { limit: 100 } }`,
+the project whose `repositoryIdentity.canonicalKey` is `github.com/hrudek/orbit`). Look it up at
+runtime if it may change.
