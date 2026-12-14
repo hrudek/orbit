@@ -198,7 +198,6 @@ struct ShortcutEditor: View {
                                 .frame(width: 30, height: 30)
                                 .overlay {
                                     if tint == color {
-                                        // A dark ring around the white check keeps it readable on yellow and mint.
                                         Image(systemName: "checkmark")
                                             .font(.caption.weight(.bold))
                                             .foregroundStyle(.white)
@@ -355,7 +354,6 @@ struct AppIconSearch: View {
         running?.cancel()
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
-        // Old results go away so they can't be picked for the new query.
         results = nil
         failure = nil
         searching = true

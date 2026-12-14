@@ -48,7 +48,6 @@ struct ChatSheet<Builder: View>: View {
                 }
                 .onChange(of: session.messages.count) {
                     guard let last = session.messages.last else { return }
-                    // The person's own question always scrolls into view.
                     if followsEnd || last.role == .user {
                         withAnimation(OrbitMotion.animation(reduceMotion: reduceMotion)) { proxy.scrollTo(last.id, anchor: .bottom) }
                     } else {

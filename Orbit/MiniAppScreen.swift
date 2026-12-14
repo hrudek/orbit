@@ -121,7 +121,6 @@ struct MiniAppScreen: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Spacer(minLength: OrbitSpacing.xs)
-            // Discard moves into More when the name would get too little room.
             ViewThatFits(in: .horizontal) {
                 barActions(showsDiscard: justBuilt)
                 barActions(showsDiscard: false)

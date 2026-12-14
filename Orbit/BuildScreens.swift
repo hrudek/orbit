@@ -33,7 +33,6 @@ struct BuildPill: View {
         switch build.state {
         case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.ok)
         case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-        // Only work that is actually running pulses.
         case .paused: Image(systemName: "pause.circle").foregroundStyle(theme.secondary)
         case .queued: Image(systemName: "clock").foregroundStyle(theme.secondary)
         default:
@@ -222,7 +221,6 @@ private struct BuildRow: View {
                        action: openDataAccess)
                     .font(.footnote)
             }
-            // Side by side when they fit, stacked on a narrow screen.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) { actions }
                 VStack(alignment: .leading, spacing: OrbitSpacing.xs) { actions }

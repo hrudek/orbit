@@ -708,7 +708,6 @@ struct BuildSteps: View {
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
-        // The 0-based index of the running step; `done` counts past the last one.
         let done = (state.stepNumber ?? 0) - (state == .done ? 0 : 1)
         let working = state.isRunning
         VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
