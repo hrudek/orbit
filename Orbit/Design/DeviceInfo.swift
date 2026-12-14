@@ -20,12 +20,6 @@ struct DeviceInfo {
 
     var title: String { name ?? identifier }
 
-    /// The layout Orbit uses, and the raw identifier when the table doesn't know it (so a Duo's can be reported).
-    func subtitle(systemColumn: Bool) -> String {
-        let layout = Self.layout(systemColumn: systemColumn)
-        return Self.models[identifier] == nil && name != nil ? "\(layout) · \(identifier)" : layout
-    }
-
     static func layout(systemColumn: Bool) -> String {
         systemColumn ? "Duo layout · system bar" : "Standard layout · header"
     }

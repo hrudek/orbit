@@ -24,7 +24,6 @@ struct OrbitSidebar: View {
     /// Beside home on the inner display: hides the sidebar so home takes the full width.
     var collapse: (() -> Void)?
     @Environment(\.orbitTheme) private var theme
-    @Environment(\.orbitSystemColumn) private var hasSystemColumn
 
     var body: some View {
         // The footer sits below the scrolling part, not over it, so it never covers a row at any size.
@@ -127,15 +126,9 @@ struct OrbitSidebar: View {
                         .overlay { Circle().strokeBorder(theme.panelFill, lineWidth: 1.5) }
                 }
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(device.title)
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
-                Text(device.subtitle(systemColumn: hasSystemColumn))
-                    .font(.caption2)
-                    .foregroundStyle(theme.secondary)
-                    .lineLimit(1)
-            }
+            Text(device.title)
+                .font(.subheadline.weight(.medium))
+                .lineLimit(1)
             Spacer(minLength: 4)
             Button { content.open(.settings) } label: {
                 Image(systemName: "gearshape")
