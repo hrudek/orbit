@@ -221,6 +221,9 @@ final class ChatSession: Identifiable {
 
     private func finish(_ outcome: ChatOutcome, question: String, run: UUID) async {
         guard run == self.run else { return }
+        if case .findAppIcon(let name, let query) = outcome {
+            return await findAppIcon(name, query: query, question: question, run: run)
+        }
         done()
         switch outcome {
         case .answer(let text, let readings):
@@ -239,8 +242,8 @@ final class ChatSession: Identifiable {
             manage(action, MiniAppResolver.resolve(name, in: apps(), minimumScore: minimum))
         case .shortcut(let command):
             manageShortcut(command, question: question)
-        case .findAppIcon(let name, let query):
-            await findAppIcon(name, query: query, question: question)
+        case .findAppIcon:
+            break
         case .setAppIcon(let name, let choice):
             setAppIcon(name, choice: choice, question: question)
         }
@@ -354,22 +357,27 @@ final class ChatSession: Identifiable {
 
     // MARK: App Store icons
 
-    /// Searches the App Store and shows the results to choose from, even a single one.
-    private func findAppIcon(_ name: String, query: String, question: String) async {
+    /// Searches the App Store as part of the run, so Stop cancels it, and shows the results to choose from, even a
+    /// single one. A stopped or replaced run shows nothing.
+    private func findAppIcon(_ name: String, query: String, question: String, run: UUID) async {
         let german = ShortcutReplies.isGerman(question)
         guard let shortcut = ShortcutPlanner.find(name, in: shortcuts()) else {
+            done()
             let text = ShortcutReplies.notFound(name, shortcuts: shortcuts(), german: german)
             return messages.append(Message(role: .assistant, text: text))
         }
         actions.log("Chat: app icon search")
-        phase = .working(.thinking)
-        defer { phase = .idle }
-        let apps: [AppStoreIcon.App]
+        var found: [AppStoreIcon.App] = []
+        var failure: (any Error)?
         do {
-            apps = Array(try await actions.searchAppIcons(query).prefix(AppStoreIcon.searchLimit))
+            found = try await actions.searchAppIcons(query)
         } catch {
-            return fail(error.localizedDescription)
+            failure = error
         }
+        guard run == self.run, !Task.isCancelled else { return }
+        done()
+        if let failure { return fail(failure.localizedDescription) }
+        let apps = Array(found.prefix(AppStoreIcon.searchLimit))
         guard !apps.isEmpty else {
             return messages.append(Message(role: .assistant, text: ShortcutReplies.noIconResults(query, german: german)))
         }
@@ -408,10 +416,9 @@ final class ChatSession: Identifiable {
         save(shortcut, app: app, german: ShortcutReplies.isGerman(message.question ?? ""))
     }
 
-    /// "B" while results wait for a choice: the newest open results and the app it picks.
+    /// "B" right after results that wait for a choice: those results, still the newest answer, and the app it picks.
     private func typedIconChoice(_ text: String) -> (Message, AppStoreIcon.App)? {
-        guard let open = messages.last(where: { if case .chooseAppIcon = $0.card { true } else { false } }),
-              case .chooseAppIcon(_, let apps) = open.card,
+        guard let open = messages.last(where: { $0.role == .assistant }), case .chooseAppIcon(_, let apps) = open.card,
               let index = AppStoreIcon.index(ofLetter: text, count: apps.count) else { return nil }
         return (open, apps[index])
     }

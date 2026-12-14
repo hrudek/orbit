@@ -613,4 +613,69 @@ struct AppIconChoiceTests {
         await chat.send("Find the App Store icon for Halide")?.value
         #expect(chat.messages.last?.text == "I found nothing for “Halide” in the App Store.")
     }
+
+    /// Stop during the search: the stopped search shows nothing and leaves the next question's run alone.
+    @MainActor
+    @Test func stopDuringTheSearch() async throws {
+        final class Gated: ChatEngine, @unchecked Sendable {
+            var calls = 0
+            var gate: CheckedContinuation<Void, Never>?
+            func respond(to question: String, context: ChatContext,
+                         progress: @escaping @Sendable (ChatProgress) -> Void) async throws -> ChatOutcome {
+                calls += 1
+                if calls == 1 { return .findAppIcon(shortcut: "Halide", query: "Halide") }
+                await withCheckedContinuation { gate = $0 }
+                return .answer(text: "Hello", readings: [])
+            }
+        }
+        var shortcuts = [camera]
+        var pending: CheckedContinuation<[AppStoreIcon.App], Never>?
+        let engine = Gated()
+        let chat = ChatSession(apps: { [] }, shortcuts: { shortcuts }) { engine }
+        chat.actions = ChatActions(saveShortcut: { shortcut, _ in shortcuts = [shortcut] },
+                                   searchAppIcons: { _ in await withCheckedContinuation { pending = $0 } })
+        func until(_ condition: () -> Bool) async {
+            for _ in 0..<1_000 where !condition() { await Task.yield() }
+        }
+        let search = chat.send("Find the App Store icon for Halide")
+        await until { pending != nil }
+        #expect(chat.isWorking)
+        chat.cancel()
+        #expect(!chat.isWorking)
+        let next = chat.send("Hi")
+        await until { engine.gate != nil }
+        pending?.resume(returning: [halide])
+        await search?.value
+        #expect(chat.isWorking)
+        #expect(chat.messages.allSatisfy { $0.card == nil })
+        #expect(chat.send("Third") == nil)
+        engine.gate?.resume()
+        await next?.value
+        #expect(!chat.isWorking)
+        #expect(chat.messages.map(\.text) == ["Find the App Store icon for Halide", "Hi", "Hello"])
+    }
+
+    @MainActor
+    @Test func aLetterChoosesOnlyFromTheNewestAnswer() async {
+        let recorder = Recorder([camera], results: [halide, blackmagic])
+        let chat = session(ScriptedChatModel([find(), ChatModelReply(text: "Sure.")]), recorder)
+        await chat.send("Find the App Store icon for Halide")?.value
+        await chat.send("What can you do?")?.value
+        chat.send("A")
+        #expect(recorder.shortcuts.first?.appStoreID == nil)
+    }
+
+    @Test("Icon requests go to the chat, apps named Icon or Symbol do not", arguments: [
+        ("Entferne das App-Icon von Halide", true),
+        ("remove the icon from Halide", true),
+        ("lösche das Icon für Halide", true),
+        ("delete the App Store icon of Halide", true),
+        ("Delete Icon Gallery", false),
+        ("Open Symbol Finder", false),
+    ])
+    func iconRequests(prompt: String, toChat: Bool) {
+        let apps = [MiniAppRef(id: "icon-gallery", name: "Icon Gallery"), MiniAppRef(id: "symbol-finder", name: "Symbol Finder")]
+        let intent = PromptRouter.intent(of: prompt, apps: apps, shortcuts: [MiniAppRef(id: "halide", name: "Halide")])
+        #expect((intent == .answer) == toChat, "\(intent)")
+    }
 }

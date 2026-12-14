@@ -234,8 +234,9 @@ struct ToolChatEngine: ChatEngine {
                     if !shortcut.isEmpty, !value.isEmpty {
                         return .setAppIcon(shortcut: shortcut, choice: value)
                     }
-                    outputs.append(ChatToolOutput(callID: call.id, name: call.name,
-                                                  content: "{\"error\": \"Give the shortcut's name.\"}"))
+                    let missing = call.name == "find_app_icon" ? "Give the shortcut's name."
+                        : "Give the shortcut's name and the letter the person picked from the open choices, or none."
+                    outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: "{\"error\": \"\(missing)\"}"))
                 case "read_data":
                     let keys = call.arguments["keys"]?.array?.compactMap(\.string) ?? []
                     progress(.reading(keys.filter { DataCatalog.binding(for: $0) != nil }.map(ChatData.label)))

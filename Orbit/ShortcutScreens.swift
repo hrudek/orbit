@@ -259,6 +259,7 @@ struct AppIconSearch: View {
     @State private var results: [AppStoreIcon.App]?
     @State private var failure: String?
     @State private var searching = false
+    @State private var running: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -268,7 +269,7 @@ struct AppIconSearch: View {
                     TextField("App name", text: $query)
                         .autocorrectionDisabled()
                         .submitLabel(.search)
-                        .onSubmit { Task { await run() } }
+                        .onSubmit(run)
                 }
                 Section {
                     if searching {
@@ -306,18 +307,31 @@ struct AppIconSearch: View {
                     Button("Cancel") { dismiss() }
                 }
             }
-            .task { await run() }
+            .onAppear(perform: run)
+            .onDisappear { running?.cancel() }
         }
     }
 
-    private func run() async {
+    /// Searches for the query as it is now; a newer search cancels this one, and its results never arrive late.
+    private func run() {
+        running?.cancel()
         searching = true
-        defer { searching = false }
-        do {
-            results = try await search(query)
-            failure = nil
-        } catch {
-            failure = error.localizedDescription
+        running = Task {
+            let outcome: Result<[AppStoreIcon.App], any Error>
+            do {
+                outcome = .success(try await search(query))
+            } catch {
+                outcome = .failure(error)
+            }
+            guard !Task.isCancelled else { return }
+            searching = false
+            switch outcome {
+            case .success(let apps):
+                results = apps
+                failure = nil
+            case .failure(let error):
+                failure = error.localizedDescription
+            }
         }
     }
 }
