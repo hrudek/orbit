@@ -69,6 +69,8 @@ struct ExecutorSyncState: Codable, Equatable, Sendable {
     var unreadable: [String: Int]?
     /// The `MiniAppSyncApplier.reader` that last read `unreadable`.
     var reader: String?
+    /// Fetches by id of an `unreadable` app that failed in a row; it is given up after `MiniAppSyncer.maxUnreadableFetches`.
+    var unreadableFailures: [String: Int]?
 
     mutating func markUnreadable(_ id: String, revision: Int?) {
         var ids = unreadable ?? [:]
@@ -402,12 +404,18 @@ final class MiniAppSyncer: Sendable {
         return report
     }
 
+    /// Syncs in a row that may fail to read an unreadable app again before it is given up (and reported as skipped);
+    /// a network or server failure does not count.
+    static let maxUnreadableFetches = 5
+
     /// A new build reads the apps an older one skipped again, each by id with `get`. One that is gone is dropped
-    /// (the feed brings its deletion); one whose fetch or write fails is kept for the next sync.
+    /// (the feed brings its deletion); one whose fetch or write fails is kept for the next sync, up to
+    /// `maxUnreadableFetches` times.
     private func retryUnreadable(_ state: inout ExecutorSyncState, approve: @escaping Approver) async throws -> MiniAppSyncReport {
         guard state.reader != applier.reader else { return MiniAppSyncReport() }
         let skipped = state.unreadable ?? [:]
         var kept: [String: Int] = [:]
+        var unreachable: Set<String> = []
         var changes: [MiniAppChangeSet.Change] = []
         for (id, revision) in skipped.sorted(by: { $0.key < $1.key }) {
             do {
@@ -419,12 +427,26 @@ final class MiniAppSyncer: Sendable {
                 throw ExecutorError.unauthorized
             } catch {
                 kept[id] = revision
+                if TransientFailure.isTransient(error) { unreachable.insert(id) }
             }
         }
         state.unreadable = nil
-        let report = files.withLock { applier.apply(MiniAppChangeSet(revision: state.revision, changes: changes), to: &state) }
+        var report = files.withLock { applier.apply(MiniAppChangeSet(revision: state.revision, changes: changes), to: &state) }
         for item in report.failed { kept[item.id] = skipped[item.id] }
-        for (id, revision) in kept { state.markUnreadable(id, revision: revision) }
+        let failures = state.unreadableFailures ?? [:]
+        var counted: [String: Int] = [:]
+        for (id, revision) in kept {
+            let count = (failures[id] ?? 0) + (unreachable.contains(id) ? 0 : 1)
+            if count >= Self.maxUnreadableFetches {
+                kept[id] = nil
+                report.failed.removeAll { $0.id == id }
+                report.skipped.append(.init(id: id, reason: "nach \(count) Fehlversuchen aufgegeben"))
+            } else {
+                if count > 0 { counted[id] = count }
+                state.markUnreadable(id, revision: revision)
+            }
+        }
+        state.unreadableFailures = counted.isEmpty ? nil : counted
         if kept.isEmpty { state.reader = applier.reader }
         try stateStore.save(state)
         return report

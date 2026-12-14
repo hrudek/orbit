@@ -479,10 +479,10 @@ final class ExecutorService {
         return updated
     }
 
-    func stopAppBuild(_ task: T3Task) async {
+    func stopAppBuild(_ task: T3Task, reason: String?) async {
         guard let accountID = discovery.t3AccountID else { return }
-        _ = try? await performT3(ExecutorConfig.Tool.t3ThreadInterrupt,
-                                 input: T3AppBuildRequest.interruptInput(threadID: task.threadID, accountID: accountID))
+        let input = T3AppBuildRequest.interruptInput(threadID: task.threadID, accountID: accountID, reason: reason)
+        _ = try? await performT3(ExecutorConfig.Tool.t3ThreadInterrupt, input: input)
     }
 
     /// The synced app a T3 Code build published with `source`.

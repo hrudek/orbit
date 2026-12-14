@@ -689,6 +689,42 @@ struct MiniAppSyncTests {
         #expect(stateStore.load().revision == 5)
     }
 
+    @Test func anAppWhoseFetchKeepsFailingIsGivenUpAfterFiveSyncs() async throws {
+        let broken = ExecutorError.toolFailed("manifest store corrupt")
+        try stateStore.save(ExecutorSyncState(revision: 5, unreadable: ["kaputt": 3], reader: "1/100"))
+        for sync in 1..<MiniAppSyncer.maxUnreadableFetches {
+            let failing = FakeExecutor([Self.changes(5)])
+            failing.failures["tools.orbit.miniapps.get"] = broken
+            let report = try await syncer(failing, reader: "2/101").sync(push: false) { _ in .accept }
+            #expect(report.skipped.isEmpty)
+            #expect(stateStore.load().unreadable == ["kaputt": 3])
+            #expect(stateStore.load().unreadableFailures == ["kaputt": sync])
+        }
+        let failing = FakeExecutor([Self.changes(5)])
+        failing.failures["tools.orbit.miniapps.get"] = broken
+        let report = try await syncer(failing, reader: "2/101").sync(push: false) { _ in .accept }
+        #expect(report.skipped.map(\.id) == ["kaputt"])
+        #expect(stateStore.load().unreadable == nil)
+        #expect(stateStore.load().unreadableFailures == nil)
+        #expect(stateStore.load().reader == "2/101")
+
+        let next = FakeExecutor([Self.changes(5)])
+        _ = try await syncer(next, reader: "2/101").sync(push: false) { _ in .accept }
+        #expect(next.calls.map(\.path) == ["tools.orbit.miniapps.changes"])
+    }
+
+    @Test func syncsWithoutAConnectionNeverGiveUpAnApp() async throws {
+        try stateStore.save(ExecutorSyncState(revision: 5, unreadable: ["neu": 3], reader: "1/100"))
+        for _ in 0...MiniAppSyncer.maxUnreadableFetches {
+            let offline = FakeExecutor([Self.changes(5)])
+            offline.failures["tools.orbit.miniapps.get"] = .server(502)
+            let report = try await syncer(offline, reader: "2/101").sync(push: false) { _ in .accept }
+            #expect(report.skipped.isEmpty)
+        }
+        #expect(stateStore.load().unreadable == ["neu": 3])
+        #expect(stateStore.load().unreadableFailures == nil)
+    }
+
     @Test func pagesThroughTheFeedWhileHasMore() async throws {
         let page = { (revision: Int, hasMore: Bool) -> ExecutorToolResult in
             .value(["revision": .int(revision), "changes": [Self.putJSON("app\(revision)", revision: revision)], "hasMore": .bool(hasMore)])
@@ -725,7 +761,7 @@ struct MiniAppSyncTests {
         #expect(state.apps["lokal"] == .init(revision: 0))
         #expect(state.apps["wasser"]?.deletedOnPhone == true)
         #expect(state.apps["wasser"]?.conflict == .init(revision: 7, source: "claude", manifest: ["id": "wasser"]))
-        #expect(state.unreadable == nil && state.reader == nil)
+        #expect(state.unreadable == nil && state.reader == nil && state.unreadableFailures == nil)
     }
 
     @Test func aLaterChangeSettlesAnUnreadableManifest() throws {
