@@ -376,6 +376,27 @@ enum ShortcutReplies {
         }
     }
 
+    // MARK: Success pills: one short line in place of the chat.
+
+    static func addedPill(_ shortcut: AppShortcut, pinned place: PinPlace?, german: Bool) -> String {
+        guard let place else { return german ? "Verknüpfung „\(shortcut.name)“ erstellt" : "Shortcut “\(shortcut.name)” created" }
+        return pinPill(shortcut.name, place, on: true, german: german)
+    }
+
+    static func updatedPill(_ shortcut: AppShortcut, german: Bool) -> String {
+        german ? "„\(shortcut.name)“ geändert" : "Updated “\(shortcut.name)”"
+    }
+
+    static func pinPill(_ name: String, _ place: PinPlace, on: Bool, german: Bool) -> String {
+        let spot = german ? (place == .dock ? "im Dock" : "in der Seitenleiste") : "the \(place.title)"
+        if on { return german ? "„\(name)“ ist \(spot)" : "“\(name)” added to \(spot)" }
+        return german ? "„\(name)“ nicht mehr \(spot)" : "“\(name)” removed from \(spot)"
+    }
+
+    static func openingPill(_ name: String, german: Bool) -> String {
+        german ? "Öffne „\(name)“" : "Opening “\(name)”"
+    }
+
     static func badLink(_ link: String, german: Bool) -> String {
         german ? "Mit „\(link)“ kann ich keine App öffnen. Ein Link sieht so aus: spotify:// oder https://…"
             : "“\(link)” can’t open an app. A link looks like spotify:// or https://…"

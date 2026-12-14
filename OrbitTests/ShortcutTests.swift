@@ -359,6 +359,69 @@ struct ShortcutChatTests {
         #expect(chat.messages.last?.text == "Okay, “Spotify” stays.")
     }
 
+    // MARK: Success pill instead of the chat
+
+    @Test func aTypedAddAndPinSucceedsSilently() {
+        let recorder = Recorder()
+        let chat = session(DemoChat.engine(data: data), recorder)
+        chat.send("erstelle mir einen Shortcut zur ChatGPT-App und lege ihn auf meinen Dock")
+        #expect(recorder.pins.dock == [.shortcut("chatgpt")])
+        #expect(chat.silentSuccess == "„ChatGPT“ ist im Dock")
+        // The exchange stays in the chat for a tap on the pill.
+        #expect(chat.messages.map(\.role) == [.user, .assistant])
+    }
+
+    @Test func pinOpenAndUpdateSucceedSilently() {
+        let recorder = Recorder()
+        recorder.shortcuts = [spotify]
+        let pin = session(DemoChat.engine(data: data), recorder)
+        pin.send("pin Spotify to the dock")
+        #expect(pin.silentSuccess == "“Spotify” added to the Dock")
+        let open = session(DemoChat.engine(data: data), recorder)
+        open.send("open Spotify")
+        #expect(recorder.opened == [spotify])
+        #expect(open.silentSuccess != nil)
+        let add = session(DemoChat.engine(data: data), recorder)
+        add.send("add a shortcut to Spotify")
+        #expect(add.silentSuccess == nil, "Already there: the reply says so")
+    }
+
+    @Test func confirmationsFailuresAndSetupStepsOpenTheChat() {
+        let recorder = Recorder()
+        recorder.shortcuts = [spotify]
+        let delete = session(DemoChat.engine(data: data), recorder)
+        delete.send("lösche den Shortcut Spotify")
+        #expect(delete.silentSuccess == nil)
+        let missing = session(DemoChat.engine(data: data), recorder)
+        missing.send("pin Nonexistentapp to the dock")
+        #expect(missing.silentSuccess == nil)
+        let fallback = session(DemoChat.engine(data: data), recorder)
+        fallback.send("add a shortcut to Zzyzx Planner")
+        #expect(recorder.shortcuts.contains { if case .shortcut = $0.target { true } else { false } })
+        #expect(fallback.silentSuccess == nil, "The Shortcuts-app fallback has a setup step to read")
+
+        struct Full: Error {}
+        let failing = session(DemoChat.engine(data: data), recorder)
+        failing.actions.setPin = { _, _, _ in throw Full() }
+        failing.send("add a shortcut to ChatGPT and pin it to the dock")
+        #expect(recorder.shortcuts.contains { $0.id == "chatgpt" })
+        #expect(failing.silentSuccess == nil)
+    }
+
+    @Test func answersAndLaterTurnsOpenTheChat() async {
+        let recorder = Recorder()
+        let model = ScriptedChatModel([ChatModelReply(text: "It’s sunny.")])
+        let chat = session(ToolChatEngine(model: model, data: data), recorder)
+        let task = chat.send("how is the weather?")
+        #expect(chat.silentSuccess == nil, "Still working")
+        await task?.value
+        #expect(chat.silentSuccess == nil)
+        let second = session(DemoChat.engine(data: data), recorder)
+        second.send("add a shortcut to Spotify")
+        second.send("pin Spotify to the dock")
+        #expect(second.silentSuccess == nil, "Only the first exchange of a fresh chat")
+    }
+
     @Test func badToolInputAsksAgain() async throws {
         let model = ScriptedChatModel([
             ChatModelReply(text: "", calls: [ChatToolCall(id: "x", name: "manage_shortcut", arguments: ["action": "add"])]),
