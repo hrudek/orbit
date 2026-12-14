@@ -15,6 +15,8 @@ struct MiniAppScreen: View {
     let pinned: Set<PinPlace>
     /// Runs the actions of interactive components; the snapshot already holds the mini-app's state.
     let actions: ActionRunner
+    /// Just built by the AI: the bar offers "Discard", the undo for an app the person doesn't like.
+    var justBuilt = false
     let close: () -> Void
     let perform: (Action) -> Void
     @Environment(\.orbitTheme) private var theme
@@ -99,6 +101,15 @@ struct MiniAppScreen: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
+            if justBuilt {
+                Button("Discard", role: .destructive) { perform(.delete) }
+                    .font(.footnote.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .frame(height: 32)
+                    .orbitSurface(.panel, in: Capsule())
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.red)
+            }
             OrbitEditButton { perform(.edit) }
                 .orbitSurface(.panel, in: Capsule())
             more

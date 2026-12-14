@@ -11,11 +11,13 @@ struct BuildQueueTests {
         var finished: [MiniAppBuild] = []
         var backgroundTasks = 0
         var endedTasks = 0
+        var movedToBackground = 0
     }
 
     func queue(_ recorder: Recorder, missing: [Permission] = []) -> BuildQueue {
         let queue = BuildQueue()
         queue.save = { recorder.saved.append(($0, $1)) }
+        queue.takenIDs = { Set(recorder.saved.map(\.0.id)) }
         queue.missingAccess = { _ in missing }
         queue.finished = { recorder.finished.append($0) }
         queue.beginBackgroundTask = {
@@ -69,6 +71,7 @@ struct BuildQueueTests {
         await queue.task(of: second)?.value
         #expect(second.state == .done)
         #expect(recorder.saved.count == 2)
+        #expect(recorder.saved.map(\.0.id) == ["hello", "hello-2"])
     }
 
     @Test func failureKeepsTheBuildForRetry() async {
@@ -96,6 +99,12 @@ struct BuildQueueTests {
         let build = queue.enqueue(request(), original: nil, generator: generator(provider), observer: nil)
         await queue.task(of: build)?.value
         #expect(build.failure?.contains("Wetter") == true)
+        #expect(build.missingData?.data == "Wetter")
+
+        let composer = MiniAppComposer(failed: build, queue: queue, existingIDs: []) { throw AIError.refused }
+        #expect(composer.phase == .missingData(MissingData(data: "Wetter", reason: "", suggestedKey: nil)))
+        #expect(composer.instruction == "A greeting")
+        #expect(queue.builds.isEmpty)
     }
 
     @Test func cancelStopsAndStartsTheNext() async {
@@ -116,7 +125,7 @@ struct BuildQueueTests {
         #expect(recorder.finished.map(\.id) == [second.id])
     }
 
-    @Test func aSheetGetsTheDraftAndNothingIsSaved() async {
+    @Test func aWatchedBuildSavesAndHandsTheSheetTheApp() async {
         let recorder = Recorder()
         let queue = queue(recorder)
         let composer = MiniAppComposer(original: nil, existingIDs: [], queue: queue) { [prompt] in
@@ -124,9 +133,27 @@ struct BuildQueueTests {
         }
         composer.instruction = "Hello"
         await composer.submit()?.value
-        #expect(composer.phase == .preview)
-        #expect(recorder.saved.isEmpty)
+        #expect(composer.phase == .finished("hello"))
+        #expect(recorder.saved.count == 1)
+        #expect(recorder.finished.isEmpty)
         #expect(queue.builds.isEmpty)
+    }
+
+    @Test func aNewBuildCanStartBehindThePill() async {
+        let recorder = Recorder()
+        let queue = queue(recorder)
+        queue.movedToBackground = { recorder.movedToBackground += 1 }
+        let composer = MiniAppComposer(original: nil, existingIDs: [], queue: queue) { [prompt] in
+            MiniAppGenerator(provider: FakeProvider([AIFixtures.manifestJSON]), prompt: prompt)
+        }
+        composer.instruction = "Hello"
+        #expect(composer.submitInBackground())
+        #expect(composer.phase == .prompting)
+        #expect(queue.background.count == 1)
+        #expect(recorder.movedToBackground == 1)
+        await queue.task(of: queue.background[0])?.value
+        #expect(queue.background.first?.state == .done)
+        #expect(recorder.saved.count == 1)
     }
 
     @Test func closingTheSheetContinuesInTheBackground() async {
@@ -145,7 +172,7 @@ struct BuildQueueTests {
         await task?.value
         #expect(queue.background.first?.state == .done)
         #expect(recorder.saved.first?.0.name == "Hallo")
-        #expect(composer.draft == nil)
+        #expect(composer.phase == .prompting)
     }
 
     @Test func reopeningASheetTakesTheBuildBack() async {
@@ -158,7 +185,7 @@ struct BuildQueueTests {
         #expect(composer.phase == .generating)
         #expect(queue.background.isEmpty)
         await queue.task(of: build)?.value
-        #expect(composer.phase == .preview)
-        #expect(recorder.saved.isEmpty)
+        #expect(composer.phase == .finished("hello"))
+        #expect(recorder.saved.count == 1)
     }
 }

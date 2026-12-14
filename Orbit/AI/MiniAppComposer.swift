@@ -1,16 +1,17 @@
 import Foundation
 import Observation
 
-/// State of one "New mini-app" or "Edit with AI" sheet: prompt, the build it watches, preview of the draft,
-/// follow-up changes. The build itself runs in the `BuildQueue`, so closing the sheet while it runs sends it
-/// to the background instead of cancelling it. Saving a previewed draft is the caller's job.
+/// State of one "New mini-app" or "Edit with AI" sheet: prompt, the build it watches, its failure. The build
+/// itself runs in the `BuildQueue` and saves the app when done, so closing the sheet while it runs sends it to the
+/// background instead of cancelling it. Opening the finished app is the caller's job.
 @MainActor
 @Observable
 final class MiniAppComposer: Identifiable, BuildObserver {
     enum Phase: Equatable {
         case prompting
         case generating
-        case preview
+        /// The build saved the app with this id: open it.
+        case finished(String)
         case failed(String)
         /// No data key provides what the request needs.
         case missingData(MissingData)
@@ -21,7 +22,6 @@ final class MiniAppComposer: Identifiable, BuildObserver {
     let original: MiniAppManifest?
     var instruction = ""
     private(set) var phase = Phase.prompting
-    private(set) var draft: MiniAppManifest?
     /// The running build this sheet shows.
     private(set) var build: MiniAppBuild?
 
@@ -47,6 +47,19 @@ final class MiniAppComposer: Identifiable, BuildObserver {
         queue.attach(build, observer: self)
     }
 
+    /// Shows a background build that failed, so the person sees why and can change the request.
+    convenience init(failed build: MiniAppBuild, queue: BuildQueue, existingIDs: Set<String>,
+                     makeGenerator: @escaping @MainActor () throws -> MiniAppGenerator) {
+        self.init(original: build.original, existingIDs: existingIDs, queue: queue, makeGenerator: makeGenerator)
+        instruction = build.request.instruction
+        if let missing = build.missingData {
+            phase = .missingData(missing)
+        } else {
+            phase = .failed(build.failure ?? "")
+        }
+        queue.dismiss(build)
+    }
+
     var canSubmit: Bool {
         phase != .generating && !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -57,7 +70,7 @@ final class MiniAppComposer: Identifiable, BuildObserver {
         guard canSubmit else { return nil }
         let request = MiniAppRequest(
             instruction: instruction.trimmingCharacters(in: .whitespacesAndNewlines),
-            current: draft ?? original,
+            current: original,
             target: original.map { .replace(id: $0.id, version: $0.version) } ?? .new(existingIDs: existingIDs))
         let generator: MiniAppGenerator
         do {
@@ -76,8 +89,15 @@ final class MiniAppComposer: Identifiable, BuildObserver {
         if let build { queue.cancel(build) }
         build = nil
         if phase == .generating {
-            phase = draft == nil ? .prompting : .preview
+            phase = .prompting
         }
+    }
+
+    /// Starts a build without a sheet: the home pill shows it.
+    @discardableResult
+    func submitInBackground() -> Bool {
+        guard submit() != nil else { return false }
+        return continueInBackground()
     }
 
     /// "Continue in background", or the sheet closed while building: the build goes on and saves itself.
@@ -87,7 +107,7 @@ final class MiniAppComposer: Identifiable, BuildObserver {
         guard phase == .generating, let build else { return false }
         queue.moveToBackground(build)
         self.build = nil
-        phase = draft == nil ? .prompting : .preview
+        phase = .prompting
         return true
     }
 
@@ -96,15 +116,9 @@ final class MiniAppComposer: Identifiable, BuildObserver {
         if !continueInBackground() { cancel() }
     }
 
-    /// "Change…": describe a change to the draft.
-    func refine() {
-        instruction = ""
-        phase = .prompting
-    }
-
-    /// Back from an error or from "Change…" without sending.
+    /// Back from an error to the prompt.
     func back() {
-        phase = draft == nil ? .prompting : .preview
+        phase = .prompting
     }
 
     // MARK: BuildObserver
@@ -113,9 +127,7 @@ final class MiniAppComposer: Identifiable, BuildObserver {
 
     func buildFinished(_ build: MiniAppBuild, manifest: MiniAppManifest) {
         guard build === self.build, phase == .generating else { return }
-        draft = manifest
-        instruction = ""
-        phase = .preview
+        phase = .finished(manifest.id)
         self.build = nil
     }
 
