@@ -87,6 +87,22 @@ struct PromptRouterTests {
         #expect(PromptRouter.intent(of: prompt, apps: apps) == .reply(.healthData))
     }
 
+    @Test("German compound data words are data, not a mini-app", arguments: [
+        "Lösche meine Kalendereinträge", "Kalendereinträge löschen", "Lösche Kalendertermine", "Lösche meine Schlafwerte",
+        "Lösche den Schlafverlauf", "Lösche meine Schlafeinträge", "Lösche die Schlafaufzeichnungen", "Schlafphasen löschen",
+        "lösche Schlafdauer", "Lösche die Schrittezahl",
+    ])
+    func compoundDataWordsAreAnswered(_ prompt: String) {
+        let kalender = MiniAppRef(id: "kalender", name: "Kalender")
+        #expect(PromptRouter.intent(of: prompt, apps: [schlaf, steps, kalender]) == .reply(.healthData), "\(prompt)")
+    }
+
+    @Test func inflectionsStillFindTheApp() {
+        let kalender = MiniAppRef(id: "kalender", name: "Kalender")
+        #expect(PromptRouter.intent(of: "Lösche die Schlaf-App", apps: [schlaf, steps, kalender]) == .manage(.delete, .one(schlaf)))
+        #expect(PromptRouter.intent(of: "Lösche den Kalender", apps: [schlaf, steps, kalender]) == .manage(.delete, .one(kalender)))
+    }
+
     @Test func deleteNothingOrEverything() {
         #expect(PromptRouter.intent(of: "lösche nichts", apps: apps) == .reply(.nothing))
         #expect(PromptRouter.intent(of: "remove nothing", apps: apps) == .reply(.nothing))

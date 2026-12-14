@@ -112,7 +112,9 @@ enum PromptRouter {
     /// everything, or nothing.
     static func deleteNotice(_ words: [String]) -> ChatNotice? {
         if words.contains(where: { ["nothing", "nichts"].contains($0) }) { return .nothing }
-        if words.contains(where: { dataWords.contains($0) || ($0.count > 5 && $0.hasSuffix("daten")) }) { return .healthData }
+        if words.contains(where: { word in
+            dataWords.contains(word) || dataEndings.contains { word.count > $0.count + 2 && word.hasSuffix($0) }
+        }) { return .healthData }
         if words.contains(where: { ["all", "alle", "allen", "alles", "everything", "every"].contains($0) }) { return .bulkDelete }
         return nil
     }
@@ -120,6 +122,11 @@ enum PromptRouter {
     /// Words that name data rather than a mini-app.
     static let dataWords: Set<String> = ["data", "daten", "count", "history", "verlauf", "werte", "eintrage", "entries",
                                          "records", "samples", "messwerte"]
+
+    /// German compounds ending in these name data too: "Kalendereinträge", "Schlafwerte", "Schrittezahl".
+    static let dataEndings: [String] = ["daten", "werte", "verlauf", "eintrage", "eintraege", "termine", "aufzeichnungen",
+                                        "aufzeichnung", "phasen", "dauer", "zahl", "historie", "protokoll", "messungen",
+                                        "statistik", "statistiken"]
 
     /// "don't", "no", "keine", "nicht": a build or command they precede is not one. "don't" splits into "don t".
     static let negations: Set<String> = ["don", "dont", "not", "no", "never", "without", "kein", "keine", "keinen", "keiner",
@@ -322,7 +329,8 @@ enum MiniAppResolver {
 
     static func similar(_ a: String, _ b: String) -> Bool {
         if a == b { return true }
-        if min(a.count, b.count) >= 4, a.hasPrefix(b) || b.hasPrefix(a) { return true }
+        // An inflection ("Schritt", "Kalenders"), not a compound ("Kalendereinträge"): at most 3 letters more.
+        if min(a.count, b.count) >= 4, abs(a.count - b.count) <= 3, a.hasPrefix(b) || b.hasPrefix(a) { return true }
         return min(a.count, b.count) >= 5 && abs(a.count - b.count) <= 1 && distance(a, b) <= 1
     }
 
