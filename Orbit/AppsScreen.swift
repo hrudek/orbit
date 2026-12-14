@@ -31,16 +31,6 @@ struct AppsScreen: View {
 
     var body: some View {
         OrbitWindow(title: "Apps", icon: .system("square.grid.2x2"), close: close) {
-            Button { editShortcut(nil) } label: {
-                Image(systemName: "plus")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(theme.primary)
-                    .frame(width: 32, height: 32)
-                    .background(theme.rowFill, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Add shortcut")
-        } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     section("Apps", trailing: synced ? "synced" : nil) {

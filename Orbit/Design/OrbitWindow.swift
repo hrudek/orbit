@@ -39,31 +39,23 @@ struct OrbitWindow<Actions: View, Content: View>: View {
     }
 
     @ViewBuilder private var header: some View {
-        if theme.isGlass {
-            // E: close on the left, actions on the right, then icon and title.
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
-                    closeButton
-                    Spacer()
-                    actions
-                }
-                titleRow
+        // One row: icon and title on the left, the window's actions and close on the right. In E a back chevron
+        // stays on the left, before the icon, where back always is.
+        HStack(spacing: 8) {
+            if theme.isGlass && closeIsBack {
+                closeButton
+                    .padding(.trailing, 4)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 10)
-        } else {
-            // F: icon and title on the left, actions and close on the right.
-            HStack(spacing: 8) {
-                titleRow
-                Spacer(minLength: 4)
-                actions
+            titleRow
+            Spacer(minLength: 4)
+            actions
+            if !(theme.isGlass && closeIsBack) {
                 closeButton
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
-            .padding(.bottom, 12)
         }
+        .padding(.horizontal, 16)
+        .padding(.top, theme.isGlass ? 14 : 16)
+        .padding(.bottom, theme.isGlass ? 10 : 12)
     }
 
     private var titleRow: some View {
