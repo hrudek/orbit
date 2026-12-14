@@ -79,6 +79,9 @@ enum WebAppDocument {
         return bridgeScript.replacingOccurrences(of: "__ORBIT_BOOT__", with: json)
     }
 
+    /// The JavaScript to run when reminders or calendars changed.
+    static let dataChanged = #"window.dispatchEvent(new Event("orbit-data-changed"));"#
+
     /// The JavaScript to run when the theme changes.
     static func themeUpdate(_ theme: WebAppTheme) -> String {
         let json = (try? theme.json.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
@@ -121,20 +124,46 @@ enum WebAppDocument {
         const name = event.reason && event.reason.name ? event.reason.name : typeof event.reason;
         try { postLog(JSON.stringify({ kind: "rejection", name, line: 0, column: 0 })); } catch (_) {}
       });
+      const invalid = (message) => {
+        const failure = new TypeError(message);
+        failure.code = "invalid_params";
+        return Promise.reject(failure);
+      };
+      const object = (value) => value && typeof value === "object" && !Array.isArray(value);
+      const writes = (kind) => Object.freeze({
+        create(fields) { return object(fields) ? call(`${kind}.create`, fields) : invalid(`orbit.${kind}.create takes an object`); },
+        update(id, patch) {
+          return typeof id === "string" && object(patch) ? call(`${kind}.update`, { id, patch }) : invalid(`orbit.${kind}.update takes (id, patch)`);
+        },
+        delete(id) { return typeof id === "string" ? call(`${kind}.delete`, { id }) : invalid(`orbit.${kind}.delete takes an id`); },
+      });
+      const reminders = writes("reminders"), calendar = writes("calendar");
       const orbit = Object.freeze({
         bridgeVersion: boot.bridgeVersion,
         app: Object.freeze(boot.app),
         get theme() { return theme; },
         data: Object.freeze({
           get(query) {
-            if (!query || typeof query !== "object" || typeof query.source !== "string") {
-              const failure = new TypeError("orbit.data.get takes {source: 'calendar' | 'reminders'}");
-              failure.code = "invalid_params";
-              return Promise.reject(failure);
+            if (!object(query) || typeof query.source !== "string") {
+              return invalid("orbit.data.get takes {source: 'calendar' | 'reminders', …}");
             }
-            return call("data.get", { source: query.source });
+            return call("data.get", query);
+          },
+          subscribe(listener) {
+            if (typeof listener !== "function") throw new TypeError("orbit.data.subscribe takes a function");
+            const handler = () => { try { listener(); } catch (error) { setTimeout(() => { throw error; }); } };
+            window.addEventListener("orbit-data-changed", handler);
+            return () => window.removeEventListener("orbit-data-changed", handler);
           },
         }),
+        reminders: Object.freeze({
+          ...reminders,
+          complete(id, done = true) {
+            return typeof id === "string" ? call("reminders.update", { id, patch: { completed: done !== false } })
+              : invalid("orbit.reminders.complete takes an id");
+          },
+        }),
+        calendar,
         close() { call("close", {}).catch(() => {}); },
       });
       Object.defineProperty(window, "orbit", { value: orbit, enumerable: true });

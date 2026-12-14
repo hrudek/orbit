@@ -8,6 +8,8 @@ struct WebBridgeError: Error, Equatable {
         case invalidParams = "invalid_params"
         case rateLimited = "rate_limited"
         case unavailable
+        /// The user said no to a confirmation.
+        case cancelled
     }
 
     var code: Code
@@ -25,88 +27,170 @@ struct WebBridgeError: Error, Equatable {
 /// What a page asks for through `window.orbit`. The page sends JSON text; everything is checked here, the
 /// app's identity comes from the web view, never from the message.
 enum WebBridgeCall: Equatable {
-    case dataGet(source: WebDataSource)
+    case reminders(includeCompleted: Bool, list: String?)
+    case calendar(from: Date?, to: Date?, calendar: String?)
+    case createReminder(WebReminderChange)
+    case updateReminder(id: String, WebReminderChange)
+    case deleteReminder(id: String)
+    case createEvent(WebEventChange)
+    case updateEvent(id: String, WebEventChange)
+    case deleteEvent(id: String)
     case close
 
-    static let maxBytes = 4096
+    static let maxBytes = 16 * 1024
 
-    static func parse(_ body: Any?) -> Result<WebBridgeCall, WebBridgeError> {
+    static func parse(_ body: Any?, timeZone: TimeZone) -> Result<WebBridgeCall, WebBridgeError> {
         guard let text = body as? String else { return .failure(WebBridgeError(.invalidParams, "message must be JSON text")) }
         guard text.utf8.count <= maxBytes else { return .failure(WebBridgeError(.invalidParams, "message too large")) }
         guard let message = try? JSONValue.decode(Data(text.utf8)), let method = message["method"]?.string else {
             return .failure(WebBridgeError(.invalidParams, "message must be {method, params}"))
         }
+        let params = Params(values: message["params"]?.object ?? [:], method: method, timeZone: timeZone)
+        do {
+            return .success(try call(method, params))
+        } catch let error as WebBridgeError {
+            return .failure(error)
+        } catch {
+            return .failure(WebBridgeError(.invalidParams, "\(method): invalid parameters"))
+        }
+    }
+
+    private static func call(_ method: String, _ params: Params) throws -> WebBridgeCall {
         switch method {
         case "data.get":
-            guard let params = message["params"]?.object else {
-                return .failure(WebBridgeError(.invalidParams, "data.get takes {source}"))
-            }
-            guard let name = params["source"]?.string, let source = WebDataSource(rawValue: name) else {
+            guard let name = params.values["source"]?.string, let source = WebDataSource(rawValue: name) else {
                 let sources = WebDataSource.allCases.map(\.rawValue).joined(separator: ", ")
-                return .failure(WebBridgeError(.invalidParams, "source must be one of \(sources)"))
+                throw WebBridgeError(.invalidParams, "source must be one of \(sources)")
             }
-            if let unknown = params.keys.sorted().first(where: { $0 != "source" }) {
-                return .failure(WebBridgeError(.invalidParams, "unknown parameter \(unknown)"))
+            switch source {
+            case .reminders:
+                try params.only(["source", "includeCompleted", "list"])
+                return .reminders(includeCompleted: try params.bool("includeCompleted") ?? false, list: try params.text("list"))
+            case .calendar:
+                try params.only(["source", "from", "to", "calendar"])
+                return .calendar(from: try params.date("from")?.date, to: try params.date("to")?.date, calendar: try params.text("calendar"))
             }
-            return .success(.dataGet(source: source))
+        case "reminders.create":
+            let change = try reminderChange(params)
+            guard let title = change.title, !title.isEmpty else { throw WebBridgeError(.invalidParams, "reminders.create needs a title") }
+            return .createReminder(change)
+        case "reminders.update":
+            try params.only(["id", "patch"])
+            return .updateReminder(id: try params.id(), try reminderChange(params.nested("patch")))
+        case "reminders.delete":
+            try params.only(["id"])
+            return .deleteReminder(id: try params.id())
+        case "calendar.create":
+            let change = try eventChange(params)
+            guard let title = change.title, !title.isEmpty else { throw WebBridgeError(.invalidParams, "calendar.create needs a title") }
+            guard change.start != nil else { throw WebBridgeError(.invalidParams, "calendar.create needs a start") }
+            return .createEvent(change)
+        case "calendar.update":
+            try params.only(["id", "patch"])
+            return .updateEvent(id: try params.id(), try eventChange(params.nested("patch")))
+        case "calendar.delete":
+            try params.only(["id"])
+            return .deleteEvent(id: try params.id())
         case "close":
-            return .success(.close)
+            return .close
         default:
-            return .failure(WebBridgeError(.notFound, "unknown method \(method)"))
+            throw WebBridgeError(.notFound, "unknown method \(method)")
         }
+    }
+
+    private static func reminderChange(_ params: Params) throws -> WebReminderChange {
+        try params.only(["title", "notes", "due", "list", "priority", "completed"])
+        var change = WebReminderChange()
+        change.title = try params.text("title", max: 1000)
+        change.notes = try params.field("notes") { try params.text($0, max: 20_000) }
+        change.due = try params.field("due") { try params.date($0) }
+        change.list = try params.text("list")
+        change.priority = try params.int("priority", in: 0...9)
+        change.completed = try params.bool("completed")
+        return change
+    }
+
+    private static func eventChange(_ params: Params) throws -> WebEventChange {
+        try params.only(["title", "start", "end", "allDay", "location", "notes", "calendar"])
+        var change = WebEventChange()
+        change.title = try params.text("title", max: 1000)
+        let start = try params.date("start"), end = try params.date("end")
+        change.start = start?.date
+        change.end = end?.date
+        change.allDay = try params.bool("allDay") ?? start.map { !$0.hasTime }
+        change.location = try params.field("location") { try params.text($0, max: 1000) }
+        change.notes = try params.field("notes") { try params.text($0, max: 20_000) }
+        change.calendar = try params.text("calendar")
+        if let start = change.start, let end = change.end, end < start {
+            throw WebBridgeError(.invalidParams, "\(params.method): end is before start")
+        }
+        return change
     }
 }
 
-/// The data a page can read, as a whole: one source at a time, not single keys.
+/// Reads typed parameters and names the bad one in the error.
+private struct Params {
+    var values: [String: JSONValue]
+    var method: String
+    var timeZone: TimeZone
+
+    func fail(_ name: String, _ expected: String) -> WebBridgeError {
+        WebBridgeError(.invalidParams, "\(method): \(name) must be \(expected)")
+    }
+
+    func only(_ names: Set<String>) throws {
+        if let unknown = values.keys.sorted().first(where: { !names.contains($0) }) {
+            throw WebBridgeError(.invalidParams, "\(method): unknown parameter \(unknown)")
+        }
+    }
+
+    func nested(_ name: String) throws -> Params {
+        guard let object = values[name]?.object else { throw fail(name, "an object") }
+        return Params(values: object, method: method, timeZone: timeZone)
+    }
+
+    func text(_ name: String, max: Int = 200) throws -> String? {
+        guard let value = values[name], value != .null else { return nil }
+        guard let text = value.string, text.count <= max else { throw fail(name, "a string of at most \(max) characters") }
+        return text
+    }
+
+    func id() throws -> String {
+        guard let id = try text("id", max: 1000), !id.isEmpty else { throw fail("id", "an item's id") }
+        return id
+    }
+
+    func bool(_ name: String) throws -> Bool? {
+        guard let value = values[name], value != .null else { return nil }
+        guard let bool = value.bool else { throw fail(name, "true or false") }
+        return bool
+    }
+
+    func int(_ name: String, in range: ClosedRange<Int>) throws -> Int? {
+        guard let value = values[name], value != .null else { return nil }
+        guard let int = value.int, range.contains(int) else { throw fail(name, "a whole number from \(range.lowerBound) to \(range.upperBound)") }
+        return int
+    }
+
+    func date(_ name: String) throws -> WebDue? {
+        guard let value = values[name], value != .null else { return nil }
+        guard let text = value.string, let due = WebDate.parse(text, timeZone: timeZone) else {
+            throw fail(name, "an RFC 3339 date-time or YYYY-MM-DD")
+        }
+        return due
+    }
+
+    /// Missing: keep; null: clear; otherwise set.
+    func field<Value>(_ name: String, _ read: (String) throws -> Value?) throws -> WebField<Value> {
+        guard let value = values[name] else { return .keep }
+        if value == .null { return .clear }
+        return try read(name).map(WebField.set) ?? .clear
+    }
+}
+
+/// The data a page can read: one source at a time.
 enum WebDataSource: String, CaseIterable {
     case calendar, reminders
-
-    /// A page reads a source when its manifest lists one of the source's keys in `dataBindings`
-    /// (e.g. `calendar.today.count`). The OS permission still applies: without it the values are null.
-    func isDeclared(by app: MiniAppManifest) -> Bool {
-        app.dataBindings.contains { $0.hasPrefix(rawValue + ".") }
-    }
-
-    /// The source's current values as the page gets them (shapes in docs/orbit.d.ts). Missing and expired
-    /// values are null; dates are ISO 8601 with the device's offset.
-    func result(_ context: DataContext) -> JSONValue {
-        func value(_ key: String) -> JSONValue {
-            switch context.value(for: key) {
-            case .number(let number)?: .double(number)
-            case .text(let text)?: .string(text)
-            case .date(let date)?: .string(Self.iso8601(date, timeZone: context.timeZone))
-            case nil: .null
-            }
-        }
-        func slots(_ prefix: String, fields: [String]) -> JSONValue {
-            .array((0..<3).compactMap { index in
-                let slot = index == 0 ? prefix : "\(prefix)\(index + 1)"
-                guard context.value(for: "\(slot).title") != nil else { return nil }
-                return .object(Dictionary(uniqueKeysWithValues: fields.map { ($0, value("\(slot).\($0)")) }))
-            })
-        }
-        switch self {
-        case .calendar:
-            return .object([
-                "source": .string(rawValue),
-                "today": .object(["count": value("calendar.today.count"), "remaining": value("calendar.today.remaining")]),
-                "tomorrow": .object(["count": value("calendar.tomorrow.count")]),
-                "freeUntil": value("calendar.freeUntil"),
-                "busyUntil": value("calendar.busyUntil"),
-                "events": slots("calendar.next", fields: ["title", "start", "end", "location", "calendar", "color"]),
-            ])
-        case .reminders:
-            return .object([
-                "source": .string(rawValue),
-                "counts": .object([
-                    "open": value("reminders.open.count"),
-                    "today": value("reminders.today.count"),
-                    "overdue": value("reminders.overdue.count"),
-                ]),
-                "items": slots("reminders.next", fields: ["title", "due", "list"]),
-            ])
-        }
-    }
 }
 
 extension WebDataSource {
@@ -119,29 +203,167 @@ extension WebDataSource {
     }
 }
 
-/// Answers one page's calls. One per web view; the app and its data come from the host.
-struct WebBridge {
-    var app: MiniAppManifest
-    var limiter = WebBridgeRateLimiter()
+/// Answers one page's calls against the live system. One per web view; the app comes from the host.
+@MainActor
+final class WebBridge {
+    let app: MiniAppManifest
+    let system: any WebSystem
+    /// Asks the user before a delete; true runs it.
+    var confirm: @MainActor (WebConfirmation) async -> Bool
+    var now: () -> Date = { .now }
+    var calendar: Calendar
+    private var limiter = WebBridgeRateLimiter()
+
+    static let maxItems = 500
+    static let maxRange: TimeInterval = 400 * 86_400
 
     enum Outcome: Equatable {
         case reply(JSONValue)
         case close
     }
 
-    mutating func handle(_ body: Any?, context: DataContext, now: Date = .now) -> Result<Outcome, WebBridgeError> {
-        guard limiter.allow(at: now) else { return .failure(WebBridgeError(.rateLimited, "too many calls, try again in a moment")) }
-        switch WebBridgeCall.parse(body) {
-        case .failure(let error):
-            return .failure(error)
-        case .success(.close):
-            return .success(.close)
-        case .success(.dataGet(let source)):
-            guard source.isDeclared(by: app) else {
-                return .failure(WebBridgeError(.permissionDenied, "add a \(source.rawValue).* key to dataBindings to read \(source.rawValue)"))
-            }
-            return .success(.reply(source.result(context)))
+    init(app: MiniAppManifest, system: any WebSystem, calendar: Calendar = .current,
+         confirm: @escaping @MainActor (WebConfirmation) async -> Bool) {
+        self.app = app
+        self.system = system
+        self.calendar = calendar
+        self.confirm = confirm
+    }
+
+    var timeZone: TimeZone { calendar.timeZone }
+
+    func handle(_ body: Any?) async -> Result<Outcome, WebBridgeError> {
+        guard limiter.allow(at: now()) else { return .failure(WebBridgeError(.rateLimited, "too many calls, try again in a moment")) }
+        let call: WebBridgeCall
+        switch WebBridgeCall.parse(body, timeZone: timeZone) {
+        case .failure(let error): return .failure(error)
+        case .success(let parsed): call = parsed
         }
+        do {
+            return .success(try await run(call))
+        } catch let error as WebBridgeError {
+            return .failure(error)
+        } catch {
+            return .failure(WebBridgeError(.unavailable, "the system did not answer"))
+        }
+    }
+
+    private func run(_ call: WebBridgeCall) async throws -> Outcome {
+        switch call {
+        case .close:
+            return .close
+        case .reminders(let includeCompleted, let list):
+            return .reply(try await reminders(includeCompleted: includeCompleted, list: list))
+        case .calendar(let from, let to, let name):
+            return .reply(try await events(from: from, to: to, calendar: name))
+        case .createReminder(let change):
+            return .reply(WebJSON.json(try await system.createReminder(change), timeZone: timeZone))
+        case .updateReminder(let id, let change):
+            return .reply(WebJSON.json(try await system.updateReminder(id: id, change), timeZone: timeZone))
+        case .deleteReminder(let id):
+            let reminder = try await system.reminder(id: id)
+            try await ask("„\(reminder.title)“ wird gelöscht.")
+            try await system.deleteReminder(id: id)
+            return .reply(.object(["deleted": .bool(true), "id": .string(id)]))
+        case .createEvent(let change):
+            return .reply(WebJSON.json(try await system.createEvent(change), timeZone: timeZone))
+        case .updateEvent(let id, let change):
+            return .reply(WebJSON.json(try await system.updateEvent(id: id, change), timeZone: timeZone))
+        case .deleteEvent(let id):
+            let event = try await system.event(id: id)
+            try await ask("„\(event.title)“ wird aus dem Kalender gelöscht.")
+            try await system.deleteEvent(id: id)
+            return .reply(.object(["deleted": .bool(true), "id": .string(id)]))
+        }
+    }
+
+    private func ask(_ message: String) async throws {
+        guard await confirm(WebConfirmation(message: message, action: "Löschen")) else {
+            throw WebBridgeError(.cancelled, "the user did not confirm")
+        }
+    }
+
+    private func number(_ points: [String: DataPoint], _ key: String) -> JSONValue {
+        if case .number(let value)? = points[key]?.value { return .double(value) }
+        return .null
+    }
+
+    private func date(_ points: [String: DataPoint], _ key: String) -> JSONValue {
+        if case .date(let value)? = points[key]?.value { return .string(WebDataSource.iso8601(value, timeZone: timeZone)) }
+        return .null
+    }
+
+    /// Open reminders soonest first (no due date last), completed ones after them; counts of the open ones.
+    private func reminders(includeCompleted: Bool, list: String?) async throws -> JSONValue {
+        let items: [WebReminder], lists: [WebList]
+        do {
+            items = try await system.reminders(includeCompleted: includeCompleted, list: list)
+            lists = try await system.reminderLists()
+        } catch let error as WebBridgeError where error.code == .permissionDenied {
+            return .object([
+                "source": .string("reminders"), "access": .string("denied"),
+                "counts": .object(["open": .null, "today": .null, "overdue": .null]), "items": .array([]), "lists": .array([]),
+            ])
+        }
+        let open = items.filter { !$0.completed }
+        let points = ReminderData.points(open.map {
+            ReminderItem(title: $0.title, due: $0.due?.date, dueHasTime: $0.due?.hasTime ?? false, list: $0.list)
+        }, at: now(), calendar: calendar)
+        let sorted = items.sorted { lhs, rhs in
+            if lhs.completed != rhs.completed { return !lhs.completed }
+            switch (lhs.due?.date, rhs.due?.date) {
+            case let (left?, right?) where left != right: return left < right
+            case (.some, nil): return true
+            case (nil, .some): return false
+            default: return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+            }
+        }
+        return .object([
+            "source": .string("reminders"), "access": .string("granted"),
+            "counts": .object([
+                "open": number(points, "reminders.open.count"), "today": number(points, "reminders.today.count"),
+                "overdue": number(points, "reminders.overdue.count"),
+            ]),
+            "items": .array(sorted.prefix(Self.maxItems).map { WebJSON.json($0, timeZone: timeZone) }),
+            "lists": .array(lists.map(WebJSON.json)),
+        ])
+    }
+
+    /// Events overlapping `from`…`to` (default: today and the next 6 days), by start; the counts are about today.
+    private func events(from: Date?, to: Date?, calendar name: String?) async throws -> JSONValue {
+        let now = now()
+        let today = calendar.startOfDay(for: now)
+        let start = from ?? today
+        let end = to ?? calendar.date(byAdding: .day, value: 7, to: start) ?? start.addingTimeInterval(7 * 86_400)
+        guard end > start, end.timeIntervalSince(start) <= Self.maxRange else {
+            throw WebBridgeError(.invalidParams, "data.get: to must be after from, at most 400 days")
+        }
+        let window = CalendarData.window(at: now, calendar: calendar)
+        let events: [WebEvent], calendars: [WebList]
+        do {
+            events = try await system.events(from: min(start, window.start), to: max(end, window.end), calendar: name)
+            calendars = try await system.calendars()
+        } catch let error as WebBridgeError where error.code == .permissionDenied {
+            return .object([
+                "source": .string("calendar"), "access": .string("denied"),
+                "today": .object(["count": .null, "remaining": .null]), "tomorrow": .object(["count": .null]),
+                "busyUntil": .null, "freeUntil": .null, "events": .array([]), "calendars": .array([]),
+            ])
+        }
+        let points = CalendarData.points(events.map {
+            CalendarEvent(title: $0.title, start: $0.start, end: $0.end, isAllDay: $0.allDay, location: $0.location,
+                          calendar: $0.calendar, color: $0.color)
+        }, at: now, calendar: calendar)
+        let inRange = events.filter { $0.start < end && ($0.end > start || ($0.start == $0.end && $0.start >= start)) }
+            .sorted { ($0.start, $0.end) < ($1.start, $1.end) }
+        return .object([
+            "source": .string("calendar"), "access": .string("granted"),
+            "today": .object(["count": number(points, "calendar.today.count"), "remaining": number(points, "calendar.today.remaining")]),
+            "tomorrow": .object(["count": number(points, "calendar.tomorrow.count")]),
+            "busyUntil": date(points, "calendar.busyUntil"), "freeUntil": date(points, "calendar.freeUntil"),
+            "events": .array(inRange.prefix(Self.maxItems).map { WebJSON.json($0, timeZone: timeZone) }),
+            "calendars": .array(calendars.map(WebJSON.json)),
+        ])
     }
 }
 

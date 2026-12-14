@@ -1,12 +1,12 @@
 import SwiftUI
 import UIKit
+import EventKit
 import WebKit
 
 /// A web app's page, full bleed. The page may use the network over https and keeps its own storage
 /// (localStorage, IndexedDB) in a data store per app; the main frame never leaves the page: links open in Safari.
 struct WebAppView: View {
     let app: MiniAppManifest
-    let snapshot: DataSnapshot
     let close: () -> Void
     @Environment(\.orbitTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
@@ -18,7 +18,7 @@ struct WebAppView: View {
                 ContentUnavailableView("This app can't run", systemImage: "exclamationmark.triangle",
                                        description: Text("Orbit could not load this app's page. Close and open the app again."))
             } else {
-                WebAppContainer(app: app, snapshot: snapshot, theme: webTheme(proxy.safeAreaInsets), close: close) {
+                WebAppContainer(app: app, theme: webTheme(proxy.safeAreaInsets), close: close) {
                     failed = true
                 }
                 .ignoresSafeArea()
@@ -52,7 +52,6 @@ struct WebAppView: View {
 
 private struct WebAppContainer: UIViewRepresentable {
     let app: MiniAppManifest
-    let snapshot: DataSnapshot
     let theme: WebAppTheme
     let close: () -> Void
     let failed: () -> Void
@@ -63,7 +62,6 @@ private struct WebAppContainer: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let coordinator = context.coordinator
-        coordinator.snapshot = snapshot
         coordinator.close = close
         coordinator.failed = failed
         return coordinator.makeWebView(theme: theme)
@@ -72,7 +70,6 @@ private struct WebAppContainer: UIViewRepresentable {
     /// Only hands over new data and theme; the page never reloads for a SwiftUI update.
     func updateUIView(_ webView: WKWebView, context: Context) {
         let coordinator = context.coordinator
-        coordinator.snapshot = snapshot
         coordinator.close = close
         coordinator.update(theme: theme)
     }
@@ -85,10 +82,11 @@ private struct WebAppContainer: UIViewRepresentable {
 @MainActor
 final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     let app: MiniAppManifest
-    var snapshot = DataSnapshot()
     var close: () -> Void = {}
     var failed: () -> Void = {}
-    private var bridge: WebBridge
+    private let bridge: WebBridge
+    private var changeObserver: (any NSObjectProtocol)?
+    private var changeTask: Task<Void, Never>?
     private var theme: WebAppTheme?
     private weak var webView: WKWebView?
     private var loaded = false
@@ -98,7 +96,12 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     init(app: MiniAppManifest) {
         self.app = app
-        bridge = WebBridge(app: app)
+        bridge = WebBridge(app: app, system: WebEventKitSystem.shared) { _ in false }
+        super.init()
+        bridge.confirm = { [weak self] confirmation in await self?.ask(confirmation) ?? false }
+        changeObserver = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.dataChanged() }
+        }
     }
 
     func makeWebView(theme: WebAppTheme) -> WKWebView {
@@ -163,13 +166,16 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
         self.webView = nil
+        changeTask?.cancel()
+        if let changeObserver { NotificationCenter.default.removeObserver(changeObserver) }
+        changeObserver = nil
     }
 
     // MARK: Bridge
 
-    func reply(to message: WKScriptMessage) -> (Any?, String?) {
+    func reply(to message: WKScriptMessage) async -> (Any?, String?) {
         guard isOwnPage(message) else { return (nil, WebBridgeError(.permissionDenied, "not this app's page").reply) }
-        switch bridge.handle(message.body, context: DataContext(snapshot: snapshot)) {
+        switch await bridge.handle(message.body) {
         case .success(.reply(let value)):
             guard let data = try? value.encoded() else { return (nil, WebBridgeError(.unavailable, "no reply").reply) }
             return (String(decoding: data, as: UTF8.self), nil)
@@ -178,6 +184,28 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
             return ("null", nil)
         case .failure(let error):
             return (nil, error.reply)
+        }
+    }
+
+    /// Reminders or calendars changed (in this page, another app or on another device): tell the page once per burst.
+    private func dataChanged() {
+        changeTask?.cancel()
+        changeTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, let self, let webView else { return }
+            webView.evaluateJavaScript(WebAppDocument.dataChanged, in: nil, in: .page) { _ in }
+        }
+    }
+
+    /// The native yes/no question before a delete. No answer (nothing to present on) counts as no.
+    private func ask(_ confirmation: WebConfirmation) async -> Bool {
+        guard var presenter = webView?.window?.rootViewController else { return false }
+        while let presented = presenter.presentedViewController, !presented.isBeingDismissed { presenter = presented }
+        return await withCheckedContinuation { continuation in
+            let alert = UIAlertController(title: WebConfirmation.question, message: confirmation.message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { _ in continuation.resume(returning: false) })
+            alert.addAction(UIAlertAction(title: confirmation.action, style: .destructive) { _ in continuation.resume(returning: true) })
+            presenter.present(alert, animated: true)
         }
     }
 
@@ -274,7 +302,7 @@ private final class WeakReplyHandler: NSObject, WKScriptMessageHandlerWithReply 
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
         guard let target else { return (nil, WebBridgeError(.unavailable, "the app was closed").reply) }
-        return target.reply(to: message)
+        return await target.reply(to: message)
     }
 }
 

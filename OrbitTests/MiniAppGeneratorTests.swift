@@ -254,7 +254,7 @@ struct WebAppGenerationTests {
         #expect(MiniAppPrompt.format(instruction: "Log my coffee", current: nil) == .layout)
         #expect(MiniAppPrompt.format(instruction: "Wie viel ich heute trinken soll", current: nil) == .layout)
         for instruction in ["Ein Countdown bis Weihnachten", "Zeig das Logo groß", "Meine Watchlist", "Login-Übersicht",
-                            "Trinkgeld-Rechner"] {
+                            "Trinkgeld-Rechner", "Meine Einkaufsliste zum Abhaken"] {
             #expect(MiniAppPrompt.format(instruction: instruction, current: nil) == .web, "\(instruction)")
         }
         let web = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/v2-web-full.json")))
@@ -267,7 +267,8 @@ struct WebAppGenerationTests {
                                    schema: try AIFixtures.schema())
         let system = prompt.system(format: .web, interactive: true)
         #expect(system.contains(MiniAppPrompt.webGuide))
-        for text in ["orbit.data.get({source: 'reminders'})", "orbit.data.get({source: 'calendar'})", "at most the next 3",
+        for text in ["orbit.data.get({source: 'reminders'})", "orbit.data.get({source: 'calendar', from, to})", "orbit.reminders.complete(id",
+                     "orbit.calendar.create(", "Soll diese Aktion wirklich ausgeführt werden?", "cancelled", "orbit.data.subscribe",
                      "orbit.theme", "orbit.close()", "https://cdn.jsdelivr.net/npm/chart.js", "localStorage", "Safari",
                      "Plain http", "--orbit-safe-top", "orbit-theme", "permission_denied",
                      "calendar.today.count", "## Web apps", "bridgeVersion"] {
