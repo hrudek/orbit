@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared by the Swift tests (OrbitTests/WebManifestTests.swift) and the Executor app's tests. valid: decodes and passes MiniAppValidator / the Executor validator. Invalid cases name the first path a validator must report. web.html over 262144 UTF-8 bytes is invalid too (path web.html); tests generate that case instead of storing it.",
+  "$comment": "Shared by the Swift tests (OrbitTests/WebManifestTests.swift) and the Executor app's tests (integrations/executor-orbit/test/validate.test.ts). valid: decodes and passes MiniAppValidator / the Executor validator. Invalid cases name the first path a validator must report. generated: build each in the test from `from`, replacing web.html with prefix + repeat \u00d7 n + suffix so the page is exactly utf8Bytes UTF-8 bytes; they are not stored to keep the repo small.",
   "cases": [
     {
       "file": "v1-layout.json",
@@ -63,6 +63,61 @@
       "valid": false,
       "path": "web.actions[0]",
       "note": "not in docs/actions.json"
+    },
+    {
+      "file": "v2-duplicate-action.json",
+      "valid": false,
+      "path": "web.actions[1]",
+      "note": "each action once"
+    },
+    {
+      "file": "v2-data-script.json",
+      "valid": true,
+      "note": "a data: script loads nothing from outside"
+    },
+    {
+      "file": "v2-relative-stylesheet.json",
+      "valid": true,
+      "note": "a relative href is no web address (it loads nothing either)"
+    },
+    {
+      "file": "v2-script-second-attribute.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "every src counts, not only the first attribute"
+    },
+    {
+      "file": "v2-script-src-in-attribute-text.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "src= inside another attribute's value is not the src"
+    }
+  ],
+  "generated": [
+    {
+      "name": "v2-oversized",
+      "from": "v2-web-minimal.json",
+      "html": {
+        "prefix": "<html><body>",
+        "repeat": "a",
+        "suffix": "</body></html>",
+        "utf8Bytes": 262145
+      },
+      "valid": false,
+      "path": "web.html",
+      "note": "one byte over the limit"
+    },
+    {
+      "name": "v2-at-limit",
+      "from": "v2-web-minimal.json",
+      "html": {
+        "prefix": "<html><body>",
+        "repeat": "a",
+        "suffix": "</body></html>",
+        "utf8Bytes": 262144
+      },
+      "valid": true,
+      "note": "exactly the limit"
     }
   ]
 }

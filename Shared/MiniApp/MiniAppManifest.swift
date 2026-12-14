@@ -111,8 +111,8 @@ public enum MiniAppFormatError: Error, Equatable, CustomStringConvertible {
 
 // MARK: - Web
 
-/// A web app: one self-contained HTML document (inline CSS and JS, no network) that talks to Orbit
-/// through `window.orbit`, typed in docs/orbit.d.ts.
+/// A web app: one self-contained HTML document (inline CSS and JS, no external files) that talks to
+/// Orbit through `window.orbit`.
 public struct MiniAppWeb: Codable, Hashable, Sendable {
     /// The newest `window.orbit` API this build provides. A newer value is rejected like a newer formatVersion.
     public static let currentBridgeVersion = 1

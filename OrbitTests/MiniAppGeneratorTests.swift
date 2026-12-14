@@ -160,6 +160,11 @@ struct MiniAppGeneratorTests {
         #expect(prompt.formatDocument.contains("## Components"))
     }
 
+    @Test func generatedWebAppsAreSentBackForRepair() throws {
+        let web = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/v2-web-full.json")))
+        #expect(MiniAppGenerator.issues(in: web) == ["formatVersion: must be 1; write the app as a layout"])
+    }
+
     @Test func readOnlyRequestsGetTheActionIdsInsteadOfTheirParameters() throws {
         let prompt = MiniAppPrompt(formatDocument: try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8),
                                    schema: try AIFixtures.schema())
@@ -194,7 +199,7 @@ struct MiniAppGeneratorTests {
         let prompt = MiniAppPrompt(formatDocument: try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8),
                                    schema: try AIFixtures.schema())
         let system = prompt.system
-        #expect(system.contains("# App format (formatVersion 1, revision 1.2)"))
+        #expect(system.contains("# App format (formatVersion 1 and 2, revision 2.0)"))
         #expect(system.contains("\"$defs\""))
         for binding in DataCatalog.sourceKeys {
             #expect(system.contains("| `\(binding.key)` |"))

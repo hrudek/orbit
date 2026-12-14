@@ -121,7 +121,7 @@ export const manifestSchema = {
   },
   "$defs": {
     "web": {
-      "description": "formatVersion 2: the full-screen app as one self-contained HTML document that uses window.orbit (docs/orbit.d.ts). No network, no external files.",
+      "description": "formatVersion 2: the full-screen app as one self-contained HTML document that talks to Orbit through window.orbit. No external files.",
       "type": "object",
       "additionalProperties": false,
       "required": [

@@ -56,7 +56,7 @@ public enum MiniAppValidator {
     private static func checkWeb(_ web: MiniAppWeb, into issues: inout [Issue]) {
         let bytes = web.html.utf8.count
         if bytes > MiniAppWeb.maxHTMLBytes {
-            issues.append(Issue(path: "web.html", message: "\(bytes / 1024) KB, at most \(MiniAppWeb.maxHTMLBytes / 1024) KB"))
+            issues.append(Issue(path: "web.html", message: "\(bytes) UTF-8 bytes, at most \(MiniAppWeb.maxHTMLBytes)"))
         }
         let lowered = web.html.lowercased()
         if !lowered.contains("<html") && !lowered.contains("<body") {
@@ -77,23 +77,82 @@ public enum MiniAppValidator {
         }
     }
 
-    /// `<script src=…>` (any source but `data:`) and `<link href=…>` to a web address, as written in the page.
+    /// `<script src>` with any source but `data:`, and `<link href>` to anything but `data:` or a relative path,
+    /// checking every attribute of every such tag as a browser reads it. Conservative: an entity-encoded or
+    /// otherwise unusual value counts as external.
     static func externalResources(in html: String) -> [String] {
         var found: [String] = []
-        let tags = /<(script|link)\b[^>]*>/.ignoresCase()
-        let attribute = /\b(src|href)\s*=\s*["']?\s*([^"'\s>]*)/.ignoresCase()
-        for match in html.matches(of: tags) {
-            let name = match.output.1.lowercased()
-            guard let value = match.output.0.firstMatch(of: attribute) else { continue }
-            let key = value.output.1.lowercased()
-            let target = value.output.2.lowercased()
-            if name == "script", key == "src", !target.hasPrefix("data:") {
-                found.append("<script src>")
-            } else if name == "link", key == "href", target.hasPrefix("http:") || target.hasPrefix("https:") || target.hasPrefix("//") {
-                found.append("<link href>")
+        for tag in tags(in: Array(html.utf8)) where tag.name == "script" || tag.name == "link" {
+            for (name, value) in tag.attributes {
+                let target = String(decoding: value, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                if tag.name == "script", name == "src", !target.hasPrefix("data:") {
+                    found.append("<script src>")
+                } else if tag.name == "link", name == "href", !target.hasPrefix("data:"), !isRelativePath(target) {
+                    found.append("<link href>")
+                }
             }
         }
         return found
+    }
+
+    /// A path in the page's own location: no scheme, no `//` host, no backslashes or character references.
+    private static func isRelativePath(_ target: String) -> Bool {
+        if target.hasPrefix("//") || target.contains("\\") || target.contains("&") { return false }
+        let beforePath = target.prefix { !"/?#".contains($0) }
+        return !beforePath.contains(":")
+    }
+
+    /// Start tags with their attributes, names lowercased, values without quotes. Comments are skipped.
+    private static func tags(in bytes: [UInt8]) -> [(name: String, attributes: [(String, [UInt8])])] {
+        func isSpace(_ byte: UInt8) -> Bool { byte == 0x20 || (0x09...0x0D).contains(byte) }
+        func lower(_ slice: ArraySlice<UInt8>) -> String { String(decoding: slice, as: UTF8.self).lowercased() }
+        func isLetter(_ byte: UInt8) -> Bool { (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte | 0x20) }
+        func isDigit(_ byte: UInt8) -> Bool { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte) }
+        var result: [(name: String, attributes: [(String, [UInt8])])] = []
+        var index = 0
+        while index < bytes.count {
+            guard bytes[index] == UInt8(ascii: "<") else { index += 1; continue }
+            if bytes[index...].starts(with: Array("<!--".utf8)) {
+                let rest = bytes[(index + 4)...]
+                index = rest.firstRange(of: Array("-->".utf8))?.upperBound ?? bytes.count
+                continue
+            }
+            var cursor = index + 1
+            while cursor < bytes.count, isLetter(bytes[cursor]) || (cursor > index + 1 && isDigit(bytes[cursor])) {
+                cursor += 1
+            }
+            guard cursor > index + 1 else { index += 1; continue }
+            let name = lower(bytes[(index + 1)..<cursor])
+            var attributes: [(String, [UInt8])] = []
+            while cursor < bytes.count {
+                while cursor < bytes.count, isSpace(bytes[cursor]) || bytes[cursor] == UInt8(ascii: "/") { cursor += 1 }
+                guard cursor < bytes.count, bytes[cursor] != UInt8(ascii: ">") else { break }
+                let nameStart = cursor
+                cursor += 1
+                while cursor < bytes.count, !isSpace(bytes[cursor]), !"=>/".utf8.contains(bytes[cursor]) { cursor += 1 }
+                let attribute = lower(bytes[nameStart..<cursor])
+                while cursor < bytes.count, isSpace(bytes[cursor]) { cursor += 1 }
+                var value: [UInt8] = []
+                if cursor < bytes.count, bytes[cursor] == UInt8(ascii: "=") {
+                    cursor += 1
+                    while cursor < bytes.count, isSpace(bytes[cursor]) { cursor += 1 }
+                    if cursor < bytes.count, bytes[cursor] == UInt8(ascii: "\"") || bytes[cursor] == UInt8(ascii: "'") {
+                        let quote = bytes[cursor]
+                        let end = bytes[(cursor + 1)...].firstIndex(of: quote) ?? bytes.count
+                        value = Array(bytes[(cursor + 1)..<end])
+                        cursor = min(end + 1, bytes.count)
+                    } else {
+                        let start = cursor
+                        while cursor < bytes.count, !isSpace(bytes[cursor]), bytes[cursor] != UInt8(ascii: ">") { cursor += 1 }
+                        value = Array(bytes[start..<cursor])
+                    }
+                }
+                attributes.append((attribute, value))
+            }
+            result.append((name, attributes))
+            index = cursor + 1
+        }
+        return result
     }
 
     /// Input names and state names: `^[a-z][A-Za-z0-9]{0,31}$`.

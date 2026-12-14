@@ -3,7 +3,30 @@ import { manifestSchema } from "./schema.js";
 
 export type Issue = { path: string; message: string };
 
-const schema = manifestSchema as unknown as Schema & { $defs: Record<string, Schema & { enum?: string[] }> };
+type ManifestSchema = Schema & { $defs: Record<string, Schema & { enum?: string[] }> };
+
+/**
+ * The shared schema covers formatVersion 1 and 2. This app accepts version 1 only for now (the phone cannot run
+ * web apps yet), so everything here validates against the version 1 projection: no `web`, no if/then/else,
+ * formatVersion 1 and `layout` required. Same projection as MiniAppPrompt.versionOne in the iOS app.
+ */
+export function versionOne(shared: unknown): ManifestSchema {
+  const root = structuredClone(shared) as Record<string, any>;
+  delete root.if;
+  delete root.then;
+  delete root.else;
+  delete root.properties.web;
+  delete root.$defs.web;
+  root.properties.formatVersion = { const: 1 };
+  // Where version 1 listed it, so issues come in the same order.
+  if (!root.required.includes("layout")) {
+    const widgets = root.required.indexOf("widgets");
+    root.required.splice(widgets < 0 ? root.required.length : widgets, 0, "layout");
+  }
+  return root as ManifestSchema;
+}
+
+const schema = versionOne(manifestSchema);
 const formats = new Set(schema.$defs.format.enum);
 const dateNow = "date.now";
 
@@ -289,6 +312,9 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
 
 /** Every problem with the manifest, each with a dotted path such as `layout.children[1].text`. */
 export function validateManifest(manifest: unknown): Issue[] {
+  if (typeof manifest === "object" && manifest !== null && (manifest as Record<string, unknown>).formatVersion === 2) {
+    return [{ path: "formatVersion", message: "formatVersion 2 is not accepted yet" }];
+  }
   const result = top.validate(manifest);
   let issues = result.valid ? [] : schemaIssues(shallow, result.errors, "");
   if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) return issues;

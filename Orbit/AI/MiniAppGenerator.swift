@@ -26,8 +26,9 @@ struct MiniAppPrompt: Sendable {
             defs["web"] = nil
             root["$defs"] = .object(defs)
         }
-        if case .array(let required)? = root["required"], !required.contains(.string("layout")) {
-            root["required"] = .array(required + [.string("layout")])
+        if case .array(var required)? = root["required"], !required.contains(.string("layout")) {
+            required.insert(.string("layout"), at: required.firstIndex(of: .string("widgets")) ?? required.endIndex)
+            root["required"] = .array(required)
         }
         return .object(root)
     }
@@ -257,6 +258,10 @@ struct MiniAppGenerator: Sendable {
     }
 
     static func issues(in manifest: MiniAppManifest) -> [String] {
+        // Generation writes version 1 only; this build cannot run web apps yet.
+        if manifest.formatVersion != 1 {
+            return ["formatVersion: must be 1; write the app as a layout"]
+        }
         var issues = MiniAppValidator.issues(in: manifest).map(\.description)
         if manifest.widgets.families.isEmpty {
             issues.append("widgets: add at least a systemSmall layout so the app can be picked in the widget")

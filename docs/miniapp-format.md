@@ -1,4 +1,4 @@
-# App format (formatVersion 1, revision 1.2)
+# App format (formatVersion 1 and 2, revision 2.0)
 
 An app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
 (`group.dev.rudek.orbit`, folder `MiniApps/<id>.json`) and draws them with one SwiftUI renderer in
@@ -23,7 +23,7 @@ values the decoder ignored are only caught by the schema.
 
 | Field | Type | |
 |---|---|---|
-| `formatVersion` | `1` | Format of this document. A newer value is rejected. |
+| `formatVersion` | `1` | Format of this document; `2` is described under [Web apps](#web-apps). A newer value is rejected. |
 | `id` | string | `^[a-z0-9][a-z0-9-]{0,63}$`, unique; names the file. |
 | `name` | string | Shown in the list, the title bar and the widget picker. |
 | `symbol` | string | SF Symbol name, e.g. `figure.walk`. |
@@ -41,28 +41,28 @@ the text of all `text` and `number` components.
 
 ## Web apps
 
-`formatVersion` 2 (revision 2.0) adds web apps: Orbit shows `web.html` full-bleed instead of
-`layout`. `web` is required there and `layout` optional; when present the Apple Watch shows it (the
-watch gets web apps without their page). Everything else is as in version 1: `dataBindings`,
-`widgets` (declarative), `tint`, `symbol`. Version 1 manifests must not have `web`. Older apps skip
-version 2 manifests, and a manifest with a newer `web.bridgeVersion` is skipped like a newer
-`formatVersion`. AI generation in the app still writes version 1 and gets neither this section nor
-the schema's version 2 parts.
+`formatVersion` 2 (revision 2.0) describes web apps: the full-screen app is `web.html` instead of
+`layout`. `web` is required there and `layout` optional; the Apple Watch shows `layout` when
+present. Everything else is as in version 1: `dataBindings`, `widgets` (declarative), `tint`,
+`symbol`. Version 1 manifests must not have `web`. Older apps skip version 2 manifests, and a
+manifest with a newer `web.bridgeVersion` is skipped like a newer `formatVersion`.
+
+Not live yet: this build stores version 2 manifests but does not show them (not in the app, its
+widgets or the watch) until the web runtime ships, and AI generation writes version 1 only. The
+Executor app refuses version 2 for now.
 
 | Field | Type | |
 |---|---|---|
 | `bridgeVersion` | `1` | The `window.orbit` API version the page uses. A newer value is rejected like a newer `formatVersion`. |
 | `html` | string | One self-contained HTML document with `<html>` or `<body>`, inline `<style>` and `<script>`. At most 262 144 UTF-8 bytes; aim for 64 KB. |
-| `actions` | action ids | Optional. Every action the page runs with `orbit.actions.run`: only `health.*`, `calendar.*` and `reminders.*` actions. |
-| `baseStyle` | boolean | Optional. `false` leaves out Orbit's baseline stylesheet. |
+| `actions` | action ids | Optional. Every action the page may run: only `health.*`, `calendar.*` and `reminders.*` actions. |
+| `baseStyle` | boolean | Optional. `false` will leave out Orbit's baseline stylesheet. |
 
-The page runs without network: no `<script src>` (except `data:`), no `<link href>` to the web, no
-`fetch`, images from `data:` and `blob:` only. Orbit injects a Content Security Policy before the
-page's markup and blocks every other load and every navigation, so anything external fails.
-`MiniAppValidator` and the Executor app reject oversized pages, documents without `<html>`/`<body>`,
-external scripts and stylesheets, and actions outside the list above. Shared valid and invalid
-manifests for both live in [`fixtures/manifests`](fixtures/manifests) (`cases.json` names the path
-each invalid one must report).
+The page is planned to run without network, so it must not load files: `MiniAppValidator` rejects
+pages over the limit, documents without `<html>`/`<body>`, `<script src>` other than `data:`,
+`<link href>` other than `data:` or a relative path, and actions outside the list above or listed
+twice. Shared valid and invalid manifests live in [`fixtures/manifests`](fixtures/manifests):
+`cases.json` names the path each invalid one must report and describes the generated size cases.
 
 ## Components
 
@@ -904,6 +904,7 @@ Long value lists:
 (new data keys, formats, optional fields) raise the revision in the title instead and keep
 `formatVersion`. An older app shows a key it does not know as `–` and an unknown format as `plain`.
 
+- 2.0: `formatVersion` 2 for web apps (see [Web apps](#web-apps)); older apps skip such manifests.
 - 1.2: actions, interactive components (`button`, `quickLog`, `stepper`, `toggle`, `field`, `form`)
   and `state`. Older apps skip these components and show `state.*` keys as `–`.
 - 1.1: Health data by type, sleep, workouts, Activity rings and profile keys; text values; the

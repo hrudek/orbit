@@ -1,0 +1,1447 @@
+[
+  {
+    "name": "empty object",
+    "manifest": {},
+    "issues": [
+      {
+        "path": "(manifest)",
+        "message": "missing required field \"formatVersion\""
+      },
+      {
+        "path": "(manifest)",
+        "message": "missing required field \"id\""
+      },
+      {
+        "path": "(manifest)",
+        "message": "missing required field \"name\""
+      },
+      {
+        "path": "(manifest)",
+        "message": "missing required field \"symbol\""
+      },
+      {
+        "path": "(manifest)",
+        "message": "missing required field \"tint\""
+      },
+      {
+        "path": "(manifest)",
+        "message": "missing required field \"version\""
+      },
+      {
+        "path": "(manifest)",
+        "message": "missing required field \"dataBindings\""
+      },
+      {
+        "path": "(manifest)",
+        "message": "missing required field \"layout\""
+      },
+      {
+        "path": "(manifest)",
+        "message": "missing required field \"widgets\""
+      }
+    ]
+  },
+  {
+    "name": "null",
+    "manifest": null,
+    "issues": [
+      {
+        "path": "(manifest)",
+        "message": "must be object"
+      }
+    ]
+  },
+  {
+    "name": "array",
+    "manifest": [],
+    "issues": [
+      {
+        "path": "(manifest)",
+        "message": "must be object"
+      }
+    ]
+  },
+  {
+    "name": "steps example",
+    "manifest": {
+      "formatVersion": 1,
+      "id": "steps",
+      "name": "Steps",
+      "symbol": "figure.walk",
+      "tint": "green",
+      "version": 1,
+      "summary": "Your steps today and your daily goal.",
+      "dataBindings": [
+        "health.steps.today",
+        "health.steps.goal",
+        "health.steps.progress",
+        "health.steps.updated"
+      ],
+      "layout": {
+        "type": "vstack",
+        "spacing": 28,
+        "padding": 24,
+        "children": [
+          {
+            "type": "text",
+            "text": "Today, {date.now:weekday}",
+            "style": "headline",
+            "color": "secondary"
+          },
+          {
+            "type": "zstack",
+            "children": [
+              {
+                "type": "ring",
+                "value": "health.steps.today",
+                "goal": "health.steps.goal",
+                "lineWidth": 22,
+                "size": 240,
+                "color": "tint"
+              },
+              {
+                "type": "vstack",
+                "spacing": 4,
+                "children": [
+                  {
+                    "type": "symbol",
+                    "name": "figure.walk",
+                    "style": "title",
+                    "color": "tint"
+                  },
+                  {
+                    "type": "number",
+                    "value": "health.steps.today",
+                    "format": "number",
+                    "style": "largeTitle",
+                    "weight": "bold"
+                  },
+                  {
+                    "type": "text",
+                    "text": "of {health.steps.goal:number}",
+                    "style": "subheadline",
+                    "color": "secondary"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "vstack",
+            "spacing": 8,
+            "alignment": "leading",
+            "children": [
+              {
+                "type": "hstack",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "{health.steps.progress:percent} of daily goal",
+                    "style": "headline"
+                  },
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "type": "text",
+                    "text": "As of {health.steps.updated:time}",
+                    "style": "footnote",
+                    "color": "secondary"
+                  }
+                ]
+              },
+              {
+                "type": "progress",
+                "value": "health.steps.today",
+                "goal": "health.steps.goal",
+                "color": "tint"
+              }
+            ]
+          }
+        ]
+      },
+      "widgets": {
+        "systemSmall": {
+          "type": "zstack",
+          "expand": true,
+          "children": [
+            {
+              "type": "ring",
+              "value": "health.steps.today",
+              "goal": "health.steps.goal",
+              "lineWidth": 12,
+              "color": "tint"
+            },
+            {
+              "type": "vstack",
+              "spacing": 2,
+              "children": [
+                {
+                  "type": "symbol",
+                  "name": "figure.walk",
+                  "style": "headline",
+                  "color": "tint"
+                },
+                {
+                  "type": "number",
+                  "value": "health.steps.today",
+                  "format": "number",
+                  "style": "title3",
+                  "weight": "bold"
+                },
+                {
+                  "type": "text",
+                  "text": "Steps",
+                  "style": "caption2",
+                  "color": "secondary"
+                }
+              ]
+            }
+          ]
+        },
+        "systemMedium": {
+          "type": "hstack",
+          "spacing": 16,
+          "expand": true,
+          "children": [
+            {
+              "type": "zstack",
+              "children": [
+                {
+                  "type": "ring",
+                  "value": "health.steps.today",
+                  "goal": "health.steps.goal",
+                  "lineWidth": 12,
+                  "size": 120,
+                  "color": "tint"
+                },
+                {
+                  "type": "symbol",
+                  "name": "figure.walk",
+                  "style": "title",
+                  "color": "tint"
+                }
+              ]
+            },
+            {
+              "type": "vstack",
+              "spacing": 4,
+              "alignment": "leading",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Steps today",
+                  "style": "subheadline",
+                  "color": "secondary"
+                },
+                {
+                  "type": "number",
+                  "value": "health.steps.today",
+                  "format": "number",
+                  "style": "largeTitle",
+                  "weight": "bold"
+                },
+                {
+                  "type": "text",
+                  "text": "Goal {health.steps.goal:number}",
+                  "style": "footnote",
+                  "color": "secondary"
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 4
+                },
+                {
+                  "type": "progress",
+                  "value": "health.steps.today",
+                  "goal": "health.steps.goal",
+                  "color": "tint"
+                },
+                {
+                  "type": "text",
+                  "text": "{health.steps.progress:percent} done",
+                  "style": "caption",
+                  "color": "secondary"
+                }
+              ]
+            }
+          ]
+        },
+        "accessoryCircular": {
+          "type": "gauge",
+          "value": "health.steps.today",
+          "goal": "health.steps.goal",
+          "symbol": "figure.walk"
+        },
+        "accessoryRectangular": {
+          "type": "vstack",
+          "spacing": 2,
+          "alignment": "leading",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "symbol",
+                  "name": "figure.walk",
+                  "style": "headline"
+                },
+                {
+                  "type": "text",
+                  "text": "Steps",
+                  "style": "headline"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "{health.steps.today:number} / {health.steps.goal:number}",
+              "style": "body"
+            },
+            {
+              "type": "progress",
+              "value": "health.steps.today",
+              "goal": "health.steps.goal"
+            }
+          ]
+        },
+        "accessoryInline": {
+          "type": "hstack",
+          "children": [
+            {
+              "type": "symbol",
+              "name": "figure.walk"
+            },
+            {
+              "type": "text",
+              "text": "{health.steps.today:number} steps"
+            }
+          ]
+        }
+      }
+    },
+    "issues": []
+  },
+  {
+    "name": "sleep example",
+    "manifest": {
+      "formatVersion": 1,
+      "id": "sleep",
+      "name": "Sleep",
+      "symbol": "bed.double.fill",
+      "tint": "indigo",
+      "version": 1,
+      "summary": "Last night with sleep stages and your weekly average.",
+      "dataBindings": [
+        "health.sleep.asleep",
+        "health.sleep.inBed",
+        "health.sleep.bedtime",
+        "health.sleep.wakeTime",
+        "health.sleep.core",
+        "health.sleep.deep",
+        "health.sleep.rem",
+        "health.sleep.awake",
+        "health.sleep.asleepAvg7d"
+      ],
+      "layout": {
+        "type": "vstack",
+        "spacing": 24,
+        "padding": 24,
+        "alignment": "leading",
+        "children": [
+          {
+            "type": "text",
+            "text": "Last night",
+            "style": "headline",
+            "color": "secondary"
+          },
+          {
+            "type": "number",
+            "value": "health.sleep.asleep",
+            "format": "duration",
+            "style": "largeTitle",
+            "weight": "bold"
+          },
+          {
+            "type": "text",
+            "text": "{health.sleep.bedtime:time} – {health.sleep.wakeTime:time} · {health.sleep.inBed:duration} in bed",
+            "style": "subheadline",
+            "color": "secondary"
+          },
+          {
+            "type": "ring",
+            "value": "health.sleep.asleep",
+            "goal": 28800,
+            "lineWidth": 18,
+            "size": 180,
+            "color": "tint"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "vstack",
+            "spacing": 10,
+            "alignment": "leading",
+            "children": [
+              {
+                "type": "hstack",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "Core"
+                  },
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "type": "text",
+                    "text": "{health.sleep.core:duration}",
+                    "weight": "semibold"
+                  }
+                ]
+              },
+              {
+                "type": "hstack",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "Deep"
+                  },
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "type": "text",
+                    "text": "{health.sleep.deep:duration}",
+                    "weight": "semibold"
+                  }
+                ]
+              },
+              {
+                "type": "hstack",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "REM"
+                  },
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "type": "text",
+                    "text": "{health.sleep.rem:duration}",
+                    "weight": "semibold"
+                  }
+                ]
+              },
+              {
+                "type": "hstack",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "Awake"
+                  },
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "type": "text",
+                    "text": "{health.sleep.awake:duration}",
+                    "weight": "semibold"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "7-day avg: {health.sleep.asleepAvg7d:duration}",
+            "style": "footnote",
+            "color": "secondary"
+          }
+        ]
+      },
+      "widgets": {
+        "systemSmall": {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 6,
+          "children": [
+            {
+              "type": "symbol",
+              "name": "bed.double.fill",
+              "style": "title3",
+              "color": "tint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "number",
+              "value": "health.sleep.asleep",
+              "format": "duration",
+              "style": "title2",
+              "weight": "bold"
+            },
+            {
+              "type": "text",
+              "text": "Avg {health.sleep.asleepAvg7d:duration}",
+              "style": "caption",
+              "color": "secondary"
+            }
+          ]
+        },
+        "accessoryRectangular": {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 2,
+          "children": [
+            {
+              "type": "text",
+              "text": "Sleep",
+              "style": "headline"
+            },
+            {
+              "type": "text",
+              "text": "{health.sleep.asleep:duration}"
+            },
+            {
+              "type": "text",
+              "text": "Deep {health.sleep.deep:duration}",
+              "style": "caption"
+            }
+          ]
+        },
+        "accessoryInline": {
+          "type": "text",
+          "text": "Sleep {health.sleep.asleep:duration}"
+        }
+      }
+    },
+    "issues": []
+  },
+  {
+    "name": "hallo",
+    "manifest": {
+      "formatVersion": 1,
+      "id": "hallo-orbit",
+      "name": "Hallo Orbit",
+      "symbol": "sparkles",
+      "tint": "indigo",
+      "version": 1,
+      "summary": "Kam über Executor aufs Telefon.",
+      "dataBindings": [
+        "health.steps.today"
+      ],
+      "layout": {
+        "type": "vstack",
+        "spacing": 16,
+        "padding": 24,
+        "children": [
+          {
+            "type": "symbol",
+            "name": "sparkles",
+            "size": 48,
+            "color": "tint"
+          },
+          {
+            "type": "text",
+            "text": "Hallo Orbit!",
+            "style": "largeTitle",
+            "weight": "bold"
+          },
+          {
+            "type": "text",
+            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "style": "title3",
+            "color": "secondary"
+          },
+          {
+            "type": "text",
+            "text": "{health.steps.today:number} Schritte bisher.",
+            "style": "body"
+          }
+        ]
+      },
+      "widgets": {
+        "systemSmall": {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "symbol",
+              "name": "sparkles",
+              "style": "title2",
+              "color": "tint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "Hallo Orbit",
+              "style": "headline"
+            },
+            {
+              "type": "text",
+              "text": "{date.now:weekday}",
+              "style": "caption",
+              "color": "secondary"
+            }
+          ]
+        },
+        "accessoryInline": {
+          "type": "text",
+          "text": "Hallo Orbit · {date.now:time}"
+        }
+      }
+    },
+    "issues": []
+  },
+  {
+    "name": "without layout",
+    "manifest": {
+      "formatVersion": 1,
+      "id": "hallo-orbit",
+      "name": "Hallo Orbit",
+      "symbol": "sparkles",
+      "tint": "indigo",
+      "version": 1,
+      "summary": "Kam über Executor aufs Telefon.",
+      "dataBindings": [
+        "health.steps.today"
+      ],
+      "widgets": {
+        "systemSmall": {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "symbol",
+              "name": "sparkles",
+              "style": "title2",
+              "color": "tint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "Hallo Orbit",
+              "style": "headline"
+            },
+            {
+              "type": "text",
+              "text": "{date.now:weekday}",
+              "style": "caption",
+              "color": "secondary"
+            }
+          ]
+        },
+        "accessoryInline": {
+          "type": "text",
+          "text": "Hallo Orbit · {date.now:time}"
+        }
+      }
+    },
+    "issues": [
+      {
+        "path": "(manifest)",
+        "message": "missing required field \"layout\""
+      }
+    ]
+  },
+  {
+    "name": "without widgets",
+    "manifest": {
+      "formatVersion": 1,
+      "id": "hallo-orbit",
+      "name": "Hallo Orbit",
+      "symbol": "sparkles",
+      "tint": "indigo",
+      "version": 1,
+      "summary": "Kam über Executor aufs Telefon.",
+      "dataBindings": [
+        "health.steps.today"
+      ],
+      "layout": {
+        "type": "vstack",
+        "spacing": 16,
+        "padding": 24,
+        "children": [
+          {
+            "type": "symbol",
+            "name": "sparkles",
+            "size": 48,
+            "color": "tint"
+          },
+          {
+            "type": "text",
+            "text": "Hallo Orbit!",
+            "style": "largeTitle",
+            "weight": "bold"
+          },
+          {
+            "type": "text",
+            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "style": "title3",
+            "color": "secondary"
+          },
+          {
+            "type": "text",
+            "text": "{health.steps.today:number} Schritte bisher.",
+            "style": "body"
+          }
+        ]
+      }
+    },
+    "issues": [
+      {
+        "path": "(manifest)",
+        "message": "missing required field \"widgets\""
+      }
+    ]
+  },
+  {
+    "name": "without formatVersion",
+    "manifest": {
+      "id": "hallo-orbit",
+      "name": "Hallo Orbit",
+      "symbol": "sparkles",
+      "tint": "indigo",
+      "version": 1,
+      "summary": "Kam über Executor aufs Telefon.",
+      "dataBindings": [
+        "health.steps.today"
+      ],
+      "layout": {
+        "type": "vstack",
+        "spacing": 16,
+        "padding": 24,
+        "children": [
+          {
+            "type": "symbol",
+            "name": "sparkles",
+            "size": 48,
+            "color": "tint"
+          },
+          {
+            "type": "text",
+            "text": "Hallo Orbit!",
+            "style": "largeTitle",
+            "weight": "bold"
+          },
+          {
+            "type": "text",
+            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "style": "title3",
+            "color": "secondary"
+          },
+          {
+            "type": "text",
+            "text": "{health.steps.today:number} Schritte bisher.",
+            "style": "body"
+          }
+        ]
+      },
+      "widgets": {
+        "systemSmall": {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "symbol",
+              "name": "sparkles",
+              "style": "title2",
+              "color": "tint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "Hallo Orbit",
+              "style": "headline"
+            },
+            {
+              "type": "text",
+              "text": "{date.now:weekday}",
+              "style": "caption",
+              "color": "secondary"
+            }
+          ]
+        },
+        "accessoryInline": {
+          "type": "text",
+          "text": "Hallo Orbit · {date.now:time}"
+        }
+      }
+    },
+    "issues": [
+      {
+        "path": "(manifest)",
+        "message": "missing required field \"formatVersion\""
+      }
+    ]
+  },
+  {
+    "name": "formatVersion 3",
+    "manifest": {
+      "formatVersion": 3,
+      "id": "hallo-orbit",
+      "name": "Hallo Orbit",
+      "symbol": "sparkles",
+      "tint": "indigo",
+      "version": 1,
+      "summary": "Kam über Executor aufs Telefon.",
+      "dataBindings": [
+        "health.steps.today"
+      ],
+      "layout": {
+        "type": "vstack",
+        "spacing": 16,
+        "padding": 24,
+        "children": [
+          {
+            "type": "symbol",
+            "name": "sparkles",
+            "size": 48,
+            "color": "tint"
+          },
+          {
+            "type": "text",
+            "text": "Hallo Orbit!",
+            "style": "largeTitle",
+            "weight": "bold"
+          },
+          {
+            "type": "text",
+            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "style": "title3",
+            "color": "secondary"
+          },
+          {
+            "type": "text",
+            "text": "{health.steps.today:number} Schritte bisher.",
+            "style": "body"
+          }
+        ]
+      },
+      "widgets": {
+        "systemSmall": {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "symbol",
+              "name": "sparkles",
+              "style": "title2",
+              "color": "tint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "Hallo Orbit",
+              "style": "headline"
+            },
+            {
+              "type": "text",
+              "text": "{date.now:weekday}",
+              "style": "caption",
+              "color": "secondary"
+            }
+          ]
+        },
+        "accessoryInline": {
+          "type": "text",
+          "text": "Hallo Orbit · {date.now:time}"
+        }
+      }
+    },
+    "issues": [
+      {
+        "path": "formatVersion",
+        "message": "must be 1"
+      }
+    ]
+  },
+  {
+    "name": "formatVersion string",
+    "manifest": {
+      "formatVersion": "1",
+      "id": "hallo-orbit",
+      "name": "Hallo Orbit",
+      "symbol": "sparkles",
+      "tint": "indigo",
+      "version": 1,
+      "summary": "Kam über Executor aufs Telefon.",
+      "dataBindings": [
+        "health.steps.today"
+      ],
+      "layout": {
+        "type": "vstack",
+        "spacing": 16,
+        "padding": 24,
+        "children": [
+          {
+            "type": "symbol",
+            "name": "sparkles",
+            "size": 48,
+            "color": "tint"
+          },
+          {
+            "type": "text",
+            "text": "Hallo Orbit!",
+            "style": "largeTitle",
+            "weight": "bold"
+          },
+          {
+            "type": "text",
+            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "style": "title3",
+            "color": "secondary"
+          },
+          {
+            "type": "text",
+            "text": "{health.steps.today:number} Schritte bisher.",
+            "style": "body"
+          }
+        ]
+      },
+      "widgets": {
+        "systemSmall": {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "symbol",
+              "name": "sparkles",
+              "style": "title2",
+              "color": "tint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "Hallo Orbit",
+              "style": "headline"
+            },
+            {
+              "type": "text",
+              "text": "{date.now:weekday}",
+              "style": "caption",
+              "color": "secondary"
+            }
+          ]
+        },
+        "accessoryInline": {
+          "type": "text",
+          "text": "Hallo Orbit · {date.now:time}"
+        }
+      }
+    },
+    "issues": [
+      {
+        "path": "formatVersion",
+        "message": "must be 1"
+      }
+    ]
+  },
+  {
+    "name": "v1 with web",
+    "manifest": {
+      "formatVersion": 1,
+      "id": "hallo-orbit",
+      "name": "Hallo Orbit",
+      "symbol": "sparkles",
+      "tint": "indigo",
+      "version": 1,
+      "summary": "Kam über Executor aufs Telefon.",
+      "dataBindings": [
+        "health.steps.today"
+      ],
+      "layout": {
+        "type": "vstack",
+        "spacing": 16,
+        "padding": 24,
+        "children": [
+          {
+            "type": "symbol",
+            "name": "sparkles",
+            "size": 48,
+            "color": "tint"
+          },
+          {
+            "type": "text",
+            "text": "Hallo Orbit!",
+            "style": "largeTitle",
+            "weight": "bold"
+          },
+          {
+            "type": "text",
+            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "style": "title3",
+            "color": "secondary"
+          },
+          {
+            "type": "text",
+            "text": "{health.steps.today:number} Schritte bisher.",
+            "style": "body"
+          }
+        ]
+      },
+      "widgets": {
+        "systemSmall": {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "symbol",
+              "name": "sparkles",
+              "style": "title2",
+              "color": "tint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "Hallo Orbit",
+              "style": "headline"
+            },
+            {
+              "type": "text",
+              "text": "{date.now:weekday}",
+              "style": "caption",
+              "color": "secondary"
+            }
+          ]
+        },
+        "accessoryInline": {
+          "type": "text",
+          "text": "Hallo Orbit · {date.now:time}"
+        }
+      },
+      "web": {
+        "bridgeVersion": 1,
+        "html": "<html></html>"
+      }
+    },
+    "issues": [
+      {
+        "path": "web",
+        "message": "unknown field; the format does not allow it"
+      }
+    ]
+  },
+  {
+    "name": "unknown field",
+    "manifest": {
+      "formatVersion": 1,
+      "id": "hallo-orbit",
+      "name": "Hallo Orbit",
+      "symbol": "sparkles",
+      "tint": "indigo",
+      "version": 1,
+      "summary": "Kam über Executor aufs Telefon.",
+      "dataBindings": [
+        "health.steps.today"
+      ],
+      "layout": {
+        "type": "vstack",
+        "spacing": 16,
+        "padding": 24,
+        "children": [
+          {
+            "type": "symbol",
+            "name": "sparkles",
+            "size": 48,
+            "color": "tint"
+          },
+          {
+            "type": "text",
+            "text": "Hallo Orbit!",
+            "style": "largeTitle",
+            "weight": "bold"
+          },
+          {
+            "type": "text",
+            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "style": "title3",
+            "color": "secondary"
+          },
+          {
+            "type": "text",
+            "text": "{health.steps.today:number} Schritte bisher.",
+            "style": "body"
+          }
+        ]
+      },
+      "widgets": {
+        "systemSmall": {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "symbol",
+              "name": "sparkles",
+              "style": "title2",
+              "color": "tint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "Hallo Orbit",
+              "style": "headline"
+            },
+            {
+              "type": "text",
+              "text": "{date.now:weekday}",
+              "style": "caption",
+              "color": "secondary"
+            }
+          ]
+        },
+        "accessoryInline": {
+          "type": "text",
+          "text": "Hallo Orbit · {date.now:time}"
+        }
+      },
+      "extra": true
+    },
+    "issues": [
+      {
+        "path": "extra",
+        "message": "unknown field; the format does not allow it"
+      }
+    ]
+  },
+  {
+    "name": "bad id",
+    "manifest": {
+      "formatVersion": 1,
+      "id": "Bad ID",
+      "name": "Hallo Orbit",
+      "symbol": "sparkles",
+      "tint": "indigo",
+      "version": 1,
+      "summary": "Kam über Executor aufs Telefon.",
+      "dataBindings": [
+        "health.steps.today"
+      ],
+      "layout": {
+        "type": "vstack",
+        "spacing": 16,
+        "padding": 24,
+        "children": [
+          {
+            "type": "symbol",
+            "name": "sparkles",
+            "size": 48,
+            "color": "tint"
+          },
+          {
+            "type": "text",
+            "text": "Hallo Orbit!",
+            "style": "largeTitle",
+            "weight": "bold"
+          },
+          {
+            "type": "text",
+            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "style": "title3",
+            "color": "secondary"
+          },
+          {
+            "type": "text",
+            "text": "{health.steps.today:number} Schritte bisher.",
+            "style": "body"
+          }
+        ]
+      },
+      "widgets": {
+        "systemSmall": {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "symbol",
+              "name": "sparkles",
+              "style": "title2",
+              "color": "tint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "Hallo Orbit",
+              "style": "headline"
+            },
+            {
+              "type": "text",
+              "text": "{date.now:weekday}",
+              "style": "caption",
+              "color": "secondary"
+            }
+          ]
+        },
+        "accessoryInline": {
+          "type": "text",
+          "text": "Hallo Orbit · {date.now:time}"
+        }
+      }
+    },
+    "issues": [
+      {
+        "path": "id",
+        "message": "must match ^[a-z0-9][a-z0-9-]{0,63}$"
+      }
+    ]
+  },
+  {
+    "name": "unknown data key",
+    "manifest": {
+      "formatVersion": 1,
+      "id": "hallo-orbit",
+      "name": "Hallo Orbit",
+      "symbol": "sparkles",
+      "tint": "indigo",
+      "version": 1,
+      "summary": "Kam über Executor aufs Telefon.",
+      "dataBindings": [
+        "health.nope.today"
+      ],
+      "layout": {
+        "type": "vstack",
+        "spacing": 16,
+        "padding": 24,
+        "children": [
+          {
+            "type": "symbol",
+            "name": "sparkles",
+            "size": 48,
+            "color": "tint"
+          },
+          {
+            "type": "text",
+            "text": "Hallo Orbit!",
+            "style": "largeTitle",
+            "weight": "bold"
+          },
+          {
+            "type": "text",
+            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "style": "title3",
+            "color": "secondary"
+          },
+          {
+            "type": "text",
+            "text": "{health.steps.today:number} Schritte bisher.",
+            "style": "body"
+          }
+        ]
+      },
+      "widgets": {
+        "systemSmall": {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "symbol",
+              "name": "sparkles",
+              "style": "title2",
+              "color": "tint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "Hallo Orbit",
+              "style": "headline"
+            },
+            {
+              "type": "text",
+              "text": "{date.now:weekday}",
+              "style": "caption",
+              "color": "secondary"
+            }
+          ]
+        },
+        "accessoryInline": {
+          "type": "text",
+          "text": "Hallo Orbit · {date.now:time}"
+        }
+      }
+    },
+    "issues": [
+      {
+        "path": "dataBindings[0]",
+        "message": "unknown data key \"health.nope.today\"; see \"Data keys\" in the miniapps skill"
+      },
+      {
+        "path": "layout.children[3].text",
+        "message": "\"health.steps.today\" is missing from dataBindings"
+      }
+    ]
+  },
+  {
+    "name": "layout not an object",
+    "manifest": {
+      "formatVersion": 1,
+      "id": "hallo-orbit",
+      "name": "Hallo Orbit",
+      "symbol": "sparkles",
+      "tint": "indigo",
+      "version": 1,
+      "summary": "Kam über Executor aufs Telefon.",
+      "dataBindings": [
+        "health.steps.today"
+      ],
+      "layout": 5,
+      "widgets": {
+        "systemSmall": {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "symbol",
+              "name": "sparkles",
+              "style": "title2",
+              "color": "tint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "Hallo Orbit",
+              "style": "headline"
+            },
+            {
+              "type": "text",
+              "text": "{date.now:weekday}",
+              "style": "caption",
+              "color": "secondary"
+            }
+          ]
+        },
+        "accessoryInline": {
+          "type": "text",
+          "text": "Hallo Orbit · {date.now:time}"
+        }
+      }
+    },
+    "issues": [
+      {
+        "path": "layout",
+        "message": "must be object"
+      },
+      {
+        "path": "layout",
+        "message": "must be a component object with a type"
+      }
+    ]
+  },
+  {
+    "name": "unknown component",
+    "manifest": {
+      "formatVersion": 1,
+      "id": "hallo-orbit",
+      "name": "Hallo Orbit",
+      "symbol": "sparkles",
+      "tint": "indigo",
+      "version": 1,
+      "summary": "Kam über Executor aufs Telefon.",
+      "dataBindings": [
+        "health.steps.today"
+      ],
+      "layout": {
+        "type": "carousel"
+      },
+      "widgets": {
+        "systemSmall": {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "symbol",
+              "name": "sparkles",
+              "style": "title2",
+              "color": "tint"
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "Hallo Orbit",
+              "style": "headline"
+            },
+            {
+              "type": "text",
+              "text": "{date.now:weekday}",
+              "style": "caption",
+              "color": "secondary"
+            }
+          ]
+        },
+        "accessoryInline": {
+          "type": "text",
+          "text": "Hallo Orbit · {date.now:time}"
+        }
+      }
+    },
+    "issues": [
+      {
+        "path": "layout.type",
+        "message": "unknown component type \"carousel\"; use one of vstack, hstack, zstack, text, number, ring, progress, gauge, symbol, spacer, divider, button, quickLog, stepper, toggle, field, form"
+      }
+    ]
+  },
+  {
+    "name": "v1 fixture without layout",
+    "manifest": {
+      "formatVersion": 1,
+      "id": "fixture-v1",
+      "name": "Fixture v1",
+      "symbol": "star",
+      "tint": "green",
+      "version": 1,
+      "dataBindings": [
+        "health.steps.today"
+      ],
+      "widgets": {
+        "systemSmall": {
+          "type": "text",
+          "text": "{health.steps.today:number}"
+        }
+      }
+    },
+    "issues": [
+      {
+        "path": "(manifest)",
+        "message": "missing required field \"layout\""
+      }
+    ]
+  }
+]
