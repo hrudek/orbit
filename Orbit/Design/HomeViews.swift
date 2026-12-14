@@ -127,14 +127,12 @@ private struct BergseeHome: View {
 private struct ClockText: View {
     let date: Date
     let size: CGFloat
-    var alignment: TextAlignment = .center
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
         Text(tracked(date.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute())))
             .font(theme.clockFont(size))
             .monospacedDigit()
-            .multilineTextAlignment(alignment)
             .foregroundStyle(theme.primary)
             .lineLimit(1)
             .minimumScaleFactor(0.5)

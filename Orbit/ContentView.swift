@@ -458,7 +458,7 @@ struct ContentView: View {
         swipeCancelled = homeDragging
     }
 
-    /// Slides a pulled drawer, sidebar back out: the swipe stopped short, or the drag was cancelled.
+    /// Slides a pulled drawer or sidebar back out: the swipe stopped short, or the drag was cancelled.
     private func settleBackIfPulled() {
         guard drawerPull != nil, !pullSettling else { return }
         pullSettling = true
