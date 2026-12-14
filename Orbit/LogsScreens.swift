@@ -6,6 +6,8 @@ import FoundationModels
 struct LogsScreen: View {
     let model: OrbitModel
     let logs: LogsModel
+    /// Home in the Duo's system bar, as in the chat and builder sheets.
+    let home: () -> Void
     @State private var filter = LogFilter()
     @State private var selection = Set<OrbitLogEntry.ID>()
     @State private var editMode = EditMode.inactive
@@ -19,6 +21,8 @@ struct LogsScreen: View {
     @State private var openFailure: OpenFailure?
     @State private var exportFailure: ExportFailure?
     @Environment(\.openURL) private var openURL
+    @Environment(\.orbitSystemColumn) private var hasSystemColumn
+    private let keyboard = KeyboardState.shared
 
     private var filtered: [OrbitLogEntry] { filter.apply(to: logs.entries, now: .now) }
 
@@ -187,6 +191,9 @@ struct LogsScreen: View {
                 Button("Clear Orbit log", systemImage: "trash", role: .destructive) { confirmClear = true }
             }
         }
+        if hasSystemColumn {
+            SheetHomeItems(home: home, keyboardVisible: keyboard.isVisible)
+        }
     }
 
     private var filterMenu: some View {
@@ -310,11 +317,8 @@ private struct LogToastOverlay: ViewModifier {
         content
             .overlay(alignment: .bottom) {
                 if let toast {
-                    Text(toast.message)
-                        .font(.subheadline.weight(.medium))
-                        .padding(.horizontal, OrbitSpacing.m)
-                        .padding(.vertical, OrbitSpacing.xs)
-                        .background(.regularMaterial, in: Capsule())
+                    OrbitIsland(text: toast.message) { EmptyView() }
+                        .allowsHitTesting(false)
                         .padding(.bottom, OrbitSpacing.m)
                         .transition(.opacity)
                 }
@@ -323,10 +327,8 @@ private struct LogToastOverlay: ViewModifier {
             .task(id: toast?.id) {
                 guard let toast else { return }
                 AccessibilityNotification.Announcement(toast.message).post()
-                do {
-                    try await Task.sleep(for: .seconds(voiceOver ? OrbitMotion.toastAccessible : OrbitMotion.toast))
-                    self.toast = nil
-                } catch {}
+                try? await Task.sleep(for: .seconds(voiceOver ? OrbitMotion.toastAccessible : OrbitMotion.toast))
+                if !Task.isCancelled { self.toast = nil }
             }
     }
 }
