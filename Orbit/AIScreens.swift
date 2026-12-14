@@ -560,25 +560,24 @@ struct MiniAppComposerSheet: View {
                     Text(composer.original == nil ? "Ask, tell, or build anything" : "What should change?")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("\(provider.title) turns this into a manifest built from Orbit’s components. Apps only show data Orbit knows and never run code.")
+                        Text(executor.isConnected
+                             ? "Simple apps are built right here by \(provider.title) from Orbit’s components. Bigger apps go to T3 Code, which builds and tests them on your server."
+                             : "\(provider.title) builds the app from Orbit’s components. Apps only show data Orbit knows.")
                         if provider == .appleIntelligence {
                             Text(AIProvidersScreen.onDeviceHint)
                         }
                     }
-                    // The footer fills the empty part of the sheet: a tap there hides the keyboard.
-                    .frame(maxWidth: .infinity, minHeight: 240, alignment: .topLeading)
-                    .contentShape(.rect)
-                    .onTapGesture { focused = false }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            // A tap on the empty part of the sheet hides the keyboard.
+            .background { Color.clear.contentShape(.rect).onTapGesture { focused = false } }
             .onAppear { focused = true }
         case .generating:
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     RequestBubble(text: request)
-                    Label(composer.build?.state == .queued ? "Waiting for another build to finish …"
-                          : "\(provider.title) is building your app …", systemImage: "sparkles")
+                    Label(generatingHeadline, systemImage: "sparkles")
                         .font(.subheadline)
                         .foregroundStyle(theme.primary)
                     if let decision = composer.build?.decision {
@@ -586,21 +585,21 @@ struct MiniAppComposerSheet: View {
                             .font(.footnote)
                             .foregroundStyle(theme.secondary)
                     }
-                    BuildSteps(done: composer.build.map(Self.stepsDone) ?? 0, working: composer.build?.state != .queued)
+                    BuildSteps(state: composer.build?.state ?? .queued)
                     HStack(spacing: 10) {
                         Button("Continue in background", systemImage: "arrow.down.right.and.arrow.up.left") {
                             composer.continueInBackground()
                             dismiss()
                         }
                         .buttonStyle(.borderedProminent)
-                        Button("Cancel", role: .cancel) { composer.cancel() }
+                        Button("Cancel build", role: .destructive) { composer.cancel() }
                             .buttonStyle(.bordered)
                     }
                     if composer.canSwitchToT3 {
                         Button("Build with T3 Code instead", systemImage: "terminal") { composer.switchToT3() }
                             .buttonStyle(.bordered)
                     }
-                    Text("You can close this sheet. Orbit keeps building, adds the app to Apps and opens it when it is ready.")
+                    Text("You can close this sheet; the build keeps running. Follow progress on Home and tap the finished build to open it.")
                         .font(.footnote)
                         .foregroundStyle(theme.secondary)
                 }
@@ -616,7 +615,7 @@ struct MiniAppComposerSheet: View {
                 Text(message)
             } actions: {
                 HStack {
-                    Button("OK") { composer.back() }
+                    Button("Edit request") { composer.back() }
                         .buttonStyle(.bordered)
                     Button("Retry", systemImage: "arrow.clockwise") { composer.retry() }
                         .buttonStyle(.borderedProminent)
@@ -644,12 +643,10 @@ struct MiniAppComposerSheet: View {
         }
     }
 
-    private static func stepsDone(_ build: MiniAppBuild) -> Int {
-        switch build.state {
-        case .validating: 1
-        case .dataAccess, .adding, .done: 2
-        default: 0
-        }
+    /// While queued, a retry notice (such as a connection that dropped) says more than "waiting for another build".
+    private var generatingHeadline: String {
+        guard composer.build?.state == .queued else { return "\(provider.title) is building your app …" }
+        return composer.build?.notice ?? "Waiting for another build to finish …"
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -666,8 +663,9 @@ struct MiniAppComposerSheet: View {
         }
     }
 
+    /// While building, closing the sheet keeps the build running, so the button says "Close", not "Cancel".
     @ViewBuilder private var cancelButton: some View {
-        Button("Cancel") { dismiss() }
+        Button(composer.phase == .generating ? "Close" : "Cancel") { dismiss() }
     }
 
     @ViewBuilder private var confirmButton: some View {
@@ -704,20 +702,17 @@ private struct RequestBubble: View {
     }
 }
 
-/// What building a mini-app does, step by step: the model writes the manifest, Orbit's validator checks it
-/// against the component catalog, and Orbit adds it to Apps.
-private struct BuildSteps: View {
-    /// How many steps are finished.
-    let done: Int
-    /// The model is still working on the next step.
-    let working: Bool
+/// What building a mini-app does, step by step (`BuildState.steps`, the same list the Builds sheet shows).
+struct BuildSteps: View {
+    let state: BuildState
     @Environment(\.orbitTheme) private var theme
 
-    private static let steps = ["Writing the manifest", "Checking against the component catalog", "Adding to Apps"]
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(Self.steps.enumerated()), id: \.offset) { index, step in
+        // The 0-based index of the running step; `done` counts past the last one.
+        let done = (state.stepNumber ?? 0) - (state == .done ? 0 : 1)
+        let working = state.isRunning
+        VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
+            ForEach(Array(BuildState.steps.enumerated()), id: \.offset) { index, step in
                 HStack(spacing: 8) {
                     if index < done {
                         Image(systemName: "checkmark.circle.fill")
@@ -729,7 +724,7 @@ private struct BuildSteps: View {
                         Image(systemName: "circle")
                             .foregroundStyle(theme.tertiary)
                     }
-                    Text(step)
+                    Text(step.title)
                         .font(.footnote)
                         .foregroundStyle(index <= done ? theme.primary : theme.secondary)
                 }
