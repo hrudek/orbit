@@ -46,7 +46,10 @@ struct ContentView: View {
         GeometryReader { geometry in
             // The inner (unfolded) display is big in both orientations (about 700 × 1000 pt); the outer display
             // and a phone, also in landscape, are not.
-            let wide = min(geometry.size.width, geometry.size.height) >= 560 && geometry.size.width >= 600
+            // The keyboard counts as a bottom safe-area inset, so the height is measured with it: an open keyboard
+            // must not turn the inner display narrow and close the sidebar or rail.
+            let height = geometry.size.height + geometry.safeAreaInsets.bottom
+            let wide = min(geometry.size.width, height) >= 560 && geometry.size.width >= 600
             // The iPhone Duo's system column is a trailing inset in portrait, which other iPhones don't have.
             let column = wide || (geometry.safeAreaInsets.trailing > 20 && geometry.size.height > geometry.size.width)
             shell(wide: wide, column: column, size: geometry.size)
@@ -206,11 +209,14 @@ struct ContentView: View {
                                 .orbitSurface(.panel, in: Rectangle())
                                 .ignoresSafeArea()
                         }
+                        // The keyboard slides over the sidebar instead of squeezing it.
+                        .ignoresSafeArea(.keyboard)
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 } else if showsRail {
                     OrbitRail(content: sidebarContent, needsAttention: needsAttention, openDrawer: { setDrawer(true) },
                               collapse: { setSidebarCollapsed(true) })
                         .padding(10)
+                        .ignoresSafeArea(.keyboard)
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 }
                 NavigationStack(path: $path) {
