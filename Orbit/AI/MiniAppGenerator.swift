@@ -471,6 +471,7 @@ struct MiniAppGenerator: Sendable {
     }
 
     func generate(_ request: MiniAppRequest, progress: @escaping @Sendable (Step) -> Void = { _ in }) async throws -> MiniAppManifest {
+        if !webApps, request.current?.isWebApp == true { throw AIError.webAppOnDevice }
         let format = webApps ? MiniAppPrompt.format(instruction: request.instruction, current: request.current) : .layout
         let interactive = MiniAppPrompt.isInteractive(instruction: request.instruction, current: request.current)
         // A web page is large: one repair round with the validator's issues, not more.

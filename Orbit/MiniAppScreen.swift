@@ -19,6 +19,8 @@ struct MiniAppScreen: View {
     var history: [MiniAppHistory.Entry] = []
     /// Runs the actions of interactive components; the snapshot already holds the mini-app's state.
     let actions: ActionRunner
+    /// Edit with AI is offered: Apple Intelligence writes layouts only, so it cannot edit a web app.
+    var canEdit = true
     /// Just built by the AI: the bar offers "Discard", the undo for an app the person doesn't like.
     var justBuilt = false
     /// Back in the system column does something other than Home (see `SystemColumnToolbar`).
@@ -124,8 +126,10 @@ struct MiniAppScreen: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(.red)
             }
-            OrbitEditButton { perform(.edit) }
-                .orbitSurface(.panel, in: Capsule())
+            if canEdit {
+                OrbitEditButton { perform(.edit) }
+                    .orbitSurface(.panel, in: Capsule())
+            }
             Menu {
                 moreItems
             } label: {
@@ -189,8 +193,10 @@ struct MiniAppScreen: View {
 
     /// The bar's actions as symbol-only system bar items, in order: Edit, More, Discard while just built; Home follows.
     @ViewBuilder private var columnActions: some View {
-        Button("Edit with AI", systemImage: "sparkles") { perform(.edit) }
-            .labelStyle(.iconOnly)
+        if canEdit {
+            Button("Edit with AI", systemImage: "sparkles") { perform(.edit) }
+                .labelStyle(.iconOnly)
+        }
         Menu("More", systemImage: "ellipsis") { moreItems }
             .labelStyle(.iconOnly)
         if justBuilt {
@@ -201,7 +207,9 @@ struct MiniAppScreen: View {
 
     @ViewBuilder private var moreItems: some View {
         Section("\(app.name) · \(status)") {
-            Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
+            if canEdit {
+                Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
+            }
             if !history.isEmpty {
                 Menu("Restore Previous Version", systemImage: "clock.arrow.circlepath") {
                     ForEach(history) { entry in

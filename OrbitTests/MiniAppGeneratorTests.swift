@@ -236,8 +236,8 @@ struct WebAppGenerationTests {
     static let page = """
     <!doctype html><html lang="de"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\
     <style>body{padding:env(safe-area-inset-top) 16px}</style></head><body><ul id="list"></ul><script>
-    orbit.data.get({source: 'calendar'}).then(events => {
-      list.innerHTML = events.map(e => `<li>${e.title}</li>`).join('')
+    orbit.data.get({source: 'calendar'}).then(calendar => {
+      list.innerHTML = calendar.events.map(e => `<li>${e.title}</li>`).join('')
     })
     </script></body></html>
     """
@@ -352,6 +352,17 @@ struct WebAppGenerationTests {
             .generate(MiniAppRequest(instruction: "Ein Dashboard", target: .new(existingIDs: [])))
         #expect(manifest.formatVersion == 1)
         #expect(!provider.conversations[0].system.contains(MiniAppPrompt.webGuide))
+    }
+
+    @Test func withoutWebAppsAWebAppIsNotEdited() async throws {
+        let current = try MiniAppManifest.decode(Data(Self.webApp().utf8))
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        await #expect(throws: AIError.webAppOnDevice) {
+            try await generator(provider, webApps: false)
+                .generate(MiniAppRequest(instruction: "Mach es blau", current: current,
+                                         target: .replace(id: current.id, version: current.version)))
+        }
+        #expect(provider.conversations.isEmpty)
     }
 
     @Test func pagesMayUseHttpsButNotPlainHttpOrActions() {
