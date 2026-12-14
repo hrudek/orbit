@@ -264,7 +264,7 @@ struct MiniAppScreen: View {
             }
             PinMenuItems(isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
             if hasConflict && executorDeleted {
-                Button("Accept Executor Deletion …", systemImage: "trash", role: .destructive) { perform(.takeExecutorVersion) }
+                Button("Accept Executor deletion …", systemImage: "trash", role: .destructive) { perform(.takeExecutorVersion) }
             } else if hasConflict {
                 Button("Use the Executor version", systemImage: "arrow.down.circle") { perform(.takeExecutorVersion) }
             }

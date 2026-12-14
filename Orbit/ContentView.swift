@@ -201,7 +201,9 @@ struct ContentView: View {
             .tint(theme.accent)
         }
         .sheet(isPresented: $logsShown) {
-            LogsScreen(model: model, logs: .shared)
+            LogsScreen(model: model, logs: .shared, home: goHome)
+                .environment(\.orbitTheme, theme)
+                .environment(\.orbitSystemColumn, hasSystemColumn)
                 .tint(theme.accent)
         }
         .sheet(isPresented: $offerDataAccess) {
