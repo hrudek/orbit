@@ -404,7 +404,8 @@ final class MiniAppSyncer: Sendable {
         return report
     }
 
-    /// Syncs in a row that may fail to read an unreadable app again before it is given up (and reported as skipped).
+    /// Syncs in a row that may fail to read an unreadable app again before it is given up (and reported as skipped);
+    /// a network or server failure does not count.
     static let maxUnreadableFetches = 5
 
     /// A new build reads the apps an older one skipped again, each by id with `get`. One that is gone is dropped
@@ -414,6 +415,7 @@ final class MiniAppSyncer: Sendable {
         guard state.reader != applier.reader else { return MiniAppSyncReport() }
         let skipped = state.unreadable ?? [:]
         var kept: [String: Int] = [:]
+        var unreachable: Set<String> = []
         var changes: [MiniAppChangeSet.Change] = []
         for (id, revision) in skipped.sorted(by: { $0.key < $1.key }) {
             do {
@@ -425,6 +427,7 @@ final class MiniAppSyncer: Sendable {
                 throw ExecutorError.unauthorized
             } catch {
                 kept[id] = revision
+                if TransientFailure.isTransient(error) { unreachable.insert(id) }
             }
         }
         state.unreadable = nil
@@ -433,13 +436,13 @@ final class MiniAppSyncer: Sendable {
         let failures = state.unreadableFailures ?? [:]
         var counted: [String: Int] = [:]
         for (id, revision) in kept {
-            let count = (failures[id] ?? 0) + 1
+            let count = (failures[id] ?? 0) + (unreachable.contains(id) ? 0 : 1)
             if count >= Self.maxUnreadableFetches {
                 kept[id] = nil
                 report.failed.removeAll { $0.id == id }
                 report.skipped.append(.init(id: id, reason: "nach \(count) Fehlversuchen aufgegeben"))
             } else {
-                counted[id] = count
+                if count > 0 { counted[id] = count }
                 state.markUnreadable(id, revision: revision)
             }
         }
