@@ -2,21 +2,44 @@ import Observation
 import SwiftUI
 import UIKit
 
-/// Whether the software keyboard is up, for the dismiss item in the system column.
+/// Whether the software keyboard is up, for the dismiss item in the system column, and where its top edge lands,
+/// for home.
 @MainActor
 @Observable
 final class KeyboardState {
     static let shared = KeyboardState()
 
     private(set) var isVisible = false
+    /// The keyboard's top edge in screen points once it has settled; nil while it is hidden. Changes inside the
+    /// keyboard's own animation, so views that follow it move with the keyboard.
+    private(set) var top: CGFloat?
 
     private init() {
         let center = NotificationCenter.default
+        center.addObserver(forName: UIResponder.keyboardWillChangeFrameNotification, object: nil, queue: .main) { note in
+            let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
+            let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
+            MainActor.assumeIsolated { KeyboardState.shared.follow(end: end, duration: duration) }
+        }
         center.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { KeyboardState.shared.isVisible = true }
         }
         center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { KeyboardState.shared.isVisible = false }
+            MainActor.assumeIsolated {
+                KeyboardState.shared.isVisible = false
+                KeyboardState.shared.follow(end: nil, duration: 0.25)
+            }
+        }
+    }
+
+    private func follow(end: CGRect?, duration: Double) {
+        // A frame below the screen (or an empty one) means no keyboard over the content.
+        let screen = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.screen }.first
+        let newTop = end.flatMap { $0.isEmpty || $0.minY >= (screen?.bounds.maxY ?? .infinity) ? nil : $0.minY }
+        guard newTop != top else { return }
+        // The spring the system keyboard slides with (its curve has no public name), so a follower stays on its edge.
+        withAnimation(duration > 0 ? .interpolatingSpring(mass: 3, stiffness: 1000, damping: 500) : nil) {
+            top = newTop
         }
     }
 
@@ -53,5 +76,80 @@ extension View {
                 }
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// Marks the field that must stay above the keyboard inside a `liftsAboveKeyboard()` view.
+private struct KeyboardLiftField: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+/// Moves the view up by exactly as much as the keyboard would cover its marked field (plus a margin), in step with
+/// the keyboard; it stays put when the field is clear of the keyboard. The layout itself never changes, so use it
+/// on a view that ignores the keyboard safe area.
+private struct LiftsAboveKeyboard: ViewModifier {
+    let margin: CGFloat
+    /// The marked field's bottom in the view's own space, which the lift doesn't move.
+    @State private var fieldBottom: CGFloat?
+    /// The view's top in screen space, measured outside the lift.
+    @State private var viewTop: CGFloat = 0
+    private var keyboard = KeyboardState.shared
+
+    init(margin: CGFloat) {
+        self.margin = margin
+    }
+
+    /// How far the keyboard would cover the field, plus the margin; 0 when it doesn't or is hidden.
+    private var lift: CGFloat {
+        guard let fieldBottom, let top = keyboard.top else { return 0 }
+        return max(0, viewTop + fieldBottom + margin - top)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .backgroundPreferenceValue(KeyboardLiftField.self) { anchor in
+                GeometryReader { proxy in
+                    Color.clear.onChange(of: anchor.map { proxy[$0].maxY }, initial: true) { fieldBottom = $1 }
+                }
+            }
+            .offset(y: -lift)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { viewTop = $0 }
+    }
+}
+
+/// Fades the view out and lets it sink a little while the keyboard is up, in step with the keyboard.
+private struct HidesWithKeyboard: ViewModifier {
+    private var keyboard = KeyboardState.shared
+
+    init() {}
+
+    func body(content: Content) -> some View {
+        let hidden = keyboard.top != nil
+        content
+            .opacity(hidden ? 0 : 1)
+            .offset(y: hidden ? 24 : 0)
+            .allowsHitTesting(!hidden)
+            .accessibilityHidden(hidden)
+    }
+}
+
+extension View {
+    /// The field a `liftsAboveKeyboard()` ancestor keeps visible.
+    func keyboardLiftField() -> some View {
+        anchorPreference(key: KeyboardLiftField.self, value: .bounds) { $0 }
+    }
+
+    /// See `LiftsAboveKeyboard`.
+    func liftsAboveKeyboard(margin: CGFloat = 12) -> some View {
+        modifier(LiftsAboveKeyboard(margin: margin))
+    }
+
+    /// Hides the view (the dock, the arc) while the keyboard is up.
+    func hidesWithKeyboard() -> some View {
+        modifier(HidesWithKeyboard())
     }
 }
