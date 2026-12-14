@@ -12,7 +12,7 @@ publish an app with `tools.orbit.miniapps.put`; the phone pulls it with
 | `miniapps.validate({ manifest })` | query | `{ valid, issues: [{ path, message }] }`; stores nothing. |
 | `miniapps.put({ manifest, source?, baseRevision? })` | mutation | Validates, then stores by `manifest.id` and bumps the revision. Invalid manifests fail with every issue. With `baseRevision` (the revision the caller last read, 0 for a new id) it fails with `MINIAPP_CONFLICT` when the stored revision differs; without it, it replaces unconditionally. An identical manifest returns `changed: false` without a new revision; a different `source` is saved, also without a new revision, since the phone does not use it. |
 | `miniapps.delete({ id })` | mutation | Marks it deleted and bumps the revision; `deleted: false` when it was not stored. |
-| `miniapps.changes({ sinceRevision })` | query | `{ revision, changes }`: each app whose revision is newer, with its manifest or `deleted: true`. |
+| `miniapps.changes({ sinceRevision })` | query | `{ revision, changes, hasMore }`: apps whose revision is newer, with manifest or `deleted: true`, up to about 4 MB per page. Call again with the returned `revision` while `hasMore`. |
 
 Orbit ships no apps of its own: every id is free, including `steps` and `sleep`, which this
 store holds as normal apps (`docs/examples/`).
@@ -34,12 +34,19 @@ Agents learn the format from the packaged skill
 is checked against the schema entry for its `type`, so an error names the component's own field
 (`layout.children[1].style: must be one of …`) instead of one failed `oneOf` for the whole layout.
 
-The schema covers formatVersion 1 and 2. For now the validator checks against its version 1 part
-(`versionOne`) and refuses version 2 (web apps) with `formatVersion 2 is not accepted yet`;
-`test/v1-issues.golden.json` keeps the version 1 issues identical to before. `externalResources`
-already implements the page rule the iOS app applies to `web.html`: any `<script src>`, any
-`<link href>` and any `<base>`, `<iframe>`, `<object>` or `<embed>`, scanning the whole text.
-The shared fixtures in `docs/fixtures/manifests` run in both test suites.
+The schema covers formatVersion 1 and 2. A `formatVersion` 2 manifest (a web app) is checked against it as is:
+`web: { bridgeVersion: 1, html, actions?, baseStyle? }` is required, `layout` is optional, `widgets` stays
+required. `html` is at most 262144 UTF-8 bytes (counted in bytes), needs `<html` or `<body`, and passes
+`externalResources` (the page rule the iOS app applies: any `<script src>`, any `<link href>` and any `<base>`,
+`<iframe>`, `<object>` or `<embed>`). `web.actions` may only name catalog `health.*`, `calendar.*` and
+`reminders.*` actions. Every other manifest is checked against the version 1 part of the schema
+(`versionOne`), so version 1 issues stay as before (`test/v1-issues.golden.json`); version 1 may not carry
+`web`. The shared fixtures in `docs/fixtures/manifests` run in both test suites. The store keeps manifests
+as is, so there is no migration. [`examples/web-hello.json`](examples/web-hello.json) is a minimal web app.
+
+On the wire a 256 KB page grows with JSON escaping (measured in `test/validate.test.ts`): typical code about
+1.2× in the manifest and 1.5× in an MCP `tools/call` result (escaped twice); worst case, all quotes, 2× and 4×.
+So `miniapps.changes` pages by size, see [IOS-CLIENT.md](IOS-CLIENT.md).
 
 The schema has one source, `docs/miniapp.schema.json`. [`schema.ts`](schema.ts) is generated from
 it, and the data keys, formats and component types the validator uses are read from it. The data

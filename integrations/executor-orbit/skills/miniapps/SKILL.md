@@ -27,9 +27,9 @@ phone meanwhile is not overwritten; on `MINIAPP_CONFLICT`, `get` it again and me
 
 ## Manifest
 
-All fields except `summary` are required:
+All fields except `summary`, `state` and `web` are required. `layout` is required for `formatVersion` 1 and optional for 2, which requires `web`:
 
-- `formatVersion`: `1`. Version 2 (web apps) is not accepted yet.
+- `formatVersion`: `1` (declarative layout), or `2` for a web app (`web` required; not allowed in 1).
 - `id`: `^[a-z0-9][a-z0-9-]{0,63}$`, such as `hallo-orbit`. It names the app; `put` with the same id replaces it.
 - `name`: shown in the list, the title bar and the widget picker.
 - `symbol`: an SF Symbol name, such as `figure.walk`, `sparkles`, `cup.and.saucer`.
@@ -38,13 +38,30 @@ All fields except `summary` are required:
 - `summary`: optional, one line.
 - `dataBindings`: every data key the layouts read, except `date.now`. `[]` when none.
 - `state`: optional, values the app keeps on the phone (see [State and actions](#state-and-actions)).
-- `layout`: the full-screen component.
+- `web`: `{ bridgeVersion: 1, html, actions?, baseStyle? }`, see [Web apps](#web-apps). Required for `formatVersion` 2.
+- `layout`: the full-screen component. Optional for `formatVersion` 2.
 - `widgets`: `{}` or components for `systemSmall`, `systemMedium`, `systemLarge`,
   `accessoryCircular`, `accessoryRectangular`, `accessoryInline`. Large falls back to medium,
   medium to small; lock screen families have no fallback. `accessoryInline` shows one line: the
   first symbol and the text of all `text` and `number` components.
 
 No other fields are allowed, in the manifest or in a component.
+
+## Web apps
+
+Prefer a web app for an app's own screen: `formatVersion` 2 with `web.html`, one self-contained HTML
+document with full HTML, CSS and JS that the iOS app shows in a sandboxed web view (no network). It
+talks to the phone through the `window.orbit` bridge; the API is documented in
+[`docs/orbit.d.ts`](https://github.com/hrudek/orbit/blob/main/docs/orbit.d.ts) in the Orbit repo.
+
+- `web.bridgeVersion`: `1`, required; a newer one is rejected.
+- `web.html`: hard limit 262144 UTF-8 bytes (256 KB); aim for about 64 KB. It must contain `<html` or `<body`.
+- Inline everything: no `<script src>`, `<link href>`, `<base>`, `<iframe>`, `<object>` or `<embed>`.
+- `web.actions`: optional, every action id the page runs with `orbit.actions.run`; only `health.*`,
+  `calendar.*` and `reminders.*` actions from [Actions](#actions) are allowed.
+- `web.baseStyle`: optional, `false` drops Orbit's baseline stylesheet.
+- `layout` is optional (the Watch uses it when present); `widgets` is still required (`{}` for none) and stays
+  declarative. See `examples/web-hello.json`.
 
 ## Components
 

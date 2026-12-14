@@ -1,4 +1,5 @@
 import { Validator, type OutputUnit, type Schema } from "@cfworker/json-schema";
+import { utf8Bytes } from "./revision.js";
 import { manifestSchema } from "./schema.js";
 
 export type Issue = { path: string; message: string };
@@ -6,9 +7,9 @@ export type Issue = { path: string; message: string };
 type ManifestSchema = Schema & { $defs: Record<string, Schema & { enum?: string[] }> };
 
 /**
- * The shared schema covers formatVersion 1 and 2. This app accepts version 1 only for now (the phone cannot run
- * web apps yet), so everything here validates against the version 1 projection: no `web`, no if/then/else,
- * formatVersion 1 and `layout` required. Same projection as MiniAppPrompt.versionOne in the iOS app.
+ * The shared schema covers formatVersion 1 and 2. Every manifest that is not formatVersion 2 validates against
+ * the version 1 projection: no `web`, no if/then/else, formatVersion 1 and `layout` required, so version 1
+ * issues stay exactly as they were. Same projection as MiniAppPrompt.versionOne in the iOS app.
  */
 export function versionOne(shared: unknown): ManifestSchema {
   const root = structuredClone(shared) as Record<string, any>;
@@ -125,6 +126,12 @@ const shallow = structuredClone(schema);
 shallow.$defs.node = { type: "object", required: ["type"], properties: { type: { type: "string" } } };
 const full = new Validator(schema, "2020-12", false);
 const top = new Validator(shallow, "2020-12", false);
+// formatVersion 2 is checked against the shared schema itself (components are the same definitions).
+const sharedSchema = manifestSchema as unknown as ManifestSchema;
+const sharedShallow = structuredClone(sharedSchema);
+sharedShallow.$defs.node = shallow.$defs.node;
+const sharedFull = new Validator(sharedSchema, "2020-12", false);
+const sharedTop = new Validator(sharedShallow, "2020-12", false);
 const definitionValidator = (name: string) =>
   new Validator({ $id: schema.$id, $defs: schema.$defs, $ref: `#/$defs/${name}` } as Schema, "2020-12", false);
 const dataKeyValidator = definitionValidator("dataKey");
@@ -158,7 +165,7 @@ function schemaAt(root: Schema, keywordLocation: string): unknown {
   return node;
 }
 
-const wrapperKeywords = new Set(["properties", "items", "prefixItems", "$ref", "allOf", "anyOf", "oneOf", "additionalProperties"]);
+const wrapperKeywords = new Set(["if", "then", "else", "not", "properties", "items", "prefixItems", "$ref", "allOf", "anyOf", "oneOf", "additionalProperties"]);
 
 function message(root: Schema, error: OutputUnit): string {
   const value = schemaAt(root, error.keywordLocation);
@@ -394,13 +401,42 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
   }
 }
 
+export const maxWebHtmlBytes = 262144;
+const webActionCategories = new Set(["health", "calendar", "reminders"]);
+
+/** What the schema cannot see in `web`: size in bytes, a document shape, no external files, and catalog actions. */
+function checkWeb(web: unknown, issues: Issue[]): void {
+  if (typeof web !== "object" || web === null) return;
+  const { html, actions } = web as { html?: unknown; actions?: unknown };
+  if (typeof html === "string" && html.length > 0) {
+    const bytes = utf8Bytes(html);
+    if (bytes > maxWebHtmlBytes) issues.push({ path: "web.html", message: `${Math.floor(bytes / 1024)} KB, at most ${maxWebHtmlBytes / 1024} KB` });
+    if (!/<(html|body)/i.test(html)) issues.push({ path: "web.html", message: "must be an HTML document with <html> or <body>" });
+    for (const tag of externalResources(html)) {
+      issues.push({ path: "web.html", message: `${tag} loads a file: inline scripts and styles, Orbit blocks the network` });
+    }
+  }
+  if (!Array.isArray(actions)) return;
+  // The schema reports duplicates on the whole list; point at the repeated entry instead.
+  for (let at = issues.length - 1; at >= 0; at--) if (issues[at].path === "web.actions" && issues[at].message.startsWith("Duplicate items")) issues.splice(at, 1);
+  actions.forEach((id, index) => {
+    if (typeof id !== "string") return;
+    const path = `web.actions[${index}]`;
+    if (!paramSchemas.has(id)) issues.push({ path, message: `unknown action "${id}"` });
+    else if (!webActionCategories.has(id.split(".")[0])) {
+      issues.push({ path, message: `${id} is not available to web apps (only health, calendar and reminders actions)` });
+    } else if (actions.indexOf(id) < index) issues.push({ path, message: `duplicate action "${id}"` });
+  });
+}
+
 /** Every problem with the manifest, each with a dotted path such as `layout.children[1].text`. */
 export function validateManifest(manifest: unknown): Issue[] {
-  if (typeof manifest === "object" && manifest !== null && (manifest as Record<string, unknown>).formatVersion === 2) {
-    return [{ path: "formatVersion", message: "formatVersion 2 is not accepted yet" }];
+  const web = typeof manifest === "object" && manifest !== null && (manifest as Record<string, unknown>).formatVersion === 2;
+  const result = (web ? sharedTop : top).validate(manifest);
+  let issues = result.valid ? [] : schemaIssues(web ? sharedShallow : shallow, result.errors, "");
+  if (web && (manifest as Record<string, unknown>).web === undefined) {
+    issues = [{ path: "web", message: 'missing required field "web"' }, ...issues.filter((issue) => !issue.message.startsWith("Instance does not match"))];
   }
-  const result = top.validate(manifest);
-  let issues = result.valid ? [] : schemaIssues(shallow, result.errors, "");
   if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) return issues;
   const bindings = (manifest as Record<string, unknown>).dataBindings;
   if (Array.isArray(bindings)) {
@@ -430,6 +466,7 @@ export function validateManifest(manifest: unknown): Issue[] {
     if (kind !== "number" && (min !== undefined || max !== undefined)) issues.push({ path: `state.${stateName}`, message: "min and max are for number state only" });
     if (typeof min === "number" && typeof max === "number" && min > max) issues.push({ path: `state.${stateName}`, message: "min must not be above max" });
   }
+  checkWeb((manifest as Record<string, unknown>).web, issues);
   if (layout !== undefined) {
     collectInputs(layout, "layout", scope.inputs, issues);
     checkNode(layout, "layout", scope, issues);
@@ -438,8 +475,8 @@ export function validateManifest(manifest: unknown): Issue[] {
     for (const [family, node] of Object.entries(widgets)) checkNode(node, `widgets.${family}`, scope, issues, false);
   }
   if (issues.length === 0) {
-    const strict = full.validate(manifest);
-    if (!strict.valid) issues.push(...schemaIssues(schema, strict.errors, ""));
+    const strict = (web ? sharedFull : full).validate(manifest);
+    if (!strict.valid) issues.push(...schemaIssues(web ? sharedSchema : schema, strict.errors, ""));
   }
   return issues;
 }
