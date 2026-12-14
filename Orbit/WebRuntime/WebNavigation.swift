@@ -9,7 +9,7 @@ enum WebNavigation {
     }
 
     enum Kind {
-        case link, backForward, other
+        case link, backForward, reload, formSubmission, other
     }
 
     enum Decision: Equatable {
@@ -32,7 +32,10 @@ enum WebNavigation {
             let own = url?.scheme == WebAppDocument.scheme && url?.host == id
             if !loaded, kind == .other, url?.scheme == WebAppDocument.scheme { return .loadDocument }
             if own, kind == .backForward { return .allow }
-            if own, let url, let current, url.fragment != nil, withoutFragment(url) == withoutFragment(current) { return .allow }
+            if own, kind == .link || kind == .other, let url, let current, url.fragment != nil,
+               withoutFragment(url) == withoutFragment(current) {
+                return .allow
+            }
             return kind == .link ? .openOutside : .cancel
         }
     }

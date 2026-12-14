@@ -152,7 +152,7 @@ enum WebEventID {
     static func parse(_ id: String) -> (identifier: String, start: Date)? {
         guard let split = id.lastIndex(of: "|"), let seconds = Int(id[id.index(after: split)...]) else { return nil }
         let identifier = String(id[..<split])
-        guard !identifier.isEmpty, abs(seconds) < 1 << 40 else { return nil }
+        guard !identifier.isEmpty, seconds.magnitude < 1 << 40 else { return nil }
         return (identifier, Date(timeIntervalSince1970: TimeInterval(seconds)))
     }
 }

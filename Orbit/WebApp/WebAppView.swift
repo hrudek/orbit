@@ -219,6 +219,10 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func tearDown() {
+        if let pendingQuestion, pendingQuestion.isOpen {
+            pendingQuestion.alert?.dismiss(animated: false)
+            pendingQuestion.answer(false)
+        }
         guard let webView else { return }
         historyObservation = nil
         WebAppHistory.shared.forget(app.id, webView)
@@ -229,10 +233,6 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.uiDelegate = nil
         self.webView = nil
         changeTask?.cancel()
-        if let pendingQuestion, pendingQuestion.isOpen {
-            pendingQuestion.alert?.dismiss(animated: false)
-            pendingQuestion.answer(false)
-        }
         if let changeObserver { NotificationCenter.default.removeObserver(changeObserver) }
         changeObserver = nil
     }
@@ -302,6 +302,8 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         let kind: WebNavigation.Kind = switch action.navigationType {
         case .linkActivated: .link
         case .backForward: .backForward
+        case .reload: .reload
+        case .formSubmitted, .formResubmitted: .formSubmission
         default: .other
         }
         switch WebNavigation.decide(action.request.url, target: target, kind: kind, app: app.id, current: webView.url, loaded: loaded,

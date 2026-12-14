@@ -459,7 +459,8 @@ struct WebRuntimeTests {
         let parsed = WebEventID.parse(id)
         #expect(parsed?.identifier == "A1:B2|x")
         #expect(parsed?.start == start)
-        for garbage in ["abc", "abc|", "|1765706400", "abc|inf", "abc|nan", "abc|1e400", "abc|1.5", "abc|9223372036854775807"] {
+        for garbage in ["abc", "abc|", "|1765706400", "abc|inf", "abc|nan", "abc|1e400", "abc|1.5", "abc|9223372036854775807",
+                        "abc|-9223372036854775808"] {
             #expect(WebEventID.parse(garbage) == nil, "\(garbage)")
         }
     }
@@ -474,6 +475,8 @@ struct WebRuntimeTests {
         #expect(decide("orbit-app://agenda/") == .cancel)
         #expect(decide("orbit-app://agenda/#notes", .mainFrame, .link) == .allow)
         #expect(decide("orbit-app://agenda/#notes") == .allow)
+        #expect(decide("orbit-app://agenda/#notes", .mainFrame, .reload, current: URL(string: "orbit-app://agenda/#notes")) == .cancel)
+        #expect(decide("orbit-app://agenda/#notes", .mainFrame, .formSubmission) == .cancel)
         #expect(decide("orbit-app://agenda/sub#notes", .mainFrame, .link, current: URL(string: "orbit-app://agenda/sub#top")) == .allow)
         #expect(decide("orbit-app://agenda/other#notes", .mainFrame, .link) == .openOutside)
         #expect(decide("orbit-app://other/#notes") == .cancel)
