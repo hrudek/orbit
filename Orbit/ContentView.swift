@@ -272,7 +272,7 @@ struct ContentView: View {
     }
 
     private func systemColumn(visible: Bool) -> SystemColumnToolbar {
-        SystemColumnToolbar(visible: visible, canGoBack: !path.isEmpty, back: goBack, newMiniApp: { compose(nil) })
+        SystemColumnToolbar(visible: visible, canGoBack: !path.isEmpty, back: goBack)
     }
 
     private var sidebarContent: SidebarContent {
