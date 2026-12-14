@@ -15,27 +15,28 @@ export function baseRevisionConflict(id: string, stored: StoredRevision | undefi
     "Read it again (get or changes), merge your change and put it with the current revision.";
 }
 
-/** A page of the change feed is cut after this many bytes of serialized changes (the phone does not page yet, so this is large) (at least one change always goes out). */
+/** A page of the change feed is cut after this many bytes of serialized changes; at least one change always goes out. */
 export const changesPageBytes = 4 * 1024 * 1024;
 
 /**
- * Takes changes in revision order until the next one would pass `limit` bytes. `cursor` is the revision to
- * pass as `sinceRevision` next: the last delivered revision when `hasMore`, else `storeRevision`.
+ * Takes changes in revision order until the next one would pass `limit` bytes. Reads `changes` lazily and at
+ * most one change past the page. `cursor` is the revision to pass as `sinceRevision` next: the last delivered
+ * revision when `hasMore`, else `storeRevision`.
  */
 export function pageChanges<T extends { revision: number }>(
-  changes: T[], sizeOf: (change: T) => number, storeRevision: number, limit = changesPageBytes,
+  changes: Iterable<T>, sizeOf: (change: T) => number, storeRevision: number, limit = changesPageBytes,
 ): { page: T[]; cursor: number; hasMore: boolean } {
+  const page: T[] = [];
   let bytes = 0;
-  let count = 0;
   for (const change of changes) {
     const size = sizeOf(change);
-    if (count > 0 && bytes + size > limit) break;
+    if (page.length > 0 && bytes + size > limit) {
+      return { page, cursor: page[page.length - 1].revision, hasMore: true };
+    }
     bytes += size;
-    count += 1;
+    page.push(change);
   }
-  const page = changes.slice(0, count);
-  const hasMore = count < changes.length;
-  return { page, cursor: hasMore ? page[page.length - 1].revision : storeRevision, hasMore };
+  return { page, cursor: storeRevision, hasMore: false };
 }
 
 const encoder = new TextEncoder();

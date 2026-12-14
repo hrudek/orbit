@@ -52,14 +52,31 @@ public enum MiniAppValidator {
         return issues
     }
 
+    /// An `<html>` or `<body>` tag outside comments; `<htmlx>` or a tag in `<!-- -->` does not count.
+    static func hasDocumentTag(_ html: String) -> Bool {
+        var rest = html.lowercased()[...]
+        while let open = rest.firstRange(of: "<") {
+            rest = rest[open.upperBound...]
+            if rest.hasPrefix("!--") {
+                guard let close = rest.firstRange(of: "-->") else { return false }
+                rest = rest[close.upperBound...]
+                continue
+            }
+            for name in ["html", "body"] where rest.hasPrefix(name) {
+                let next = rest.dropFirst(name.count).first
+                if let next, next.isWhitespace || next == "/" || next == ">" { return true }
+            }
+        }
+        return false
+    }
+
     /// The page is one HTML document of bounded size; it may load scripts, styles and data over the network.
     private static func checkWeb(_ web: MiniAppWeb, into issues: inout [Issue]) {
         let bytes = web.html.utf8.count
         if bytes > MiniAppWeb.maxHTMLBytes {
             issues.append(Issue(path: "web.html", message: "\(bytes) UTF-8 bytes, at most \(MiniAppWeb.maxHTMLBytes)"))
         }
-        let lowered = web.html.lowercased()
-        if !lowered.contains("<html") && !lowered.contains("<body") {
+        if !hasDocumentTag(web.html) {
             issues.append(Issue(path: "web.html", message: "must be an HTML document with <html> or <body>"))
         }
         for (index, id) in web.actions.enumerated() {

@@ -84,6 +84,13 @@ struct WebManifestTests {
         }
     }
 
+    @Test func pageNeedsARealDocumentTagOutsideComments() {
+        for html in ["<HTML lang=de>", "<body>", "<body/>", "<!-- x --><html\n>"] { #expect(MiniAppValidator.hasDocumentTag(html), "\(html)") }
+        for html in ["<htmlx>", "<bodyguard>", "<!-- <html> -->", "<p>no document</p>", "<!-- <body> unterminated"] {
+            #expect(!MiniAppValidator.hasDocumentTag(html), "\(html)")
+        }
+    }
+
     @Test func pageSizeCountsBytesNotCharacters() throws {
         var manifest = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/v2-web-minimal.json")))
         manifest.web?.html = "<html><body>" + String(repeating: "ä", count: MiniAppWeb.maxHTMLBytes / 2) + "</body></html>"
