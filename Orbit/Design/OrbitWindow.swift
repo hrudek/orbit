@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A standalone app window over the wallpaper: a header with close, icon, name and status line, the
 /// window's own actions (Edit, More), and its content on a nearly opaque surface tinted by the app's color.
-/// Mini-apps, Apps, Settings and the settings pages all open in one.
+/// Apps, Settings and the settings pages open in one; mini-apps open full screen (`MiniAppScreen`).
 struct OrbitWindow<Actions: View, Content: View>: View {
     let title: String
     var subtitle: String?
