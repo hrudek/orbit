@@ -63,6 +63,8 @@ struct ContentView: View {
     @State private var logsShown = false
     /// Whether the iPhone Duo's system bar hosts the toolbar items, handed to sheets through the environment.
     @State private var hasSystemColumn = false
+    /// The width of the Duo's system column at the trailing edge of the inner display, 0 elsewhere.
+    @State private var systemColumnWidth: CGFloat = 0
     @Environment(\.colorScheme) private var colorScheme
     /// Launcher icons on home are where mini-apps zoom out of.
     @Namespace private var miniAppZoom
@@ -88,6 +90,11 @@ struct ContentView: View {
             let pinnable = wide && geometry.size.width > height
             shell(wide: wide, pinnable: pinnable, column: column, size: geometry.size)
                 .onChange(of: column, initial: true) { _, visible in hasSystemColumn = visible }
+                // On the inner display the column sits at the trailing edge; the safe area does not always report
+                // it (in landscape it reads 0), so the Duo reserves at least the column's own width.
+                .onChange(of: columnWidth(geometry, inner: innerColumn), initial: true) { _, width in
+                    systemColumnWidth = width
+                }
                 .onChange(of: innerColumn, initial: true) { _, seen in if seen { SystemBar.columnSeen() } }
                 .onChange(of: pinnable, initial: true) { old, new in
                     sidebarPinnable = new
@@ -113,6 +120,7 @@ struct ContentView: View {
         }
         .environment(\.orbitTheme, theme)
         .environment(\.orbitSystemColumn, hasSystemColumn)
+        .environment(\.orbitSystemColumnWidth, systemColumnWidth)
         .tint(theme.accent)
         .sheet(item: $widgetPreview) { app in
             NavigationStack {
@@ -523,6 +531,14 @@ struct ContentView: View {
                     drawerPush = nil
                 }
             }
+    }
+
+    /// The trailing width the Duo's system column takes: on the inner display at least the column itself, elsewhere
+    /// nothing (on the cover display the system bar is a top bar).
+    private func columnWidth(_ geometry: GeometryProxy, inner: Bool) -> CGFloat {
+        guard inner else { return 0 }
+        let inset = geometry.safeAreaInsets.trailing
+        return SystemBar.isDuo ? max(inset, 56) : inset
     }
 
     private func systemColumn(visible: Bool) -> SystemColumnToolbar<EmptyView> {
