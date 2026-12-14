@@ -1,5 +1,5 @@
 {
-  "$comment": "The one source of mini-app actions. scripts/generate-bindings.mjs writes Shared/MiniApp/Actions.generated.swift, the invocation definition in docs/miniapp.schema.json and the Actions sections of docs/miniapp-format.md and the Executor miniapps skill from it. Parameter types: number, text, bool, choice (one of values; \"$symptoms\" and \"$names:<table>\" expand from docs/data-bindings.json), state (the name of a declared state of one of stateKinds). A health block makes the action a HealthKit quantity sample: type is a quantity type id from docs/data-bindings.json, unit an HKUnit string, scale multiplies the parameter before saving.",
+  "$comment": "The one source of app actions. scripts/generate-bindings.mjs writes Shared/MiniApp/Actions.generated.swift, the invocation definition in docs/miniapp.schema.json and the Actions sections of docs/miniapp-format.md and the Executor miniapps skill from it. Parameter types: number, text, bool, choice (one of values; \"$symptoms\" and \"$names:<table>\" expand from docs/data-bindings.json), state (the name of a declared state of one of stateKinds). A health block makes the action a HealthKit quantity sample: type is a quantity type id from docs/data-bindings.json, unit an HKUnit string, scale multiplies the parameter before saving.",
   "limits": {
     "actionsPerComponent": 5,
     "perMiniAppPerMinute": 30,
@@ -14,8 +14,8 @@
     { "id": "reminders", "title": "Reminders", "symbol": "checklist", "grant": true, "permission": "Reminders: full access (EventKit)." },
     { "id": "contacts", "title": "Contacts", "symbol": "person.crop.circle.badge.plus", "grant": true, "permission": "Contacts access." },
     { "id": "notifications", "title": "Notifications", "symbol": "bell.badge", "grant": true, "permission": "Notifications (alerts and sounds)." },
-    { "id": "shortcuts", "title": "Shortcuts and links", "symbol": "arrow.up.forward.app", "grant": true, "permission": "None from iOS; Orbit asks before a mini-app opens other apps." },
-    { "id": "local", "title": "This mini-app", "symbol": "square.stack.3d.up", "grant": false, "permission": "None: the mini-app's own state, haptics and the clipboard." }
+    { "id": "shortcuts", "title": "Shortcuts and links", "symbol": "arrow.up.forward.app", "grant": true, "permission": "None from iOS; Orbit asks before an app opens other apps." },
+    { "id": "local", "title": "This app", "symbol": "square.stack.3d.up", "grant": false, "permission": "None: the app's own state, haptics and the clipboard." }
   ],
   "actions": [
     { "id": "health.logWater", "category": "health", "title": "Log water", "grant": "log water to Health",
@@ -92,7 +92,7 @@
       ] },
     { "id": "health.undoLast", "category": "health", "title": "Undo last Health entry", "grant": "delete the last Health entry it saved", "destructive": true,
       "params": [],
-      "summary": "Deletes the newest Health sample this mini-app saved. It never deletes other data." },
+      "summary": "Deletes the newest Health sample this app saved. It never deletes other data." },
 
     { "id": "calendar.createEvent", "category": "calendar", "title": "Add event", "grant": "add events to your calendar",
       "params": [
@@ -108,10 +108,10 @@
         { "name": "startsInMinutes", "type": "number", "min": 0, "max": 525600, "summary": "New start, in minutes from now." },
         { "name": "durationMinutes", "type": "number", "min": 1, "max": 10080, "summary": "New length in minutes." }
       ],
-      "summary": "Changes the newest event this mini-app added." },
+      "summary": "Changes the newest event this app added." },
     { "id": "calendar.deleteLastEvent", "category": "calendar", "title": "Delete last event", "grant": "delete events it added", "destructive": true,
       "params": [],
-      "summary": "Deletes the newest event this mini-app added; never other events." },
+      "summary": "Deletes the newest event this app added; never other events." },
 
     { "id": "reminders.create", "category": "reminders", "title": "Add reminder", "grant": "add reminders",
       "params": [
@@ -130,7 +130,7 @@
       "params": [{ "name": "list", "type": "text", "required": true, "maxLength": 100, "summary": "List name." }] },
     { "id": "reminders.deleteLast", "category": "reminders", "title": "Delete last reminder", "grant": "delete reminders it added", "destructive": true,
       "params": [],
-      "summary": "Deletes the newest reminder this mini-app added; never other reminders." },
+      "summary": "Deletes the newest reminder this app added; never other reminders." },
 
     { "id": "contacts.create", "category": "contacts", "title": "Add contact", "grant": "add contacts",
       "params": [
@@ -193,7 +193,7 @@
     { "id": "health.logMedicationDose", "title": "Log a medication dose",
       "reason": "iOS 26 opened medications to apps read-only: HKUserAnnotatedMedication and HKMedicationDoseEvent can be read with per-object authorization, but the SDK has no way for third-party apps to create dose events (no public initializer, not in the share types). Unclear for iOS 27 betas; recheck when the SDK documents writing." },
     { "id": "health.deleteOthers", "title": "Delete other apps' Health data",
-      "reason": "HealthKit only lets an app delete samples it saved itself; Orbit additionally limits deleting to samples the same mini-app saved (health.undoLast)." },
+      "reason": "HealthKit only lets an app delete samples it saved itself; Orbit additionally limits deleting to samples saved by the Orbit app that asks (health.undoLast)." },
     { "id": "health.clinical", "title": "Write health records, ECGs, audiograms, cycle tracking predictions or Activity ring goals",
       "reason": "Clinical records and ECGs are read-only; audiograms and other device-measured types are out of scope for manual entry; Activity goals belong to the Fitness app." },
     { "id": "location.set", "title": "Change the location",

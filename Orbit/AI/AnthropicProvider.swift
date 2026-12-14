@@ -55,7 +55,7 @@ struct AnthropicProvider: AIProvider {
             "tools": [
                 [
                     "name": .string(Self.toolName),
-                    "description": "Saves the complete Orbit mini-app manifest. Call it exactly once with the whole manifest as input.",
+                    "description": "Saves the complete Orbit app manifest. Call it exactly once with the whole manifest as input.",
                     "input_schema": Self.inputSchema(from: conversation.schema ?? schema),
                 ],
                 [
@@ -65,7 +65,7 @@ struct AnthropicProvider: AIProvider {
                         "type": "object",
                         "properties": [
                             "data": ["type": "string", "description": "What is missing, in German."],
-                            "reason": ["type": "string", "description": "One German sentence why the mini-app needs it."],
+                            "reason": ["type": "string", "description": "One German sentence why the app needs it."],
                             "suggestedKey": ["type": "string", "description": "A data key name that would provide it."],
                         ],
                         "required": ["data", "reason"],

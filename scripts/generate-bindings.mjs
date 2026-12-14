@@ -481,14 +481,14 @@ const longChoices = actions.flatMap((action) => action.params.filter((param) => 
   .map((param) => `- ${code(action.id)} ${code(param.name)}: ${param.values.map(code).join(", ")}`));
 const actionsMarkdown = `<!-- Generated from docs/actions.json by scripts/generate-bindings.mjs. Do not edit. -->
 Parameters in bold are required. A component runs at most ${limits.actionsPerComponent} actions; Orbit runs at most
-${limits.perMiniAppPerMinute} actions a minute per mini-app and ${limits.perActionPerMinute} of the same action. Destructive actions always ask
+${limits.perMiniAppPerMinute} actions a minute per app and ${limits.perActionPerMinute} of the same action. Destructive actions always ask
 for confirmation.
 
 ${actionSource.categories.map((category) => {
   const list = actions.filter((action) => action.category === category.id);
   return `### ${category.title}
 
-${category.grant ? "Needs the owner's grant for this mini-app. " : "Needs no grant. "}${category.permission}
+${category.grant ? "Needs the owner's grant for this app. " : "Needs no grant. "}${category.permission}
 
 | Action | Parameters | |
 |---|---|---|

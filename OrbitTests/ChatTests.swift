@@ -59,6 +59,11 @@ struct PromptRouterTests {
         "Schlaf-Widget bauen",
         "Kannst du mir ein Widget bauen?",
         "Could you make me an app for my water?",
+        "build me an app",
+        "bau mir eine App, die meine Schritte zeigt",
+        "Erstelle eine App für Wasser",
+        "neue App",
+        "create a new mini app for sleep",
     ])
     func builds(_ prompt: String) {
         #expect(PromptRouter.intent(of: prompt, apps: apps) == .build)
@@ -97,6 +102,13 @@ struct PromptRouterTests {
         #expect(PromptRouter.intent(of: prompt, apps: [schlaf, steps, kalender]) == .reply(.healthData), "\(prompt)")
     }
 
+    @Test func deleteNamesTheAppWithOrWithoutMini() {
+        #expect(PromptRouter.intent(of: "lösche die App Schritte", apps: apps) == .manage(.delete, .one(steps)))
+        #expect(PromptRouter.intent(of: "Lösche die Mini-App Schritte", apps: apps) == .manage(.delete, .one(steps)))
+        #expect(PromptRouter.intent(of: "delete the app Sleep", apps: apps) == .manage(.delete, .one(sleep)))
+        #expect(PromptRouter.intent(of: "delete the mini-app Sleep", apps: apps) == .manage(.delete, .one(sleep)))
+    }
+
     @Test func inflectionsStillFindTheApp() {
         let kalender = MiniAppRef(id: "kalender", name: "Kalender")
         #expect(PromptRouter.intent(of: "Lösche die Schlaf-App", apps: [schlaf, steps, kalender]) == .manage(.delete, .one(schlaf)))
@@ -108,6 +120,7 @@ struct PromptRouterTests {
         #expect(PromptRouter.intent(of: "remove nothing", apps: apps) == .reply(.nothing))
         #expect(PromptRouter.intent(of: "delete all apps", apps: apps) == .reply(.bulkDelete))
         #expect(PromptRouter.intent(of: "Lösche alle Mini-Apps", apps: apps) == .reply(.bulkDelete))
+        #expect(PromptRouter.intent(of: "Lösche alle Apps", apps: apps) == .reply(.bulkDelete))
         #expect(ChatNotice.healthData.text(german: false).contains("Health app"))
         #expect(ChatNotice.healthData.text(german: true).contains("Health-App"))
     }
@@ -529,7 +542,7 @@ struct ChatSessionTests {
         let chat = session(DemoChat.engine(data: data), recorder: recorder)
         chat.send("delete the weather app")
         #expect(chat.messages.last?.card == nil)
-        #expect(chat.messages.last?.text == "I couldn’t find a mini-app called “weather”. Your mini-apps: Sleep, Schritte.")
+        #expect(chat.messages.last?.text == "I couldn’t find an app called “weather”. Your apps: Sleep, Schritte.")
         #expect(recorder.deleted.isEmpty)
     }
 

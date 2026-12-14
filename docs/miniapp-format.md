@@ -1,8 +1,8 @@
-# Mini-app format (formatVersion 1, revision 1.2)
+# App format (formatVersion 1, revision 1.2)
 
-A mini-app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
+An app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
 (`group.dev.rudek.orbit`, folder `MiniApps/<id>.json`) and draws them with one SwiftUI renderer in
-the app, in the generic "Mini-App" widget, in the Apple Watch app and in its "Mini-App" complication
+the app, in the generic "App" widget, in the Apple Watch app and in its "App" complication
 (the phone sends them over WatchConnectivity; on the watch a `ring`'s `size` is a maximum). New manifests appear in the app and in the widget
 picker without an app update.
 
@@ -11,7 +11,7 @@ manifests that validate against it. The `orbit` Executor app validates published
 generated copy: after changing the schema, run `node integrations/executor-orbit/scripts/sync-schema.mjs`
 and redeploy it ([README](../integrations/executor-orbit/README.md)).
 
-The app decodes leniently so one mistake does not hide a whole mini-app: unknown fields and
+Orbit decodes leniently so one mistake does not hide a whole app: unknown fields and
 unreadable optional values (an unknown `weight`, `style`, `color`, …) are ignored, and a component
 with an unknown `type` or missing required fields draws nothing. A manifest is skipped (and logged)
 only when it is not JSON, has a newer `formatVersion`, or lacks `id`, `name`, `symbol`, `version`
@@ -28,11 +28,11 @@ values the decoder ignored are only caught by the schema.
 | `name` | string | Shown in the list, the title bar and the widget picker. |
 | `symbol` | string | SF Symbol name, e.g. `figure.walk`. |
 | `tint` | color | Accent color, see [Colors](#colors). |
-| `version` | integer ≥ 1 | Content version. A bundled mini-app replaces a stored one only when its version is higher. |
+| `version` | integer ≥ 1 | Content version. A bundled app replaces a stored one only when its version is higher. |
 | `summary` | string | Optional, one line under the name. |
 | `dataBindings` | data keys | Every key the layouts read (see [Data keys](#data-keys)). |
-| `state` | object | Optional values the mini-app keeps on the device (see [State](#state)). |
-| `layout` | component | The full-screen mini-app. |
+| `state` | object | Optional values the app keeps on the device (see [State](#state)). |
+| `layout` | component | The full-screen app. |
 | `widgets` | object | One optional component per family: `systemSmall`, `systemMedium`, `systemLarge`, `accessoryCircular`, `accessoryRectangular`, `accessoryInline`. |
 
 A widget family without a layout falls back to the next smaller home screen layout (large → medium →
@@ -94,7 +94,7 @@ number where the action wants one.
 
 ### State
 
-`state` declares up to 20 values the mini-app keeps on this device, in the App Group, so its widgets
+`state` declares up to 20 values the app keeps on this device, in the App Group, so its widgets
 can show them. They are not synced to Executor or other devices.
 
 ```json
@@ -727,7 +727,7 @@ Not available:
 <!-- data-keys:end -->
 
 Providers write their latest values with a timestamp and an optional expiry to `snapshot.json` in
-the App Group. The app reads the Health keys the stored mini-apps use when it becomes active and when
+the App Group. Orbit reads the Health keys the stored apps use when it becomes active and when
 HealthKit reports new samples for them; widgets read them from HealthKit directly once the app has
 asked for access. The app reloads widgets when a value changed and 15 minutes passed, the step goal
 was reached, or the app goes to the background.
@@ -735,39 +735,39 @@ was reached, or the app goes to the background.
 Health access: Einrichtung › Health › "Alle Health-Daten freigeben" in the app asks iOS for read access to every
 type above at once; iOS shows its own sheet, where the owner turns the types on ("Alle aktivieren").
 The app cannot grant itself access, and iOS never tells an app whether reading was denied: a denied
-type reads like a type without data. A mini-app that reads Health data shows a hint while access was
+type reads like a type without data. An app that reads Health data shows a hint while access was
 not asked for yet, and when one of its Health sources has no data at all.
 
 Medications and vision prescriptions are not part of that sheet: iOS shares them one by one.
 Einrichtung › Health › "Medikamente & Sehhilfen freigeben" shows a sheet per type where the owner
 picks what Orbit may read. Until then, and for anything not picked, their keys are missing, and a
-mini-app that reads them offers that step ("Keine Medikamente freigegeben"), from the first launch on.
+app that reads them offers that step ("Keine Medikamente freigegeben"), from the first launch on.
 
 ## Actions
 
-Mini-apps only request actions; the app decides. Before a mini-app first uses an action category
+Apps only request actions; Orbit decides. Before an app first uses an action category
 that needs a grant, Orbit shows a sheet ("Water wants to: log water to Health") with Allow and Don't
-Allow. Grants are per mini-app and cover the actions it uses at that time: a new version that adds an
+Allow. Grants are per app and cover the actions it uses at that time: a new version that adds an
 action in the category asks again. Shortcuts are granted per shortcut name and links per scheme and
 host, so an update that changes them asks again, and a shortcut that gets text from a field or a data
-value asks every time. When a mini-app disappears (deleted here or by a sync), its grants, state and
-journal entries go with it. They are revoked in the mini-app's More menu (Action Permissions)
-and in Settings › Data Access › Mini-app actions. Destructive actions always ask for confirmation.
+value asks every time. When an app disappears (deleted here or by a sync), its grants, state and
+journal entries go with it. They are revoked in the app's More menu (Action Permissions)
+and in Settings › Data Access › App actions. Destructive actions always ask for confirmation.
 iOS permissions are asked when an action first needs them (Health asks per data type). Orbit checks
 every parameter again before it runs, limits how often actions run, and logs only action names and
-outcomes, never values. Deleting is limited to what the same mini-app created: `health.undoLast`,
+outcomes, never values. Deleting is limited to what the same app created: `health.undoLast`,
 `calendar.deleteLastEvent` and `reminders.deleteLast` find their target in a journal of the
-mini-app's own entries.
+app's own entries.
 
 <!-- actions:begin -->
 <!-- Generated from docs/actions.json by scripts/generate-bindings.mjs. Do not edit. -->
 Parameters in bold are required. A component runs at most 5 actions; Orbit runs at most
-30 actions a minute per mini-app and 12 of the same action. Destructive actions always ask
+30 actions a minute per app and 12 of the same action. Destructive actions always ask
 for confirmation.
 
 ### Health
 
-Needs the owner's grant for this mini-app. Health: write access, asked per data type the first time an action saves it.
+Needs the owner's grant for this app. Health: write access, asked per data type the first time an action saves it.
 
 | Action | Parameters | |
 |---|---|---|
@@ -790,32 +790,32 @@ Needs the owner's grant for this mini-app. Health: write access, asked per data 
 | `health.logWorkout` | **`activity`**: one of `walking`, `running`, `cycling`, `swimming`, `hiking`, `yoga`, `pilates`, `dance`, … (16). The kind of workout.<br>**`minutes`**: number 1…600. Duration; the workout ends now.<br>`kilocalories`: number 1…5000. Optional active energy. | Log workout |
 | `health.logMenstrualFlow` | **`flow`**: one of `unspecified`, `light`, `medium`, `heavy`, `none`. How heavy.<br>`cycleStart`: bool, default `false`. Whether this is the first day of a cycle. | Log menstrual flow |
 | `health.logSymptom` | **`symptom`**: one of `abdominalCramps`, `acne`, `bladderIncontinence`, `bloating`, `breastPain`, `chestTightnessOrPain`, `chills`, `constipation`, … (36). A symptom type.<br>`severity`: one of `unspecified`, `notPresent`, `mild`, `moderate`, `severe`, default `"unspecified"`. How strong. | Log symptom |
-| `health.undoLast` (destructive) | – | Deletes the newest Health sample this mini-app saved. It never deletes other data. |
+| `health.undoLast` (destructive) | – | Deletes the newest Health sample this app saved. It never deletes other data. |
 
 ### Calendar
 
-Needs the owner's grant for this mini-app. Calendar: full access (EventKit).
+Needs the owner's grant for this app. Calendar: full access (EventKit).
 
 | Action | Parameters | |
 |---|---|---|
 | `calendar.createEvent` | **`title`**: text ≤ 200. Event title.<br>`startsInMinutes`: number 0…525600, default `0`. Start, in minutes from now.<br>`durationMinutes`: number 1…10080, default `60`. Length in minutes.<br>`allDay`: bool, default `false`. An all-day event on the start's day.<br>`notes`: text ≤ 500. Optional notes. | Add event |
-| `calendar.updateLastEvent` | `title`: text ≤ 200. New title.<br>`startsInMinutes`: number 0…525600. New start, in minutes from now.<br>`durationMinutes`: number 1…10080. New length in minutes. | Changes the newest event this mini-app added. |
-| `calendar.deleteLastEvent` (destructive) | – | Deletes the newest event this mini-app added; never other events. |
+| `calendar.updateLastEvent` | `title`: text ≤ 200. New title.<br>`startsInMinutes`: number 0…525600. New start, in minutes from now.<br>`durationMinutes`: number 1…10080. New length in minutes. | Changes the newest event this app added. |
+| `calendar.deleteLastEvent` (destructive) | – | Deletes the newest event this app added; never other events. |
 
 ### Reminders
 
-Needs the owner's grant for this mini-app. Reminders: full access (EventKit).
+Needs the owner's grant for this app. Reminders: full access (EventKit).
 
 | Action | Parameters | |
 |---|---|---|
 | `reminders.create` | **`title`**: text ≤ 200. Reminder title.<br>`list`: text ≤ 100. List name; the default list when missing or not found.<br>`dueInMinutes`: number 0…525600. Optional due time, in minutes from now.<br>`notes`: text ≤ 500. Optional notes. | Add reminder |
 | `reminders.setCompleted` | **`title`**: text ≤ 200. Title of the reminder (case-insensitive).<br>`list`: text ≤ 100. Optional list name.<br>`completed`: bool, default `true`. false marks it open again. | Complete reminder |
 | `reminders.completeAll` (destructive) | **`list`**: text ≤ 100. List name. | Complete all in list |
-| `reminders.deleteLast` (destructive) | – | Deletes the newest reminder this mini-app added; never other reminders. |
+| `reminders.deleteLast` (destructive) | – | Deletes the newest reminder this app added; never other reminders. |
 
 ### Contacts
 
-Needs the owner's grant for this mini-app. Contacts access.
+Needs the owner's grant for this app. Contacts access.
 
 | Action | Parameters | |
 |---|---|---|
@@ -823,7 +823,7 @@ Needs the owner's grant for this mini-app. Contacts access.
 
 ### Notifications
 
-Needs the owner's grant for this mini-app. Notifications (alerts and sounds).
+Needs the owner's grant for this app. Notifications (alerts and sounds).
 
 | Action | Parameters | |
 |---|---|---|
@@ -832,16 +832,16 @@ Needs the owner's grant for this mini-app. Notifications (alerts and sounds).
 
 ### Shortcuts and links
 
-Needs the owner's grant for this mini-app. None from iOS; Orbit asks before a mini-app opens other apps.
+Needs the owner's grant for this app. None from iOS; Orbit asks before an app opens other apps.
 
 | Action | Parameters | |
 |---|---|---|
 | `system.openURL` | **`url`**: text ≤ 2000, a link. A link starting with https:, http:, mailto:, tel:, sms:, maps: or orbit:. Shortcuts go through system.runShortcut. | Open link |
 | `system.runShortcut` | **`name`**: text ≤ 100. The shortcut's name.<br>`input`: text ≤ 500. Optional text passed as input. | Run shortcut |
 
-### This mini-app
+### This app
 
-Needs no grant. None: the mini-app's own state, haptics and the clipboard.
+Needs no grant. None: the app's own state, haptics and the clipboard.
 
 | Action | Parameters | |
 |---|---|---|
@@ -864,7 +864,7 @@ Long value lists:
 ### Not possible
 
 - `health.logMedicationDose` – Log a medication dose: iOS 26 opened medications to apps read-only: HKUserAnnotatedMedication and HKMedicationDoseEvent can be read with per-object authorization, but the SDK has no way for third-party apps to create dose events (no public initializer, not in the share types). Unclear for iOS 27 betas; recheck when the SDK documents writing.
-- `health.deleteOthers` – Delete other apps' Health data: HealthKit only lets an app delete samples it saved itself; Orbit additionally limits deleting to samples the same mini-app saved (health.undoLast).
+- `health.deleteOthers` – Delete other apps' Health data: HealthKit only lets an app delete samples it saved itself; Orbit additionally limits deleting to samples saved by the Orbit app that asks (health.undoLast).
 - `health.clinical` – Write health records, ECGs, audiograms, cycle tracking predictions or Activity ring goals: Clinical records and ECGs are read-only; audiograms and other device-measured types are out of scope for manual entry; Activity goals belong to the Fitness app.
 - `location.set` – Change the location: Core Location reports where the device is; no API lets an app set it.
 - `motion.write` – Write motion and fitness data: Core Motion is read-only (activity and pedometer history come from the motion coprocessor). Steps can only be added through Health.
@@ -887,11 +887,11 @@ Long value lists:
 
 ## KI-Erstellung
 
-Orbit can create and change mini-apps from a description ("Neue Mini-App", "Mit KI ändern …"), using
+Orbit can create and change apps from a description ("Neue App", "Mit KI ändern …"), using
 Anthropic (Messages API, the schema as the input schema of a `save_miniapp` tool) or DeepSeek (chat
 completions in JSON mode). The system prompt is this document and the JSON Schema, bundled with the
 app (the schema compact, without line breaks). A request that does not ask to log, track, count, note or
-remind, for a mini-app without actions or state, gets only the list of action ids instead of the
+remind, for an app without actions or state, gets only the list of action ids instead of the
 generated Actions section and the per-action parameter rules, which keeps it about as small as
 before actions existed. When a request needs data no key provides, the model reports it instead of a manifest
 (Anthropic: the `report_missing_data` tool; DeepSeek: `{"missingData": {"data", "reason", "suggestedKey"}}`);
@@ -899,7 +899,7 @@ the app explains what is missing, names the available sources and offers "An T3 
 prefilled task to add the binding. The app decodes the reply leniently, runs `MiniAppValidator` and
 sends the problems back for up to two repair rounds; it also asks for at least a `systemSmall`
 widget layout. The host sets `id` and `version`: a change keeps the id and counts the version up, a
-new mini-app never replaces another. Nothing is saved until the preview is confirmed. API keys stay
+new app never replaces another. Nothing is saved until the preview is confirmed. API keys stay
 in the app's Keychain (this device only, not synced, not shared with extensions).
 
 With a key stored, "KI-Anbieter" loads the provider's model list (Anthropic `GET /v1/models`, all
@@ -920,14 +920,14 @@ manifest (blocks stacked in `layout`, the first value as `systemSmall` and `acce
 and validates it as usual, with one repair round. Instructions and request, including a repair
 round, stay under 7 500 characters.
 
-An on-device edit never rebuilds the mini-app: it sees the current name, symbol, tint, summary and
+An on-device edit never rebuilds the app: it sees the current name, symbol, tint, summary and
 data keys, and Orbit applies the draft as a patch. Name, symbol, tint and summary change, blocks for
-data or text the mini-app does not show yet are appended to the layout, and widgets and existing
+data or text the app does not show yet are appended to the layout, and widgets and existing
 parts stay. An edit that changes nothing this way ("swap the order") asks for an API key instead.
 
 ## Example
 
-Orbit ships no mini-apps; these examples are stored in Executor and reach the phone by sync.
+Orbit ships no apps; these examples are stored in Executor and reach the phone by sync.
 Today's steps with the daily goal: [`examples/steps.miniapp.json`](examples/steps.miniapp.json).
 Today's water with +250/+500 ml quick logs and an undo: [`examples/water.miniapp.json`](examples/water.miniapp.json).
 Last night's sleep with stages and a weekly average: [`examples/sleep.miniapp.json`](examples/sleep.miniapp.json). A minimal one:

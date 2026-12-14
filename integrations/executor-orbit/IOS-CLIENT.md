@@ -1,6 +1,6 @@
 # Calling Executor from the Orbit iOS app
 
-How Orbit reaches the `orbit` app (mini-app sync) and the `t3-code` app (start a T3 Code thread)
+How Orbit reaches the `orbit` app (app sync) and the `t3-code` app (start a T3 Code thread)
 on Executor Cloud. Facts marked **verified** were observed on 2026-12-13; the rest comes from
 Executor's docs (<https://executor.sh/docs/mcp>, `/docs/mcp-clients`, `/docs/api-keys`,
 `/docs/mcp/scoped-connections`, `/docs/mcp/approval-modes`) and the API's OpenAPI document
@@ -177,7 +177,7 @@ Read `execution.value.ok`; on `false` the call failed and `execution.value.error
 
 ```json
 { "ok": false, "error": { "kind": "ToolFailure", "response": { "code": "ToolCallFailed", "status": 502,
-  "message": "The app threw Error: Invalid mini-app manifest (3 problems). Read the orbit skill \"miniapps\" for the format.\n- tint: must be one of …\n- layout.children[0].type: unknown component type \"button\"; …" } } }
+  "message": "The app threw Error: Invalid app manifest (3 problems). Read the orbit skill \"miniapps\" for the format.\n- tint: must be one of …\n- layout.children[0].type: unknown component type \"button\"; …" } } }
 ```
 
 `calls` also takes an array of `{ path, input }`; the results keep its order.
@@ -188,7 +188,7 @@ Read `execution.value.ok`; on `false` the call failed and `execution.value.error
 2. Call `tools.orbit.miniapps.changes` with `{ "sinceRevision": revision }`.
 3. For each change, in order: `deleted: true` removes `MiniApps/<id>.json`; otherwise write
    `manifest` there. The server validated every manifest
-   against the same schema as `MiniAppValidator`. Keep a mini-app that was changed or deleted on the
+   against the same schema as `MiniAppValidator`. Keep an app that was changed or deleted on the
    phone since the last sync instead of overwriting it (a conflict).
 4. Save the revision of the last change that was applied and reload widgets if anything changed.
 5. Push the phone's changes: `tools.orbit.miniapps.put` with
@@ -197,8 +197,8 @@ Read `execution.value.ok`; on `false` the call failed and `execution.value.error
 
 With `baseRevision`, a `put` fails instead of replacing a newer version. The message starts with
 `MINIAPP_CONFLICT:`, such as `MINIAPP_CONFLICT: "wasser" is at revision 9, not baseRevision 4. …`.
-On that error, pull again: the newer version then arrives as a conflict. A deleted mini-app accepts
-0 or its deletion revision. Without `baseRevision`, `put` replaces the mini-app unconditionally,
+On that error, pull again: the newer version then arrives as a conflict. A deleted app accepts
+0 or its deletion revision. Without `baseRevision`, `put` replaces the app unconditionally,
 as before.
 
 Run it on launch, on foreground and from a `BGAppRefreshTask`. Nothing is pushed to the phone yet.
@@ -255,8 +255,8 @@ Tool `tools["t3-code"].t3_thread_launch`. Its input wraps the T3 arguments with 
     "path": "tools[\"t3-code\"].t3_thread_launch",
     "input": { "accountId": "acc_29545390-78df-45dc-bfc2-1e0b27b014a1",
                "input": { "projectId": "mcp:91a8cba3-f1cb-4f49-9b8b-951fa6d175e8",
-                          "title": "Mini-App: Wasserzähler",
-                          "message": "Baue eine Orbit-Mini-App …; lies vorher skills({ app: \"orbit\", name: \"miniapps\" }) und veröffentliche sie mit tools.orbit.miniapps.put.",
+                          "title": "App: Wasserzähler",
+                          "message": "Baue eine Orbit-App …; lies vorher skills({ app: \"orbit\", name: \"miniapps\" }) und veröffentliche sie mit tools.orbit.miniapps.put.",
                           "workspaceStrategy": { "type": "worktree", "baseRef": "origin/main", "startFromOrigin": true },
                           "clientRequestId": "<uuid>" } } } } } }
 ```

@@ -35,8 +35,8 @@ struct WidgetsScreen: View {
             Section {
                 Steps([
                     "Halte eine freie Stelle auf dem Home-Bildschirm gedrückt und tippe auf „Bearbeiten“, dann auf „Widget hinzufügen“.",
-                    "Suche „Orbit“ und wähle das Widget „Mini-App“ in der gewünschten Größe.",
-                    "Halte das Widget gedrückt, tippe auf „Widget bearbeiten“ und wähle die Mini-App.",
+                    "Suche „Orbit“ und wähle das Widget „App“ in der gewünschten Größe.",
+                    "Halte das Widget gedrückt, tippe auf „Widget bearbeiten“ und wähle die App.",
                 ])
             } header: {
                 Text("Home-Bildschirm")
@@ -44,13 +44,13 @@ struct WidgetsScreen: View {
             Section {
                 Steps([
                     "Halte den Sperrbildschirm gedrückt und tippe auf „Anpassen“, dann auf „Sperrbildschirm“.",
-                    "Tippe auf den Widget-Bereich und wähle unter „Orbit“ das Widget „Mini-App“.",
-                    "Tippe auf das Widget und wähle die Mini-App.",
+                    "Tippe auf den Widget-Bereich und wähle unter „Orbit“ das Widget „App“.",
+                    "Tippe auf das Widget und wähle die App.",
                 ])
             } header: {
                 Text("Sperrbildschirm")
             }
-            Section("Mini-Apps mit Widget") {
+            Section("Apps mit Widget") {
                 let withWidgets = apps.filter { !$0.widgets.families.isEmpty }
                 ForEach(withWidgets) { app in
                     HStack {
@@ -61,7 +61,7 @@ struct WidgetsScreen: View {
                     }
                 }
                 if withWidgets.isEmpty {
-                    Text("Keine Mini-App bringt ein Widget mit.")
+                    Text("Keine App bringt ein Widget mit.")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -86,14 +86,14 @@ struct WatchScreen: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Text("The watch app shows the mini-apps on this iPhone. Its complication shows one of them on the watch face.")
+                Text("Orbit on Apple Watch shows your apps from this iPhone. Its complication shows one of them on the watch face.")
                 Steps([
                     "Touch and hold the Apple Watch face, then tap Edit.",
                     "Swipe to the complications and tap a slot.",
-                    "Under Orbit, choose a “Mini-App” complication and press the Digital Crown.",
+                    "Under Orbit, choose an “App” complication and press the Digital Crown.",
                 ])
             } header: {
-                Text("Mini-App complication")
+                Text("App complication")
             }
             if !leftOut.isEmpty {
                 Section("Not on the watch") {
@@ -150,7 +150,7 @@ struct HealthScreen: View {
                 } header: {
                     Text("Freigeben")
                 } footer: {
-                    Text("Orbit kann sich den Zugriff nicht selbst geben: Nur du schaltest die Daten im Fenster von iOS frei. Orbit liest sie nur, um sie in Mini-Apps und Widgets zu zeigen, und schreibt nichts in Health. Neue Datentypen nach einem Update fragt der Knopf erneut an.")
+                    Text("Orbit kann sich den Zugriff nicht selbst geben: Nur du schaltest die Daten im Fenster von iOS frei. Orbit liest sie nur, um sie in Apps und Widgets zu zeigen, und schreibt nichts in Health. Neue Datentypen nach einem Update fragt der Knopf erneut an.")
                 }
                 Section {
                     LabeledContent("Status") {
@@ -165,7 +165,7 @@ struct HealthScreen: View {
                 } header: {
                     Text("Medikamente & Sehhilfen")
                 } footer: {
-                    Text("Diese Daten gibt iOS nicht mit „Alle aktivieren“ frei, sondern nur einzeln. Neue Medikamente oder Rezepte gibst du hier erneut frei. Ohne Freigabe zeigen Mini-Apps „Keine Medikamente freigegeben“.")
+                    Text("Diese Daten gibt iOS nicht mit „Alle aktivieren“ frei, sondern nur einzeln. Neue Medikamente oder Rezepte gibst du hier erneut frei. Ohne Freigabe zeigen Apps „Keine Medikamente freigegeben“.")
                 }
                 Section {
                     Button("Einstellungen öffnen", systemImage: "gear") {
