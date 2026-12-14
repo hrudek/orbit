@@ -176,10 +176,14 @@ enum ShortcutPlanner {
         } else if let runs = command.shortcutName {
             shortcut.target = .shortcut(runs)
         }
-        if let newName = command.newName.map(displayName), !newName.isEmpty {
+        if let newName = command.newName.map(displayName), !newName.isEmpty, newName != shortcut.name {
             shortcut.name = newName
+            shortcut.appStoreID = nil
         }
         apply(command, to: &shortcut)
+        if AppShortcut.validIcon(command.icon) != nil {
+            shortcut.usesOwnIcon = true
+        }
         return .update(shortcut)
     }
 
