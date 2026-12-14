@@ -36,6 +36,8 @@ struct ContentView: View {
     @State private var chatComposer: MiniAppComposer?
     /// A prompt command that finished at once shows this pill instead of the chat.
     @State private var instantResult: InstantResult?
+    /// A prompt that only asked to delete something: its confirmation shows as a small dialog, not the chat.
+    @State private var confirmingDelete: ChatSession?
     /// The chat whose first prompt the fast model is reading: "Working …" until it settles.
     @State private var working: ChatSession?
     /// The list of background builds.
@@ -201,6 +203,16 @@ struct ContentView: View {
         }
         .onChange(of: model.builds.background.filter { $0.failure != nil }.map(\.id)) { showNewFailure() }
         .onChange(of: sheetShown) { showNewFailure() }
+        .alert(confirmingDelete?.deleteConfirmation.map(deleteTitle) ?? "Delete?",
+               isPresented: Binding { confirmingDelete != nil } set: { if !$0 { confirmingDelete = nil } },
+               presenting: confirmingDelete) { session in
+            Button("Delete", role: .destructive) { confirmDelete(session) }
+            Button("Cancel", role: .cancel) {
+                if let message = session.deleteConfirmation { session.cancelCard(in: message) }
+            }
+        } message: { session in
+            Text(session.deleteConfirmation.map(deleteDetail) ?? "")
+        }
         .confirmationDialog("Delete app?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
                             titleVisibility: .visible, presenting: deleting) { app in
             Button("Delete “\(app.name)”", role: .destructive) { delete(app) }
@@ -308,7 +320,7 @@ struct ContentView: View {
                         .onChange(of: working?.messages.last?.card) { _, card in
                             guard card != nil, let session = working else { return }
                             working = nil
-                            chat = session
+                            show(session)
                         }
                     }
                     .padding(.leading, inset)
@@ -742,7 +754,42 @@ struct ContentView: View {
         } else if let text = session.silentSuccess {
             instantResult = InstantResult(session: session, text: text)
         } else {
+            show(session)
+        }
+    }
+
+    /// The confirmation's question ("Delete “Sleep”?") as the dialog's title, the rest as its message.
+    private func deleteTitle(_ message: ChatSession.Message) -> String {
+        guard let end = message.text.range(of: "?") else { return message.text }
+        return String(message.text[..<end.upperBound])
+    }
+
+    private func deleteDetail(_ message: ChatSession.Message) -> String {
+        guard let end = message.text.range(of: "?") else { return "" }
+        return message.text[end.upperBound...].trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Opens the chat, or only the small delete dialog when deleting is all the prompt asked for.
+    private func show(_ session: ChatSession) {
+        if session.deleteConfirmation != nil {
+            confirmingDelete = session
+        } else {
             chat = session
+        }
+    }
+
+    /// Delete in the small dialog: the result shows as the pill, a failure in the chat.
+    private func confirmDelete(_ session: ChatSession) {
+        guard let message = session.deleteConfirmation else { return }
+        let run = session.confirmDelete(in: message)
+        Task {
+            await run?.value
+            guard let last = session.messages.last, last.id != message.id else { return }
+            if last.failed {
+                chat = session
+            } else {
+                instantResult = InstantResult(session: session, text: last.text)
+            }
         }
     }
 
