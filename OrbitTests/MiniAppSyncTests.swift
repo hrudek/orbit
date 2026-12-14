@@ -112,6 +112,7 @@ struct MiniAppSyncTests {
         #expect(report.conflicts.map(\.id) == ["wasser"])
         #expect(store.manifest(id: "wasser")?.name == "Lokal")
         #expect(state.apps["wasser"]?.conflict == .init(revision: 4, source: nil, manifest: nil))
+        #expect(state.apps["wasser"]?.conflictKind == .deletedInExecutor)
         #expect(state.conflicts == ["wasser"])
         #expect(state.revision == 4)
     }
@@ -121,9 +122,10 @@ struct MiniAppSyncTests {
         let report = applier.apply(MiniAppChangeSet(revision: 5, changes: [Self.put("wasser", revision: 5, name: "Fremd", version: 2)]),
                                    to: &state)
         #expect(report.written.isEmpty)
-        #expect(report.conflicts == [.init(id: "wasser", reason: "auf beiden Seiten geändert")])
+        #expect(report.conflicts == [.init(id: "wasser", reason: "changed on both sides")])
         #expect(store.manifest(id: "wasser")?.name == "Lokal")
         #expect(state.apps["wasser"]?.conflict?.manifest?["name"] == "Fremd")
+        #expect(state.apps["wasser"]?.conflictKind == .changedInBoth)
 
         let same = applier.apply(MiniAppChangeSet(revision: 6, changes: [Self.put("wasser", revision: 6, name: "Lokal", version: 2)]),
                                  to: &state)
@@ -273,7 +275,8 @@ struct MiniAppSyncTests {
         #expect(stateStore.load().apps["wasser"]?.deletedOnPhone == true)
 
         let first = try await syncer.sync(push: false) { _ in .accept }
-        #expect(first.conflicts == [.init(id: "wasser", reason: "auf dem iPhone gelöscht, in Executor geändert")])
+        #expect(first.conflicts == [.init(id: "wasser", reason: "deleted on this iPhone, changed in Executor")])
+        #expect(stateStore.load().apps["wasser"]?.conflictKind == .deletedOnIPhone)
         #expect(store.manifest(id: "wasser") == nil)
 
         _ = try await syncer.resolve(id: "wasser", keepPhone: true)
@@ -540,7 +543,7 @@ struct MiniAppSyncTests {
         let report = try await syncer.sync(push: true) { _ in .decline }
         #expect(report.written == ["vom-agent"])
         #expect(report.changedApps)
-        #expect(report.failed == [.init(id: "mine", reason: "Die Freigabe wurde abgelehnt.")])
+        #expect(report.failed == [.init(id: "mine", reason: "The approval was declined.")])
         #expect(stateStore.load().apps["mine"] == .init(revision: 0))
     }
 
@@ -582,7 +585,7 @@ struct MiniAppSyncTests {
 
         let executor = FakeExecutor([Self.changes(3, [Self.putJSON("wasser", revision: 3, name: "Agent", version: 2)])])
         let report = try await syncer(executor).sync(push: true) { _ in .accept }
-        #expect(report.conflicts == [.init(id: "wasser", reason: "auf beiden Seiten geändert")])
+        #expect(report.conflicts == [.init(id: "wasser", reason: "changed on both sides")])
         #expect(store.manifest(id: "wasser")?.name == "Ganz neu")
 
         let pushed = FakeExecutor([Self.changes(3), .value(["revision": 4])])
@@ -846,7 +849,7 @@ struct T3TaskTests {
         #expect(task == T3Task(threadID: "th-1", title: "Orbit: Wasser", link: URL(string: "https://t3.example/t/th-1"),
                                status: "queued", createdAt: now))
         #expect(task.isActive)
-        #expect(task.statusTitle == "Startet")
+        #expect(task.statusTitle == "Starting")
 
         #expect(T3TaskRequest.readInput(threadID: "th-1", accountID: "acc_1") == ["accountId": "acc_1",
                                                                "input": ["threadId": "th-1", "limit": 1]])
@@ -855,7 +858,20 @@ struct T3TaskTests {
         #expect(done.status == "completed")
         #expect(done.title == "Wasserzähler")
         #expect(!done.isActive)
-        #expect(done.statusTitle == "Fertig")
+        #expect(done.statusTitle == "Completed")
+    }
+
+    @Test func onlyAFinishedTaskReadsAsDone() {
+        func tone(_ status: String) -> T3Task.Tone { T3Task(threadID: "t", title: "T", status: status, createdAt: .now).tone }
+        #expect(tone("running") == .active)
+        #expect(tone("queued") == .active)
+        #expect(tone("waiting") == .waiting)
+        #expect(tone("completed") == .done)
+        #expect(tone("idle") == .done)
+        #expect(tone("failed") == .failed)
+        #expect(tone("cancelled") == .stopped)
+        #expect(tone("interrupted") == .stopped)
+        #expect(tone("something-new") == .stopped)
     }
 
     @Test func keepsTheNewestTasks() {

@@ -18,10 +18,10 @@ struct ExecutorAccount: Equatable, Sendable {
 
     var approvalTitle: String? {
         switch approvalMode {
-        case "automatic": "Automatisch"
-        case "model": "In Orbit bestätigen"
-        case "browser": "Im Browser"
-        case "native": "Im Client"
+        case "automatic": "Automatic"
+        case "model": "Confirm in Orbit"
+        case "browser": "In the browser"
+        case "native": "In the client"
         default: approvalMode
         }
     }
@@ -37,7 +37,7 @@ final class ExecutorService {
     }
 
     private(set) var connection: Connection
-    /// The refresh token or personal token was rejected: "Nicht verbunden – erneut anmelden".
+    /// The refresh token or personal token was rejected: "Not connected – sign in again".
     private(set) var needsSignIn = false
     private(set) var account: ExecutorAccount?
     private var runningSyncs = 0
@@ -52,6 +52,10 @@ final class ExecutorService {
     /// Organization, T3 Code account and Orbit project, found after sign-in.
     private(set) var discovery: ExecutorDiscovery
     private(set) var isDetecting = false
+    /// A detection finished since launch, so "no account" is an answer rather than "not looked yet".
+    private(set) var accountsChecked = false
+    /// Why the last detection failed while no account is known, for Settings › Executor; nil after a success.
+    private(set) var detectionFailure: String?
     /// Set once, on the first launch that went to "No project".
     private(set) var scratchNotice: String?
     /// A paused call waiting for "Erlauben" or "Ablehnen".
@@ -158,6 +162,8 @@ final class ExecutorService {
         needsSignIn = false
         account = nil
         discovery = ExecutorDiscovery()
+        accountsChecked = false
+        detectionFailure = nil
         discoveryStore.save(nil)
         workspaceStore.save(nil)
         lastError = nil
@@ -194,7 +200,7 @@ final class ExecutorService {
 
     // MARK: Discovery
 
-    /// "Neu erkennen": looks up the organization, the T3 Code accounts and the Orbit project again.
+    /// "Re-detect": looks up the organization, the T3 Code accounts and the Orbit project again.
     func redetect() async {
         discovery.projectsChecked = false
         await refreshAccount()
@@ -227,9 +233,14 @@ final class ExecutorService {
                 discovery.orbitProjectTitle = nil
             }
             discoveryStore.save(discovery)
+            accountsChecked = true
+            detectionFailure = nil
             if chosen != nil, !discovery.projectsChecked { try await detectOrbitProject() }
         } catch {
-            if discovery.t3AccountID == nil { detectionError = error }
+            if discovery.t3AccountID == nil {
+                detectionError = error
+                detectionFailure = Self.message(for: error)
+            }
             report(error)
         }
     }
@@ -287,7 +298,7 @@ final class ExecutorService {
             lastSync = .now
             if report.signInRequired { needsSignIn = true }
             lastError = report.failed.isEmpty ? nil
-                : "Nicht synchronisiert: " + report.failed.map { "\($0.id) (\($0.reason))" }.joined(separator: ", ")
+                : "Not synced: " + report.failed.map { "\($0.id) (\($0.reason))" }.joined(separator: ", ")
             if report.changedApps { miniAppsChanged() }
         } catch {
             report(error)
@@ -310,7 +321,7 @@ final class ExecutorService {
             do {
                 try await recorded.value
             } catch {
-                report(error, prefix: "„\(manifest.name)“ ist nur auf diesem iPhone gespeichert.")
+                report(error, prefix: "“\(manifest.name)” is saved only on this iPhone.")
             }
             syncState = syncer.state()
             await sync()
@@ -331,7 +342,13 @@ final class ExecutorService {
         Task { await sync() }
     }
 
-    /// "Executor-Version übernehmen" or "Lokal behalten".
+    /// The name to show for a synced app: this iPhone's copy, else Executor's conflicting version, else the id.
+    func appName(id: String) -> String {
+        syncer.applier.store.manifest(id: id)?.name ?? syncState.apps[id]?.conflict?.manifest?["name"]?.string ?? id
+    }
+
+    /// Takes Executor's side ("Use Executor version", "Delete from this iPhone", "Restore from Executor") or this
+    /// iPhone's ("Keep this iPhone's version", "Delete from Executor").
     func resolveConflict(id: String, keepPhone: Bool) async {
         do {
             if try await syncer.resolve(id: id, keepPhone: keepPhone) { miniAppsChanged() }

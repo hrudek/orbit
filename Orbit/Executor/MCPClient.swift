@@ -159,14 +159,14 @@ enum MCPMessages {
             messages = ServerSentEvents.parse(String(decoding: data, as: UTF8.self))
                 .compactMap { try? JSONValue.decode(Data($0.data.utf8)) }
         } else {
-            guard let json = try? JSONValue.decode(data) else { throw ExecutorError.unreadableResponse("kein JSON") }
+            guard let json = try? JSONValue.decode(data) else { throw ExecutorError.unreadableResponse("no JSON") }
             messages = json.array ?? [json]
         }
         guard let reply = messages.first(where: { $0["id"]?.int == id && ($0["result"] != nil || $0["error"] != nil) }) else {
-            throw ExecutorError.unreadableResponse("keine Antwort auf Anfrage \(id)")
+            throw ExecutorError.unreadableResponse("no reply to request \(id)")
         }
         if let error = reply["error"] {
-            throw ExecutorError.toolFailed(error["message"]?.string ?? "MCP-Fehler \(error["code"]?.int ?? 0)")
+            throw ExecutorError.toolFailed(error["message"]?.string ?? "MCP error \(error["code"]?.int ?? 0)")
         }
         return reply["result"] ?? .null
     }
@@ -212,14 +212,14 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
         } else if let parsed = try? JSONValue.decode(Data(text.utf8)), parsed["status"] != nil {
             payload = parsed
         } else if result["isError"]?.bool == true {
-            throw ExecutorError.toolFailed(text.isEmpty ? "Executor hat den Aufruf abgelehnt." : text)
+            throw ExecutorError.toolFailed(text.isEmpty ? "Executor rejected the call." : text)
         } else {
-            throw ExecutorError.unreadableResponse("unbekanntes Ergebnis")
+            throw ExecutorError.unreadableResponse("unknown result")
         }
 
         switch payload["status"]?.string {
         case "completed":
-            guard let execution = payload["execution"] else { throw ExecutorError.unreadableResponse("ohne execution") }
+            guard let execution = payload["execution"] else { throw ExecutorError.unreadableResponse("without execution") }
             guard execution["ok"]?.bool != false else { throw ExecutorError.toolFailed(errorMessage(execution["error"])) }
             let outcome = execution["value"] ?? .null
             // `call` wraps each tool's result as {path, ok, value | error}.
@@ -229,10 +229,10 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
             }
             return .value(outcome)
         case "approval-required", "input-required":
-            guard let requestID = payload["requestId"]?.string else { throw ExecutorError.unreadableResponse("Freigabe ohne requestId") }
+            guard let requestID = payload["requestId"]?.string else { throw ExecutorError.unreadableResponse("approval without requestId") }
             return .approvalRequired(ExecutorApproval(
                 requestID: requestID,
-                message: payload["elicitation"]?["message"]?.string ?? payload["message"]?.string ?? "Executor bittet um Freigabe.",
+                message: payload["elicitation"]?["message"]?.string ?? payload["message"]?.string ?? "Executor asks for approval.",
                 approvalURL: (payload["approvalUrl"] ?? payload["elicitation"]?["url"])?.string.flatMap(URL.init(string:))))
         default:
             throw ExecutorError.toolFailed(errorMessage(payload["error"]))
@@ -240,7 +240,7 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
     }
 
     private static func errorMessage(_ error: JSONValue?) -> String {
-        error?["response"]?["message"]?.string ?? error?["message"]?.string ?? error?.string ?? "Der Aufruf in Executor ist fehlgeschlagen."
+        error?["response"]?["message"]?.string ?? error?["message"]?.string ?? error?.string ?? "The call in Executor failed."
     }
 
     /// The value of a plain MCP tool result (`search`, `describe`): `structuredContent`, else the text as JSON or text.
@@ -248,7 +248,7 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
         let text = result["content"]?.array?.compactMap { $0["type"]?.string == "text" ? $0["text"]?.string : nil }
             .joined(separator: "\n") ?? ""
         if result["isError"]?.bool == true {
-            throw ExecutorError.toolFailed(text.isEmpty ? "Executor hat die Anfrage abgelehnt." : text)
+            throw ExecutorError.toolFailed(text.isEmpty ? "Executor rejected the request." : text)
         }
         if let structured = result["structuredContent"] { return structured }
         return (try? JSONValue.decode(Data(text.utf8))) ?? .string(text)
@@ -258,7 +258,7 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
     static func mcpToolValue(_ value: JSONValue) throws -> JSONValue {
         if value["isError"]?.bool == true {
             let text = value["content"]?.array?.compactMap { $0["text"]?.string }.joined(separator: "\n")
-            throw ExecutorError.toolFailed(text?.isEmpty == false ? text! : "T3 Code hat einen Fehler gemeldet.")
+            throw ExecutorError.toolFailed(text?.isEmpty == false ? text! : "T3 Code reported an error.")
         }
         return value["structuredContent"] ?? value
     }

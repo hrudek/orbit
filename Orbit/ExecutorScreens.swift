@@ -17,17 +17,17 @@ struct ExecutorScreen: View {
                         .foregroundStyle(executor.needsSignIn ? Color.orange : executor.isConnected ? Color.green : Color.secondary)
                 }
                 if let organization = executor.account?.organization {
-                    LabeledContent("Organisation", value: organization)
+                    LabeledContent("Organization", value: organization)
                 }
                 if let approvals = executor.account?.approvalTitle {
-                    LabeledContent("Freigaben", value: approvals)
+                    LabeledContent("Approvals", value: approvals)
                 }
-                if let error = executor.lastError {
+                if let error = executor.lastError, error != executor.detectionFailure {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
                 }
             } footer: {
-                Text("Orbit holt deine Apps aus Executor (dort aus der Executor-App „Orbit“) und startet Aufgaben in T3 Code. Die Anmeldung liegt nur im Schlüsselbund dieses iPhones.")
+                Text("Orbit gets your apps from Executor (from its Orbit app) and starts tasks in T3 Code. The sign-in stays in this iPhone’s keychain.")
             }
             if executor.isConnected {
                 connectedSections
@@ -44,101 +44,147 @@ struct ExecutorScreen: View {
             await executor.refreshAccount()
             await executor.refreshTasks()
         }
-        .confirmationDialog("Von Executor trennen?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
-            Button("Trennen", role: .destructive) { Task { await executor.disconnect() } }
+        .confirmationDialog("Disconnect from Executor?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
+            Button("Disconnect", role: .destructive) { Task { await executor.disconnect() } }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Synchronisierte Apps bleiben auf dem iPhone.")
+            Text("Synced apps stay on this iPhone.")
         }
     }
 
     @ViewBuilder private var detectedSection: some View {
+        let discovery = executor.discovery
         Section {
-            LabeledContent("Organisation", value: executor.discovery.organizationSlug ?? "–")
-            if executor.discovery.t3Accounts.count > 1 {
-                Picker("T3-Code-Konto", selection: Binding(
-                    get: { executor.discovery.t3AccountID ?? "" },
+            LabeledContent("Organization", value: discovery.organizationSlug ?? "–")
+            if discovery.t3Accounts.count > 1 {
+                Picker("T3 Code account", selection: Binding(
+                    get: { discovery.t3AccountID ?? "" },
                     set: { id in Task { await executor.selectT3Account(id) } })) {
-                    ForEach(executor.discovery.t3Accounts) { Text($0.label).tag($0.id) }
+                    ForEach(discovery.t3Accounts) { Text($0.label).tag($0.id) }
                 }
+                .disabled(executor.isDetecting)
             } else {
-                LabeledContent("T3-Code-Konto", value: executor.discovery.t3Account?.label ?? "Keins")
+                LabeledContent("T3 Code account") {
+                    if let account = discovery.t3Account {
+                        Text(account.label)
+                    } else if executor.isDetecting {
+                        Self.checking("Checking accounts…")
+                    } else {
+                        Text(executor.accountsChecked && executor.detectionFailure == nil ? "None" : "Not checked")
+                    }
+                }
             }
-            if executor.discovery.t3AccountID != nil {
-                LabeledContent("Projekt für Orbit", value: executor.discovery.projectsChecked
-                               ? executor.discovery.orbitProjectTitle ?? "No project" : "–")
+            if discovery.t3AccountID != nil {
+                LabeledContent("Project for Orbit") {
+                    if discovery.projectsChecked {
+                        Text(discovery.orbitProjectTitle ?? "No project")
+                    } else if executor.isDetecting {
+                        Self.checking("Finding project…")
+                    } else {
+                        Text("–")
+                    }
+                }
             }
-            Button("Neu erkennen", systemImage: "arrow.clockwise") {
+            if let failure = executor.detectionFailure, !executor.isDetecting {
+                Label("Couldn’t check for a T3 Code account. \(failure)", systemImage: "wifi.exclamationmark")
+                    .foregroundStyle(.secondary)
+            }
+            Button(executor.detectionFailure == nil ? "Re-detect" : "Retry", systemImage: "arrow.clockwise") {
                 Task { await executor.redetect() }
             }
             .disabled(executor.isDetecting)
         } header: {
-            Text("Erkannt")
+            Text("Detected")
         } footer: {
-            Text(executor.discovery.t3AccountID == nil
-                 ? "Executor zeigt Orbit kein T3-Code-Konto. Ohne Konto bleiben Aufgaben und Builds in T3 Code aus."
-                 : "Orbit liest diese Werte aus Executor und T3 Code. Änderungen an Orbit gehen an das T3-Code-Projekt mit dem Repository \(ExecutorConfig.repository ?? "–") oder dem Namen „Orbit“.")
+            if discovery.t3AccountID != nil {
+                Text("Orbit reads these from Executor and T3 Code. Changes to Orbit go to the T3 Code project with the repository \(ExecutorConfig.repository ?? "–") or named “Orbit”.")
+            } else if executor.accountsChecked && executor.detectionFailure == nil {
+                Text("No T3 Code account found. Without one, tasks and builds in T3 Code stay off.")
+            }
         }
     }
 
+    private static func checking(_ text: String) -> some View {
+        HStack(spacing: OrbitSpacing.xs) {
+            ProgressView()
+            Text(text)
+        }
+        .foregroundStyle(.secondary)
+    }
+
     private var statusText: String {
-        if executor.needsSignIn { return "Nicht verbunden – erneut anmelden" }
+        if executor.needsSignIn { return "Not connected – sign in again" }
         return switch executor.connection {
-        case .disconnected: "Nicht verbunden"
-        case .oauth: "Verbunden"
-        case .personalToken: "Verbunden (persönliches Token)"
+        case .disconnected: "Not connected"
+        case .oauth: "Connected"
+        case .personalToken: "Connected (personal token)"
         }
     }
 
     @ViewBuilder private var signInSections: some View {
         Section {
-            Button("Mit Executor verbinden", systemImage: "person.badge.key", action: signIn)
+            Button("Connect Executor", systemImage: "person.badge.key", action: signIn)
                 .disabled(signingIn)
-            if signingIn { ProgressView() }
+            if signingIn { Self.checking("Waiting for sign-in…") }
         } footer: {
-            Text("Wähle bei der Anmeldung die Verbindung „Orbit iPhone“ mit den Apps Orbit und T3 Code. Orbit sieht dann nur diese beiden Apps.")
+            Text("When signing in, choose the connection “Orbit iPhone” with the apps Orbit and T3 Code. Orbit then sees only those two apps.")
         }
         Section {
-            SecureField("Token einfügen", text: $token)
+            SecureField("Paste token", text: $token)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            Button("Token speichern") {
+            Button("Save token") {
                 let value = APIKeyMask.normalized(token)
                 token = ""
                 Task { await executor.usePersonalToken(value) }
             }
             .disabled(APIKeyMask.normalized(token).isEmpty)
         } header: {
-            Text("Persönliches Token")
+            Text("Personal token")
         } footer: {
-            Text("Ersatz, falls die Anmeldung nicht klappt: Executor › Kontoeinstellungen › Tokens. Ein persönliches Token hat alle Rechte deines Kontos und lässt sich nicht auf Orbit und T3 Code beschränken.")
+            Text("A fallback if sign-in doesn’t work: Executor › Account settings › Tokens. A personal token has every right of your account and can’t be limited to Orbit and T3 Code.")
         }
     }
 
     @ViewBuilder private var connectedSections: some View {
         Section {
-            Button("Jetzt synchronisieren", systemImage: "arrow.triangle.2.circlepath") {
+            Button("Sync now", systemImage: "arrow.triangle.2.circlepath") {
                 Task { await executor.sync() }
             }
             .disabled(executor.isSyncing)
-            LabeledContent("Zuletzt") {
+            LabeledContent("Last sync") {
                 if executor.isSyncing {
-                    ProgressView()
+                    Self.checking("Syncing…")
                 } else if let lastSync = executor.lastSync {
                     Text(lastSync, format: .dateTime.day().month().hour().minute())
                 } else {
-                    Text("Noch nie")
+                    Text("Never")
                 }
             }
             if let report = executor.lastReport {
-                Text(Self.summary(of: report))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                let issues = issueLines(in: report)
+                if issues.isEmpty {
+                    Text(Self.summary(of: report))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else {
+                    DisclosureGroup {
+                        ForEach(issues, id: \.self) { Text($0) }
+                            .font(.footnote)
+                    } label: {
+                        Text(issues.count == 1 ? "1 issue needs attention" : "\(issues.count) issues need attention")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                }
             }
-            Toggle("In Executor speichern", isOn: $executor.publishMiniApps)
+            Toggle("Save to Executor", isOn: $executor.publishMiniApps)
         } header: {
             Text("Apps")
         } footer: {
-            Text("Orbit syncs when it opens. Apps you create, change or delete here change in Executor too, so every agent sees them.")
+            Text(executor.publishMiniApps
+                 ? "Orbit syncs when it opens. Apps you create, change or delete here change in Executor too, so every agent sees them."
+                 : "Orbit syncs when it opens and brings in changes from Executor. Apps you create, change or delete here stay on this iPhone.")
         }
         if !executor.syncState.conflicts.isEmpty {
             Section {
@@ -146,38 +192,44 @@ struct ExecutorScreen: View {
                     ConflictRow(id: id, executor: executor)
                 }
             } header: {
-                Text("Konflikte")
+                Text("Conflicts")
             } footer: {
-                Text("Diese Apps wurden auf dem iPhone und in Executor geändert. Orbit behält vorerst die Version auf dem iPhone.")
+                Text("These apps changed on this iPhone and in Executor. Orbit keeps this iPhone’s version until you choose.")
             }
         }
         detectedSection
-        Section("Aufgaben") {
+        Section("Tasks") {
             ForEach(executor.tasks) { task in
                 T3TaskRow(task: task)
                     .swipeActions {
-                        Button("Entfernen", role: .destructive) { executor.removeTask(task) }
+                        Button("Remove from list", systemImage: "minus.circle", role: .destructive) { executor.removeTask(task) }
                     }
             }
             if executor.tasks.isEmpty {
-                Text("Noch keine Aufgaben. Sende eine aus „Neue App“ oder dem Menü einer App an T3 Code.")
+                Text("No tasks yet. Send one from New app or an app’s menu to T3 Code.")
                     .foregroundStyle(.secondary)
             }
         }
         Section {
-            Button("Trennen", role: .destructive) { confirmDisconnect = true }
+            Button("Disconnect", role: .destructive) { confirmDisconnect = true }
         }
     }
 
+    /// One line of counts, e.g. "2 updated · 1 saved to Executor".
     static func summary(of report: MiniAppSyncReport) -> String {
         var parts: [String] = []
-        if !report.written.isEmpty { parts.append("\(report.written.count) aktualisiert") }
-        if !report.deleted.isEmpty { parts.append("\(report.deleted.count) gelöscht") }
-        if !report.published.isEmpty { parts.append("\(report.published.count) in Executor gespeichert") }
-        parts += report.conflicts.map { "„\($0.id)“: Konflikt, \($0.reason)" }
-        parts += report.failed.map { "„\($0.id)“ nicht übernommen, nächster Versuch beim nächsten Sync: \($0.reason)" }
-        parts += report.skipped.map { "„\($0.id)“ übersprungen: \($0.reason)" }
-        return parts.isEmpty ? "Alles aktuell." : parts.joined(separator: "\n")
+        if !report.written.isEmpty { parts.append("\(report.written.count) updated") }
+        if !report.deleted.isEmpty { parts.append("\(report.deleted.count) deleted") }
+        if !report.published.isEmpty { parts.append("\(report.published.count) saved to Executor") }
+        return parts.isEmpty ? "Everything up to date" : parts.joined(separator: " · ")
+    }
+
+    /// Conflicts, failures and skipped changes, one line each.
+    private func issueLines(in report: MiniAppSyncReport) -> [String] {
+        let name = executor.appName(id:)
+        return report.conflicts.map { "“\(name($0.id))”: conflict, \($0.reason)" }
+            + report.failed.map { "“\(name($0.id))” not applied, retried on the next sync: \($0.reason)" }
+            + report.skipped.map { "“\(name($0.id))” skipped: \($0.reason)" }
     }
 
     private func signIn() {
@@ -199,21 +251,117 @@ struct ExecutorScreen: View {
 private struct ConflictRow: View {
     let id: String
     let executor: ExecutorService
+    @State private var choice: Choice?
+    @State private var resolving = false
+
+    private enum Choice: Identifiable {
+        case useExecutor, keepPhone
+        var id: Self { self }
+    }
+
+    private var kind: ExecutorSyncState.ConflictKind {
+        executor.syncState.apps[id]?.conflictKind ?? .changedInBoth
+    }
+
+    private var name: String { executor.appName(id: id) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(id)
-                .font(.subheadline.weight(.semibold))
-            Text("Konflikt · lokal behalten")
-                .font(.footnote)
-                .foregroundStyle(.orange)
+        VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
             HStack {
-                Button("Executor-Version übernehmen") { Task { await executor.resolveConflict(id: id, keepPhone: false) } }
+                Text(name)
+                    .font(.subheadline.weight(.semibold))
                 Spacer()
-                Button("Lokal behalten") { Task { await executor.resolveConflict(id: id, keepPhone: true) } }
+                if resolving {
+                    ProgressView()
+                } else {
+                    OrbitBadge(text: badge, color: .orange)
+                }
+            }
+            ViewThatFits {
+                HStack { buttons }
+                VStack(alignment: .leading, spacing: OrbitSpacing.xs) { buttons }
             }
             .buttonStyle(.borderless)
             .font(.footnote)
+            .disabled(resolving)
+        }
+        .confirmationDialog(choice.map(title) ?? "", isPresented: Binding { choice != nil } set: { if !$0 { choice = nil } },
+                            titleVisibility: .visible, presenting: choice) { choice in
+            Button(label(choice), role: isDestructive(choice) ? .destructive : nil) { resolve(choice) }
+            Button("Cancel", role: .cancel) {}
+        } message: { choice in
+            Text(message(choice))
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        ForEach([Choice.useExecutor, .keepPhone]) { choice in
+            Button(label(choice), role: isDestructive(choice) ? .destructive : nil) { self.choice = choice }
+                .orbitHitTarget()
+        }
+    }
+
+    private var badge: String {
+        switch kind {
+        case .changedInBoth: "Changed in both"
+        case .deletedInExecutor: "Deleted in Executor"
+        case .deletedOnIPhone: "Deleted on this iPhone"
+        }
+    }
+
+    private func label(_ choice: Choice) -> String {
+        switch (kind, choice) {
+        case (.deletedInExecutor, .useExecutor): "Delete from this iPhone"
+        case (.deletedOnIPhone, .useExecutor): "Restore from Executor"
+        case (.deletedOnIPhone, .keepPhone): "Delete from Executor"
+        case (_, .useExecutor): "Use Executor version"
+        case (_, .keepPhone): "Keep this iPhone’s version"
+        }
+    }
+
+    private func isDestructive(_ choice: Choice) -> Bool {
+        switch (kind, choice) {
+        case (.deletedInExecutor, .useExecutor), (.deletedOnIPhone, .keepPhone): true
+        default: false
+        }
+    }
+
+    private func title(_ choice: Choice) -> String {
+        switch (kind, choice) {
+        case (.deletedInExecutor, .useExecutor): "Delete “\(name)” from this iPhone?"
+        case (.deletedOnIPhone, .useExecutor): "Restore “\(name)” from Executor?"
+        case (.deletedOnIPhone, .keepPhone): "Delete “\(name)” from Executor?"
+        case (_, .useExecutor): "Use Executor version of “\(name)”?"
+        case (_, .keepPhone): "Keep this iPhone’s version of “\(name)”?"
+        }
+    }
+
+    private func message(_ choice: Choice) -> String {
+        let publishing = executor.publishMiniApps
+        return switch (kind, choice) {
+        case (.changedInBoth, .useExecutor):
+            "The version on this iPhone is replaced by Executor’s."
+        case (.changedInBoth, .keepPhone):
+            publishing ? "Executor’s version is replaced by the one on this iPhone."
+                : "This iPhone keeps its version. Executor’s stays as it is until Save to Executor is on."
+        case (.deletedInExecutor, .useExecutor):
+            "Executor deleted “\(name)”. The copy on this iPhone is deleted too."
+        case (.deletedInExecutor, .keepPhone):
+            publishing ? "“\(name)” is saved to Executor again."
+                : "“\(name)” stays on this iPhone only until Save to Executor is on."
+        case (.deletedOnIPhone, .useExecutor):
+            "Executor’s version of “\(name)” comes back to this iPhone."
+        case (.deletedOnIPhone, .keepPhone):
+            publishing ? "“\(name)” is deleted from Executor too."
+                : "The deletion stays on this iPhone until Save to Executor is on; then “\(name)” is deleted from Executor too."
+        }
+    }
+
+    private func resolve(_ choice: Choice) {
+        resolving = true
+        Task {
+            await executor.resolveConflict(id: id, keepPhone: choice == .keepPhone)
+            resolving = false
         }
     }
 }
@@ -223,27 +371,38 @@ private struct T3TaskRow: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: OrbitSpacing.xxs) {
             Text(task.title)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(2)
-            HStack {
-                Text(task.statusTitle)
-                    .foregroundStyle(task.status == "failed" ? Color.red : task.isActive ? Color.orange : Color.green)
+            HStack(spacing: OrbitSpacing.xs) {
+                OrbitBadge(text: task.statusTitle, color: color)
                 Text(task.createdAt, format: .relative(presentation: .named))
                     .foregroundStyle(.secondary)
                 Spacer()
                 if let link = task.link {
-                    Button("Öffnen") { openURL(link) }
+                    Button("Open") { openURL(link) }
                         .buttonStyle(.borderless)
+                        .orbitHitTarget()
+                        .accessibilityLabel("Open “\(task.title)” in T3 Code")
                 }
             }
             .font(.footnote)
         }
     }
+
+    private var color: Color {
+        switch task.tone {
+        case .active: .blue
+        case .waiting: .orange
+        case .done: .green
+        case .failed: .red
+        case .stopped: .secondary
+        }
+    }
 }
 
-/// "An T3 Code senden": starts a thread in the Orbit project with the prompt template.
+/// "Send to T3 Code": starts a thread in the Orbit project with the prompt template.
 struct T3TaskSheet: View {
     let executor: ExecutorService
     let miniApp: MiniAppManifest?
@@ -260,22 +419,22 @@ struct T3TaskSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Zum Beispiel: Eine App, die meine Wasser-Gläser zählt", text: $instruction, axis: .vertical)
+                    TextField("For example: an app that counts my glasses of water", text: $instruction, axis: .vertical)
                         .lineLimit(4...10)
-                        .disabled(task != nil)
+                        .disabled(task != nil || sending)
                 } header: {
-                    Text(miniApp.map { "Änderung an „\($0.name)“" } ?? "Aufgabe")
+                    Text(miniApp.map { "Change to “\($0.name)”" } ?? "Task")
                 } footer: {
-                    Text("T3 Code startet einen Thread im Projekt Orbit. Der Agent veröffentlicht die App über Executor; nur wenn nativer Code nötig ist, öffnet er einen PR in \(ExecutorConfig.repository ?? "Orbit"). Neue Apps erscheinen nach dem nächsten Synchronisieren.")
+                    Text("T3 Code starts a thread in the Orbit project. The agent publishes the app through Executor; only when native code is needed does it open a PR in \(ExecutorConfig.repository ?? "Orbit"). New apps appear after the next sync.")
                 }
                 if sending {
-                    ProgressView()
+                    T3SendingRow()
                 }
                 if let task {
-                    Section("Gestartet") {
+                    Section("Started") {
                         LabeledContent(task.title, value: task.statusTitle)
                         if let link = task.link {
-                            Button("In T3 Code öffnen", systemImage: "arrow.up.forward.app") { openURL(link) }
+                            Button("Open in T3 Code", systemImage: "arrow.up.forward.app") { openURL(link) }
                         }
                     }
                     if let notice = executor.scratchNotice {
@@ -287,18 +446,19 @@ struct T3TaskSheet: View {
                         .foregroundStyle(.red)
                 }
             }
-            .navigationTitle("An T3 Code senden")
+            .navigationTitle("Send to T3 Code")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(task == nil ? "Abbrechen" : "Fertig") {
+                    Button(task == nil ? "Cancel" : "Done") {
                         dismiss()
                         if task != nil { launched() }
                     }
+                    .disabled(sending)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if task == nil {
-                        Button("Senden", action: send)
+                        Button("Send", action: send)
                             .disabled(sending || instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
@@ -332,29 +492,39 @@ struct ExecutorApprovalAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Freigabe in Executor", isPresented: Binding {
+            .alert("Approval in Executor", isPresented: Binding {
                 executor.pendingApproval != nil && !executor.approvalOpenedInBrowser
             } set: { _ in }, presenting: executor.pendingApproval) { approval in
-                Button("Erlauben") { executor.answer(.accept) }
+                Button("Allow") { executor.answer(.accept) }
                 if let url = approval.approvalURL {
-                    Button("Im Browser freigeben") {
+                    Button("Approve in browser") {
                         executor.openedApprovalInBrowser()
                         openURL(url)
                     }
                 }
-                Button("Ablehnen", role: .cancel) { executor.answer(.decline) }
+                Button("Decline", role: .cancel) { executor.answer(.decline) }
             } message: { approval in
                 Text(approval.message)
             }
             .background {
-                Color.clear.alert("Im Browser freigegeben?", isPresented: Binding {
+                Color.clear.alert("Approved in the browser?", isPresented: Binding {
                     executor.pendingApproval != nil && executor.approvalOpenedInBrowser
                 } set: { _ in }) {
-                    Button("Freigegeben, fortsetzen") { executor.answer(.accept) }
-                    Button("Abbrechen", role: .cancel) { executor.answer(.cancel) }
+                    Button("Approved, continue") { executor.answer(.accept) }
+                    Button("Cancel", role: .cancel) { executor.answer(.cancel) }
                 } message: {
-                    Text("Bestätige die Anfrage in Executor im Browser und tippe dann auf „Freigegeben, fortsetzen“.")
+                    Text("Confirm the request in Executor in the browser, then tap “Approved, continue”.")
                 }
             }
+    }
+}
+
+private struct T3SendingRow: View {
+    var body: some View {
+        HStack(spacing: OrbitSpacing.xs) {
+            ProgressView()
+            Text("Sending to T3 Code…")
+                .foregroundStyle(.secondary)
+        }
     }
 }

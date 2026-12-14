@@ -21,17 +21,17 @@ enum ExecutorError: Error, Equatable, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notConnected: "Orbit ist nicht mit Executor verbunden."
-        case .signInCancelled: "Die Anmeldung wurde abgebrochen."
-        case .signInFailed(let reason): "Die Anmeldung bei Executor ist fehlgeschlagen: \(reason)"
-        case .unauthorized: "Executor hat die Anmeldung abgelehnt (401). Verbinde Orbit erneut."
-        case .forbidden: "Executor verweigert den Zugriff auf die Organisation (403)."
-        case .network(let message): "Keine Verbindung zu Executor: \(message)"
-        case .server(let status): "Executor hat einen Fehler gemeldet (\(status))."
-        case .unreadableResponse(let detail): "Die Antwort von Executor war nicht lesbar (\(detail))."
+        case .notConnected: "Orbit isn’t connected to Executor."
+        case .signInCancelled: "Sign-in was cancelled."
+        case .signInFailed(let reason): "Signing in to Executor failed: \(reason)"
+        case .unauthorized: "Executor rejected the sign-in (401). Connect Orbit again."
+        case .forbidden: "Executor denied access to the organization (403)."
+        case .network(let message): "Can’t reach Executor: \(message)"
+        case .server(let status): "Executor reported an error (\(status))."
+        case .unreadableResponse(let detail): "Couldn’t read Executor’s response (\(detail))."
         case .toolFailed(let message): message
-        case .approvalDeclined: "Die Freigabe wurde abgelehnt."
-        case .t3NotLinked: "Executor hat kein T3-Code-Konto für Orbit. Verknüpfe T3 Code in Executor und tippe auf „Neu erkennen“."
+        case .approvalDeclined: "The approval was declined."
+        case .t3NotLinked: "Executor has no T3 Code account for Orbit. Link T3 Code in Executor, then tap Re-detect."
         }
     }
 }
@@ -146,7 +146,7 @@ actor ExecutorAuth: MCPAuthorizing {
             clientID = stored
         } else {
             let (data, response) = try await send(try ExecutorOAuth.registrationRequest(endpoint: metadata.registrationEndpoint))
-            guard (200..<300).contains(response.statusCode) else { throw ExecutorError.signInFailed("Registrierung (\(response.statusCode))") }
+            guard (200..<300).contains(response.statusCode) else { throw ExecutorError.signInFailed("registration (\(response.statusCode))") }
             clientID = try ExecutorOAuth.clientID(fromRegistration: data)
             try store.setClientID(clientID)
         }

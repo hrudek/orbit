@@ -25,7 +25,7 @@ struct OAuthServerMetadata: Equatable, Sendable {
         func url(_ key: String) -> URL? { json?[key]?.string.flatMap(URL.init(string:)) }
         guard let authorization = url("authorization_endpoint"), let token = url("token_endpoint"),
               let registration = url("registration_endpoint") else {
-            throw ExecutorError.signInFailed("Die Anmeldedaten von Executor sind unvollständig.")
+            throw ExecutorError.signInFailed("Executor’s sign-in details are incomplete.")
         }
         self.init(authorizationEndpoint: authorization, tokenEndpoint: token, registrationEndpoint: registration,
                   revocationEndpoint: url("revocation_endpoint"))
@@ -81,7 +81,7 @@ enum ExecutorOAuth {
 
     static func clientID(fromRegistration data: Data) throws -> String {
         guard let id = (try? JSONValue.decode(data))?["client_id"]?.string, !id.isEmpty else {
-            throw ExecutorError.signInFailed("Executor hat Orbit nicht als App registriert.")
+            throw ExecutorError.signInFailed("Executor didn’t register Orbit as an app.")
         }
         return id
     }
@@ -104,14 +104,14 @@ enum ExecutorOAuth {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard url.scheme == ExecutorConfig.callbackScheme, value("state") == state else {
-            throw ExecutorError.signInFailed("Die Antwort der Anmeldung passt nicht zu dieser Anfrage.")
+            throw ExecutorError.signInFailed("The sign-in response doesn’t match this request.")
         }
         if let error = value("error") {
             if error == "access_denied" { throw ExecutorError.signInCancelled }
             throw ExecutorError.signInFailed(value("error_description") ?? error)
         }
         guard let code = value("code"), !code.isEmpty else {
-            throw ExecutorError.signInFailed("Die Anmeldung hat keinen Code geliefert.")
+            throw ExecutorError.signInFailed("The sign-in returned no code.")
         }
         return code
     }
@@ -145,10 +145,10 @@ enum ExecutorOAuth {
         let json = try? JSONValue.decode(data)
         guard let access = json?["access_token"]?.string, !access.isEmpty else {
             let reason = json?["error_description"]?.string ?? json?["error"]?.string
-            throw ExecutorError.signInFailed(reason ?? "Executor hat kein Token ausgestellt.")
+            throw ExecutorError.signInFailed(reason ?? "Executor issued no token.")
         }
         if let type = json?["token_type"]?.string, type.lowercased() != "bearer" {
-            throw ExecutorError.signInFailed("Unbekannter Token-Typ \(type).")
+            throw ExecutorError.signInFailed("Unknown token type \(type).")
         }
         let expiresIn = json?["expires_in"]?.int
         return ExecutorTokens(accessToken: access,
