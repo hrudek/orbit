@@ -194,6 +194,9 @@ final class BuildQueue {
     @ObservationIgnored var t3PollInterval: Duration = .seconds(15)
     /// Checks after T3 Code says the thread ended before the build fails for want of the app: a late sync still counts.
     @ObservationIgnored var t3EndedChecks = 8
+    /// How long after it started Orbit stops checking a T3 Code build and fails it; the app still finishes it when
+    /// it arrives later.
+    @ObservationIgnored var t3MaxWait: TimeInterval = 4 * 60 * 60
 
     /// The builds that run, or ran, without a sheet: the home pill and the Builds list.
     var background: [MiniAppBuild] {
@@ -232,7 +235,7 @@ final class BuildQueue {
 
     func cancel(_ build: MiniAppBuild) {
         guard build.state.isActive else { return }
-        stopThread(of: build)
+        stopThread(of: build, reason: nil)
         build.attempt += 1
         build.task?.cancel()
         build.task = nil
@@ -345,7 +348,7 @@ final class BuildQueue {
             return
         }
         let target: BuildRoute = build.route == .t3 ? .orbit : .t3
-        stopThread(of: build)
+        stopThread(of: build, reason: T3AppBuildRequest.switchedToOrbitReason)
         build.attempt += 1
         build.task?.cancel()
         build.task = nil
@@ -362,9 +365,9 @@ final class BuildQueue {
         pump()
     }
 
-    private func stopThread(of build: MiniAppBuild) {
+    private func stopThread(of build: MiniAppBuild, reason: String?) {
         guard let task = build.t3Task, let t3 else { return }
-        Task { await t3.stop(task) }
+        Task { await t3.stop(task, reason: reason) }
     }
 
     private func decide(_ build: MiniAppBuild) -> BuildDecision {
@@ -551,7 +554,7 @@ final class BuildQueue {
             if build.t3Task == nil {
                 let launched = try await launchT3(build, t3: t3, source: source, attempt: attempt)
                 guard build.attempt == attempt else {
-                    await t3.stop(launched.task)
+                    await t3.stop(launched.task, reason: build.route == .orbit ? T3AppBuildRequest.switchedToOrbitReason : nil)
                     return
                 }
                 build.t3Task = launched.task
@@ -587,6 +590,10 @@ final class BuildQueue {
                 if let manifest = published {
                     await finishT3(build, manifest: manifest, attempt: attempt)
                     return
+                }
+                if Date.now.timeIntervalSince(build.startedAt) >= t3MaxWait {
+                    return failT3(build, message: "Timed out: Orbit stopped checking. Open the thread in T3 Code; "
+                        + "the app still lands in Apps if it publishes.")
                 }
                 guard let task = build.t3Task else { continue }
                 switch Self.threadOutcome(task.status) {
@@ -663,7 +670,7 @@ final class BuildQueue {
     /// An app that arrived through any sync finishes its T3 Code build, even one whose checks lost track or failed.
     func checkArrivals() async {
         guard let t3 else { return }
-        for build in builds where build.route == .t3 && (build.state == .handedOff || build.failure != nil) {
+        for build in builds where Self.awaitsArrival(route: build.route, state: build.state) {
             guard let manifest = t3.arrived(source: T3AppBuildRequest.source(buildID: build.id)) else { continue }
             build.attempt += 1
             build.task?.cancel()
@@ -672,6 +679,14 @@ final class BuildQueue {
             log("Build: T3 Code app arrived through sync")
             await finishT3(build, manifest: manifest, attempt: build.attempt)
         }
+    }
+
+    /// A T3 Code build that an arriving app finishes: still waiting in any form (handed off, queued, paused) or
+    /// failed, so switching a build whose app already came never starts it again.
+    nonisolated static func awaitsArrival(route: BuildRoute?, state: BuildState) -> Bool {
+        guard route == .t3 else { return false }
+        if case .failed = state { return true }
+        return state.isActive && !state.isRunning
     }
 
     private func finishT3(_ build: MiniAppBuild, manifest: MiniAppManifest, attempt: Int) async {

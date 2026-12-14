@@ -135,9 +135,13 @@ enum T3AppBuildRequest {
         return T3TaskRequest.wrap(.object(input), accountID: accountID)
     }
 
-    static func interruptInput(threadID: String, accountID: String) -> JSONValue {
-        T3TaskRequest.wrap(["threadId": .string(threadID), "stop": true, "reason": "The owner built the app in Orbit instead."],
-                           accountID: accountID)
+    /// Why the owner stopped the thread, when it is not a plain cancel.
+    static let switchedToOrbitReason = "The owner built the app in Orbit instead."
+
+    static func interruptInput(threadID: String, accountID: String, reason: String?) -> JSONValue {
+        var input: [String: JSONValue] = ["threadId": .string(threadID), "stop": true]
+        if let reason { input["reason"] = .string(reason) }
+        return T3TaskRequest.wrap(.object(input), accountID: accountID)
     }
 
     /// Shown once when builds run in "No project".
@@ -184,8 +188,8 @@ protocol T3AppBuilding: AnyObject {
     func published(source: String) async -> MiniAppManifest?
     /// The app published with `source`, if an earlier sync brought it; no network.
     func arrived(source: String) -> MiniAppManifest?
-    /// Stops the thread, best effort.
-    func stop(_ task: T3Task) async
+    /// Stops the thread, best effort; `reason` goes to the thread when there is one to tell.
+    func stop(_ task: T3Task, reason: String?) async
 }
 
 /// `T3AppBuilding` over the Executor connection; `manifest` reads a synced app from the phone's store.
@@ -226,7 +230,7 @@ final class ExecutorT3AppBuilds: T3AppBuilding {
         executor.appID(publishedWith: source).flatMap(manifest)
     }
 
-    func stop(_ task: T3Task) async {
-        await executor.stopAppBuild(task)
+    func stop(_ task: T3Task, reason: String?) async {
+        await executor.stopAppBuild(task, reason: reason)
     }
 }
