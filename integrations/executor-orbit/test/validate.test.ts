@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { maxWebHtmlBytes, templateKeys, validateManifest } from "../validate.js";
+import { hasDocumentTag, maxWebHtmlBytes, templateKeys, validateManifest } from "../validate.js";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const hallo = () => read("examples/hallo-orbit.json");
@@ -205,6 +205,14 @@ test("limits web.html to 262144 UTF-8 bytes", () => {
   assert.equal(firstPath(webApp(filler(maxWebHtmlBytes + 1))), "web.html");
   // Two bytes per character: within the character limit, over the byte limit.
   assert.equal(firstPath(webApp(`<body>${"ä".repeat(maxWebHtmlBytes / 2)}</body>`)), "web.html");
+});
+
+test("web.html needs a real <html> or <body> tag outside comments", () => {
+  for (const html of ["<HTML lang=de>", "<body>", "<body/>", "<!-- x --><html\n>"]) assert.ok(hasDocumentTag(html), html);
+  for (const html of ["<htmlx>", "<bodyguard>", "<!-- <html> -->", "<p>no document</p>", "<!-- <body> unterminated"]) {
+    assert.ok(!hasDocumentTag(html), html);
+  }
+  assert.equal(firstPath(webApp("<!-- <html> --><div>Hi</div>")), "web.html");
 });
 
 test("web.actions must be unique catalog actions of health, calendar or reminders", () => {

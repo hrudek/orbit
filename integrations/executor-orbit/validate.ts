@@ -320,6 +320,11 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
 export const maxWebHtmlBytes = 262144;
 const webActionCategories = new Set(["health", "calendar", "reminders"]);
 
+/** An `<html>` or `<body>` tag outside comments; `<htmlx>` or a tag in `<!-- -->` does not count. */
+export function hasDocumentTag(html: string): boolean {
+  return /<(html|body)[\s/>]/i.test(html.replace(/<!--[\s\S]*?(-->|$)/g, ""));
+}
+
 /** What the schema cannot see in `web`: size in bytes, a document shape and catalog actions. */
 function checkWeb(web: unknown, issues: Issue[]): void {
   if (typeof web !== "object" || web === null) return;
@@ -327,7 +332,7 @@ function checkWeb(web: unknown, issues: Issue[]): void {
   if (typeof html === "string" && html.length > 0) {
     const bytes = utf8Bytes(html);
     if (bytes > maxWebHtmlBytes) issues.push({ path: "web.html", message: `${Math.floor(bytes / 1024)} KB, at most ${maxWebHtmlBytes / 1024} KB` });
-    if (!/<(html|body)/i.test(html)) issues.push({ path: "web.html", message: "must be an HTML document with <html> or <body>" });
+    if (!hasDocumentTag(html)) issues.push({ path: "web.html", message: "must be an HTML document with <html> or <body>" });
   }
   if (!Array.isArray(actions)) return;
   // The schema reports duplicates on the whole list; point at the repeated entry instead.

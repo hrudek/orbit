@@ -53,10 +53,17 @@ enum WebIcon {
         return host
     }
 
-    /// The same site: one host, with or without `www.`, or one inside the other ("m.example.com", "example.com").
+    /// The same site: one host, with or without `www.`, or a subdomain of the page's ("gist.github.com" for
+    /// "github.com"). Never a parent domain, which may be shared ("github.io" for "someone.github.io").
     static func sameSite(_ url: URL, _ page: URL) -> Bool {
         guard let other = host(of: url), let site = host(of: page) else { return false }
-        return other == site || other.hasSuffix("." + site) || site.hasSuffix("." + other)
+        return other == site || other.hasSuffix("." + site)
+    }
+
+    /// Whether the page read so far ends with `</head>`, any case: the icon links come before it.
+    static func endsHead(_ data: Data) -> Bool {
+        let tail = data.suffix(7)
+        return tail.count == 7 && String(decoding: tail, as: UTF8.self).lowercased() == "</head>"
     }
 
     private static func isSVG(url: URL, type: String?) -> Bool {

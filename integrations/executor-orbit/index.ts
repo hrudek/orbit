@@ -92,7 +92,7 @@ const validate = query(
 const put = mutation(
   {
     description:
-      "Create or replace an app. Validates the manifest against the Orbit format (formatVersion 1) and " +
+      "Create or replace an app. Validates the manifest against the Orbit format (formatVersion 1, or 2 for a web app) and " +
       "rejects it with every problem listed; raise manifest.version on each change. " +
       "Pass baseRevision (the revision you last read, 0 for a new app) to fail with MINIAPP_CONFLICT instead of " +
       "replacing a newer version.",
@@ -148,24 +148,26 @@ const remove = mutation(
   },
 );
 
+/** Rows as change-feed entries, parsed one at a time so a page stops reading where it is cut. */
+function* changeRows(rows: Iterable<Row>) {
+  for (const row of rows) {
+    yield row.deleted
+      ? { id: row.id, revision: row.revision, updatedAt: row.updated_at, deleted: true as const }
+      : { ...summary(row), deleted: false as const, manifest: JSON.parse(row.manifest!) as unknown };
+  }
+}
+
 const changes = query(
   {
     description:
       "Everything changed after a revision, for phone sync: pass the last revision you saw (0 for all). " +
-      "Each change has the manifest, or deleted: true. A page holds about 1 MB of changes: pass the returned revision " +
+      "Each change has the manifest, or deleted: true. A page holds about 4 MB of changes: pass the returned revision " +
       "again while hasMore is true.",
     input: object({ sinceRevision: number({ description: "Last revision the caller has, 0 for everything" }).default(0) }),
   },
   async ({ sql }: Query, { sinceRevision }) => {
-    const all = sql
-      .exec<Row>("SELECT * FROM miniapps WHERE revision > ? ORDER BY revision", sinceRevision)
-      .toArray()
-      .map((row) =>
-        row.deleted
-          ? { id: row.id, revision: row.revision, updatedAt: row.updated_at, deleted: true as const }
-          : { ...summary(row), deleted: false as const, manifest: JSON.parse(row.manifest!) },
-      );
-    const { page, cursor, hasMore } = pageChanges(all, (change) => utf8Bytes(JSON.stringify(change)), currentRevision(sql));
+    const rows = sql.exec<Row>("SELECT * FROM miniapps WHERE revision > ? ORDER BY revision", sinceRevision);
+    const { page, cursor, hasMore } = pageChanges(changeRows(rows), (change) => utf8Bytes(JSON.stringify(change)), currentRevision(sql));
     return { revision: cursor, changes: page, hasMore };
   },
 );

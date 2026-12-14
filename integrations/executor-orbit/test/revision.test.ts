@@ -34,3 +34,15 @@ test("pageChanges cuts by bytes, resumes at the last delivered revision and alwa
   assert.deepEqual(pageChanges(changes.slice(2), () => 40, 4, 100), { page: [changes[2]], cursor: 4, hasMore: false });
   assert.deepEqual(pageChanges(changes, () => 500, 4, 100), { page: [changes[0]], cursor: 1, hasMore: true });
 });
+
+test("pageChanges reads at most one change past the page", () => {
+  let read = 0;
+  function* changes() {
+    for (let revision = 1; revision <= 100; revision++) {
+      read += 1;
+      yield { revision };
+    }
+  }
+  const { page, cursor, hasMore } = pageChanges(changes(), () => 40, 100, 100);
+  assert.deepEqual({ size: page.length, cursor, hasMore, read }, { size: 2, cursor: 2, hasMore: true, read: 3 });
+});
