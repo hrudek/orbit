@@ -16,20 +16,24 @@ on:
   workflow_dispatch:
     inputs:
       upload:
-        description: "Upload to TestFlight (main only). Off: archive and sign only."
+        description: "Upload to TestFlight. Off: archive and sign only. Runs on main only."
         type: boolean
         default: true
 
 permissions:
   contents: read
 
+# One build runs at a time and only the newest waiting one follows: when several merges land while a build runs, the
+# ones in between are skipped and the next build already has all of them. A running build is never cancelled.
 concurrency:
-  group: orbit-ci-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'push' && github.run_id || '' }}
+  group: orbit-ci-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   config:
     name: Configuration
+    # Builds come from main only; a PR's simulator smoke test already compiles the app.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
