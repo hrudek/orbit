@@ -141,9 +141,8 @@ enum ShortcutCatalog {
     /// The app a name means: its name or an alias ("T3 Code", "die T3 Code-App", "Kalender"), then a prefix
     /// ("Spoti") or one typo ("Spotfy").
     static func entry(named text: String) -> ShortcutCatalogEntry? {
+        if let exact = entry(exactly: text) { return exact }
         let query = key(text)
-        guard !query.isEmpty else { return nil }
-        if let exact = entries.first(where: { keys($0).contains(query) }) { return exact }
         guard query.count >= 4 else { return nil }
         let close = entries.filter { entry in
             keys(entry).contains { name in
@@ -151,6 +150,13 @@ enum ShortcutCatalog {
             }
         }
         return close.count == 1 ? close[0] : nil
+    }
+
+    /// The app with this name or alias, without the prefix and typo matching of `entry(named:)`.
+    static func entry(exactly text: String) -> ShortcutCatalogEntry? {
+        let query = key(text)
+        guard !query.isEmpty else { return nil }
+        return entries.first { keys($0).contains(query) }
     }
 
     /// The entry whose link has this URL's scheme.

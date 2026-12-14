@@ -6,6 +6,7 @@ enum AppStoreIcon {
     struct App: Decodable, Hashable, Sendable {
         let trackId: Int
         let trackName: String
+        var bundleId: String?
         var artworkUrl512: String?
         var artworkUrl100: String?
 
@@ -40,27 +41,18 @@ enum AppStoreIcon {
         return code.count == 2 && code.allSatisfy { $0.isASCII && $0.isLetter } ? code : "us"
     }
 
-    /// The search result that is the app with one of these names, or nil when none is clearly it: its name
-    /// ("WhatsApp"), its name before a subtitle ("T3 Code - Remote Claude & more", "Claude by Anthropic"), or, for
-    /// the top result only, its name followed by more words ("Spotify Musik und Podcasts").
-    static func match(_ apps: [App], names: [String]) -> App? {
-        let keys = Set(names.map(ShortcutCatalog.key).filter { !$0.isEmpty })
-        guard !keys.isEmpty else { return nil }
-        if let exact = apps.first(where: { keys.contains(ShortcutCatalog.key($0.trackName)) }) { return exact }
-        if let titled = apps.first(where: { keys.contains(ShortcutCatalog.key(title($0.trackName))) }) { return titled }
-        guard let top = apps.first else { return nil }
-        let topWords = words(top.trackName)
-        let startsTop = names.contains { name in
-            let nameWords = words(name)
-            return nameWords.joined().count >= 4 && topWords.starts(with: nameWords)
-        }
-        return startsTop ? top : nil
-    }
-
-    /// The name before a subtitle: "Notion: Notes, Tasks, AI" is "Notion".
-    static func title(_ name: String) -> String {
-        let cuts = [" - ", " – ", " — ", ": ", " | ", " by "].compactMap { name.range(of: $0)?.lowerBound }
-        return cuts.min().map { String(name[..<$0]) } ?? name
+    /// The top search result when it is clearly the app, else nil: its name starts with `name` as whole words
+    /// ("Overcast Podcast App", "komoot - Wandern und Radfahren"), no other result's name does, and one part of its
+    /// bundle id is the name or the link's scheme (`fm.overcast.overcast`). So generic names ("Bank" finds
+    /// `com.bankofamerica.BofA`, "Timer" finds "Timer Plus") and shared ones ("Ivory": a piano app, a Mastodon app,
+    /// games) get no icon.
+    static func match(_ apps: [App], name: String, scheme: String?) -> App? {
+        let nameWords = words(name)
+        let key = nameWords.joined()
+        let named = apps.filter { words($0.trackName).starts(with: nameWords) }
+        guard !key.isEmpty, let top = apps.first, named.count == 1, named[0] == top else { return nil }
+        let parts = Set((top.bundleId ?? "").lowercased().split(separator: ".").map(String.init))
+        return parts.contains(key) || scheme.map { parts.contains($0.lowercased()) } == true ? top : nil
     }
 
     private static func words(_ text: String) -> [String] {
@@ -78,15 +70,26 @@ extension AppShortcut {
     /// Whether the App Store icon shows instead of `icon`.
     var showsAppIcon: Bool { usesOwnIcon != true }
 
+    /// The catalog app this shortcut opens: by its link's scheme, else by its exact name.
+    var catalogEntry: ShortcutCatalogEntry? {
+        switch target {
+        case .url:
+            url.flatMap(ShortcutCatalog.entry(for:)) ?? ShortcutCatalog.entry(exactly: name)
+        case .shortcut(let runs):
+            ShortcutCatalog.entry(exactly: name) ?? ShortcutCatalog.entry(exactly: runs)
+        }
+    }
+
     /// The App Store app whose icon shows: the one a search found, else the catalog's, nil when `icon` shows.
     var appIconID: Int? {
         guard showsAppIcon else { return nil }
-        return appStoreID ?? catalogID.flatMap { ShortcutCatalog.entry(id: $0)?.appStoreID }
+        return appStoreID ?? catalogEntry?.appStoreID
     }
 
-    /// No App Store app is known yet and a search by name may find it. Catalog apps are never searched: an entry
-    /// without an id is not in the App Store (a search for "Wallet" finds a budgeting app).
+    /// A link to an app outside the catalog whose App Store app is not known yet. Catalog apps use their checked
+    /// id (a search for "Wallet" finds a budgeting app); a shortcut in the Shortcuts app is no app to search for.
     var searchesAppStore: Bool {
-        showsAppIcon && appStoreID == nil && catalogID == nil
+        guard showsAppIcon, appStoreID == nil, case .url = target else { return false }
+        return catalogEntry == nil
     }
 }

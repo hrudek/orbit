@@ -176,20 +176,22 @@ enum ShortcutPlanner {
         } else if let runs = command.shortcutName {
             shortcut.target = .shortcut(runs)
         }
-        if let newName = command.newName.map(displayName), !newName.isEmpty, newName != shortcut.name {
+        if let newName = command.newName.map(displayName), !newName.isEmpty {
             shortcut.name = newName
+        }
+        if shortcut.name != existing.name || shortcut.target != existing.target {
             shortcut.appStoreID = nil
         }
         apply(command, to: &shortcut)
-        if AppShortcut.validIcon(command.icon) != nil {
-            shortcut.usesOwnIcon = true
-        }
         return .update(shortcut)
     }
 
     /// The look the command asks for, where it is valid.
     private static func apply(_ command: ShortcutCommand, to shortcut: inout AppShortcut) {
-        if let icon = AppShortcut.validIcon(command.icon) { shortcut.icon = icon }
+        if let icon = AppShortcut.validIcon(command.icon) {
+            shortcut.icon = icon
+            shortcut.usesOwnIcon = true
+        }
         if let color = command.color.flatMap({ try? MiniAppColor(string: $0.lowercased()) }) {
             shortcut.tint = color
         }

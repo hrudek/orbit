@@ -14,44 +14,41 @@ final class AppIconCache {
     /// Bumped when an icon arrives, so views that asked for it draw again.
     private var arrivals = 0
     @ObservationIgnored private var images: [Int: UIImage] = [:]
-    @ObservationIgnored private var notOnDisk: Set<Int> = []
     @ObservationIgnored private var loading: Set<Int> = []
     /// Names searched this launch, found or not: searched again on the next launch.
     @ObservationIgnored private var searched: Set<String> = []
     @ObservationIgnored private let folder = URL.cachesDirectory.appending(path: "AppIcons", directoryHint: .isDirectory)
+    /// Screenshots and demos show the symbols (launch argument `-OrbitDemoData YES`).
+    @ObservationIgnored private let demoMode = UserDefaults.standard.bool(forKey: "OrbitDemoData")
 
     func image(_ id: Int) -> Image? {
         _ = arrivals
-        return stored(id).map(Image.init(uiImage:))
+        return images[id].map(Image.init(uiImage:))
     }
 
-    /// Fetches the icons these shortcuts lack, without blocking: by id, or by a search for the name. `found` gets
-    /// each shortcut whose search matched an App Store app, with `appStoreID` set, to save.
+    /// Reads or fetches the icons these shortcuts lack, without blocking: from disk, by id, or by a search for the
+    /// name. `found` gets each shortcut whose search matched an App Store app, with `appStoreID` set, to save.
     func load(_ shortcuts: [AppShortcut], found: @escaping @MainActor @Sendable (AppShortcut) -> Void) {
+        guard !demoMode else { return }
         for shortcut in shortcuts {
             if let id = shortcut.appIconID {
-                if stored(id) == nil { fetch(id) }
+                if images[id] == nil { show(id) }
             } else if shortcut.searchesAppStore, searched.insert(shortcut.name).inserted {
                 Task { await search(shortcut, found: found) }
             }
         }
     }
 
-    private func stored(_ id: Int) -> UIImage? {
-        if let image = images[id] { return image }
-        guard !notOnDisk.contains(id) else { return nil }
-        guard let image = UIImage(contentsOfFile: file(id).path) else {
-            notOnDisk.insert(id)
-            return nil
-        }
-        images[id] = image
-        return image
-    }
-
-    private func fetch(_ id: Int) {
+    private func show(_ id: Int) {
         guard loading.insert(id).inserted else { return }
         Task {
             defer { loading.remove(id) }
+            let cached = file(id)
+            if let data = await Task.detached(operation: { try? Data(contentsOf: cached) }).value,
+               let image = UIImage(data: data) {
+                keep(image, id)
+                return
+            }
             guard let url = AppStoreIcon.lookupURL(id: id, country: Self.region),
                   let app = try? await AppStoreIcon.apps(from: Self.get(url)).first(where: { $0.trackId == id }) else {
                 Logger.orbit.info("No App Store icon for \(id, privacy: .public)")
@@ -64,7 +61,7 @@ final class AppIconCache {
     private func search(_ shortcut: AppShortcut, found: @MainActor @Sendable (AppShortcut) -> Void) async {
         guard let url = AppStoreIcon.searchURL(name: shortcut.name, country: Self.region),
               let apps = try? await AppStoreIcon.apps(from: Self.get(url)),
-              let app = AppStoreIcon.match(apps, names: [shortcut.name]) else { return }
+              let app = AppStoreIcon.match(apps, name: shortcut.name, scheme: shortcut.scheme) else { return }
         var matched = shortcut
         matched.appStoreID = app.trackId
         found(matched)
@@ -80,8 +77,11 @@ final class AppIconCache {
         }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? data.write(to: file(app.trackId), options: .atomic)
-        images[app.trackId] = image
-        notOnDisk.remove(app.trackId)
+        keep(image, app.trackId)
+    }
+
+    private func keep(_ image: UIImage, _ id: Int) {
+        images[id] = image
         arrivals += 1
     }
 

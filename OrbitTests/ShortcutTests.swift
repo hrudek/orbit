@@ -371,8 +371,8 @@ struct ShortcutChatTests {
 
 @Suite("App Store icons")
 struct AppStoreIconTests {
-    private func app(_ id: Int, _ name: String) -> AppStoreIcon.App {
-        AppStoreIcon.App(trackId: id, trackName: name, artworkUrl512: "https://example.com/\(id).jpg")
+    private func app(_ id: Int, _ name: String, _ bundle: String) -> AppStoreIcon.App {
+        AppStoreIcon.App(trackId: id, trackName: name, bundleId: bundle, artworkUrl512: "https://example.com/\(id).jpg")
     }
 
     @Test func urls() throws {
@@ -399,20 +399,34 @@ struct AppStoreIconTests {
         #expect(apps[1].artworkURL?.absoluteString == "https://a/old.jpg")
     }
 
-    @Test func matchesOnlyTheNamedApp() {
-        let t3 = [app(6787819824, "T3 Code - Remote Claude & more"), app(6473753684, "Claude by Anthropic")]
-        #expect(AppStoreIcon.match(t3, names: ["T3 Code"])?.trackId == 6787819824)
-        #expect(AppStoreIcon.match(t3, names: ["claude"])?.trackId == 6473753684)
-        let whatsapp = [app(1386412985, "WhatsApp Business"), app(310633997, "WhatsApp")]
-        #expect(AppStoreIcon.match(whatsapp, names: ["WhatsApp"])?.trackId == 310633997)
-        #expect(AppStoreIcon.match([app(1232780281, "Notion: Notes, Tasks, AI")], names: ["notion"])?.trackId == 1232780281)
-        // The top result may add words after the name; a lower one may not.
-        #expect(AppStoreIcon.match([app(324684580, "Spotify Musik und Podcasts")], names: ["Spotify"])?.trackId == 324684580)
-        #expect(AppStoreIcon.match([app(9, "Spotify Musik und Podcasts")], names: ["spo"]) == nil)
-        #expect(AppStoreIcon.match([app(1, "Ivy Notes"), app(2, "Ivory - Mastodon")], names: ["Ivory"])?.trackId == 2)
-        #expect(AppStoreIcon.match([app(1, "Things 3"), app(2, "SmartThings")], names: ["Bank"]) == nil)
-        #expect(AppStoreIcon.match([app(1, "Mein Bank Konto")], names: ["Bank"]) == nil)
-        #expect(AppStoreIcon.match([], names: ["Spotify"]) == nil)
+    /// Names, ids and top bundle ids as the API gave them (December 2026); only the top result can match.
+    @Test func matchesOnlyAClearTopResult() {
+        let overcast = [app(888422857, "Overcast Podcast App", "fm.overcast.overcast"),
+                        app(1, "Pocket Casts", "au.com.shiftyjelly.podcasts")]
+        #expect(AppStoreIcon.match(overcast, name: "Overcast", scheme: "overcast")?.trackId == 888422857)
+        let komoot = [app(447374873, "komoot - Wandern und Radfahren", "de.komoot.berlinbikeapp")]
+        #expect(AppStoreIcon.match(komoot, name: "Komoot", scheme: "komoot")?.trackId == 447374873)
+        let perplexity = [app(1668000334, "Perplexity - Fragen Sie etwas", "ai.perplexity.app")]
+        #expect(AppStoreIcon.match(perplexity, name: "Perplexity", scheme: "perplexity-app")?.trackId == 1668000334)
+        // The bundle id names neither the app nor the scheme.
+        let bank = [app(284847138, "Bank of America Mobile Banking", "com.bankofamerica.BofA")]
+        #expect(AppStoreIcon.match(bank, name: "Bank", scheme: "bank") == nil)
+        let timer = [app(1279716547, "Timer Plus – Trainings-Timer", "com.vgfit.timerplus")]
+        #expect(AppStoreIcon.match(timer, name: "Timer", scheme: "timer") == nil)
+        let halide = [app(885697368, "Halide Mark III - Pro Camera", "com.chromanoir.Zeit")]
+        #expect(AppStoreIcon.match(halide, name: "Halide", scheme: "halide") == nil)
+        // Several apps share the name.
+        let ivoryUS = [app(6761933603, "Ivory - Learn piano", "com.ivory.piano.app"),
+                       app(6444602274, "Ivory for Mastodon by Tapbots", "com.tapbots.Ivory"),
+                       app(6741870646, "IVORY", "")]
+        #expect(AppStoreIcon.match(ivoryUS, name: "Ivory", scheme: "ivory") == nil)
+        let ivoryDE = [app(6444602274, "Ivory for Mastodon by Tapbots", "com.tapbots.Ivory"), app(2, "Ivory Gem", "")]
+        #expect(AppStoreIcon.match(ivoryDE, name: "Ivory", scheme: "ivory") == nil)
+        // A lower result, a partial word, or nothing.
+        #expect(AppStoreIcon.match([app(1, "Pocket Casts", "au.pocketcasts"), app(888422857, "Overcast", "fm.overcast.overcast")],
+                                   name: "Overcast", scheme: "overcast") == nil)
+        #expect(AppStoreIcon.match(overcast, name: "Over", scheme: "over") == nil)
+        #expect(AppStoreIcon.match([], name: "Overcast", scheme: "overcast") == nil)
     }
 
     @Test func oldShortcutsStillLoadAndNewFieldsRoundTrip() throws {
@@ -429,16 +443,25 @@ struct AppStoreIconTests {
     }
 
     @Test func whichIconShows() {
-        #expect(spotify.appIconID == 324684580)
-        #expect(!spotify.searchesAppStore)
+        #expect(spotify.appIconID == 324684580 && !spotify.searchesAppStore)
         #expect(LauncherApp.shortcut(spotify).appIconID == 324684580)
         var own = spotify
         own.usesOwnIcon = true
         #expect(own.appIconID == nil && !own.searchesAppStore)
-        // In the catalog but not in the App Store: the symbol, and no search.
+        // Catalog apps are found by scheme or exact name on every path, never searched.
+        let wallet = AppShortcut(id: "wallet", name: "Wallet", target: .shortcut("Wallet"))
+        #expect(wallet.appIconID == 1160481993 && !wallet.searchesAppStore)
+        let music = AppShortcut(id: "m", name: "Meine Musik", target: .url("music://"))
+        #expect(music.appIconID == 1108187390 && !music.searchesAppStore)
+        let web = AppShortcut(id: "s", name: "Spotify", target: .url("https://open.spotify.com"))
+        #expect(web.appIconID == 324684580 && !web.searchesAppStore)
+        // In the catalog but not in the App Store: the symbol.
         let store = ShortcutCatalog.entry(id: "app-store")!.shortcut(id: "app-store")
         #expect(store.appIconID == nil && !store.searchesAppStore)
-        var ivory = AppShortcut(id: "ivory", name: "Ivory", target: .shortcut("Ivory"))
+        // A shortcut in the Shortcuts app is no app to search for; a link to an unknown app is.
+        let runs = AppShortcut(id: "ivory", name: "Ivory", target: .shortcut("Ivory"))
+        #expect(runs.appIconID == nil && !runs.searchesAppStore)
+        var ivory = AppShortcut(id: "ivory", name: "Ivory", target: .url("ivory://"))
         #expect(ivory.appIconID == nil && ivory.searchesAppStore)
         ivory.appStoreID = 42
         #expect(ivory.appIconID == 42 && !ivory.searchesAppStore)
@@ -450,16 +473,29 @@ struct AppStoreIconTests {
         #expect(ShortcutCatalog.entry(id: "t3-code")?.appStoreID == 6787819824)
     }
 
-    @Test func editingTheIconOrNameInTheChat() {
-        var found = AppShortcut(id: "ivory", name: "Ivory", target: .shortcut("Ivory"))
-        found.appStoreID = 42
-        let icon = ShortcutPlanner.plan(ShortcutCommand(action: .edit, name: "Ivory", icon: "🐘"), shortcuts: [found],
-                                        miniApps: [])
-        guard case .update(let withIcon) = icon else { Issue.record("no update"); return }
-        #expect(withIcon.icon == "🐘" && withIcon.usesOwnIcon == true && withIcon.appIconID == nil)
-        let rename = ShortcutPlanner.plan(ShortcutCommand(action: .edit, name: "Ivory", newName: "Mastodon"), shortcuts: [found],
+    @Test func chatAddsUseTheCatalogAndTheChosenIcon() {
+        let wallet = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "Wallet", shortcutName: "Wallet"), shortcuts: [],
                                           miniApps: [])
-        guard case .update(let renamed) = rename else { Issue.record("no update"); return }
-        #expect(renamed.appStoreID == nil && renamed.searchesAppStore)
+        guard case .add(let added, _) = wallet else { Issue.record("no add"); return }
+        #expect(added.appIconID == 1160481993 && !added.searchesAppStore)
+        let headphones = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "Spotify", icon: "🎧"), shortcuts: [],
+                                              miniApps: [])
+        guard case .add(let own, _) = headphones else { Issue.record("no add"); return }
+        #expect(own.icon == "🎧" && own.usesOwnIcon == true && own.appIconID == nil)
+    }
+
+    @Test func chatEditsDropTheOldApp() {
+        var found = AppShortcut(id: "ivory", name: "Ivory", target: .url("ivory://"))
+        found.appStoreID = 42
+        func edited(_ command: ShortcutCommand) -> AppShortcut? {
+            guard case .update(let shortcut) = ShortcutPlanner.plan(command, shortcuts: [found], miniApps: []) else { return nil }
+            return shortcut
+        }
+        let icon = edited(ShortcutCommand(action: .edit, name: "Ivory", icon: "🐘"))
+        #expect(icon?.icon == "🐘" && icon?.usesOwnIcon == true && icon?.appIconID == nil)
+        #expect(edited(ShortcutCommand(action: .edit, name: "Ivory", newName: "Mastodon"))?.appStoreID == nil)
+        let relinked = edited(ShortcutCommand(action: .edit, name: "Ivory", url: "spotify://"))
+        #expect(relinked?.appStoreID == nil && relinked?.appIconID == 324684580)
+        #expect(edited(ShortcutCommand(action: .edit, name: "Ivory", color: "red"))?.appStoreID == 42)
     }
 }
