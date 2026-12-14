@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// The launcher: one grid of every app, mini-apps and shortcuts that open other installed apps (long-press pins one
-/// to the dock or the sidebar; a shortcut also edits or deletes there). "+" in the header adds a shortcut.
-/// Settings is in the sidebar and drawer. The field at the bottom finds an app, or asks Orbit when nothing matches.
+/// to the dock or the sidebar; a shortcut also edits or deletes there). The "New" tile builds a mini-app; its long-press
+/// adds a shortcut. Settings is in the sidebar and drawer. The field at the bottom finds an app; with no match it offers
+/// to build one.
 /// It fills the area next to the pinned sidebar, or the whole display when unpinned.
 struct AppsScreen: View {
     let apps: [LauncherApp]
-    let synced: Bool
     let close: () -> Void
     /// A mini-app's window, or the app a shortcut opens.
     let launch: (LauncherApp) -> Void
@@ -55,6 +55,14 @@ struct AppsScreen: View {
                     tile("New", action: newMiniApp) {
                         OrbitSystemIcon(symbol: "plus", size: 56, dashed: true)
                     }
+                    .contextMenu {
+                        Button("New Mini-App", systemImage: "sparkles", action: newMiniApp)
+                        Button("Add Shortcut", systemImage: "arrow.up.forward.app") { editShortcut(nil) }
+                    }
+                    .accessibilityAction(named: "Add Shortcut") { editShortcut(nil) }
+                }
+                if let searched, matches.isEmpty {
+                    noMatch(searched)
                 }
             }
             .padding(.horizontal, 20)
@@ -62,9 +70,16 @@ struct AppsScreen: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
-            searchField
-                .padding(.horizontal, 14)
-                .padding(.bottom, 10)
+            VStack(spacing: OrbitSpacing.xs) {
+                if searched != nil, matches.count > 1 {
+                    Text("\(matches.count) matches")
+                        .font(.caption)
+                        .foregroundStyle(theme.secondary)
+                }
+                searchField
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 10)
         }
         .background {
             Color.clear
@@ -73,25 +88,21 @@ struct AppsScreen: View {
         }
     }
 
-    /// The one heading, with the sync state; Close only where no system column offers Home.
+    /// The one heading; Close only where no system column offers Home.
     private var header: some View {
         HStack(spacing: 10) {
             Text("Apps")
                 .font(.title2.bold())
                 .foregroundStyle(theme.primary)
-            if synced {
-                Label("synced", systemImage: "arrow.triangle.2.circlepath")
-                    .font(.caption2)
-                    .foregroundStyle(theme.secondary)
-            }
             Spacer(minLength: 4)
             if !hasSystemColumn {
                 Button(action: close) {
                     Image(systemName: "xmark")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(theme.primary)
-                        .frame(width: 34, height: 34)
+                        .frame(width: OrbitSpacing.smallControl, height: OrbitSpacing.smallControl)
                         .background(theme.rowFill, in: Circle())
+                        .orbitHitTarget()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close")
@@ -103,25 +114,58 @@ struct AppsScreen: View {
         HStack(spacing: 10) {
             Image(systemName: "sparkles")
                 .foregroundStyle(theme.accent)
-            TextField("Find an app or ask Orbit", text: $query,
-                      prompt: Text("Find an app or ask Orbit").foregroundStyle(theme.secondary))
+            TextField("Find an app", text: $query,
+                      prompt: Text("Find an app").foregroundStyle(theme.secondary))
                 .submitLabel(.go)
                 .onSubmit(submit)
                 .foregroundStyle(theme.primary)
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(theme.secondary)
+                        .orbitHitTarget()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, 16)
+        .padding(.trailing, 4)
         .frame(height: 50)
         .orbitSurface(.field, radius: theme.fieldRadius)
     }
 
-    private func submit() {
+    /// The trimmed search text, nil while the field is empty.
+    private var searched: String? {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return }
+        return query.isEmpty ? nil : query
+    }
+
+    /// Return opens the one match; building stays an explicit choice in `noMatch`.
+    private func submit() {
+        guard searched != nil else { return }
         if let app = matches.first, matches.count == 1 {
             launch(app)
-        } else if matches.isEmpty {
-            ask(query)
         }
+    }
+
+    private func noMatch(_ query: String) -> some View {
+        VStack(spacing: OrbitSpacing.s) {
+            Text("No matching apps")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(theme.primary)
+            Button { ask(query) } label: {
+                Label("Build “\(query)”", systemImage: "sparkles")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(theme.accent)
+                    .padding(.horizontal, OrbitSpacing.m)
+                    .frame(minHeight: OrbitSpacing.minTarget)
+                    .background(theme.accent.opacity(0.14), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, OrbitSpacing.xs)
     }
 
     private func grid<Content: View>(@ViewBuilder content: () -> Content) -> some View {

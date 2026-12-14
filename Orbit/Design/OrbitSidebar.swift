@@ -5,8 +5,6 @@ import SwiftUI
 struct SidebarContent {
     /// The apps pinned to the sidebar, mini-apps and shortcuts, in pin order. The Apps screen lists all of them.
     let pinned: [LauncherApp]
-    /// Mini-apps come from Executor.
-    let synced: Bool
     /// A connection needs the user (Executor sign-in, no AI provider): Settings, where the status lives, gets a dot.
     let needsAttention: Bool
     let current: OrbitDestination
@@ -23,6 +21,8 @@ struct OrbitSidebar: View {
     var close: (() -> Void)?
     /// Beside home on the inner display: hides the sidebar so home takes the full width.
     var collapse: (() -> Void)?
+    /// VoiceOver starts on Close when the drawer opens.
+    @AccessibilityFocusState private var closeFocused: Bool
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
@@ -46,7 +46,7 @@ struct OrbitSidebar: View {
                 .padding(.horizontal, 12)
             footer
                 .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.vertical, 3)
         }
         .foregroundStyle(theme.primary)
     }
@@ -65,15 +65,17 @@ struct OrbitSidebar: View {
                     Image(systemName: "xmark")
                         .font(.footnote.weight(.semibold))
                         .frame(width: 30, height: 30)
-                        .contentShape(.rect)
+                        .orbitHitTarget()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close")
+                .accessibilityFocused($closeFocused)
+                .onAppear { closeFocused = true }
             }
         }
         .padding(.horizontal, 18)
-        .padding(.top, 14)
-        .padding(.bottom, 10)
+        .padding(.top, 7)
+        .padding(.bottom, 3)
     }
 
     @ViewBuilder private var navigation: some View {
@@ -83,10 +85,10 @@ struct OrbitSidebar: View {
         }
     }
 
-    /// One "Apps" section for everything pinned to the sidebar: mini-apps and shortcuts to other apps.
+    /// One "Pinned" section for everything pinned to the sidebar: mini-apps and shortcuts to other apps.
     private var pinnedApps: some View {
         VStack(alignment: .leading, spacing: 2) {
-            sectionTitle("Apps", trailing: content.synced ? "synced" : nil)
+            sectionTitle("Pinned")
             ForEach(content.pinned) { app in
                 Button { content.launch(app) } label: {
                     HStack(spacing: 10) {
@@ -99,6 +101,7 @@ struct OrbitSidebar: View {
                     .rowChrome(selected: app.destination != nil && content.current == app.destination)
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(app.destination != nil && content.current == app.destination ? .isSelected : [])
                 .unpinMenu(from: .sidebar) { content.unpin(app.ref) }
             }
         }
@@ -113,12 +116,6 @@ struct OrbitSidebar: View {
                 .font(.system(size: 15, weight: .medium))
                 .frame(width: 32, height: 32)
                 .background(theme.rowFill, in: Circle())
-                .overlay(alignment: .bottomTrailing) {
-                    Circle()
-                        .fill(theme.ok)
-                        .frame(width: 8, height: 8)
-                        .overlay { Circle().strokeBorder(theme.panelFill, lineWidth: 1.5) }
-                }
                 .accessibilityHidden(true)
             Text(device.title)
                 .font(.subheadline.weight(.medium))
@@ -139,13 +136,14 @@ struct OrbitSidebar: View {
                             Circle()
                                 .fill(theme.accent)
                                 .frame(width: 7, height: 7)
-                                .accessibilityLabel("Needs attention")
                         }
                     }
-                    .contentShape(.rect)
+                    .orbitHitTarget()
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Settings")
+            .accessibilityValue(content.needsAttention ? "Needs attention" : "")
+            .accessibilityAddTraits(selected ? .isSelected : [])
         }
         .padding(.horizontal, 6)
     }
@@ -164,20 +162,14 @@ struct OrbitSidebar: View {
             .rowChrome(selected: content.current == destination)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(content.current == destination ? .isSelected : [])
     }
 
-    private func sectionTitle(_ title: String, trailing: String? = nil) -> some View {
-        HStack {
-            Text(title)
-                .font(.caption.weight(.medium))
-            Spacer()
-            if let trailing {
-                Label(trailing, systemImage: "arrow.triangle.2.circlepath")
-                    .font(.caption2)
-                    .labelStyle(.titleAndIcon)
-            }
-        }
-        .foregroundStyle(theme.secondary)
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.caption.weight(.medium))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(theme.secondary)
         .padding(.horizontal, 8)
         .padding(.bottom, 2)
     }
@@ -190,7 +182,7 @@ private struct RowChrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, 8)
-            .frame(minHeight: 34)
+            .frame(minHeight: OrbitSpacing.minTarget)
             .contentShape(.rect)
             .background {
                 if selected {
@@ -217,7 +209,7 @@ struct SidebarToggle: View {
             Image(systemName: "sidebar.left")
                 .font(.body)
                 .frame(width: 30, height: 30)
-                .contentShape(.rect)
+                .orbitHitTarget()
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Hide sidebar")

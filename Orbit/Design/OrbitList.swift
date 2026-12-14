@@ -40,6 +40,7 @@ struct OrbitSettingsRow<Trailing: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             OrbitSymbolTile(symbol: symbol)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .foregroundStyle(theme.primary)
@@ -47,7 +48,7 @@ struct OrbitSettingsRow<Trailing: View>: View {
                     Text(detail)
                         .font(.caption)
                         .foregroundStyle(theme.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
             }
             .layoutPriority(1)

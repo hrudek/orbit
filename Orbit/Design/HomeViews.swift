@@ -23,6 +23,8 @@ struct OrbitHome: View {
     /// The mini-apps and shortcuts pinned to the dock, in pin order.
     let dockApps: [LauncherApp]
     @Binding var prompt: String
+    /// The last prompt is still being read: the next one waits in the field.
+    let promptBusy: Bool
     let needsAttention: Bool
     /// The drawer covers home: the menu button hides so it doesn't peek out beside it.
     let drawerOpen: Bool
@@ -34,7 +36,7 @@ struct OrbitHome: View {
     var body: some View {
         let chrome = HomeChrome(drawerOpen: drawerOpen, showsOrbitButton: !sidebarVisible,
                                 showsExecutorHint: apps.isEmpty && !executorConnected, dockApps: dockApps)
-        BergseeHome(wide: wide, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
+        BergseeHome(wide: wide, prompt: $prompt, promptBusy: promptBusy, needsAttention: needsAttention, chrome: chrome, actions: actions)
             // The keyboard slides over home instead of squeezing it: the clock keeps its size and place, the dock
             // fades out, and only a prompt the keyboard would cover moves up (`liftsAboveKeyboard`).
             .ignoresSafeArea(.keyboard)
@@ -74,10 +76,13 @@ private struct ExecutorHint: View {
 private struct BergseeHome: View {
     let wide: Bool
     @Binding var prompt: String
+    let promptBusy: Bool
     let needsAttention: Bool
     let chrome: HomeChrome
     let actions: HomeActions
     @FocusState private var focused: Bool
+    /// VoiceOver returns to Menu when the drawer closes.
+    @AccessibilityFocusState private var menuFocused: Bool
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
@@ -91,7 +96,8 @@ private struct BergseeHome: View {
                 Text(timeline.date, format: .dateTime.weekday(.wide).month(.wide).day())
                     .font(.headline)
                     .foregroundStyle(theme.primary)
-                PromptField(placeholder: "Ask, tell, or build anything", text: $prompt, focused: $focused, submit: actions.submit)
+                PromptField(placeholder: "Ask, tell, or build anything", text: $prompt, focused: $focused, busy: promptBusy,
+                            submit: actions.submit)
                     .frame(maxWidth: 520)
                     .keyboardLiftField()
                     .padding(.top, 22)
@@ -116,9 +122,13 @@ private struct BergseeHome: View {
                     OrbitButton(needsAttention: needsAttention, action: actions.openDrawer)
                         .opacity(chrome.drawerOpen ? 0 : 1)
                         .accessibilityHidden(chrome.drawerOpen)
+                        .accessibilityFocused($menuFocused)
                         .frame(height: 44)
                         .padding(.leading, 20)
                 }
+            }
+            .onChange(of: chrome.drawerOpen) { _, open in
+                if !open { menuFocused = true }
             }
         }
     }
@@ -155,6 +165,7 @@ private struct PromptField: View {
     let placeholder: String
     @Binding var text: String
     var focused: FocusState<Bool>.Binding
+    let busy: Bool
     let submit: () -> Void
     @Environment(\.orbitTheme) private var theme
 
@@ -168,20 +179,26 @@ private struct PromptField: View {
                 .submitLabel(.go)
                 .onSubmit(submit)
                 .foregroundStyle(theme.primary)
-            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if busy {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: OrbitSpacing.smallControl, height: OrbitSpacing.smallControl)
+                    .accessibilityLabel("Working. Tap the status at the top to open the chat.")
+            } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Button(action: submit) {
                     Image(systemName: "arrow.up")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(theme.onAccent)
-                        .frame(width: 30, height: 30)
+                        .frame(width: OrbitSpacing.smallControl, height: OrbitSpacing.smallControl)
                         .background(theme.accent, in: Circle())
+                        .orbitHitTarget()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Send")
             }
         }
         .padding(.leading, 16)
-        .padding(.trailing, 10)
+        .padding(.trailing, 6)
         .frame(height: 54)
         .orbitSurface(.field, radius: theme.fieldRadius)
         .shadow(color: theme.accent.opacity(theme.night ? 0.3 : 0.22), radius: 22)
@@ -210,10 +227,18 @@ private struct OrbitDock: View {
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
-        HStack(spacing: 12) {
+        // A full dock is about 390 pt wide with its margins; narrow phones get smaller icons instead of clipping.
+        ViewThatFits(in: .horizontal) {
+            dock(icon: 52, spacing: OrbitSpacing.s, inset: 10)
+            dock(icon: OrbitSpacing.minTarget, spacing: OrbitSpacing.xs, inset: OrbitSpacing.xs)
+        }
+    }
+
+    private func dock(icon: CGFloat, spacing: CGFloat, inset: CGFloat) -> some View {
+        HStack(spacing: spacing) {
             ForEach(apps) { app in
                 Button { open(app) } label: {
-                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 52, artwork: app.artwork)
+                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: icon, artwork: app.artwork)
                         .miniAppZoomSource(app.destination)
                 }
                 .buttonStyle(.plain)
@@ -223,22 +248,22 @@ private struct OrbitDock: View {
             if !apps.isEmpty {
                 Capsule()
                     .fill(theme.night ? Color.white.opacity(0.18) : theme.primary.opacity(0.14))
-                    .frame(width: 1, height: 32)
-                    .padding(.horizontal, 4)
+                    .frame(width: 1, height: icon * 0.6)
+                    .padding(.horizontal, OrbitSpacing.xxs)
                     .accessibilityHidden(true)
             }
             Button(action: openApps) {
                 Image(systemName: "square.grid.2x2")
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: icon * 0.38, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 52, height: 52)
+                    .frame(width: icon, height: icon)
                     .background(Color(hex: theme.night ? 0x2D2F5E : 0x3A3560).gradient,
-                                in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                in: RoundedRectangle(cornerRadius: icon * 0.27, style: .continuous))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Apps")
         }
-        .padding(10)
+        .padding(inset)
         .orbitSurface(.panel, radius: theme.dockRadius)
     }
 }
