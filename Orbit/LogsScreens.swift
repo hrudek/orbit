@@ -15,18 +15,31 @@ struct LogsScreen: View {
     @State private var analysisExport: PendingExport?
     @State private var clipboardHandoff: ClipboardHandoff?
     @State private var confirmClear = false
+    @State private var toast: String?
+    @State private var exportFailure: ExportFailure?
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     private var filtered: [OrbitLogEntry] { filter.apply(to: logs.entries, now: .now) }
 
+    /// While selecting, only the selected entries the filters still show; otherwise everything shown. Selected rows
+    /// a filter hides are neither counted nor exported.
     private var chosen: [OrbitLogEntry] {
-        selection.isEmpty ? filtered : filtered.filter { selection.contains($0.id) }
+        editMode.isEditing ? filtered.filter { selection.contains($0.id) } : filtered
+    }
+
+    private var chosenTitle: String {
+        editMode.isEditing ? "\(chosen.count) selected entries" : "All \(chosen.count) shown entries"
     }
 
     var body: some View {
         NavigationStack {
             List(selection: $selection) {
                 Section {
+                    if filtered.isEmpty && !logs.imports.isEmpty {
+                        // The overlay would cover the imported files, so the empty state sits in the list instead.
+                        emptyState
+                    }
                     ForEach(filtered) { entry in
                         NavigationLink {
                             LogDetailView(entry: entry, imported: logs.importedLog(named: entry.origin))
@@ -35,7 +48,7 @@ struct LogsScreen: View {
                         }
                     }
                 } header: {
-                    Text(selection.isEmpty ? "\(filtered.count) of \(logs.entries.count) entries" : "\(selection.count) selected")
+                    Text(editMode.isEditing ? "\(chosen.count) selected" : "\(filtered.count) of \(logs.entries.count) entries")
                 } footer: {
                     if !filter.isDefault { Text("Filter: \(filter.summary)") }
                 }
@@ -64,13 +77,19 @@ struct LogsScreen: View {
                 }
             }
             .overlay {
-                if filtered.isEmpty && !logs.isLoading {
-                    if logs.entries.isEmpty {
-                        ContentUnavailableView("No logs yet", systemImage: "doc.text.magnifyingglass",
-                                               description: Text("Orbit and its widgets write here. Import .ips reports or a sysdiagnose with the menu."))
-                    } else {
-                        ContentUnavailableView.search(text: filter.text)
-                    }
+                if filtered.isEmpty && logs.imports.isEmpty {
+                    emptyState
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if let toast {
+                    Text(toast)
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, OrbitSpacing.m)
+                        .padding(.vertical, OrbitSpacing.xs)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(.bottom, OrbitSpacing.m)
+                        .transition(.opacity)
                 }
             }
             .searchable(text: $filter.text, prompt: "Search messages, categories, files")
@@ -95,7 +114,11 @@ struct LogsScreen: View {
             }
             .alert("Logs copied", isPresented: Binding { clipboardHandoff != nil } set: { if !$0 { clipboardHandoff = nil } },
                    presenting: clipboardHandoff) { handoff in
-                Button("Open \(handoff.app.title)") { openURL(handoff.url) }
+                Button("Open \(handoff.app.title)") {
+                    openURL(handoff.url) { accepted in
+                        if !accepted { show("Couldn’t open \(handoff.app.title). The logs are still on the clipboard.") }
+                    }
+                }
                 Button("Cancel", role: .cancel) {}
             } message: { handoff in
                 Text("The logs are too long for a link to \(handoff.app.title). They are on the clipboard: paste them into the new chat.")
@@ -105,6 +128,14 @@ struct LogsScreen: View {
             } message: {
                 Text(logs.failure ?? "")
             }
+            .alert("Couldn’t export the logs", isPresented: Binding { exportFailure != nil } set: { if !$0 { exportFailure = nil } },
+                   presenting: exportFailure) { failure in
+                Button("Retry") { share(failure.format) }
+                Button("Copy as text") { copy() }
+                Button("Cancel", role: .cancel) {}
+            } message: { failure in
+                Text(failure.message)
+            }
             .confirmationDialog("Clear the Orbit log?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Clear", role: .destructive) { Task { await logs.clearBuffer() } }
             } message: {
@@ -113,7 +144,36 @@ struct LogsScreen: View {
         }
     }
 
+    /// Loading, no logs at all, no search hits, or filters that hide everything, each with its own way out.
+    @ViewBuilder private var emptyState: some View {
+        if logs.isLoading {
+            ProgressView("Loading logs…")
+                .frame(maxWidth: .infinity)
+        } else if logs.entries.isEmpty {
+            ContentUnavailableView("No logs yet", systemImage: "doc.text.magnifyingglass",
+                                   description: Text("Orbit and its widgets write here. Import .ips reports or a sysdiagnose with the menu."))
+        } else if !filter.text.isEmpty {
+            ContentUnavailableView.search(text: filter.text)
+        } else {
+            ContentUnavailableView {
+                Label("No entries match these filters", systemImage: "line.3.horizontal.decrease.circle")
+            } description: {
+                Text(filter.summary)
+            } actions: {
+                Button("Reset filters") { filter = LogFilter() }
+            }
+        }
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        if editMode.isEditing {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Done") {
+                    editMode = .inactive
+                    selection = []
+                }
+            }
+        }
         ToolbarItemGroup(placement: .primaryAction) {
             filterMenu
             shareMenu
@@ -155,10 +215,8 @@ struct LogsScreen: View {
 
     private var shareMenu: some View {
         Menu("Share", systemImage: "square.and.arrow.up") {
-            Section(selection.isEmpty ? "\(chosen.count) shown entries" : "\(chosen.count) selected entries") {
-                Button("Copy", systemImage: "doc.on.doc") {
-                    UIPasteboard.general.string = export().render(.text, maxBytes: LogHandoff.clipboardLimit).text
-                }
+            Section(chosenTitle) {
+                Button("Copy", systemImage: "doc.on.doc", action: copy)
                 ForEach(LogExportFormat.allCases) { format in
                     Button("Export as \(format.title)", systemImage: "doc") { share(format) }
                 }
@@ -180,7 +238,24 @@ struct LogsScreen: View {
 
     private func export() -> LogExport {
         LogExport(entries: chosen, device: logs.deviceInfo,
-                  filterSummary: selection.isEmpty ? filter.summary : "\(chosen.count) selected entries", exportedAt: .now)
+                  filterSummary: editMode.isEditing ? "\(chosen.count) selected entries" : filter.summary, exportedAt: .now)
+    }
+
+    private func copy() {
+        let rendered = export().render(.text, maxBytes: LogHandoff.clipboardLimit)
+        UIPasteboard.general.string = rendered.text
+        show(rendered.included == 1 ? "Copied 1 entry" : "Copied \(rendered.included) entries")
+    }
+
+    /// A short note at the bottom; it stays longer while VoiceOver runs, which also reads it out.
+    private func show(_ message: String) {
+        withAnimation { toast = message }
+        AccessibilityNotification.Announcement(message).post()
+        let seconds = voiceOver ? OrbitMotion.toastAccessible : OrbitMotion.toast
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            if toast == message { withAnimation { toast = nil } }
+        }
     }
 
     private func share(_ format: LogExportFormat) {
@@ -191,6 +266,7 @@ struct LogsScreen: View {
             shared = SharedFile(url: url)
         } catch {
             OrbitLog(source: .app, category: "logs").error("Writing the export failed: \(error.localizedDescription)")
+            exportFailure = ExportFailure(format: format, message: error.localizedDescription)
         }
     }
 
@@ -198,7 +274,12 @@ struct LogsScreen: View {
         let text = export().render(.text, maxBytes: LogHandoff.clipboardLimit).text
         switch LogHandoff.action(for: app, logs: text) {
         case .open(let url):
-            openURL(url)
+            openURL(url) { accepted in
+                if !accepted {
+                    UIPasteboard.general.string = text
+                    show("Couldn’t open \(app.title). The logs are on the clipboard.")
+                }
+            }
         case .copyAndOpen(let prompt, let url):
             UIPasteboard.general.string = prompt
             clipboardHandoff = ClipboardHandoff(app: app, url: url)
@@ -214,6 +295,11 @@ private struct SharedFile: Identifiable {
 private struct PendingExport: Identifiable {
     let id = UUID()
     let export: LogExport
+}
+
+private struct ExportFailure {
+    let format: LogExportFormat
+    let message: String
 }
 
 private struct ClipboardHandoff {
@@ -265,18 +351,34 @@ struct LogRow: View {
                 Text(entry.message)
                     .font(.subheadline)
                     .lineLimit(3)
-                HStack(spacing: 4) {
-                    Text(entry.date, format: .dateTime.day().month(.abbreviated).hour().minute().second())
-                    Text("·")
-                    Text(entry.source.title)
-                    Text("·")
-                    Text(entry.category)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: OrbitSpacing.xxs) {
+                        time
+                        Text("·")
+                        origin
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        time
+                        origin
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(entry.level.title), \(entry.message)")
+        .accessibilityValue("\(entry.date.formatted(date: .abbreviated, time: .standard)), \(entry.source.title), \(entry.category)")
+    }
+
+    private var time: some View {
+        Text(entry.date, format: .dateTime.day().month(.abbreviated).hour().minute().second())
+            .monospacedDigit()
+    }
+
+    private var origin: some View {
+        Text("\(entry.source.title) · \(entry.category)")
     }
 }
 
@@ -326,7 +428,7 @@ struct ImportedLogView: View {
     @State private var content: Content?
 
     private enum Content {
-        case text(String)
+        case text(String, truncated: Bool)
         case archive(SysdiagnoseArchive)
         case failure(String)
     }
@@ -336,8 +438,8 @@ struct ImportedLogView: View {
             switch content {
             case nil:
                 ProgressView()
-            case .text(let text):
-                TextFileView(title: item.name, text: text, truncated: false)
+            case .text(let text, let truncated):
+                TextFileView(title: item.name, text: text, truncated: truncated)
             case .failure(let message):
                 ContentUnavailableView("Cannot read \(item.name)", systemImage: "exclamationmark.triangle", description: Text(message))
             case .archive(let archive):
@@ -378,13 +480,12 @@ struct ImportedLogView: View {
             do {
                 switch item.kind {
                 case .report:
-                    return .text(try IPSReport(url: item.url).summary)
+                    return .text(try IPSReport(url: item.url).summary, truncated: false)
                 case .sysdiagnose:
                     return .archive(try SysdiagnoseArchive.read(url: item.url))
                 case .text:
-                    let handle = try FileHandle(forReadingFrom: item.url)
-                    defer { try? handle.close() }
-                    return .text(String(decoding: try handle.read(upToCount: LogsModel.textImportLimit) ?? Data(), as: UTF8.self))
+                    let prefix = try TextPrefix.read(item.url, limit: LogsModel.textImportLimit)
+                    return .text(prefix.text, truncated: prefix.truncated)
                 }
             } catch {
                 return .failure(error.localizedDescription)
@@ -432,7 +533,7 @@ struct TextFileView: View {
         .navigationTitle((title as NSString).lastPathComponent)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
+            Button(truncated ? "Copy visible text" : "Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
         }
     }
 }
@@ -471,10 +572,16 @@ struct LogsT3Sheet: View {
                     Text("T3 Code starts a thread in the Orbit project with these logs and asks the agent to find errors and likely causes.")
                 }
                 if !executor.isConnected {
-                    Label("Connect Executor under Setup › Executor first.", systemImage: "link")
+                    Label("Connect Executor under Settings › Executor first.", systemImage: "link")
                         .foregroundStyle(.orange)
                 }
-                if sending { ProgressView() }
+                if sending {
+                    HStack(spacing: OrbitSpacing.xs) {
+                        ProgressView()
+                        Text("Sending to T3 Code…")
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 if let task {
                     Section("Started") {
                         LabeledContent(task.title, value: task.statusTitle)
@@ -492,6 +599,7 @@ struct LogsT3Sheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(task == nil ? "Cancel" : "Done") { dismiss() }
+                        .disabled(sending)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if task == nil {
@@ -559,17 +667,25 @@ struct LogAnalysisSheet: View {
                         ForEach(Self.cloudKinds) { Text($0.title).tag(Engine.cloud($0)) }
                         if onDeviceAvailable { Text("On device").tag(Engine.onDevice) }
                     }
+                    .disabled(running)
+                    LabeledContent("Entries", value: included.formatted())
+                    if export.entries.count > included {
+                        Text("\((export.entries.count - included).formatted()) older entries are left out to fit the model.")
+                            .foregroundStyle(.secondary)
+                    }
                 } footer: {
                     switch engine ?? defaultEngine {
+                    case .cloud(.chatgpt):
+                        Text("Sends the logs to ChatGPT with your sign-in (Settings › AI providers).")
                     case .cloud(let kind):
-                        Text("Sends the logs to \(kind.title) with your API key (set under Setup › AI providers).")
+                        Text("Sends the logs to \(kind.title) with your API key (Settings › AI providers).")
                     case .onDevice:
                         Text("Apple Intelligence runs on this iPhone; only the newest logs fit.")
                     }
                 }
                 if running { ProgressView("Reading the logs…") }
                 if let summary {
-                    Section("Summary") {
+                    Section(running ? "Previous summary" : "Summary") {
                         Text(summary).textSelection(.enabled)
                         Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = summary }
                     }
@@ -590,6 +706,13 @@ struct LogAnalysisSheet: View {
             }
         }
         .interactiveDismissDisabled(running)
+    }
+
+    private var included: Int {
+        switch engine ?? defaultEngine {
+        case .cloud: export.render(.text, maxBytes: LogHandoff.analysisLimit).included
+        case .onDevice: export.render(.text, maxBytes: Self.onDeviceLimit).included
+        }
     }
 
     private func run() {

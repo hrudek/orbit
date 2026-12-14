@@ -393,3 +393,14 @@ private func entry(_ message: String, level: OrbitLogLevel = .info, source: Orbi
         #expect(merged.map(\.id) == [written.id, foreign.id, unrelated.id])
     }
 }
+
+@Suite struct TextPrefixTests {
+    @Test func tellsWhetherTheFileGoesOnPastTheLimit() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "prefix-\(UUID()).log")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data("abcdef".utf8).write(to: url)
+        #expect(try TextPrefix.read(url, limit: 6) == TextPrefix(text: "abcdef", truncated: false))
+        #expect(try TextPrefix.read(url, limit: 10) == TextPrefix(text: "abcdef", truncated: false))
+        #expect(try TextPrefix.read(url, limit: 4) == TextPrefix(text: "abcd", truncated: true))
+    }
+}
