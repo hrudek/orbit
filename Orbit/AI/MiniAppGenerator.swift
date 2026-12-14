@@ -421,11 +421,11 @@ struct MissingData: Error, Equatable, Sendable {
     /// A key that would provide it, as the model proposes it.
     var suggestedKey: String?
 
-    /// German explanation with what mini-apps can show instead.
+    /// Explanation with what mini-apps can show instead.
     var message: String {
-        var text = "Dafür hat Orbit noch keine Daten: \(data)."
+        var text = "Orbit has no data for that yet: \(data)."
         if !reason.isEmpty { text += " \(reason)" }
-        return text + "\n\nApps können zeigen: \(DataCatalog.availableSummary)."
+        return text + "\n\nApps can show: \(DataCatalog.availableSummary)."
     }
 
     /// The task "An T3 Code senden" starts with: add the binding, then the mini-app becomes possible.

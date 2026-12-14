@@ -210,7 +210,7 @@ struct AnthropicProvider: AIProvider {
         switch error?["type"]?.string {
         case "overloaded_error": .overloaded(.anthropic)
         case "rate_limit_error": .rateLimited(.anthropic)
-        default: .badRequest(.anthropic, error?["message"]?.string ?? "Fehler im Antwort-Stream")
+        default: .badRequest(.anthropic, error?["message"]?.string ?? "Error in the response stream")
         }
     }
 }
