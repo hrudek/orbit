@@ -183,10 +183,25 @@ enum ChatGPTAuthError: Error, Equatable, LocalizedError {
 }
 
 /// The device-code login: `start` shows the code, `complete` polls until it is confirmed and returns the tokens.
+/// iOS suspends Orbit while another app is in front, which drops requests in flight; such errors only mean
+/// "poll again".
 struct ChatGPTDeviceLogin: Sendable {
-    var http: any HTTPClient = URLSessionHTTPClient()
+    var http: any HTTPClient = URLSessionHTTPClient(passesURLErrors: true)
     var now: @Sendable () -> Date = { .now }
     var sleep: @Sendable (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
+    static let exchangeAttempts = 3
+
+    static let transientCodes: Set<URLError.Code> = [
+        .networkConnectionLost, .timedOut, .notConnectedToInternet, .dataNotAllowed, .cannotConnectToHost,
+        .cannotFindHost, .dnsLookupFailed, .internationalRoamingOff, .callIsActive, .secureConnectionFailed,
+    ]
+
+    /// A dropped or suspended connection; `cancelled` counts unless the login itself was cancelled.
+    static func isTransient(_ error: any Error) -> Bool {
+        guard let error = error as? URLError else { return false }
+        if error.code == .cancelled { return !Task.isCancelled }
+        return transientCodes.contains(error.code)
+    }
 
     func start() async throws -> ChatGPTDeviceCode {
         let (data, response) = try await http.send(ChatGPTAuth.userCodeRequest())
@@ -195,24 +210,59 @@ struct ChatGPTDeviceLogin: Sendable {
     }
 
     func complete(_ code: ChatGPTDeviceCode) async throws -> ChatGPTCredentials {
+        let deadline = now().addingTimeInterval(ChatGPTAuth.loginTimeout)
         var interval = code.interval
-        var waited = 0
-        while Double(waited) < ChatGPTAuth.loginTimeout {
-            let (data, response) = try await http.send(ChatGPTAuth.pollRequest(code))
-            switch try ChatGPTAuth.pollResult(status: response.statusCode, data: data) {
+        while now() < deadline {
+            switch try await poll(code) {
             case .authorized(let authorization, let verifier):
-                let (tokens, exchange) = try await http.send(ChatGPTAuth.exchangeRequest(code: authorization, verifier: verifier))
-                guard exchange.statusCode == 200 else { throw ChatGPTAuthError.rejected(exchange.statusCode) }
-                return try ChatGPTAuth.credentials(from: tokens, now: now())
+                return try await exchange(authorization, verifier: verifier)
             case .slowDown:
                 interval += 5
             case .pending:
                 break
             }
             try await sleep(interval)
-            waited += interval
         }
         throw ChatGPTAuthError.timedOut
+    }
+
+    private func poll(_ code: ChatGPTDeviceCode) async throws -> ChatGPTAuth.PollResult {
+        do {
+            let (data, response) = try await http.send(ChatGPTAuth.pollRequest(code))
+            return try ChatGPTAuth.pollResult(status: response.statusCode, data: data)
+        } catch let error where Self.isTransient(error) {
+            return .pending
+        }
+    }
+
+    private func exchange(_ authorization: String, verifier: String) async throws -> ChatGPTCredentials {
+        var attempt = 1
+        while true {
+            do {
+                let (tokens, response) = try await http.send(ChatGPTAuth.exchangeRequest(code: authorization, verifier: verifier))
+                guard response.statusCode == 200 else { throw ChatGPTAuthError.rejected(response.statusCode) }
+                return try ChatGPTAuth.credentials(from: tokens, now: now())
+            } catch let error where Self.isTransient(error) && attempt < Self.exchangeAttempts {
+                attempt += 1
+                try await sleep(1)
+            }
+        }
+    }
+}
+
+/// Lets a waiting poll run at once, for example when Orbit comes back to the foreground.
+final class ChatGPTPollWaker: @unchecked Sendable {
+    private let lock = NSLock()
+    private var poked = false
+
+    func poke() { lock.withLock { poked = true } }
+
+    /// Sleeps up to `seconds` in one-second steps and returns early after `poke()`.
+    func sleep(_ seconds: Int, step: @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(1)) }) async throws {
+        for _ in 0..<max(seconds, 1) {
+            if lock.withLock({ defer { poked = false }; return poked }) { return }
+            try await step()
+        }
     }
 }
 
