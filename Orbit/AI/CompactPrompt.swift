@@ -175,12 +175,12 @@ struct CompactPrompt: Sendable {
     ]
 
     static let typeInstructions = """
-    Pick the Orbit data types a mini-app request needs: at most \(maxTypes), the most important first, none if no \
+    Pick the Orbit data types an app request needs: at most \(maxTypes), the most important first, none if no \
     type fits. The ids name Health data in English (heartRate is the heart rate, bodyMass the weight).
     """
 
     static let header = """
-    You design a small mini-app for Orbit, an iOS app. Fill in every field:
+    You design a small app that runs inside Orbit, an iOS app. Fill in every field:
     - name: a short German name. symbol: an SF Symbol name such as figure.walk or moon.stars. \
     tint: the accent color. summary: one short German line.
     - blocks: up to \(OnDeviceDraftSchema.maxBlocks) parts, shown top to bottom. kind title: a heading (text). \

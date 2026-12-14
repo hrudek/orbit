@@ -73,7 +73,7 @@ final class WatchModel: NSObject, WCSessionDelegate {
             try store.replaceAll(with: payload.miniApps)
             try snapshots.save(payload.snapshot)
         } catch {
-            Logger.orbit.error("Saving the phone's mini-apps failed: \(error.localizedDescription)")
+            Logger.orbit.error("Saving the phone's apps failed: \(error.localizedDescription)")
         }
         miniApps = store.all()
         if appsChanged {

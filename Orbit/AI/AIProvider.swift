@@ -127,7 +127,7 @@ enum AIError: Error, Equatable, LocalizedError {
         case .refused:
             "Das Modell hat die Anfrage abgelehnt. Formuliere sie anders."
         case .truncated:
-            "Die Antwort des Modells wurde abgeschnitten. Beschreibe eine kleinere Mini-App."
+            "Die Antwort des Modells wurde abgeschnitten. Beschreibe eine kleinere App."
         case .unreadableResponse(let provider):
             "Die Antwort von \(provider.title) war nicht lesbar."
         case .invalidOutput(let issues):
@@ -136,11 +136,11 @@ enum AIError: Error, Equatable, LocalizedError {
         case .onDeviceUnavailable(let availability):
             availability.reason ?? "Apple Intelligence is not available right now."
         case .contextTooLong:
-            "The description is too long for Apple Intelligence. Describe a simpler mini-app or add an API key."
+            "The description is too long for Apple Intelligence. Describe a simpler app or add an API key."
         case .guardrail:
             "Apple Intelligence declined the request for safety reasons. Try phrasing it differently."
         case .tooLargeToEditOnDevice:
-            "This mini-app is too large to edit on-device. Add an API key to change it."
+            "This app is too large to edit on-device. Add an API key to change it."
         case .tooComplexOnDevice:
             "This change is too complex on-device. Add an API key to make it."
         case .unsupportedLanguage:

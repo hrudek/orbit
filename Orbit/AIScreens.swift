@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Settings › KI-Anbieter: default provider, Apple Intelligence, API keys (Keychain only) and models.
 struct AIProvidersScreen: View {
-    static let onDeviceHint = "Apple Intelligence runs on this device – free and private, but meant for simple mini-apps. Add an API key for more complex apps."
+    static let onDeviceHint = "Apple Intelligence runs on this device – free and private, but meant for simple apps. Add an API key for more complex apps."
 
     let model: OrbitModel
     @State private var provider: AIProviderKind
@@ -19,7 +19,7 @@ struct AIProvidersScreen: View {
                     ForEach(AIProviderKind.allCases) { Text($0.title).tag($0) }
                 }
             } footer: {
-                Text("New mini-apps and changes are made with this provider. Without an API key, Apple Intelligence steps in when it is available.")
+                Text("New apps and changes are made with this provider. Without an API key, Apple Intelligence steps in when it is available.")
             }
             Section {
                 let availability = model.onDeviceAvailability
@@ -257,7 +257,7 @@ struct MiniAppComposerSheet: View {
     }
 
     private var title: String {
-        composer.original.map { "Edit \($0.name)" } ?? "New mini-app"
+        composer.original.map { "Edit \($0.name)" } ?? "New app"
     }
 
     private var staleWarning: String? {
@@ -286,7 +286,7 @@ struct MiniAppComposerSheet: View {
                     Text(composer.draft == nil && composer.original == nil ? "Ask, tell, or build anything" : "What should change?")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("\(provider.title) turns this into a manifest built from Orbit’s components. Mini-apps only show data Orbit knows and never run code.")
+                        Text("\(provider.title) turns this into a manifest built from Orbit’s components. Apps only show data Orbit knows and never run code.")
                         if provider == .appleIntelligence {
                             Text(AIProvidersScreen.onDeviceHint)
                         }
@@ -304,7 +304,7 @@ struct MiniAppComposerSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     RequestBubble(text: request)
                     Label(composer.build?.state == .queued ? "Waiting for another build to finish …"
-                          : "\(provider.title) is building your mini-app …", systemImage: "sparkles")
+                          : "\(provider.title) is building your app …", systemImage: "sparkles")
                         .font(.subheadline)
                         .foregroundStyle(theme.primary)
                     BuildSteps(done: composer.build?.state == .validating ? 1 : 0, working: composer.build?.state != .queued)
@@ -317,7 +317,7 @@ struct MiniAppComposerSheet: View {
                         Button("Cancel", role: .cancel) { composer.cancel() }
                             .buttonStyle(.bordered)
                     }
-                    Text("You can close this sheet. Orbit keeps building and adds the mini-app to Apps when it is ready.")
+                    Text("You can close this sheet. Orbit keeps building and adds the app to Apps when it is ready.")
                         .font(.footnote)
                         .foregroundStyle(theme.secondary)
                 }

@@ -36,7 +36,7 @@ public struct MiniAppStore: Sendable {
             return try MiniAppManifest.decode(Data(contentsOf: file))
         } catch {
             #if canImport(os)
-            Logger.orbit.error("Skipped mini-app \(file.lastPathComponent, privacy: .public): \(String(describing: error), privacy: .public)")
+            Logger.orbit.error("Skipped app \(file.lastPathComponent, privacy: .public): \(String(describing: error), privacy: .public)")
             #endif
             return nil
         }

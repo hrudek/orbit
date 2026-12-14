@@ -19,8 +19,8 @@ extension ActionCatalog {
         ActionCategoryInfo(category: .reminders, title: "Reminders", symbol: "checklist", needsGrant: true, permission: "Reminders: full access (EventKit)."),
         ActionCategoryInfo(category: .contacts, title: "Contacts", symbol: "person.crop.circle.badge.plus", needsGrant: true, permission: "Contacts access."),
         ActionCategoryInfo(category: .notifications, title: "Notifications", symbol: "bell.badge", needsGrant: true, permission: "Notifications (alerts and sounds)."),
-        ActionCategoryInfo(category: .shortcuts, title: "Shortcuts and links", symbol: "arrow.up.forward.app", needsGrant: true, permission: "None from iOS; Orbit asks before a mini-app opens other apps."),
-        ActionCategoryInfo(category: .local, title: "This mini-app", symbol: "square.stack.3d.up", needsGrant: false, permission: "None: the mini-app's own state, haptics and the clipboard."),
+        ActionCategoryInfo(category: .shortcuts, title: "Shortcuts and links", symbol: "arrow.up.forward.app", needsGrant: true, permission: "None from iOS; Orbit asks before an app opens other apps."),
+        ActionCategoryInfo(category: .local, title: "This app", symbol: "square.stack.3d.up", needsGrant: false, permission: "None: the app's own state, haptics and the clipboard."),
     ]
 
     public static let actions: [ActionSpec] = [
@@ -228,7 +228,7 @@ extension ActionCatalog {
 
     public static let unsupported: [UnsupportedAction] = [
         UnsupportedAction(id: "health.logMedicationDose", title: "Log a medication dose", reason: "iOS 26 opened medications to apps read-only: HKUserAnnotatedMedication and HKMedicationDoseEvent can be read with per-object authorization, but the SDK has no way for third-party apps to create dose events (no public initializer, not in the share types). Unclear for iOS 27 betas; recheck when the SDK documents writing."),
-        UnsupportedAction(id: "health.deleteOthers", title: "Delete other apps' Health data", reason: "HealthKit only lets an app delete samples it saved itself; Orbit additionally limits deleting to samples the same mini-app saved (health.undoLast)."),
+        UnsupportedAction(id: "health.deleteOthers", title: "Delete other apps' Health data", reason: "HealthKit only lets an app delete samples it saved itself; Orbit additionally limits deleting to samples saved by the Orbit app that asks (health.undoLast)."),
         UnsupportedAction(id: "health.clinical", title: "Write health records, ECGs, audiograms, cycle tracking predictions or Activity ring goals", reason: "Clinical records and ECGs are read-only; audiograms and other device-measured types are out of scope for manual entry; Activity goals belong to the Fitness app."),
         UnsupportedAction(id: "location.set", title: "Change the location", reason: "Core Location reports where the device is; no API lets an app set it."),
         UnsupportedAction(id: "motion.write", title: "Write motion and fitness data", reason: "Core Motion is read-only (activity and pedometer history come from the motion coprocessor). Steps can only be added through Health."),

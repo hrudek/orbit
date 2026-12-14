@@ -1,24 +1,24 @@
 # Orbit Executor app
 
-A private [Executor](https://executor.sh) app, slug `orbit`, that stores Orbit mini-app manifests.
+A private [Executor](https://executor.sh) app, slug `orbit`, that stores Orbit app manifests.
 Any agent with the owner's Executor connection (Claude in Orbit, a T3 Code thread, Claude Code) can
-publish a mini-app with `tools.orbit.miniapps.put`; the phone pulls it with
+publish an app with `tools.orbit.miniapps.put`; the phone pulls it with
 `tools.orbit.miniapps.changes` and shows it without an app release.
 
 | Tool | Kind | |
 |---|---|---|
 | `miniapps.list({})` | query | `{ revision, miniapps: [{ id, name, version, revision, updatedAt, source }] }` |
-| `miniapps.get({ id })` | query | One mini-app with `manifest`. Unknown id fails. |
+| `miniapps.get({ id })` | query | One app with `manifest`. Unknown id fails. |
 | `miniapps.validate({ manifest })` | query | `{ valid, issues: [{ path, message }] }`; stores nothing. |
 | `miniapps.put({ manifest, source?, baseRevision? })` | mutation | Validates, then stores by `manifest.id` and bumps the revision. Invalid manifests fail with every issue. With `baseRevision` (the revision the caller last read, 0 for a new id) it fails with `MINIAPP_CONFLICT` when the stored revision differs; without it, it replaces unconditionally. An identical manifest returns `changed: false` without a new revision; a different `source` is saved, also without a new revision, since the phone does not use it. |
 | `miniapps.delete({ id })` | mutation | Marks it deleted and bumps the revision; `deleted: false` when it was not stored. |
-| `miniapps.changes({ sinceRevision })` | query | `{ revision, changes }`: each mini-app whose revision is newer, with its manifest or `deleted: true`. |
+| `miniapps.changes({ sinceRevision })` | query | `{ revision, changes }`: each app whose revision is newer, with its manifest or `deleted: true`. |
 
-Orbit ships no mini-apps of its own: every id is free, including `steps` and `sleep`, which this
-store holds as normal mini-apps (`docs/examples/`).
+Orbit ships no apps of its own: every id is free, including `steps` and `sleep`, which this
+store holds as normal apps (`docs/examples/`).
 
 The revision is one counter for the whole store. The phone keeps the last `revision` it saw and
-calls `changes` with it; `sinceRevision: 0` returns every stored mini-app and every deletion.
+calls `changes` with it; `sinceRevision: 0` returns every stored app and every deletion.
 
 Agents learn the format from the packaged skill
 [`skills/miniapps/SKILL.md`](skills/miniapps/SKILL.md), read with

@@ -202,7 +202,7 @@ final class ChatSession: Identifiable {
     private func handOff(_ app: MiniAppRef?, _ instruction: String) {
         actions.log(app == nil ? "Chat: build requested" : "Chat: change requested")
         messages.append(Message(role: .assistant, text: app.map { "Opening the builder for “\($0.name)” …" }
-                                ?? "Opening the mini-app builder …"))
+                                ?? "Opening the app builder …"))
         actions.build(app, instruction)
     }
 
@@ -214,7 +214,7 @@ final class ChatSession: Identifiable {
 
     static func buildInstruction(question: String, readings: [DataReading]) -> String {
         let keys = readings.filter { $0.status != .unknownKey }.map(\.key)
-        var text = "Build a mini-app that answers: \(question)"
+        var text = "Build an app that answers: \(question)"
         if !keys.isEmpty { text += "\nUse these data keys: \(keys.joined(separator: ", "))." }
         return text
     }
@@ -227,11 +227,11 @@ final class ChatSession: Identifiable {
         case .one(let app):
             perform(action, app)
         case .several(let apps):
-            messages.append(Message(role: .assistant, text: "Several mini-apps match. Which one?", card: .choose(action, apps)))
+            messages.append(Message(role: .assistant, text: "Several apps match. Which one?", card: .choose(action, apps)))
         case .none(let name):
             let names = apps().map(\.name)
-            var text = "I couldn’t find a mini-app called “\(name)”."
-            if !names.isEmpty { text += " Your mini-apps: \(names.joined(separator: ", "))." }
+            var text = "I couldn’t find an app called “\(name)”."
+            if !names.isEmpty { text += " Your apps: \(names.joined(separator: ", "))." }
             messages.append(Message(role: .assistant, text: text))
         }
     }

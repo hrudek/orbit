@@ -29,12 +29,12 @@ type Row = {
 };
 
 const manifestInput = json();
-const idInput = string({ description: "Mini-app id, e.g. hallo-orbit" });
+const idInput = string({ description: "App id, e.g. hallo-orbit" });
 
 function describeIssues(issues: Issue[]): string {
   const shown = issues.slice(0, 25).map((issue) => `- ${issue.path}: ${issue.message}`);
   if (issues.length > shown.length) shown.push(`- … and ${issues.length - shown.length} more`);
-  return `Invalid mini-app manifest (${issues.length} problem${issues.length === 1 ? "" : "s"}). ` +
+  return `Invalid app manifest (${issues.length} problem${issues.length === 1 ? "" : "s"}). ` +
     `Read the orbit skill "miniapps" for the format.\n${shown.join("\n")}`;
 }
 
@@ -57,7 +57,7 @@ const summary = (row: Row) => ({
 
 const list = query(
   {
-    description: "List stored mini-apps (id, name, version, revision, updatedAt, source) and the store's revision",
+    description: "List stored apps (id, name, version, revision, updatedAt, source) and the store's revision",
     input: object({}),
   },
   async ({ sql }: Query) => ({
@@ -70,17 +70,17 @@ const list = query(
 );
 
 const get = query(
-  { description: "Read one stored mini-app with its full manifest", input: object({ id: idInput }) },
+  { description: "Read one stored app with its full manifest", input: object({ id: idInput }) },
   async ({ sql }: Query, { id }) => {
     const row = liveRow(sql, id);
-    if (!row) throw new Error(`No mini-app with id "${id}". miniapps.list shows the stored ids.`);
+    if (!row) throw new Error(`No app with id "${id}". miniapps.list shows the stored ids.`);
     return { ...summary(row), manifest: JSON.parse(row.manifest!) };
   },
 );
 
 const validate = query(
   {
-    description: "Check a mini-app manifest without storing it; returns every problem with its path",
+    description: "Check an app manifest without storing it; returns every problem with its path",
     input: object({ manifest: manifestInput }),
   },
   async (_ctx: Query, { manifest }) => {
@@ -92,14 +92,14 @@ const validate = query(
 const put = mutation(
   {
     description:
-      "Create or replace a mini-app. Validates the manifest against the Orbit format (formatVersion 1) and " +
+      "Create or replace an app. Validates the manifest against the Orbit format (formatVersion 1) and " +
       "rejects it with every problem listed; raise manifest.version on each change. " +
-      "Pass baseRevision (the revision you last read, 0 for a new mini-app) to fail with MINIAPP_CONFLICT instead of " +
+      "Pass baseRevision (the revision you last read, 0 for a new app) to fail with MINIAPP_CONFLICT instead of " +
       "replacing a newer version.",
     input: object({
       manifest: manifestInput,
       source: string({ description: "Who published it, e.g. \"t3-code thread <id>\" or \"claude\"" }).optional(),
-      baseRevision: number({ description: "Revision this change is based on, 0 for a new mini-app; omit to replace unconditionally" }).optional(),
+      baseRevision: number({ description: "Revision this change is based on, 0 for a new app; omit to replace unconditionally" }).optional(),
     }),
   },
   async ({ sql }: Mutation, { manifest, source, baseRevision }) => {
@@ -134,7 +134,7 @@ const put = mutation(
 );
 
 const remove = mutation(
-  { description: "Delete a stored mini-app; the phone removes it on its next sync", input: object({ id: idInput }) },
+  { description: "Delete a stored app; the phone removes it on its next sync", input: object({ id: idInput }) },
   async ({ sql }: Mutation, { id }) => {
     return sql.transaction(() => {
       if (!liveRow(sql, id)) return { deleted: false, revision: currentRevision(sql) };
@@ -174,8 +174,8 @@ export default defineApp(requirements, {
       miniapps: router(
         { list, get, validate, put, delete: remove, changes },
         {
-          title: "Orbit mini-apps",
-          description: "Mini-app manifests the Orbit iPhone app syncs and draws without an app update.",
+          title: "Orbit apps",
+          description: "App manifests the Orbit iPhone app syncs and draws without an app update.",
         },
       ),
     },

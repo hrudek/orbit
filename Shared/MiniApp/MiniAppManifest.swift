@@ -63,7 +63,7 @@ public enum MiniAppFormatError: Error, Equatable, CustomStringConvertible {
     public var description: String {
         switch self {
         case .unsupportedFormatVersion(let version): "Unsupported formatVersion \(version)"
-        case .invalidID(let id): "Invalid mini-app id \"\(id)\""
+        case .invalidID(let id): "Invalid app id \"\(id)\""
         case .invalidColor(let value): "Invalid color \"\(value)\""
         }
     }

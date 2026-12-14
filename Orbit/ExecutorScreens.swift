@@ -27,7 +27,7 @@ struct ExecutorScreen: View {
                         .foregroundStyle(.red)
                 }
             } footer: {
-                Text("Orbit holt Mini-Apps aus der App „Orbit“ in Executor und startet Aufgaben in T3 Code. Die Anmeldung liegt nur im Schlüsselbund dieses iPhones.")
+                Text("Orbit holt deine Apps aus Executor (dort aus der Executor-App „Orbit“) und startet Aufgaben in T3 Code. Die Anmeldung liegt nur im Schlüsselbund dieses iPhones.")
             }
             if executor.isConnected {
                 connectedSections
@@ -47,7 +47,7 @@ struct ExecutorScreen: View {
         .confirmationDialog("Von Executor trennen?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
             Button("Trennen", role: .destructive) { Task { await executor.disconnect() } }
         } message: {
-            Text("Synchronisierte Mini-Apps bleiben auf dem iPhone.")
+            Text("Synchronisierte Apps bleiben auf dem iPhone.")
         }
     }
 
@@ -107,9 +107,9 @@ struct ExecutorScreen: View {
             }
             Toggle("In Executor speichern", isOn: $executor.publishMiniApps)
         } header: {
-            Text("Mini-Apps")
+            Text("Apps")
         } footer: {
-            Text("Orbit syncs when it opens. Mini-apps you create, change or delete here change in Executor too, so every agent sees them.")
+            Text("Orbit syncs when it opens. Apps you create, change or delete here change in Executor too, so every agent sees them.")
         }
         if !executor.syncState.conflicts.isEmpty {
             Section {
@@ -119,7 +119,7 @@ struct ExecutorScreen: View {
             } header: {
                 Text("Konflikte")
             } footer: {
-                Text("Diese Mini-Apps wurden auf dem iPhone und in Executor geändert. Orbit behält vorerst die Version auf dem iPhone.")
+                Text("Diese Apps wurden auf dem iPhone und in Executor geändert. Orbit behält vorerst die Version auf dem iPhone.")
             }
         }
         Section("Aufgaben") {
@@ -130,7 +130,7 @@ struct ExecutorScreen: View {
                     }
             }
             if executor.tasks.isEmpty {
-                Text("Noch keine Aufgaben. Sende eine aus „Neue Mini-App“ oder dem Menü einer Mini-App an T3 Code.")
+                Text("Noch keine Aufgaben. Sende eine aus „Neue App“ oder dem Menü einer App an T3 Code.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -230,13 +230,13 @@ struct T3TaskSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Zum Beispiel: Eine Mini-App, die meine Wasser-Gläser zählt", text: $instruction, axis: .vertical)
+                    TextField("Zum Beispiel: Eine App, die meine Wasser-Gläser zählt", text: $instruction, axis: .vertical)
                         .lineLimit(4...10)
                         .disabled(task != nil)
                 } header: {
                     Text(miniApp.map { "Änderung an „\($0.name)“" } ?? "Aufgabe")
                 } footer: {
-                    Text("T3 Code startet einen Thread im Projekt Orbit. Der Agent veröffentlicht die Mini-App über Executor; nur wenn nativer Code nötig ist, öffnet er einen PR in hrudek/orbit. Neue Mini-Apps erscheinen nach dem nächsten Synchronisieren.")
+                    Text("T3 Code startet einen Thread im Projekt Orbit. Der Agent veröffentlicht die App über Executor; nur wenn nativer Code nötig ist, öffnet er einen PR in hrudek/orbit. Neue Apps erscheinen nach dem nächsten Synchronisieren.")
                 }
                 if sending {
                     ProgressView()

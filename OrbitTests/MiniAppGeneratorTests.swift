@@ -50,7 +50,7 @@ struct MiniAppGeneratorTests {
         let manifest = try await generator.generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))
         #expect(manifest.id == "hello")
         #expect(provider.conversations.count == 1)
-        #expect(provider.conversations[0].turns == [.user("Create a new mini-app:\nHallo")])
+        #expect(provider.conversations[0].turns == [.user("Create a new app:\nHallo")])
     }
 
     @Test func sendsValidationErrorsBackUntilTheManifestIsValid() async throws {
@@ -132,10 +132,10 @@ struct MiniAppGeneratorTests {
     @Test func missingDataNamesWhatIsAvailableAndPrefillsTheTask() {
         let missing = MissingData(data: "Kalendertermine", reason: "Für den nächsten Termin.", suggestedKey: "calendar.next.title")
         #expect(missing.message.hasPrefix("Dafür hat Orbit noch keine Daten: Kalendertermine. Für den nächsten Termin."))
-        #expect(missing.message.contains("Mini-Apps können zeigen: Datum und Uhrzeit, Schritte, Schlaf"))
+        #expect(missing.message.contains("\n\nApps können zeigen: Datum und Uhrzeit, Schritte, Schlaf"))
         #expect(missing.task(for: "Mein nächster Termin") == """
-        Neue Datenbindung für Mini-Apps hinzufügen: Kalendertermine (Vorschlag: `calendar.next.title`). Für den nächsten Termin.
-        Danach soll diese Mini-App möglich sein: Mein nächster Termin
+        Neue Datenbindung für Apps hinzufügen: Kalendertermine (Vorschlag: `calendar.next.title`). Für den nächsten Termin.
+        Danach soll diese App möglich sein: Mein nächster Termin
         """)
         #expect(ManifestExtractor.missingData(from: #"{"missingData": {"data": " "}}"#) == nil)
         #expect(ManifestExtractor.missingData(from: AIFixtures.manifestJSON) == nil)
@@ -175,7 +175,7 @@ struct MiniAppGeneratorTests {
         let prompt = MiniAppPrompt(formatDocument: try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8),
                                    schema: try AIFixtures.schema())
         let system = prompt.system
-        #expect(system.contains("# Mini-app format (formatVersion 1, revision 1.2)"))
+        #expect(system.contains("# App format (formatVersion 1, revision 1.2)"))
         #expect(system.contains("\"$defs\""))
         for binding in DataCatalog.sourceKeys {
             #expect(system.contains("| `\(binding.key)` |"))

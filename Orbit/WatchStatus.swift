@@ -43,7 +43,7 @@ final class WatchStatus: NSObject, WCSessionDelegate {
             try WCSession.default.updateApplicationContext(payload.context())
             pending = nil
         } catch {
-            Logger.orbit.error("Sending mini-apps to the watch failed: \(error.localizedDescription)")
+            Logger.orbit.error("Sending apps to the watch failed: \(error.localizedDescription)")
         }
     }
 

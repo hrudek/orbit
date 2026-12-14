@@ -43,7 +43,7 @@ enum T3TaskRequest {
         var parts = ["Aufgabe aus der Orbit-App auf dem iPhone:\n\(instruction)"]
         if let miniApp, let json = try? miniApp.encoded() {
             parts.append("""
-            Sie betrifft die Mini-App „\(miniApp.name)“ (id `\(miniApp.id)`, version \(miniApp.version)). Aktuelles Manifest:
+            Sie betrifft die App „\(miniApp.name)“ (id `\(miniApp.id)`, version \(miniApp.version)). Aktuelles Manifest:
             ```json
             \(String(decoding: json, as: UTF8.self))
             ```
@@ -52,13 +52,13 @@ enum T3TaskRequest {
         parts.append("""
         So gehst du vor:
         1. Bevorzugt, ohne Release: Lies über Executor `skills({ app: "orbit", name: "miniapps" })`, baue oder ändere \
-        die Mini-App als Manifest (formatVersion 1, Texte auf Deutsch, Zahlen und Daten über Template-Formate), prüfe es mit \
+        die App als Manifest (formatVersion 1, Texte auf Deutsch, Zahlen und Daten über Template-Formate), prüfe es mit \
         `tools.orbit.miniapps.validate` und veröffentliche es mit `tools.orbit.miniapps.put` (source: "t3-code thread <deine Thread-ID>"). \
         Erhöhe `version` bei jeder Änderung. Orbit synchronisiert es beim nächsten Öffnen von selbst.
         2. Nur wenn das Manifest-Format nicht reicht (neue Datenquelle, neue Komponente, nativer Code): Öffne einen PR in \
-        hrudek/orbit mit der kleinsten nativen Änderung und beschreibe, welche Mini-App danach möglich ist. Neue Datenschlüssel \
+        hrudek/orbit mit der kleinsten nativen Änderung und beschreibe, welche App danach möglich ist. Neue Datenschlüssel \
         kommen in docs/data-bindings.json (dann `node scripts/generate-bindings.mjs`), ihr Provider in die App.
-        Schreib am Ende die id der veröffentlichten Mini-App oder die PR-URL.
+        Schreib am Ende die id der veröffentlichten App oder die PR-URL.
         """)
         return parts.joined(separator: "\n\n")
     }

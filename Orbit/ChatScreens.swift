@@ -50,7 +50,7 @@ struct ChatSheet<Builder: View>: View {
                     Button("Done") { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("New mini-app", systemImage: "plus") { session.actions.build(nil, "") }
+                    Button("New app", systemImage: "plus") { session.actions.build(nil, "") }
                 }
             }
         }
@@ -125,7 +125,7 @@ private struct ChatIntro: View {
                  : "\(provider.title) answers from the data Orbit reads on this iPhone. Only the values a question needs are sent.")
                 .font(.footnote)
                 .foregroundStyle(theme.secondary)
-            Text("Say “build a mini-app …” to make one, or “delete …” to remove one.")
+            Text("Say “build an app …” to make one, or “delete …” to remove one.")
                 .font(.footnote)
                 .foregroundStyle(theme.secondary)
         }
@@ -168,7 +168,7 @@ private struct ChatMessageRow: View {
                 }
                 card
                 if message.canBecomeMiniApp {
-                    Button("Make this a mini-app", systemImage: "sparkles") { session.makeMiniApp(from: message) }
+                    Button("Make this an app", systemImage: "sparkles") { session.makeMiniApp(from: message) }
                         .font(.caption)
                         .buttonStyle(.borderless)
                         .foregroundStyle(theme.accent)

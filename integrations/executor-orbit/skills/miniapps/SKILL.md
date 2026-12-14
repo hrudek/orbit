@@ -1,12 +1,12 @@
 ---
 name: miniapps
-description: Publish a mini-app to the owner's Orbit iPhone app. The manifest format (formatVersion 1, revision 1.2), its components, data keys (steps, sleep, workouts, Activity rings and every readable Health type) and templates, actions that write (Health, Calendar, Reminders, notifications, …) with interactive components and on-device state, checked examples, and how to validate, store, update and delete one with the orbit tools.
+description: Publish an app to the owner's Orbit iPhone app. The manifest format (formatVersion 1, revision 1.2), its components, data keys (steps, sleep, workouts, Activity rings and every readable Health type) and templates, actions that write (Health, Calendar, Reminders, notifications, …) with interactive components and on-device state, checked examples, and how to validate, store, update and delete one with the orbit tools.
 ---
 
-# Publish an Orbit mini-app
+# Publish an Orbit app
 
-Orbit is the owner's iPhone app. A mini-app is a JSON manifest, not code: Orbit draws it with one
-renderer in the app and in the generic "Mini-App" home and lock screen widget. A manifest stored
+Orbit is the owner's iPhone app. An app is a JSON manifest, not code: Orbit draws it with one
+renderer in Orbit and in the generic "App" home and lock screen widget. A manifest stored
 here reaches the phone on its next sync, without an app release.
 
 ## Tools
@@ -14,14 +14,14 @@ here reaches the phone on its next sync, without an app release.
 | Tool | Use |
 |---|---|
 | `tools.orbit.miniapps.validate({ manifest })` | Check a manifest; returns `{ valid, issues: [{ path, message }] }`. Stores nothing. |
-| `tools.orbit.miniapps.put({ manifest, source, baseRevision })` | Create or replace by `manifest.id`. Fails with every problem listed when invalid. With `baseRevision` (the `revision` you read, 0 for a new id) it fails with `MINIAPP_CONFLICT` if the mini-app changed since. |
-| `tools.orbit.miniapps.list({})` | Stored mini-apps: `id`, `name`, `version`, `revision`, `updatedAt`, `source`. |
-| `tools.orbit.miniapps.get({ id })` | One mini-app with its manifest. |
+| `tools.orbit.miniapps.put({ manifest, source, baseRevision })` | Create or replace by `manifest.id`. Fails with every problem listed when invalid. With `baseRevision` (the `revision` you read, 0 for a new id) it fails with `MINIAPP_CONFLICT` if the app changed since. |
+| `tools.orbit.miniapps.list({})` | Stored apps: `id`, `name`, `version`, `revision`, `updatedAt`, `source`. |
+| `tools.orbit.miniapps.get({ id })` | One app with its manifest. |
 | `tools.orbit.miniapps.delete({ id })` | Remove it; the phone drops it on its next sync. |
 | `tools.orbit.miniapps.changes({ sinceRevision })` | What changed after a revision; the phone's sync call. |
 
 Workflow: `validate`, fix every issue, then `put` with `source` naming yourself, such as
-`"t3-code thread <id>"` or `"claude"`. To change a mini-app, `get` it, edit it, raise `version` by
+`"t3-code thread <id>"` or `"claude"`. To change an app, `get` it, edit it, raise `version` by
 one and `put` it again with `baseRevision` set to the `revision` from `get`, so a change made on the
 phone meanwhile is not overwritten; on `MINIAPP_CONFLICT`, `get` it again and merge.
 
@@ -30,14 +30,14 @@ phone meanwhile is not overwritten; on `MINIAPP_CONFLICT`, `get` it again and me
 All fields except `summary` are required:
 
 - `formatVersion`: `1`.
-- `id`: `^[a-z0-9][a-z0-9-]{0,63}$`, such as `hallo-orbit`. It names the mini-app; `put` with the same id replaces it.
+- `id`: `^[a-z0-9][a-z0-9-]{0,63}$`, such as `hallo-orbit`. It names the app; `put` with the same id replaces it.
 - `name`: shown in the list, the title bar and the widget picker.
 - `symbol`: an SF Symbol name, such as `figure.walk`, `sparkles`, `cup.and.saucer`.
 - `tint`: a [color](#colors).
 - `version`: integer ≥ 1; raise it on every change.
 - `summary`: optional, one line.
 - `dataBindings`: every data key the layouts read, except `date.now`. `[]` when none.
-- `state`: optional, values the mini-app keeps on the phone (see [State and actions](#state-and-actions)).
+- `state`: optional, values the app keeps on the phone (see [State and actions](#state-and-actions)).
 - `layout`: the full-screen component.
 - `widgets`: `{}` or components for `systemSmall`, `systemMedium`, `systemLarge`,
   `accessoryCircular`, `accessoryRectangular`, `accessoryInline`. Large falls back to medium,
@@ -93,7 +93,7 @@ braces. Formats: `plain` (default), `number` (`6.843`), `decimal` (`4,2`), `perc
 dates and units follow the phone's region settings; the examples are for a German region. Use
 `unit` for every key with a unit; `number` shows the stored value (meters, kcal).
 
-Write all text in German. When a mini-app needs data no key below provides (calendar, weather,
+Write all text in German. When an app needs data no key below provides (calendar, weather,
 location, …), it needs native code: say so, or with a T3 Code task open a pull request in
 `hrudek/orbit` that adds the source to `docs/data-bindings.json` and its provider in the app.
 
@@ -107,7 +107,7 @@ as `state.<name>` in templates and operands; do not list them in `dataBindings`.
 `actions` is a list of 1–5 invocations `{"action": "<id>", "params": {…}}`, run in order. A
 parameter is a literal, `{"input": "<name>"}` (a `field`, `stepper` or `toggle` with that `name`) or
 `{"data": "<key>"}` (a declared data key or `state.<name>`). The phone asks the owner once per
-mini-app and category before the first write, asks again before destructive actions, and checks
+app and category before the first write, asks again before destructive actions, and checks
 every range. Prefer a `quickLog` per common amount plus a `health.undoLast` button for logging apps.
 
 ## Actions
@@ -115,12 +115,12 @@ every range. Prefer a `quickLog` per common amount plus a `health.undoLast` butt
 <!-- actions:begin -->
 <!-- Generated from docs/actions.json by scripts/generate-bindings.mjs. Do not edit. -->
 Parameters in bold are required. A component runs at most 5 actions; Orbit runs at most
-30 actions a minute per mini-app and 12 of the same action. Destructive actions always ask
+30 actions a minute per app and 12 of the same action. Destructive actions always ask
 for confirmation.
 
 ### Health
 
-Needs the owner's grant for this mini-app. Health: write access, asked per data type the first time an action saves it.
+Needs the owner's grant for this app. Health: write access, asked per data type the first time an action saves it.
 
 | Action | Parameters | |
 |---|---|---|
@@ -143,32 +143,32 @@ Needs the owner's grant for this mini-app. Health: write access, asked per data 
 | `health.logWorkout` | **`activity`**: one of `walking`, `running`, `cycling`, `swimming`, `hiking`, `yoga`, `pilates`, `dance`, … (16). The kind of workout.<br>**`minutes`**: number 1…600. Duration; the workout ends now.<br>`kilocalories`: number 1…5000. Optional active energy. | Log workout |
 | `health.logMenstrualFlow` | **`flow`**: one of `unspecified`, `light`, `medium`, `heavy`, `none`. How heavy.<br>`cycleStart`: bool, default `false`. Whether this is the first day of a cycle. | Log menstrual flow |
 | `health.logSymptom` | **`symptom`**: one of `abdominalCramps`, `acne`, `bladderIncontinence`, `bloating`, `breastPain`, `chestTightnessOrPain`, `chills`, `constipation`, … (36). A symptom type.<br>`severity`: one of `unspecified`, `notPresent`, `mild`, `moderate`, `severe`, default `"unspecified"`. How strong. | Log symptom |
-| `health.undoLast` (destructive) | – | Deletes the newest Health sample this mini-app saved. It never deletes other data. |
+| `health.undoLast` (destructive) | – | Deletes the newest Health sample this app saved. It never deletes other data. |
 
 ### Calendar
 
-Needs the owner's grant for this mini-app. Calendar: full access (EventKit).
+Needs the owner's grant for this app. Calendar: full access (EventKit).
 
 | Action | Parameters | |
 |---|---|---|
 | `calendar.createEvent` | **`title`**: text ≤ 200. Event title.<br>`startsInMinutes`: number 0…525600, default `0`. Start, in minutes from now.<br>`durationMinutes`: number 1…10080, default `60`. Length in minutes.<br>`allDay`: bool, default `false`. An all-day event on the start's day.<br>`notes`: text ≤ 500. Optional notes. | Add event |
-| `calendar.updateLastEvent` | `title`: text ≤ 200. New title.<br>`startsInMinutes`: number 0…525600. New start, in minutes from now.<br>`durationMinutes`: number 1…10080. New length in minutes. | Changes the newest event this mini-app added. |
-| `calendar.deleteLastEvent` (destructive) | – | Deletes the newest event this mini-app added; never other events. |
+| `calendar.updateLastEvent` | `title`: text ≤ 200. New title.<br>`startsInMinutes`: number 0…525600. New start, in minutes from now.<br>`durationMinutes`: number 1…10080. New length in minutes. | Changes the newest event this app added. |
+| `calendar.deleteLastEvent` (destructive) | – | Deletes the newest event this app added; never other events. |
 
 ### Reminders
 
-Needs the owner's grant for this mini-app. Reminders: full access (EventKit).
+Needs the owner's grant for this app. Reminders: full access (EventKit).
 
 | Action | Parameters | |
 |---|---|---|
 | `reminders.create` | **`title`**: text ≤ 200. Reminder title.<br>`list`: text ≤ 100. List name; the default list when missing or not found.<br>`dueInMinutes`: number 0…525600. Optional due time, in minutes from now.<br>`notes`: text ≤ 500. Optional notes. | Add reminder |
 | `reminders.setCompleted` | **`title`**: text ≤ 200. Title of the reminder (case-insensitive).<br>`list`: text ≤ 100. Optional list name.<br>`completed`: bool, default `true`. false marks it open again. | Complete reminder |
 | `reminders.completeAll` (destructive) | **`list`**: text ≤ 100. List name. | Complete all in list |
-| `reminders.deleteLast` (destructive) | – | Deletes the newest reminder this mini-app added; never other reminders. |
+| `reminders.deleteLast` (destructive) | – | Deletes the newest reminder this app added; never other reminders. |
 
 ### Contacts
 
-Needs the owner's grant for this mini-app. Contacts access.
+Needs the owner's grant for this app. Contacts access.
 
 | Action | Parameters | |
 |---|---|---|
@@ -176,7 +176,7 @@ Needs the owner's grant for this mini-app. Contacts access.
 
 ### Notifications
 
-Needs the owner's grant for this mini-app. Notifications (alerts and sounds).
+Needs the owner's grant for this app. Notifications (alerts and sounds).
 
 | Action | Parameters | |
 |---|---|---|
@@ -185,16 +185,16 @@ Needs the owner's grant for this mini-app. Notifications (alerts and sounds).
 
 ### Shortcuts and links
 
-Needs the owner's grant for this mini-app. None from iOS; Orbit asks before a mini-app opens other apps.
+Needs the owner's grant for this app. None from iOS; Orbit asks before an app opens other apps.
 
 | Action | Parameters | |
 |---|---|---|
 | `system.openURL` | **`url`**: text ≤ 2000, a link. A link starting with https:, http:, mailto:, tel:, sms:, maps: or orbit:. Shortcuts go through system.runShortcut. | Open link |
 | `system.runShortcut` | **`name`**: text ≤ 100. The shortcut's name.<br>`input`: text ≤ 500. Optional text passed as input. | Run shortcut |
 
-### This mini-app
+### This app
 
-Needs no grant. None: the mini-app's own state, haptics and the clipboard.
+Needs no grant. None: the app's own state, haptics and the clipboard.
 
 | Action | Parameters | |
 |---|---|---|
@@ -217,7 +217,7 @@ Long value lists:
 ### Not possible
 
 - `health.logMedicationDose` – Log a medication dose: iOS 26 opened medications to apps read-only: HKUserAnnotatedMedication and HKMedicationDoseEvent can be read with per-object authorization, but the SDK has no way for third-party apps to create dose events (no public initializer, not in the share types). Unclear for iOS 27 betas; recheck when the SDK documents writing.
-- `health.deleteOthers` – Delete other apps' Health data: HealthKit only lets an app delete samples it saved itself; Orbit additionally limits deleting to samples the same mini-app saved (health.undoLast).
+- `health.deleteOthers` – Delete other apps' Health data: HealthKit only lets an app delete samples it saved itself; Orbit additionally limits deleting to samples saved by the Orbit app that asks (health.undoLast).
 - `health.clinical` – Write health records, ECGs, audiograms, cycle tracking predictions or Activity ring goals: Clinical records and ECGs are read-only; audiograms and other device-measured types are out of scope for manual entry; Activity goals belong to the Fitness app.
 - `location.set` – Change the location: Core Location reports where the device is; no API lets an app set it.
 - `motion.write` – Write motion and fitness data: Core Motion is read-only (activity and pedometer history come from the motion coprocessor). Steps can only be added through Health.
@@ -848,7 +848,7 @@ Not available:
 A step ring for a small widget: `{ "type": "ring", "value": "health.steps.today", "goal":
 "health.steps.goal", "lineWidth": 10 }` with both keys in `dataBindings`. Last night's sleep as a
 number: `{ "type": "number", "value": "health.sleep.asleep", "format": "duration" }`; a full sleep
-mini-app is `docs/examples/sleep.miniapp.json` in the repository.
+app is `docs/examples/sleep.miniapp.json` in the repository.
 
 The full contract is `docs/miniapp.schema.json` and `docs/miniapp-format.md` in the
 `hrudek/orbit` repository.

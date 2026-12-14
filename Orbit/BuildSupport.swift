@@ -20,7 +20,7 @@ extension OrbitModel {
         }
         builds.beginBackgroundTask = {
             let token = BackgroundTaskToken()
-            token.identifier = UIApplication.shared.beginBackgroundTask(withName: "Mini-app build") {
+            token.identifier = UIApplication.shared.beginBackgroundTask(withName: "App build") {
                 MainActor.assumeIsolated { token.end() }
             }
             return { token.end() }
@@ -45,7 +45,7 @@ extension OrbitModel {
         let content = UNMutableNotificationContent()
         if build.state == .done {
             content.title = "\(build.title) is ready"
-            content.body = "Your new mini-app is in Apps."
+            content.body = "Your new app is in Apps."
         } else {
             content.title = "Building \(build.title) failed"
             content.body = "Open Orbit to retry."

@@ -25,11 +25,11 @@ struct MiniAppPrompt: Sendable {
     func system(interactive: Bool) -> String {
         let schemaText = (try? schema(interactive: interactive).encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         return """
-        You design mini-apps for Orbit, a personal iOS app. A mini-app is a JSON manifest (formatVersion 1) \
+        You design apps that run inside Orbit, a personal iOS app. Each app is a JSON manifest (formatVersion 1) \
         that Orbit draws with fixed SwiftUI components in the app and in home and lock screen widgets. \
         Manifests cannot run code or fetch data. They lay out components and show data keys, and they can request \
         actions: interactive components (button, quickLog, stepper, toggle, field, form) log to Health, add calendar \
-        events or reminders, schedule notifications or change the mini-app's own state, which keeps counters, \
+        events or reminders, schedule notifications or change the app's own state, which keeps counters, \
         switches, notes and lists on the device. Orbit asks the owner before any action runs.
 
         Rules:
@@ -51,7 +51,7 @@ struct MiniAppPrompt: Sendable {
         build a manifest. Report it instead: call the report_missing_data tool if it is available, otherwise reply with \
         {"missingData": {"data": "<what is missing, German>", "reason": "<one German sentence why it is needed>", \
         "suggestedKey": "<a data key name that would provide it>"}}. If the available keys cover the request in a \
-        reasonable way, build the mini-app.
+        reasonable way, build the app.
 
         # Format description (docs/miniapp-format.md)
 
@@ -70,7 +70,7 @@ struct MiniAppPrompt: Sendable {
     static func withActionList(_ document: String) -> String {
         guard let begin = document.range(of: actionsBegin), let end = document.range(of: actionsEnd),
               begin.upperBound <= end.lowerBound else { return document }
-        let list = "Available action ids (ask for an interactive mini-app to get their parameters): "
+        let list = "Available action ids (ask for an interactive app to get their parameters): "
             + ActionCatalog.actions.map(\.id).joined(separator: ", ") + "."
         return document.replacingCharacters(in: begin.upperBound..<end.lowerBound, with: list)
     }
@@ -103,7 +103,7 @@ struct MiniAppPrompt: Sendable {
 
     func user(instruction: String, current: MiniAppManifest?) -> String {
         guard let current, let json = try? current.encoded() else {
-            return "Create a new mini-app:\n\(instruction)"
+            return "Create a new app:\n\(instruction)"
         }
         return """
         This is the current manifest:
@@ -136,15 +136,15 @@ struct MissingData: Error, Equatable, Sendable {
     var message: String {
         var text = "Dafür hat Orbit noch keine Daten: \(data)."
         if !reason.isEmpty { text += " \(reason)" }
-        return text + "\n\nMini-Apps können zeigen: \(DataCatalog.availableSummary)."
+        return text + "\n\nApps können zeigen: \(DataCatalog.availableSummary)."
     }
 
     /// The task "An T3 Code senden" starts with: add the binding, then the mini-app becomes possible.
     func task(for instruction: String) -> String {
         let key = suggestedKey.map { " (Vorschlag: `\($0)`)" } ?? ""
         return """
-        Neue Datenbindung für Mini-Apps hinzufügen: \(data)\(key). \(reason)
-        Danach soll diese Mini-App möglich sein: \(instruction)
+        Neue Datenbindung für Apps hinzufügen: \(data)\(key). \(reason)
+        Danach soll diese App möglich sein: \(instruction)
         """
     }
 }
@@ -226,7 +226,7 @@ struct MiniAppGenerator: Sendable {
     static func issues(in manifest: MiniAppManifest) -> [String] {
         var issues = MiniAppValidator.issues(in: manifest).map(\.description)
         if manifest.widgets.families.isEmpty {
-            issues.append("widgets: add at least a systemSmall layout so the mini-app can be picked in the widget")
+            issues.append("widgets: add at least a systemSmall layout so the app can be picked in the widget")
         }
         return issues
     }

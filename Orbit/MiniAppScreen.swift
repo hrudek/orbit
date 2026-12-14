@@ -26,8 +26,8 @@ struct MiniAppScreen: View {
     }
 
     private var subtitle: String {
-        if hasConflict { return "Mini-app · conflict" }
-        return source == nil ? "Mini-app · local" : "Mini-app · synced"
+        if hasConflict { return "App · conflict" }
+        return source == nil ? "App · local" : "App · synced"
     }
 
     var body: some View {
@@ -200,7 +200,7 @@ private struct HealthNoticeView: View {
         VStack(alignment: .leading, spacing: 8) {
             switch notice {
             case .request:
-                Label("This mini-app shows Health data", systemImage: "heart.text.square")
+                Label("This app shows Health data", systemImage: "heart.text.square")
                     .font(.headline)
                 Text("Orbit asks once for all Health data. iOS then shows its own sheet: tap “Turn On All” and “Allow” there.")
                     .font(.footnote)

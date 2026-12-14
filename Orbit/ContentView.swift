@@ -120,7 +120,7 @@ struct ContentView: View {
             T3TaskSheet(executor: model.executor, miniApp: draft.miniApp, instruction: "")
         }
         .modifier(ExecutorApprovalAlert(executor: model.executor))
-        .confirmationDialog("Delete mini-app?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
+        .confirmationDialog("Delete app?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
                             titleVisibility: .visible, presenting: deleting) { app in
             Button("Delete “\(app.name)”", role: .destructive) { delete(app) }
         } message: { _ in
@@ -181,7 +181,7 @@ struct ContentView: View {
                               sidebarVisible: showsSidebar || showsRail,
                               executorConnected: model.executor.isConnected,
                               actions: HomeActions(openDrawer: { openOrbit(wide: wide) }, open: navigate, newMiniApp: { compose(nil) },
-                                                   submit: submitPrompt, ask: ask, connectExecutor: { navigate(.setup(.executor)) },
+                                                   submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
                                                    unpinFromDock: { model.unpin($0, from: .dock) }))
                         .overlay(alignment: .top) {
                             BuildPill(queue: model.builds) { buildsShown = true }
@@ -424,7 +424,7 @@ struct ContentView: View {
                 }
             } else {
                 OrbitWindow(title: "Not found", icon: .system("circle.hexagongrid"), close: goBack) {
-                    ContentUnavailableView("This mini-app no longer exists", systemImage: "circle.hexagongrid")
+                    ContentUnavailableView("This app no longer exists", systemImage: "circle.hexagongrid")
                 }
             }
         case .setup(.health):
@@ -483,7 +483,7 @@ struct ContentView: View {
     }
 
     /// Opens the prompt sheet: empty for a new mini-app, with the manifest for an edit, or already sending
-    /// an instruction from the home field, a chip or the Apps search.
+    /// an instruction from the home field or the Apps search.
     private func compose(_ original: MiniAppManifest?, instruction: String? = nil) {
         composer = makeComposer(original, instruction: instruction)
     }

@@ -90,7 +90,7 @@ final class EventKitWriter: @unchecked Sendable {
             return "\(changed) reminders completed"
 
         case "reminders.deleteLast":
-            guard let entry = journal.last(app: app.id, kind: .reminder) else { throw ActionFailure("This mini-app has not added a reminder.") }
+            guard let entry = journal.last(app: app.id, kind: .reminder) else { throw ActionFailure("This app has not added a reminder.") }
             guard let reminder = entry.identifiers.first.flatMap({ store.calendarItem(withIdentifier: $0) }) as? EKReminder else {
                 journal.remove(entry.id)
                 throw ActionFailure("That reminder no longer exists.")
@@ -119,7 +119,7 @@ final class EventKitWriter: @unchecked Sendable {
     }
 
     private func lastEvent(app: MiniAppManifest, journal: ActionJournal) throws -> (ActionJournalEntry, EKEvent) {
-        guard let entry = journal.last(app: app.id, kind: .event) else { throw ActionFailure("This mini-app has not added an event.") }
+        guard let entry = journal.last(app: app.id, kind: .event) else { throw ActionFailure("This app has not added an event.") }
         guard let event = entry.identifiers.first.flatMap({ store.event(withIdentifier: $0) }) else {
             journal.remove(entry.id)
             throw ActionFailure("That event no longer exists.")

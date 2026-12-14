@@ -10,8 +10,8 @@ struct MiniAppWidget: Widget {
         AppIntentConfiguration(kind: Self.kind, intent: SelectMiniAppIntent.self, provider: MiniAppProvider()) { entry in
             MiniAppWidgetView(entry: entry)
         }
-        .configurationDisplayName("Mini-App")
-        .description("Shows one of your mini-apps.")
+        .configurationDisplayName("App")
+        .description("Shows one of your apps.")
         .supportedFamilies(Self.families)
     }
 
@@ -28,17 +28,17 @@ struct MiniAppWidget: Widget {
 // MARK: - Configuration
 
 struct SelectMiniAppIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource { "Choose Mini-App" }
-    static var description: IntentDescription { "Which mini-app the widget shows." }
+    static var title: LocalizedStringResource { "Choose App" }
+    static var description: IntentDescription { "Which app the widget shows." }
 
-    @Parameter(title: "Mini-App")
+    @Parameter(title: "App")
     var miniApp: MiniAppEntity?
 
     init() {}
 }
 
 struct MiniAppEntity: AppEntity {
-    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Mini-App" }
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "App" }
     static var defaultQuery: MiniAppQuery { MiniAppQuery() }
 
     let id: String
@@ -86,7 +86,7 @@ enum MiniAppCatalog {
     #if os(watchOS)
     static let placeholderName = "Open Orbit on iPhone to sync"
     #else
-    static let placeholderName = "Add a mini-app in Orbit"
+    static let placeholderName = "Add an app in Orbit"
     #endif
 
     static func load() -> [MiniAppManifest] {
@@ -136,7 +136,7 @@ struct MiniAppProvider: AppIntentTimelineProvider {
         let hourly = WidgetData.readsHealth(manifest) || !sources.isEmpty
         let refresh = hourly ? min(midnight, now.addingTimeInterval(60 * 60)) : midnight
         #if os(iOS)
-        OrbitLog(source: .widgets, category: "timeline").info("Timeline for \(manifest?.id ?? "no mini-app") (\(context.family))")
+        OrbitLog(source: .widgets, category: "timeline").info("Timeline for \(manifest?.id ?? "no app") (\(context.family))")
         #endif
         return Timeline(entries: entries, policy: .after(refresh))
     }
@@ -179,9 +179,9 @@ private struct MissingMiniApp: View {
         if family == .accessoryCircular {
             Image(systemName: "circle.hexagongrid")
                 .font(.title3)
-                .accessibilityLabel("Mini-app not found")
+                .accessibilityLabel("App not found")
         } else {
-            Label("Mini-app not found – open Orbit to sync", systemImage: "circle.hexagongrid")
+            Label("App not found – open Orbit to sync", systemImage: "circle.hexagongrid")
                 .font(.caption)
         }
     }

@@ -350,7 +350,7 @@ final class MiniAppSyncer: Sendable {
         do {
             let value = try await client.perform(ExecutorConfig.Tool.miniAppGet, input: ["id": .string(id)], approve: approve)
             return .init(revision: value["revision"]?.int ?? 0, source: value["source"]?.string, manifest: value["manifest"])
-        } catch ExecutorError.toolFailed(let message) where message.contains("No mini-app with id") {
+        } catch ExecutorError.toolFailed(let message) where message.contains("No app with id") || message.contains("No mini-app with id") {
             return .init(revision: 0, manifest: nil)
         }
     }
