@@ -8,6 +8,15 @@ shoot_designs=${SHOOT_DESIGNS:-false}
 derived="$RUNNER_TEMP/DerivedData"
 out="$RUNNER_TEMP/screenshots"
 mkdir -p "$out" "$RUNNER_TEMP/simulator-logs"
+# Ends the script well before the step and job limits, so a hang still leaves the log and the screenshots so far.
+script_pid=$$
+( sleep "${WATCHDOG_SECONDS:-2280}" >/dev/null 2>&1
+  echo "::error::The simulator script ran ${WATCHDOG_SECONDS:-2280}s; stopping it. Its last step is above."
+  pkill -TERM -P "$script_pid" 2>/dev/null
+  kill -TERM "$script_pid" 2>/dev/null ) &
+watchdog=$!
+# Nothing may outlive the script with the step's output open: the watchdog's sleep, a background boot.
+trap 'pkill -P "$watchdog" 2>/dev/null; kill "$watchdog" 2>/dev/null; pkill -P "$script_pid" 2>/dev/null; true' EXIT
 bash "$here/prepare.sh"
 cd "$here/../.."
 python3 "$here/healthkit_types.py" \
@@ -127,6 +136,7 @@ run_tests() {
   echo "Waiting for the test simulator to boot"
   xcrun simctl bootstatus "$udid" -b >/dev/null
   step "Test simulator booted"
+  echo "Running the unit tests"
   xcodebuild test -project Orbit.xcodeproj -scheme Orbit -destination "id=$udid" -derivedDataPath "$derived" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
     > "$RUNNER_TEMP/simulator-logs/tests.log" 2>&1 \
@@ -155,8 +165,8 @@ open_route() {
   rm -f "$ready_marker"
   launch "$udid" dev.rudek.orbit "$@"
   until [[ -f "$ready_marker" ]]; do
-    if (( waited >= ${READY_TIMEOUT_TENTHS:-200} )); then
-      echo "No readiness marker after $((waited / 10))s: $*"
+    if (( waited >= ${READY_TIMEOUT_TENTHS:-150} )); then
+      echo "::warning::No readiness marker after $((waited / 10))s: $*"
       break
     fi
     sleep 0.1
