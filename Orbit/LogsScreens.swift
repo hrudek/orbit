@@ -15,15 +15,13 @@ struct LogsScreen: View {
     @State private var analysisExport: PendingExport?
     @State private var clipboardHandoff: ClipboardHandoff?
     @State private var confirmClear = false
-    @State private var toast: String?
+    @State private var toast: LogToast?
+    @State private var openFailure: OpenFailure?
     @State private var exportFailure: ExportFailure?
     @Environment(\.openURL) private var openURL
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     private var filtered: [OrbitLogEntry] { filter.apply(to: logs.entries, now: .now) }
 
-    /// While selecting, only the selected entries the filters still show; otherwise everything shown. Selected rows
-    /// a filter hides are neither counted nor exported.
     private var chosen: [OrbitLogEntry] {
         editMode.isEditing ? filtered.filter { selection.contains($0.id) } : filtered
     }
@@ -37,7 +35,6 @@ struct LogsScreen: View {
             List(selection: $selection) {
                 Section {
                     if filtered.isEmpty && !logs.imports.isEmpty {
-                        // The overlay would cover the imported files, so the empty state sits in the list instead.
                         emptyState
                     }
                     ForEach(filtered) { entry in
@@ -81,17 +78,7 @@ struct LogsScreen: View {
                     emptyState
                 }
             }
-            .overlay(alignment: .bottom) {
-                if let toast {
-                    Text(toast)
-                        .font(.subheadline.weight(.medium))
-                        .padding(.horizontal, OrbitSpacing.m)
-                        .padding(.vertical, OrbitSpacing.xs)
-                        .background(.regularMaterial, in: Capsule())
-                        .padding(.bottom, OrbitSpacing.m)
-                        .transition(.opacity)
-                }
-            }
+            .logToast($toast)
             .searchable(text: $filter.text, prompt: "Search messages, categories, files")
             .environment(\.editMode, $editMode)
             .navigationTitle("Logs")
@@ -115,9 +102,7 @@ struct LogsScreen: View {
             .alert("Logs copied", isPresented: Binding { clipboardHandoff != nil } set: { if !$0 { clipboardHandoff = nil } },
                    presenting: clipboardHandoff) { handoff in
                 Button("Open \(handoff.app.title)") {
-                    openURL(handoff.url) { accepted in
-                        if !accepted { show("Couldn’t open \(handoff.app.title). The logs are still on the clipboard.") }
-                    }
+                    open(handoff.url, in: handoff.app, logs: nil)
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { handoff in
@@ -127,6 +112,22 @@ struct LogsScreen: View {
                 Button("OK") {}
             } message: {
                 Text(logs.failure ?? "")
+            }
+            .alert("Couldn’t open \(openFailure?.app.title ?? "the app")",
+                   isPresented: Binding { openFailure != nil } set: { if !$0 { openFailure = nil } },
+                   presenting: openFailure) { failure in
+                Button("Retry") { open(failure.url, in: failure.app, logs: failure.logs) }
+                if let logs = failure.logs {
+                    Button("Copy logs") {
+                        UIPasteboard.general.string = logs
+                        toast = LogToast("Logs copied")
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { failure in
+                Text(failure.logs == nil
+                     ? "The logs are still on the clipboard."
+                     : "Retry, or copy the logs and paste them into \(failure.app.title) yourself.")
             }
             .alert("Couldn’t export the logs", isPresented: Binding { exportFailure != nil } set: { if !$0 { exportFailure = nil } },
                    presenting: exportFailure) { failure in
@@ -144,7 +145,6 @@ struct LogsScreen: View {
         }
     }
 
-    /// Loading, no logs at all, no search hits, or filters that hide everything, each with its own way out.
     @ViewBuilder private var emptyState: some View {
         if logs.isLoading {
             ProgressView("Loading logs…")
@@ -244,17 +244,12 @@ struct LogsScreen: View {
     private func copy() {
         let rendered = export().render(.text, maxBytes: LogHandoff.clipboardLimit)
         UIPasteboard.general.string = rendered.text
-        show(rendered.included == 1 ? "Copied 1 entry" : "Copied \(rendered.included) entries")
+        toast = LogToast(rendered.included == 1 ? "Copied 1 entry" : "Copied \(rendered.included) entries")
     }
 
-    /// A short note at the bottom; it stays longer while VoiceOver runs, which also reads it out.
-    private func show(_ message: String) {
-        withAnimation { toast = message }
-        AccessibilityNotification.Announcement(message).post()
-        let seconds = voiceOver ? OrbitMotion.toastAccessible : OrbitMotion.toast
-        Task {
-            try? await Task.sleep(for: .seconds(seconds))
-            if toast == message { withAnimation { toast = nil } }
+    private func open(_ url: URL, in app: LogHandoff.ChatApp, logs: String?) {
+        openURL(url) { accepted in
+            if !accepted { openFailure = OpenFailure(app: app, url: url, logs: logs) }
         }
     }
 
@@ -274,12 +269,7 @@ struct LogsScreen: View {
         let text = export().render(.text, maxBytes: LogHandoff.clipboardLimit).text
         switch LogHandoff.action(for: app, logs: text) {
         case .open(let url):
-            openURL(url) { accepted in
-                if !accepted {
-                    UIPasteboard.general.string = text
-                    show("Couldn’t open \(app.title). The logs are on the clipboard.")
-                }
-            }
+            open(url, in: app, logs: text)
         case .copyAndOpen(let prompt, let url):
             UIPasteboard.general.string = prompt
             clipboardHandoff = ClipboardHandoff(app: app, url: url)
@@ -295,6 +285,56 @@ private struct SharedFile: Identifiable {
 private struct PendingExport: Identifiable {
     let id = UUID()
     let export: LogExport
+}
+
+private struct OpenFailure {
+    let app: LogHandoff.ChatApp
+    let url: URL
+    /// The logs to offer for copying; nil when they are already on the clipboard.
+    let logs: String?
+}
+
+/// A short note at the bottom of a log screen. Each has its own id, so a newer one restarts the timer.
+private struct LogToast: Equatable {
+    let id = UUID()
+    let message: String
+
+    init(_ message: String) { self.message = message }
+}
+
+private struct LogToastOverlay: ViewModifier {
+    @Binding var toast: LogToast?
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                if let toast {
+                    Text(toast.message)
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, OrbitSpacing.m)
+                        .padding(.vertical, OrbitSpacing.xs)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(.bottom, OrbitSpacing.m)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: OrbitMotion.reduced), value: toast)
+            .task(id: toast?.id) {
+                guard let toast else { return }
+                AccessibilityNotification.Announcement(toast.message).post()
+                do {
+                    try await Task.sleep(for: .seconds(voiceOver ? OrbitMotion.toastAccessible : OrbitMotion.toast))
+                    self.toast = nil
+                } catch {}
+            }
+    }
+}
+
+private extension View {
+    func logToast(_ toast: Binding<LogToast?>) -> some View {
+        modifier(LogToastOverlay(toast: toast))
+    }
 }
 
 private struct ExportFailure {
@@ -385,6 +425,7 @@ struct LogRow: View {
 struct LogDetailView: View {
     let entry: OrbitLogEntry
     let imported: ImportedLog?
+    @State private var toast: LogToast?
 
     var body: some View {
         Form {
@@ -416,8 +457,12 @@ struct LogDetailView: View {
         .navigationTitle(entry.level.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = LogExport.line(for: entry) }
+            Button("Copy", systemImage: "doc.on.doc") {
+                UIPasteboard.general.string = LogExport.line(for: entry)
+                toast = LogToast("Entry copied")
+            }
         }
+        .logToast($toast)
     }
 }
 
@@ -514,6 +559,7 @@ struct TextFileView: View {
     let title: String
     let text: String
     let truncated: Bool
+    @State private var toast: LogToast?
 
     var body: some View {
         ScrollView {
@@ -533,8 +579,12 @@ struct TextFileView: View {
         .navigationTitle((title as NSString).lastPathComponent)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button(truncated ? "Copy visible text" : "Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
+            Button(truncated ? "Copy visible text" : "Copy", systemImage: "doc.on.doc") {
+                UIPasteboard.general.string = text
+                toast = LogToast(truncated ? "Visible text copied" : "Text copied")
+            }
         }
+        .logToast($toast)
     }
 }
 
@@ -634,7 +684,10 @@ struct LogAnalysisSheet: View {
     @State private var engine: Engine?
     @State private var running = false
     @State private var summary: String?
+    @State private var summaryEngine: Engine?
     @State private var failure: String?
+    @State private var fit: (engine: Engine, included: Int)?
+    @State private var toast: LogToast?
     @Environment(\.dismiss) private var dismiss
 
     /// The Apple Intelligence provider only drafts manifests, so the summary runs its own on-device session.
@@ -668,10 +721,15 @@ struct LogAnalysisSheet: View {
                         if onDeviceAvailable { Text("On device").tag(Engine.onDevice) }
                     }
                     .disabled(running)
-                    LabeledContent("Entries", value: included.formatted())
-                    if export.entries.count > included {
-                        Text("\((export.entries.count - included).formatted()) older entries are left out to fit the model.")
-                            .foregroundStyle(.secondary)
+                    if let included {
+                        LabeledContent("Entries", value: included.formatted())
+                        if included == 0 {
+                            Text("The newest entry alone is larger than this model accepts. Choose another model.")
+                                .foregroundStyle(.orange)
+                        } else if export.entries.count > included {
+                            Text("\((export.entries.count - included).formatted()) older entries are left out to fit the model.")
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 } footer: {
                     switch engine ?? defaultEngine {
@@ -685,9 +743,12 @@ struct LogAnalysisSheet: View {
                 }
                 if running { ProgressView("Reading the logs…") }
                 if let summary {
-                    Section(running ? "Previous summary" : "Summary") {
+                    Section(summaryIsCurrent ? "Summary" : "Previous summary") {
                         Text(summary).textSelection(.enabled)
-                        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = summary }
+                        Button("Copy", systemImage: "doc.on.doc") {
+                            UIPasteboard.general.string = summary
+                            toast = LogToast("Summary copied")
+                        }
                     }
                 }
                 if let failure {
@@ -701,17 +762,33 @@ struct LogAnalysisSheet: View {
                     Button("Done") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(summary == nil ? "Summarize" : "Again", action: run).disabled(running)
+                    Button(summary == nil ? "Summarize" : "Again", action: run)
+                        .disabled(running || included == nil || included == 0)
                 }
             }
+            .logToast($toast)
         }
         .interactiveDismissDisabled(running)
+        .task(id: engine ?? defaultEngine) {
+            let engine = engine ?? defaultEngine
+            fit = (engine, export.render(.text, maxBytes: Self.limit(for: engine)).included)
+        }
     }
 
-    private var included: Int {
-        switch engine ?? defaultEngine {
-        case .cloud: export.render(.text, maxBytes: LogHandoff.analysisLimit).included
-        case .onDevice: export.render(.text, maxBytes: Self.onDeviceLimit).included
+    /// How many entries fit the chosen model; nil until counted for it.
+    private var included: Int? {
+        guard let fit, fit.engine == engine ?? defaultEngine else { return nil }
+        return fit.included
+    }
+
+    private var summaryIsCurrent: Bool {
+        !running && failure == nil && summaryEngine == engine ?? defaultEngine
+    }
+
+    private static func limit(for engine: Engine) -> Int {
+        switch engine {
+        case .cloud: LogHandoff.analysisLimit
+        case .onDevice: onDeviceLimit
         }
     }
 
@@ -723,6 +800,7 @@ struct LogAnalysisSheet: View {
             defer { running = false }
             do {
                 summary = try await analyze(with: engine)
+                summaryEngine = engine
             } catch {
                 failure = error.localizedDescription
             }
@@ -733,10 +811,10 @@ struct LogAnalysisSheet: View {
         switch engine {
         case .cloud(let kind):
             let provider = try model.makeProvider(kind)
-            let logs = export.render(.text, maxBytes: LogHandoff.analysisLimit).text
+            let logs = export.render(.text, maxBytes: Self.limit(for: engine)).text
             return LogAnalysis.summary(from: try await provider.reply(to: LogAnalysis.conversation(logs: logs)))
         case .onDevice:
-            let logs = export.render(.text, maxBytes: Self.onDeviceLimit).text
+            let logs = export.render(.text, maxBytes: Self.limit(for: engine)).text
             let session = LanguageModelSession(instructions: LogAnalysis.system)
             let response = try await session.respond(to: LogHandoff.prompt(logs: logs))
             return LogAnalysis.summary(from: AIReply(text: response.content))
