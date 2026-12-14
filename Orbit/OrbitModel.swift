@@ -45,8 +45,10 @@ final class OrbitModel {
         LegacyBuiltins.migrate(store: miniAppStore, syncState: .shared)
         if demoMode {
             miniAppStore.installDemoMiniApps()
+        } else {
+            WebAppSample.installIfNeeded(store: miniAppStore)
         }
-        let stored = miniAppStore.shown()
+        let stored = miniAppStore.all()
         miniApps = stored
         shortcuts = shortcutStore.all()
         pins = demoMode ? AppPinStore.demo : AppPinStore().load(migrating: stored)
@@ -64,7 +66,7 @@ final class OrbitModel {
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
         actions.healthWritten = { [weak self] spec, params in self?.healthWritten(spec, params) }
         actions.stateChanged = { _ in WidgetCenter.shared.reloadAllTimelines() }
-        actions.prune(keeping: Set(miniAppStore.all().map(\.id)))
+        actions.prune(keeping: Set(miniApps.map(\.id)))
         live.requestHealth = { [weak self] in await self?.requestHealthAccess() }
         configureBuilds()
         refreshAIStatus()
@@ -159,9 +161,9 @@ final class OrbitModel {
     }
 
     private func miniAppsChanged() {
-        miniApps = miniAppStore.shown()
+        miniApps = miniAppStore.all()
         // Also when a sync removed one: its grants must not pass to a later mini-app with the same id.
-        actions.prune(keeping: Set(miniAppStore.all().map(\.id)))
+        actions.prune(keeping: Set(miniApps.map(\.id)))
         WidgetCenter.shared.reloadAllTimelines()
         sendToWatch()
         Task { await readHealth() }

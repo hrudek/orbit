@@ -11,6 +11,7 @@ let logic = [
     "Orbit/Logs",
     "Orbit/Navigation.swift",
     "Orbit/SetupState.swift",
+    "Orbit/WebRuntime",
     "Orbit/Shortcuts",
     "Orbit/SystemData/DataPermissions.swift",
     "Orbit/SystemData/DemoSystemDataReaders.swift",

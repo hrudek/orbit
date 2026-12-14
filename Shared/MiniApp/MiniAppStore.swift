@@ -25,12 +25,6 @@ public struct MiniAppStore: Sendable {
             .sorted { ($0.name.localizedLowercase, $0.id) < ($1.name.localizedLowercase, $1.id) }
     }
 
-    /// The manifests the app, its widgets and the watch show: web apps (formatVersion 2) stay stored but hidden
-    /// until this build can run them.
-    public func shown() -> [MiniAppManifest] {
-        all().filter { !$0.isWebApp }
-    }
-
     public func manifest(id: String) -> MiniAppManifest? {
         let file = url(for: id)
         guard MiniAppValidator.isValidID(id), FileManager.default.fileExists(atPath: file.path) else { return nil }

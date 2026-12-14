@@ -90,7 +90,7 @@ enum MiniAppCatalog {
     #endif
 
     static func load() -> [MiniAppManifest] {
-        MiniAppStore.shared.shown()
+        MiniAppStore.shared.all()
     }
 
     static func manifest(for configuration: SelectMiniAppIntent) -> MiniAppManifest? {

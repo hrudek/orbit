@@ -10,8 +10,9 @@ public struct WatchPayload: Equatable, Sendable {
     public var snapshot: DataSnapshot
 
     /// Web apps arrive without their page: the watch draws only `layout`, and the HTML would crowd out other apps.
+    /// Web apps without a layout stay on the phone.
     public init(miniApps: [MiniAppManifest], snapshot: DataSnapshot) {
-        self.miniApps = miniApps.map { app in
+        self.miniApps = miniApps.filter { !$0.isWebApp || $0.layout != .empty }.map { app in
             var app = app
             app.web?.html = ""
             return app

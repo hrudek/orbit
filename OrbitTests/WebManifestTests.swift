@@ -141,16 +141,6 @@ struct WebManifestTests {
         ])
     }
 
-    @Test func storeKeepsWebAppsButDoesNotShowThem() throws {
-        let store = MiniAppStore(directory: Fixtures.temporaryDirectory())
-        for file in ["v1-layout.json", "v2-web-minimal.json"] {
-            try store.save(try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/\(file)"))))
-        }
-        #expect(store.all().map(\.id) == ["fixture-web", "fixture-v1"])
-        #expect(store.shown().map(\.id) == ["fixture-v1"])
-        #expect(store.manifest(id: "fixture-web")?.isWebApp == true)
-    }
-
     @Test func watchGetsWebAppsWithoutTheirPage() throws {
         let manifest = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/v2-web-full.json")))
         let payload = WatchPayload(miniApps: [manifest], snapshot: DataSnapshot())
@@ -158,5 +148,7 @@ struct WebManifestTests {
         #expect(payload.miniApps[0].layout == manifest.layout)
         let restored = try #require(WatchPayload(context: try payload.context()))
         #expect(restored.miniApps.map(\.id) == [manifest.id])
+        let pageOnly = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/v2-web-minimal.json")))
+        #expect(WatchPayload(miniApps: [pageOnly, manifest], snapshot: DataSnapshot()).miniApps.map(\.id) == [manifest.id])
     }
 }
