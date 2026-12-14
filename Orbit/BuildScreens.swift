@@ -166,11 +166,7 @@ struct BuildsSheet<Builder: View>: View {
             T3BuildSheet(build: build, queue: queue, openMiniApp: openMiniApp)
         }
         .presentationBackground {
-            if theme.isGlass {
-                Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
-            } else {
-                theme.windowFill
-            }
+            Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
         }
     }
 }
@@ -365,11 +361,7 @@ struct T3BuildSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationBackground {
-            if theme.isGlass {
-                Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
-            } else {
-                theme.windowFill
-            }
+            Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
         }
         // Switched to Orbit: the build left this sheet.
         .onChange(of: build.route) { _, route in

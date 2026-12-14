@@ -49,7 +49,7 @@ enum OrbitDestination: Hashable {
         if case .miniApp = self { true } else { false }
     }
 
-    /// Opens full screen over the pinned sidebar or rail: mini-apps only. Home, Apps and Settings with its pages
+    /// Opens full screen over the pinned sidebar: mini-apps only. Home, Apps and Settings with its pages
     /// keep the sidebar beside them.
     var coversSidebar: Bool { isMiniApp }
 

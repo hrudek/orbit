@@ -151,7 +151,7 @@ extension View {
         modifier(LiftsAboveKeyboard(margin: margin))
     }
 
-    /// Hides the view (the dock, the arc) while the keyboard is up.
+    /// Hides the view (the dock) while the keyboard is up.
     func hidesWithKeyboard() -> some View {
         modifier(HidesWithKeyboard())
     }

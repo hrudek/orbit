@@ -3,7 +3,7 @@ import SwiftUI
 /// The launcher: one grid of every app, mini-apps and shortcuts that open other installed apps (long-press pins one
 /// to the dock or the sidebar; a shortcut also edits or deletes there). "+" in the header adds a shortcut.
 /// Settings is in the sidebar and drawer. The field at the bottom finds an app, or asks Orbit when nothing matches.
-/// It fills the area next to the pinned sidebar or rail, or the whole display when unpinned.
+/// It fills the area next to the pinned sidebar, or the whole display when unpinned.
 struct AppsScreen: View {
     let apps: [LauncherApp]
     let synced: Bool
@@ -77,7 +77,7 @@ struct AppsScreen: View {
     private var header: some View {
         HStack(spacing: 10) {
             Text("Apps")
-                .font(theme.isGlass ? .title2.bold() : .title3.weight(.semibold))
+                .font(.title2.bold())
                 .foregroundStyle(theme.primary)
             if synced {
                 Label("synced", systemImage: "arrow.triangle.2.circlepath")

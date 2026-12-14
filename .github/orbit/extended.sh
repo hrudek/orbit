@@ -3,7 +3,7 @@
 # step runs one phase, so a failure names its step and the later phases still run:
 #   build  creates the simulators (simulators.py) and builds Orbit once, with the Watch app and widgets embedded
 #   test   runs the Apple-only unit tests (scheme OrbitTests: HealthKit, EventKit, ... mappings)
-#   phone  home in design E and F on the iPhone Duo (the newest iPhone when this Xcode has no Duo)
+#   phone  home on the iPhone Duo (the newest iPhone when this Xcode has no Duo)
 #   watch  the embedded Watch app on an Apple Watch simulator, one screenshot
 # One simulator at a time: this runner can't take a boot beside a build or a second running simulator.
 set -euo pipefail
@@ -111,38 +111,34 @@ unit_tests() {
   step 'Apple-only unit tests (HealthKitTests, PermissionMappingTests)'
 }
 
-# Home in both designs with sample data. In demo mode ScreenshotReadiness (Orbit/ContentView.swift) writes
-# tmp/orbit-ready once the route is on screen.
-phone_designs() {
-  local phone name bundle=dev.rudek.orbit marker letter design pid waited
+# Home with sample data. In demo mode ScreenshotReadiness (Orbit/ContentView.swift) writes tmp/orbit-ready once
+# the route is on screen.
+phone_home() {
+  local phone name bundle=dev.rudek.orbit marker pid waited
   phone=$(udid phone)
   name=$(awk -F'|' '$1 == "phone" { print $3 }' "$devices")
   boot "$phone"
   bounded 300 xcrun simctl install "$phone" "$ios_app"
   step "Installed on the $name"
   marker="$(xcrun simctl get_app_container "$phone" "$bundle" data)/tmp/orbit-ready"
-  for letter in E F; do
-    design=$(tr EF ef <<< "$letter")
-    rm -f "$marker"
-    xcrun simctl terminate "$phone" "$bundle" >/dev/null 2>&1 || true
-    pid=$(bounded 120 xcrun simctl launch "$phone" "$bundle" -OrbitDemoData YES -OrbitDemoMiniApps "$fixtures" \
-      -OrbitDesign "$design" -OrbitRoute overview)
-    pid=${pid##*: }
-    waited=0
-    until [[ -f "$marker" ]]; do
-      if (( waited >= 600 )) || ! kill -0 "$pid" 2>/dev/null; then
-        echo "::error::Design $letter: the app did not render home within 60s, or quit"
-        app_log "$phone" "app-$design"
-        exit 1
-      fi
-      sleep 0.1
-      waited=$((waited + 1))
-    done
-    sleep 1
-    kill -0 "$pid" 2>/dev/null || { echo "::error::Design $letter: the app quit after launch"; exit 1; }
-    capture "$phone" "$out/$name-home-$design"
-    step "Home in design $letter on the $name"
+  rm -f "$marker"
+  pid=$(bounded 120 xcrun simctl launch "$phone" "$bundle" -OrbitDemoData YES -OrbitDemoMiniApps "$fixtures" \
+    -OrbitRoute overview)
+  pid=${pid##*: }
+  waited=0
+  until [[ -f "$marker" ]]; do
+    if (( waited >= 600 )) || ! kill -0 "$pid" 2>/dev/null; then
+      echo "::error::The app did not render home within 60s, or quit"
+      app_log "$phone" app
+      exit 1
+    fi
+    sleep 0.1
+    waited=$((waited + 1))
   done
+  sleep 1
+  kill -0 "$pid" 2>/dev/null || { echo "::error::The app quit after launch"; exit 1; }
+  capture "$phone" "$out/$name-home"
+  step "Home on the $name"
   xcrun simctl shutdown "$phone" >/dev/null 2>&1 || true
 }
 
@@ -164,7 +160,7 @@ watch_app() {
 case "${1:-}" in
   build) build ;;
   test) unit_tests ;;
-  phone) phone_designs ;;
+  phone) phone_home ;;
   watch) watch_app ;;
   *) echo "usage: $0 build|test|phone|watch"; exit 2 ;;
 esac

@@ -2,30 +2,29 @@ import Foundation
 import Testing
 
 struct AppearanceTests {
-    @Test func eachDesignHasItsOwnDefaultWallpaper() {
-        #expect(OrbitDesign.default == .bergsee)
-        #expect(Appearance.wallpaper(for: .bergsee, choice: .automatic) == .bergsee)
-        #expect(Appearance.wallpaper(for: .horizon, choice: .automatic) == .orbit)
+    @Test func bergseeIsTheDefaultWallpaper() {
+        #expect(OrbitWallpaper.default == .bergsee)
+        #expect(Appearance.wallpaper(for: .automatic) == .bergsee)
     }
 
-    @Test func anExplicitPickWinsOverTheDesignDefault() {
-        #expect(Appearance.wallpaper(for: .bergsee, choice: .motif(.dunes)) == .dunes)
-        #expect(Appearance.wallpaper(for: .horizon, choice: .motif(.bergsee)) == .bergsee)
+    @Test func anExplicitPickWinsOverTheDefault() {
+        #expect(Appearance.wallpaper(for: .motif(.dunes)) == .dunes)
+        #expect(Appearance.wallpaper(for: .motif(.orbit)) == .orbit)
     }
 
     @Test func resolvesLightAndNightAssetsPerDisplay() {
-        #expect(Appearance.resolve(design: .bergsee, choice: .automatic, hasPhoto: false, display: .outer, night: false)
+        #expect(Appearance.resolve(choice: .automatic, hasPhoto: false, display: .outer, night: false)
             == .asset("wallpaper-bergsee-outer-light"))
-        #expect(Appearance.resolve(design: .horizon, choice: .automatic, hasPhoto: false, display: .inner, night: true)
-            == .asset("wallpaper-orbit-inner-night"))
-        #expect(Appearance.resolve(design: .horizon, choice: .motif(.aurora), hasPhoto: true, display: .outer, night: true)
+        #expect(Appearance.resolve(choice: .automatic, hasPhoto: false, display: .inner, night: true)
+            == .asset("wallpaper-bergsee-inner-night"))
+        #expect(Appearance.resolve(choice: .motif(.aurora), hasPhoto: true, display: .outer, night: true)
             == .asset("wallpaper-aurora-outer-night"))
     }
 
     @Test func aPhotoPickNeedsASavedPhoto() {
-        #expect(Appearance.resolve(design: .bergsee, choice: .photo, hasPhoto: true, display: .outer, night: false) == .photo)
-        #expect(Appearance.resolve(design: .horizon, choice: .photo, hasPhoto: false, display: .outer, night: false)
-            == .asset("wallpaper-orbit-outer-light"))
+        #expect(Appearance.resolve(choice: .photo, hasPhoto: true, display: .outer, night: false) == .photo)
+        #expect(Appearance.resolve(choice: .photo, hasPhoto: false, display: .outer, night: false)
+            == .asset("wallpaper-bergsee-outer-light"))
     }
 
     @Test func wideSizesUseTheInnerImage() {
@@ -40,18 +39,25 @@ struct AppearanceTests {
         #expect(WallpaperChoice(rawValue: "unknown") == .automatic)
     }
 
-    @Test func persistsDesignAndWallpaper() throws {
+    @Test func persistsTheWallpaper() throws {
         let suite = "AppearanceTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        #expect(Appearance.design(in: defaults) == .bergsee)
         #expect(Appearance.wallpaperChoice(in: defaults) == .automatic)
-        Appearance.setDesign(.horizon, in: defaults)
         Appearance.setWallpaperChoice(.motif(.coast), in: defaults)
-        #expect(Appearance.design(in: defaults) == .horizon)
         #expect(Appearance.wallpaperChoice(in: defaults) == .motif(.coast))
-        defaults.set("z", forKey: Appearance.designKey)
-        #expect(Appearance.design(in: defaults) == .bergsee)
+    }
+
+    /// The retired design picker stored "e" or "f" under "OrbitDesign"; either one now shows Bergsee.
+    @Test func aStoredRetiredDesignLandsOnBergsee() throws {
+        let suite = "AppearanceTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("f", forKey: "OrbitDesign")
+        let choice = Appearance.wallpaperChoice(in: defaults)
+        #expect(choice == .automatic)
+        #expect(Appearance.resolve(choice: choice, hasPhoto: false, display: .outer, night: false)
+            == .asset("wallpaper-bergsee-outer-light"))
     }
 
     @Test func storesAndRemovesThePhoto() throws {

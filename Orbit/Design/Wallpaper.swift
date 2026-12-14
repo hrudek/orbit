@@ -62,17 +62,16 @@ enum WallpaperPhotoError: LocalizedError {
 }
 
 /// The wallpaper behind home and every window. It follows the system appearance (light or night) and
-/// crossfades when the design, the pick or the appearance changes.
+/// crossfades when the pick or the appearance changes.
 struct WallpaperView: View {
-    let design: OrbitDesign
     let choice: WallpaperChoice
     let display: WallpaperDisplay
     @Environment(\.colorScheme) private var colorScheme
     private let photo = WallpaperPhoto.shared
 
     var body: some View {
-        let resolved = Appearance.resolve(design: design, choice: choice, hasPhoto: photo.image != nil,
-                                          display: display, night: colorScheme == .dark)
+        let resolved = Appearance.resolve(choice: choice, hasPhoto: photo.image != nil, display: display,
+                                          night: colorScheme == .dark)
         ZStack {
             Color.clear
                 .overlay { image(resolved) }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where a mini-app can be pinned: the dock (E) and orbit arc (F) on home, or the sidebar and drawer.
+/// Where a mini-app can be pinned: the dock on home, or the sidebar and drawer.
 enum PinPlace: String, Codable, CaseIterable, Sendable {
     case dock
     case sidebar
@@ -67,7 +67,7 @@ enum PinError: LocalizedError, Equatable {
 /// Two ordered lists of apps (mini-apps and shortcuts), one per place, in pin order. Nothing is pinned on its
 /// own; a pin whose app is missing (deleted elsewhere, not synced yet) stays but isn't shown.
 struct AppPins: Codable, Equatable, Sendable {
-    /// What the dock and the arc fit.
+    /// What the dock fits.
     static let dockLimit = 4
 
     var dock: [PinRef] = []
@@ -128,7 +128,7 @@ struct AppPins: Codable, Equatable, Sendable {
     }
 }
 
-/// Keeps the pins in UserDefaults (this phone only, like the design and wallpaper).
+/// Keeps the pins in UserDefaults (this phone only, like the wallpaper).
 struct AppPinStore {
     static let key = "OrbitPins"
     let defaults: UserDefaults

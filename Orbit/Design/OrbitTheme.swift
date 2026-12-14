@@ -1,114 +1,68 @@
 import SwiftUI
 
-/// One style layer for both designs: every shared screen reads its colors, surfaces, radii and clock type from
-/// here, so E "Bergsee" and F "Horizon" differ only in the theme and the home layout. Values follow
+/// One style layer: every screen reads its colors, surfaces, radii and clock type from here. Values follow
 /// docs/design/tokens.json on the design branch.
 struct OrbitTheme: Equatable {
-    var design: OrbitDesign
     var night: Bool
-
-    var isGlass: Bool { design == .bergsee }
 
     // MARK: Colors
 
-    var accent: Color {
-        switch design {
-        case .bergsee: night ? Color(hex: 0xB9A6FF) : Color(hex: 0x6A4DF0)
-        case .horizon: night ? Color(hex: 0xFF7A57) : Color(hex: 0xF05A35)
-        }
-    }
+    var accent: Color { night ? Color(hex: 0xB9A6FF) : Color(hex: 0x6A4DF0) }
 
     /// Text and symbols on an accent fill.
-    var onAccent: Color {
-        design == .bergsee && night ? Color(hex: 0x1D1934) : .white
-    }
+    var onAccent: Color { night ? Color(hex: 0x1D1934) : .white }
 
     /// Green, only for steps and the "active" state.
     var ok: Color { night ? Color(hex: 0x5BE39A) : Color(hex: 0x1FA463) }
 
-    var primary: Color {
-        switch design {
-        case .bergsee: night ? Color(hex: 0xF3F1FF) : Color(hex: 0x1D1934)
-        case .horizon: night ? Color(hex: 0xF4F4F8) : Color(hex: 0x15151C)
-        }
-    }
+    var primary: Color { night ? Color(hex: 0xF3F1FF) : Color(hex: 0x1D1934) }
 
     var secondary: Color { primary.opacity(night ? 0.72 : 0.62) }
     var tertiary: Color { primary.opacity(0.42) }
 
-    /// Glass tint (E) or solid fill (F) of panels such as the sidebar, dock and chips.
-    var panelFill: Color {
-        switch design {
-        case .bergsee: night ? Color(hex: 0x141838, opacity: 0.52) : Color.white.opacity(0.62)
-        case .horizon: night ? Color(hex: 0x17171F) : Color.white
-        }
-    }
+    /// Glass tint of panels such as the sidebar, dock and chips.
+    var panelFill: Color { night ? Color(hex: 0x141838, opacity: 0.52) : Color.white.opacity(0.62) }
 
     /// The prompt field: the brightest surface on home.
-    var fieldFill: Color {
-        switch design {
-        case .bergsee: night ? Color(hex: 0x1E2248, opacity: 0.68) : Color.white.opacity(0.82)
-        case .horizon: night ? Color(hex: 0x1D1D26) : Color.white
-        }
-    }
+    var fieldFill: Color { night ? Color(hex: 0x1E2248, opacity: 0.68) : Color.white.opacity(0.82) }
 
     /// App windows are nearly opaque so they stand apart from the system around them.
-    var windowFill: Color {
-        switch design {
-        case .bergsee: night ? Color(hex: 0x171B3F, opacity: 0.9) : Color(hex: 0xF8F6FF, opacity: 0.92)
-        case .horizon: night ? Color(hex: 0x111117) : Color.white
-        }
-    }
+    var windowFill: Color { night ? Color(hex: 0x171B3F, opacity: 0.9) : Color(hex: 0xF8F6FF, opacity: 0.92) }
 
     /// A row or card inside a window.
-    var rowFill: Color {
-        switch design {
-        case .bergsee: night ? Color.white.opacity(0.07) : Color.white.opacity(0.75)
-        case .horizon: night ? Color.white.opacity(0.06) : Color(hex: 0xF3F3F6)
-        }
-    }
+    var rowFill: Color { night ? Color.white.opacity(0.07) : Color.white.opacity(0.75) }
 
-    var edge: Color {
-        switch design {
-        case .bergsee: night ? Color.white.opacity(0.14) : Color.white.opacity(0.75)
-        case .horizon: night ? Color.white.opacity(0.08) : Color.black.opacity(0.06)
-        }
-    }
+    var edge: Color { night ? Color.white.opacity(0.14) : Color.white.opacity(0.75) }
 
-    var shadow: Color {
-        switch design {
-        case .bergsee: night ? Color(hex: 0x000014, opacity: 0.35) : Color(hex: 0x463278, opacity: 0.16)
-        case .horizon: night ? Color.black.opacity(0.4) : Color.black.opacity(0.08)
-        }
-    }
+    var shadow: Color { night ? Color(hex: 0x000014, opacity: 0.35) : Color(hex: 0x463278, opacity: 0.16) }
 
     /// Dims home behind the drawer.
     var scrim: Color { Color.black.opacity(night ? 0.45 : 0.22) }
 
     // MARK: Shape
 
-    var fieldRadius: CGFloat { isGlass ? 16 : 27 }
-    var panelRadius: CGFloat { isGlass ? 20 : 22 }
-    var dockRadius: CGFloat { isGlass ? 24 : 30 }
-    var windowRadius: CGFloat { isGlass ? 30 : 34 }
-    var itemRadius: CGFloat { isGlass ? 10 : 12 }
-    var appIconRadius: CGFloat { isGlass ? 14 : 100 }
-    var sidebarWidth: CGFloat { isGlass ? 236 : 260 }
+    var fieldRadius: CGFloat { 16 }
+    var panelRadius: CGFloat { 20 }
+    var dockRadius: CGFloat { 24 }
+    var windowRadius: CGFloat { 30 }
+    var itemRadius: CGFloat { 10 }
+    var appIconRadius: CGFloat { 14 }
+    var sidebarWidth: CGFloat { 236 }
 
     // MARK: Type
 
-    /// E: bold, tight clock. F: thin, oversized clock.
+    /// A bold, tight clock.
     func clockFont(_ size: CGFloat) -> Font {
-        isGlass ? .system(size: size, weight: .bold) : .system(size: size * 1.15, weight: .thin)
+        .system(size: size, weight: .bold)
     }
 
     func clockTracking(_ size: CGFloat) -> CGFloat {
-        isGlass ? -size * 0.05 : -size * 0.03
+        -size * 0.05
     }
 }
 
 extension EnvironmentValues {
-    @Entry var orbitTheme = OrbitTheme(design: .default, night: false)
+    @Entry var orbitTheme = OrbitTheme(night: false)
 }
 
 extension Color {
@@ -122,7 +76,7 @@ enum OrbitSurfaceKind {
     case panel, field, window, row
 }
 
-/// Frosted glass in E, a solid fill in F, with the theme's edge and shadow.
+/// Frosted glass with the theme's edge and shadow.
 private struct OrbitSurface<S: InsettableShape>: ViewModifier {
     let kind: OrbitSurfaceKind
     let shape: S
@@ -132,7 +86,7 @@ private struct OrbitSurface<S: InsettableShape>: ViewModifier {
         content
             .background {
                 ZStack {
-                    if theme.isGlass && kind != .row {
+                    if kind != .row {
                         shape.fill(kind == .window ? Material.regularMaterial : Material.ultraThinMaterial)
                     }
                     shape.fill(fillColor)
@@ -204,7 +158,7 @@ struct OrbitButton: View {
     }
 }
 
-/// A mini-app's icon: a rounded square in E, a circle in F.
+/// A mini-app's icon: a rounded square.
 struct OrbitAppIcon: View {
     /// An SF Symbol name, or an emoji (shortcuts may use one).
     let symbol: String

@@ -27,7 +27,7 @@ struct OrbitWindow<Actions: View, Content: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(alignment: .top) {
-            LinearGradient(colors: [(tint ?? theme.accent).opacity(theme.isGlass ? (theme.night ? 0.28 : 0.18) : 0.07), .clear],
+            LinearGradient(colors: [(tint ?? theme.accent).opacity(theme.night ? 0.28 : 0.18), .clear],
                            startPoint: .top, endPoint: .bottom)
                 .frame(height: 220)
                 .allowsHitTesting(false)
@@ -39,36 +39,36 @@ struct OrbitWindow<Actions: View, Content: View>: View {
     }
 
     @ViewBuilder private var header: some View {
-        // One row: icon and title on the left, the window's actions and close on the right. In E a back chevron
+        // One row: icon and title on the left, the window's actions and close on the right. A back chevron
         // stays on the left, before the icon, where back always is.
         HStack(spacing: 8) {
-            if theme.isGlass && closeIsBack {
+            if closeIsBack {
                 closeButton
                     .padding(.trailing, 4)
             }
             titleRow
             Spacer(minLength: 4)
             actions
-            if !(theme.isGlass && closeIsBack) {
+            if !closeIsBack {
                 closeButton
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, theme.isGlass ? 14 : 16)
-        .padding(.bottom, theme.isGlass ? 10 : 12)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
     }
 
     private var titleRow: some View {
         HStack(spacing: 12) {
             switch icon {
             case .app(let symbol, let tint):
-                OrbitAppIcon(symbol: symbol, tint: tint, size: theme.isGlass ? 40 : 36)
+                OrbitAppIcon(symbol: symbol, tint: tint, size: 40)
             case .system(let symbol):
-                OrbitSystemIcon(symbol: symbol, size: theme.isGlass ? 40 : 36)
+                OrbitSystemIcon(symbol: symbol, size: 40)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(theme.isGlass ? .title2.bold() : .title3.weight(.semibold))
+                    .font(.title2.bold())
                     .foregroundStyle(theme.primary)
                     .lineLimit(1)
                 if let subtitle {

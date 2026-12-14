@@ -3,8 +3,8 @@ import UIKit
 
 /// A mini-app full screen, like an app of its own: its content edge to edge and, floating over it, a small bar with
 /// its name, Edit (AI), More and Close. On the iPhone Duo there is no bar: Edit, More and Discard sit in the system
-/// bar (a column on the inner display, a top bar on the cover display) before Home, which closes the app. The content slot (`renderer`) holds whatever draws
-/// the app.
+/// bar (a column on the inner display, a top bar on the cover display) before Home, which closes the app. The
+/// content slot (`renderer`) holds whatever draws the app.
 struct MiniAppScreen: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot
@@ -153,11 +153,9 @@ struct MiniAppScreen: View {
     /// Edge to edge behind the content and the bars: the window surface with a wash of the app's color at the top.
     private var background: some View {
         ZStack(alignment: .top) {
-            if theme.isGlass {
-                Rectangle().fill(.regularMaterial)
-            }
+            Rectangle().fill(.regularMaterial)
             theme.windowFill
-            LinearGradient(colors: [app.tintColor.opacity(theme.isGlass ? (theme.night ? 0.28 : 0.18) : 0.07), .clear],
+            LinearGradient(colors: [app.tintColor.opacity(theme.night ? 0.28 : 0.18), .clear],
                            startPoint: .top, endPoint: .bottom)
                 .frame(height: 260)
         }

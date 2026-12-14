@@ -57,11 +57,7 @@ struct ChatSheet<Builder: View>: View {
             }
         }
         .presentationBackground {
-            if theme.isGlass {
-                Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
-            } else {
-                theme.windowFill
-            }
+            Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
         }
         .onDisappear { session.cancel() }
         .sheet(item: $composer) { builder($0) }
