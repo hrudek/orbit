@@ -52,7 +52,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ${{ vars.MACOS_RUNNER || 'xcode-27' }}
-    # Watchdog: each step has its own limit (they add up to the job's 30 minutes); a good run takes about 20.
+    # Watchdog: each step has its own limit ; the job ends after 30 minutes. A good run takes about 15.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -65,12 +65,13 @@ jobs:
         run: bash .github/orbit/select-xcode.sh
       - name: Build Orbit once (Watch app and widgets embedded)
         id: build
-        timeout-minutes: 11
+        timeout-minutes: 8
         run: bash .github/orbit/extended.sh build
       # The phases below each run after a good build, also when an earlier one failed.
       - name: Apple-only unit tests (HealthKitTests, PermissionMappingTests)
+        # The first boot of the phone alone takes about 4.5 minutes.
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        timeout-minutes: 6
+        timeout-minutes: 10
         run: bash .github/orbit/extended.sh test
       - name: iPhone Duo, home in design E and F
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
