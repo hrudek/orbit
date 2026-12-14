@@ -9,14 +9,29 @@ derived="$RUNNER_TEMP/DerivedData"
 out="$RUNNER_TEMP/screenshots"
 mkdir -p "$out" "$RUNNER_TEMP/simulator-logs"
 # Ends the script well before the step and job limits, so a hang still leaves the log and the screenshots so far.
+# Shutting the simulators down first releases whatever waits on them (xcodebuild, simctl) and frees the runner:
+# a starved runner also stalls the uploads after this step.
 script_pid=$$
+stop_simulators() {
+  xcrun simctl shutdown all >/dev/null 2>&1 || true
+  pkill -KILL -x xcodebuild 2>/dev/null || true
+}
 ( sleep "${WATCHDOG_SECONDS:-2280}" >/dev/null 2>&1
   echo "::error::The simulator script ran ${WATCHDOG_SECONDS:-2280}s; stopping it. Its last step is above."
+  stop_simulators
   pkill -TERM -P "$script_pid" 2>/dev/null
   kill -TERM "$script_pid" 2>/dev/null ) &
 watchdog=$!
-# Nothing may outlive the script with the step's output open: the watchdog's sleep, a background boot.
-trap 'pkill -P "$watchdog" 2>/dev/null; kill "$watchdog" 2>/dev/null; pkill -P "$script_pid" 2>/dev/null; true' EXIT
+# Nothing may outlive the script: the watchdog's sleep, a background boot, a running simulator.
+finish() {
+  local status=$?
+  pkill -P "$watchdog" 2>/dev/null
+  kill "$watchdog" 2>/dev/null
+  pkill -P "$script_pid" 2>/dev/null
+  (( status == 0 )) || stop_simulators
+  return "$status"
+}
+trap finish EXIT
 bash "$here/prepare.sh"
 cd "$here/../.."
 python3 "$here/healthkit_types.py" \
@@ -76,26 +91,17 @@ done < "$RUNNER_TEMP/simulator-logs/devices.txt"
     "$RUNNER_TEMP/simulator-logs/devicetypes.json"
 } >> "$summary"
 
-# Booting takes minutes (the iPhone Duo above all), so it overlaps other work, but never more than one boot beside
-# heavy work: three simulators booting next to the build starved the runner until it lost its connection. The
-# first one (the test iPhone) boots during the build; each next one while the previous is screenshotted.
+# One simulator at a time: this runner can't take a boot beside the build or a second running simulator (it
+# starved until it lost its connection). The test iPhone is also the one screenshotted.
 udids=()
-booting=()
 for device in "${devices[@]}"; do
   IFS='|' read -r name type runtime _ <<< "$device"
   udids+=("$(xcrun simctl create "Orbit $name" "$type" "$runtime")")
-  booting+=(false)
 done
-boot_in_background() {
-  local index=$1 name
-  (( index < ${#udids[@]} )) || return 0
-  [[ "${booting[$index]}" == false ]] || return 0
-  booting[index]=true
-  IFS='|' read -r name _ <<< "${devices[$index]}"
-  { xcrun simctl boot "${udids[$index]}"; xcrun simctl bootstatus "${udids[$index]}" -b; } \
-    > "$RUNNER_TEMP/simulator-logs/boot-$name.log" 2>&1 &
+boot() {
+  xcrun simctl boot "$1" 2>/dev/null || true
+  xcrun simctl bootstatus "$1" -b >/dev/null
 }
-boot_in_background 0
 
 step 'Created the simulators'
 build Orbit 'iOS Simulator'
@@ -133,8 +139,7 @@ capture() {
 # Unit tests (OrbitTests) on the first iPhone simulator, which is screenshotted afterwards.
 run_tests() {
   local udid=$1
-  echo "Waiting for the test simulator to boot"
-  xcrun simctl bootstatus "$udid" -b >/dev/null
+  boot "$udid"
   step "Test simulator booted"
   echo "Running the unit tests"
   xcodebuild test -project Orbit.xcodeproj -scheme Orbit -destination "id=$udid" -derivedDataPath "$derived" \
@@ -182,6 +187,8 @@ shoot_designs() {
   local udid=$1 name=$2 appearance=$3 design route routes
   routes=(overview drawer apps miniapp/steps settings prompt)
   [[ "$appearance" == dark ]] && routes=(overview miniapp/steps)
+  # The other phones (the iPhone Duo) only show home per design: the screens themselves are the same.
+  [[ "$name" == "$first_phone" ]] || routes=(overview)
   for design in e f; do
     for route in "${routes[@]}"; do
       open_route "$udid" -OrbitDemoMiniApps "$fixtures" -OrbitDesign "$design" -OrbitRoute "$route"
@@ -197,8 +204,7 @@ shoot_designs() {
 shoot() {
   local name=$1 udid=$2 app=$3 bundle=$4 route
   displays=()
-  echo "Waiting for $name to boot"
-  xcrun simctl bootstatus "$udid" -b >/dev/null
+  boot "$udid"
   step "$name booted"
   xcrun simctl status_bar "$udid" override --time 9:41 >/dev/null 2>&1 || true
   xcrun simctl install "$udid" "$app"
@@ -233,9 +239,11 @@ shoot() {
   echo "Captured $name"
 }
 
+first_phone=''
 for index in "${!devices[@]}"; do
-  IFS='|' read -r _ _ _ platform <<< "${devices[$index]}"
+  IFS='|' read -r name _ _ platform <<< "${devices[$index]}"
   if [[ "$platform" == iOS ]]; then
+    first_phone=$name
     run_tests "${udids[$index]}"
     break
   fi
@@ -243,8 +251,6 @@ done
 
 for index in "${!devices[@]}"; do
   IFS='|' read -r name _ _ platform <<< "${devices[$index]}"
-  boot_in_background "$index"
-  boot_in_background $((index + 1))
   if [[ "$platform" == watchOS ]]; then
     shoot "$name" "${udids[$index]}" "$watch_app" dev.rudek.orbit.watchkitapp
   else
