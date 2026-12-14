@@ -59,6 +59,7 @@ struct AIProviderRow: View {
 
 /// A provider's status in the list and on its page: green when it can run, grey when not set up, red when it is
 /// the default but cannot run.
+@MainActor
 struct AIProviderBadge {
     let text: String
     let color: Color
