@@ -1,6 +1,119 @@
 import Foundation
 import Testing
 
+/// Reminders and events in memory, as EventKit would hand them over.
+actor FakeWebSystem: WebSystem {
+    var reminders: [WebReminder]
+    var events: [WebEvent]
+    var access = true
+    var deleted: [String] = []
+
+    init(reminders: [WebReminder] = [], events: [WebEvent] = []) {
+        self.reminders = reminders
+        self.events = events
+    }
+
+    func deny() { access = false }
+
+    private func check() throws { if !access { throw WebBridgeError(.permissionDenied, "no access") } }
+
+    func reminders(includeCompleted: Bool, list: String?) throws -> [WebReminder] {
+        try check()
+        return reminders.filter { (includeCompleted || !$0.completed) && (list == nil || $0.list == list) }
+    }
+
+    func reminderLists() throws -> [WebList] {
+        try check()
+        return [WebList(title: "Home", color: "#FF9500", isDefault: true)]
+    }
+
+    func reminder(id: String) throws -> WebReminder {
+        try check()
+        guard let match = reminders.first(where: { $0.id == id }) else { throw WebBridgeError(.notFound, "no reminder with that id") }
+        return match
+    }
+
+    func createReminder(_ change: WebReminderChange) throws -> WebReminder {
+        try check()
+        var reminder = WebReminder(id: "r\(reminders.count + 1)", title: "", priority: 0, list: "Home", completed: false)
+        apply(change, to: &reminder)
+        reminders.append(reminder)
+        return reminder
+    }
+
+    func updateReminder(id: String, _ change: WebReminderChange) throws -> WebReminder {
+        var reminder = try reminder(id: id)
+        apply(change, to: &reminder)
+        reminders = reminders.map { $0.id == id ? reminder : $0 }
+        return reminder
+    }
+
+    private func apply(_ change: WebReminderChange, to reminder: inout WebReminder) {
+        if let title = change.title { reminder.title = title }
+        if case .set(let due) = change.due { reminder.due = due } else if change.due == .clear { reminder.due = nil }
+        if case .set(let notes) = change.notes { reminder.notes = notes } else if change.notes == .clear { reminder.notes = nil }
+        if let completed = change.completed { reminder.completed = completed }
+        if let priority = change.priority { reminder.priority = priority }
+        if let list = change.list { reminder.list = list }
+    }
+
+    func deleteReminder(id: String) throws {
+        _ = try reminder(id: id)
+        reminders.removeAll { $0.id == id }
+        deleted.append(id)
+    }
+
+    func events(from: Date, to: Date, calendar: String?) throws -> [WebEvent] {
+        try check()
+        return events.filter { $0.start < to && $0.end > from && (calendar == nil || $0.calendar == calendar) }
+    }
+
+    func calendars() throws -> [WebList] {
+        try check()
+        return [WebList(title: "Work", color: "#3366FF", isDefault: true)]
+    }
+
+    func event(id: String) throws -> WebEvent {
+        try check()
+        guard let match = events.first(where: { $0.id == id }) else { throw WebBridgeError(.notFound, "no event with that id") }
+        return match
+    }
+
+    func createEvent(_ change: WebEventChange) throws -> WebEvent {
+        try check()
+        let start = change.start ?? .now
+        let event = WebEvent(id: "e\(events.count + 1)", title: change.title ?? "", start: start, end: change.end ?? start.addingTimeInterval(3600),
+                             allDay: change.allDay ?? false, calendar: change.calendar ?? "Work", recurring: false)
+        events.append(event)
+        return event
+    }
+
+    func updateEvent(id: String, _ change: WebEventChange) throws -> WebEvent {
+        var event = try event(id: id)
+        if let title = change.title { event.title = title }
+        events = events.map { $0.id == id ? event : $0 }
+        return event
+    }
+
+    func deleteEvent(id: String) throws {
+        _ = try event(id: id)
+        events.removeAll { $0.id == id }
+        deleted.append(id)
+    }
+}
+
+final class Clock: @unchecked Sendable {
+    var now = Fixtures.date("2026-12-14T09:00:00Z")
+}
+
+/// What a page's delete calls asked, and the answer to give.
+@MainActor
+final class Answers {
+    var questions: [WebConfirmation] = []
+    var answer = true
+}
+
+@MainActor
 struct WebRuntimeTests {
     static func agenda() throws -> MiniAppManifest {
         try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/agenda.miniapp.json")))
@@ -10,43 +123,87 @@ struct WebRuntimeTests {
         String(decoding: try! JSONSerialization.data(withJSONObject: object), as: UTF8.self)
     }
 
-    static let berlinContext: DataContext = {
-        let now = Fixtures.date("2026-12-14T09:00:00Z")
-        var points: [String: DataPoint] = [:]
-        let values: [String: DataValue] = [
-            "calendar.today.count": .number(3), "calendar.today.remaining": .number(2), "calendar.tomorrow.count": .number(1),
-            "calendar.freeUntil": .date(Fixtures.date("2026-12-14T10:00:00Z")),
-            "calendar.next.title": .text("Standup"), "calendar.next.start": .date(Fixtures.date("2026-12-14T10:00:00Z")),
-            "calendar.next.end": .date(Fixtures.date("2026-12-14T10:15:00Z")), "calendar.next.calendar": .text("Work"),
-            "calendar.next.color": .text("#3366FF"),
-            "reminders.open.count": .number(4), "reminders.today.count": .number(1), "reminders.overdue.count": .number(0),
-            "reminders.next.title": .text("Call Mo"), "reminders.next.list": .text("Home"),
-        ]
-        for (key, value) in values { points[key] = DataPoint(value, updatedAt: now) }
-        return DataContext(snapshot: DataSnapshot(points: points), date: now, locale: Fixtures.german, timeZone: Fixtures.berlin)
-    }()
+    static let now = Fixtures.date("2026-12-14T09:00:00Z")
+
+    static var berlin: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Fixtures.berlin
+        return calendar
+    }
+
+    static func system() -> FakeWebSystem {
+        FakeWebSystem(
+            reminders: [
+                WebReminder(id: "a", title: "Call Mo", due: WebDue(date: Fixtures.date("2026-12-14T15:00:00Z"), hasTime: true),
+                            priority: 1, list: "Home", completed: false),
+                WebReminder(id: "b", title: "Taxes", priority: 0, list: "Home", completed: false),
+                WebReminder(id: "c", title: "Milk", due: WebDue(date: Fixtures.date("2026-12-12T23:00:00Z"), hasTime: false),
+                            priority: 0, list: "Home", completed: false),
+                WebReminder(id: "d", title: "Done", priority: 0, list: "Home", completed: true),
+            ],
+            events: [
+                WebEvent(id: "x|1", title: "Standup", start: Fixtures.date("2026-12-14T10:00:00Z"), end: Fixtures.date("2026-12-14T10:15:00Z"),
+                         allDay: false, calendar: "Work", color: "#3366FF", recurring: true),
+                WebEvent(id: "y|2", title: "Trip", start: Fixtures.date("2026-12-20T08:00:00Z"), end: Fixtures.date("2026-12-20T12:00:00Z"),
+                         allDay: false, location: "Bahnhof", calendar: "Work", recurring: false),
+            ])
+    }
+
+    static func bridge(_ system: FakeWebSystem, confirm: @escaping @MainActor (WebConfirmation) async -> Bool = { _ in true }) throws -> WebBridge {
+        let bridge = WebBridge(app: try agenda(), system: system, calendar: berlin, confirm: confirm)
+        bridge.now = { now }
+        return bridge
+    }
+
+    static func reply(_ bridge: WebBridge, _ method: String, _ params: [String: Any]) async -> Result<JSONValue, WebBridgeError> {
+        switch await bridge.handle(message(["method": method, "params": params])) {
+        case .success(.reply(let value)): .success(value)
+        case .success(.close): .success(.null)
+        case .failure(let error): .failure(error)
+        }
+    }
 
     @Test func agendaSampleIsAValidWebApp() throws {
         let app = try Self.agenda()
         #expect(app.isWebApp)
         #expect(MiniAppValidator.issues(in: app) == [])
-        #expect(WebDataSource.allCases.allSatisfy { $0.isDeclared(by: app) })
+        #expect(app.web?.html.contains("orbit.reminders.complete") == true)
     }
 
     @Test func callsAreCheckedBeforeAnythingRuns() {
-        #expect(WebBridgeCall.parse(Self.message(["method": "data.get", "params": ["source": "calendar"]])) == .success(.dataGet(source: .calendar)))
-        #expect(WebBridgeCall.parse(Self.message(["method": "close", "params": [:]])) == .success(.close))
+        let zone = Fixtures.berlin
+        #expect(WebBridgeCall.parse(Self.message(["method": "data.get", "params": ["source": "calendar"]]), timeZone: zone)
+            == .success(.calendar(from: nil, to: nil, calendar: nil)))
+        #expect(WebBridgeCall.parse(Self.message(["method": "data.get", "params": ["source": "reminders", "includeCompleted": true]]), timeZone: zone)
+            == .success(.reminders(includeCompleted: true, list: nil)))
+        #expect(WebBridgeCall.parse(Self.message(["method": "close", "params": [:]]), timeZone: zone) == .success(.close))
+        #expect(WebBridgeCall.parse(Self.message(["method": "reminders.update", "params": ["id": "a", "patch": ["completed": true, "due": NSNull()]]]),
+                                    timeZone: zone) == .success(.updateReminder(id: "a", WebReminderChange(due: .clear, completed: true))))
+        let day = WebDue(date: Fixtures.date("2026-12-14T23:00:00Z"), hasTime: false)
+        #expect(WebBridgeCall.parse(Self.message(["method": "reminders.create", "params": ["title": "Milk", "due": "2026-12-15"]]), timeZone: zone)
+            == .success(.createReminder(WebReminderChange(title: "Milk", due: .set(day)))))
+        #expect(WebBridgeCall.parse(Self.message(["method": "calendar.create", "params": ["title": "Lunch", "start": "2026-12-14T11:00:00.000Z"]]),
+                                    timeZone: zone)
+            == .success(.createEvent(WebEventChange(title: "Lunch", start: Fixtures.date("2026-12-14T11:00:00Z"), allDay: false))))
         let failures: [(Any?, WebBridgeError.Code)] = [
             (["method": "data.get"], .invalidParams),
             (Self.message(["method": "data.get", "params": ["source": "health"]]), .invalidParams),
             (Self.message(["method": "data.get", "params": ["source": "calendar", "range": "year"]]), .invalidParams),
+            (Self.message(["method": "data.get", "params": ["source": "calendar", "from": "tomorrow"]]), .invalidParams),
             (Self.message(["method": "data.get"]), .invalidParams),
+            (Self.message(["method": "reminders.create", "params": ["due": "2026-12-15"]]), .invalidParams),
+            (Self.message(["method": "reminders.create", "params": ["title": "x", "priority": 12]]), .invalidParams),
+            (Self.message(["method": "reminders.update", "params": ["id": "a"]]), .invalidParams),
+            (Self.message(["method": "reminders.delete", "params": [:]]), .invalidParams),
+            (Self.message(["method": "calendar.create", "params": ["title": "x"]]), .invalidParams),
+            (Self.message(["method": "calendar.create", "params": ["title": "x", "start": "2026-12-15T10:00:00Z", "end": "2026-12-15T09:00:00Z"]]),
+             .invalidParams),
             (Self.message(["method": "actions.run", "params": [:]]), .notFound),
             ("not json", .invalidParams),
-            (Self.message(["method": "data.get", "params": ["source": String(repeating: "x", count: 5000)]]), .invalidParams),
+            (Self.message(["method": "data.get", "params": ["source": String(repeating: "x", count: 17_000)]]), .invalidParams),
         ]
         for (body, code) in failures {
-            guard case .failure(let error) = WebBridgeCall.parse(body) else {
+            guard case .failure(let error) = WebBridgeCall.parse(body, timeZone: zone) else {
                 Issue.record("accepted \(String(describing: body))")
                 continue
             }
@@ -54,59 +211,113 @@ struct WebRuntimeTests {
         }
     }
 
-    @Test func pagesReadOnlySourcesTheyDeclare() throws {
-        var app = try Self.agenda()
-        app.dataBindings = ["reminders.open.count"]
-        var bridge = WebBridge(app: app)
-        let calendar = bridge.handle(Self.message(["method": "data.get", "params": ["source": "calendar"]]), context: Self.berlinContext)
-        guard case .failure(let error) = calendar else {
-            Issue.record("calendar was readable")
+    @Test func remindersComeWhole() async throws {
+        let bridge = try Self.bridge(Self.system())
+        let value = try await Self.reply(bridge, "data.get", ["source": "reminders"]).get()
+        #expect(value["access"] == .string("granted"))
+        #expect(value["counts"] == .object(["open": .double(3), "today": .double(2), "overdue": .double(1)]))
+        #expect(value["items"]?.array?.compactMap { $0["id"]?.string } == ["c", "a", "b"])
+        #expect(value["items"]?.array?[1] == .object([
+            "id": .string("a"), "title": .string("Call Mo"), "notes": .null, "due": .string("2026-12-14T16:00:00+01:00"),
+            "dueHasTime": .bool(true), "priority": .int(1), "list": .string("Home"), "color": .null, "completed": .bool(false),
+            "completedAt": .null,
+        ]))
+        #expect(value["lists"] == .array([.object(["title": .string("Home"), "color": .string("#FF9500"), "default": .bool(true)])]))
+        let all = try await Self.reply(bridge, "data.get", ["source": "reminders", "includeCompleted": true]).get()
+        #expect(all["items"]?.array?.last?["id"] == .string("d"))
+        #expect(all["counts"]?["open"] == .double(3))
+    }
+
+    @Test func calendarReadsARange() async throws {
+        let bridge = try Self.bridge(Self.system())
+        let week = try await Self.reply(bridge, "data.get", ["source": "calendar"]).get()
+        #expect(week["today"] == .object(["count": .double(1), "remaining": .double(1)]))
+        #expect(week["freeUntil"] == .string("2026-12-14T11:00:00+01:00"))
+        #expect(week["busyUntil"] == .null)
+        #expect(week["events"]?.array?.compactMap { $0["id"]?.string } == ["x|1", "y|2"])
+        #expect(week["events"]?.array?.first?["recurring"] == .bool(true))
+        let today = try await Self.reply(bridge, "data.get", ["source": "calendar", "from": "2026-12-14", "to": "2026-12-15"]).get()
+        #expect(today["events"]?.array?.compactMap { $0["title"]?.string } == ["Standup"])
+        #expect(today["calendars"]?.array?.count == 1)
+        guard case .failure(let error) = await Self.reply(bridge, "data.get", ["source": "calendar", "from": "2026-12-15", "to": "2026-12-14"]) else {
+            Issue.record("accepted an empty range")
+            return
+        }
+        #expect(error.code == .invalidParams)
+    }
+
+    @Test func withoutAccessReadsAreEmptyAndWritesReject() async throws {
+        let system = Self.system()
+        await system.deny()
+        let bridge = try Self.bridge(system)
+        let value = try await Self.reply(bridge, "data.get", ["source": "reminders"]).get()
+        #expect(value["access"] == .string("denied"))
+        #expect(value["counts"]?["open"] == .null)
+        #expect(value["items"] == .array([]))
+        guard case .failure(let error) = await Self.reply(bridge, "reminders.create", ["title": "x"]) else {
+            Issue.record("wrote without access")
             return
         }
         #expect(error.code == .permissionDenied)
-        #expect(error.reply.hasPrefix("permission_denied: "))
-        let reminders = bridge.handle(Self.message(["method": "data.get", "params": ["source": "reminders"]]), context: Self.berlinContext)
-        guard case .success(.reply(let value)) = reminders else {
-            Issue.record("reminders were not readable")
+    }
+
+    @Test func writesRunAtOnce() async throws {
+        let system = Self.system()
+        let answers = Answers()
+        let bridge = try Self.bridge(system) { answers.questions.append($0); return true }
+        let done = try await Self.reply(bridge, "reminders.update", ["id": "a", "patch": ["completed": true]]).get()
+        #expect(done["completed"] == .bool(true))
+        let created = try await Self.reply(bridge, "reminders.create", ["title": "Brot", "due": "2026-12-15", "priority": 5]).get()
+        #expect(created["title"] == .string("Brot"))
+        #expect(created["due"] == .string("2026-12-15T00:00:00+01:00"))
+        #expect(created["dueHasTime"] == .bool(false))
+        let event = try await Self.reply(bridge, "calendar.create", ["title": "Lunch", "start": "2026-12-14T12:00:00+01:00"]).get()
+        #expect(event["end"] == .string("2026-12-14T13:00:00+01:00"))
+        #expect(answers.questions.isEmpty)
+        guard case .failure(let error) = await Self.reply(bridge, "reminders.update", ["id": "nope", "patch": ["title": "x"]]) else {
+            Issue.record("updated a missing reminder")
             return
         }
-        #expect(value["counts"]?["open"] == .double(4))
+        #expect(error.code == .notFound)
     }
 
-    @Test func calendarAndRemindersShapes() throws {
-        let calendar = WebDataSource.calendar.result(Self.berlinContext)
-        #expect(calendar["source"] == .string("calendar"))
-        #expect(calendar["today"] == .object(["count": .double(3), "remaining": .double(2)]))
-        #expect(calendar["busyUntil"] == .null)
-        #expect(calendar["freeUntil"] == .string("2026-12-14T11:00:00+01:00"))
-        #expect(calendar["events"] == .array([.object([
-            "title": .string("Standup"), "start": .string("2026-12-14T11:00:00+01:00"), "end": .string("2026-12-14T11:15:00+01:00"),
-            "location": .null, "calendar": .string("Work"), "color": .string("#3366FF"),
-        ])]))
-        let reminders = WebDataSource.reminders.result(Self.berlinContext)
-        #expect(reminders["counts"] == .object(["open": .double(4), "today": .double(1), "overdue": .double(0)]))
-        #expect(reminders["items"] == .array([.object(["title": .string("Call Mo"), "due": .null, "list": .string("Home")])]))
-        let empty = WebDataSource.reminders.result(DataContext(snapshot: DataSnapshot()))
-        #expect(empty["counts"] == .object(["open": .null, "today": .null, "overdue": .null]))
-        #expect(empty["items"] == .array([]))
+    @Test func deletesAskFirst() async throws {
+        let system = Self.system()
+        let answers = Answers()
+        answers.answer = false
+        let bridge = try Self.bridge(system) { answers.questions.append($0); return answers.answer }
+        guard case .failure(let error) = await Self.reply(bridge, "reminders.delete", ["id": "a"]) else {
+            Issue.record("deleted without a yes")
+            return
+        }
+        #expect(error.code == .cancelled)
+        #expect(answers.questions == [WebConfirmation(message: "„Call Mo“ wird gelöscht.", action: "Löschen")])
+        #expect(await system.deleted == [])
+        answers.answer = true
+        let deleted = try await Self.reply(bridge, "calendar.delete", ["id": "y|2"]).get()
+        #expect(deleted == .object(["deleted": .bool(true), "id": .string("y|2")]))
+        #expect(answers.questions.last?.message == "„Trip“ wird aus dem Kalender gelöscht.")
+        #expect(await system.deleted == ["y|2"])
+        #expect(WebConfirmation.question == "Soll diese Aktion wirklich ausgeführt werden?")
     }
 
-    @Test func callsAreRateLimited() throws {
-        var bridge = WebBridge(app: try Self.agenda())
-        let now = Fixtures.date("2026-12-14T09:00:00Z")
-        let body = Self.message(["method": "data.get", "params": ["source": "calendar"]])
+    @Test func callsAreRateLimited() async throws {
+        let bridge = try Self.bridge(Self.system())
+        let clock = Clock()
+        bridge.now = { clock.now }
         for _ in 0..<60 {
-            guard case .success = bridge.handle(body, context: Self.berlinContext, now: now) else {
+            guard case .success = await Self.reply(bridge, "close", [:]) else {
                 Issue.record("limited too early")
                 return
             }
         }
-        guard case .failure(let error) = bridge.handle(body, context: Self.berlinContext, now: now) else {
+        guard case .failure(let error) = await Self.reply(bridge, "close", [:]) else {
             Issue.record("not limited")
             return
         }
         #expect(error.code == .rateLimited)
-        guard case .success = bridge.handle(body, context: Self.berlinContext, now: now.addingTimeInterval(10)) else {
+        clock.now = clock.now.addingTimeInterval(10)
+        guard case .success = await Self.reply(bridge, "close", [:]) else {
             Issue.record("still limited after the window")
             return
         }
@@ -166,6 +377,10 @@ struct WebRuntimeTests {
         try store.save(edited)
         #expect(WebAppSample.install(data, store: store))
         #expect(store.manifest(id: "agenda")?.name == "Mine")
+        edited.version -= 1
+        try store.save(edited)
+        #expect(WebAppSample.install(data, store: store))
+        #expect(store.manifest(id: "agenda")?.name == "Agenda")
         #expect(!WebAppSample.install(Data("{}".utf8), store: store))
     }
 }

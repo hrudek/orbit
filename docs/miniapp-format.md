@@ -48,18 +48,28 @@ present. Everything else is as in version 1: `dataBindings`, `widgets` (declarat
 manifest with a newer `web.bridgeVersion` is skipped like a newer `formatVersion`.
 
 Orbit shows the page full screen under its floating bar. The page talks to Orbit only through
-`window.orbit` (bridgeVersion 1, typed in [`orbit.d.ts`](orbit.d.ts)): `orbit.data.get({source})`
-for `calendar` and `reminders`, `orbit.theme` plus CSS variables (`--orbit-tint`, `--orbit-bg`,
-`--orbit-surface`, `--orbit-text`, `--orbit-secondary`, `--orbit-radius`, `--orbit-font-size`,
-`--orbit-safe-*`), and `orbit.close()`. A page reads a source only when `dataBindings` lists one of
-its keys (`calendar.today.count`, `reminders.open.count`, …); without the OS permission the values
-are `null`. The page may use the network over https: scripts, styles, fonts, images and data from
+`window.orbit` (bridgeVersion 1, typed in [`orbit.d.ts`](orbit.d.ts)):
+- `orbit.data.get({source: 'reminders'})` returns every open reminder (optionally completed ones too,
+  or one list) with its `id`, and `orbit.data.get({source: 'calendar', from, to})` every event in a
+  range (default: today and the next 6 days), plus today's counts and the lists and calendars.
+- `orbit.reminders.create/update/complete/delete` and `orbit.calendar.create/update/delete` write
+  straight to EventKit and resolve to the saved item. Reads and writes need no grant; Orbit asks for
+  Reminders or Calendar access on the first call (without it reads come back empty with
+  `access: "denied"`). A delete first shows a native "Soll diese Aktion wirklich ausgeführt werden?"
+  alert naming the item and rejects with `cancelled` on no. Repeating events change one occurrence.
+- `orbit.data.subscribe(listener)` (or the window's `orbit-data-changed` event) fires when reminders
+  or calendars change, in the page or elsewhere.
+- `orbit.theme` plus CSS variables (`--orbit-tint`, `--orbit-bg`, `--orbit-surface`, `--orbit-text`,
+  `--orbit-secondary`, `--orbit-radius`, `--orbit-font-size`, `--orbit-safe-*`), and `orbit.close()`.
+
+The page may use the network over https: scripts, styles, fonts, images and data from
 anywhere (CDN libraries such as Chart.js, web APIs via `fetch`), plus inline code, `data:` and `blob:`
 (Orbit's Content Security Policy before its markup allows exactly that; plain http is blocked). Each
 app keeps its own `localStorage`, IndexedDB and cookies across launches. The page itself never
 navigates away: a tapped link or `window.open` opens in Safari (or the app the URL belongs to).
 JS errors reach Orbit's log as name and position only. AI generation writes version 2 for new apps
-and dashboards, and version 1 for widgets, apps that log or count, and edits of version 1 apps.
+and dashboards (also ones that tick off reminders or add events), and version 1 for widgets, apps
+that log to Health or count, and edits of version 1 apps.
 [`examples/agenda.miniapp.json`](examples/agenda.miniapp.json)
 is a sample; Orbit installs it once.
 

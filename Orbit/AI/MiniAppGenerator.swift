@@ -183,7 +183,7 @@ struct MiniAppPrompt: Sendable {
         - The manifest must validate against the JSON Schema below: formatVersion 2, web.bridgeVersion 1, web.html. \
         Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
         - Set "widgets": {}: this app has no widgets. dataBindings lists "calendar.today.count" when the page reads \
-        the calendar and "reminders.open.count" when it reads reminders; without it orbit.data.get rejects.
+        the calendar and "reminders.open.count" when it reads or writes reminders.
         - Write all user-visible text in German. Format dates and numbers with Intl and the locale "de-DE".
 
         \(Self.webGuide)
@@ -215,19 +215,29 @@ struct MiniAppPrompt: Sendable {
     # window.orbit (bridgeVersion 1)
 
     Orbit defines window.orbit before the page's scripts run. This is the whole API; anything else is undefined:
-    - await orbit.data.get({source: 'calendar'}) resolves to {source: 'calendar', today: {count, remaining}, \
-    tomorrow: {count}, busyUntil, freeUntil, events: [{title, start, end, location, calendar, color}]}. busyUntil is \
-    when the current event ends (null when free), freeUntil when the next one starts (null when busy or nothing is \
-    planned). color is the calendar's "#RRGGBB".
-    - await orbit.data.get({source: 'reminders'}) resolves to {source: 'reminders', counts: {open, today, overdue}, \
-    items: [{title, due, list}]}.
-    - source is the only parameter. events and items hold at most the next 3, soonest first: never promise full lists \
-    or history. Show them as "Als Nächstes" and use the counts for totals.
-    - Every value may be null (no permission, nothing read yet, expired): render "–" or a calm hint, never "null". Dates \
-    are RFC 3339 strings with the device offset; pass them to new Date(). Counts are plain numbers.
-    - A rejected call has error.code "permission_denied", "not_found", "invalid_params", "rate_limited" or "unavailable": \
-    show a short German hint instead of the data, never a blank page.
-    - orbit.data.get is read-only: the page cannot log to Health or add reminders or events yet.
+    - await orbit.data.get({source: 'reminders'}) resolves to {source, access, counts: {open, today, overdue}, items, \
+    lists}. items holds every open reminder, soonest due first (no due date last): {id, title, notes, due, dueHasTime, \
+    priority (0 none, 1 high, 5 medium, 9 low), list, color, completed, completedAt}. Optional {includeCompleted: true} \
+    adds completed ones after them, {list: 'Einkauf'} reads one list. lists is [{title, color, default}].
+    - await orbit.data.get({source: 'calendar', from, to}) resolves to {source, access, today: {count, remaining}, \
+    tomorrow: {count}, busyUntil, freeUntil, events, calendars}. events holds every event overlapping from…to (default: \
+    today and the next 6 days; at most 400 days), by start: {id, title, start, end, allDay, location, notes, calendar, \
+    color, recurring}. Optional {calendar: 'Arbeit'} reads one calendar. busyUntil is when the current event ends \
+    (null when free), freeUntil when the next one starts. For "upcoming", filter events whose end is after now.
+    - Writes run at once and resolve to the saved item: orbit.reminders.complete(id, done = true), \
+    orbit.reminders.create({title, due?, notes?, list?, priority?}), orbit.reminders.update(id, patch), \
+    orbit.calendar.create({title, start, end?, allDay?, location?, notes?, calendar?}), orbit.calendar.update(id, patch). \
+    Dates you send are RFC 3339 (toISOString() works) or 'YYYY-MM-DD' for a whole day; in a patch null clears due, notes \
+    or location. orbit.reminders.delete(id) and orbit.calendar.delete(id) first ask the user natively ("Soll diese \
+    Aktion wirklich ausgeführt werden?") and reject with error.code "cancelled" on no: don't ask again yourself.
+    - After a write, update the screen right away and read again; orbit.data.subscribe(load) also calls load whenever \
+    reminders or calendars change (in this page, another app or iCloud).
+    - Orbit asks for Reminders or Calendar access on the first call. Without it access is "denied", counts are null and \
+    the lists empty: show a calm German hint ("Erlaube Orbit den Zugriff in den Einstellungen"), never "null". Dates \
+    Orbit returns are RFC 3339 strings with the device offset; pass them to new Date().
+    - A rejected call has error.code "permission_denied", "not_found", "invalid_params", "rate_limited", "unavailable" \
+    or "cancelled": show a short German hint, never a blank page. At most 60 calls in 10 seconds.
+    - Health, shortcuts and notifications are not reachable from the page; keep the app's own entries in localStorage.
     - orbit.theme is {dark, tint, colors: {background, surface, text, secondary, tint}, radius, fontSize, css}. The \
     same values are CSS variables on <html>: --orbit-bg, --orbit-surface, --orbit-text, --orbit-secondary, \
     --orbit-tint, --orbit-radius, --orbit-font-size and --orbit-safe-top/right/bottom/left. window gets an \
@@ -286,18 +296,18 @@ struct MiniAppPrompt: Sendable {
         return words.contains { word in interactiveWords.contains { word.hasPrefix($0) } }
     }
 
-    /// Whole words that ask for a widget, the watch, or an app that logs or keeps counts: only declarative layouts
-    /// reach widgets and the watch, and web apps cannot write or keep state yet (bridge 1).
+    /// Whole words that ask for a widget, the watch, or an app that logs to Health or keeps counts for widgets: only
+    /// declarative layouts reach widgets and the watch. Ticking off reminders is a web app (the bridge writes them).
     static let layoutWords: Set<String> = [
         "widget", "widgets", "lockscreen", "homescreen", "watch", "complication", "complications",
-        "log", "logs", "logging", "track", "tracker", "tracking", "record", "count", "counter", "counting", "tick",
+        "log", "logs", "logging", "track", "tracker", "tracking", "record", "count", "counter", "counting",
         "undo", "journal", "drink", "drinks",
     ]
 
     /// German stems, matched as word prefixes because German inflects them.
     static let layoutStems = [
         "widget", "sperrbildschirm", "homebildschirm", "startbildschirm", "komplikation", "eintrag", "erfass",
-        "protokollier", "zähl", "abhak", "tagebuch", "notier", "aufschreib", "trinken", "trinke", "trinkt",
+        "protokollier", "zähl", "tagebuch", "notier", "aufschreib", "trinken", "trinke", "trinkt",
     ]
 
     /// A web app for new apps and dashboards; a layout for widgets, apps that write, and edits of a layout app.

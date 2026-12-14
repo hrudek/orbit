@@ -435,7 +435,7 @@ private struct MiniAppDraftPreview: View {
                     MiniAppRow(app: app)
                     Group {
                         if app.isWebApp {
-                            WebAppView(app: app, snapshot: snapshot, close: {})
+                            WebAppView(app: app, close: {})
                                 .frame(height: 560)
                                 .clipShape(RoundedRectangle(cornerRadius: theme.panelRadius))
                         } else {

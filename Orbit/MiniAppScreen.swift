@@ -44,7 +44,7 @@ struct MiniAppScreen: View {
     @ViewBuilder
     private var content: some View {
         if app.isWebApp {
-            WebAppView(app: app, snapshot: snapshot, close: close)
+            WebAppView(app: app, close: close)
         } else {
             layoutContent
         }
