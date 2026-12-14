@@ -209,6 +209,7 @@ private extension View {
 /// F on the inner display: a slim icon rail instead of the full sidebar. The Orbit mark opens the full
 /// sidebar as a drawer.
 struct OrbitRail: View {
+    static let width: CGFloat = 60
     let content: SidebarContent
     let needsAttention: Bool
     let openDrawer: () -> Void
@@ -240,7 +241,7 @@ struct OrbitRail: View {
             icon("gearshape", label: "Settings", destination: .settings)
         }
         .padding(.vertical, 12)
-        .frame(width: 60)
+        .frame(width: Self.width)
         .frame(maxHeight: .infinity)
         .orbitSurface(.panel, in: Capsule())
     }
