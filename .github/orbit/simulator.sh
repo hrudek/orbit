@@ -16,17 +16,20 @@ stop_simulators() {
   xcrun simctl shutdown all >/dev/null 2>&1 || true
   pkill -KILL -x xcodebuild 2>/dev/null || true
 }
-( sleep "${WATCHDOG_SECONDS:-1080}" >/dev/null 2>&1
+# The watchdog's TERM trap ends its sleep too, so nothing outlives the script.
+( trap 'kill "$sleeper" 2>/dev/null; exit 0' TERM
+  sleep "${WATCHDOG_SECONDS:-1080}" >/dev/null 2>&1 &
+  sleeper=$!
+  wait "$sleeper" || exit 0
   echo "::error::The simulator script ran ${WATCHDOG_SECONDS:-1080}s; stopping it. Its last step is above."
   stop_simulators
   pkill -TERM -P "$script_pid" 2>/dev/null
   kill -TERM "$script_pid" 2>/dev/null ) &
 watchdog=$!
+# Runs under set -e: every command here must succeed, or the script fails after a good run.
 finish() {
   local status=$?
-  pkill -P "$watchdog" 2>/dev/null
-  kill "$watchdog" 2>/dev/null
-  pkill -P "$script_pid" 2>/dev/null
+  kill "$watchdog" 2>/dev/null || true
   (( status == 0 )) || stop_simulators
   return "$status"
 }
@@ -119,5 +122,4 @@ step 'Launched and rendered home'
 
 bounded 90 xcrun simctl io "$udid" screenshot --type=png "$out/iphone.png" >/dev/null 2>&1 \
   || echo '::warning::No screenshot'
-xcrun simctl shutdown "$udid" || true
 step 'Screenshot'
