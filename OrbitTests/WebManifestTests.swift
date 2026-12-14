@@ -127,20 +127,6 @@ struct WebManifestTests {
         }
     }
 
-    @Test func externalResourcesAreFound() {
-        let html = """
-        <script>inline()</script><SCRIPT type="module" SRC='/app.js'></SCRIPT><script src="data:,1"></script>
-        <link rel=stylesheet HREF=css/a.css><link rel="icon"><link/href=x><base target=_self>
-        <script data-src="x" title='a > b' srcset=y></script><scripts src=x><iframe><OBJECT data=x><embed src=x>
-        <!-- <script src="x"> --><script a"b="c>" src=x></script><img src="https://x.test/g.png"><script src
-        """
-        // The unfinished tag at the end is dropped, as by a browser.
-        #expect(MiniAppValidator.externalResources(in: html) == [
-            "<script src>", "<script src>", "<link href>", "<link href>", "<base>", "<iframe>", "<object>", "<embed>",
-            "<script src>", "<script src>",
-        ])
-    }
-
     @Test func watchGetsWebAppsWithoutTheirPage() throws {
         let manifest = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/v2-web-full.json")))
         let payload = WatchPayload(miniApps: [manifest], snapshot: DataSnapshot())

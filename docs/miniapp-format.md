@@ -53,10 +53,11 @@ for `calendar` and `reminders`, `orbit.theme` plus CSS variables (`--orbit-tint`
 `--orbit-surface`, `--orbit-text`, `--orbit-secondary`, `--orbit-radius`, `--orbit-font-size`,
 `--orbit-safe-*`), and `orbit.close()`. A page reads a source only when `dataBindings` lists one of
 its keys (`calendar.today.count`, `reminders.open.count`, …); without the OS permission the values
-are `null`. The page has no network: Orbit puts a Content Security Policy (`default-src 'none'`,
-inline scripts and styles, images and fonts from `data:`/`blob:` only) before its markup, a WebKit
-content rule list blocks every load but the page (the page does not open if the list cannot be
-installed), every navigation after the first is cancelled, and the web view keeps nothing on disk.
+are `null`. The page may use the network over https: scripts, styles, fonts, images and data from
+anywhere (CDN libraries such as Chart.js, web APIs via `fetch`), plus inline code, `data:` and `blob:`
+(Orbit's Content Security Policy before its markup allows exactly that; plain http is blocked). Each
+app keeps its own `localStorage`, IndexedDB and cookies across launches. The page itself never
+navigates away: a tapped link or `window.open` opens in Safari (or the app the URL belongs to).
 JS errors reach Orbit's log as name and position only. AI generation still writes version 1.
 [`examples/agenda.miniapp.json`](examples/agenda.miniapp.json)
 is a sample; Orbit installs it once.
@@ -64,15 +65,13 @@ is a sample; Orbit installs it once.
 | Field | Type | |
 |---|---|---|
 | `bridgeVersion` | `1` | The `window.orbit` API version the page uses. A newer value is rejected like a newer `formatVersion`. |
-| `html` | string | One self-contained HTML document with `<html>` or `<body>`, inline `<style>` and `<script>`. At most 262 144 UTF-8 bytes; aim for 64 KB. |
+| `html` | string | One HTML document with `<html>` or `<body>`; it may load files over https. At most 262 144 UTF-8 bytes; aim for 64 KB. |
 | `actions` | action ids | Optional. Every action the page may run: only `health.*`, `calendar.*` and `reminders.*` actions. |
 | `baseStyle` | boolean | Optional. `false` will leave out Orbit's baseline stylesheet. |
 
-The page must not load anything: scripts and styles are inline. `MiniAppValidator` rejects pages
-over the limit, documents without `<html>`/`<body>`, any `<script>` with a `src` and any `<link>`
-with an `href` (also `data:` and relative ones), and any `<base>`, `<iframe>`, `<object>` or
-`<embed>`. The check reads the whole text, comments and script text included, so such a tag in a
-comment or a string counts too. It also rejects actions outside the list above or listed twice. Shared valid and invalid manifests live in [`fixtures/manifests`](fixtures/manifests):
+`MiniAppValidator` rejects pages over the limit and documents without `<html>`/`<body>`, and
+actions outside the list above or listed twice. Relative URLs load nothing (the page's origin
+serves no files), so link files by absolute https URL. Shared valid and invalid manifests live in [`fixtures/manifests`](fixtures/manifests):
 `cases.json` names the path each invalid one must report and describes the generated size cases.
 
 ## Components

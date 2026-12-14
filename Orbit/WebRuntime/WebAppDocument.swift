@@ -1,7 +1,7 @@
 import Foundation
 
-/// How Orbit loads a web app's page: no network, Orbit's policy before any of the page's markup, and the
-/// `window.orbit` bridge as a user script.
+/// How Orbit loads a web app's page: Orbit's policy and look before any of the page's markup, and the
+/// `window.orbit` bridge as a user script. The page may use the network over https.
 enum WebAppDocument {
     /// The page's origin. Nothing is served from it: the scheme handler fails every request.
     static let scheme = "orbit-app"
@@ -10,25 +10,34 @@ enum WebAppDocument {
         URL(string: "\(scheme)://\(app.id)/")!
     }
 
-    static let contentSecurityPolicy = [
-        "default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'", "img-src data: blob:",
-        "font-src data:", "media-src data: blob:", "connect-src 'none'", "frame-src 'none'", "worker-src 'none'",
-        "base-uri 'none'", "form-action 'none'",
-    ].joined(separator: "; ")
-
-    /// WebKit content rules: block every load except the page itself, `data:`, `blob:` and `about:`.
-    /// (Content rule filters have no alternation, so one exception per scheme.)
-    static let contentRules: String = {
-        let allowed = [scheme, "data", "blob", "about"].map {
-            #"{"trigger":{"url-filter":"^\#($0):"},"action":{"type":"ignore-previous-rules"}}"#
+    /// The identifier of the app's own website data store (localStorage, IndexedDB, cookies, cache): the same for
+    /// an app id on every launch, different between apps. Two FNV-1a 64-bit hashes of the id, as a version 8 UUID.
+    static func dataStoreID(for app: MiniAppManifest) -> UUID {
+        func fnv(_ seed: UInt64) -> UInt64 {
+            var hash = seed
+            for byte in "orbit-webapp:\(app.id)".utf8 { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }
+            return hash
         }
-        return "[" + ([#"{"trigger":{"url-filter":".*"},"action":{"type":"block"}}"#] + allowed).joined(separator: ",") + "]"
-    }()
+        var bytes = withUnsafeBytes(of: fnv(0xcbf29ce484222325).bigEndian, Array.init)
+            + withUnsafeBytes(of: fnv(0x84222325cbf29ce4).bigEndian, Array.init)
+        bytes[6] = bytes[6] & 0x0f | 0x80
+        bytes[8] = bytes[8] & 0x3f | 0x80
+        return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+                           bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
+    }
+
+    /// Open by default: the page may load scripts, styles, fonts, media and data over https (CDN libraries,
+    /// APIs), plus inline code, `data:` and `blob:`. Plain http stays off (App Transport Security blocks it anyway).
+    static let contentSecurityPolicy = [
+        "default-src 'self' https: data: blob:", "script-src 'self' https: 'unsafe-inline' 'unsafe-eval' data: blob:",
+        "style-src 'self' https: 'unsafe-inline' data: blob:", "img-src 'self' https: data: blob:",
+        "font-src 'self' https: data:", "media-src 'self' https: data: blob:", "connect-src 'self' https: wss: data: blob:",
+        "frame-src https: data: blob: about:", "worker-src 'self' https: data: blob:",
+    ].joined(separator: "; ")
 
     /// Always first: the policy, a fixed viewport and no selection callouts outside inputs.
     static let head = """
     <meta http-equiv="Content-Security-Policy" content="\(contentSecurityPolicy)">\
-    <meta http-equiv="x-dns-prefetch-control" content="off">\
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">\
     <style id="orbit-system">html{-webkit-text-size-adjust:100%}\
     body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}\
@@ -69,131 +78,6 @@ enum WebAppDocument {
         let json = (try? boot.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         return bridgeScript.replacingOccurrences(of: "__ORBIT_BOOT__", with: json)
     }
-
-    /// Runs first in the page: removes WebRTC (it reaches the network past the CSP and the content rules,
-    /// through STUN/TURN and DNS) there and in every frame's window, removes frames outright, and strips link hints
-    /// that open connections (preconnect, dns-prefetch, prefetch, preload) when a script inserts them. WebKit
-    /// does not run user scripts in a frame's first empty document, so the page locks each frame itself, synchronously
-    /// whenever nodes are inserted.
-    static let lockdownScript = #"""
-    (() => {
-      "use strict";
-      // Everything the lockdown calls later is saved now, before the page can change a prototype.
-      const apply = Reflect.apply, define = Object.defineProperty, describe = Object.getOwnPropertyDescriptor;
-      const getter = (object, name) => describe(object, name).get;
-      const windowLength = getter(window, "length");
-      const nodeType = getter(Node.prototype, "nodeType"), localName = getter(Element.prototype, "localName");
-      const listLength = getter(NodeList.prototype, "length"), listItem = NodeList.prototype.item;
-      const query = Element.prototype.querySelectorAll, attribute = Element.prototype.getAttribute;
-      const removeNode = Element.prototype.remove, documentElement = getter(Document.prototype, "documentElement");
-      const addListener = EventTarget.prototype.addEventListener, test = RegExp.prototype.test;
-      const seen = new WeakSet(), has = WeakSet.prototype.has, add = WeakSet.prototype.add;
-      const rtc = ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "RTCSessionDescription",
-        "RTCIceCandidate", "RTCRtpSender", "RTCRtpReceiver", "RTCRtpTransceiver", "RTCCertificate", "RTCDtlsTransport",
-        "RTCIceTransport", "RTCSctpTransport", "RTCPeerConnectionIceEvent", "RTCDataChannelEvent", "RTCTrackEvent"];
-      const frameSelector = "iframe,frame,object,embed";
-      const frameTags = ["iframe", "frame", "object", "embed"];
-      const hints = /\b(preconnect|dns-prefetch|prefetch|preload|modulepreload|prerender)\b/i;
-      const refused = () => { throw new DOMException("Not available in Orbit", "NotSupportedError"); };
-      const lock = (object, name, value) => {
-        try { if (object) define(object, name, { value, writable: false, configurable: false, enumerable: false }); } catch (_) {}
-      };
-
-      const lockFrames = (win) => {
-        let count = 0;
-        try { count = apply(windowLength, win, []); } catch (_) {}
-        for (let index = 0; index < count; index++) {
-          try {
-            const child = win[index];
-            install(child);
-            lockFrames(child);
-          } catch (_) {}
-        }
-      };
-
-      const each = (list, action) => {
-        const count = apply(listLength, list, []);
-        for (let index = count - 1; index >= 0; index--) action(apply(listItem, list, [index]));
-      };
-
-      // Removes frame elements and connection hints in the page's document, then locks every frame window left.
-      const relock = () => {
-        try {
-          const root = apply(documentElement, document, []);
-          if (root) {
-            each(apply(query, root, [frameSelector]), (node) => apply(removeNode, node, []));
-            each(apply(query, root, ["link"]), (link) => {
-              if (apply(test, hints, [apply(attribute, link, ["rel"]) || ""])) apply(removeNode, link, []);
-            });
-          }
-        } catch (_) {}
-        lockFrames(window);
-      };
-
-      function install(win) {
-        if (apply(has, seen, [win])) return;
-        apply(add, seen, [win]);
-        for (let index = 0; index < rtc.length; index++) lock(win, rtc[index], undefined);
-        lock(win, "open", () => null);
-        const frameTypes = ["HTMLIFrameElement", "HTMLFrameElement", "HTMLObjectElement", "HTMLEmbedElement"];
-        const frameGetters = ["contentWindow", "contentDocument", "getSVGDocument"];
-        for (let type = 0; type < frameTypes.length; type++) {
-          const prototype = win[frameTypes[type]] && win[frameTypes[type]].prototype;
-          for (let name = 0; name < frameGetters.length; name++) {
-            try { if (prototype) define(prototype, frameGetters[name], { get: () => null, configurable: false }); } catch (_) {}
-          }
-        }
-        lock(win.Element && win.Element.prototype, "attachShadow", refused);
-        const htmlTypes = ["Element", "ShadowRoot", "Document"];
-        for (let type = 0; type < htmlTypes.length; type++) {
-          const prototype = win[htmlTypes[type]] && win[htmlTypes[type]].prototype;
-          if (prototype && "setHTMLUnsafe" in prototype) lock(prototype, "setHTMLUnsafe", refused);
-        }
-        for (const name of ["createElement", "createElementNS"]) {
-          const prototype = win.Document && win.Document.prototype;
-          const create = prototype && prototype[name];
-          if (typeof create !== "function") continue;
-          lock(prototype, name, function (...args) {
-            const tag = String(args[name === "createElementNS" ? 1 : 0]).toLowerCase();
-            for (const frame of frameTags) if (tag === frame || tag.endsWith(":" + frame)) refused();
-            return apply(create, this, args);
-          });
-        }
-        // Insertion runs the guard before control returns to the page, whether or not DOMNodeInserted still fires.
-        const after = (prototype, name) => {
-          const original = prototype && prototype[name];
-          if (typeof original !== "function") return;
-          lock(prototype, name, function (...args) { const result = apply(original, this, args); relock(); return result; });
-        };
-        for (const name of ["appendChild", "insertBefore", "replaceChild"]) after(win.Node && win.Node.prototype, name);
-        for (const type of ["Element", "DocumentFragment", "Document"]) {
-          for (const name of ["append", "prepend", "after", "before", "replaceWith", "replaceChildren", "insertAdjacentElement",
-            "insertAdjacentHTML", "write", "writeln"]) {
-            after(win[type] && win[type].prototype, name);
-          }
-        }
-        for (const name of ["innerHTML", "outerHTML"]) {
-          try {
-            const descriptor = describe(win.Element.prototype, name);
-            define(win.Element.prototype, name, {
-              get: descriptor.get,
-              set: function (value) { apply(descriptor.set, this, [value]); relock(); },
-              configurable: false,
-            });
-          } catch (_) {}
-        }
-        try { apply(addListener, win, ["DOMNodeInserted", relock, true]); } catch (_) {}
-        try { apply(addListener, win.document, ["load", relock, true]); } catch (_) {}
-        try {
-          new win.MutationObserver(relock).observe(win.document, {
-            childList: true, subtree: true, attributes: true, attributeFilter: ["rel", "href", "src"],
-          });
-        } catch (_) {}
-      }
-
-      install(window);
-    })();
-    """#
 
     /// The JavaScript to run when the theme changes.
     static func themeUpdate(_ theme: WebAppTheme) -> String {

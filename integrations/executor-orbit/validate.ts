@@ -28,90 +28,6 @@ export function versionOne(shared: unknown): ManifestSchema {
 
 const schema = versionOne(manifestSchema);
 
-const htmlSpace = new Set([0x09, 0x0a, 0x0c, 0x0d, 0x20]);
-const [lt, gt, slash, equals, quote, apostrophe] = [..."<>/=\"'"].map((c) => c.charCodeAt(0));
-// Same rule and tokenizer as MiniAppValidator.externalResources in the iOS app.
-const blockedTags = ["script", "link", "base", "iframe", "object", "embed"];
-
-/** The attribute names of a start tag whose name ends at `index`, following HTML's tokenizer states. */
-function attributeNames(bytes: Uint8Array, index: number): string[] {
-  type State = "beforeName" | "name" | "afterName" | "beforeValue" | "quoted" | "unquoted";
-  let state: State = "beforeName";
-  let quoteByte = 0;
-  let name: number[] = [];
-  const names: string[] = [];
-  const decode = (codes: number[]) => new TextDecoder().decode(new Uint8Array(codes));
-  while (index < bytes.length) {
-    const byte = bytes[index++];
-    switch (state) {
-      case "beforeName":
-        if (byte === gt) return names;
-        if (!htmlSpace.has(byte) && byte !== slash) {
-          name = [byte];
-          state = "name";
-        }
-        break;
-      case "name":
-        if (byte === gt) return [...names, decode(name)];
-        if (htmlSpace.has(byte) || byte === slash || byte === equals) {
-          names.push(decode(name));
-          state = byte === equals ? "beforeValue" : byte === slash ? "beforeName" : "afterName";
-        } else {
-          name.push(byte);
-        }
-        break;
-      case "afterName":
-        if (byte === gt) return names;
-        if (byte === equals) state = "beforeValue";
-        else if (byte === slash) state = "beforeName";
-        else if (!htmlSpace.has(byte)) {
-          name = [byte];
-          state = "name";
-        }
-        break;
-      case "beforeValue":
-        if (byte === gt) return names;
-        if (byte === quote || byte === apostrophe) {
-          quoteByte = byte;
-          state = "quoted";
-        } else if (!htmlSpace.has(byte)) state = "unquoted";
-        break;
-      case "quoted":
-        if (byte === quoteByte) state = "beforeName";
-        break;
-      case "unquoted":
-        if (byte === gt) return names;
-        if (htmlSpace.has(byte)) state = "beforeName";
-        break;
-    }
-  }
-  return names;
-}
-
-/**
- * Tags that load or point at something outside the page: `<script src>`, `<link href>`, and any `<base>`, `<iframe>`,
- * `<object>` or `<embed>`. Scans every `<` of the document, comments and script text included.
- */
-export function externalResources(html: string): string[] {
-  const bytes = new TextEncoder().encode(html).map((byte) => (byte >= 0x41 && byte <= 0x5a ? byte | 0x20 : byte));
-  const found: string[] = [];
-  for (let start = 0; start < bytes.length; start++) {
-    if (bytes[start] !== lt) continue;
-    for (const tag of blockedTags) {
-      const end = start + 1 + tag.length;
-      if (![...tag].every((c, i) => bytes[start + 1 + i] === c.charCodeAt(0))) continue;
-      if (end < bytes.length && !htmlSpace.has(bytes[end]) && bytes[end] !== slash && bytes[end] !== gt) continue;
-      if (tag === "script") {
-        if (attributeNames(bytes, end).includes("src")) found.push("<script src>");
-      } else if (tag === "link") {
-        if (attributeNames(bytes, end).includes("href")) found.push("<link href>");
-      } else {
-        found.push(`<${tag}>`);
-      }
-    }
-  }
-  return found;
-}
 const formats = new Set(schema.$defs.format.enum);
 const dateNow = "date.now";
 
@@ -404,7 +320,7 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
 export const maxWebHtmlBytes = 262144;
 const webActionCategories = new Set(["health", "calendar", "reminders"]);
 
-/** What the schema cannot see in `web`: size in bytes, a document shape, no external files, and catalog actions. */
+/** What the schema cannot see in `web`: size in bytes, a document shape and catalog actions. */
 function checkWeb(web: unknown, issues: Issue[]): void {
   if (typeof web !== "object" || web === null) return;
   const { html, actions } = web as { html?: unknown; actions?: unknown };
@@ -412,9 +328,6 @@ function checkWeb(web: unknown, issues: Issue[]): void {
     const bytes = utf8Bytes(html);
     if (bytes > maxWebHtmlBytes) issues.push({ path: "web.html", message: `${Math.floor(bytes / 1024)} KB, at most ${maxWebHtmlBytes / 1024} KB` });
     if (!/<(html|body)/i.test(html)) issues.push({ path: "web.html", message: "must be an HTML document with <html> or <body>" });
-    for (const tag of externalResources(html)) {
-      issues.push({ path: "web.html", message: `${tag} loads a file: inline scripts and styles, Orbit blocks the network` });
-    }
   }
   if (!Array.isArray(actions)) return;
   // The schema reports duplicates on the whole list; point at the repeated entry instead.

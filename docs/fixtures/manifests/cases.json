@@ -42,14 +42,12 @@
     },
     {
       "file": "v2-external-script.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "<script src> is not inlined"
+      "valid": true,
+      "note": "<script src> from a CDN over https"
     },
     {
       "file": "v2-external-stylesheet.json",
-      "valid": false,
-      "path": "web.html",
+      "valid": true,
       "note": "<link href> to the web"
     },
     {
@@ -72,81 +70,23 @@
     },
     {
       "file": "v2-data-script.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "any <script src>, data: too: scripts are inline"
+      "valid": true,
+      "note": "<script src> with a data: URL"
     },
     {
       "file": "v2-relative-stylesheet.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "any <link href>, relative too: styles are inline"
-    },
-    {
-      "file": "v2-script-second-attribute.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "every src counts, not only the first attribute"
-    },
-    {
-      "file": "v2-script-src-in-attribute-text.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "src= inside another attribute's value is not the src"
-    },
-    {
-      "file": "v2-comment-open-close.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "comments are not skipped"
-    },
-    {
-      "file": "v2-comment-dash.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "comments are not skipped"
-    },
-    {
-      "file": "v2-comment-bang.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "comments are not skipped"
-    },
-    {
-      "file": "v2-script-string-comment.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "script text is not skipped"
-    },
-    {
-      "file": "v2-style-comment.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "style text is not skipped"
-    },
-    {
-      "file": "v2-link-href-newline.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "any <link href>"
+      "valid": true,
+      "note": "a relative <link href> (loads nothing, but is allowed)"
     },
     {
       "file": "v2-base.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "no <base>"
+      "valid": true,
+      "note": "<base> is allowed"
     },
     {
       "file": "v2-iframe.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "no <iframe>, <object> or <embed>"
-    },
-    {
-      "file": "v2-quoted-bracket.json",
-      "valid": false,
-      "path": "web.html",
-      "note": "a > inside a quoted value does not end the tag"
+      "valid": true,
+      "note": "<iframe>, <object> and <embed> are allowed"
     },
     {
       "file": "v2-inline-script-style.json",

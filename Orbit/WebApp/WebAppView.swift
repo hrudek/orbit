@@ -2,9 +2,8 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// A web app's page, full bleed. No network: Orbit's Content Security Policy comes before the page's markup, a
-/// content rule list blocks every load but the page itself (the page does not load if the list cannot be
-/// installed), every navigation after the first is cancelled, and the web view keeps nothing on disk.
+/// A web app's page, full bleed. The page may use the network over https and keeps its own storage
+/// (localStorage, IndexedDB) in a data store per app; the main frame never leaves the page: links open in Safari.
 struct WebAppView: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot
@@ -17,7 +16,7 @@ struct WebAppView: View {
         GeometryReader { proxy in
             if failed {
                 ContentUnavailableView("This app can't run", systemImage: "exclamationmark.triangle",
-                                       description: Text("Orbit could not set up its sandbox. Close and open the app again."))
+                                       description: Text("Orbit could not load this app's page. Close and open the app again."))
             } else {
                 WebAppContainer(app: app, snapshot: snapshot, theme: webTheme(proxy.safeAreaInsets), close: close) {
                     failed = true
@@ -105,7 +104,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     func makeWebView(theme: WebAppTheme) -> WKWebView {
         self.theme = theme
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
+        configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: WebAppDocument.dataStoreID(for: app))
         configuration.setURLSchemeHandler(NoLoadsSchemeHandler(), forURLScheme: WebAppDocument.scheme)
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.preferences.isElementFullscreenEnabled = false
@@ -117,9 +116,6 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         configuration.dataDetectorTypes = []
         configuration.upgradeKnownHostsToHTTPS = false
         let controller = configuration.userContentController
-        // WebKit has no public switch for WebRTC, which the CSP and the content rules do not cover.
-        controller.addUserScript(WKUserScript(source: WebAppDocument.lockdownScript, injectionTime: .atDocumentStart,
-                                              forMainFrameOnly: false, in: .page))
         controller.addUserScript(WKUserScript(source: WebAppDocument.bootstrapScript(app: app, theme: theme),
                                               injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         controller.addScriptMessageHandler(WeakReplyHandler(self), contentWorld: .page, name: "orbit")
@@ -139,16 +135,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.isInspectable = true
         #endif
         self.webView = webView
-
-        Task {
-            guard let rules = await Self.contentRules() else {
-                log.error("\(app.id): content rules unavailable, not loading")
-                failed()
-                return
-            }
-            controller.add(rules)
-            load()
-        }
+        load()
         return webView
     }
 
@@ -173,23 +160,9 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.stopLoading()
         webView.configuration.userContentController.removeAllScriptMessageHandlers()
         webView.configuration.userContentController.removeAllUserScripts()
-        webView.configuration.userContentController.removeAllContentRuleLists()
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
         self.webView = nil
-    }
-
-    // MARK: Content rules
-
-    private static var compiledRules: WKContentRuleList?
-
-    /// Compiled once per launch; nil when WebKit refuses the list, and then no page loads.
-    private static func contentRules() async -> WKContentRuleList? {
-        if let compiledRules { return compiledRules }
-        let rules = try? await WKContentRuleListStore.default().compileContentRuleList(
-            forIdentifier: "orbit-webapp-no-network-1", encodedContentRuleList: WebAppDocument.contentRules)
-        compiledRules = rules
-        return rules
     }
 
     // MARK: Bridge
@@ -223,26 +196,40 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     // MARK: Navigation
 
-    /// Only the first load of Orbit's own document; links, redirects, form posts, `location` changes and
-    /// downloads are cancelled.
+    /// The main frame loads Orbit's document once and never leaves it: a tapped link or a new window opens in
+    /// Safari (or the app the URL belongs to), anything else is cancelled. Frames inside the page load freely.
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-        let initial = !loaded && action.targetFrame?.isMainFrame == true && action.navigationType == .other
-            && action.request.url?.scheme == WebAppDocument.scheme && !action.shouldPerformDownload
-        if initial {
+        if action.shouldPerformDownload { return .cancel }
+        let url = action.request.url
+        if let frame = action.targetFrame, !frame.isMainFrame { return .allow }
+        if action.targetFrame != nil, !loaded, action.navigationType == .other, url?.scheme == WebAppDocument.scheme {
             loaded = true
             return .allow
         }
-        log.info("\(app.id): blocked a navigation")
+        if action.targetFrame == nil || action.navigationType == .linkActivated {
+            openOutside(url)
+        } else {
+            log.info("\(app.id): blocked a navigation of the page")
+        }
         return .cancel
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
-        response.isForMainFrame && response.response.url?.scheme == WebAppDocument.scheme && response.canShowMIMEType ? .allow : .cancel
+        guard response.isForMainFrame else { return response.canShowMIMEType ? .allow : .cancel }
+        return response.response.url?.scheme == WebAppDocument.scheme && response.canShowMIMEType ? .allow : .cancel
     }
 
+    /// `window.open` and `target=_blank`: no second web view, the URL opens outside Orbit.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
-        nil
+        openOutside(action.request.url)
+        return nil
+    }
+
+    private func openOutside(_ url: URL?) {
+        guard let url, let scheme = url.scheme?.lowercased(), scheme != WebAppDocument.scheme,
+              !["about", "data", "blob", "javascript"].contains(scheme) else { return }
+        UIApplication.shared.open(url)
     }
 
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,

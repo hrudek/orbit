@@ -36,9 +36,8 @@ is checked against the schema entry for its `type`, so an error names the compon
 
 The schema covers formatVersion 1 and 2. A `formatVersion` 2 manifest (a web app) is checked against it as is:
 `web: { bridgeVersion: 1, html, actions?, baseStyle? }` is required, `layout` is optional, `widgets` stays
-required. `html` is at most 262144 UTF-8 bytes (counted in bytes), needs `<html` or `<body`, and passes
-`externalResources` (the page rule the iOS app applies: any `<script src>`, any `<link href>` and any `<base>`,
-`<iframe>`, `<object>` or `<embed>`). `web.actions` may only name catalog `health.*`, `calendar.*` and
+required. `html` is at most 262144 UTF-8 bytes (counted in bytes), and needs `<html` or `<body`. The page may load
+scripts, styles and data over https (Orbit allows the network). `web.actions` may only name catalog `health.*`, `calendar.*` and
 `reminders.*` actions. Every other manifest is checked against the version 1 part of the schema
 (`versionOne`), so version 1 issues stay as before (`test/v1-issues.golden.json`); version 1 may not carry
 `web`. The shared fixtures in `docs/fixtures/manifests` run in both test suites. The store keeps manifests
