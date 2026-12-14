@@ -293,7 +293,7 @@ struct ContentView: View {
                        unpin: { model.unpin($0, from: .sidebar) })
     }
 
-    /// The dot on the Orbit button: Executor needs a new sign-in or the AI flow has no provider.
+    /// The dot on the menu button: Executor needs a new sign-in or the AI flow has no provider.
     private var needsAttention: Bool {
         model.executor.needsSignIn || model.aiProvider == nil
     }
@@ -310,7 +310,7 @@ struct ContentView: View {
         }
     }
 
-    /// The Orbit button: the drawer, or on the inner display the collapsed sidebar or rail.
+    /// The menu button: the drawer, or on the inner display the collapsed sidebar or rail.
     private func openOrbit(wide: Bool) {
         if wide && sidebarCollapsed {
             setSidebarCollapsed(false)

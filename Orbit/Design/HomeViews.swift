@@ -23,7 +23,7 @@ struct OrbitHome: View {
     let dockApps: [MiniAppManifest]
     @Binding var prompt: String
     let needsAttention: Bool
-    /// The drawer covers home: the Orbit button hides so it doesn't peek out beside it.
+    /// The drawer covers home: the menu button hides so it doesn't peek out beside it.
     let drawerOpen: Bool
     /// The sidebar or rail sits beside home (inner display, not collapsed): no Orbit button then.
     let sidebarVisible: Bool
