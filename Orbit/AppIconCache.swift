@@ -4,12 +4,14 @@ import os
 import SwiftUI
 import UIKit
 
-/// The real icons of the apps and websites shortcuts open, downloaded once into Caches/AppIcons. Views read them
-/// here and show the shortcut's symbol until one is there (offline, not found, not in the App Store, no site icon).
+/// The real icons of the apps and websites shortcuts open, downloaded into Caches/AppIcons and fetched again
+/// once they are older than `maxAge`. Views read them here and show the shortcut's symbol until one is there
+/// (offline, not found, not in the App Store, no site icon).
 @MainActor
 @Observable
 final class AppIconCache {
     static let shared = AppIconCache()
+    static let maxAge: TimeInterval = 30 * 24 * 60 * 60
 
     struct Icon {
         let image: Image
@@ -36,13 +38,22 @@ final class AppIconCache {
         }
     }
 
+    /// Shows the cached icon; fetches one when there is none or it is older than `maxAge`. A failed refresh keeps
+    /// the old icon.
     private func show(_ artwork: Artwork, page: URL) {
         guard loading.insert(artwork).inserted else { return }
         Task {
             defer { loading.remove(artwork) }
             let cached = file(artwork)
-            if let data = await Task.detached(operation: { try? Data(contentsOf: cached) }).value, keep(data, as: artwork) {
-                return
+            let website = artwork.isWebsite
+            let stored = await Task.detached { () -> (DecodedIcon, Date)? in
+                guard let data = try? Data(contentsOf: cached), let icon = DecodedIcon(data, website: website) else { return nil }
+                let modified = (try? cached.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                return (icon, modified ?? .distantPast)
+            }.value
+            if let (icon, modified) = stored {
+                keep(icon, as: artwork)
+                guard Date.now.timeIntervalSince(modified) > Self.maxAge else { return }
             }
             switch artwork {
             case .appStore(let id):
@@ -57,37 +68,26 @@ final class AppIconCache {
     private func fetchAppStore(_ id: Int) async {
         guard let url = AppStoreIcon.lookupURL(id: id, country: Self.region),
               let app = try? await AppStoreIcon.apps(from: Self.get(url)).first(where: { $0.trackId == id }),
-              let artworkURL = app.artworkURL, let data = try? await Self.get(artworkURL), keep(data, as: .appStore(id)) else {
+              let artworkURL = app.artworkURL, let data = try? await Self.get(artworkURL),
+              let icon = await Task.detached(operation: { DecodedIcon(data, website: false) }).value else {
             Logger.orbit.info("No App Store icon for \(id, privacy: .public)")
             return
         }
+        keep(icon, as: .appStore(id))
         save(data, as: .appStore(id))
     }
 
-    /// The page's icon links, then the best icon that loads and is big enough. Only the page's own site is asked.
     private func fetchWebsite(_ host: String, page: URL) async {
-        var links: [WebIcon.Link] = []
-        if let (data, final) = try? await Self.limited(page, partial: true) {
-            links = WebIcon.links(in: String(decoding: data, as: UTF8.self), base: final)
+        guard let (data, icon) = await Task.detached(operation: { await WebsiteIconFetch.icon(page: page) }).value else {
+            Logger.orbit.info("No website icon for \(host, privacy: .public)")
+            return
         }
-        for url in WebIcon.candidates(links, page: page) {
-            guard let (data, _) = try? await Self.limited(url, partial: false), let image = UIImage(data: data),
-                  min(image.size.width, image.size.height) * image.scale >= CGFloat(WebIcon.minimumPixels),
-                  keep(data, as: .website(host)) else { continue }
-            return save(data, as: .website(host))
-        }
-        Logger.orbit.info("No website icon for \(host, privacy: .public)")
+        keep(icon, as: .website(host))
+        save(data, as: .website(host))
     }
 
-    /// Shows the image; false when the data is no image.
-    private func keep(_ data: Data, as artwork: Artwork) -> Bool {
-        guard let image = UIImage(data: data) else { return false }
-        let pixels = min(image.size.width, image.size.height) * image.scale
-        let alpha = image.cgImage.map { [.first, .last, .premultipliedFirst, .premultipliedLast].contains($0.alphaInfo) } ?? false
-        var onTile = false
-        if case .website = artwork { onTile = pixels < 120 || alpha }
-        icons[artwork] = Icon(image: Image(uiImage: image), onTile: onTile)
-        return true
+    private func keep(_ icon: DecodedIcon, as artwork: Artwork) {
+        icons[artwork] = Icon(image: Image(uiImage: icon.image), onTile: icon.onTile)
     }
 
     private func save(_ data: Data, as artwork: Artwork) {
@@ -118,34 +118,102 @@ final class AppIconCache {
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return data
     }
+}
 
-    /// A website's page or icon within `WebIcon`'s limits: its own site only, at most `maxRedirects` redirects,
-    /// `maxBytes` (a page is cut there, an icon fails) and `timeout` seconds in all.
-    private static func limited(_ url: URL, partial: Bool) async throws -> (Data, URL) {
-        try await withThrowingTaskGroup(of: (Data, URL).self) { group in
+private extension Artwork {
+    var isWebsite: Bool {
+        if case .website = self { true } else { false }
+    }
+}
+
+/// An icon decoded off the main actor, ready to draw.
+private struct DecodedIcon: Sendable {
+    let image: UIImage
+    /// The shorter side in pixels.
+    let pixels: CGFloat
+    let onTile: Bool
+
+    /// nil when the data is no image. A website icon goes on a light tile when it is small or its corners are
+    /// see-through; one that fills its square (most touch icons) is drawn to the edges, alpha channel or not.
+    init?(_ data: Data, website: Bool) {
+        guard let image = UIImage(data: data) else { return nil }
+        self.image = image.preparingForDisplay() ?? image
+        pixels = min(image.size.width, image.size.height) * image.scale
+        onTile = website && (pixels < 120 || image.cgImage.map(Self.hasClearCorners) == true)
+    }
+
+    /// Draws the image at 8×8 and looks at the alpha of the four corners.
+    static func hasClearCorners(_ image: CGImage) -> Bool {
+        guard [.first, .last, .premultipliedFirst, .premultipliedLast, .alphaOnly].contains(image.alphaInfo) else { return false }
+        let side = 8
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return true }
+        return [0, side - 1, side * (side - 1), side * side - 1].contains { pixels[$0 * 4 + 3] < 250 }
+    }
+}
+
+/// Finds a website's icon within `WebIcon`'s limits: the page's icon links, then the best icon that loads and is
+/// big enough, from the page's own site only, without cookies, `timeout` seconds for the whole lookup.
+private enum WebsiteIconFetch {
+    static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.httpCookieStorage = nil
+        configuration.urlCache = nil
+        return URLSession(configuration: configuration)
+    }()
+
+    static func icon(page: URL) async -> (Data, DecodedIcon)? {
+        await withTaskGroup(of: (Data, DecodedIcon)?.self) { group in
+            group.addTask { await search(page: page) }
             group.addTask {
-                let request = URLRequest(url: url, timeoutInterval: WebIcon.timeout)
-                let (bytes, response) = try await URLSession.shared.bytes(for: request, delegate: SameSiteRedirects(origin: url))
-                guard let http = response as? HTTPURLResponse, http.statusCode == 200, let final = http.url,
-                      WebIcon.sameSite(final, url) else { throw URLError(.badServerResponse) }
-                var data = Data()
-                for try await byte in bytes {
-                    guard data.count < WebIcon.maxBytes else {
-                        if partial { break }
-                        throw URLError(.dataLengthExceedsMaximum)
-                    }
-                    data.append(byte)
-                }
-                return (data, final)
-            }
-            group.addTask {
-                try await Task.sleep(for: .seconds(WebIcon.timeout))
-                throw URLError(.timedOut)
+                try? await Task.sleep(for: .seconds(WebIcon.timeout))
+                return nil
             }
             defer { group.cancelAll() }
-            guard let first = try await group.next() else { throw URLError(.unknown) }
-            return first
+            return await group.next() ?? nil
         }
+    }
+
+    private static func search(page: URL) async -> (Data, DecodedIcon)? {
+        var links: [WebIcon.Link] = []
+        if let (data, final) = try? await limited(page, partial: true) {
+            links = WebIcon.links(in: String(decoding: data, as: UTF8.self), base: final)
+        }
+        for url in WebIcon.candidates(links, page: page) {
+            guard !Task.isCancelled else { return nil }
+            guard let (data, _) = try? await limited(url, partial: false), let icon = DecodedIcon(data, website: true),
+                  icon.pixels >= CGFloat(WebIcon.minimumPixels) else { continue }
+            return (data, icon)
+        }
+        return nil
+    }
+
+    /// A page or an icon: at most `maxRedirects` redirects within the site and `maxBytes` (an icon fails there).
+    /// A page is read up to its `</head>`, where the icon links end, or cut at `maxBytes`.
+    private static func limited(_ url: URL, partial: Bool) async throws -> (Data, URL) {
+        let request = URLRequest(url: url, timeoutInterval: WebIcon.timeout)
+        let (bytes, response) = try await session.bytes(for: request, delegate: SameSiteRedirects(origin: url))
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200, let final = http.url,
+              WebIcon.sameSite(final, url) else { throw URLError(.badServerResponse) }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < WebIcon.maxBytes else {
+                if partial { break }
+                throw URLError(.dataLengthExceedsMaximum)
+            }
+            data.append(byte)
+            if partial, byte == UInt8(ascii: ">"), WebIcon.endsHead(data) { break }
+        }
+        return (data, final)
     }
 }
 
