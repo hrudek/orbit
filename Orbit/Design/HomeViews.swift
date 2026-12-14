@@ -35,12 +35,17 @@ struct OrbitHome: View {
     var body: some View {
         let chrome = HomeChrome(drawerOpen: drawerOpen, showsOrbitButton: !sidebarVisible,
                                 showsExecutorHint: apps.isEmpty && !executorConnected, dockApps: dockApps)
-        switch design {
-        case .bergsee:
-            BergseeHome(wide: wide, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
-        case .horizon:
-            HorizonHome(wide: wide, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
+        Group {
+            switch design {
+            case .bergsee:
+                BergseeHome(wide: wide, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
+            case .horizon:
+                HorizonHome(wide: wide, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
+            }
         }
+        // The keyboard slides over home instead of squeezing it: the clock keeps its size and place, the dock fades
+        // out, and only a prompt the keyboard would cover moves up (`liftsAboveKeyboard`).
+        .ignoresSafeArea(.keyboard)
     }
 }
 
@@ -103,19 +108,23 @@ private struct BergseeHome: View {
                     .foregroundStyle(theme.primary)
                 PromptField(placeholder: "Ask, tell, or build anything", text: $prompt, focused: $focused, submit: actions.submit)
                     .frame(maxWidth: 520)
+                    .keyboardLiftField()
                     .padding(.top, 22)
                 Spacer(minLength: 16)
                 if chrome.showsExecutorHint {
                     ExecutorHint(action: actions.connectExecutor)
                         .padding(.bottom, 12)
+                        .hidesWithKeyboard()
                 }
                 OrbitDock(apps: chrome.dockApps, openApps: { actions.open(.apps) }, open: actions.launch,
                           unpin: actions.unpinFromDock)
                     .padding(.bottom, 6)
+                    .hidesWithKeyboard()
             }
             .padding(.horizontal, 20)
             .frame(maxWidth: .infinity)
             .dismissesKeyboardOnBackgroundTap { focused = false }
+            .liftsAboveKeyboard()
         }
     }
 }
@@ -127,15 +136,24 @@ private struct ClockText: View {
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
-        Text(date, format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
+        Text(tracked(date.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute())))
             .font(theme.clockFont(size))
-            .tracking(theme.clockTracking(size))
             .monospacedDigit()
             .multilineTextAlignment(alignment)
             .foregroundStyle(theme.primary)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .shadow(color: theme.night ? .black.opacity(0.25) : .white.opacity(0.25), radius: 12)
+    }
+
+    /// The tight tracking goes between the digits only: `.tracking` also pulls in the space after the last one,
+    /// which then draws past the text's edge and gets clipped.
+    private func tracked(_ time: String) -> AttributedString {
+        var text = AttributedString(time)
+        if let last = text.characters.indices.last {
+            text[text.startIndex..<last].tracking = theme.clockTracking(size)
+        }
+        return text
     }
 }
 
@@ -267,15 +285,20 @@ private struct HorizonHome: View {
                     .frame(maxWidth: 560)
                     .frame(height: wide ? 210 : 200)
                     .frame(maxWidth: .infinity)
+                    .hidesWithKeyboard()
+                // Only the prompt bar rides up on the keyboard, over the faded arc; the clock stays put.
                 VStack(alignment: .leading, spacing: 10) {
                     if chrome.showsExecutorHint {
                         ExecutorHint(action: actions.connectExecutor)
+                            .hidesWithKeyboard()
                     }
                     HorizonPromptBar(text: $prompt, focused: $focused, submit: actions.submit)
+                        .keyboardLiftField()
                 }
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 6)
+                .liftsAboveKeyboard()
             }
             .padding(.horizontal, wide ? 40 : 20)
             .dismissesKeyboardOnBackgroundTap { focused = false }
