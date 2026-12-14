@@ -154,7 +154,10 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         configuration.mediaTypesRequiringUserActionForPlayback = .all
         configuration.dataDetectorTypes = []
         configuration.upgradeKnownHostsToHTTPS = false
+        configuration.ignoresViewportScaleLimits = false
         let controller = configuration.userContentController
+        controller.addUserScript(WKUserScript(source: WebAppDocument.nativeScript,
+                                              injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         controller.addUserScript(WKUserScript(source: WebAppDocument.bootstrapScript(app: app, theme: theme),
                                               injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         controller.addScriptMessageHandler(WeakReplyHandler(self), contentWorld: .page, name: "orbit")
@@ -167,12 +170,12 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
         webView.scrollView.contentInsetAdjustmentBehavior = .never
-        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
         webView.allowsLinkPreview = false
         webView.allowsBackForwardNavigationGestures = false
         #if DEBUG
         webView.isInspectable = true
         #endif
+        Self.lockZoom(webView.scrollView)
         self.webView = webView
         let app = app
         WebAppHistory.shared.track(app.id, webView)
@@ -181,6 +184,23 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
         load()
         return webView
+    }
+
+    /// An app's page never zooms and only bounces when it has something to scroll. WebKit resets the zoom
+    /// limits from the viewport on each load, so this runs again once the page is there.
+    private static func lockZoom(_ scrollView: UIScrollView) {
+        scrollView.minimumZoomScale = 1
+        scrollView.maximumZoomScale = 1
+        scrollView.zoomScale = 1
+        scrollView.bouncesZoom = false
+        scrollView.pinchGestureRecognizer?.isEnabled = false
+        scrollView.alwaysBounceVertical = false
+        scrollView.alwaysBounceHorizontal = false
+        scrollView.bouncesHorizontally = false
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        Self.lockZoom(webView.scrollView)
     }
 
     private func load() {

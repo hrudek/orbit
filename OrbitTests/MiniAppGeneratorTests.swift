@@ -274,6 +274,11 @@ struct WebAppGenerationTests {
                      "calendar.today.count", "## Web apps", "bridgeVersion"] {
             #expect(system.contains(text), "\(text)")
         }
+        for text in [".orbit-list", ".orbit-row", ".orbit-card", ".orbit-button.destructive", ".orbit-input", ".orbit-checkbox",
+                     ".orbit-section-header", ".orbit-empty", ".orbit-loading", "No website chrome", "# Before you finish, check",
+                     "- [ ] No logo header", "bundled Agenda app", "orbit.reminders.complete(item.id"] {
+            #expect(system.contains(text), "\(text)")
+        }
         #expect(!system.contains("## Components") && !system.contains("| `health.logWater` |"))
         #expect(system.utf8.count < 20_000)
         let tool = AnthropicProvider.inputSchema(from: prompt.schema(format: .web, interactive: true))

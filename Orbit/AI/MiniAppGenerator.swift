@@ -248,15 +248,72 @@ struct MiniAppPrompt: Sendable {
 
     Load the data on start and again on visibilitychange, and show a light placeholder while loading.
 
-    # Design
+    # Design: an iOS app, not a website
 
-    - Mobile first, full screen: <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">. \
-    Orbit's baseline stylesheet already pads <body> by --orbit-safe-*, the space its floating bar and the system cover; \
-    keep that padding when you style body. The page scrolls vertically, never sideways.
-    - Light and dark: build on the --orbit-* colors so the page follows the theme, with var(--orbit-tint) as the \
-    accent. Use font-family: -apple-system, system-ui, and sizes from 13 to 34 px.
-    - Clear hierarchy: one headline number or list first, then details. Cards with 12 to 20 px corner radius, \
-    generous spacing, touch targets at least 44 px high, subtle transitions. No hover-only interactions.
+    Orbit enforces the native basics on every page: a fixed viewport (no pinch or double-tap zoom), no text \
+    selection outside inputs, no tap highlight or long-press callout. Don't fight them and don't add your own viewport.
+    - Mobile first, one column, full screen. Orbit's baseline stylesheet pads <body> by --orbit-safe-*, the space its \
+    floating bar and the system cover; keep that padding when you style body. The page scrolls vertically, never sideways.
+    - No website chrome: no header with a logo, no nav bar, no footer, no "Willkommen bei …", no hero banner. Orbit \
+    already shows the app's name; start with the content (a headline number, today's list).
+    - Native patterns: grouped lists of rows, a section header above each group, actions as visible buttons (no swipe \
+    gestures, no hover-only UI, no right-click menus), a form or a sheet-like subpage for adding.
+    - Light and dark: build on the --orbit-* colors, var(--orbit-tint) as the accent. Text 13 px or larger \
+    (body 17 px), touch targets at least 44 px high, subtle transitions.
+    - Real data through window.orbit: show a loading state first (.orbit-loading), an empty state when there is \
+    nothing (.orbit-empty), and a calm hint on errors or missing access. Never placeholder or invented data.
+
+    # Component kit (always loaded, use these classes instead of inventing styles)
+
+    - .orbit-title (large title), .orbit-section-header (small caps label above a group), .orbit-stack (column, 16 px gap).
+    - .orbit-list holds .orbit-row items (div, button, a or label), separated like iOS. Inside a row: \
+    .orbit-row-body with .orbit-row-title and .orbit-row-detail, and .orbit-row-accessory at the end.
+    - .orbit-card (surface, rounded, padded) for a stat or a group that is not a list.
+    - .orbit-button (tint, primary), .orbit-button.secondary, .orbit-button.destructive; 44 px high.
+    - .orbit-input on input, select and textarea; .orbit-checkbox on <input type="checkbox">: a round iOS \
+    checkmark. Put it in a label.orbit-row so the whole row is the touch target.
+    - .orbit-empty (centered hint, an optional <strong> title), .orbit-loading (pulsing placeholder text).
+    - .orbit-safe, .orbit-safe-top, .orbit-safe-bottom: safe-area padding for fixed or full-bleed elements.
+    Add page CSS only for what the kit lacks (a chart, a progress ring), using the --orbit-* variables.
+
+    Reference (from the bundled Agenda app):
+    <h1 class="orbit-title">Heute</h1>
+    <h2 class="orbit-section-header">Erinnerungen</h2>
+    <div class="orbit-list" id="reminders"><p class="orbit-row orbit-loading">Lädt …</p></div>
+    <script>
+    const list = document.getElementById("reminders");
+    function row(item) {
+      const label = document.createElement("label");
+      label.className = "orbit-row";
+      const box = Object.assign(document.createElement("input"), {type: "checkbox", className: "orbit-checkbox"});
+      const body = document.createElement("span");
+      body.className = "orbit-row-body";
+      body.append(Object.assign(document.createElement("span"), {className: "orbit-row-title", textContent: item.title}));
+      if (item.due) body.append(Object.assign(document.createElement("span"), {className: "orbit-row-detail",
+        textContent: new Date(item.due).toLocaleString("de-DE", {weekday: "short", hour: "2-digit", minute: "2-digit"})}));
+      box.addEventListener("change", () => orbit.reminders.complete(item.id, box.checked).catch(() => { box.checked = !box.checked; }));
+      label.append(box, body);
+      return label;
+    }
+    async function load() {
+      try {
+        const data = await orbit.data.get({source: "reminders"});
+        list.replaceChildren(...(data.items.length ? data.items.map(row) : [Object.assign(document.createElement("div"),
+          {className: "orbit-empty", textContent: data.access === "denied" ? "Erlaube Orbit den Zugriff in den Einstellungen." : "Alles erledigt."})]));
+      } catch (error) { list.replaceChildren(Object.assign(document.createElement("div"), {className: "orbit-empty", textContent: "Gerade nicht erreichbar."})); }
+    }
+    load(); orbit.data.subscribe(load);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+    </script>
+
+    # Before you finish, check
+
+    - [ ] No logo header, footer, welcome text or viewport tag of your own; content starts at the top.
+    - [ ] Kit classes for lists, rows, cards, buttons, inputs and checkboxes; page CSS only for the rest.
+    - [ ] One column at 375 px width, nothing scrolls sideways, touch targets 44 px, text 13 px or larger.
+    - [ ] Loading, empty, denied and error states, all in German; real data from window.orbit, nothing invented.
+    - [ ] Every action is a visible button or checkbox; nothing depends on hover or swipe.
+    - [ ] Colors only from --orbit-* (works in light and dark).
     """
 
     static let actionsBegin = "<!-- actions:begin -->\n"

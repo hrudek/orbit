@@ -35,29 +35,112 @@ enum WebAppDocument {
         "frame-src https: data: blob: about:", "worker-src 'self' https: data: blob:",
     ].joined(separator: "; ")
 
-    /// Always first: the policy, a fixed viewport and no selection callouts outside inputs.
-    static let head = """
-    <meta http-equiv="Content-Security-Policy" content="\(contentSecurityPolicy)">\
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">\
-    <style id="orbit-system">html{-webkit-text-size-adjust:100%}\
-    body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}\
-    input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}</style>
+    /// The only viewport a page gets: device width, no zoom, edge to edge. `nativeScript` keeps it in place.
+    static let viewport = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+
+    /// What makes a page feel like an app, not a website, whatever its own CSS says: no text inflation, tap
+    /// highlight, long-press callout or drag, and selection only where the user types.
+    static let systemStyle = """
+    html{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;touch-action:manipulation}\
+    *,*::before,*::after{-webkit-tap-highlight-color:transparent!important;-webkit-touch-callout:none!important;\
+    -webkit-user-select:none!important;user-select:none!important;-webkit-user-drag:none}\
+    input,textarea,select,[contenteditable],[contenteditable] *{-webkit-user-select:text!important;\
+    user-select:text!important;-webkit-touch-callout:default!important}
     """
 
-    /// Orbit's look, before the page's own CSS; zero specificity so any page rule wins.
+    /// Always first: the policy, the fixed viewport and the native rules.
+    static let head = """
+    <meta http-equiv="Content-Security-Policy" content="\(contentSecurityPolicy)">\
+    <meta name="viewport" content="\(viewport)">\
+    <style id="orbit-system">\(systemStyle)</style>
+    """
+
+    /// Orbit's element defaults, before the page's own CSS; zero specificity so any page rule wins.
+    /// `web.baseStyle: false` leaves them out.
     static let baseStyle = """
-    <style id="orbit-base">:where(html){color-scheme:light dark;background:transparent;color:var(--orbit-text);\
-    font:-apple-system-body;font-family:system-ui,-apple-system,sans-serif;font-size:var(--orbit-font-size,17px)}\
+    <style id="orbit-base">:where(html){background:transparent;color:var(--orbit-text);font-size:var(--orbit-font-size,17px)}\
     :where(body){margin:0;padding:calc(var(--orbit-safe-top,0px) + 12px) calc(var(--orbit-safe-right,0px) + 16px) \
     calc(var(--orbit-safe-bottom,0px) + 16px) calc(var(--orbit-safe-left,0px) + 16px)}\
     :where(a){color:var(--orbit-tint)}:where(button){font:inherit;color:var(--orbit-tint);background:var(--orbit-surface);\
     border:0;border-radius:var(--orbit-radius);padding:10px 14px}</style>
     """
 
+    /// Orbit's component kit (docs/orbit.d.ts lists the classes), always present: the reset, the system font,
+    /// fallback theme variables, safe-area helpers and list, card, button, input and checkbox styles in Orbit's
+    /// look. Zero specificity, after the base style, so the page's own rules still win.
+    static let kitCSS = """
+    :where(*,*::before,*::after){box-sizing:border-box}\
+    :where(:root){--orbit-tint:#007aff;--orbit-bg:light-dark(#f2f2f7,#000);--orbit-surface:light-dark(#fff,#1c1c1e);\
+    --orbit-text:light-dark(#000,#fff);--orbit-secondary:light-dark(#6c6c70,#98989f);--orbit-radius:12px;\
+    --orbit-separator:color-mix(in srgb,var(--orbit-secondary) 28%,transparent);\
+    --orbit-destructive:light-dark(#ff3b30,#ff453a);color-scheme:light dark;\
+    font-family:-apple-system,system-ui,"SF Pro Text","Helvetica Neue",sans-serif;line-height:1.3}\
+    :where(.orbit-safe){padding:var(--orbit-safe-top,0px) var(--orbit-safe-right,0px) var(--orbit-safe-bottom,0px) \
+    var(--orbit-safe-left,0px)}\
+    :where(.orbit-safe-top){padding-top:var(--orbit-safe-top,0px)}\
+    :where(.orbit-safe-bottom){padding-bottom:var(--orbit-safe-bottom,0px)}\
+    :where(.orbit-stack){display:flex;flex-direction:column;gap:16px}\
+    :where(.orbit-title){font-size:2em;font-weight:700;letter-spacing:-0.02em;margin:4px 0 0}\
+    :where(.orbit-section-header){font-size:0.8em;font-weight:500;text-transform:uppercase;letter-spacing:0.04em;\
+    color:var(--orbit-secondary);margin:20px 16px 6px}\
+    :where(.orbit-list){display:flex;flex-direction:column;background:var(--orbit-surface);\
+    border-radius:var(--orbit-radius);overflow:hidden;margin:0;padding:0;list-style:none}\
+    :where(.orbit-row){display:flex;align-items:center;gap:12px;min-height:44px;padding:11px 16px;width:100%;\
+    margin:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left}\
+    :where(.orbit-row+.orbit-row){box-shadow:inset 0 0.5px 0 var(--orbit-separator)}\
+    :where(button.orbit-row:active,a.orbit-row:active,label.orbit-row:active){background:var(--orbit-separator)}\
+    :where(a.orbit-row){text-decoration:none}\
+    :where(.orbit-row-body){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}\
+    :where(.orbit-row-title){overflow-wrap:anywhere}\
+    :where(.orbit-row-detail){font-size:0.82em;color:var(--orbit-secondary)}\
+    :where(.orbit-row-accessory){color:var(--orbit-secondary);font-size:0.9em;flex:none}\
+    :where(.orbit-card){background:var(--orbit-surface);border-radius:var(--orbit-radius);padding:16px}\
+    :where(.orbit-button){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;\
+    padding:0 18px;border:0;border-radius:var(--orbit-radius);font:inherit;font-weight:600;\
+    background:var(--orbit-tint);color:#fff;text-decoration:none;transition:opacity .15s}\
+    :where(.orbit-button.secondary){background:var(--orbit-surface);color:var(--orbit-tint)}\
+    :where(.orbit-button.destructive){background:var(--orbit-surface);color:var(--orbit-destructive)}\
+    :where(.orbit-button:active){opacity:.6}:where(.orbit-button:disabled){opacity:.4}\
+    :where(.orbit-input){display:block;width:100%;min-height:44px;padding:10px 14px;border:0;\
+    border-radius:var(--orbit-radius);background:var(--orbit-surface);color:var(--orbit-text);font:inherit;font-size:max(16px,1em)}\
+    :where(.orbit-input::placeholder){color:var(--orbit-secondary)}\
+    :where(.orbit-input:focus){outline:2px solid var(--orbit-tint);outline-offset:-2px}\
+    :where(.orbit-checkbox){-webkit-appearance:none;appearance:none;flex:none;width:24px;height:24px;margin:0;\
+    border-radius:50%;border:2px solid var(--orbit-separator);background:transparent center/14px no-repeat;\
+    transition:background-color .15s}\
+    :where(.orbit-checkbox:checked){border-color:var(--orbit-tint);background-color:var(--orbit-tint);\
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath \
+    d='M2.5 7.5l3 3 6-7' fill='transparent' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}\
+    :where(.orbit-empty){display:flex;flex-direction:column;align-items:center;gap:6px;padding:48px 24px;\
+    text-align:center;color:var(--orbit-secondary)}\
+    :where(.orbit-empty strong){color:var(--orbit-text);font-size:1.1em}\
+    :where(.orbit-loading){color:var(--orbit-secondary);animation:orbit-pulse 1.2s ease-in-out infinite alternate}\
+    @keyframes orbit-pulse{from{opacity:1}to{opacity:.4}}
+    """
+
+    static let kitStyle = "<style id=\"orbit-kit\">\(kitCSS)</style>"
+
+    /// The user script that runs before the page: any viewport the page sets is overwritten with Orbit's, and
+    /// pinch gestures are swallowed, so a page can neither zoom nor forget the rules.
+    static let nativeScript = #"""
+    (() => {
+      "use strict";
+      const content = "__ORBIT_VIEWPORT__";
+      const fix = () => {
+        for (const meta of document.querySelectorAll('meta[name="viewport" i]')) {
+          if (meta.getAttribute("content") !== content) meta.setAttribute("content", content);
+        }
+      };
+      new MutationObserver(fix).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["content", "name"] });
+      document.addEventListener("DOMContentLoaded", fix);
+      for (const type of ["gesturestart", "gesturechange"]) document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+    })();
+    """#.replacingOccurrences(of: "__ORBIT_VIEWPORT__", with: viewport)
+
     /// The page with Orbit's head in front of everything but the doctype. A `<meta>` before `<html>` still lands
     /// in the head, so the policy applies before the page's first tag.
     static func prepare(_ web: MiniAppWeb) -> String {
-        let inserted = head + (web.baseStyle == false ? "" : baseStyle)
+        let inserted = head + (web.baseStyle == false ? "" : baseStyle) + kitStyle
         let html = web.html
         let trimmed = html.drop { $0.isWhitespace }
         if trimmed.prefix(9).lowercased() == "<!doctype", let end = trimmed.firstIndex(of: ">") {

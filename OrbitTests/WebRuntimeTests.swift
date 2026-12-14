@@ -337,6 +337,42 @@ struct WebRuntimeTests {
         #expect(bare.contains("orbit-system"))
     }
 
+    @Test func everyPageGetsTheNativeRulesAndTheKit() {
+        for page in [MiniAppWeb(html: "<html><head><meta name=\"viewport\" content=\"width=device-width\"></head><body></body></html>"),
+                     MiniAppWeb(html: "<html><body>x</body></html>", baseStyle: false)] {
+            let prepared = WebAppDocument.prepare(page)
+            #expect(prepared.contains("<meta name=\"viewport\" content=\"\(WebAppDocument.viewport)\">"))
+            #expect(prepared.contains("id=\"orbit-kit\""))
+            #expect(prepared.contains("id=\"orbit-system\""))
+        }
+        for rule in ["maximum-scale=1", "user-scalable=no", "viewport-fit=cover", "initial-scale=1"] {
+            #expect(WebAppDocument.viewport.contains(rule), "\(rule)")
+        }
+        let system = WebAppDocument.systemStyle
+        for rule in ["-webkit-text-size-adjust:100%!important", "-webkit-tap-highlight-color:transparent!important",
+                     "-webkit-touch-callout:none!important", "user-select:none!important", "touch-action:manipulation",
+                     "input,textarea,select,[contenteditable]", "user-select:text!important"] {
+            #expect(system.contains(rule), "\(rule)")
+        }
+        let script = WebAppDocument.nativeScript
+        #expect(script.contains("\"\(WebAppDocument.viewport)\""))
+        #expect(script.contains("MutationObserver") && script.contains("gesturestart"))
+        for name in ["orbit-list", "orbit-row", "orbit-card", "orbit-button", "orbit-button.secondary", "orbit-button.destructive",
+                     "orbit-input", "orbit-checkbox", "orbit-checkbox:checked", "orbit-section-header", "orbit-empty", "orbit-safe",
+                     "min-height:44px", "box-sizing:border-box", "-apple-system", "light-dark("] {
+            #expect(WebAppDocument.kitCSS.contains(name), "\(name)")
+        }
+        #expect(!WebAppDocument.kitCSS.contains("`") && !WebAppDocument.kitCSS.contains("${"))
+    }
+
+    /// The agent skill's test harness injects the same kit, so a page looks there as it does in Orbit.
+    @Test func agentHarnessUsesTheSameKit() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let skill = try String(contentsOf: root.appending(path: "integrations/executor-orbit/skills/agent-webapp/SKILL.md"), encoding: .utf8)
+        #expect(skill.contains(WebAppDocument.kitCSS))
+        #expect(skill.contains(WebAppDocument.viewport))
+    }
+
     @Test func eachAppKeepsItsOwnStorage() throws {
         let agenda = try Self.agenda()
         var other = agenda
