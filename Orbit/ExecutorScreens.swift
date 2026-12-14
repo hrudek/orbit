@@ -22,7 +22,7 @@ struct ExecutorScreen: View {
                 if let approvals = executor.account?.approvalTitle {
                     LabeledContent("Approvals", value: approvals)
                 }
-                if let error = executor.lastError {
+                if let error = executor.lastError, error != executor.detectionFailure {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
                 }
@@ -52,8 +52,6 @@ struct ExecutorScreen: View {
         }
     }
 
-    /// What Orbit found in Executor. While a lookup runs it says so, and "None" only follows a finished check, so
-    /// an offline phone does not claim there is no account.
     @ViewBuilder private var detectedSection: some View {
         let discovery = executor.discovery
         Section {
@@ -72,7 +70,7 @@ struct ExecutorScreen: View {
                     } else if executor.isDetecting {
                         Self.checking("Checking accounts…")
                     } else {
-                        Text(executor.accountsChecked ? "None found" : "Not checked")
+                        Text(executor.accountsChecked && executor.detectionFailure == nil ? "None" : "Not checked")
                     }
                 }
             }
@@ -88,8 +86,8 @@ struct ExecutorScreen: View {
                 }
             }
             if let failure = executor.detectionFailure, !executor.isDetecting {
-                Label(failure, systemImage: "wifi.exclamationmark")
-                    .foregroundStyle(.orange)
+                Label("Couldn’t check for a T3 Code account. \(failure)", systemImage: "wifi.exclamationmark")
+                    .foregroundStyle(.secondary)
             }
             Button(executor.detectionFailure == nil ? "Re-detect" : "Retry", systemImage: "arrow.clockwise") {
                 Task { await executor.redetect() }
@@ -100,10 +98,8 @@ struct ExecutorScreen: View {
         } footer: {
             if discovery.t3AccountID != nil {
                 Text("Orbit reads these from Executor and T3 Code. Changes to Orbit go to the T3 Code project with the repository \(ExecutorConfig.repository ?? "–") or named “Orbit”.")
-            } else if executor.detectionFailure != nil {
-                Text("Orbit couldn’t check for a T3 Code account. Tasks and builds in T3 Code stay off until a check succeeds.")
-            } else if executor.accountsChecked {
-                Text("Executor shows Orbit no T3 Code account. Without one, tasks and builds in T3 Code stay off.")
+            } else if executor.accountsChecked && executor.detectionFailure == nil {
+                Text("No T3 Code account found. Without one, tasks and builds in T3 Code stay off.")
             }
         }
     }
@@ -176,9 +172,9 @@ struct ExecutorScreen: View {
                         ForEach(issues, id: \.self) { Text($0) }
                             .font(.footnote)
                     } label: {
-                        Text(Self.summary(of: report) + " · \(issues.count) need attention")
+                        Text(issues.count == 1 ? "1 issue needs attention" : "\(issues.count) issues need attention")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.orange)
                     }
                 }
             }
@@ -251,8 +247,6 @@ struct ExecutorScreen: View {
     }
 }
 
-/// One conflict and its two ways out. Each says what it does to which copy and asks first, since both replace a
-/// version; while one runs both are disabled.
 private struct ConflictRow: View {
     let id: String
     let executor: ExecutorService
@@ -264,72 +258,108 @@ private struct ConflictRow: View {
         var id: Self { self }
     }
 
-    /// Executor deleted the app, so taking its side removes the copy on this iPhone.
-    private var deletedInExecutor: Bool {
-        executor.syncState.apps[id]?.conflict.map { $0.manifest == nil } ?? false
+    private var kind: ExecutorSyncState.ConflictKind {
+        executor.syncState.apps[id]?.conflictKind ?? .changedInBoth
     }
+
+    private var name: String { executor.appName(id: id) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
             HStack {
-                Text(id)
+                Text(name)
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 if resolving {
                     ProgressView()
                 } else {
-                    OrbitBadge(text: deletedInExecutor ? "Deleted in Executor" : "Changed in both", color: .orange)
+                    OrbitBadge(text: badge, color: .orange)
                 }
             }
             ViewThatFits {
                 HStack { buttons }
                 VStack(alignment: .leading, spacing: OrbitSpacing.xs) { buttons }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.borderless)
             .font(.footnote)
             .disabled(resolving)
         }
-        .confirmationDialog(title, isPresented: Binding { choice != nil } set: { if !$0 { choice = nil } },
+        .confirmationDialog(choice.map(title) ?? "", isPresented: Binding { choice != nil } set: { if !$0 { choice = nil } },
                             titleVisibility: .visible, presenting: choice) { choice in
-            switch choice {
-            case .useExecutor:
-                Button(deletedInExecutor ? "Delete local copy" : "Use Executor version", role: .destructive) { resolve(keepPhone: false) }
-            case .keepPhone:
-                Button("Keep this iPhone’s version") { resolve(keepPhone: true) }
-            }
+            Button(label(choice), role: isDestructive(choice) ? .destructive : nil) { resolve(choice) }
             Button("Cancel", role: .cancel) {}
         } message: { choice in
-            switch choice {
-            case .useExecutor:
-                Text(deletedInExecutor
-                     ? "Executor deleted “\(id)”. The copy on this iPhone is deleted too."
-                     : "The version on this iPhone is replaced by Executor’s.")
-            case .keepPhone:
-                Text(deletedInExecutor
-                     ? "“\(id)” is saved to Executor again."
-                     : "Executor’s version is replaced by the one on this iPhone.")
-            }
+            Text(message(choice))
         }
     }
 
     @ViewBuilder private var buttons: some View {
-        Button(deletedInExecutor ? "Delete local copy" : "Use Executor version", role: deletedInExecutor ? .destructive : nil) {
-            choice = .useExecutor
-        }
-        Button("Keep this iPhone’s version") { choice = .keepPhone }
-    }
-
-    private var title: String {
-        switch choice {
-        case .useExecutor: deletedInExecutor ? "Delete “\(id)” from this iPhone?" : "Use Executor’s version of “\(id)”?"
-        case .keepPhone, nil: "Keep this iPhone’s version of “\(id)”?"
+        ForEach([Choice.useExecutor, .keepPhone]) { choice in
+            Button(label(choice), role: isDestructive(choice) ? .destructive : nil) { self.choice = choice }
+                .orbitHitTarget()
         }
     }
 
-    private func resolve(keepPhone: Bool) {
+    private var badge: String {
+        switch kind {
+        case .changedInBoth: "Changed in both"
+        case .deletedInExecutor: "Deleted in Executor"
+        case .deletedOnIPhone: "Deleted on this iPhone"
+        }
+    }
+
+    private func label(_ choice: Choice) -> String {
+        switch (kind, choice) {
+        case (.deletedInExecutor, .useExecutor): "Delete from this iPhone"
+        case (.deletedOnIPhone, .useExecutor): "Restore from Executor"
+        case (.deletedOnIPhone, .keepPhone): "Delete from Executor"
+        case (_, .useExecutor): "Use Executor version"
+        case (_, .keepPhone): "Keep this iPhone’s version"
+        }
+    }
+
+    private func isDestructive(_ choice: Choice) -> Bool {
+        switch (kind, choice) {
+        case (.deletedInExecutor, .useExecutor), (.deletedOnIPhone, .keepPhone): true
+        default: false
+        }
+    }
+
+    private func title(_ choice: Choice) -> String {
+        switch (kind, choice) {
+        case (.deletedInExecutor, .useExecutor): "Delete “\(name)” from this iPhone?"
+        case (.deletedOnIPhone, .useExecutor): "Restore “\(name)” from Executor?"
+        case (.deletedOnIPhone, .keepPhone): "Delete “\(name)” from Executor?"
+        case (_, .useExecutor): "Use Executor version of “\(name)”?"
+        case (_, .keepPhone): "Keep this iPhone’s version of “\(name)”?"
+        }
+    }
+
+    private func message(_ choice: Choice) -> String {
+        let publishing = executor.publishMiniApps
+        return switch (kind, choice) {
+        case (.changedInBoth, .useExecutor):
+            "The version on this iPhone is replaced by Executor’s."
+        case (.changedInBoth, .keepPhone):
+            publishing ? "Executor’s version is replaced by the one on this iPhone."
+                : "This iPhone keeps its version. Executor’s stays as it is until Save to Executor is on."
+        case (.deletedInExecutor, .useExecutor):
+            "Executor deleted “\(name)”. The copy on this iPhone is deleted too."
+        case (.deletedInExecutor, .keepPhone):
+            publishing ? "“\(name)” is saved to Executor again."
+                : "“\(name)” stays on this iPhone only until Save to Executor is on."
+        case (.deletedOnIPhone, .useExecutor):
+            "Executor’s version of “\(name)” comes back to this iPhone."
+        case (.deletedOnIPhone, .keepPhone):
+            publishing ? "“\(name)” is deleted from Executor too."
+                : "The deletion stays on this iPhone until Save to Executor is on; then “\(name)” is deleted from Executor too."
+        }
+    }
+
+    private func resolve(_ choice: Choice) {
         resolving = true
         Task {
-            await executor.resolveConflict(id: id, keepPhone: keepPhone)
+            await executor.resolveConflict(id: id, keepPhone: choice == .keepPhone)
             resolving = false
         }
     }
@@ -352,7 +382,8 @@ private struct T3TaskRow: View {
                 if let link = task.link {
                     Button("Open") { openURL(link) }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel("Open in T3 Code")
+                        .orbitHitTarget()
+                        .accessibilityLabel("Open “\(task.title)” in T3 Code")
                 }
             }
             .font(.footnote)
@@ -487,8 +518,7 @@ struct ExecutorApprovalAlert: ViewModifier {
     }
 }
 
-/// The row a send-to-T3 sheet shows until T3 Code answers; the sheet cannot be dismissed meanwhile.
-struct T3SendingRow: View {
+private struct T3SendingRow: View {
     var body: some View {
         HStack(spacing: OrbitSpacing.xs) {
             ProgressView()

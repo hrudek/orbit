@@ -51,6 +51,17 @@ struct ExecutorSyncState: Codable, Equatable, Sendable {
         /// The source the next put sends instead of Orbit's own, e.g. a T3 Code app restored on the phone, so
         /// its edits keep going to T3 Code. Dropped once the put went through.
         var publishAs: String?
+
+        /// Which sides changed or deleted the app, so Settings can name what each choice does.
+        var conflictKind: ConflictKind? {
+            guard let conflict else { return nil }
+            if conflict.manifest == nil { return .deletedInExecutor }
+            return deletedOnPhone ? .deletedOnIPhone : .changedInBoth
+        }
+    }
+
+    enum ConflictKind: Equatable, Sendable {
+        case changedInBoth, deletedInExecutor, deletedOnIPhone
     }
 
     /// Executor changed a mini-app that was also changed or deleted on the phone.
@@ -285,7 +296,7 @@ struct MiniAppSyncApplier: Sendable {
     func validated(_ json: JSONValue?, id: String) -> Result<MiniAppManifest, Rejection> {
         guard let json, let data = try? json.encoded(),
               let manifest = try? MiniAppManifest.decode(data) else { return .failure(Rejection(message: "manifest unreadable")) }
-        guard manifest.id == id else { return .failure(Rejection(message: "Manifest-ID \(manifest.id) passt nicht")) }
+        guard manifest.id == id else { return .failure(Rejection(message: "manifest id \(manifest.id) doesn’t match")) }
         if let issue = MiniAppValidator.issues(in: manifest).first { return .failure(Rejection(message: issue.description)) }
         return .success(manifest)
     }

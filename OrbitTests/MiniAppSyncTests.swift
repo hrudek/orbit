@@ -112,6 +112,7 @@ struct MiniAppSyncTests {
         #expect(report.conflicts.map(\.id) == ["wasser"])
         #expect(store.manifest(id: "wasser")?.name == "Lokal")
         #expect(state.apps["wasser"]?.conflict == .init(revision: 4, source: nil, manifest: nil))
+        #expect(state.apps["wasser"]?.conflictKind == .deletedInExecutor)
         #expect(state.conflicts == ["wasser"])
         #expect(state.revision == 4)
     }
@@ -124,6 +125,7 @@ struct MiniAppSyncTests {
         #expect(report.conflicts == [.init(id: "wasser", reason: "changed on both sides")])
         #expect(store.manifest(id: "wasser")?.name == "Lokal")
         #expect(state.apps["wasser"]?.conflict?.manifest?["name"] == "Fremd")
+        #expect(state.apps["wasser"]?.conflictKind == .changedInBoth)
 
         let same = applier.apply(MiniAppChangeSet(revision: 6, changes: [Self.put("wasser", revision: 6, name: "Lokal", version: 2)]),
                                  to: &state)
@@ -274,6 +276,7 @@ struct MiniAppSyncTests {
 
         let first = try await syncer.sync(push: false) { _ in .accept }
         #expect(first.conflicts == [.init(id: "wasser", reason: "deleted on this iPhone, changed in Executor")])
+        #expect(stateStore.load().apps["wasser"]?.conflictKind == .deletedOnIPhone)
         #expect(store.manifest(id: "wasser") == nil)
 
         _ = try await syncer.resolve(id: "wasser", keepPhone: true)

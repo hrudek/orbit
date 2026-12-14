@@ -162,6 +162,8 @@ final class ExecutorService {
         needsSignIn = false
         account = nil
         discovery = ExecutorDiscovery()
+        accountsChecked = false
+        detectionFailure = nil
         discoveryStore.save(nil)
         workspaceStore.save(nil)
         lastError = nil
@@ -296,7 +298,7 @@ final class ExecutorService {
             lastSync = .now
             if report.signInRequired { needsSignIn = true }
             lastError = report.failed.isEmpty ? nil
-                : "Nicht synchronisiert: " + report.failed.map { "\($0.id) (\($0.reason))" }.joined(separator: ", ")
+                : "Not synced: " + report.failed.map { "\($0.id) (\($0.reason))" }.joined(separator: ", ")
             if report.changedApps { miniAppsChanged() }
         } catch {
             report(error)
@@ -319,7 +321,7 @@ final class ExecutorService {
             do {
                 try await recorded.value
             } catch {
-                report(error, prefix: "„\(manifest.name)“ ist nur auf diesem iPhone gespeichert.")
+                report(error, prefix: "“\(manifest.name)” is saved only on this iPhone.")
             }
             syncState = syncer.state()
             await sync()
@@ -341,6 +343,11 @@ final class ExecutorService {
     }
 
     /// "Use Executor version" or "Keep this iPhone's version".
+    /// The name to show for a synced app: this iPhone's copy, else Executor's conflicting version, else the id.
+    func appName(id: String) -> String {
+        syncer.applier.store.manifest(id: id)?.name ?? syncState.apps[id]?.conflict?.manifest?["name"]?.string ?? id
+    }
+
     func resolveConflict(id: String, keepPhone: Bool) async {
         do {
             if try await syncer.resolve(id: id, keepPhone: keepPhone) { miniAppsChanged() }

@@ -201,8 +201,6 @@ struct SettingsScreen: View {
 
     private var night: Bool { colorScheme == .dark }
 
-    /// The picker is hidden while a photo loads, so picks cannot finish out of order; a failure keeps the current
-    /// wallpaper.
     private func usePhoto(_ item: PhotosPickerItem) async {
         loadingPhoto = true
         defer {
@@ -285,17 +283,19 @@ struct SettingsPageView<Content: View>: View {
                         .lineLimit(2)
                 }
             }
-            .padding(.leading, back != nil && !hasSystemColumn ? 0 : 6)
+            .padding(.leading, back != nil && !hasSystemColumn ? 0 : Self.targetOverhang)
             Spacer(minLength: OrbitSpacing.xxs)
             if let close, !hasSystemColumn {
                 circleButton("xmark", label: "Close", action: close)
             }
         }
-        // The 44 pt targets reach 6 pt past the visible circles, so the outer padding shrinks by as much.
-        .padding(.horizontal, OrbitSpacing.l - 6)
-        .padding(.top, OrbitSpacing.s - 6)
+        .padding(.horizontal, OrbitSpacing.l - Self.targetOverhang)
+        .padding(.top, OrbitSpacing.s - Self.targetOverhang)
         .padding(.bottom, OrbitSpacing.xxs)
     }
+
+    /// How far a 44 pt target reaches past its visible circle on each side.
+    private static var targetOverhang: CGFloat { (OrbitSpacing.minTarget - OrbitSpacing.smallControl) / 2 }
 
     private func circleButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {

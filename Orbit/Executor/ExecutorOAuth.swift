@@ -111,7 +111,7 @@ enum ExecutorOAuth {
             throw ExecutorError.signInFailed(value("error_description") ?? error)
         }
         guard let code = value("code"), !code.isEmpty else {
-            throw ExecutorError.signInFailed("Die Anmeldung hat keinen Code geliefert.")
+            throw ExecutorError.signInFailed("The sign-in returned no code.")
         }
         return code
     }
@@ -145,10 +145,10 @@ enum ExecutorOAuth {
         let json = try? JSONValue.decode(data)
         guard let access = json?["access_token"]?.string, !access.isEmpty else {
             let reason = json?["error_description"]?.string ?? json?["error"]?.string
-            throw ExecutorError.signInFailed(reason ?? "Executor hat kein Token ausgestellt.")
+            throw ExecutorError.signInFailed(reason ?? "Executor issued no token.")
         }
         if let type = json?["token_type"]?.string, type.lowercased() != "bearer" {
-            throw ExecutorError.signInFailed("Unbekannter Token-Typ \(type).")
+            throw ExecutorError.signInFailed("Unknown token type \(type).")
         }
         let expiresIn = json?["expires_in"]?.int
         return ExecutorTokens(accessToken: access,

@@ -146,7 +146,7 @@ actor ExecutorAuth: MCPAuthorizing {
             clientID = stored
         } else {
             let (data, response) = try await send(try ExecutorOAuth.registrationRequest(endpoint: metadata.registrationEndpoint))
-            guard (200..<300).contains(response.statusCode) else { throw ExecutorError.signInFailed("Registrierung (\(response.statusCode))") }
+            guard (200..<300).contains(response.statusCode) else { throw ExecutorError.signInFailed("registration (\(response.statusCode))") }
             clientID = try ExecutorOAuth.clientID(fromRegistration: data)
             try store.setClientID(clientID)
         }
