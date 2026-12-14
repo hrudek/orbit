@@ -463,7 +463,7 @@ private struct ChatGPTSignInRows: View {
         let waker = waker
         login = Task {
             let flow = ChatGPTDeviceLogin(sleep: { try await waker.sleep($0) })
-            let background = BackgroundAssertion(name: "ChatGPT-Anmeldung")
+            let background = BackgroundAssertion(name: "ChatGPT sign-in")
             defer { background.end() }
             do {
                 let code = try await flow.start()
