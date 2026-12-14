@@ -28,10 +28,12 @@ struct MiniAppSyncTests {
         {"revision": 9, "changes": [
           {"id": "hallo-orbit", "name": "Hallo Orbit", "version": 1, "revision": 3, "source": "claude-code", "deleted": false,
            "manifest": {"formatVersion": 1, "id": "hallo-orbit"}},
-          {"id": "e2e-test-2", "revision": 5, "updatedAt": "2026-12-13T00:06:26.275Z", "deleted": true}]}
+          {"id": "e2e-test-2", "revision": 5, "updatedAt": "2026-12-13T00:06:26.275Z", "deleted": true}], "hasMore": true}
         """.utf8))
         let changes = try MiniAppChangeSet(json: json)
         #expect(changes.revision == 9)
+        #expect(changes.hasMore)
+        #expect(try MiniAppChangeSet(json: ["revision": 1, "changes": []]).hasMore == false)
         #expect(changes.changes.map(\.id) == ["hallo-orbit", "e2e-test-2"])
         #expect(changes.changes[0].source == "claude-code")
         #expect(changes.changes[0].manifest?["id"] == "hallo-orbit")
@@ -655,19 +657,75 @@ struct MiniAppSyncTests {
         _ = try await syncer(executor, reader: "1/100").sync(push: false) { _ in .accept }
         #expect(executor.calls[1].input == ["sinceRevision": 5])
 
-        // After an update (here the newer build reads the manifest) the cursor goes back once.
-        let updated = FakeExecutor([
-            Self.changes(5, [Self.putJSON("neu", revision: 3, name: "Neu"), Self.putJSON("hallo", revision: 4)]),
-            Self.changes(5),
-        ])
+        // After an update (here the newer build reads the manifest) it is fetched by id; the cursor stays.
+        let updated = FakeExecutor([.value(Self.putJSON("neu", revision: 3, name: "Neu")), Self.changes(5), Self.changes(5)])
         let second = try await syncer(updated, reader: "2/101").sync(push: false) { _ in .accept }
-        #expect(updated.calls[0].input == ["sinceRevision": 2])
+        #expect(updated.calls.map(\.path) == ["tools.orbit.miniapps.get", "tools.orbit.miniapps.changes"])
+        #expect(updated.calls[0].input == ["id": "neu"])
+        #expect(updated.calls[1].input == ["sinceRevision": 5])
         #expect(second.written == ["neu"])
         #expect(store.manifest(id: "neu")?.name == "Neu")
         #expect(stateStore.load().revision == 5)
         #expect(stateStore.load().unreadable == nil)
         _ = try await syncer(updated, reader: "2/101").sync(push: false) { _ in .accept }
-        #expect(updated.calls[1].input == ["sinceRevision": 5])
+        #expect(updated.calls.count == 3)
+        #expect(updated.calls[2].input == ["sinceRevision": 5])
+    }
+
+    @Test func aRetriedAppThatIsGoneIsDroppedAndOneThatFailsIsKept() async throws {
+        try stateStore.save(ExecutorSyncState(revision: 5, unreadable: ["fort": 2, "weg": 3], reader: "1/100"))
+        let executor = FakeExecutor([Self.changes(5)])
+        executor.failures["tools.orbit.miniapps.get"] = .toolFailed(#"No app with id "weg". miniapps.list shows the stored ids."#)
+        _ = try await syncer(executor, reader: "2/101").sync(push: false) { _ in .accept }
+        #expect(stateStore.load().unreadable == nil)
+        #expect(stateStore.load().reader == "2/101")
+
+        try stateStore.save(ExecutorSyncState(revision: 5, unreadable: ["neu": 3], reader: "1/100"))
+        let failing = FakeExecutor([Self.changes(5)])
+        failing.failures["tools.orbit.miniapps.get"] = .server(502)
+        _ = try await syncer(failing, reader: "2/101").sync(push: false) { _ in .accept }
+        #expect(stateStore.load().unreadable == ["neu": 3])
+        #expect(stateStore.load().reader == "1/100")
+        #expect(stateStore.load().revision == 5)
+    }
+
+    @Test func pagesThroughTheFeedWhileHasMore() async throws {
+        let page = { (revision: Int, hasMore: Bool) -> ExecutorToolResult in
+            .value(["revision": .int(revision), "changes": [Self.putJSON("app\(revision)", revision: revision)], "hasMore": .bool(hasMore)])
+        }
+        let executor = FakeExecutor([page(1, true), page(2, true), page(3, false)])
+        let report = try await syncer(executor).sync(push: false) { _ in .accept }
+        #expect(executor.calls.map(\.input) == [["sinceRevision": 0], ["sinceRevision": 1], ["sinceRevision": 2]])
+        #expect(report.written == ["app1", "app2", "app3"])
+        #expect(stateStore.load().revision == 3)
+    }
+
+    @Test func aPageThatDoesNotMoveTheCursorEndsTheSync() async throws {
+        try blockWrites("app1")
+        let executor = FakeExecutor([.value(["revision": 1, "changes": [Self.putJSON("app1", revision: 1)], "hasMore": true])])
+        let report = try await syncer(executor).sync(push: false) { _ in .accept }
+        #expect(executor.calls.count == 1)
+        #expect(report.failed.map(\.id) == ["app1"])
+        #expect(stateStore.load().revision == 0)
+    }
+
+    /// `executor-sync.json` as builds before #48 wrote it: no `unreadable`, `reader` or `publishAs`.
+    @Test func decodesASyncStateWrittenByAnOlderBuild() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data("""
+        {"apps":{"hallo":{"deletedOnPhone":false,"fingerprint":"8f1c","revision":3,"source":"t3-code thread x"},\
+        "lokal":{"deletedOnPhone":false,"revision":0},\
+        "wasser":{"conflict":{"manifest":{"id":"wasser"},"revision":7,"source":"claude"},"deletedOnPhone":true,"fingerprint":"aa","revision":4}},\
+        "lastSync":"2026-12-10T08:30:00Z","revision":7}
+        """.utf8).write(to: stateStore.url)
+        let state = stateStore.load()
+        #expect(state.revision == 7)
+        #expect(state.lastSync == Date(timeIntervalSince1970: 1_796_891_400))
+        #expect(state.apps["hallo"] == .init(source: "t3-code thread x", revision: 3, fingerprint: "8f1c"))
+        #expect(state.apps["lokal"] == .init(revision: 0))
+        #expect(state.apps["wasser"]?.deletedOnPhone == true)
+        #expect(state.apps["wasser"]?.conflict == .init(revision: 7, source: "claude", manifest: ["id": "wasser"]))
+        #expect(state.unreadable == nil && state.reader == nil)
     }
 
     @Test func aLaterChangeSettlesAnUnreadableManifest() throws {
@@ -680,10 +738,6 @@ struct MiniAppSyncTests {
         _ = applier.apply(MiniAppChangeSet(revision: 5, changes: [Self.put("a", revision: 4), Self.delete("b", revision: 5)]), to: &state)
         #expect(state.unreadable == nil)
         #expect(store.manifest(id: "a") != nil)
-
-        state.reader = "old build"
-        state.retryUnreadable(reader: applier.reader)
-        #expect(state.revision == 5)
     }
 
     @Test func aConflictVersionThisBuildCannotReadIsNotInstalled() async throws {

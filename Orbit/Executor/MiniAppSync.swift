@@ -12,10 +12,13 @@ struct MiniAppChangeSet: Equatable, Sendable {
 
     var revision: Int
     var changes: [Change]
+    /// More changes follow: ask again with `revision`.
+    var hasMore = false
 
-    init(revision: Int, changes: [Change]) {
+    init(revision: Int, changes: [Change], hasMore: Bool = false) {
         self.revision = revision
         self.changes = changes
+        self.hasMore = hasMore
     }
 
     init(json: JSONValue) throws {
@@ -23,6 +26,7 @@ struct MiniAppChangeSet: Equatable, Sendable {
             throw ExecutorError.unreadableResponse("miniapps.changes")
         }
         self.revision = revision
+        hasMore = json["hasMore"]?.bool ?? false
         self.changes = try changes.map { change in
             guard let id = change["id"]?.string else { throw ExecutorError.unreadableResponse("Änderung ohne id") }
             return Change(id: id, revision: change["revision"]?.int ?? revision, deleted: change["deleted"]?.bool ?? false,
@@ -60,23 +64,11 @@ struct ExecutorSyncState: Codable, Equatable, Sendable {
     var revision = 0
     var apps: [String: SyncedApp] = [:]
     var lastSync: Date?
-    /// Changes this build could not read (e.g. a newer `formatVersion`), by id → revision. The cursor still
-    /// moves past them, so one unreadable app never blocks the feed; a build with another `reader` fetches
-    /// them again once (`retryUnreadable`).
+    /// Changes this build could not read, by id → revision; the cursor moves past them anyway. A build with
+    /// another `reader` fetches them again by id.
     var unreadable: [String: Int]?
-    /// `MiniAppSyncApplier.reader` of the build that recorded `unreadable`.
+    /// The `MiniAppSyncApplier.reader` that last read `unreadable`.
     var reader: String?
-
-    /// Moves the cursor back before the oldest change an older build could not read, once per new build.
-    /// Replaying the changes after it is harmless: what was applied already is unchanged.
-    mutating func retryUnreadable(reader: String) {
-        guard self.reader != reader else { return }
-        if let oldest = unreadable?.values.min() {
-            revision = min(revision, oldest - 1)
-        }
-        unreadable = nil
-        self.reader = reader
-    }
 
     mutating func markUnreadable(_ id: String, revision: Int?) {
         var ids = unreadable ?? [:]
@@ -162,8 +154,7 @@ struct MiniAppSyncReport: Equatable, Sendable {
 /// last sync is kept and reported as a conflict.
 struct MiniAppSyncApplier: Sendable {
     var store: MiniAppStore
-    /// Identifies what this build can read: a new format version or a new build (new validator rules)
-    /// retries the changes an older one skipped as unreadable.
+    /// This build's format version and build number; a new one retries what an older one could not read.
     var reader = Self.currentReader
 
     static let currentReader = "\(MiniAppManifest.currentFormatVersion)/\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")"
@@ -174,7 +165,7 @@ struct MiniAppSyncApplier: Sendable {
     }
 
     /// The cursor only moves past changes that were applied, skipped or recorded as a conflict; a manifest
-    /// this build cannot read is remembered in `state.unreadable` and fetched again by a newer build.
+    /// this build cannot read goes to `state.unreadable`.
     func apply(_ changeSet: MiniAppChangeSet, to state: inout ExecutorSyncState) -> MiniAppSyncReport {
         var report = MiniAppSyncReport()
         var firstFailure: Int?
@@ -389,20 +380,59 @@ final class MiniAppSyncer: Sendable {
         do {
             let value = try await client.perform(ExecutorConfig.Tool.miniAppGet, input: ["id": .string(id)], approve: approve)
             return .init(revision: value["revision"]?.int ?? 0, source: value["source"]?.string, manifest: value["manifest"])
-        } catch ExecutorError.toolFailed(let message) where message.contains("No app with id") || message.contains("No mini-app with id") {
+        } catch ExecutorError.toolFailed(let message) where Self.isMissing(message) {
             return .init(revision: 0, manifest: nil)
         }
     }
 
+    /// At most this many pages of the change feed per sync; the next sync goes on from the saved cursor.
+    static let maxPages = 20
+
     private func pull(_ state: inout ExecutorSyncState, approve: @escaping Approver) async throws -> MiniAppSyncReport {
-        state.retryUnreadable(reader: applier.reader)
-        let value = try await client.perform(ExecutorConfig.Tool.miniAppChanges,
-                                             input: ["sinceRevision": .int(state.revision)], approve: approve)
-        let changes = try MiniAppChangeSet(json: value)
-        let report = files.withLock { applier.apply(changes, to: &state) }
-        state.lastSync = now()
+        var report = try await retryUnreadable(&state, approve: approve)
+        for _ in 0..<Self.maxPages {
+            let cursor = state.revision
+            let value = try await client.perform(ExecutorConfig.Tool.miniAppChanges, input: ["sinceRevision": .int(cursor)], approve: approve)
+            let changes = try MiniAppChangeSet(json: value)
+            report.merge(files.withLock { applier.apply(changes, to: &state) })
+            state.lastSync = now()
+            try stateStore.save(state)
+            guard changes.hasMore, state.revision > cursor else { break }
+        }
+        return report
+    }
+
+    /// A new build reads the apps an older one skipped again, each by id with `get`. One that is gone is dropped
+    /// (the feed brings its deletion); one whose fetch or write fails is kept for the next sync.
+    private func retryUnreadable(_ state: inout ExecutorSyncState, approve: @escaping Approver) async throws -> MiniAppSyncReport {
+        guard state.reader != applier.reader else { return MiniAppSyncReport() }
+        let skipped = state.unreadable ?? [:]
+        var kept: [String: Int] = [:]
+        var changes: [MiniAppChangeSet.Change] = []
+        for (id, revision) in skipped.sorted(by: { $0.key < $1.key }) {
+            do {
+                let value = try await client.perform(ExecutorConfig.Tool.miniAppGet, input: ["id": .string(id)], approve: approve)
+                changes.append(.init(id: id, revision: value["revision"]?.int ?? revision, deleted: false,
+                                     source: value["source"]?.string, manifest: value["manifest"]))
+            } catch ExecutorError.toolFailed(let message) where Self.isMissing(message) {
+            } catch ExecutorError.unauthorized {
+                throw ExecutorError.unauthorized
+            } catch {
+                kept[id] = revision
+            }
+        }
+        state.unreadable = nil
+        let report = files.withLock { applier.apply(MiniAppChangeSet(revision: state.revision, changes: changes), to: &state) }
+        for item in report.failed { kept[item.id] = skipped[item.id] }
+        for (id, revision) in kept { state.markUnreadable(id, revision: revision) }
+        if kept.isEmpty { state.reader = applier.reader }
         try stateStore.save(state)
         return report
+    }
+
+    /// `get`'s answer for an id Executor does not have (any more).
+    private static func isMissing(_ message: String) -> Bool {
+        message.contains("No app with id") || message.contains("No mini-app with id")
     }
 
     /// Pushes every app on its own, so one that keeps failing does not hold back the others.

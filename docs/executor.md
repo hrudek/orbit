@@ -13,8 +13,8 @@ The code lives in `Orbit/Executor/` (logic, unit-tested) and `Orbit/ExecutorScre
   `ASWebAuthenticationSession`. On the consent page, pick the scoped connection "Orbit iPhone"
   (apps Orbit and T3 Code), so the phone reaches nothing else. Access tokens are refreshed before
   they expire and after a 401. "Trennen" revokes the refresh token.
-- **Personal access token** (fallback). It goes to `https://mcp.executor.sh/org/hrudek/mcp` and carries
-  all of the owner's permissions; it cannot be scoped.
+- **Personal access token** (fallback). Orbit reads its organization from `/mcp/whoami`; it then goes to
+  `https://mcp.executor.sh/org/<organization>/mcp` and carries all of the owner's permissions; it cannot be scoped.
 
 Client id, tokens and the personal token are kept only in the app's Keychain (this device only,
 after first unlock, never synced, not shared with the widgets), like the AI keys.
@@ -34,7 +34,7 @@ repeats the original call. If the refresh token is rejected (`invalid_grant`), E
 
 Orbit syncs on launch and on foreground (at most once a minute), on pull-to-refresh, on
 „Jetzt synchronisieren“, and after an app is saved or deleted on the phone. Each sync first pulls
-`orbit.miniapps.changes` since the last revision, then, with „In Executor speichern“ on (the default),
+`orbit.miniapps.changes` since the last revision (page after page while `hasMore`, at most 20 per sync), then, with „In Executor speichern“ on (the default),
 pushes the phone's changes. A save writes its file at once; its sync state, deletes and syncs go through
 one queue, and a push skips an app whose save is not recorded yet, so they never overwrite each
 other's files or state. A deletion Orbit pushed keeps its revision, so its echo in the next pull is
@@ -54,6 +54,9 @@ leaves a tombstone until Executor has deleted the app too. Pulling then works li
   the phone's version (or deletion) on the next push.
 - A change that cannot be written (a file error) is not marked as synced. The cursor stays before it, so the
   next sync retries it.
+- A manifest this build cannot read (a newer `formatVersion` or validator rule) is skipped and remembered in
+  `unreadable`; the cursor moves on. The first sync of a newer build reads those apps again with
+  `orbit.miniapps.get`.
 
 Pushing calls `orbit.miniapps.put` (source „Orbit iOS“) for apps whose fingerprint changed, and
 `orbit.miniapps.delete` for tombstones. Each put sends `baseRevision`, the revision both sides last
@@ -72,7 +75,8 @@ deletion reached Executor, is published as a new version instead of being delete
 ## T3 Code tasks
 
 "An T3 Code senden" is available in the "Neue App" and change sheets and in an app's menu.
-It calls `t3-code.t3_thread_launch` in the T3 project "Orbit", in a worktree from `origin/main`.
+It calls `t3-code.t3_thread_launch` with the T3 Code account and Orbit project found after sign-in (by
+repository, else the title "Orbit", else "No project"), in a worktree from `origin/main`.
 The prompt tells the agent to publish an app through the `orbit` app (no release needed) or, if
 native code is needed, to open a PR in hrudek/orbit. Launched threads are listed under "Aufgaben",
 and `t3_thread_read` updates their status. Apps the agent publishes arrive with the next sync.
