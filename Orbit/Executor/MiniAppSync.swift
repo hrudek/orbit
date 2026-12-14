@@ -57,6 +57,29 @@ struct ExecutorSyncState: Codable, Equatable, Sendable {
     var revision = 0
     var apps: [String: SyncedApp] = [:]
     var lastSync: Date?
+    /// Changes this build could not read (e.g. a newer `formatVersion`), by id → revision. The cursor still
+    /// moves past them, so one unreadable app never blocks the feed; a build with another `reader` fetches
+    /// them again once (`retryUnreadable`).
+    var unreadable: [String: Int]?
+    /// `MiniAppSyncApplier.reader` of the build that recorded `unreadable`.
+    var reader: String?
+
+    /// Moves the cursor back before the oldest change an older build could not read, once per new build.
+    /// Replaying the changes after it is harmless: what was applied already is unchanged.
+    mutating func retryUnreadable(reader: String) {
+        guard self.reader != reader else { return }
+        if let oldest = unreadable?.values.min() {
+            revision = min(revision, oldest - 1)
+        }
+        unreadable = nil
+        self.reader = reader
+    }
+
+    mutating func markUnreadable(_ id: String, revision: Int?) {
+        var ids = unreadable ?? [:]
+        ids[id] = revision
+        unreadable = ids.isEmpty ? nil : ids
+    }
 
     var conflicts: [String] {
         apps.filter { $0.value.conflict != nil }.keys.sorted()
@@ -136,17 +159,24 @@ struct MiniAppSyncReport: Equatable, Sendable {
 /// last sync is kept and reported as a conflict.
 struct MiniAppSyncApplier: Sendable {
     var store: MiniAppStore
+    /// Identifies what this build can read: a new format version or a new build (new validator rules)
+    /// retries the changes an older one skipped as unreadable.
+    var reader = Self.currentReader
+
+    static let currentReader = "\(MiniAppManifest.currentFormatVersion)/\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")"
 
     private enum Outcome {
         case unchanged, written, deleted
         case skipped(String), conflict(String), failed(String)
     }
 
-    /// The cursor only moves past changes that were applied, skipped for good or recorded as a conflict.
+    /// The cursor only moves past changes that were applied, skipped or recorded as a conflict; a manifest
+    /// this build cannot read is remembered in `state.unreadable` and fetched again by a newer build.
     func apply(_ changeSet: MiniAppChangeSet, to state: inout ExecutorSyncState) -> MiniAppSyncReport {
         var report = MiniAppSyncReport()
         var firstFailure: Int?
         for change in changeSet.changes {
+            state.markUnreadable(change.id, revision: nil)
             switch apply(change, to: &state) {
             case .unchanged: break
             case .written: report.written.append(change.id)
@@ -198,9 +228,11 @@ struct MiniAppSyncApplier: Sendable {
         }
 
         let manifest: MiniAppManifest
-        switch validated(change) {
+        switch validated(change.manifest, id: change.id) {
         case .success(let value): manifest = value
-        case .failure(let reason): return .skipped(reason.message)
+        case .failure(let reason):
+            state.markUnreadable(change.id, revision: change.revision)
+            return .skipped(reason.message)
         }
         let remote = MiniAppFingerprint.of(manifest)
         if let local, MiniAppFingerprint.of(local) == remote {
@@ -224,9 +256,11 @@ struct MiniAppSyncApplier: Sendable {
     private func applyUnknown(_ change: MiniAppChangeSet.Change, local: MiniAppManifest?, to state: inout ExecutorSyncState) -> Outcome {
         if change.deleted { return local == nil ? .unchanged : .skipped("nur auf diesem iPhone") }
         let manifest: MiniAppManifest
-        switch validated(change) {
+        switch validated(change.manifest, id: change.id) {
         case .success(let value): manifest = value
-        case .failure(let reason): return .skipped(reason.message)
+        case .failure(let reason):
+            state.markUnreadable(change.id, revision: change.revision)
+            return .skipped(reason.message)
         }
         let remote = MiniAppFingerprint.of(manifest)
         if let local {
@@ -246,14 +280,16 @@ struct MiniAppSyncApplier: Sendable {
         return .written
     }
 
-    private struct Rejection: Error {
+    struct Rejection: LocalizedError {
         var message: String
+        var errorDescription: String? { message }
     }
 
-    private func validated(_ change: MiniAppChangeSet.Change) -> Result<MiniAppManifest, Rejection> {
-        guard let json = change.manifest, let data = try? json.encoded(),
+    /// Executor's manifest as this build reads and validates it.
+    func validated(_ json: JSONValue?, id: String) -> Result<MiniAppManifest, Rejection> {
+        guard let json, let data = try? json.encoded(),
               let manifest = try? MiniAppManifest.decode(data) else { return .failure(Rejection(message: "Manifest nicht lesbar")) }
-        guard manifest.id == change.id else { return .failure(Rejection(message: "Manifest-ID \(manifest.id) passt nicht")) }
+        guard manifest.id == id else { return .failure(Rejection(message: "Manifest-ID \(manifest.id) passt nicht")) }
         if let issue = MiniAppValidator.issues(in: manifest).first { return .failure(Rejection(message: issue.description)) }
         return .success(manifest)
     }
@@ -356,6 +392,7 @@ final class MiniAppSyncer: Sendable {
     }
 
     private func pull(_ state: inout ExecutorSyncState, approve: @escaping Approver) async throws -> MiniAppSyncReport {
+        state.retryUnreadable(reader: applier.reader)
         let value = try await client.perform(ExecutorConfig.Tool.miniAppChanges,
                                              input: ["sinceRevision": .int(state.revision)], approve: approve)
         let changes = try MiniAppChangeSet(json: value)
@@ -455,7 +492,8 @@ final class MiniAppSyncer: Sendable {
     }
 
     /// Settles a conflict. `keepPhone` keeps the phone's version, which the next push sends to Executor;
-    /// otherwise Executor's version (or deletion) replaces it. Returns whether mini-app files changed.
+    /// otherwise Executor's version (or deletion) replaces it; a version this build cannot read throws and
+    /// keeps the conflict. Returns whether mini-app files changed.
     func resolve(id: String, keepPhone: Bool) async throws -> Bool {
         try await queue.run { [self] in
             var state = stateStore.load()
@@ -469,7 +507,7 @@ final class MiniAppSyncer: Sendable {
                 }
                 state.apps[id] = known
             } else if let json = conflict.manifest {
-                let manifest = try MiniAppManifest.decode(json.encoded())
+                let manifest = try applier.validated(json, id: id).get()
                 try files.withLock { try applier.store.save(manifest) }
                 state.apps[id] = .init(source: conflict.source, revision: conflict.revision, fingerprint: MiniAppFingerprint.of(manifest))
                 changedFiles = true
