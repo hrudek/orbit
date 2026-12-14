@@ -14,6 +14,8 @@ struct SettingsScreen: View {
     @State private var photoError: String?
     @State private var restoreError: String?
     @State private var restoring: String?
+    @State private var forgetting: DeletedMiniApps.Entry?
+    @State private var loadingPhoto = false
     @State private var device = DeviceInfo.current
     @Environment(\.orbitTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
@@ -82,14 +84,23 @@ struct SettingsScreen: View {
                             .disabled(restoring != nil)
                     }
                 }
-                .swipeActions {
-                    Button("Forget", systemImage: "trash", role: .destructive) { model.forgetDeleted(entry) }
+                .swipeActions(allowsFullSwipe: false) {
+                    Button("Forget", systemImage: "trash", role: .destructive) { forgetting = entry }
+                        .disabled(restoring != nil)
                 }
             }
         } header: {
             Text("Recently deleted")
         } footer: {
             Text("Restore brings an app back as it was when you deleted it. Swipe to forget one for good.")
+        }
+        .confirmationDialog("Permanently forget “\(forgetting?.manifest.name ?? "")”?",
+                            isPresented: Binding { forgetting != nil } set: { if !$0 { forgetting = nil } },
+                            titleVisibility: .visible, presenting: forgetting) { entry in
+            Button("Forget permanently", role: .destructive) { model.forgetDeleted(entry) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Orbit can no longer restore it.")
         }
         .alert("Couldn’t restore", isPresented: Binding { restoreError != nil } set: { if !$0 { restoreError = nil } }) {
             Button("OK") {}
@@ -166,11 +177,20 @@ struct SettingsScreen: View {
                 .padding(.vertical, 6)
             }
             .scrollIndicators(.hidden)
-            PhotosPicker(selection: $photoItem, matching: .images) {
-                Label(photo.image == nil ? "Use a photo from Photos" : "Choose another photo", systemImage: "photo")
+            if loadingPhoto {
+                HStack(spacing: OrbitSpacing.xs) {
+                    ProgressView()
+                    Text("Preparing photo…")
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                PhotosPicker(selection: $photoItem, matching: .images) {
+                    Label(photo.image == nil ? "Use a photo from Photos" : "Choose another photo", systemImage: "photo")
+                }
             }
             if photo.image != nil {
                 Button("Remove photo", systemImage: "trash", role: .destructive, action: removePhoto)
+                    .disabled(loadingPhoto)
             }
         } header: {
             Text("Wallpaper")
@@ -181,8 +201,14 @@ struct SettingsScreen: View {
 
     private var night: Bool { colorScheme == .dark }
 
+    /// The picker is hidden while a photo loads, so picks cannot finish out of order; a failure keeps the current
+    /// wallpaper.
     private func usePhoto(_ item: PhotosPickerItem) async {
-        defer { photoItem = nil }
+        loadingPhoto = true
+        defer {
+            loadingPhoto = false
+            photoItem = nil
+        }
         do {
             guard let data = try await item.loadTransferable(type: Data.self) else { throw WallpaperPhotoError.unreadable }
             try await photo.set(data)
@@ -242,7 +268,7 @@ struct SettingsPageView<Content: View>: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: OrbitSpacing.xxs) {
             if let back, !hasSystemColumn {
                 circleButton("chevron.backward", label: "Back", action: back)
             }
@@ -251,21 +277,24 @@ struct SettingsPageView<Content: View>: View {
                     .font(.title2.bold())
                     .foregroundStyle(theme.primary)
                     .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
                 if let subtitle {
                     Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(theme.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
             }
-            Spacer(minLength: 4)
+            .padding(.leading, back != nil && !hasSystemColumn ? 0 : 6)
+            Spacer(minLength: OrbitSpacing.xxs)
             if let close, !hasSystemColumn {
                 circleButton("xmark", label: "Close", action: close)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 12)
-        .padding(.bottom, 4)
+        // The 44 pt targets reach 6 pt past the visible circles, so the outer padding shrinks by as much.
+        .padding(.horizontal, OrbitSpacing.l - 6)
+        .padding(.top, OrbitSpacing.s - 6)
+        .padding(.bottom, OrbitSpacing.xxs)
     }
 
     private func circleButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -273,8 +302,9 @@ struct SettingsPageView<Content: View>: View {
             Image(systemName: symbol)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(theme.primary)
-                .frame(width: 34, height: 34)
+                .frame(width: OrbitSpacing.smallControl, height: OrbitSpacing.smallControl)
                 .background(theme.rowFill, in: Circle())
+                .orbitHitTarget()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
