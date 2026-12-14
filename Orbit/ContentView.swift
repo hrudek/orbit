@@ -1113,7 +1113,7 @@ struct ContentView: View {
             if working == nil {
                 ask(question)
             } else {
-                prompt = question
+                prompt = OrbitRoute.draft(prompt, adding: question)
             }
         }
         widgetPreview = route.widgetPreview.flatMap { model.manifest(id: $0) }
