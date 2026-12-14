@@ -444,7 +444,7 @@ private struct ChatGPTSignInRows: View {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { waker.poke() }
                 }
-                Button("Code kopieren", systemImage: "doc.on.doc") { UIPasteboard.general.string = code.userCode }
+                Button("Copy code", systemImage: "doc.on.doc") { UIPasteboard.general.string = code.userCode }
                 Button("Open sign-in page", systemImage: "safari") { openURL(ChatGPTAuth.verificationURL) }
                 HStack {
                     ProgressView()
