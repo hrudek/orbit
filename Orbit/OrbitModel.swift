@@ -123,6 +123,12 @@ final class OrbitModel {
         AppIconCache.shared.load(shortcuts)
     }
 
+    /// The App Store's apps for what the person typed or asked for; none in the demo, which stays offline.
+    func searchAppIcons(_ query: String) async throws -> [AppStoreIcon.App] {
+        guard !demoMode else { return [] }
+        return try await AppIconCache.shared.search(query)
+    }
+
     func deleteShortcut(id: String) throws {
         try shortcutStore.delete(id: id)
         shortcuts = shortcutStore.all()

@@ -17,6 +17,7 @@ struct ShortcutEditor: View {
     let original: AppShortcut?
     let existingIDs: Set<String>
     let save: (AppShortcut) -> Void
+    let searchAppIcons: @MainActor (String) async throws -> [AppStoreIcon.App]
     @State private var name: String
     @State private var icon: String
     @State private var tint: MiniAppColor
@@ -25,13 +26,18 @@ struct ShortcutEditor: View {
     @State private var shortcutName: String
     @State private var catalogID: String?
     @State private var showsAppIcon: Bool
+    @State private var appStoreID: Int?
+    @State private var findingIcon = false
     @State private var search = ""
     @Environment(\.dismiss) private var dismiss
 
     static let colors: [MiniAppColor] = [MiniAppColor.Name.blue, .indigo, .purple, .pink, .red, .orange, .yellow, .green, .mint,
                                          .teal, .cyan, .brown, .gray].map(MiniAppColor.named)
 
-    init(original: AppShortcut?, existingIDs: Set<String>, save: @escaping (AppShortcut) -> Void) {
+    init(original: AppShortcut?, existingIDs: Set<String>,
+         searchAppIcons: @escaping @MainActor (String) async throws -> [AppStoreIcon.App] = { _ in [] },
+         save: @escaping (AppShortcut) -> Void) {
+        self.searchAppIcons = searchAppIcons
         self.original = original
         self.existingIDs = existingIDs
         self.save = save
@@ -40,6 +46,7 @@ struct ShortcutEditor: View {
         _tint = State(initialValue: original?.tint ?? .named(.blue))
         _catalogID = State(initialValue: original?.catalogID)
         _showsAppIcon = State(initialValue: original?.showsAppIcon ?? true)
+        _appStoreID = State(initialValue: original?.appStoreID)
         switch original?.target {
         case .shortcut(let name):
             _kind = State(initialValue: .shortcutsApp)
@@ -153,6 +160,13 @@ struct ShortcutEditor: View {
             if appStoreIconKnown {
                 Toggle("App Store icon", isOn: $showsAppIcon)
             }
+            Button("Find App Store Icon…", systemImage: "magnifyingglass") { findingIcon = true }
+                .sheet(isPresented: $findingIcon) {
+                    AppIconSearch(query: name, search: searchAppIcons) { app in
+                        appStoreID = app?.trackId
+                        showsAppIcon = app != nil
+                    }
+                }
             TextField("SF Symbol or emoji", text: $icon)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -204,6 +218,7 @@ struct ShortcutEditor: View {
                                    icon: AppShortcut.validIcon(icon) ?? AppShortcut.defaultIcon, tint: tint, target: target,
                                    catalogID: kind == .link ? catalogID : nil)
         shortcut.usesOwnIcon = showsAppIcon ? nil : true
+        shortcut.appStoreID = appStoreID
         return shortcut
     }
 
@@ -232,5 +247,112 @@ struct ShortcutEditor: View {
             text += " · link not confirmed"
         }
         return text
+    }
+}
+
+/// Searches the App Store for what the person types and lets them pick the app whose icon the shortcut shows.
+struct AppIconSearch: View {
+    @State var query: String
+    let search: @MainActor (String) async throws -> [AppStoreIcon.App]
+    /// The chosen app, or nil for no App Store icon.
+    let choose: (AppStoreIcon.App?) -> Void
+    @State private var results: [AppStoreIcon.App]?
+    @State private var failure: String?
+    @State private var searching = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    TextField("App name", text: $query)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .onSubmit { Task { await run() } }
+                }
+                Section {
+                    if searching {
+                        ProgressView()
+                    } else if let failure {
+                        Text(failure)
+                            .foregroundStyle(.secondary)
+                    } else if results?.isEmpty == true {
+                        Text("No apps found.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(results ?? [], id: \.trackId) { app in
+                        Button {
+                            choose(app)
+                            dismiss()
+                        } label: {
+                            AppStoreResultRow(app: app)
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                } footer: {
+                    Text("Searches the App Store for the name above. Pick the app whose icon this shortcut shows.")
+                }
+                Section {
+                    Button("No App Icon", role: .destructive) {
+                        choose(nil)
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle("App Store Icon")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+            .task { await run() }
+        }
+    }
+
+    private func run() async {
+        searching = true
+        defer { searching = false }
+        do {
+            results = try await search(query)
+            failure = nil
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+}
+
+/// One App Store result: the letter the chat asks for, the app's icon, its name and who makes it.
+struct AppStoreResultRow: View {
+    var letter: String?
+    let app: AppStoreIcon.App
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let letter {
+                Text(letter)
+                    .font(.headline.monospaced())
+                    .frame(width: 18)
+            }
+            AsyncImage(url: app.thumbnailURL) { image in
+                image.resizable()
+            } placeholder: {
+                Color.secondary.opacity(0.2)
+            }
+            .frame(width: 36, height: 36)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(app.name)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                if let developer = app.developer {
+                    Text(developer)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
     }
 }

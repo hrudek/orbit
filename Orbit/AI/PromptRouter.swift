@@ -87,6 +87,8 @@ enum PromptRouter {
             let rest = action.verbIndex < 0 ? Array(words.all.dropLast()) : Array(words.all.dropFirst(action.verbIndex + 1))
             // "lösche die Mail von Max", "open my latest email": not a mini-app; the chat answers, through Executor.
             if namesServiceItem(rest) && !namesApp(rest) { return .answer }
+            // "entferne das App-Icon von Halide" changes a shortcut's icon: the chat has the tools for it.
+            if rest.contains(where: ["icon", "icons", "symbol"].contains) { return .answer }
             if action.action == .delete, let notice = deleteNotice(rest) { return .reply(notice) }
             if rest.contains(where: negations.contains) { return .answer }
             let query = words.remainder(afterVerbAt: action.verbIndex)
