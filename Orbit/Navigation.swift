@@ -50,7 +50,8 @@ enum OrbitDestination: Hashable {
 struct OrbitRoute: Equatable {
     var destination: OrbitDestination
     var widgetPreview: String?
-    /// Opens the drawer over home (outer display) on top of the destination.
+    /// Opens the drawer over home on top of the destination; where the sidebar can be pinned (inner display,
+    /// landscape), shows the pinned sidebar instead.
     var drawer = false
     /// Opens the prompt sheet for a new mini-app.
     var prompt = false
