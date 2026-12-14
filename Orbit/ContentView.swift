@@ -13,6 +13,11 @@ struct ContentView: View {
     @State private var swipeCancelled = false
     /// The pull is sliding back out; a second slide-back would end it early.
     @State private var pullSettling = false
+    /// How far the finger pushes the open drawer back in, while it is down.
+    @State private var drawerPush: CGFloat?
+    /// A mini-app is open or still zooming back into its icon: the pinned sidebar or rail is drawn inside home then,
+    /// so the app covers it instead of the sidebar moving away.
+    @State private var appCovering = false
     /// The sidebar or rail can be pinned beside home: the inner display in landscape.
     @State private var sidebarPinnable = false
     @State private var prompt = ""
@@ -222,60 +227,66 @@ struct ContentView: View {
     }
 
     @ViewBuilder private func shell(wide: Bool, pinnable inner: Bool, column: Bool, size: CGSize) -> some View {
-        // A full-screen mini-app covers the pinned sidebar or rail too: over it the edge swipe opens the drawer.
+        // The layout keeps the pinned sidebar or rail while a mini-app is open, so nothing behind the app moves: the
+        // app zooms over home and the panel. Over the app the edge swipe and menu open the drawer instead.
+        let shown = inner && !sidebarCollapsed
         let pinnable = inner && !miniAppOpen
         let pinned = pinnable && !sidebarCollapsed
         // The edge swipe pulls the pinned sidebar or rail itself out; on release it stays pinned or slides back.
         let pulled = pinnable && drawerPull != nil
         let panelWidth = pinnedWidth
+        let inset = shown ? panelWidth : 0
         ZStack(alignment: .leading) {
             WallpaperView(design: design, choice: wallpaper,
                           display: WallpaperDisplay(width: size.width, height: size.height))
-            HStack(spacing: 0) {
-                Color.clear
-                    .frame(width: pinned ? panelWidth : 0)
-                NavigationStack(path: $path) {
-                    OrbitHome(design: design, wide: wide, apps: model.miniApps,
-                              dockApps: model.pinnedApps(.dock), prompt: $prompt,
-                              needsAttention: needsAttention,
-                              drawerOpen: (drawerOpen || drawerPull != nil) && !(pinned && design == .bergsee),
-                              sidebarVisible: pinned,
-                              executorConnected: model.executor.isConnected,
-                              actions: HomeActions(openDrawer: { openOrbit(pinnable: pinnable) }, open: navigate, launch: launch,
-                                                   newMiniApp: { compose(nil) },
-                                                   submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
-                                                   unpinFromDock: { model.unpin($0, from: .dock) }))
-                        .overlay(alignment: .top) {
-                            Group {
-                                if let result = instantResult {
-                                    InstantPill(result: result, open: {
-                                        instantResult = nil
-                                        chat = result.session
-                                    }, dismiss: {
-                                        if instantResult?.id == result.id { instantResult = nil }
-                                    })
-                                } else {
-                                    BuildPill(queue: model.builds) { buildsShown = true }
-                                }
+            NavigationStack(path: $path) {
+                OrbitHome(design: design, wide: wide, apps: model.miniApps,
+                          dockApps: model.pinnedApps(.dock), prompt: $prompt,
+                          needsAttention: needsAttention,
+                          drawerOpen: (drawerOpen || drawerPull != nil) && !(shown && design == .bergsee),
+                          sidebarVisible: shown,
+                          executorConnected: model.executor.isConnected,
+                          actions: HomeActions(openDrawer: { openOrbit(pinnable: pinnable) }, open: navigate, launch: launch,
+                                               newMiniApp: { compose(nil) },
+                                               submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
+                                               unpinFromDock: { model.unpin($0, from: .dock) }))
+                    .overlay(alignment: .top) {
+                        Group {
+                            if let result = instantResult {
+                                InstantPill(result: result, open: {
+                                    instantResult = nil
+                                    chat = result.session
+                                }, dismiss: {
+                                    if instantResult?.id == result.id { instantResult = nil }
+                                })
+                            } else {
+                                BuildPill(queue: model.builds) { buildsShown = true }
                             }
-                            .frame(maxWidth: 260)
-                            .frame(height: 44)
-                            .animation(.smooth, value: model.builds.background.map(\.state))
-                            .animation(.smooth, value: instantResult?.id)
                         }
-                        .containerBackground(.clear, for: .navigation)
-                        .modifier(systemColumn(visible: column))
-                        .environment(\.miniAppZoom, miniAppZoom)
-                        .navigationDestination(for: OrbitDestination.self) { destination in
-                            screen(for: destination)
-                                .containerBackground(.clear, for: .navigation)
-                                .modifier(systemColumn(visible: column))
+                        .frame(maxWidth: 260)
+                        .frame(height: 44)
+                        .animation(.smooth, value: model.builds.background.map(\.state))
+                        .animation(.smooth, value: instantResult?.id)
+                    }
+                    .padding(.leading, inset)
+                    .overlay(alignment: .leading) {
+                        if shown && appCovering {
+                            pinnedPanel
                         }
-                }
-                .simultaneousGesture(edgeSwipe(width: pinnable ? panelWidth : drawerWidth(size), pinnable: pinnable),
-                                     including: edgeSwipeEnabled(pinnable: pinnable) ? .all : .subviews)
+                    }
+                    .containerBackground(.clear, for: .navigation)
+                    .modifier(systemColumn(visible: column))
+                    .environment(\.miniAppZoom, miniAppZoom)
+                    .navigationDestination(for: OrbitDestination.self) { destination in
+                        screen(for: destination)
+                            .padding(.leading, destination.isMiniApp ? 0 : inset)
+                            .containerBackground(.clear, for: .navigation)
+                            .modifier(systemColumn(visible: column))
+                    }
             }
-            if pinned || pulled {
+            .simultaneousGesture(edgeSwipe(width: pinnable ? panelWidth : drawerWidth(size), pinnable: pinnable),
+                                 including: edgeSwipeEnabled(pinnable: pinnable) ? .all : .subviews)
+            if (shown || pulled) && !appCovering {
                 pinnedPanel
                     .offset(x: pulled ? (drawerPull ?? 0) - panelWidth : 0)
                     .transition(.move(edge: .leading))
@@ -288,7 +299,19 @@ struct ContentView: View {
             }
         }
         .animation(.smooth(duration: 0.3), value: drawerOpen)
-        .animation(.smooth(duration: 0.3), value: miniAppOpen)
+        .onChange(of: miniAppOpen) { _, open in
+            // The zoom out of the icon starts over the panel where it is; it moves back on top only once the app
+            // has zoomed back in, from `onDisappear` of the app.
+            if open { setAppCovering(true) }
+        }
+    }
+
+    /// Moves the pinned sidebar or rail between the top of the window and inside home, where an open mini-app
+    /// covers it. Both sit in the same place, so the swap is instant.
+    private func setAppCovering(_ covering: Bool) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { appCovering = covering }
     }
 
     /// E: the sidebar flush with the top, bottom and leading edges, frosted over the wallpaper; the rows stay inside
@@ -315,7 +338,7 @@ struct ContentView: View {
 
     /// A mini-app is on screen, full screen over home and the sidebar or rail.
     private var miniAppOpen: Bool {
-        if case .miniApp? = path.last { true } else { false }
+        path.last?.isMiniApp ?? false
     }
 
     /// A thin strip along the left edge over a full-screen mini-app: its swipe pulls the drawer out. It takes the
@@ -397,27 +420,50 @@ struct ContentView: View {
         }
     }
 
-    /// `pulled` is how far the edge swipe has pulled the drawer out, while the finger is down.
+    /// `pulled` is how far the edge swipe has pulled the drawer out, while the finger is down. Scrim and drawer
+    /// carry a z-index: a view leaving a ZStack otherwise drops behind its siblings and seems to vanish instead of
+    /// sliding out.
     @ViewBuilder private func drawer(width: CGFloat, pulled: CGFloat?) -> some View {
         if drawerOpen || pulled != nil {
-            let progress = pulled.map { $0 / width } ?? 1
+            let push = drawerPush ?? 0
+            let progress = pulled.map { $0 / width } ?? (1 - push / (width + 6))
             theme.scrim
                 .ignoresSafeArea()
                 .opacity(progress)
                 .onTapGesture { setDrawer(false) }
                 .transition(.opacity)
+                .zIndex(1)
             OrbitSidebar(content: sidebarContent) { setDrawer(false) }
                 .frame(width: width)
                 .frame(maxHeight: .infinity)
                 .orbitSurface(.window, radius: theme.windowRadius)
                 .padding(.vertical, 6)
                 .padding(.leading, 6)
-                .offset(x: pulled.map { $0 - width - 6 } ?? 0)
+                .offset(x: pulled.map { $0 - width - 6 } ?? -push)
                 .transition(.move(edge: .leading))
-                .gesture(DragGesture().onEnded { value in
-                    if value.translation.width < -60 { setDrawer(false) }
-                })
+                .zIndex(2)
+                .gesture(drawerPushGesture(width: width))
         }
+    }
+
+    /// Pushes the open drawer back in with the finger: it follows to the left and on release closes past 40 % or
+    /// on a quick flick, else slides back open.
+    private func drawerPushGesture(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { value in
+                guard drawerOpen, drawerPush != nil || -value.translation.width > abs(value.translation.height) else { return }
+                drawerPush = min(max(-value.translation.width, 0), width + 6)
+            }
+            .onEnded { value in
+                guard let push = drawerPush else { return }
+                let flick = value.translation.width - value.predictedEndTranslation.width > 120
+                withAnimation(.smooth(duration: 0.3)) {
+                    if push > width * 0.4 || (flick && push > 0) {
+                        drawerOpen = false
+                    }
+                    drawerPush = nil
+                }
+            }
     }
 
     private func systemColumn(visible: Bool) -> SystemColumnToolbar {
@@ -494,7 +540,10 @@ struct ContentView: View {
     }
 
     private func setDrawer(_ open: Bool) {
-        drawerOpen = open
+        withAnimation(.smooth(duration: 0.3)) {
+            drawerOpen = open
+            drawerPush = nil
+        }
     }
 
     private func navigate(_ destination: OrbitDestination) {
@@ -620,6 +669,9 @@ struct ContentView: View {
         case .miniApp:
             detail(for: destination)
                 .navigationTransition(.zoom(sourceID: destination, in: miniAppZoom))
+                .onDisappear {
+                    if !miniAppOpen { setAppCovering(false) }
+                }
         }
     }
 
