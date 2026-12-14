@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A grouped list in the theme: inset cards with rounded corners and a margin to the window edge, a translucent
-/// row fill (on the window's frosted glass in E, on its solid surface in F) and faint separators. Settings and its
-/// pages use it in place of `List` and `Form`.
+/// row fill on the window's frosted glass and faint separators. Settings and its pages use it in place of `List` and
+/// `Form`.
 struct OrbitList<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.orbitTheme) private var theme

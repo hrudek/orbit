@@ -2,9 +2,8 @@ import PhotosUI
 import SwiftUI
 
 /// Settings: one column of groups next to the sidebar. The status of each connection (each opens its page on top),
-/// design and wallpaper, the AI providers (each opens its page), and diagnostics.
+/// the wallpaper, the AI providers (each opens its page), and diagnostics.
 struct SettingsScreen: View {
-    @Binding var design: OrbitDesign
     @Binding var wallpaper: WallpaperChoice
     let model: OrbitModel
     let statuses: [SetupArea: SetupStatus]
@@ -31,7 +30,6 @@ struct SettingsScreen: View {
                     link(.health)
                     link(.widgets)
                 }
-                appearance
                 wallpaperSection
                 Section {
                     ForEach(AIProvidersScreen.ordered) { AIProviderRow(kind: $0, model: model) }
@@ -145,51 +143,12 @@ struct SettingsScreen: View {
         }
     }
 
-    private var appearance: some View {
-        Section {
-            ForEach(OrbitDesign.allCases) { option in
-                Button {
-                    withAnimation(.smooth) { design = option }
-                } label: {
-                    HStack(spacing: 12) {
-                        Text(option.letter)
-                            .font(.headline.monospaced())
-                            .foregroundStyle(option == design ? theme.onAccent : theme.primary)
-                            .frame(width: 34, height: 34)
-                            .background(option == design ? theme.accent : theme.primary.opacity(0.08),
-                                        in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(option.title)
-                                .foregroundStyle(theme.primary)
-                            Text(option.summary)
-                                .font(.caption)
-                                .foregroundStyle(theme.secondary)
-                        }
-                        Spacer()
-                        if option == design {
-                            Image(systemName: "checkmark")
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(theme.accent)
-                        }
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(option == design ? .isSelected : [])
-            }
-        } header: {
-            Text("Design")
-        } footer: {
-            Text("Both designs show the same apps and settings. Switch any time; the change applies at once.")
-        }
-    }
-
     private var wallpaperSection: some View {
         Section {
             ScrollView(.horizontal) {
                 HStack(spacing: 12) {
                     WallpaperThumbnail(title: "Default", selected: wallpaper == .automatic,
-                                       image: Image(design.defaultWallpaper.assetName(display: .outer, night: night))) {
+                                       image: Image(OrbitWallpaper.default.assetName(display: .outer, night: night))) {
                         wallpaper = .automatic
                     }
                     ForEach(OrbitWallpaper.allCases) { motif in
@@ -216,7 +175,7 @@ struct SettingsScreen: View {
         } header: {
             Text("Wallpaper")
         } footer: {
-            Text("Default is \(design.defaultWallpaper.title) for \(design.title). Light and night follow the system appearance. Apps can't read the iOS wallpaper, so Orbit can use a photo you pick instead; it stays on this iPhone.")
+            Text("Default is \(OrbitWallpaper.default.title). Light and night follow the system appearance. Apps can't read the iOS wallpaper, so Orbit can use a photo you pick instead; it stays on this iPhone.")
         }
     }
 
@@ -289,7 +248,7 @@ struct SettingsPageView<Content: View>: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(theme.isGlass ? .title2.bold() : .title3.weight(.semibold))
+                    .font(.title2.bold())
                     .foregroundStyle(theme.primary)
                     .lineLimit(1)
                 if let subtitle {

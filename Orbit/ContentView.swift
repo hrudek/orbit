@@ -5,7 +5,7 @@ struct ContentView: View {
     /// Home is the root; mini-apps open on top full screen, Apps, Settings and settings pages as windows.
     @State private var path: [OrbitDestination] = []
     @State private var drawerOpen = false
-    /// How far the edge swipe has pulled the drawer, or the pinnable sidebar or rail, out while the finger is down.
+    /// How far the edge swipe has pulled the drawer, or the pinnable sidebar, out while the finger is down.
     @State private var drawerPull: CGFloat?
     /// A finger is dragging on home. Resets when the drag ends or is cancelled, which `onEnded` doesn't report.
     @GestureState private var homeDragging = false
@@ -17,17 +17,16 @@ struct ContentView: View {
     @State private var drawerPush: CGFloat?
     /// A finger is pushing the open drawer. Resets when the drag ends or is cancelled, which `onEnded` doesn't report.
     @GestureState private var drawerPushing = false
-    /// A mini-app is open or still zooming back into its icon: the pinned sidebar or rail is drawn inside home then,
+    /// A mini-app is open or still zooming back into its icon: the pinned sidebar is drawn inside home then,
     /// so the app covers it instead of the sidebar moving away.
     @State private var appCovering = false
     /// Mini-app screens on screen, counted by `onAppear` and `onDisappear`.
     @State private var appScreens = 0
-    /// The sidebar or rail can be pinned beside home: the inner display in landscape.
+    /// The sidebar can be pinned beside home: the inner display in landscape.
     @State private var sidebarPinnable = false
     @State private var prompt = ""
-    @AppStorage(Appearance.designKey) private var design = OrbitDesign.default
     @AppStorage(Appearance.wallpaperKey) private var wallpaper = WallpaperChoice.automatic
-    /// The inner display's sidebar (E) or rail (F) is hidden in landscape; home takes the full width.
+    /// The inner display's sidebar is hidden in landscape; home takes the full width.
     @AppStorage("OrbitSidebarCollapsed") private var sidebarCollapsed = false
     @State private var widgetPreview: MiniAppManifest?
     @State private var composer: MiniAppComposer?
@@ -72,7 +71,7 @@ struct ContentView: View {
     @Namespace private var miniAppZoom
 
     private var theme: OrbitTheme {
-        OrbitTheme(design: design, night: colorScheme == .dark)
+        OrbitTheme(night: colorScheme == .dark)
     }
 
     var body: some View {
@@ -80,14 +79,14 @@ struct ContentView: View {
             // The inner (unfolded) display is big in both orientations (about 700 × 1000 pt); the outer display
             // and a phone, also in landscape, are not.
             // The keyboard counts as a bottom safe-area inset, so the height is measured with it: an open keyboard
-            // must not turn the inner display narrow and close the sidebar or rail.
+            // must not turn the inner display narrow and close the sidebar.
             let height = geometry.size.height + geometry.safeAreaInsets.bottom
             let wide = min(geometry.size.width, height) >= 560 && geometry.size.width >= 600
             // The iPhone Duo's system column is a trailing inset in portrait, which other iPhones don't have.
             let innerColumn = wide || (geometry.safeAreaInsets.trailing > 20 && geometry.size.height > geometry.size.width)
             // On the Duo the system bar hosts the toolbar items on every display, as a top bar on the cover display.
             let column = innerColumn || SystemBar.isDuo
-            // The sidebar or rail is pinned beside home only on the inner display in landscape; in portrait it is
+            // The sidebar is pinned beside home only on the inner display in landscape; in portrait it is
             // the drawer, as on the outer display.
             let pinnable = wide && geometry.size.width > height
             shell(wide: wide, pinnable: pinnable, column: column, size: geometry.size)
@@ -269,23 +268,22 @@ struct ContentView: View {
     }
 
     @ViewBuilder private func shell(wide: Bool, pinnable inner: Bool, column: Bool, size: CGSize) -> some View {
-        // The layout keeps the pinned sidebar or rail while a mini-app is open, so nothing behind the app moves: the
+        // The layout keeps the pinned sidebar while a mini-app is open, so nothing behind the app moves: the
         // app zooms over home and the panel. Over the app the edge swipe and menu open the drawer instead.
         let shown = inner && !sidebarCollapsed
         let pinnable = inner && !miniAppOpen
         let pinned = pinnable && !sidebarCollapsed
-        // The edge swipe pulls the pinned sidebar or rail itself out; on release it stays pinned or slides back.
+        // The edge swipe pulls the pinned sidebar itself out; on release it stays pinned or slides back.
         let pulled = pinnable && drawerPull != nil
-        let panelWidth = pinnedWidth
+        let panelWidth = theme.sidebarWidth
         let inset = shown ? panelWidth : 0
         ZStack(alignment: .leading) {
-            WallpaperView(design: design, choice: wallpaper,
-                          display: WallpaperDisplay(width: size.width, height: size.height))
+            WallpaperView(choice: wallpaper, display: WallpaperDisplay(width: size.width, height: size.height))
             NavigationStack(path: $path) {
-                OrbitHome(design: design, wide: wide, apps: model.miniApps,
+                OrbitHome(wide: wide, apps: model.miniApps,
                           dockApps: model.pinnedApps(.dock), prompt: $prompt,
                           needsAttention: needsAttention,
-                          drawerOpen: (drawerOpen || drawerPull != nil) && !(shown && design == .bergsee),
+                          drawerOpen: (drawerOpen || drawerPull != nil) && !shown,
                           sidebarVisible: shown,
                           executorConnected: model.executor.isConnected,
                           actions: HomeActions(openDrawer: { openOrbit(pinnable: pinnable) }, open: navigate, launch: launch,
@@ -334,7 +332,6 @@ struct ContentView: View {
                     .navigationDestination(for: OrbitDestination.self) { destination in
                         Group {
                             if destination.isMiniApp {
-                                // A mini-app fills the system bar itself: its actions before Home and Back.
                                 screen(for: destination)
                             } else {
                                 screen(for: destination)
@@ -355,7 +352,7 @@ struct ContentView: View {
             if miniAppOpen && !drawerOpen {
                 appEdge(width: drawerWidth(size))
             }
-            if !(pinned && design == .bergsee) {
+            if !pinned {
                 drawer(width: drawerWidth(size), pulled: pinnable ? nil : drawerPull)
             }
         }
@@ -372,7 +369,7 @@ struct ContentView: View {
         }
     }
 
-    /// Moves the pinned sidebar or rail between the top of the window and inside home, where an open mini-app
+    /// Moves the pinned sidebar between the top of the window and inside home, where an open mini-app
     /// covers it. Both sit in the same place, so the swap is instant.
     private func setAppCovering(_ covering: Bool) {
         var transaction = Transaction()
@@ -380,29 +377,21 @@ struct ContentView: View {
         withTransaction(transaction) { appCovering = covering }
     }
 
-    /// E: the sidebar flush with the top, bottom and leading edges, frosted over the wallpaper; the rows stay inside
-    /// the safe area. F: the rail. Both let the keyboard slide over them instead of squeezing them.
-    @ViewBuilder private var pinnedPanel: some View {
-        switch design {
-        case .bergsee:
-            OrbitSidebar(content: sidebarContent, collapse: { setSidebarCollapsed(true) })
-                .frame(width: theme.sidebarWidth)
-                .frame(maxHeight: .infinity)
-                .background {
-                    Color.clear
-                        .orbitSurface(.panel, in: Rectangle())
-                        .ignoresSafeArea()
-                }
-                .ignoresSafeArea(.keyboard)
-        case .horizon:
-            OrbitRail(content: sidebarContent, needsAttention: needsAttention, openDrawer: { setDrawer(true) },
-                      collapse: { setSidebarCollapsed(true) })
-                .padding(10)
-                .ignoresSafeArea(.keyboard)
-        }
+    /// The sidebar flush with the top, bottom and leading edges, frosted over the wallpaper; the rows stay inside
+    /// the safe area. The keyboard slides over it instead of squeezing it.
+    private var pinnedPanel: some View {
+        OrbitSidebar(content: sidebarContent, collapse: { setSidebarCollapsed(true) })
+            .frame(width: theme.sidebarWidth)
+            .frame(maxHeight: .infinity)
+            .background {
+                Color.clear
+                    .orbitSurface(.panel, in: Rectangle())
+                    .ignoresSafeArea()
+            }
+            .ignoresSafeArea(.keyboard)
     }
 
-    /// A mini-app is on screen, full screen over home and the sidebar or rail.
+    /// A mini-app is on screen, full screen over home and the sidebar.
     private var miniAppOpen: Bool {
         path.last?.coversSidebar ?? false
     }
@@ -420,27 +409,19 @@ struct ContentView: View {
             .accessibilityHidden(true)
     }
 
-    /// The width the pinned sidebar or rail takes from home, padding included.
-    private var pinnedWidth: CGFloat {
-        switch design {
-        case .bergsee: theme.sidebarWidth
-        case .horizon: OrbitRail.width + 2 * 10
-        }
-    }
-
     private func drawerWidth(_ size: CGSize) -> CGFloat {
         min(320, size.width * 0.84)
     }
 
     /// The swipe from the left edge works on home, Apps and the Settings list only: not in a pushed window, where the
-    /// system swipes back, not under a sheet, and in landscape on the inner display only while the sidebar or rail is collapsed.
+    /// system swipes back, not under a sheet, and in landscape on the inner display only while the sidebar is collapsed.
     private func edgeSwipeEnabled(pinnable: Bool) -> Bool {
         (!pinnable || sidebarCollapsed) && !drawerOpen && (path.isEmpty || path == [.apps] || path == [.settings])
             && composer == nil && widgetPreview == nil
             && t3Task == nil && t3Build == nil && !logsShown && !offerDataAccess
     }
 
-    /// Pulls the drawer, or in landscape on the inner display the pinned sidebar or rail, out with the finger from
+    /// Pulls the drawer, or in landscape on the inner display the pinned sidebar, out with the finger from
     /// the left edge; it opens past 40 % or on a quick flick, else slides back.
     private func edgeSwipe(width: CGFloat, pinnable: Bool) -> some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
@@ -477,7 +458,7 @@ struct ContentView: View {
         swipeCancelled = homeDragging
     }
 
-    /// Slides a pulled drawer, sidebar or rail back out: the swipe stopped short, or the drag was cancelled.
+    /// Slides a pulled drawer, sidebar back out: the swipe stopped short, or the drag was cancelled.
     private func settleBackIfPulled() {
         guard drawerPull != nil, !pullSettling else { return }
         pullSettling = true
@@ -602,7 +583,7 @@ struct ContentView: View {
         }
     }
 
-    /// The menu button: the drawer, or in landscape on the inner display the collapsed sidebar or rail.
+    /// The menu button: the drawer, or in landscape on the inner display the collapsed sidebar.
     private func openOrbit(pinnable: Bool) {
         if pinnable && sidebarCollapsed {
             setSidebarCollapsed(false)
@@ -817,7 +798,7 @@ struct ContentView: View {
                        editShortcut: { shortcutEditor = ShortcutEditorRequest(shortcut: $0) },
                        deleteShortcut: { deletingShortcut = $0 })
         case .settings:
-            SettingsScreen(design: $design, wallpaper: $wallpaper, model: model,
+            SettingsScreen(wallpaper: $wallpaper, model: model,
                            statuses: Dictionary(uniqueKeysWithValues: SetupArea.allCases.map { ($0, status(of: $0)) }),
                            version: Bundle.main.marketingVersion, close: goBack, openLogs: { logsShown = true })
         case .logs:

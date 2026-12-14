@@ -78,14 +78,8 @@ struct OrbitSidebar: View {
 
     @ViewBuilder private var navigation: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if theme.isGlass {
-                row("Home", symbol: "house", destination: .overview)
-                row("Apps", symbol: "square.grid.2x2", destination: .apps)
-            } else {
-                // F: large, light words instead of icon rows.
-                bigRow("Home", destination: .overview)
-                bigRow("Apps", destination: .apps)
-            }
+            row("Home", symbol: "house", destination: .overview)
+            row("Apps", symbol: "square.grid.2x2", destination: .apps)
         }
     }
 
@@ -172,28 +166,10 @@ struct OrbitSidebar: View {
         .buttonStyle(.plain)
     }
 
-    private func bigRow(_ title: String, destination: OrbitDestination) -> some View {
-        Button { content.open(destination) } label: {
-            HStack(spacing: 6) {
-                Text(title)
-                    .font(.title3)
-                if content.current == destination {
-                    Circle().fill(theme.accent).frame(width: 6, height: 6)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 8)
-            .frame(minHeight: 36)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-    }
-
     private func sectionTitle(_ title: String, trailing: String? = nil) -> some View {
         HStack {
-            Text(theme.isGlass ? title : title.uppercased())
-                .font(theme.isGlass ? .caption.weight(.medium) : .caption2.weight(.semibold))
-                .tracking(theme.isGlass ? 0 : 1.2)
+            Text(title)
+                .font(.caption.weight(.medium))
             Spacer()
             if let trailing {
                 Label(trailing, systemImage: "arrow.triangle.2.circlepath")
@@ -219,7 +195,7 @@ private struct RowChrome: ViewModifier {
             .background {
                 if selected {
                     RoundedRectangle(cornerRadius: theme.itemRadius, style: .continuous)
-                        .fill(theme.isGlass ? theme.rowFill : theme.accent.opacity(0.12))
+                        .fill(theme.rowFill)
                 }
             }
     }
@@ -231,65 +207,7 @@ private extension View {
     }
 }
 
-/// F on the inner display: a slim icon rail instead of the full sidebar. The Orbit mark opens the full
-/// sidebar as a drawer.
-struct OrbitRail: View {
-    static let width: CGFloat = 60
-    let content: SidebarContent
-    let needsAttention: Bool
-    let openDrawer: () -> Void
-    /// Hides the rail so home takes the full width.
-    let collapse: () -> Void
-    @Environment(\.orbitTheme) private var theme
-
-    var body: some View {
-        VStack(spacing: 14) {
-            SidebarToggle(action: collapse)
-            OrbitButton(needsAttention: needsAttention, action: openDrawer)
-            icon("house", label: "Home", destination: .overview)
-            icon("square.grid.2x2", label: "Apps", destination: .apps)
-            ForEach(content.pinned.prefix(6)) { app in
-                Button { content.launch(app) } label: {
-                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 28, artwork: app.artwork)
-                        .padding(4)
-                        .background {
-                            if app.destination != nil && content.current == app.destination {
-                                Circle().fill(theme.accent.opacity(0.15))
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(app.name)
-                .unpinMenu(from: .sidebar) { content.unpin(app.ref) }
-            }
-            Spacer(minLength: 8)
-            icon("gearshape", label: "Settings", destination: .settings)
-        }
-        .padding(.vertical, 12)
-        .frame(width: Self.width)
-        .frame(maxHeight: .infinity)
-        .orbitSurface(.panel, in: Capsule())
-    }
-
-    private func icon(_ symbol: String, label: String, destination: OrbitDestination) -> some View {
-        let selected = content.current == destination
-        return Button { content.open(destination) } label: {
-            Image(systemName: symbol)
-                .font(.body)
-                .foregroundStyle(selected ? theme.accent : theme.primary)
-                .frame(width: 36, height: 36)
-                .background {
-                    if selected {
-                        Circle().fill(theme.accent.opacity(0.15))
-                    }
-                }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-}
-
-/// The `sidebar.left` toggle at the top of the sidebar and the rail on the inner display. The menu button on home
+/// The `sidebar.left` toggle at the top of the sidebar on the inner display. The menu button on home
 /// or a swipe from the left edge brings the sidebar back.
 struct SidebarToggle: View {
     let action: () -> Void

@@ -17,7 +17,7 @@ final class OrbitModel {
     private(set) var deletedApps: [DeletedMiniApps.Entry] = []
     /// Shortcuts that open other installed apps, on this phone (Executor does not sync them yet).
     private(set) var shortcuts: [AppShortcut] = []
-    /// Mini-apps and shortcuts pinned to the dock (and F's arc) and to the sidebar, on this phone.
+    /// Mini-apps and shortcuts pinned to the dock and to the sidebar, on this phone.
     private(set) var pins = AppPins()
     private(set) var snapshot: DataSnapshot
     /// Screenshots and demos: sample data, no permission prompts (launch argument `-OrbitDemoData YES`).

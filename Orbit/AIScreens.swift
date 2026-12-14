@@ -513,11 +513,7 @@ struct MiniAppComposerSheet: View {
                 .scrollContentBackground(.hidden)
         }
         .presentationBackground {
-            if theme.isGlass {
-                Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
-            } else {
-                theme.windowFill
-            }
+            Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
         }
         .onChange(of: composer.phase, initial: true) { _, phase in
             if phase == .generating {

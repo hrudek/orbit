@@ -73,7 +73,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 10
         run: bash .github/orbit/extended.sh test
-      - name: iPhone Duo, home in design E and F
+      - name: iPhone Duo, home
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 4
         run: bash .github/orbit/extended.sh phone

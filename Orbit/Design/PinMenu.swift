@@ -17,7 +17,7 @@ struct PinMenuItems: View {
 }
 
 extension View {
-    /// Long-press on a pinned item (dock, arc, sidebar, rail): unpin it from there.
+    /// Long-press on a pinned item (dock, sidebar): unpin it from there.
     func unpinMenu(from place: PinPlace, unpin: @escaping () -> Void) -> some View {
         contextMenu {
             Button("Unpin from \(place.title)", systemImage: "pin.slash", action: unpin)
