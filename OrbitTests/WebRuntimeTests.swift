@@ -291,14 +291,14 @@ struct WebRuntimeTests {
             return
         }
         #expect(error.code == .cancelled)
-        #expect(answers.questions == [WebConfirmation(message: "„Call Mo“ wird gelöscht.", action: "Löschen")])
+        #expect(answers.questions == [WebConfirmation(message: "“Call Mo” will be deleted.", action: "Delete")])
         #expect(await system.deleted == [])
         answers.answer = true
         let deleted = try await Self.reply(bridge, "calendar.delete", ["id": "y|2"]).get()
         #expect(deleted == .object(["deleted": .bool(true), "id": .string("y|2")]))
-        #expect(answers.questions.last?.message == "„Trip“ wird aus dem Kalender gelöscht.")
+        #expect(answers.questions.last?.message == "“Trip” will be deleted from the calendar.")
         #expect(await system.deleted == ["y|2"])
-        #expect(WebConfirmation.question == "Soll diese Aktion wirklich ausgeführt werden?")
+        #expect(WebConfirmation.question == "Do you really want to do this?")
     }
 
     @Test func callsAreRateLimited() async throws {

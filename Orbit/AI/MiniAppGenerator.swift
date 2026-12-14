@@ -229,8 +229,8 @@ struct MiniAppPrompt: Sendable {
     orbit.reminders.create({title, due?, notes?, list?, priority?}), orbit.reminders.update(id, patch), \
     orbit.calendar.create({title, start, end?, allDay?, location?, notes?, calendar?}), orbit.calendar.update(id, patch). \
     Dates you send are RFC 3339 (toISOString() works) or 'YYYY-MM-DD' for a whole day; in a patch null clears due, notes \
-    or location. orbit.reminders.delete(id) and orbit.calendar.delete(id) first ask the user natively ("Soll diese \
-    Aktion wirklich ausgeführt werden?") and reject with error.code "cancelled" on no: don't ask again yourself.
+    or location. orbit.reminders.delete(id) and orbit.calendar.delete(id) first ask the user natively ("Do you really \
+    want to do this?") and reject with error.code "cancelled" on no: don't ask again yourself.
     - After a write, update the screen right away and read again; orbit.data.subscribe(load) also calls load whenever \
     reminders or calendars change (in this page, another app or iCloud).
     - Orbit asks for Reminders or Calendar access on the first call. Without it access is "denied", counts are null and \
