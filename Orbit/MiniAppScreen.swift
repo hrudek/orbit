@@ -99,11 +99,8 @@ struct MiniAppScreen: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
-            // AI edits write layouts and would drop a web app's page.
-            if !app.isWebApp {
-                OrbitEditButton { perform(.edit) }
-                    .orbitSurface(.panel, in: Capsule())
-            }
+            OrbitEditButton { perform(.edit) }
+                .orbitSurface(.panel, in: Capsule())
             more
             Button(action: close) {
                 Image(systemName: "xmark")
@@ -163,9 +160,7 @@ struct MiniAppScreen: View {
     private var more: some View {
         Menu {
             Section("\(app.name) · \(status)") {
-                if !app.isWebApp {
-                    Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
-                }
+                Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
                 if !app.widgets.families.isEmpty {
                     Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
                 }
