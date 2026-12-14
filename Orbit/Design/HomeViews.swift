@@ -127,15 +127,24 @@ private struct ClockText: View {
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
-        Text(date, format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
+        Text(tracked(date.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute())))
             .font(theme.clockFont(size))
-            .tracking(theme.clockTracking(size))
             .monospacedDigit()
             .multilineTextAlignment(alignment)
             .foregroundStyle(theme.primary)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .shadow(color: theme.night ? .black.opacity(0.25) : .white.opacity(0.25), radius: 12)
+    }
+
+    /// The tight tracking goes between the digits only: `.tracking` also pulls in the space after the last one,
+    /// which then draws past the text's edge and gets clipped.
+    private func tracked(_ time: String) -> AttributedString {
+        var text = AttributedString(time)
+        if let last = text.characters.indices.last {
+            text[text.startIndex..<last].tracking = theme.clockTracking(size)
+        }
+        return text
     }
 }
 
