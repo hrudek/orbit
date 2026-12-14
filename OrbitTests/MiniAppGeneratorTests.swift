@@ -268,7 +268,8 @@ struct WebAppGenerationTests {
         let system = prompt.system(format: .web, interactive: true)
         #expect(system.contains(MiniAppPrompt.webGuide))
         for text in ["orbit.data.get({source: 'reminders'})", "orbit.data.get({source: 'calendar'})", "at most the next 3",
-                     "orbit.theme", "orbit.close()", "<iframe>", "fetch", "--orbit-safe-top", "orbit-theme", "permission_denied",
+                     "orbit.theme", "orbit.close()", "https://cdn.jsdelivr.net/npm/chart.js", "localStorage", "Safari",
+                     "Plain http", "--orbit-safe-top", "orbit-theme", "permission_denied",
                      "calendar.today.count", "## Web apps", "bridgeVersion"] {
             #expect(system.contains(text), "\(text)")
         }
@@ -303,8 +304,7 @@ struct WebAppGenerationTests {
     }
 
     @Test func sendsTheValidatorErrorBackOnce() async throws {
-        let external = Self.page.replacingOccurrences(of: "</head>", with: "<script src=\"https://cdn.example/chart.js\"></script></head>")
-        let provider = FakeProvider([Self.webApp(html: external), Self.webApp()])
+        let provider = FakeProvider([Self.webApp(html: "<div>Termine</div>"), Self.webApp()])
         let manifest = try await generator(provider)
             .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
         #expect(manifest.web?.html == Self.page)
@@ -314,15 +314,13 @@ struct WebAppGenerationTests {
             return
         }
         #expect(feedback.contains("web.html:"))
-        #expect(feedback.contains("is not allowed"))
+        #expect(feedback.contains("must be an HTML document"))
     }
 
     @Test func givesUpAfterOneRepair() async throws {
-        let network = Self.page.replacingOccurrences(of: "orbit.data.get({source: 'calendar'})", with: "fetch('/events').then(r => r.json())")
-        let provider = FakeProvider([Self.webApp(html: network), Self.webApp(html: network), Self.webApp()])
-        await #expect(throws: AIError.invalidOutput([
-            "web.html: fetch() needs the network, which Orbit blocks: read data with orbit.data.get",
-        ])) {
+        let http = Self.page.replacingOccurrences(of: "</head>", with: "<script src=\"http://cdn.example/chart.js\"></script></head>")
+        let provider = FakeProvider([Self.webApp(html: http), Self.webApp(html: http), Self.webApp()])
+        await #expect(throws: AIError.invalidOutput(["web.html: plain http is blocked; load files over https"])) {
             try await generator(provider).generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
         }
         #expect(provider.conversations.count == 2)
@@ -347,17 +345,20 @@ struct WebAppGenerationTests {
         #expect(!provider.conversations[0].system.contains(MiniAppPrompt.webGuide))
     }
 
-    @Test func pagesMustNotEmbedLoadOrRunActions() {
-        let bad = MiniAppWeb(html: """
-        <html><body><style>@import 'x.css'; div{background:url( "http://x/y.png")}</style><img src="//x/y.png">\
-        <script>new WebSocket('wss://x'); new XMLHttpRequest()</script></body></html>
-        """, actions: ["health.logWater"])
-        let issues = MiniAppGenerator.webIssues(in: bad)
-        for text in ["@import", "XMLHttpRequest", "WebSocket", "url()", "src loads",
-                     "web.actions"] {
-            #expect(issues.contains { $0.contains(text) }, "\(text)")
-        }
+    @Test func pagesMayUseHttpsButNotPlainHttpOrActions() {
+        let https = MiniAppWeb(html: """
+        <html><head><script src="https://cdn.jsdelivr.net/npm/chart.js"></script></head><body>\
+        <script>fetch('https://api.example.com/x'); localStorage.setItem('n', '1')</script></body></html>
+        """)
+        #expect(MiniAppGenerator.webIssues(in: https).isEmpty)
         #expect(MiniAppGenerator.webIssues(in: MiniAppWeb(html: Self.page)).isEmpty)
+        let http = MiniAppWeb(html: """
+        <html><body><style>div{background:url( "http://x/y.png")}</style></body></html>
+        """, actions: ["health.logWater"])
+        #expect(MiniAppGenerator.webIssues(in: http) == [
+            "web.html: plain http is blocked; load files over https",
+            "web.actions: bridge version 1 cannot run actions yet; leave actions out",
+        ])
     }
 }
 

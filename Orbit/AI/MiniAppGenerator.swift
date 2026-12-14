@@ -174,9 +174,8 @@ struct MiniAppPrompt: Sendable {
         let schemaText = (try? webSchema.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         return """
         You design apps that run inside Orbit, a personal iOS app. Each app is a JSON manifest. This one is a web app \
-        (formatVersion 2): its full-screen app is one self-contained HTML document in web.html, which Orbit shows in \
-        a sandboxed web view with no network. The page gets the owner's reminders and calendar only through \
-        window.orbit. Build something personal, polished and useful at a glance, like a well-made iOS app.
+        (formatVersion 2): its full-screen app is one HTML document in web.html, which Orbit shows in a web view. \
+        The page gets the owner's reminders and calendar only through window.orbit. Build something personal, polished and useful at a glance, like a well-made iOS app.
 
         Rules:
         - Reply with exactly one complete manifest as JSON. If the save_miniapp tool is available, call it once with the \
@@ -203,13 +202,14 @@ struct MiniAppPrompt: Sendable {
     static let webGuide = """
     # The page (web.html)
 
-    Inline only:
-    - One complete document: <!doctype html><html lang="de"><head>…</head><body>…</body></html>. All CSS in <style>, \
-    all JavaScript in <script> elements without src.
-    - Never use <script src>, <link href>, <base>, <iframe>, <object>, <embed>, CSS @import or web fonts. No \
-    libraries or CDNs: write plain JavaScript. Draw icons and charts with inline SVG or <canvas>; images only as data: URIs.
-    - No network: Orbit blocks it. Never call fetch, XMLHttpRequest, WebSocket, EventSource or navigator.sendBeacon, \
-    and never link to http(s) URLs. All of the owner's data comes from window.orbit.
+    - One complete document: <!doctype html><html lang="de"><head>…</head><body>…</body></html>.
+    - Self-contained by default so the page loads fast: CSS in <style>, JavaScript in <script>, icons as inline SVG.
+    - The page may use the network over https. When a well-known library clearly makes the app better, above all for \
+    charts, load it from a CDN by absolute https URL, for example \
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>; web fonts and fetch to https APIs work too. Plain \
+    http is blocked, and relative URLs load nothing.
+    - Each app has its own persistent localStorage and IndexedDB: use them to keep the app's own settings and entries.
+    - Links (<a href> and window.open) open in Safari; the page itself never navigates away.
     - Keep web.html small: aim for 64 KB at most (most apps need 10 to 30 KB); the hard limit is 262144 UTF-8 bytes.
 
     # window.orbit (bridgeVersion 1)
@@ -227,8 +227,7 @@ struct MiniAppPrompt: Sendable {
     are RFC 3339 strings with the device offset; pass them to new Date(). Counts are plain numbers.
     - A rejected call has error.code "permission_denied", "not_found", "invalid_params", "rate_limited" or "unavailable": \
     show a short German hint instead of the data, never a blank page.
-    - orbit.data.get is read-only, and nothing can be written: no logging, no adding reminders or events, no stored \
-    state between launches.
+    - orbit.data.get is read-only: the page cannot log to Health or add reminders or events yet.
     - orbit.theme is {dark, tint, colors: {background, surface, text, secondary, tint}, radius, fontSize, css}. The \
     same values are CSS variables on <html>: --orbit-bg, --orbit-surface, --orbit-text, --orbit-secondary, \
     --orbit-tint, --orbit-radius, --orbit-font-size and --orbit-safe-top/right/bottom/left. window gets an \
@@ -456,25 +455,12 @@ struct MiniAppGenerator: Sendable {
         return issues
     }
 
-    /// What generated pages must not contain beyond MiniAppValidator's rules: anything that reaches the network.
-    static let forbiddenInPages: [(text: String, issue: String)] = [
-        ("@import", "CSS @import loads a file: inline all CSS"),
-        ("fetch(", "fetch() needs the network, which Orbit blocks: read data with orbit.data.get"),
-        ("xmlhttprequest", "XMLHttpRequest needs the network, which Orbit blocks: read data with orbit.data.get"),
-        ("websocket", "WebSocket needs the network, which Orbit blocks"),
-        ("eventsource", "EventSource needs the network, which Orbit blocks"),
-        ("sendbeacon", "navigator.sendBeacon needs the network, which Orbit blocks"),
-        ("url(http", "url() loads a file from the network: use inline SVG or a data: URI"),
-        ("url('http", "url() loads a file from the network: use inline SVG or a data: URI"),
-        ("url(\"http", "url() loads a file from the network: use inline SVG or a data: URI"),
-        ("src=\"http", "src loads a file from the network: use inline SVG or a data: URI"),
-        ("src='http", "src loads a file from the network: use inline SVG or a data: URI"),
-        ("src=\"//", "src loads a file from the network: use inline SVG or a data: URI"),
-    ]
-
     static func webIssues(in web: MiniAppWeb) -> [String] {
         let page = web.html.lowercased().replacingOccurrences(of: " ", with: "")
-        var issues = forbiddenInPages.filter { page.contains($0.text) }.map { "web.html: \($0.issue)" }
+        var issues: [String] = []
+        if ["src=\"http://", "src='http://", "url(http://", "url(\"http://", "url('http://"].contains(where: page.contains) {
+            issues.append("web.html: plain http is blocked; load files over https")
+        }
         if !web.actions.isEmpty {
             issues.append("web.actions: bridge version 1 cannot run actions yet; leave actions out")
         }
