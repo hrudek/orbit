@@ -196,10 +196,16 @@ struct ContentView: View {
                           display: WallpaperDisplay(width: size.width, height: size.height))
             HStack(spacing: 0) {
                 if showsSidebar {
+                    // E: flush with the top, bottom and leading edges, frosted over the wallpaper; the rows stay
+                    // inside the safe area.
                     OrbitSidebar(content: sidebarContent, collapse: { setSidebarCollapsed(true) })
                         .frame(width: theme.sidebarWidth)
-                        .orbitSurface(.panel, radius: theme.windowRadius - 6)
-                        .padding(10)
+                        .frame(maxHeight: .infinity)
+                        .background {
+                            Color.clear
+                                .orbitSurface(.panel, in: Rectangle())
+                                .ignoresSafeArea()
+                        }
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 } else if showsRail {
                     OrbitRail(content: sidebarContent, needsAttention: needsAttention, openDrawer: { setDrawer(true) },
