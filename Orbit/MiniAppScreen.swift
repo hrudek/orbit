@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// A mini-app full screen, like an app of its own: its content edge to edge and, floating over it, a small bar with
-/// its name, Edit (AI), More and Close. On the iPhone Duo there is no bar: Edit, More and Discard sit in the system
+/// Back (when there is somewhere to go back to), its name, Edit (AI), More and Close, which returns to Home. On the iPhone Duo there is no bar: Edit, More and Discard sit in the system
 /// bar (a column on the inner display, a top bar on the cover display) before Home, which closes the app. The
 /// content slot (`renderer`) holds whatever draws the app.
 struct MiniAppScreen: View {
@@ -104,10 +104,14 @@ struct MiniAppScreen: View {
     }
 
     /// The name small on the left; Edit, More and Close on small floating surfaces on the right. No header block:
-    /// content scrolls under the bar, and its scroll edge effect keeps the name readable.
+    /// content scrolls under the bar, and its scroll edge effect keeps the name readable. Close always leaves the
+    /// app; stepping back (inside a web app or to the window it came from) is the separate Back chevron.
     private var bar: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 8) {
+        HStack(spacing: OrbitSpacing.xs) {
+            if canGoBack {
+                barButton("Back", systemImage: "chevron.backward", action: close)
+            }
+            HStack(spacing: OrbitSpacing.xs) {
                 OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 22)
                 Text(app.name)
                     .font(.subheadline.weight(.semibold))
@@ -116,38 +120,66 @@ struct MiniAppScreen: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            if justBuilt {
+            Spacer(minLength: OrbitSpacing.xs)
+            // Discard moves into More when the name would get too little room.
+            ViewThatFits(in: .horizontal) {
+                barActions(showsDiscard: justBuilt)
+                barActions(showsDiscard: false)
+            }
+            barButton("Close", systemImage: "xmark", action: home)
+        }
+        .padding(.horizontal, OrbitSpacing.m)
+        .padding(.vertical, OrbitSpacing.xxs)
+    }
+
+    private func barActions(showsDiscard: Bool) -> some View {
+        HStack(spacing: OrbitSpacing.xs) {
+            if showsDiscard {
                 Button("Discard", role: .destructive) { perform(.delete) }
                     .font(.footnote.weight(.semibold))
-                    .padding(.horizontal, 12)
-                    .frame(height: 32)
+                    .padding(.horizontal, OrbitSpacing.s)
+                    .frame(height: OrbitSpacing.smallControl)
                     .orbitSurface(.panel, in: Capsule())
+                    .orbitHitTarget()
                     .buttonStyle(.plain)
                     .foregroundStyle(.red)
+                    .fixedSize()
             }
             if canEdit {
-                OrbitEditButton { perform(.edit) }
-                    .orbitSurface(.panel, in: Capsule())
+                Button { perform(.edit) } label: {
+                    Image(systemName: "sparkles")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(theme.accent)
+                        .frame(width: OrbitSpacing.smallControl, height: OrbitSpacing.smallControl)
+                        .background(theme.accent.opacity(0.14), in: Circle())
+                        .orbitSurface(.panel, in: Circle())
+                        .orbitHitTarget()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Edit with AI")
             }
             Menu {
                 moreItems
             } label: {
                 OrbitMoreLabel()
                     .orbitSurface(.panel, in: Circle())
+                    .orbitHitTarget()
             }
-            Button(action: close) {
-                Image(systemName: "xmark")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(theme.primary)
-                    .frame(width: 32, height: 32)
-                    .orbitSurface(.panel, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+    }
+
+    /// A round 32 pt control on the floating bar with a 44 pt tap area.
+    private func barButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(theme.primary)
+                .frame(width: OrbitSpacing.smallControl, height: OrbitSpacing.smallControl)
+                .orbitSurface(.panel, in: Circle())
+                .orbitHitTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     /// Edge to edge behind the content and the bars: the window surface with a wash of the app's color at the top.
@@ -189,7 +221,8 @@ struct MiniAppScreen: View {
         .padding(.horizontal)
     }
 
-    /// The bar's actions as symbol-only system bar items, in order: Edit, More, Discard while just built; Home follows.
+    /// The bar's actions as symbol-only system bar items, in order: Edit with AI when the app can be edited, More,
+    /// Discard while just built; Home follows.
     @ViewBuilder private var columnActions: some View {
         if canEdit {
             Button("Edit with AI", systemImage: "sparkles") { perform(.edit) }
@@ -232,7 +265,11 @@ struct MiniAppScreen: View {
                 Button("Send to T3 Code …", systemImage: "paperplane") { perform(.sendToT3) }
             }
         }
-        Button("Delete", systemImage: "trash", role: .destructive) { perform(.delete) }
+        if justBuilt {
+            Button("Discard", systemImage: "xmark.bin", role: .destructive) { perform(.delete) }
+        } else {
+            Button("Delete", systemImage: "trash", role: .destructive) { perform(.delete) }
+        }
     }
 }
 
