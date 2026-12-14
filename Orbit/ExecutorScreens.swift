@@ -162,7 +162,7 @@ struct ExecutorScreen: View {
                 }
             }
             if let report = executor.lastReport {
-                let issues = Self.issues(in: report)
+                let issues = issueLines(in: report)
                 if issues.isEmpty {
                     Text(Self.summary(of: report))
                         .font(.footnote)
@@ -225,10 +225,11 @@ struct ExecutorScreen: View {
     }
 
     /// Conflicts, failures and skipped changes, one line each.
-    static func issues(in report: MiniAppSyncReport) -> [String] {
-        report.conflicts.map { "“\($0.id)”: conflict, \($0.reason)" }
-            + report.failed.map { "“\($0.id)” not applied, retried on the next sync: \($0.reason)" }
-            + report.skipped.map { "“\($0.id)” skipped: \($0.reason)" }
+    private func issueLines(in report: MiniAppSyncReport) -> [String] {
+        let name = executor.appName(id:)
+        return report.conflicts.map { "“\(name($0.id))”: conflict, \($0.reason)" }
+            + report.failed.map { "“\(name($0.id))” not applied, retried on the next sync: \($0.reason)" }
+            + report.skipped.map { "“\(name($0.id))” skipped: \($0.reason)" }
     }
 
     private func signIn() {

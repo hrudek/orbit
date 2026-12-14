@@ -37,7 +37,7 @@ final class ExecutorService {
     }
 
     private(set) var connection: Connection
-    /// The refresh token or personal token was rejected: "Nicht verbunden – erneut anmelden".
+    /// The refresh token or personal token was rejected: "Not connected – sign in again".
     private(set) var needsSignIn = false
     private(set) var account: ExecutorAccount?
     private var runningSyncs = 0
@@ -342,12 +342,13 @@ final class ExecutorService {
         Task { await sync() }
     }
 
-    /// "Use Executor version" or "Keep this iPhone's version".
     /// The name to show for a synced app: this iPhone's copy, else Executor's conflicting version, else the id.
     func appName(id: String) -> String {
         syncer.applier.store.manifest(id: id)?.name ?? syncState.apps[id]?.conflict?.manifest?["name"]?.string ?? id
     }
 
+    /// Takes Executor's side ("Use Executor version", "Delete from this iPhone", "Restore from Executor") or this
+    /// iPhone's ("Keep this iPhone's version", "Delete from Executor").
     func resolveConflict(id: String, keepPhone: Bool) async {
         do {
             if try await syncer.resolve(id: id, keepPhone: keepPhone) { miniAppsChanged() }

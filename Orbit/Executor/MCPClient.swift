@@ -214,7 +214,7 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
         } else if result["isError"]?.bool == true {
             throw ExecutorError.toolFailed(text.isEmpty ? "Executor rejected the call." : text)
         } else {
-            throw ExecutorError.unreadableResponse("unbekanntes Ergebnis")
+            throw ExecutorError.unreadableResponse("unknown result")
         }
 
         switch payload["status"]?.string {
@@ -232,7 +232,7 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
             guard let requestID = payload["requestId"]?.string else { throw ExecutorError.unreadableResponse("approval without requestId") }
             return .approvalRequired(ExecutorApproval(
                 requestID: requestID,
-                message: payload["elicitation"]?["message"]?.string ?? payload["message"]?.string ?? "Executor bittet um Freigabe.",
+                message: payload["elicitation"]?["message"]?.string ?? payload["message"]?.string ?? "Executor asks for approval.",
                 approvalURL: (payload["approvalUrl"] ?? payload["elicitation"]?["url"])?.string.flatMap(URL.init(string:))))
         default:
             throw ExecutorError.toolFailed(errorMessage(payload["error"]))

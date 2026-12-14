@@ -451,7 +451,7 @@ final class MiniAppSyncer: Sendable {
             if count >= Self.maxUnreadableFetches {
                 kept[id] = nil
                 report.failed.removeAll { $0.id == id }
-                report.skipped.append(.init(id: id, reason: "nach \(count) Fehlversuchen aufgegeben"))
+                report.skipped.append(.init(id: id, reason: "gave up after \(count) failed attempts"))
             } else {
                 if count > 0 { counted[id] = count }
                 state.markUnreadable(id, revision: revision)
