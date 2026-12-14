@@ -46,7 +46,7 @@ struct OrbitSidebar: View {
                 .padding(.horizontal, 12)
             footer
                 .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.vertical, 3)
         }
         .foregroundStyle(theme.primary)
     }
@@ -65,15 +65,16 @@ struct OrbitSidebar: View {
                     Image(systemName: "xmark")
                         .font(.footnote.weight(.semibold))
                         .frame(width: 30, height: 30)
-                        .contentShape(.rect)
+                        .orbitHitTarget()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close")
             }
         }
+        // The 44 pt buttons set the row height; the padding keeps the logo where the 30 pt buttons had it.
         .padding(.horizontal, 18)
-        .padding(.top, 14)
-        .padding(.bottom, 10)
+        .padding(.top, 7)
+        .padding(.bottom, 3)
     }
 
     @ViewBuilder private var navigation: some View {
@@ -83,10 +84,10 @@ struct OrbitSidebar: View {
         }
     }
 
-    /// One "Apps" section for everything pinned to the sidebar: mini-apps and shortcuts to other apps.
+    /// One "Pinned" section for everything pinned to the sidebar: mini-apps and shortcuts to other apps.
     private var pinnedApps: some View {
         VStack(alignment: .leading, spacing: 2) {
-            sectionTitle("Apps", trailing: content.synced ? "synced" : nil)
+            sectionTitle("Pinned", trailing: content.synced ? "synced" : nil)
             ForEach(content.pinned) { app in
                 Button { content.launch(app) } label: {
                     HStack(spacing: 10) {
@@ -99,6 +100,7 @@ struct OrbitSidebar: View {
                     .rowChrome(selected: app.destination != nil && content.current == app.destination)
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(app.destination != nil && content.current == app.destination ? .isSelected : [])
                 .unpinMenu(from: .sidebar) { content.unpin(app.ref) }
             }
         }
@@ -113,12 +115,6 @@ struct OrbitSidebar: View {
                 .font(.system(size: 15, weight: .medium))
                 .frame(width: 32, height: 32)
                 .background(theme.rowFill, in: Circle())
-                .overlay(alignment: .bottomTrailing) {
-                    Circle()
-                        .fill(theme.ok)
-                        .frame(width: 8, height: 8)
-                        .overlay { Circle().strokeBorder(theme.panelFill, lineWidth: 1.5) }
-                }
                 .accessibilityHidden(true)
             Text(device.title)
                 .font(.subheadline.weight(.medium))
@@ -139,13 +135,14 @@ struct OrbitSidebar: View {
                             Circle()
                                 .fill(theme.accent)
                                 .frame(width: 7, height: 7)
-                                .accessibilityLabel("Needs attention")
                         }
                     }
-                    .contentShape(.rect)
+                    .orbitHitTarget()
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Settings")
+            .accessibilityValue(content.needsAttention ? "Needs attention" : "")
+            .accessibilityAddTraits(selected ? .isSelected : [])
         }
         .padding(.horizontal, 6)
     }
@@ -164,6 +161,7 @@ struct OrbitSidebar: View {
             .rowChrome(selected: content.current == destination)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(content.current == destination ? .isSelected : [])
     }
 
     private func sectionTitle(_ title: String, trailing: String? = nil) -> some View {
@@ -190,7 +188,7 @@ private struct RowChrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, 8)
-            .frame(minHeight: 34)
+            .frame(minHeight: OrbitSpacing.minTarget)
             .contentShape(.rect)
             .background {
                 if selected {
@@ -217,7 +215,7 @@ struct SidebarToggle: View {
             Image(systemName: "sidebar.left")
                 .font(.body)
                 .frame(width: 30, height: 30)
-                .contentShape(.rect)
+                .orbitHitTarget()
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Hide sidebar")
