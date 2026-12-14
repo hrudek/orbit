@@ -876,8 +876,9 @@ struct ContentView: View {
                               pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
                               history: model.history(of: app.id),
                               actions: model.actions, canEdit: !(app.isWebApp && model.aiProvider == .appleIntelligence),
+                              executorDeleted: executorDeleted(app),
                               justBuilt: justBuilt == app.id, canGoBack: canGoBack, close: goBack,
-                              home: goHome) { action in
+                              closeApp: { path.removeAll { $0 == .miniApp(app.id) } }, home: goHome) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
                     case .edit: compose(app)
@@ -1055,7 +1056,7 @@ struct ContentView: View {
         } else if executor.publishMiniApps {
             reach = "It will also be removed from Executor on the next sync."
         } else {
-            reach = "Saving to Executor is off, so it is deleted on this iPhone only."
+            reach = "Saving to Executor is off, so Executor keeps its copy for now. Once saving is on again, it is deleted there too."
         }
         return reach + " " + restore
     }
