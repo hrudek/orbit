@@ -258,22 +258,29 @@ struct SettingsPageView<Content: View>: View {
     @Environment(\.orbitSystemColumnWidth) private var columnWidth
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            content
-                .frame(maxHeight: .infinity)
+        // The trailing edge is decided here once, for the cards and the panel alike. The safe area may or may not
+        // report the iPhone Duo's system column, so the page reserves whichever is wider, the inset or the column;
+        // reserving both would stop the panel far short of the column while the cards still run on.
+        GeometryReader { proxy in
+            let inset = proxy.safeAreaInsets.trailing
+            let column = columnWidth > 0 ? max(inset, columnWidth) : 0
+            VStack(spacing: 0) {
+                header
+                content
+                    .frame(maxHeight: .infinity)
+            }
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
+            .padding(.trailing, max(inset, column))
+            .background {
+                // Elsewhere the panel runs under the trailing safe area; on the Duo it stops where the column starts.
+                Color.clear
+                    .orbitSurface(.panel, in: Rectangle())
+                    .padding(.trailing, column)
+                    .ignoresSafeArea(edges: [.top, .bottom, .leading])
+            }
         }
-        .frame(maxWidth: 680)
-        .frame(maxWidth: .infinity)
-        // The iPhone Duo's system column stays free: neither the cards nor the panel reach under it.
-        .padding(.trailing, columnWidth)
-        .ignoresSafeArea(.container, edges: columnWidth > 0 ? .trailing : [])
-        .background {
-            Color.clear
-                .orbitSurface(.panel, in: Rectangle())
-                .padding(.trailing, columnWidth)
-                .ignoresSafeArea(edges: columnWidth > 0 ? [.top, .bottom, .leading] : .all)
-        }
+        .ignoresSafeArea(.container, edges: .trailing)
     }
 
     private var header: some View {
