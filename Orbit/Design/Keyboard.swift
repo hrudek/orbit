@@ -26,12 +26,19 @@ final class KeyboardState {
     }
 }
 
-/// The symbol-only item that hides the keyboard, only in the iPhone Duo's system column. Elsewhere there is none.
+/// The symbol-only item that hides the keyboard, only in the iPhone Duo's system column (also in sheets, via
+/// `orbitSystemColumn`). Elsewhere there is none.
 struct DismissKeyboardButton: View {
     var body: some View {
         Button("Hide keyboard", systemImage: "keyboard.chevron.compact.down") { KeyboardState.dismiss() }
             .labelStyle(.iconOnly)
     }
+}
+
+extension EnvironmentValues {
+    /// Whether the iPhone Duo's system column is on screen, so sheets can put the hide-keyboard item there too.
+    /// Set by `ContentView` from the same check that places its own column items; false on other devices.
+    @Entry var orbitSystemColumn = false
 }
 
 extension View {

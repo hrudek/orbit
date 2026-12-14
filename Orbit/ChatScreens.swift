@@ -11,7 +11,9 @@ struct ChatSheet<Builder: View>: View {
     @ViewBuilder let builder: (MiniAppComposer) -> Builder
     @Environment(\.dismiss) private var dismiss
     @Environment(\.orbitTheme) private var theme
+    @Environment(\.orbitSystemColumn) private var hasSystemColumn
     @FocusState private var focused: Bool
+    private let keyboard = KeyboardState.shared
 
     var body: some View {
         NavigationStack {
@@ -48,6 +50,9 @@ struct ChatSheet<Builder: View>: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
+                }
+                if hasSystemColumn && keyboard.isVisible {
+                    ToolbarItem(placement: .topBarTrailing) { DismissKeyboardButton() }
                 }
             }
         }
