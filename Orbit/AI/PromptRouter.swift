@@ -87,7 +87,7 @@ enum PromptRouter {
             let rest = action.verbIndex < 0 ? Array(words.all.dropLast()) : Array(words.all.dropFirst(action.verbIndex + 1))
             // "lösche die Mail von Max", "open my latest email": not a mini-app; the chat answers, through Executor.
             if namesServiceItem(rest) && !namesApp(rest) { return .answer }
-            if namesIcon(rest) { return .answer }
+            if !namesExactly(rest, apps + shortcuts), namesIcon(rest, shortcuts: shortcuts) { return .answer }
             if action.action == .delete, let notice = deleteNotice(rest) { return .reply(notice) }
             if rest.contains(where: negations.contains) { return .answer }
             let query = words.remainder(afterVerbAt: action.verbIndex)
@@ -113,15 +113,35 @@ enum PromptRouter {
         return .answer
     }
 
-    /// The words ask about a shortcut's icon ("entferne das App-Icon von Halide", "remove the icon from Halide"): the
-    /// chat has the tools for it. An app named "Icon Gallery" is still an app to delete or open.
-    static func namesIcon(_ words: [String]) -> Bool {
-        words.indices.contains { index in
-            guard ["icon", "icons", "symbol"].contains(words[index]) else { return false }
+    /// The words ask about a shortcut's icon, so the chat with its tools takes them: "entferne das App-Icon von
+    /// Halide", "remove the icon from Halide", or an icon and a shortcut's name ("remove Halide icon", "lösche
+    /// Halides Icon"). "Delete Icon Gallery" names no icon phrase and no shortcut.
+    static func namesIcon(_ words: [String], shortcuts: [MiniAppRef]) -> Bool {
+        let icons: Set<String> = ["icon", "icons", "symbol"]
+        let phrase = words.indices.contains { index in
+            guard icons.contains(words[index]) else { return false }
             let before = index > 0 ? words[index - 1] : ""
             let after = index + 1 < words.count ? words[index + 1] : ""
             return ["app", "store"].contains(before) || ["fur", "von", "vom", "for", "of", "from"].contains(after)
         }
+        guard !phrase else { return true }
+        guard words.contains(where: icons.contains) else { return false }
+        // "Halide's" is "halide s", "Halides" the name and an s.
+        let others = words.filter { !icons.contains($0) && $0 != "s" && !["shortcut", "shortcuts", "verknupfung"].contains($0) }
+        let windows = others.indices.flatMap { start in
+            (start..<others.count).map { others[start...$0].joined() }
+        }
+        return shortcuts.contains { shortcut in
+            let name = PromptWords(shortcut.name).all.joined()
+            return !name.isEmpty && windows.contains { $0 == name || $0 == name + "s" }
+        }
+    }
+
+    /// The words, without articles, are exactly the name of an existing app or shortcut ("delete App Icons").
+    static func namesExactly(_ words: [String], _ refs: [MiniAppRef]) -> Bool {
+        let articles: Set<String> = ["the", "a", "an", "my", "die", "der", "das", "den", "dem", "des", "mein", "meine", "meinen"]
+        let bare = words.filter { !articles.contains($0) }
+        return refs.contains { PromptWords($0.name).all == bare }
     }
 
     /// The words explicitly name an app ("Schlaf-App", "the sleep app", "Schritte-Widget"): then the same topic in

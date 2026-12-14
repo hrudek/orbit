@@ -232,6 +232,8 @@ enum ShortcutRouter {
         }
         // Delete and open name the shortcut: "lösche den Shortcut X", "delete the Spotify shortcut", "Shortcut X löschen".
         if hasNoun {
+            // "lösche das Icon vom Halide-Shortcut" is about its icon: the chat has the tools for it.
+            if PromptRouter.namesIcon(words, shortcuts: []) { return nil }
             if let verb, PromptRouter.deleteVerbs.contains(verb) { return make(.delete) }
             if let last, ["loschen", "entfernen"].contains(last), words.count <= 7 { return make(.delete) }
             if let verb, PromptRouter.openVerbs.contains(verb) { return make(.open) }
