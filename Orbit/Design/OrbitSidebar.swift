@@ -170,8 +170,8 @@ struct OrbitSidebar: View {
             .font(.caption.weight(.medium))
             .frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(theme.secondary)
-        .padding(.horizontal, 8)
-        .padding(.bottom, 2)
+            .padding(.horizontal, 8)
+            .padding(.bottom, 2)
     }
 }
 
