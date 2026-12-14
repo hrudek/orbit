@@ -213,7 +213,7 @@ struct ContentView: View {
                             titleVisibility: .visible, presenting: deleting) { app in
             Button("Delete “\(app.name)”", role: .destructive) { delete(app) }
         } message: { _ in
-            Text("Widgets that show it become empty.")
+            Text("Widgets that show it become empty. You can restore it under Settings › Recently deleted.")
         }
         .sheet(item: $shortcutEditor) { request in
             ShortcutEditor(original: request.shortcut, existingIDs: Set(model.shortcuts.map(\.id)),
@@ -696,6 +696,7 @@ struct ContentView: View {
     /// Opens the chat, sending `question` when there is one.
     private func ask(_ question: String) {
         let session = ChatSession(apps: { model.miniApps.map(MiniAppRef.init) }, shortcuts: { model.shortcuts },
+                                  deleted: { model.deletedApps.map { MiniAppRef(id: $0.id, name: $0.manifest.name) } },
                                   synced: { model.executor.isConnected },
                                   makeFastEngine: { try model.makeChatEngine(fast: true) }) {
             try model.makeChatEngine()
@@ -716,6 +717,10 @@ struct ContentView: View {
                 navigate(.miniApp(app.id))
             },
             delete: { app in try await deleteMiniApp(id: app.id) },
+            restore: { app in
+                guard let entry = model.deletedApps.first(where: { $0.id == app.id }) else { return }
+                try await model.restoreDeleted(entry)
+            },
             log: { log.info($0) },
             saveShortcut: { shortcut, place in try model.saveShortcut(shortcut, pin: place) },
             deleteShortcut: { shortcut in try model.deleteShortcut(id: shortcut.id) },

@@ -95,3 +95,40 @@ extension MiniAppSyncTests {
         #expect(stateStore.load().apps.isEmpty)
     }
 }
+
+@MainActor
+struct RestoreCommandTests {
+    let schritte = MiniAppRef(id: "schritte", name: "Schritte")
+    let sleep = MiniAppRef(id: "sleep", name: "Sleep")
+
+    @Test func recognisesRestoreCommands() {
+        let deleted = [schritte, sleep]
+        for prompt in ["stell Schritte wieder her", "Stelle bitte die Schritte-App wieder her", "restore Schritte",
+                       "Schritte wiederherstellen", "hol Schritte zurück", "bring Schritte back",
+                       "installiere Schritte wieder", "reinstall Schritte"] {
+            #expect(PromptRouter.intent(of: prompt, apps: [], deleted: deleted) == .manage(.restore, .one(schritte)), "\(prompt)")
+        }
+    }
+
+    @Test func leavesOtherPromptsAlone() {
+        let deleted = [schritte]
+        #expect(PromptRouter.intent(of: "wie stelle ich Schritte wieder her?", apps: [], deleted: deleted) != .manage(.restore, .one(schritte)))
+        #expect(PromptRouter.intent(of: "restore the previous version of Schritte", apps: [], deleted: deleted) != .manage(.restore, .one(schritte)))
+        #expect(PromptRouter.intent(of: "delete Schritte", apps: [schritte], deleted: []) == .manage(.delete, .one(schritte)))
+        #expect(PromptRouter.intent(of: "restore Wetter", apps: [], deleted: deleted) == .manage(.restore, .none("wetter")))
+    }
+
+    @Test func restoresWithoutAConfirmation() {
+        let session = ChatSession(apps: { [] }, deleted: { [self.sleep] }) { DemoChat.engine(data: FakeChatData(context: DataContext(snapshot: DataSnapshot(), locale: Locale(identifier: "en_US")))) }
+        session.send("restore Sleep")
+        #expect(session.messages.last?.text == "Restoring “Sleep” …")
+        #expect(session.messages.last?.card == nil)
+        #expect(session.silentSuccess == "Restoring “Sleep”")
+    }
+
+    @Test func namesTheDeletedAppsWhenNothingFits() {
+        let session = ChatSession(apps: { [] }, deleted: { [self.sleep] }) { DemoChat.engine(data: FakeChatData(context: DataContext(snapshot: DataSnapshot(), locale: Locale(identifier: "en_US")))) }
+        session.send("restore Wetter")
+        #expect(session.messages.last?.text == "I couldn’t find a deleted app called “wetter”. Deleted apps: Sleep.")
+    }
+}
