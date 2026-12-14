@@ -9,6 +9,7 @@ options:
 settings:
   base:
     DEVELOPMENT_TEAM: 2ZNGF24932
+    ORBIT_REPOSITORY: hrudek/orbit
     SWIFT_VERSION: 6.0
     MARKETING_VERSION: 0.1.0
     CURRENT_PROJECT_VERSION: 1
@@ -42,6 +43,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        OrbitRepository: $(ORBIT_REPOSITORY)
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true

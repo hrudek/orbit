@@ -116,7 +116,9 @@ Expect `access_token`, `token_type: "Bearer"`, `expires_in`, `refresh_token`, `s
 expired: sign in again. A `403` means the owner lost access to the organization.
 
 `GET https://mcp.executor.sh/mcp/whoami` with the bearer token returns the grant's organization,
-scope and approval mode; use it to show the connection state in Settings.
+scope and approval mode (`{"organization": {"id", "slug", "name"}, "mode"}`); Orbit shows it in Settings
+and builds the personal-token MCP URL from the slug. Executor's `search` with `{namespace: "t3-code"}` lists the
+linked T3 Code accounts (`namespaces[].accounts`, `"service: acc_… (label) | acc_… (label)"`); Orbit takes the first.
 
 ## 2. Limit the phone to Orbit and T3 Code
 
@@ -226,7 +228,7 @@ Content-Type: application/json
 ```
 
 `tool` is the path inside the app. Errors are JSON with `code`, `message` and, for tool failures,
-`reference`. PAT on MCP: `https://mcp.executor.sh/org/hrudek/mcp` with the same bearer header.
+`reference`. PAT on MCP: `https://mcp.executor.sh/org/<organization slug>/mcp` with the same bearer header; Orbit reads the slug from `whoami`.
 
 **Needs human** for this path: **Account settings → Tokens → Create token**, scope "hrudek",
 an expiry, then enter it in Orbit, which keeps it in the Keychain.

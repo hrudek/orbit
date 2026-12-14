@@ -336,6 +336,7 @@ final class OrbitModel {
         }
         Task {
             await executor.syncIfStale()
+            if executor.discovery.t3AccountID == nil { await executor.detect() }
             await executor.refreshTasks()
         }
         steps.startObserving()

@@ -5,7 +5,9 @@ enum ExecutorConfig {
     /// MCP endpoint for OAuth grants; the grant decides which apps are reachable.
     static let mcpURL = URL(string: "https://mcp.executor.sh/mcp")!
     /// MCP endpoint for a personal access token, which is refused at `/mcp`.
-    static let personalTokenMCPURL = URL(string: "https://mcp.executor.sh/org/hrudek/mcp")!
+    static func personalTokenMCPURL(organization: String) -> URL {
+        URL(string: "https://mcp.executor.sh/org/\(organization)/mcp")!
+    }
     static let whoamiURL = URL(string: "https://mcp.executor.sh/mcp/whoami")!
     static let authorizationServerMetadataURL = URL(string: "https://mcp.executor.sh/.well-known/oauth-authorization-server")!
     /// The `resource` of authorization and token requests.
@@ -18,10 +20,9 @@ enum ExecutorConfig {
 
     /// Mini-apps this phone publishes carry this source.
     static let publishSource = "Orbit iOS"
-    /// The T3 Code account linked in Executor; every T3 tool input is wrapped with it.
-    static let t3AccountID = "acc_29545390-78df-45dc-bfc2-1e0b27b014a1"
-    /// T3 Code project "Orbit" (github.com/hrudek/orbit).
-    static let t3OrbitProjectID = "mcp:91a8cba3-f1cb-4f49-9b8b-951fa6d175e8"
+    /// This build's GitHub repository ("owner/repo"), from `ORBIT_REPOSITORY` in project.yml. T3 Code changes to
+    /// Orbit itself go to the project with this repository.
+    static let repository = Bundle.main.object(forInfoDictionaryKey: "OrbitRepository") as? String
 
     enum Tool {
         static let miniAppChanges = "tools.orbit.miniapps.changes"

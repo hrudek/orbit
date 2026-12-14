@@ -29,6 +29,12 @@ struct T3Task: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+/// Where Orbit's T3 Code threads go: the discovered account and the Orbit project, nil for "No project".
+struct T3Target: Equatable, Sendable {
+    var accountID: String
+    var orbitProjectID: String?
+}
+
 /// Requests for T3 Code's `t3_thread_launch` and `t3_thread_read`, wrapped with the account id.
 enum T3TaskRequest {
     static func title(instruction: String, miniApp: MiniAppManifest?) -> String {
@@ -56,34 +62,39 @@ enum T3TaskRequest {
         `tools.orbit.miniapps.validate` und veröffentliche es mit `tools.orbit.miniapps.put` (source: "t3-code thread <deine Thread-ID>"). \
         Erhöhe `version` bei jeder Änderung. Orbit synchronisiert es beim nächsten Öffnen von selbst.
         2. Nur wenn das Manifest-Format nicht reicht (neue Datenquelle, neue Komponente, nativer Code): Öffne einen PR in \
-        hrudek/orbit mit der kleinsten nativen Änderung und beschreibe, welche App danach möglich ist. Neue Datenschlüssel \
+        \(ExecutorConfig.repository ?? "Orbit") mit der kleinsten nativen Änderung und beschreibe, welche App danach möglich ist. Neue Datenschlüssel \
         kommen in docs/data-bindings.json (dann `node scripts/generate-bindings.mjs`), ihr Provider in die App.
         Schreib am Ende die id der veröffentlichten App oder die PR-URL.
         """)
         return parts.joined(separator: "\n\n")
     }
 
-    static func launchInput(instruction: String, miniApp: MiniAppManifest?, clientRequestID: UUID) -> JSONValue {
+    static func launchInput(instruction: String, miniApp: MiniAppManifest?, target: T3Target, clientRequestID: UUID) -> JSONValue {
         launchInput(title: title(instruction: instruction, miniApp: miniApp), message: prompt(instruction: instruction, miniApp: miniApp),
-                    clientRequestID: clientRequestID)
+                    target: target, clientRequestID: clientRequestID)
     }
 
-    static func launchInput(title: String, message: String, clientRequestID: UUID) -> JSONValue {
-        wrap([
-            "projectId": .string(ExecutorConfig.t3OrbitProjectID),
+    static func launchInput(title: String, message: String, target: T3Target, clientRequestID: UUID) -> JSONValue {
+        var input: [String: JSONValue] = [
             "title": .string(title),
             "message": .string(message),
-            "workspaceStrategy": ["type": "worktree", "baseRef": "origin/main", "startFromOrigin": true],
             "clientRequestId": .string(clientRequestID.uuidString.lowercased()),
-        ])
+        ]
+        if let project = target.orbitProjectID {
+            input["projectId"] = .string(project)
+            input["workspaceStrategy"] = ["type": "worktree", "baseRef": "origin/main", "startFromOrigin": true]
+        } else {
+            input["scratch"] = true
+        }
+        return wrap(.object(input), accountID: target.accountID)
     }
 
-    static func readInput(threadID: String) -> JSONValue {
-        wrap(["threadId": .string(threadID), "limit": 1])
+    static func readInput(threadID: String, accountID: String) -> JSONValue {
+        wrap(["threadId": .string(threadID), "limit": 1], accountID: accountID)
     }
 
-    static func wrap(_ input: JSONValue) -> JSONValue {
-        ["accountId": .string(ExecutorConfig.t3AccountID), "input": input]
+    static func wrap(_ input: JSONValue, accountID: String) -> JSONValue {
+        ["accountId": .string(accountID), "input": input]
     }
 
     static func task(fromLaunch value: JSONValue, title: String, now: Date) throws -> T3Task {

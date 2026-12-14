@@ -27,6 +27,16 @@ Mini-Apps lassen sich in der App per Beschreibung erstellen und ändern („Neue
 
 Unter „Executor“ verbindet sich Orbit mit [Executor](https://executor.sh) (OAuth mit PKCE, ersatzweise ein persönliches Token; beides nur im Schlüsselbund). Orbit synchronisiert Mini-Apps aus der Executor-App `orbit` beim Öffnen, per Pull-to-Refresh und mit „Jetzt synchronisieren“. Eigene Mini-Apps und Löschungen überträgt es dorthin („In Executor speichern“), damit alle Agents sie sehen; wurde eine Mini-App auf beiden Seiten geändert, behält Orbit die lokale Version und zeigt einen Konflikt. „An T3 Code senden“ startet einen T3-Code-Thread im Projekt Orbit; die Threads stehen unter „Aufgaben“. Details: [`docs/executor.md`](docs/executor.md).
 
+## Orbit forken
+
+Von Hand anpassen (Signierung und CI):
+
+- Bundle-IDs und Team: `bundleIdPrefix`, `DEVELOPMENT_TEAM` und die `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml`, App Group und iCloud-Container in `Shared/OrbitShared.swift` und den `*.entitlements`, dazu `.github/orbit/app.json` (Bundle-IDs, App Group, Team, App-Store-Connect-App, TestFlight-Gruppe).
+- `ORBIT_REPOSITORY` in `project.yml` auf das eigene `owner/repo`: Dort öffnet T3 Code PRs mit nativen Änderungen.
+- CI: Repo-Variable `APPLE_TEAM_ID`, Secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_BASE64` (App-Store-Connect-API-Schlüssel), `IOS_CERTIFICATE_P12_BASE64`, `IOS_CERTIFICATE_PASSWORD`, `IOS_PROFILES_ZIP_BASE64`, `IOS_WATCH_PROFILES_ZIP_BASE64`.
+
+Automatisch nach der Anmeldung bei Executor (Settings › Executor › „Erkannt“, mit „Neu erkennen“): die Organisation (aus `whoami`, für die URL eines persönlichen Tokens), das T3-Code-Konto (aus Executors `search`; bei mehreren das erste, wählbar) und das T3-Code-Projekt für Änderungen an Orbit (Repository aus `ORBIT_REPOSITORY`, sonst der Titel „Orbit“, sonst „No project“ mit einmaligem Hinweis). Ohne T3-Code-Konto bleiben Aufgaben und Builds in T3 Code aus.
+
 ## Entwicklung
 
 Die Logik ohne Apple-Frameworks (`Shared/`, `Orbit/AI`, `Orbit/Executor`, Navigation, Einrichtungsstatus) und die Tests in `OrbitTests` laufen auch auf Linux, mit der freien Swift-Toolchain: `Package.swift` kompiliert diese Quellen zusammen mit den Tests, Code, der Apple-Frameworks braucht, steht hinter `#if canImport(...)`. Neue Dateien in diesen Ordnern nimmt das Paket von selbst auf. Die Tests laufen nur dort; `project.yml` hat kein Testziel.

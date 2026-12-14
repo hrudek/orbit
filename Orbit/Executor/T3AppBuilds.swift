@@ -60,8 +60,8 @@ enum T3AppBuildRequest {
         return parts.joined(separator: "\n\n")
     }
 
-    static func listInput() -> JSONValue {
-        T3TaskRequest.wrap(["limit": 200])
+    static func listInput(accountID: String) -> JSONValue {
+        T3TaskRequest.wrap(["limit": 200], accountID: accountID)
     }
 
     /// From `t3_project_list`: the "Orbit Apps" project if it exists, and a model selection to use, its own or the
@@ -80,12 +80,12 @@ enum T3AppBuildRequest {
 
     /// Only a title: T3 Code makes a git repository under ~/.t3/projects with a README and a first commit, and no
     /// remote. It refuses other fields in this form; the default model is set afterwards.
-    static func createInput() -> JSONValue {
-        T3TaskRequest.wrap(["title": .string(projectTitle)])
+    static func createInput(accountID: String) -> JSONValue {
+        T3TaskRequest.wrap(["title": .string(projectTitle)], accountID: accountID)
     }
 
-    static func updateModelInput(projectID: String, model: JSONValue) -> JSONValue {
-        T3TaskRequest.wrap(["projectId": .string(projectID), "defaultModelSelection": model])
+    static func updateModelInput(projectID: String, model: JSONValue, accountID: String) -> JSONValue {
+        T3TaskRequest.wrap(["projectId": .string(projectID), "defaultModelSelection": model], accountID: accountID)
     }
 
     static func workspace(fromCreate value: JSONValue, model: JSONValue?) throws -> T3Workspace {
@@ -103,7 +103,8 @@ enum T3AppBuildRequest {
     }
 
     /// The thread runs in the workspace root: the apps folder has no remote to branch from.
-    static func launchInput(workspace: T3Workspace, title: String, message: String, clientRequestID: UUID) -> JSONValue {
+    static func launchInput(workspace: T3Workspace, title: String, message: String, accountID: String,
+                            clientRequestID: UUID) -> JSONValue {
         var input: [String: JSONValue] = [
             "title": .string(title),
             "message": .string(message),
@@ -116,11 +117,12 @@ enum T3AppBuildRequest {
             input["scratch"] = true
         }
         if let model = workspace.modelSelection { input["modelSelection"] = model }
-        return T3TaskRequest.wrap(.object(input))
+        return T3TaskRequest.wrap(.object(input), accountID: accountID)
     }
 
-    static func interruptInput(threadID: String) -> JSONValue {
-        T3TaskRequest.wrap(["threadId": .string(threadID), "stop": true, "reason": "The owner built the app in Orbit instead."])
+    static func interruptInput(threadID: String, accountID: String) -> JSONValue {
+        T3TaskRequest.wrap(["threadId": .string(threadID), "stop": true, "reason": "The owner built the app in Orbit instead."],
+                           accountID: accountID)
     }
 
     /// Shown once when builds run in "No project".
