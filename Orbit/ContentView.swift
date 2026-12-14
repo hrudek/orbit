@@ -49,6 +49,8 @@ struct ContentView: View {
     /// Failed background builds already shown or left in the Builds list, so each pops up once.
     @State private var seenFailures: Set<UUID> = []
     @State private var deleting: MiniAppManifest?
+    /// A conflicting mini-app whose Executor version waits for confirmation before it replaces, or deletes, the phone's.
+    @State private var takingExecutorVersion: MiniAppManifest?
     @State private var t3Task: T3TaskDraft?
     @State private var failure: String?
     /// Pinning to a full dock.
@@ -67,6 +69,7 @@ struct ContentView: View {
     /// The width of the Duo's system column at the trailing edge of the inner display, 0 elsewhere.
     @State private var systemColumnWidth: CGFloat = 0
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Launcher icons on home are where mini-apps zoom out of.
     @Namespace private var miniAppZoom
 
@@ -109,13 +112,17 @@ struct ContentView: View {
                     swipeCancelled = false
                     // On a normal release `onEnded` has already decided; this only catches a cancelled drag, in
                     // whichever order SwiftUI resets the gesture state and calls `onEnded`.
-                    Task { @MainActor in settleBackIfPulled() }
+                    Task { @MainActor in
+                        guard !homeDragging else { return }
+                        settleBackIfPulled()
+                    }
                 }
                 .onChange(of: drawerPushing) { _, pushing in
                     // A normal release has already settled in `onEnded`; this catches a cancelled push.
                     guard !pushing, drawerPush != nil else { return }
                     Task { @MainActor in
-                        withAnimation(.smooth(duration: 0.3)) { drawerPush = nil }
+                        guard !drawerPushing, drawerPush != nil else { return }
+                        withAnimation(motion) { drawerPush = nil }
                     }
                 }
         }
@@ -214,8 +221,21 @@ struct ContentView: View {
         .confirmationDialog("Delete app?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
                             titleVisibility: .visible, presenting: deleting) { app in
             Button("Delete “\(app.name)”", role: .destructive) { delete(app) }
-        } message: { _ in
-            Text("Widgets that show it become empty. You can restore it under Settings › Recently deleted.")
+        } message: { app in
+            Text(deleteMessage(for: app))
+        }
+        .confirmationDialog("Use the Executor version?",
+                            isPresented: Binding { takingExecutorVersion != nil } set: { if !$0 { takingExecutorVersion = nil } },
+                            titleVisibility: .visible, presenting: takingExecutorVersion) { app in
+            let deletes = executorDeleted(app)
+            Button(deletes ? "Delete “\(app.name)” on this phone" : "Replace with the Executor version",
+                   role: .destructive) {
+                Task { await model.executor.resolveConflict(id: app.id, keepPhone: false) }
+            }
+        } message: { app in
+            Text(executorDeleted(app)
+                 ? "Executor deleted “\(app.name)”. Taking its version deletes the app on this phone too."
+                 : "Your changes to “\(app.name)” on this phone are replaced by the version in Executor.")
         }
         .sheet(item: $shortcutEditor) { request in
             ShortcutEditor(original: request.shortcut, existingIDs: Set(model.shortcuts.map(\.id)),
@@ -281,7 +301,7 @@ struct ContentView: View {
             WallpaperView(choice: wallpaper, display: WallpaperDisplay(width: size.width, height: size.height))
             NavigationStack(path: $path) {
                 OrbitHome(wide: wide, apps: model.miniApps,
-                          dockApps: model.pinnedApps(.dock), prompt: $prompt,
+                          dockApps: model.pinnedApps(.dock), prompt: $prompt, promptBusy: working != nil,
                           needsAttention: needsAttention,
                           drawerOpen: (drawerOpen || drawerPull != nil) && !shown,
                           sidebarVisible: shown,
@@ -309,7 +329,9 @@ struct ContentView: View {
                             }
                         }
                         .frame(maxWidth: 260)
-                        .frame(height: 44)
+                        .frame(minHeight: 44)
+                        // The menu button sits in the top-leading corner; the pill stays centered between equal margins.
+                        .padding(.horizontal, shown ? 0 : 72)
                         .animation(.smooth, value: model.builds.background.map(\.state))
                         .animation(.smooth, value: instantResult?.id)
                         .animation(.smooth, value: working?.id)
@@ -344,6 +366,7 @@ struct ContentView: View {
             }
             .simultaneousGesture(edgeSwipe(width: pinnable ? panelWidth : drawerWidth(size), pinnable: pinnable),
                                  including: edgeSwipeEnabled(pinnable: pinnable) ? .all : .subviews)
+            .accessibilityHidden(drawerOpen && !pinned)
             if (shown || pulled) && !appCovering {
                 pinnedPanel
                     .offset(x: pulled ? (drawerPull ?? 0) - panelWidth : 0)
@@ -352,11 +375,15 @@ struct ContentView: View {
             if miniAppOpen && !drawerOpen {
                 appEdge(width: drawerWidth(size))
             }
-            if !pinned {
+            // A drawer still open when the sidebar becomes pinned slides out instead of vanishing.
+            if !pinned || drawerOpen {
                 drawer(width: drawerWidth(size), pulled: pinnable ? nil : drawerPull)
             }
         }
-        .animation(.smooth(duration: 0.3), value: drawerOpen)
+        .animation(motion, value: drawerOpen)
+        .onChange(of: pinned) { _, pinned in
+            if pinned && drawerOpen { setDrawer(false) }
+        }
         .onChange(of: miniAppOpen) { _, open in
             // The zoom out of the icon starts over the panel where it is; it moves back on top only once the app
             // has zoomed back in, from `onDisappear` of the app.
@@ -398,15 +425,19 @@ struct ContentView: View {
 
     /// A thin strip along the left edge over a full-screen mini-app: its swipe pulls the drawer out. It takes the
     /// touches there, so the app's own content, a web view included, never sees the swipe and keeps all of its
-    /// gestures everywhere else.
+    /// gestures everywhere else. Kept narrow, since taps on it never reach the app. VoiceOver offers it as the
+    /// menu button.
     private func appEdge(width: CGFloat) -> some View {
         Color.clear
-            .frame(width: 20)
+            .frame(width: OrbitSpacing.s)
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .ignoresSafeArea()
             .gesture(edgeSwipe(width: width, pinnable: false))
-            .accessibilityHidden(true)
+            .accessibilityElement()
+            .accessibilityLabel("Menu")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { setDrawer(true) }
     }
 
     private func drawerWidth(_ size: CGSize) -> CGFloat {
@@ -436,7 +467,7 @@ struct ContentView: View {
                 let pull = min(max(value.translation.width, 0), width)
                 let flick = value.predictedEndTranslation.width - value.translation.width > 120
                 if pull > width * 0.4 || (flick && pull > 0) {
-                    withAnimation(.smooth(duration: 0.3)) {
+                    withAnimation(motion) {
                         if pinnable {
                             sidebarCollapsed = false
                         } else {
@@ -462,10 +493,11 @@ struct ContentView: View {
     private func settleBackIfPulled() {
         guard drawerPull != nil, !pullSettling else { return }
         pullSettling = true
-        withAnimation(.smooth(duration: 0.25)) {
+        withAnimation(motion) {
             drawerPull = 0
         } completion: {
-            drawerPull = nil
+            // A new swipe that began while sliding back keeps its pull.
+            if !homeDragging { drawerPull = nil }
             pullSettling = false
         }
     }
@@ -484,6 +516,8 @@ struct ContentView: View {
                 .transition(.opacity)
                 .zIndex(1)
             OrbitSidebar(content: sidebarContent) { setDrawer(false) }
+                .accessibilityAddTraits(.isModal)
+                .accessibilityAction(.escape) { setDrawer(false) }
                 .frame(width: width)
                 .frame(maxHeight: .infinity)
                 .orbitSurface(.window, radius: theme.windowRadius)
@@ -508,7 +542,7 @@ struct ContentView: View {
             .onEnded { value in
                 guard let push = drawerPush else { return }
                 let flick = value.translation.width - value.predictedEndTranslation.width > 120
-                withAnimation(.smooth(duration: 0.3)) {
+                withAnimation(motion) {
                     if push > width * 0.4 || (flick && push > 0) {
                         drawerOpen = false
                     }
@@ -593,13 +627,18 @@ struct ContentView: View {
     }
 
     private func setSidebarCollapsed(_ collapsed: Bool) {
-        withAnimation(.smooth(duration: 0.3)) {
+        withAnimation(motion) {
             sidebarCollapsed = collapsed
         }
     }
 
+    /// Drawer and sidebar movement; a short fade with Reduce Motion.
+    private var motion: Animation {
+        OrbitMotion.animation(reduceMotion: reduceMotion)
+    }
+
     private func setDrawer(_ open: Bool) {
-        withAnimation(.smooth(duration: 0.3)) {
+        withAnimation(motion) {
             drawerOpen = open
             drawerPush = nil
         }
@@ -646,6 +685,7 @@ struct ContentView: View {
         t3Task = nil
         shortcutEditor = nil
         deleting = nil
+        takingExecutorVersion = nil
         deletingShortcut = nil
         setDrawer(false)
         cancelSwipe()
@@ -656,6 +696,8 @@ struct ContentView: View {
     /// or change request opens the builder; everything else, questions, chat and commands such as
     /// "delete Sleep", goes to the chat.
     private func submitPrompt() {
+        // One prompt at a time: the next draft stays in the field until the working one settles.
+        guard working == nil else { return }
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
             compose(nil)
@@ -840,7 +882,7 @@ struct ContentView: View {
                     case .edit: compose(app)
                     case .delete: deleting = app
                     case .sendToT3: t3Task = T3TaskDraft(miniApp: app)
-                    case .takeExecutorVersion: Task { await model.executor.resolveConflict(id: app.id, keepPhone: false) }
+                    case .takeExecutorVersion: takingExecutorVersion = app
                     case .requestHealth: Task { await model.requestHealthAccess() }
                     case .requestHealthRecords: Task { await model.requestHealthRecordAccess() }
                     case .togglePin(let place): togglePin(.miniApp(app.id), place)
@@ -998,6 +1040,18 @@ struct ContentView: View {
             .environment(\.orbitTheme, theme)
             .environment(\.orbitSystemColumn, hasSystemColumn)
             .tint(theme.accent)
+    }
+
+    private func deleteMessage(for app: MiniAppManifest) -> String {
+        let restore = "Widgets that show it become empty. You can restore it under Settings › Recently deleted."
+        guard let source = model.executor.source(of: app.id) else { return restore }
+        return "It is also deleted in Executor (\(source)). " + restore
+    }
+
+    /// Executor's side of the conflict is a deletion.
+    private func executorDeleted(_ app: MiniAppManifest) -> Bool {
+        guard let conflict = model.executor.syncState.apps[app.id]?.conflict else { return false }
+        return conflict.manifest == nil
     }
 
     private func delete(_ app: MiniAppManifest) {
