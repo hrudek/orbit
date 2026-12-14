@@ -223,7 +223,7 @@ private struct OrbitDock: View {
         HStack(spacing: 12) {
             ForEach(apps) { app in
                 Button { open(app) } label: {
-                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 52, appIconID: app.appIconID)
+                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 52, artwork: app.artwork)
                         .miniAppZoomSource(app.destination)
                 }
                 .buttonStyle(.plain)
@@ -398,7 +398,7 @@ private struct OrbitArc: View {
             }
         case .app(let app):
             moon(title: app.name, action: { open(app) }) {
-                OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 46, appIconID: app.appIconID)
+                OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 46, artwork: app.artwork)
                     .miniAppZoomSource(app.destination)
             }
             .unpinMenu(from: .dock) { unpin(app.ref) }

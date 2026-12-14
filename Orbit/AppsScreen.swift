@@ -37,7 +37,7 @@ struct AppsScreen: View {
                         grid {
                             ForEach(matches) { app in
                                 tile(app.name, action: { launch(app) }) {
-                                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 56, appIconID: app.appIconID)
+                                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 56, artwork: app.artwork)
                                 }
                                 .contextMenu {
                                     if case .shortcut(let shortcut) = app {

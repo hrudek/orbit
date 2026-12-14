@@ -210,18 +210,28 @@ struct OrbitAppIcon: View {
     let symbol: String
     let tint: Color
     var size: CGFloat = 44
-    /// The App Store app whose icon shows instead, once downloaded.
-    var appIconID: Int?
+    /// The App Store app's or website's icon that shows instead, once downloaded.
+    var artwork: Artwork?
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: min(theme.appIconRadius * size / 52, size / 2), style: .continuous)
-        if let appIconID, let image = AppIconCache.shared.image(appIconID) {
-            image
-                .resizable()
-                .interpolation(.high)
-                .frame(width: size, height: size)
-                .clipShape(shape)
+        if let artwork, let icon = AppIconCache.shared.icon(artwork) {
+            if icon.onTile {
+                icon.image
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .padding(size * 0.16)
+                    .frame(width: size, height: size)
+                    .background(Color.white, in: shape)
+            } else {
+                icon.image
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: size, height: size)
+                    .clipShape(shape)
+            }
         } else {
             glyph
                 .frame(width: size, height: size)

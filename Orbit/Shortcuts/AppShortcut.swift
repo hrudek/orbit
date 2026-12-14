@@ -174,9 +174,9 @@ enum LauncherApp: Identifiable, Hashable, Sendable {
         }
     }
 
-    /// The App Store app whose icon a shortcut shows instead of `icon`.
-    var appIconID: Int? {
-        if case .shortcut(let shortcut) = self { return shortcut.appIconID }
+    /// The App Store app's or website's icon a shortcut shows instead of `icon`.
+    var artwork: Artwork? {
+        if case .shortcut(let shortcut) = self { return shortcut.artwork }
         return nil
     }
 

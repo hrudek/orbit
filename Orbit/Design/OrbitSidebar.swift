@@ -97,7 +97,7 @@ struct OrbitSidebar: View {
             ForEach(content.pinned) { app in
                 Button { content.launch(app) } label: {
                     HStack(spacing: 10) {
-                        OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 24, appIconID: app.appIconID)
+                        OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 24, artwork: app.artwork)
                         Text(app.name)
                             .font(.subheadline)
                             .lineLimit(1)
@@ -225,7 +225,7 @@ struct OrbitRail: View {
             icon("square.grid.2x2", label: "Apps", destination: .apps)
             ForEach(content.pinned.prefix(6)) { app in
                 Button { content.launch(app) } label: {
-                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 28, appIconID: app.appIconID)
+                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 28, artwork: app.artwork)
                         .padding(4)
                         .background {
                             if app.destination != nil && content.current == app.destination {
