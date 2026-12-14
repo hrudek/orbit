@@ -11,19 +11,21 @@ import UIKit
 final class AppIconCache {
     static let shared = AppIconCache()
 
-    /// Bumped when an icon arrives, so views that asked for it draw again.
-    private var arrivals = 0
-    @ObservationIgnored private var images: [Int: UIImage] = [:]
+    private struct Search: Hashable {
+        let name: String
+        let target: AppShortcut.Target
+    }
+
+    private var images: [Int: UIImage] = [:]
     @ObservationIgnored private var loading: Set<Int> = []
-    /// Names searched this launch, found or not: searched again on the next launch.
-    @ObservationIgnored private var searched: Set<String> = []
+    /// Searched this launch, found or not: searched again on the next launch.
+    @ObservationIgnored private var searched: Set<Search> = []
     @ObservationIgnored private let folder = URL.cachesDirectory.appending(path: "AppIcons", directoryHint: .isDirectory)
     /// Screenshots and demos show the symbols (launch argument `-OrbitDemoData YES`).
     @ObservationIgnored private let demoMode = UserDefaults.standard.bool(forKey: "OrbitDemoData")
 
     func image(_ id: Int) -> Image? {
-        _ = arrivals
-        return images[id].map(Image.init(uiImage:))
+        images[id].map(Image.init(uiImage:))
     }
 
     /// Reads or fetches the icons these shortcuts lack, without blocking: from disk, by id, or by a search for the
@@ -33,7 +35,7 @@ final class AppIconCache {
         for shortcut in shortcuts {
             if let id = shortcut.appIconID {
                 if images[id] == nil { show(id) }
-            } else if shortcut.searchesAppStore, searched.insert(shortcut.name).inserted {
+            } else if shortcut.searchesAppStore, searched.insert(Search(name: shortcut.name, target: shortcut.target)).inserted {
                 Task { await search(shortcut, found: found) }
             }
         }
@@ -46,7 +48,7 @@ final class AppIconCache {
             let cached = file(id)
             if let data = await Task.detached(operation: { try? Data(contentsOf: cached) }).value,
                let image = UIImage(data: data) {
-                keep(image, id)
+                images[id] = image
                 return
             }
             guard let url = AppStoreIcon.lookupURL(id: id, country: Self.region),
@@ -77,12 +79,7 @@ final class AppIconCache {
         }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? data.write(to: file(app.trackId), options: .atomic)
-        keep(image, app.trackId)
-    }
-
-    private func keep(_ image: UIImage, _ id: Int) {
-        images[id] = image
-        arrivals += 1
+        images[app.trackId] = image
     }
 
     private func file(_ id: Int) -> URL {

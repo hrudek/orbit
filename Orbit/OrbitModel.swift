@@ -121,7 +121,7 @@ final class OrbitModel {
     private func loadAppIcons() {
         AppIconCache.shared.load(shortcuts) { [weak self] matched in
             guard let self, let current = shortcut(id: matched.id), current.name == matched.name,
-                  current.searchesAppStore else { return }
+                  current.target == matched.target, current.searchesAppStore else { return }
             var updated = current
             updated.appStoreID = matched.appStoreID
             try? shortcutStore.save(updated)

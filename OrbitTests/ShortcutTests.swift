@@ -453,8 +453,14 @@ struct AppStoreIconTests {
         #expect(wallet.appIconID == 1160481993 && !wallet.searchesAppStore)
         let music = AppShortcut(id: "m", name: "Meine Musik", target: .url("music://"))
         #expect(music.appIconID == 1108187390 && !music.searchesAppStore)
-        let web = AppShortcut(id: "s", name: "Spotify", target: .url("https://open.spotify.com"))
-        #expect(web.appIconID == 324684580 && !web.searchesAppStore)
+        // A link names its app by scheme only; a web link has none, and is not searched.
+        let others = [("Mail", "protonmail://"), ("Calendar", "x-fantastical3://"), ("Music", "deezer://"), ("Notes", "bear://")]
+        for (name, link) in others {
+            let shortcut = AppShortcut(id: "x", name: name, target: .url(link))
+            #expect(shortcut.appIconID == nil && shortcut.searchesAppStore, "\(name)")
+        }
+        let web = AppShortcut(id: "s", name: "Maps", target: .url("https://www.google.com/maps"))
+        #expect(web.appIconID == nil && !web.searchesAppStore)
         // In the catalog but not in the App Store: the symbol.
         let store = ShortcutCatalog.entry(id: "app-store")!.shortcut(id: "app-store")
         #expect(store.appIconID == nil && !store.searchesAppStore)

@@ -70,11 +70,12 @@ extension AppShortcut {
     /// Whether the App Store icon shows instead of `icon`.
     var showsAppIcon: Bool { usesOwnIcon != true }
 
-    /// The catalog app this shortcut opens: by its link's scheme, else by its exact name.
+    /// The catalog app this shortcut opens: a link's by its scheme only ("Mail" opening `protonmail://` is not
+    /// Apple Mail), a Shortcuts-app shortcut's by its exact name.
     var catalogEntry: ShortcutCatalogEntry? {
         switch target {
         case .url:
-            url.flatMap(ShortcutCatalog.entry(for:)) ?? ShortcutCatalog.entry(exactly: name)
+            url.flatMap(ShortcutCatalog.entry(for:))
         case .shortcut(let runs):
             ShortcutCatalog.entry(exactly: name) ?? ShortcutCatalog.entry(exactly: runs)
         }
@@ -87,9 +88,12 @@ extension AppShortcut {
     }
 
     /// A link to an app outside the catalog whose App Store app is not known yet. Catalog apps use their checked
-    /// id (a search for "Wallet" finds a budgeting app); a shortcut in the Shortcuts app is no app to search for.
+    /// id (a search for "Wallet" finds a budgeting app); a shortcut in the Shortcuts app and a web link are no app to
+    /// search for.
     var searchesAppStore: Bool {
-        guard showsAppIcon, appStoreID == nil, case .url = target else { return false }
+        guard showsAppIcon, appStoreID == nil, case .url = target, let scheme, scheme != "http", scheme != "https" else {
+            return false
+        }
         return catalogEntry == nil
     }
 }
