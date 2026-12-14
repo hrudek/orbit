@@ -156,6 +156,9 @@ struct AIModelPickerState: Equatable {
     /// Why the list could not load, in English.
     static func message(for error: any Error) -> String {
         switch error as? AIError {
+        case .missingKey(.chatgpt)?: "Sign in with ChatGPT to load its models."
+        case .unauthorized(.chatgpt)?: "The ChatGPT sign-in expired. Sign in again."
+        case .usageLimit?: "The ChatGPT usage limit is reached. Try again later."
         case .missingKey(let provider)?: "No API key is stored for \(provider.title)."
         case .unauthorized(let provider)?: "\(provider.title) rejected the API key (401)."
         case .forbidden(let provider)?: "\(provider.title) does not let this key list models (403)."

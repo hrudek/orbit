@@ -439,6 +439,9 @@ extension AIProviderFactory {
             guard let model = try provider(kind, model: name) as? DeepSeekProvider else { throw AIError.missingKey(kind) }
             return FallbackChatEngine(primary: ToolChatEngine(model: model, data: data, executor: executor),
                                       fallback: TwoStepChat.engine(model: model, data: data, executorConnected: executor != nil))
+        case .chatgpt:
+            guard let model = try provider(kind, model: name) as? ChatGPTProvider else { throw AIError.missingKey(kind) }
+            return ToolChatEngine(model: model, data: data, executor: executor)
         case .appleIntelligence:
             let onDevice = onDevice
             guard onDevice.availability == .available else { throw AIError.onDeviceUnavailable(onDevice.availability) }

@@ -35,6 +35,7 @@ struct AIProvidersScreen: View {
             } footer: {
                 Text(Self.onDeviceHint)
             }
+            AIProviderSection(kind: .chatgpt, model: model)
             ForEach(AIProviderKind.remote) { kind in
                 AIProviderSection(kind: kind, model: model)
             }
@@ -77,17 +78,15 @@ private struct AIProviderSection: View {
     }
 
     var body: some View {
-        Section(kind.title) {
-            LabeledContent("API-Schlüssel") {
-                Text(masked ?? "Nicht hinterlegt")
-                    .foregroundStyle(masked == nil ? Color.orange : Color.secondary)
+        Section {
+            if kind == .chatgpt {
+                ChatGPTSignInRows(session: ChatGPTSession(keys: model.apiKeys), signedIn: masked != nil) { change, apply in
+                    update(apply)
+                    if change == .signedIn { refreshModels() } else { clearModels() }
+                }
+            } else {
+                keyRows
             }
-            SecureField(masked == nil ? "Schlüssel einfügen" : "Neuen Schlüssel einfügen", text: $newKey)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .onSubmit(saveKey)
-            Button(masked == nil ? "Schlüssel speichern" : "Schlüssel ersetzen", action: saveKey)
-                .disabled(APIKeyMask.normalized(newKey).isEmpty)
             if masked != nil {
                 Button("Verbindung testen", systemImage: "network", action: testConnection)
                     .disabled(test == .running)
@@ -97,11 +96,19 @@ private struct AIProviderSection: View {
                 case .passed: Label("Verbindung klappt", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                 case .failed(let reason): Label(reason, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                 }
-                Button("Schlüssel löschen", role: .destructive, action: deleteKey)
+                if kind != .chatgpt {
+                    Button("Schlüssel löschen", role: .destructive, action: deleteKey)
+                }
             }
             modelRows
             if let message {
                 Text(message).foregroundStyle(.red)
+            }
+        } header: {
+            Text(kind.title)
+        } footer: {
+            if kind == .chatgpt {
+                Text("Nutzt dein ChatGPT-Abo wie Codex CLI. Diese Anmeldung ist von OpenAI nicht offiziell für andere Apps gedacht und kann jederzeit aufhören zu funktionieren.")
             }
         }
         .onAppear {
@@ -113,6 +120,19 @@ private struct AIProviderSection: View {
             customID = picker.selected
             if masked != nil, cached == nil { refreshModels() }
         }
+    }
+
+    @ViewBuilder private var keyRows: some View {
+        LabeledContent("API-Schlüssel") {
+            Text(masked ?? "Nicht hinterlegt")
+                .foregroundStyle(masked == nil ? Color.orange : Color.secondary)
+        }
+        SecureField(masked == nil ? "Schlüssel einfügen" : "Neuen Schlüssel einfügen", text: $newKey)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .onSubmit(saveKey)
+        Button(masked == nil ? "Schlüssel speichern" : "Schlüssel ersetzen", action: saveKey)
+            .disabled(APIKeyMask.normalized(newKey).isEmpty)
     }
 
     @ViewBuilder private var modelRows: some View {
@@ -167,6 +187,7 @@ private struct AIProviderSection: View {
                 modelError = picker.models.isEmpty ? reason : "\(reason) Showing the last loaded list."
             }
             loadingModels = false
+            reloadSignIn()
         }
     }
 
@@ -180,6 +201,10 @@ private struct AIProviderSection: View {
 
     private func deleteKey() {
         update { try model.apiKeys.deleteKey(for: kind) }
+        clearModels()
+    }
+
+    private func clearModels() {
         model.modelCache.clear(kind)
         picker.models = []
         fetched = nil
@@ -206,6 +231,99 @@ private struct AIProviderSection: View {
                 test = .passed
             } catch {
                 test = .failed(MiniAppComposer.message(for: error))
+            }
+            reloadSignIn()
+        }
+    }
+
+    /// A refresh that failed for good signs ChatGPT out; show that right away.
+    private func reloadSignIn() {
+        let current = model.apiKeys.maskedKey(for: kind)
+        guard current != masked else { return }
+        masked = current
+        model.refreshAIStatus()
+    }
+}
+
+/// "Mit ChatGPT anmelden": the device code, a button to the verification page in Safari, polling until confirmed.
+private struct ChatGPTSignInRows: View {
+    enum Change { case signedIn, signedOut }
+
+    let session: ChatGPTSession
+    let signedIn: Bool
+    let changed: (_ change: Change, _ apply: () throws -> Void) -> Void
+    @State private var phase = Phase.idle
+    @State private var login: Task<Void, Never>?
+    @Environment(\.openURL) private var openURL
+
+    enum Phase: Equatable {
+        case idle, requesting
+        case waiting(ChatGPTDeviceCode)
+        case failed(String)
+    }
+
+    init(session: ChatGPTSession, signedIn: Bool, changed: @escaping (Change, () throws -> Void) -> Void) {
+        self.session = session
+        self.signedIn = signedIn
+        self.changed = changed
+    }
+
+    var body: some View {
+        if signedIn, let account = session.stored() {
+            LabeledContent("Konto", value: account.email ?? "Angemeldet")
+            if let plan = account.plan {
+                LabeledContent("Abo", value: plan.capitalized)
+            }
+            Button("Abmelden", role: .destructive) {
+                changed(.signedOut) { try session.signOut() }
+            }
+        } else {
+            switch phase {
+            case .idle, .failed:
+                Button("Mit ChatGPT anmelden", systemImage: "person.crop.circle.badge.checkmark", action: start)
+                if case .failed(let reason) = phase {
+                    Label(reason, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                }
+            case .requesting:
+                ProgressView()
+            case .waiting(let code):
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Gib diesen Code auf der Anmeldeseite ein:")
+                        .foregroundStyle(.secondary)
+                    Text(code.userCode)
+                        .font(.title.monospaced().weight(.semibold))
+                        .textSelection(.enabled)
+                }
+                Button("Code kopieren", systemImage: "doc.on.doc") { UIPasteboard.general.string = code.userCode }
+                Button("Anmeldeseite öffnen", systemImage: "safari") { openURL(ChatGPTAuth.verificationURL) }
+                HStack {
+                    ProgressView()
+                    Text("Warte auf Bestätigung …").foregroundStyle(.secondary)
+                }
+                Button("Abbrechen", role: .cancel) {
+                    login?.cancel()
+                    phase = .idle
+                }
+            }
+        }
+    }
+
+    private func start() {
+        phase = .requesting
+        login = Task {
+            let flow = ChatGPTDeviceLogin()
+            do {
+                let code = try await flow.start()
+                phase = .waiting(code)
+                UIPasteboard.general.string = code.userCode
+                openURL(ChatGPTAuth.verificationURL)
+                let credentials = try await flow.complete(code)
+                changed(.signedIn) { try session.save(credentials) }
+                phase = .idle
+            } catch is CancellationError {
+                phase = .idle
+            } catch {
+                phase = .failed(MiniAppComposer.message(for: error))
             }
         }
     }
