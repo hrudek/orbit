@@ -26,7 +26,7 @@ final class KeyboardState {
     }
 }
 
-/// The symbol-only item that hides the keyboard: in the system column on the iPhone Duo, above the keyboard elsewhere.
+/// The symbol-only item that hides the keyboard, only in the iPhone Duo's system column. Elsewhere there is none.
 struct DismissKeyboardButton: View {
     var body: some View {
         Button("Hide keyboard", systemImage: "keyboard.chevron.compact.down") { KeyboardState.dismiss() }

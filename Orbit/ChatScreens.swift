@@ -49,9 +49,6 @@ struct ChatSheet<Builder: View>: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("New app", systemImage: "plus") { session.actions.build(nil, "") }
-                }
             }
         }
         .presentationBackground {

@@ -377,10 +377,6 @@ struct MiniAppComposerSheet: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) { cancelButton }
         ToolbarItem(placement: .confirmationAction) { confirmButton }
-        ToolbarItemGroup(placement: .keyboard) {
-            Spacer()
-            DismissKeyboardButton()
-        }
         ToolbarItemGroup(placement: .bottomBar) {
             if composer.phase == .preview {
                 Button("Change …", systemImage: "sparkles") { composer.refine() }
