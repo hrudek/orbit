@@ -28,6 +28,8 @@ struct ContentView: View {
     @State private var offerDataAccess = false
     /// Logs open as a sheet: the screen brings its own navigation, toolbar and search.
     @State private var logsShown = false
+    /// Whether the iPhone Duo's system column is on screen, handed to sheets through the environment.
+    @State private var hasSystemColumn = false
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: OrbitTheme {
@@ -42,8 +44,10 @@ struct ContentView: View {
             // The iPhone Duo's system column is a trailing inset in portrait, which other iPhones don't have.
             let column = wide || (geometry.safeAreaInsets.trailing > 20 && geometry.size.height > geometry.size.width)
             shell(wide: wide, column: column, size: geometry.size)
+                .onChange(of: column, initial: true) { _, visible in hasSystemColumn = visible }
         }
         .environment(\.orbitTheme, theme)
+        .environment(\.orbitSystemColumn, hasSystemColumn)
         .tint(theme.accent)
         .sheet(item: $widgetPreview) { app in
             NavigationStack {
@@ -76,6 +80,7 @@ struct ContentView: View {
             // Executor's approval pauses from the chat's tool calls show on top of the chat.
             .modifier(ExecutorApprovalAlert(executor: model.executor))
             .environment(\.orbitTheme, theme)
+            .environment(\.orbitSystemColumn, hasSystemColumn)
             .tint(theme.accent)
         }
         .sheet(isPresented: $buildsShown) {
@@ -506,6 +511,7 @@ struct ContentView: View {
                              executor: model.executor, current: composer.original.flatMap { model.manifest(id: $0.id) },
                              save: save)
             .environment(\.orbitTheme, theme)
+            .environment(\.orbitSystemColumn, hasSystemColumn)
             .tint(theme.accent)
     }
 

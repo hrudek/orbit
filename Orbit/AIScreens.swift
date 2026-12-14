@@ -225,7 +225,9 @@ struct MiniAppComposerSheet: View {
     @State private var request = ""
     @Environment(\.dismiss) private var dismiss
     @Environment(\.orbitTheme) private var theme
+    @Environment(\.orbitSystemColumn) private var hasSystemColumn
     @FocusState private var focused: Bool
+    private let keyboard = KeyboardState.shared
 
     var body: some View {
         NavigationStack {
@@ -377,6 +379,9 @@ struct MiniAppComposerSheet: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) { cancelButton }
         ToolbarItem(placement: .confirmationAction) { confirmButton }
+        if hasSystemColumn && keyboard.isVisible {
+            ToolbarItem(placement: .topBarTrailing) { DismissKeyboardButton() }
+        }
         ToolbarItemGroup(placement: .bottomBar) {
             if composer.phase == .preview {
                 Button("Change …", systemImage: "sparkles") { composer.refine() }
