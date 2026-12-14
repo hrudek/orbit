@@ -243,6 +243,8 @@ struct MiniAppPrompt: Sendable {
     same values are CSS variables on <html>: --orbit-bg, --orbit-surface, --orbit-text, --orbit-secondary, \
     --orbit-tint, --orbit-radius, --orbit-font-size and --orbit-safe-top/right/bottom/left. window gets an \
     "orbit-theme" event when the theme changes (dark mode).
+    - orbit.haptic(style) plays haptic feedback: "light", "medium", "heavy", "selection", "success" (default), \
+    "warning" or "error". Use it sparingly, for a completed tap or a finished action, not on every touch.
     - orbit.app is {id, name, tint}. orbit.close() closes the app; Orbit already shows the app's name and a close \
     button above the page, so add your own only where finishing makes sense.
 
