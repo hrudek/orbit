@@ -70,36 +70,111 @@ enum WebAppDocument {
         return bridgeScript.replacingOccurrences(of: "__ORBIT_BOOT__", with: json)
     }
 
-    /// Runs first in every frame: removes WebRTC (it reaches the network past the CSP and the content rules,
-    /// through STUN/TURN and DNS), keeps frames' windows out of reach, and strips link hints that open
-    /// connections (preconnect, dns-prefetch, prefetch, preload) when a script inserts them.
+    /// Runs first in the page: removes WebRTC (it reaches the network past the CSP and the content rules,
+    /// through STUN/TURN and DNS) there and in every frame's window, removes frames outright, and strips link hints
+    /// that open connections (preconnect, dns-prefetch, prefetch, preload) when a script inserts them. WebKit
+    /// does not run user scripts in a frame's first empty document, so the page locks each frame itself, synchronously
+    /// whenever nodes are inserted.
     static let lockdownScript = #"""
     (() => {
       "use strict";
-      const locked = { value: undefined, writable: false, configurable: false, enumerable: false };
-      for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "RTCSessionDescription",
+      const rtc = ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "RTCSessionDescription",
         "RTCIceCandidate", "RTCRtpSender", "RTCRtpReceiver", "RTCRtpTransceiver", "RTCCertificate", "RTCDtlsTransport",
-        "RTCIceTransport", "RTCSctpTransport", "RTCPeerConnectionIceEvent", "RTCDataChannelEvent", "RTCTrackEvent"]) {
-        try { Object.defineProperty(window, name, locked); } catch (_) {}
-      }
-      for (const type of ["HTMLIFrameElement", "HTMLFrameElement", "HTMLObjectElement", "HTMLEmbedElement"]) {
-        const prototype = window[type] && window[type].prototype;
-        for (const name of ["contentWindow", "contentDocument", "getSVGDocument"]) {
-          try { if (prototype) Object.defineProperty(prototype, name, { get: () => null, configurable: false }); } catch (_) {}
-        }
-      }
+        "RTCIceTransport", "RTCSctpTransport", "RTCPeerConnectionIceEvent", "RTCDataChannelEvent", "RTCTrackEvent"];
+      const frameTags = ["iframe", "frame", "object", "embed"];
       const hints = /\b(preconnect|dns-prefetch|prefetch|preload|modulepreload|prerender)\b/i;
-      const strip = (node) => {
-        if (node.nodeType !== 1) return;
-        const links = node.localName === "link" ? [node] : node.querySelectorAll ? node.querySelectorAll("link") : [];
-        for (const link of links) if (hints.test(link.getAttribute("rel") || "")) link.remove();
-      };
-      new MutationObserver((records) => {
-        for (const record of records) {
-          if (record.type === "attributes") strip(record.target);
-          else record.addedNodes.forEach(strip);
+      const installed = new WeakSet();
+
+      const lockFrames = (win) => {
+        let count = 0;
+        try { count = win.length; } catch (_) {}
+        for (let index = 0; index < count; index++) {
+          try {
+            const child = win[index];
+            install(child);
+            lockFrames(child);
+          } catch (_) {}
         }
-      }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["rel", "href"] });
+      };
+
+      function install(win) {
+        if (installed.has(win)) return;
+        installed.add(win);
+        const locked = { value: undefined, writable: false, configurable: false, enumerable: false };
+        for (const name of rtc) {
+          try { Object.defineProperty(win, name, locked); } catch (_) {}
+        }
+        for (const type of ["HTMLIFrameElement", "HTMLFrameElement", "HTMLObjectElement", "HTMLEmbedElement"]) {
+          const prototype = win[type] && win[type].prototype;
+          for (const name of ["contentWindow", "contentDocument", "getSVGDocument"]) {
+            try { if (prototype) Object.defineProperty(prototype, name, { get: () => null, configurable: false }); } catch (_) {}
+          }
+        }
+        const doc = win.document;
+        const refuse = (create) => function (...args) {
+          const name = String(args[args.length > 1 && create.name === "createElementNS" ? 1 : 0]).toLowerCase();
+          if (frameTags.some((tag) => name === tag || name.endsWith(":" + tag))) throw new DOMException("Frames are not available", "NotSupportedError");
+          return create.apply(this, args);
+        };
+        for (const name of ["createElement", "createElementNS"]) {
+          try {
+            const original = win.Document.prototype[name];
+            Object.defineProperty(win.Document.prototype, name, { value: refuse(original), writable: false, configurable: false });
+          } catch (_) {}
+        }
+        const relock = () => {
+          try { clean(window.document.documentElement); } catch (_) {}
+          lockFrames(window);
+        };
+        // Insertion runs the guard before control returns to the page, whether or not DOMNodeInserted still fires.
+        const after = (prototype, name) => {
+          try {
+            const original = prototype && prototype[name];
+            if (typeof original !== "function") return;
+            Object.defineProperty(prototype, name, {
+              value: function (...args) { const result = original.apply(this, args); relock(); return result; },
+              writable: false, configurable: false,
+            });
+          } catch (_) {}
+        };
+        for (const name of ["appendChild", "insertBefore", "replaceChild"]) after(win.Node && win.Node.prototype, name);
+        for (const name of ["append", "prepend", "after", "before", "replaceWith", "replaceChildren", "insertAdjacentElement", "insertAdjacentHTML"]) {
+          after(win.Element && win.Element.prototype, name);
+          after(win.DocumentFragment && win.DocumentFragment.prototype, name);
+        }
+        for (const name of ["innerHTML", "outerHTML"]) {
+          try {
+            const descriptor = Object.getOwnPropertyDescriptor(win.Element.prototype, name);
+            Object.defineProperty(win.Element.prototype, name, {
+              get: descriptor.get,
+              set: function (value) { descriptor.set.call(this, value); relock(); },
+              configurable: false,
+            });
+          } catch (_) {}
+        }
+        for (const name of ["write", "writeln"]) after(win.Document && win.Document.prototype, name);
+        const clean = (node) => {
+          if (!node || node.nodeType !== 1) return;
+          const found = frameTags.includes(node.localName) ? [node] : node.querySelectorAll ? [...node.querySelectorAll(frameTags.join(","))] : [];
+          for (const frame of found) frame.remove();
+          const links = node.localName === "link" ? [node] : node.querySelectorAll ? node.querySelectorAll("link") : [];
+          for (const link of links) if (hints.test(link.getAttribute("rel") || "")) link.remove();
+        };
+        try {
+          doc.addEventListener("DOMNodeInserted", (event) => { relock(); clean(event.target); }, true);
+        } catch (_) {}
+        try {
+          new win.MutationObserver((records) => {
+            relock();
+            for (const record of records) {
+              if (record.type === "attributes") clean(record.target);
+              else record.addedNodes.forEach(clean);
+            }
+          }).observe(doc, { childList: true, subtree: true, attributes: true, attributeFilter: ["rel", "href", "src"] });
+        } catch (_) {}
+      }
+
+      install(window);
     })();
     """#
 

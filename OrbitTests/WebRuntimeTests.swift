@@ -132,6 +132,9 @@ struct WebRuntimeTests {
         }
         #expect(script.contains("writable: false, configurable: false"))
         #expect(script.contains("contentWindow"))
+        for hook in ["DOMNodeInserted", "MutationObserver", "lockFrames(child)", "\"innerHTML\"", "\"write\"", "createElementNS"] {
+            #expect(script.contains(hook), "\(hook)")
+        }
         #expect(WebAppDocument.head.contains("x-dns-prefetch-control"))
     }
 
