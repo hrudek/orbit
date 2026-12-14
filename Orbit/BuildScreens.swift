@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The small pill on home while builds run in the background: "Building Sleep … 2/4", "Sleep is ready",
-/// "Build failed". Tapping it opens the Builds list.
+/// "Build failed". Tapping it opens the finished app, the failure or the running build; with several, the Builds list.
 struct BuildPill: View {
     let queue: BuildQueue
     let open: () -> Void
@@ -158,10 +158,16 @@ private struct BuildRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(build.title)
-                    .font(.headline)
-                    .foregroundStyle(theme.primary)
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(build.title)
+                        .font(.headline)
+                        .foregroundStyle(theme.primary)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(theme.secondary)
+                        .lineLimit(1)
+                }
                 Spacer()
                 Text(build.state == .done ? "Ready" : build.failure != nil ? "Failed" : build.state.title)
                     .font(.caption)
@@ -193,6 +199,11 @@ private struct BuildRow: View {
         }
     }
 
+    private var subtitle: String {
+        let time = (build.finishedAt ?? build.startedAt).formatted(date: .omitted, time: .shortened)
+        return "\(time) · \(MiniAppBuild.shortTitle(build.request.instruction))"
+    }
+
     private var steps: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(BuildState.steps.enumerated()), id: \.offset) { index, step in
@@ -218,7 +229,7 @@ private struct BuildRow: View {
             switch build.state {
             case .done:
                 if let id = build.manifest?.id {
-                    Button("Open", systemImage: "arrow.up.forward.app") { openMiniApp(id) }
+                    Button("Open") { openMiniApp(id) }
                         .buttonStyle(.borderedProminent)
                 }
                 Button("Dismiss") { queue.dismiss(build) }

@@ -9,9 +9,9 @@ enum BuildState: Equatable, Sendable {
     case writing
     /// Orbit checks it against the component catalog (and sends problems back for another round).
     case validating
-    /// Background only: which data sources the new mini-app needs that Orbit may not read yet.
+    /// Which data sources the new mini-app needs that Orbit may not read yet.
     case dataAccess
-    /// Background only: saving and syncing, as "Add to Apps" does.
+    /// Saving and syncing: the app exists from here on, and the person deletes it if they don't like it.
     case adding
     case done
     case failed(String)
@@ -49,7 +49,8 @@ enum BuildState: Equatable, Sendable {
     }
 }
 
-/// The sheet that watches a build while it is open. Without one, the build finishes in the background and saves itself.
+/// The sheet that watches a build while it is open. Every build saves itself; a watching sheet hears about it to
+/// open the new app.
 @MainActor
 protocol BuildObserver: AnyObject {
     func buildProgressed(_ build: MiniAppBuild)
@@ -74,6 +75,10 @@ final class MiniAppBuild: Identifiable {
     fileprivate(set) var manifest: MiniAppManifest?
     /// Sources the saved mini-app reads that Orbit may not read yet.
     fileprivate(set) var missingAccess: [Permission] = []
+    /// The request needs data no key provides, for a failed build.
+    fileprivate(set) var missingData: MissingData?
+    let startedAt = Date()
+    fileprivate(set) var finishedAt: Date?
 
     @ObservationIgnored fileprivate let generator: MiniAppGenerator
     @ObservationIgnored fileprivate weak var observer: (any BuildObserver)?
@@ -103,8 +108,8 @@ final class MiniAppBuild: Identifiable {
 }
 
 /// Runs mini-app builds outside any sheet: one at a time (provider rate limits, and Apple Intelligence runs
-/// one session at once), the rest wait. A build with a sheet open hands its draft to the sheet; one sent to the
-/// background checks data access, saves and syncs like "Add to Apps", and reports "ready".
+/// one session at once), the rest wait. Every build checks data access, saves and syncs like "Add to Apps": the new
+/// app is the preview. A sheet watching the build then opens it; one in the background reports "ready".
 @MainActor
 @Observable
 final class BuildQueue {
@@ -138,6 +143,7 @@ final class BuildQueue {
         build.inBackground = observer == nil
         builds.append(build)
         log("Build: queued")
+        if observer == nil { movedToBackground() }
         pump()
         return build
     }
@@ -172,6 +178,8 @@ final class BuildQueue {
     /// A failed background build, again from the start.
     func retry(_ build: MiniAppBuild) {
         guard case .failed = build.state else { return }
+        build.missingData = nil
+        build.finishedAt = nil
         build.state = .queued
         log("Build: retried")
         pump()
@@ -216,19 +224,20 @@ final class BuildQueue {
             }
             guard build.state.isActive else { return }
             build.named(manifest)
-            if let observer = build.observer {
-                build.state = .done
-                builds.removeAll { $0 === build }
-                observer.buildFinished(build, manifest: manifest)
-                return
-            }
             build.state = .dataAccess
+            build.observer?.buildProgressed(build)
             build.missingAccess = await missingAccess(manifest)
             guard build.state == .dataAccess else { return }
             build.state = .adding
             try save(manifest, build.original)
             build.manifest = manifest
+            build.finishedAt = Date()
             build.state = .done
+            if let observer = build.observer {
+                builds.removeAll { $0 === build }
+                observer.buildFinished(build, manifest: manifest)
+                return
+            }
             log("Build: finished in background")
             finished(build)
         } catch is CancellationError {
@@ -240,7 +249,9 @@ final class BuildQueue {
                 observer.buildFailed(build, error: error)
                 return
             }
-            build.state = .failed((error as? MissingData)?.message ?? MiniAppComposer.message(for: error))
+            build.missingData = error as? MissingData
+            build.finishedAt = Date()
+            build.state = .failed(build.missingData?.message ?? MiniAppComposer.message(for: error))
             log("Build: failed in background")
             finished(build)
         }

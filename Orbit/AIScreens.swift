@@ -215,11 +215,11 @@ private struct AIProviderSection: View {
 struct MiniAppComposerSheet: View {
     @Bindable var composer: MiniAppComposer
     let provider: AIProviderKind
-    let snapshot: DataSnapshot
     @Bindable var executor: ExecutorService
     /// The saved version of the mini-app being changed, which a sync may have replaced since the sheet opened.
     let current: MiniAppManifest?
-    let save: (MiniAppManifest) -> Void
+    /// The build saved the app with this id: the caller closes the sheet and opens it full screen.
+    let open: (String) -> Void
     @State private var t3Instruction: String?
     /// The request being built, shown as the user's message above the build steps.
     @State private var request = ""
@@ -248,9 +248,9 @@ struct MiniAppComposerSheet: View {
             if phase == .generating {
                 request = composer.instruction.trimmingCharacters(in: .whitespacesAndNewlines)
             }
+            if case .finished(let id) = phase { open(id) }
         }
-        // While building, swiping down sends the build to the background; a draft waits for Add or Discard.
-        .interactiveDismissDisabled(composer.phase != .generating && composer.draft != nil)
+        // While building, swiping down sends the build to the background.
         .onDisappear { composer.sheetClosed() }
         .sheet(isPresented: Binding { t3Instruction != nil } set: { if !$0 { t3Instruction = nil } }) {
             T3TaskSheet(executor: executor, miniApp: composer.original, launched: { dismiss() },
@@ -278,14 +278,14 @@ struct MiniAppComposerSheet: View {
                         .foregroundStyle(.orange)
                 }
                 Section {
-                    TextField(composer.draft == nil && composer.original == nil
+                    TextField(composer.original == nil
                               ? "For example: a ring with my steps and today’s weekday"
                               : "For example: show the progress as a bar",
                               text: $composer.instruction, axis: .vertical)
                         .lineLimit(4...10)
                         .focused($focused)
                 } header: {
-                    Text(composer.draft == nil && composer.original == nil ? "Ask, tell, or build anything" : "What should change?")
+                    Text(composer.original == nil ? "Ask, tell, or build anything" : "What should change?")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("\(provider.title) turns this into a manifest built from Orbit’s components. Apps only show data Orbit knows and never run code.")
@@ -309,7 +309,7 @@ struct MiniAppComposerSheet: View {
                           : "\(provider.title) is building your app …", systemImage: "sparkles")
                         .font(.subheadline)
                         .foregroundStyle(theme.primary)
-                    BuildSteps(done: composer.build?.state == .validating ? 1 : 0, working: composer.build?.state != .queued)
+                    BuildSteps(done: composer.build.map(Self.stepsDone) ?? 0, working: composer.build?.state != .queued)
                     HStack(spacing: 10) {
                         Button("Continue in background", systemImage: "arrow.down.right.and.arrow.up.left") {
                             composer.continueInBackground()
@@ -319,32 +319,11 @@ struct MiniAppComposerSheet: View {
                         Button("Cancel", role: .cancel) { composer.cancel() }
                             .buttonStyle(.bordered)
                     }
-                    Text("You can close this sheet. Orbit keeps building and adds the app to Apps when it is ready.")
+                    Text("You can close this sheet. Orbit keeps building, adds the app to Apps and opens it when it is ready.")
                         .font(.footnote)
                         .foregroundStyle(theme.secondary)
                 }
                 .padding()
-            }
-        case .preview:
-            if let draft = composer.draft {
-                MiniAppDraftPreview(app: draft, snapshot: snapshot, request: request)
-                    .safeAreaInset(edge: .top) {
-                        if staleWarning != nil || executor.isConnected {
-                            VStack(alignment: .leading, spacing: 8) {
-                                if let staleWarning {
-                                    Label(staleWarning, systemImage: "exclamationmark.triangle")
-                                        .font(.footnote)
-                                        .foregroundStyle(.orange)
-                                }
-                                if executor.isConnected {
-                                    Toggle("Save to Executor", isOn: $executor.publishMiniApps)
-                                }
-                            }
-                            .padding(.horizontal)
-                            .padding(.vertical, 8)
-                            .background(.bar)
-                        }
-                    }
             }
         case .failed(let message):
             ContentUnavailableView {
@@ -376,6 +355,14 @@ struct MiniAppComposerSheet: View {
         }
     }
 
+    private static func stepsDone(_ build: MiniAppBuild) -> Int {
+        switch build.state {
+        case .validating: 1
+        case .dataAccess, .adding, .done: 2
+        default: 0
+        }
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) { cancelButton }
         ToolbarItem(placement: .confirmationAction) { confirmButton }
@@ -383,9 +370,6 @@ struct MiniAppComposerSheet: View {
             ToolbarItem(placement: .topBarTrailing) { DismissKeyboardButton() }
         }
         ToolbarItemGroup(placement: .bottomBar) {
-            if composer.phase == .preview {
-                Button("Change …", systemImage: "sparkles") { composer.refine() }
-            }
             if composer.phase == .prompting, executor.isConnected {
                 Button("Send to T3 Code", systemImage: "paperplane") { t3Instruction = composer.instruction }
                     .disabled(!composer.canSubmit)
@@ -394,69 +378,21 @@ struct MiniAppComposerSheet: View {
     }
 
     @ViewBuilder private var cancelButton: some View {
-        switch composer.phase {
-        case .prompting where composer.draft != nil:
-            Button("Back") { composer.back() }
-        case .preview:
-            Button("Discard", role: .destructive) { dismiss() }
-        default:
-            Button("Cancel") { dismiss() }
-        }
+        Button("Cancel") { dismiss() }
     }
 
     @ViewBuilder private var confirmButton: some View {
         switch composer.phase {
+        case .prompting where composer.original == nil:
+            Button("Build") {
+                if composer.submitInBackground() { dismiss() }
+            }
+            .disabled(!composer.canSubmit)
         case .prompting:
-            Button(composer.draft == nil && composer.original == nil ? "Build" : "Change") { composer.submit() }
+            Button("Change") { composer.submit() }
                 .disabled(!composer.canSubmit)
-        case .preview:
-            Button("Add to Apps") {
-                if let draft = composer.draft { save(draft) }
-            }
-        case .generating, .failed, .missingData:
+        case .generating, .finished, .failed, .missingData:
             EmptyView()
-        }
-    }
-}
-
-private struct MiniAppDraftPreview: View {
-    let app: MiniAppManifest
-    let snapshot: DataSnapshot
-    let request: String
-    @Environment(\.orbitTheme) private var theme
-
-    var body: some View {
-        TimelineView(.everyMinute) { timeline in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if !request.isEmpty {
-                        RequestBubble(text: request)
-                    }
-                    MiniAppRow(app: app)
-                    Group {
-                        if app.isWebApp {
-                            WebAppView(app: app, close: {})
-                                .frame(height: 560)
-                                .clipShape(RoundedRectangle(cornerRadius: theme.panelRadius))
-                        } else {
-                            MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: timeline.date), tint: app.tintColor)
-                                .orbitSurface(.row, radius: theme.panelRadius)
-                        }
-                    }
-                    .frame(maxWidth: 560)
-                    .frame(maxWidth: .infinity)
-                    BuildSteps(done: 2, working: false)
-                    if !app.widgets.families.isEmpty {
-                        NavigationLink {
-                            WidgetGallery(app: app, snapshot: snapshot)
-                        } label: {
-                            Label("Show widgets", systemImage: "square.grid.2x2")
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                }
-                .padding()
-            }
         }
     }
 }
@@ -480,7 +416,7 @@ private struct RequestBubble: View {
 }
 
 /// What building a mini-app does, step by step: the model writes the manifest, Orbit's validator checks it
-/// against the component catalog, and saving adds it to Apps.
+/// against the component catalog, and Orbit adds it to Apps.
 private struct BuildSteps: View {
     /// How many steps are finished.
     let done: Int
@@ -488,7 +424,7 @@ private struct BuildSteps: View {
     let working: Bool
     @Environment(\.orbitTheme) private var theme
 
-    private static let steps = ["Writing the manifest", "Checking against the component catalog", "Add to Apps when you save"]
+    private static let steps = ["Writing the manifest", "Checking against the component catalog", "Adding to Apps"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

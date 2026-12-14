@@ -39,6 +39,8 @@ struct ContentView: View {
     /// The list of background builds.
     @State private var buildsShown = false
     @State private var buildsComposer: MiniAppComposer?
+    /// The app a build just opened: its bar offers "Discard".
+    @State private var justBuilt: String?
     @State private var deleting: MiniAppManifest?
     @State private var t3Task: T3TaskDraft?
     @State private var failure: String?
@@ -114,7 +116,10 @@ struct ContentView: View {
             .tint(theme.accent)
         }
         .sheet(item: $composer) { composer in
-            composerSheet(composer) { save($0, base: composer.original) }
+            composerSheet(composer) { id in
+                self.composer = nil
+                openBuilt(id)
+            }
         }
         .sheet(item: $chat) { session in
             ChatSheet(session: session, provider: model.aiProvider ?? model.aiSettings.provider, composer: $chatComposer,
@@ -122,13 +127,10 @@ struct ContentView: View {
                           chat = nil
                           navigate(.setup(.permissions))
                       }) { composer in
-                composerSheet(composer) { manifest in
-                    perform {
-                        try model.save(manifest, base: composer.original)
-                        chatComposer = nil
-                        chat = nil
-                        navigate(.miniApp(manifest.id))
-                    }
+                composerSheet(composer) { id in
+                    chatComposer = nil
+                    chat = nil
+                    openBuilt(id)
                 }
             }
             // Executor's approval pauses from the chat's tool calls show on top of the chat.
@@ -149,19 +151,16 @@ struct ContentView: View {
                             if let build = model.builds.background.first(where: { $0.manifest?.id == id }) {
                                 model.builds.dismiss(build)
                             }
-                            navigate(.miniApp(id))
+                            openBuilt(id)
                         },
                         openDataAccess: {
                             buildsShown = false
                             navigate(.setup(.permissions))
                         }) { composer in
-                composerSheet(composer) { manifest in
-                    perform {
-                        try model.save(manifest, base: composer.original)
-                        buildsComposer = nil
-                        buildsShown = false
-                        navigate(.miniApp(manifest.id))
-                    }
+                composerSheet(composer) { id in
+                    buildsComposer = nil
+                    buildsShown = false
+                    openBuilt(id)
                 }
             }
             .environment(\.orbitTheme, theme)
@@ -181,6 +180,11 @@ struct ContentView: View {
             T3TaskSheet(executor: model.executor, miniApp: draft.miniApp, instruction: "")
         }
         .modifier(ExecutorApprovalAlert(executor: model.executor))
+        .onChange(of: model.builds.background.filter { $0.failure != nil }.map(\.id)) { old, _ in
+            guard composer == nil, chat == nil, !buildsShown,
+                  let build = model.builds.background.first(where: { $0.failure != nil && !old.contains($0.id) }) else { return }
+            showFailure(of: build)
+        }
         .confirmationDialog("Delete app?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
                             titleVisibility: .visible, presenting: deleting) { app in
             Button("Delete “\(app.name)”", role: .destructive) { delete(app) }
@@ -271,7 +275,7 @@ struct ContentView: View {
                                     if instantResult?.id == result.id { instantResult = nil }
                                 })
                             } else {
-                                BuildPill(queue: model.builds) { buildsShown = true }
+                                BuildPill(queue: model.builds, open: openBuildPill)
                             }
                         }
                         .frame(maxWidth: 260)
@@ -574,6 +578,7 @@ struct ContentView: View {
     }
 
     private func goBack() {
+        justBuilt = nil
         if !path.isEmpty {
             path.removeLast()
         }
@@ -589,6 +594,7 @@ struct ContentView: View {
         chat = nil
         buildsComposer = nil
         buildsShown = false
+        justBuilt = nil
         logsShown = false
         t3Task = nil
         shortcutEditor = nil
@@ -628,7 +634,13 @@ struct ContentView: View {
         let log = OrbitLog(source: .app, category: "chat")
         session.actions = ChatActions(
             build: { app, instruction in
-                chatComposer = makeComposer(app.flatMap { model.manifest(id: $0.id) }, instruction: instruction)
+                if let original = app.flatMap({ model.manifest(id: $0.id) }) {
+                    chatComposer = makeComposer(original, instruction: instruction)
+                } else if let failed = startNewBuild(instruction) {
+                    chatComposer = failed
+                } else {
+                    chat = nil
+                }
             },
             open: { app in
                 chat = nil
@@ -704,7 +716,7 @@ struct ContentView: View {
                               source: model.executor.source(of: app.id),
                               hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected,
                               pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
-                              actions: model.actions, close: goBack) { action in
+                              actions: model.actions, justBuilt: justBuilt == app.id, close: goBack) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
                     case .edit: compose(app)
@@ -779,7 +791,52 @@ struct ContentView: View {
     /// Opens the prompt sheet: empty for a new mini-app, with the manifest for an edit, or already sending
     /// an instruction from the home field or the Apps search.
     private func compose(_ original: MiniAppManifest?, instruction: String? = nil) {
-        composer = makeComposer(original, instruction: instruction)
+        if original == nil, let instruction {
+            composer = startNewBuild(instruction)
+        } else {
+            composer = makeComposer(original, instruction: instruction)
+        }
+    }
+
+    /// Builds a new app behind the home pill, without a sheet. Returns the composer with the error when it could not start.
+    private func startNewBuild(_ instruction: String) -> MiniAppComposer? {
+        let composer = makeComposer(nil, instruction: nil)
+        composer.instruction = instruction
+        return composer.submitInBackground() ? nil : composer
+    }
+
+    /// A build saved the app: open it full screen, with "Discard" in its bar.
+    private func openBuilt(_ id: String) {
+        justBuilt = id
+        navigate(.miniApp(id))
+    }
+
+    /// One background build: open the finished app, show why it failed, or watch it build. Several: the list.
+    private func openBuildPill() {
+        let builds = model.builds.background
+        guard builds.count == 1, let build = builds.first else {
+            buildsShown = true
+            return
+        }
+        if build.state == .done, let id = build.manifest?.id {
+            model.builds.dismiss(build)
+            openBuilt(id)
+        } else if build.failure != nil {
+            showFailure(of: build)
+        } else if [.queued, .writing, .validating].contains(build.state) {
+            composer = MiniAppComposer(watching: build, queue: model.builds, existingIDs: Set(model.miniApps.map(\.id))) {
+                try model.makeGenerator()
+            }
+        } else {
+            buildsShown = true
+        }
+    }
+
+    /// A background build failed: its sheet shows why, so the problem never hides behind the pill.
+    private func showFailure(of build: MiniAppBuild) {
+        composer = MiniAppComposer(failed: build, queue: model.builds, existingIDs: Set(model.miniApps.map(\.id))) {
+            try model.makeGenerator()
+        }
     }
 
     private func makeComposer(_ original: MiniAppManifest?, instruction: String?) -> MiniAppComposer {
@@ -793,21 +850,13 @@ struct ContentView: View {
         return composer
     }
 
-    private func composerSheet(_ composer: MiniAppComposer, save: @escaping (MiniAppManifest) -> Void) -> some View {
-        MiniAppComposerSheet(composer: composer, provider: model.aiProvider ?? model.aiSettings.provider, snapshot: model.snapshot,
+    private func composerSheet(_ composer: MiniAppComposer, open: @escaping (String) -> Void) -> some View {
+        MiniAppComposerSheet(composer: composer, provider: model.aiProvider ?? model.aiSettings.provider,
                              executor: model.executor, current: composer.original.flatMap { model.manifest(id: $0.id) },
-                             save: save)
+                             open: open)
             .environment(\.orbitTheme, theme)
             .environment(\.orbitSystemColumn, hasSystemColumn)
             .tint(theme.accent)
-    }
-
-    private func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) {
-        perform {
-            try model.save(manifest, base: base)
-            composer = nil
-            navigate(.miniApp(manifest.id))
-        }
     }
 
     private func delete(_ app: MiniAppManifest) {

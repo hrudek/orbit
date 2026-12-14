@@ -413,27 +413,14 @@ struct MiniAppComposerTests {
         }
     }
 
-    @Test func generatesAPreviewAndRefinesTheDraft() async throws {
-        let renamed = AIFixtures.manifestJSON.replacingOccurrences(of: "\"Hallo\"", with: "\"Servus\"")
-        let provider = FakeProvider([AIFixtures.manifestJSON, renamed])
-        let composer = composer(provider)
+    @Test func finishesWithTheSavedAppsID() async throws {
+        let composer = composer(FakeProvider([AIFixtures.manifestJSON]))
         #expect(!composer.canSubmit)
         composer.instruction = "Begrüßung"
-        let first = composer.submit()
+        let task = composer.submit()
         #expect(composer.phase == .generating)
-        await first?.value
-        #expect(composer.phase == .preview)
-        #expect(composer.draft?.id == "hello-2")
-
-        composer.refine()
-        composer.instruction = "Auf Bairisch"
-        await composer.submit()?.value
-        #expect(composer.draft?.name == "Servus")
-        guard case .user(let message) = provider.conversations[1].turns[0] else {
-            Issue.record("no user turn")
-            return
-        }
-        #expect(message.contains("\"id\" : \"hello-2\""))
+        await task?.value
+        #expect(composer.phase == .finished("hello-2"))
     }
 
     @Test func showsErrorsInGerman() async throws {
@@ -465,7 +452,6 @@ struct MiniAppComposerTests {
         composer.submit()
         composer.cancel()
         #expect(composer.phase == .prompting)
-        #expect(composer.draft == nil)
     }
 
     @Test func aCancelledRunNeverReplacesTheNextOne() async throws {
@@ -480,7 +466,6 @@ struct MiniAppComposerTests {
         let second = composer.submit()
         await first?.value
         #expect(composer.phase == .generating)
-        #expect(composer.draft == nil)
         composer.cancel()
         await second?.value
     }
