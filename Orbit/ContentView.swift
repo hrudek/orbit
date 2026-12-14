@@ -168,7 +168,8 @@ struct ContentView: View {
             Text("Widgets that show it become empty.")
         }
         .sheet(item: $shortcutEditor) { request in
-            ShortcutEditor(original: request.shortcut, existingIDs: Set(model.shortcuts.map(\.id))) { shortcut in
+            ShortcutEditor(original: request.shortcut, existingIDs: Set(model.shortcuts.map(\.id)),
+                           searchAppIcons: model.searchAppIcons) { shortcut in
                 perform { try model.saveShortcut(shortcut) }
             }
             .environment(\.orbitTheme, theme)
@@ -518,7 +519,8 @@ struct ContentView: View {
                 } else {
                     model.unpin(ref, from: place)
                 }
-            })
+            },
+            searchAppIcons: model.searchAppIcons)
         chat = session
         if !question.isEmpty {
             session.send(question)

@@ -87,6 +87,7 @@ enum PromptRouter {
             let rest = action.verbIndex < 0 ? Array(words.all.dropLast()) : Array(words.all.dropFirst(action.verbIndex + 1))
             // "lösche die Mail von Max", "open my latest email": not a mini-app; the chat answers, through Executor.
             if namesServiceItem(rest) && !namesApp(rest) { return .answer }
+            if namesIcon(rest) { return .answer }
             if action.action == .delete, let notice = deleteNotice(rest) { return .reply(notice) }
             if rest.contains(where: negations.contains) { return .answer }
             let query = words.remainder(afterVerbAt: action.verbIndex)
@@ -110,6 +111,17 @@ enum PromptRouter {
             }
         }
         return .answer
+    }
+
+    /// The words ask about a shortcut's icon ("entferne das App-Icon von Halide", "remove the icon from Halide"): the
+    /// chat has the tools for it. An app named "Icon Gallery" is still an app to delete or open.
+    static func namesIcon(_ words: [String]) -> Bool {
+        words.indices.contains { index in
+            guard ["icon", "icons", "symbol"].contains(words[index]) else { return false }
+            let before = index > 0 ? words[index - 1] : ""
+            let after = index + 1 < words.count ? words[index + 1] : ""
+            return ["app", "store"].contains(before) || ["fur", "von", "vom", "for", "of", "from"].contains(after)
+        }
     }
 
     /// The words explicitly name an app ("Schlaf-App", "the sleep app", "Schritte-Widget"): then the same topic in

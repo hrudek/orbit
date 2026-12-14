@@ -223,6 +223,17 @@ private struct ChatMessageRow: View {
                 Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
                     .buttonStyle(.bordered)
             }
+        case .chooseAppIcon(_, let apps):
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(apps.enumerated()), id: \.element.trackId) { index, app in
+                    Button { session.chooseAppIcon(app, in: message) } label: {
+                        AppStoreResultRow(letter: AppStoreIcon.letter(index), app: app)
+                    }
+                    .buttonStyle(.bordered)
+                }
+                Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
+                    .buttonStyle(.borderless)
+            }
         case nil:
             EmptyView()
         }

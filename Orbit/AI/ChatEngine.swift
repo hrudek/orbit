@@ -35,6 +35,10 @@ enum ChatOutcome: Equatable, Sendable {
     case manage(MiniAppAction, name: String)
     /// Add, edit, pin or delete a shortcut to another app; the app asks before it deletes one.
     case shortcut(ShortcutCommand)
+    /// Search the App Store for a shortcut's icon; the person chooses from the results.
+    case findAppIcon(shortcut: String, query: String)
+    /// The person's choice from those results: a letter, or `none`.
+    case setAppIcon(shortcut: String, choice: String)
 }
 
 /// What the chat shows while it works.
@@ -86,6 +90,8 @@ enum ChatPrompt {
     invent a URL scheme. For any other app Orbit runs a shortcut of the same name in the Shortcuts app and tells the \
     person the one-time setup. Edit and delete work the same way (Orbit asks before deleting). Use manage_shortcut, \
     never build_miniapp or manage_miniapp, for shortcuts to other apps. Never say you cannot add shortcuts to other apps.
+    - When the person asks for a shortcut's real or App Store icon, call find_app_icon. Orbit shows the results as \
+    choices A, B, …; call set_app_icon only with the letter the person then picks. Never choose for them.
 
     # Orbit data keys
 
@@ -163,7 +169,7 @@ enum ChatPrompt {
                     "name": ["type": "string", "description": "The app's name or id"],
                  ], "required": ["action", "name"]]),
         ShortcutCommand.tool,
-    ]
+    ] + AppIconTools.tools
 }
 
 /// Anthropic and DeepSeek: the model reads data through tools, in up to `maxRounds` rounds; with Executor
@@ -218,6 +224,19 @@ struct ToolChatEngine: ChatEngine {
                         return .shortcut(command)
                     }
                     outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: "{\"error\": \"Give action and name.\"}"))
+                case "find_app_icon", "set_app_icon":
+                    let shortcut = call.arguments["shortcut"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    let value = call.arguments[call.name == "find_app_icon" ? "query" : "choice"]?.string?
+                        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    if !shortcut.isEmpty, call.name == "find_app_icon" {
+                        return .findAppIcon(shortcut: shortcut, query: value.isEmpty ? shortcut : value)
+                    }
+                    if !shortcut.isEmpty, !value.isEmpty {
+                        return .setAppIcon(shortcut: shortcut, choice: value)
+                    }
+                    let missing = call.name == "find_app_icon" ? "Give the shortcut's name."
+                        : "Give the shortcut's name and the letter the person picked from the open choices, or none."
+                    outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: "{\"error\": \"\(missing)\"}"))
                 case "read_data":
                     let keys = call.arguments["keys"]?.array?.compactMap(\.string) ?? []
                     progress(.reading(keys.filter { DataCatalog.binding(for: $0) != nil }.map(ChatData.label)))

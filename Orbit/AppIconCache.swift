@@ -59,6 +59,12 @@ final class AppIconCache {
         folder.appending(path: String(id), directoryHint: .notDirectory)
     }
 
+    /// Up to `AppStoreIcon.searchLimit` App Store apps for the query, in the App Store's order.
+    func search(_ query: String) async throws -> [AppStoreIcon.App] {
+        guard let url = AppStoreIcon.searchURL(query: query, country: Self.region) else { return [] }
+        return try await AppStoreIcon.apps(from: Self.get(url))
+    }
+
     private static var region: String {
         Locale.current.region?.identifier ?? "us"
     }

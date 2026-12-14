@@ -24,6 +24,8 @@ struct AppShortcut: Codable, Hashable, Sendable, Identifiable {
     var catalogID: String?
     /// true: `icon` shows even where the App Store icon is known (the user chose it).
     var usesOwnIcon: Bool?
+    /// The App Store app the person chose from a search, for its icon. It stays when the link changes.
+    var appStoreID: Int?
 
     init(id: String, name: String, icon: String = AppShortcut.defaultIcon, tint: MiniAppColor = .named(.blue),
          target: Target, catalogID: String? = nil) {

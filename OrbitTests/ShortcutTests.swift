@@ -452,3 +452,230 @@ struct AppStoreIconTests {
         #expect(edited(ShortcutCommand(action: .edit, name: "Spotify", url: "music://"))?.appIconID == 1108187390)
     }
 }
+
+@Suite("Choosing an App Store icon")
+struct AppIconChoiceTests {
+    private let halide = AppStoreIcon.App(trackId: 885697368, trackName: "Halide Mark III - Pro Camera",
+                                          sellerName: "Lux Optics Incorporated", artworkUrl100: "https://a/halide.jpg")
+    private let blackmagic = AppStoreIcon.App(trackId: 6449580241, trackName: "Blackmagic Camera",
+                                              artistName: "Blackmagic Design Inc")
+    private let camera = AppShortcut(id: "halide", name: "Halide", target: .url("halide://"))
+
+    @Test func searchURL() {
+        #expect(AppStoreIcon.searchURL(query: " Halide & Co ", country: "DE")?.absoluteString
+            == "https://itunes.apple.com/search?country=de&entity=software&limit=5&term=Halide%20%26%20Co")
+        #expect(AppStoreIcon.searchURL(query: "  ", country: "de") == nil)
+    }
+
+    /// Fields as the API returned them for "Halide" (December 2026).
+    @Test func readsSearchResults() throws {
+        let apps = try AppStoreIcon.apps(from: Data("""
+        {"resultCount": 2, "results": [
+          {"trackId": 885697368, "trackName": "Halide Mark III - Pro Camera", "sellerName": "Lux Optics Incorporated",
+           "artistName": "Lux Optics Incorporated", "artworkUrl100": "https://a/100.jpg", "artworkUrl512": "https://a/512.jpg"},
+          {"trackId": 694647259, "trackName": "ProCamera. Professional Camera", "artistName": "Cocologics"}
+        ]}
+        """.utf8))
+        #expect(apps.map(\.name) == ["Halide Mark III - Pro Camera", "ProCamera. Professional Camera"])
+        #expect(apps.map(\.developer) == ["Lux Optics Incorporated", "Cocologics"])
+        #expect(apps[0].thumbnailURL?.absoluteString == "https://a/100.jpg")
+        #expect(apps[1].thumbnailURL == nil)
+    }
+
+    @Test func letters() {
+        #expect((0..<3).map(AppStoreIcon.letter) == ["A", "B", "C"])
+        #expect(AppStoreIcon.index(ofLetter: "B", count: 2) == 1)
+        #expect(AppStoreIcon.index(ofLetter: " b. ", count: 2) == 1)
+        #expect(AppStoreIcon.index(ofLetter: "(a)", count: 1) == 0)
+        #expect(AppStoreIcon.index(ofLetter: "C", count: 2) == nil)
+        #expect(AppStoreIcon.index(ofLetter: "Bb", count: 2) == nil)
+        #expect(AppStoreIcon.index(ofLetter: "", count: 2) == nil)
+    }
+
+    @Test func aChosenIconComesFirstAndAnOwnIconWins() throws {
+        let old = try JSONDecoder().decode(AppShortcut.self, from: Data("""
+        {"id": "a", "name": "A", "icon": "star", "tint": "blue", "target": {"url": "spotify://"}, "usesOwnIcon": true}
+        """.utf8))
+        #expect(old.appStoreID == nil && old.appIconID == nil)
+        var chosen = spotify
+        chosen.useAppIcon(42)
+        #expect(chosen.appIconID == 42)
+        #expect(try JSONDecoder().decode(AppShortcut.self, from: JSONEncoder().encode(chosen)) == chosen)
+        chosen.target = .url("deezer://")
+        #expect(chosen.appIconID == 42)
+        chosen.usesOwnIcon = true
+        #expect(chosen.appIconID == nil)
+        chosen.useAppIcon(7)
+        #expect(chosen.appIconID == 7)
+        chosen.dropAppIcon()
+        #expect(chosen.appStoreID == nil && chosen.appIconID == nil)
+    }
+
+    @MainActor
+    final class Recorder {
+        var shortcuts: [AppShortcut]
+        var searches: [String] = []
+        var results: [AppStoreIcon.App]
+
+        init(_ shortcuts: [AppShortcut], results: [AppStoreIcon.App]) {
+            self.shortcuts = shortcuts
+            self.results = results
+        }
+    }
+
+    @MainActor
+    private func session(_ model: ScriptedChatModel, _ recorder: Recorder) -> ChatSession {
+        let data = FakeChatData(context: DataContext(snapshot: DataSnapshot(points: [:]), locale: Locale(identifier: "en_US")))
+        let session = ChatSession(apps: { [] }, shortcuts: { recorder.shortcuts }) { ToolChatEngine(model: model, data: data) }
+        session.actions = ChatActions(
+            saveShortcut: { shortcut, _ in
+                recorder.shortcuts.removeAll { $0.id == shortcut.id }
+                recorder.shortcuts.append(shortcut)
+            },
+            searchAppIcons: { query in
+                recorder.searches.append(query)
+                return recorder.results
+            })
+        return session
+    }
+
+    private func find(_ query: String? = nil) -> ChatModelReply {
+        var arguments: [String: JSONValue] = ["shortcut": "Halide"]
+        if let query { arguments["query"] = .string(query) }
+        return ChatModelReply(text: "", calls: [ChatToolCall(id: "f", name: "find_app_icon", arguments: .object(arguments))])
+    }
+
+    private func set(_ choice: String) -> ChatModelReply {
+        ChatModelReply(text: "", calls: [ChatToolCall(id: "s", name: "set_app_icon", arguments: [
+            "shortcut": "Halide", "choice": .string(choice),
+        ])])
+    }
+
+    @MainActor
+    @Test func theChatShowsResultsAndTheTypedLetterChooses() async {
+        let recorder = Recorder([camera], results: [halide, blackmagic])
+        let model = ScriptedChatModel([find()])
+        let chat = session(model, recorder)
+        await chat.send("such mir das Icon für Halide")?.value
+        #expect(recorder.searches == ["Halide"])
+        #expect(chat.messages.last?.card == .chooseAppIcon(camera, [halide, blackmagic]))
+        #expect(chat.messages.last?.text.contains("A: Halide Mark III - Pro Camera (Lux Optics Incorporated)") == true)
+        #expect(recorder.shortcuts.first?.appStoreID == nil)
+        #expect(model.requests.first?.tools.contains { $0.name == "find_app_icon" } == true)
+        chat.send("A")
+        #expect(recorder.shortcuts.first?.appStoreID == 885697368)
+        #expect(recorder.shortcuts.first?.appIconID == 885697368)
+        #expect(chat.messages.last?.text == "„Halide“ zeigt jetzt das Icon von Halide Mark III - Pro Camera.")
+        #expect(model.requests.count == 1)
+    }
+
+    @MainActor
+    @Test func oneResultStillWaitsAndATapChooses() async throws {
+        let recorder = Recorder([camera], results: [halide])
+        let chat = session(ScriptedChatModel([find("Halide Mark III")]), recorder)
+        await chat.send("Find the App Store icon for Halide")?.value
+        #expect(recorder.searches == ["Halide Mark III"])
+        let card = try #require(chat.messages.last)
+        #expect(card.card == .chooseAppIcon(camera, [halide]))
+        #expect(recorder.shortcuts.first?.appStoreID == nil)
+        chat.chooseAppIcon(halide, in: card)
+        #expect(recorder.shortcuts.first?.appStoreID == 885697368)
+        #expect(chat.messages.last?.text == "“Halide” now shows the icon of Halide Mark III - Pro Camera.")
+        chat.chooseAppIcon(halide, in: card)
+        #expect(chat.messages.count == 3)
+    }
+
+    @MainActor
+    @Test func theModelPassesOnTheLetterOnlyForOpenResults() async {
+        let recorder = Recorder([camera], results: [halide, blackmagic])
+        let model = ScriptedChatModel([set("A"), find(), set("B")])
+        let chat = session(model, recorder)
+        await chat.send("Use the first Halide icon")?.value
+        #expect(recorder.shortcuts.first?.appStoreID == nil)
+        #expect(chat.messages.last?.text == "Search for an icon for “Halide” first, then pick one.")
+        await chat.send("Find the App Store icon for Halide")?.value
+        await chat.send("the Blackmagic one")?.value
+        #expect(recorder.shortcuts.first?.appStoreID == 6449580241)
+        #expect(chat.messages.contains { $0.card != nil } == false)
+    }
+
+    @MainActor
+    @Test func noneShowsTheSymbolAgain() async {
+        var chosen = camera
+        chosen.useAppIcon(885697368)
+        let recorder = Recorder([chosen], results: [])
+        let chat = session(ScriptedChatModel([set("none"), find()]), recorder)
+        let halideRef = MiniAppRef(id: "halide", name: "Halide")
+        #expect(PromptRouter.intent(of: "Entferne das App-Icon von Halide", apps: [], shortcuts: [halideRef]) == .answer)
+        await chat.send("Remove the App Store icon from Halide")?.value
+        #expect(recorder.shortcuts.first?.appStoreID == nil && recorder.shortcuts.first?.appIconID == nil)
+        #expect(chat.messages.last?.text == "“Halide” shows its symbol again.")
+        await chat.send("Find the App Store icon for Halide")?.value
+        #expect(chat.messages.last?.text == "I found nothing for “Halide” in the App Store.")
+    }
+
+    /// Stop during the search: the stopped search shows nothing and leaves the next question's run alone.
+    @MainActor
+    @Test func stopDuringTheSearch() async throws {
+        final class Gated: ChatEngine, @unchecked Sendable {
+            var calls = 0
+            var gate: CheckedContinuation<Void, Never>?
+            func respond(to question: String, context: ChatContext,
+                         progress: @escaping @Sendable (ChatProgress) -> Void) async throws -> ChatOutcome {
+                calls += 1
+                if calls == 1 { return .findAppIcon(shortcut: "Halide", query: "Halide") }
+                await withCheckedContinuation { gate = $0 }
+                return .answer(text: "Hello", readings: [])
+            }
+        }
+        var shortcuts = [camera]
+        var pending: CheckedContinuation<[AppStoreIcon.App], Never>?
+        let engine = Gated()
+        let chat = ChatSession(apps: { [] }, shortcuts: { shortcuts }) { engine }
+        chat.actions = ChatActions(saveShortcut: { shortcut, _ in shortcuts = [shortcut] },
+                                   searchAppIcons: { _ in await withCheckedContinuation { pending = $0 } })
+        func until(_ condition: () -> Bool) async {
+            for _ in 0..<1_000 where !condition() { await Task.yield() }
+        }
+        let search = chat.send("Find the App Store icon for Halide")
+        await until { pending != nil }
+        #expect(chat.isWorking)
+        chat.cancel()
+        #expect(!chat.isWorking)
+        let next = chat.send("Hi")
+        await until { engine.gate != nil }
+        pending?.resume(returning: [halide])
+        await search?.value
+        #expect(chat.isWorking)
+        #expect(chat.messages.allSatisfy { $0.card == nil })
+        #expect(chat.send("Third") == nil)
+        engine.gate?.resume()
+        await next?.value
+        #expect(!chat.isWorking)
+        #expect(chat.messages.map(\.text) == ["Find the App Store icon for Halide", "Hi", "Hello"])
+    }
+
+    @MainActor
+    @Test func aLetterChoosesOnlyFromTheNewestAnswer() async {
+        let recorder = Recorder([camera], results: [halide, blackmagic])
+        let chat = session(ScriptedChatModel([find(), ChatModelReply(text: "Sure.")]), recorder)
+        await chat.send("Find the App Store icon for Halide")?.value
+        await chat.send("What can you do?")?.value
+        chat.send("A")
+        #expect(recorder.shortcuts.first?.appStoreID == nil)
+    }
+
+    @Test("Icon requests go to the chat, apps named Icon or Symbol do not", arguments: [
+        ("Entferne das App-Icon von Halide", true),
+        ("remove the icon from Halide", true),
+        ("lösche das Icon für Halide", true),
+        ("delete the App Store icon of Halide", true),
+        ("Delete Icon Gallery", false),
+        ("Open Symbol Finder", false),
+    ])
+    func iconRequests(prompt: String, toChat: Bool) {
+        let apps = [MiniAppRef(id: "icon-gallery", name: "Icon Gallery"), MiniAppRef(id: "symbol-finder", name: "Symbol Finder")]
+        let intent = PromptRouter.intent(of: prompt, apps: apps, shortcuts: [MiniAppRef(id: "halide", name: "Halide")])
+        #expect((intent == .answer) == toChat, "\(intent)")
+    }
+}

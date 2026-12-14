@@ -390,7 +390,8 @@ struct ChatWireTests {
         let body = AnthropicProvider(apiKey: "k", model: "m", schema: [:]).chatBody(for: request)
         #expect(body["system"]?.array?.count == 2)
         #expect(body["tool_choice"]?["type"] == "auto")
-        #expect(body["tools"]?.array?.map { $0["name"]?.string ?? "" } == ["read_data", "list_data_keys", "build_miniapp", "manage_miniapp", "manage_shortcut"])
+        #expect(body["tools"]?.array?.map { $0["name"]?.string ?? "" } == ["read_data", "list_data_keys", "build_miniapp", "manage_miniapp", "manage_shortcut",
+                                                                         "find_app_icon", "set_app_icon"])
         let messages = try #require(body["messages"]?.array)
         #expect(messages[1]["content"]?.array?.first?["type"] == "tool_use")
         #expect(messages[2]["content"]?.array?.first?["tool_use_id"] == "c1")
