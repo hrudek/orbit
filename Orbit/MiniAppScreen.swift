@@ -2,9 +2,10 @@ import SwiftUI
 import UIKit
 
 /// A mini-app full screen, like an app of its own: its content edge to edge and, floating over it, a small bar with
-/// Back (when there is somewhere to go back to), its name, Edit (AI), More and Close, which returns to Home. On the iPhone Duo there is no bar: Edit, More and Discard sit in the system
-/// bar (a column on the inner display, a top bar on the cover display) before Home, which closes the app. The
-/// content slot (`renderer`) holds whatever draws the app.
+/// Back (when there is somewhere to go back to), its name, Edit (AI), More and Close, which returns to Home. On the
+/// iPhone Duo there is no bar: Edit, More and Discard sit in the system bar (a column on the inner display, a top bar
+/// on the cover display) before Home, which closes the app. The content slot (`renderer`) holds whatever draws the
+/// app.
 struct MiniAppScreen: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot
@@ -62,7 +63,7 @@ struct MiniAppScreen: View {
     @ViewBuilder
     private var content: some View {
         if app.isWebApp {
-            WebAppView(app: app, close: close)
+            WebAppView(app: app, close: close, exit: home)
         } else {
             layoutContent
         }
@@ -134,15 +135,17 @@ struct MiniAppScreen: View {
     private func barActions(showsDiscard: Bool) -> some View {
         HStack(spacing: OrbitSpacing.xs) {
             if showsDiscard {
-                Button("Discard", role: .destructive) { perform(.delete) }
-                    .font(.footnote.weight(.semibold))
-                    .padding(.horizontal, OrbitSpacing.s)
-                    .frame(height: OrbitSpacing.smallControl)
-                    .orbitSurface(.panel, in: Capsule())
-                    .orbitHitTarget()
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.red)
-                    .fixedSize()
+                Button(role: .destructive) { perform(.delete) } label: {
+                    Text("Discard")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.red)
+                        .padding(.horizontal, OrbitSpacing.s)
+                        .frame(height: OrbitSpacing.smallControl)
+                        .orbitSurface(.panel, in: Capsule())
+                        .orbitHitTarget()
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
             }
             if canEdit {
                 Button { perform(.edit) } label: {

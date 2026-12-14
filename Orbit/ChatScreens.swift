@@ -49,28 +49,30 @@ struct ChatSheet<Builder: View>: View {
                 .onChange(of: session.messages.count) {
                     guard let last = session.messages.last else { return }
                     if followsEnd || last.role == .user {
-                        withAnimation(OrbitMotion.animation(reduceMotion: reduceMotion)) { proxy.scrollTo(last.id, anchor: .bottom) }
+                        scroll(proxy, to: last.id)
                     } else {
                         hasUnseenReply = true
                     }
                 }
                 .onChange(of: session.phase) {
                     if session.isWorking, followsEnd {
-                        withAnimation(OrbitMotion.animation(reduceMotion: reduceMotion)) { proxy.scrollTo("working", anchor: .bottom) }
+                        scroll(proxy, to: "working")
                     }
                 }
                 .overlay(alignment: .bottom) {
                     if hasUnseenReply, let last = session.messages.last?.id {
-                        Button("New reply", systemImage: "arrow.down") {
+                        Button {
                             hasUnseenReply = false
-                            withAnimation(OrbitMotion.animation(reduceMotion: reduceMotion)) { proxy.scrollTo(last, anchor: .bottom) }
+                            scroll(proxy, to: last)
+                        } label: {
+                            Label("New reply", systemImage: "arrow.down")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(theme.primary)
+                                .padding(.horizontal, OrbitSpacing.s)
+                                .frame(height: OrbitSpacing.smallControl)
+                                .orbitSurface(.panel, in: Capsule())
+                                .orbitHitTarget()
                         }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(theme.primary)
-                        .padding(.horizontal, OrbitSpacing.s)
-                        .frame(height: OrbitSpacing.smallControl)
-                        .orbitSurface(.panel, in: Capsule())
-                        .orbitHitTarget()
                         .buttonStyle(.plain)
                         .padding(.bottom, OrbitSpacing.xs)
                     }
@@ -93,6 +95,15 @@ struct ChatSheet<Builder: View>: View {
         }
         .onDisappear { session.cancel() }
         .sheet(item: $composer) { builder($0) }
+    }
+
+    /// Scrolls smoothly, or jumps with Reduce Motion.
+    private func scroll(_ proxy: ScrollViewProxy, to id: some Hashable) {
+        if reduceMotion {
+            proxy.scrollTo(id, anchor: .bottom)
+        } else {
+            withAnimation(.smooth(duration: OrbitMotion.standard)) { proxy.scrollTo(id, anchor: .bottom) }
+        }
     }
 
     private var inputBar: some View {
@@ -315,11 +326,12 @@ private struct CardButtons<Primary: View, Cancel: View>: View {
     }
 
     var body: some View {
+        // Large bordered buttons are at least 44 pt tall, so each one is a full tap target.
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) { primary; cancel }
             VStack(alignment: .leading, spacing: OrbitSpacing.xs) { primary; cancel }
         }
-        .frame(minHeight: OrbitSpacing.minTarget)
+        .controlSize(.large)
     }
 }
 

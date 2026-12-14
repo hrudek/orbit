@@ -352,10 +352,11 @@ struct AppIconSearch: View {
     /// Searches for the query as it is now; a newer search cancels this one, and its results never arrive late.
     private func run() {
         running?.cancel()
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return }
         results = nil
         failure = nil
+        searching = false
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return }
         searching = true
         running = Task {
             let outcome: Result<[AppStoreIcon.App], any Error>

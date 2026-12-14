@@ -25,7 +25,8 @@ struct BuildPill: View {
     /// A running build first, then a waiting or paused one, then a failed one, then a finished one.
     private var featured: MiniAppBuild? {
         let builds = queue.background
-        return builds.first { $0.state.isRunning || $0.state == .handedOff } ?? builds.first { $0.state.isActive }
+        return builds.first { $0.state.isRunning || ($0.state == .handedOff && !$0.waitsForAnswer) }
+            ?? builds.first { $0.state.isActive }
             ?? builds.first { $0.failure != nil } ?? builds.first
     }
 
@@ -35,6 +36,9 @@ struct BuildPill: View {
         case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
         case .paused: Image(systemName: "pause.circle").foregroundStyle(theme.secondary)
         case .queued: Image(systemName: "clock").foregroundStyle(theme.secondary)
+        case .handedOff where build.waitsForAnswer:
+            Image(systemName: "bubble.left.and.exclamationmark.bubble.right").foregroundStyle(.orange)
+                .accessibilityLabel("T3 Code is waiting for an answer")
         default:
             Image(systemName: BuildStatusText.symbol(for: build.route))
                 .foregroundStyle(theme.secondary)
@@ -200,7 +204,11 @@ private struct BuildRow: View {
                 OrbitBadge(text: stateTitle, color: stateColor)
                     .fixedSize()
             }
-            if build.state == .handedOff {
+            if build.waitsForAnswer {
+                Label("T3 Code needs an answer from you in its thread.", systemImage: "bubble.left")
+                    .font(.footnote)
+                    .foregroundStyle(theme.secondary)
+            } else if build.state == .handedOff {
                 Label("T3 Code builds and tests it on your server.", systemImage: "terminal")
                     .font(.footnote)
                     .foregroundStyle(theme.secondary)
@@ -241,6 +249,7 @@ private struct BuildRow: View {
         switch build.state {
         case .done: "Ready"
         case .failed: "Failed"
+        case .handedOff where build.waitsForAnswer: "Waiting"
         case .handedOff: build.t3Task.map { BuildStatusText.threadStatus($0.status) } ?? "Starting"
         case .paused: "Paused"
         default: build.state.isRunning ? "Building" : build.state.title
@@ -249,6 +258,7 @@ private struct BuildRow: View {
 
     private var stateColor: Color {
         switch build.state {
+        case .handedOff where build.waitsForAnswer: .orange
         case .done: theme.ok
         case .failed: .orange
         case .paused, .queued, .cancelled: theme.secondary
@@ -409,4 +419,9 @@ struct T3BuildSheet: View {
         }
         .font(.subheadline)
     }
+}
+
+private extension MiniAppBuild {
+    /// T3 Code stopped to ask the person something: nothing runs until they answer.
+    var waitsForAnswer: Bool { state == .handedOff && t3Task?.status == "waiting" }
 }

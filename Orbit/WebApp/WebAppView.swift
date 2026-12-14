@@ -7,7 +7,10 @@ import WebKit
 /// (localStorage, IndexedDB) in a data store per app; the main frame never leaves the page: links open in Safari.
 struct WebAppView: View {
     let app: MiniAppManifest
+    /// The page's own `orbit.close()`.
     let close: () -> Void
+    /// The error screen's Close: leaves the app, like the bar's X.
+    let exit: () -> Void
     @Environment(\.orbitTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
     @State private var phase = Phase.loading
@@ -32,7 +35,7 @@ struct WebAppView: View {
                         attempt += 1
                     }
                     .buttonStyle(.borderedProminent)
-                    Button("Close", action: close)
+                    Button("Close", action: exit)
                         .buttonStyle(.bordered)
                 }
             } else {
@@ -249,7 +252,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     private func documentFailed(_ error: any Error) {
         let error = error as NSError
         let cancelled = (error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled)
-            || (error.domain == WKError.errorDomain && error.code == 102) // frame load interrupted by policy change
+            || (error.domain == "WebKitErrorDomain" && error.code == 102) // frame load interrupted by policy change
         guard !cancelled else { return }
         log.error("\(app.id): page failed to load: \(error.localizedDescription)")
         failed()
@@ -327,7 +330,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         return await withCheckedContinuation { continuation in
             let alert = UIAlertController(title: WebConfirmation.question, message: confirmation.message, preferredStyle: .alert)
             let question = PendingQuestion(alert: alert, continuation: continuation)
-            alert.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { _ in question.answer(false) })
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in question.answer(false) })
             alert.addAction(UIAlertAction(title: confirmation.action, style: .destructive) { _ in question.answer(true) })
             pendingQuestion = question
             presenter.present(alert, animated: true)
