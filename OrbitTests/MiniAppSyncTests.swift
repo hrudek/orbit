@@ -630,6 +630,80 @@ struct MiniAppSyncTests {
         #expect(store.manifest(id: "wasser")?.name == "Lokal")
         #expect(stateStore.load().apps["wasser"]?.conflict?.revision == 7)
     }
+
+    /// A manifest in a `formatVersion` this build does not know yet.
+    static func future(_ id: String) -> JSONValue {
+        guard case .object(var object) = manifest(id) else { fatalError() }
+        object["formatVersion"] = 2
+        return .object(object)
+    }
+
+    func syncer(_ executor: FakeExecutor, reader: String) -> MiniAppSyncer {
+        MiniAppSyncer(client: executor, applier: MiniAppSyncApplier(store: store, reader: reader), stateStore: stateStore)
+    }
+
+    @Test func anUnreadableManifestIsFetchedAgainOnceByANewerBuild() async throws {
+        let feed: [JSONValue] = [["id": "neu", "revision": 3, "deleted": false, "manifest": Self.future("neu")], Self.putJSON("hallo", revision: 4)]
+        let executor = FakeExecutor([Self.changes(5, feed), Self.changes(5)])
+        let report = try await syncer(executor, reader: "1/100").sync(push: false) { _ in .accept }
+        #expect(report.skipped.map(\.id) == ["neu"])
+        #expect(report.written == ["hallo"])
+        #expect(stateStore.load().revision == 5)
+        #expect(stateStore.load().unreadable == ["neu": 3])
+
+        // The same build does not fetch it again: the feed is not stuck.
+        _ = try await syncer(executor, reader: "1/100").sync(push: false) { _ in .accept }
+        #expect(executor.calls[1].input == ["sinceRevision": 5])
+
+        // After an update (here the newer build reads the manifest) the cursor goes back once.
+        let updated = FakeExecutor([
+            Self.changes(5, [Self.putJSON("neu", revision: 3, name: "Neu"), Self.putJSON("hallo", revision: 4)]),
+            Self.changes(5),
+        ])
+        let second = try await syncer(updated, reader: "2/101").sync(push: false) { _ in .accept }
+        #expect(updated.calls[0].input == ["sinceRevision": 2])
+        #expect(second.written == ["neu"])
+        #expect(store.manifest(id: "neu")?.name == "Neu")
+        #expect(stateStore.load().revision == 5)
+        #expect(stateStore.load().unreadable == nil)
+        _ = try await syncer(updated, reader: "2/101").sync(push: false) { _ in .accept }
+        #expect(updated.calls[1].input == ["sinceRevision": 5])
+    }
+
+    @Test func aLaterChangeSettlesAnUnreadableManifest() throws {
+        var state = ExecutorSyncState()
+        _ = applier.apply(MiniAppChangeSet(revision: 3, changes: [
+            .init(id: "a", revision: 2, deleted: false, manifest: Self.future("a")),
+            .init(id: "b", revision: 3, deleted: false, manifest: Self.future("b")),
+        ]), to: &state)
+        #expect(state.unreadable == ["a": 2, "b": 3])
+        _ = applier.apply(MiniAppChangeSet(revision: 5, changes: [Self.put("a", revision: 4), Self.delete("b", revision: 5)]), to: &state)
+        #expect(state.unreadable == nil)
+        #expect(store.manifest(id: "a") != nil)
+
+        state.reader = "old build"
+        state.retryUnreadable(reader: applier.reader)
+        #expect(state.revision == 5)
+    }
+
+    @Test func aConflictVersionThisBuildCannotReadIsNotInstalled() async throws {
+        var state = try editedOnPhone()
+        state.apps["wasser"]?.conflict = .init(revision: 7, source: "t3-code thread x", manifest: Self.future("wasser"))
+        try stateStore.save(state)
+        let syncer = syncer(FakeExecutor([]))
+        await #expect(throws: MiniAppSyncApplier.Rejection.self) {
+            try await syncer.resolve(id: "wasser", keepPhone: false)
+        }
+        #expect(store.manifest(id: "wasser")?.name == "Lokal")
+        #expect(stateStore.load().apps["wasser"]?.conflict?.revision == 7)
+
+        state.apps["wasser"]?.conflict?.manifest = Self.manifest("anders")
+        try stateStore.save(state)
+        await #expect(throws: MiniAppSyncApplier.Rejection.self) {
+            try await syncer.resolve(id: "wasser", keepPhone: false)
+        }
+        #expect(store.manifest(id: "wasser")?.name == "Lokal")
+    }
 }
 
 struct T3TaskTests {
