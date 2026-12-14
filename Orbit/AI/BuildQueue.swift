@@ -340,6 +340,10 @@ final class BuildQueue {
     /// interrupted) before the same request starts the other way, so it never runs twice.
     func switchRoute(_ build: MiniAppBuild) {
         guard canSwitch(build) else { return }
+        if build.route == .t3, t3?.arrived(source: T3AppBuildRequest.source(buildID: build.id)) != nil {
+            Task { await checkArrivals() }
+            return
+        }
         let target: BuildRoute = build.route == .t3 ? .orbit : .t3
         stopThread(of: build)
         build.attempt += 1
@@ -439,7 +443,13 @@ final class BuildQueue {
             guard build.attempt == attempt, build.state == .dataAccess else { return }
             build.state = .adding
             work.progress(0.9, BuildState.adding.title)
-            try save(manifest, build.original)
+            if let published = t3?.arrived(source: T3AppBuildRequest.source(buildID: build.id)) {
+                manifest = published
+                build.named(manifest)
+                log("Build: T3 Code had published the app, kept it")
+            } else {
+                try save(manifest, build.original)
+            }
             build.manifest = manifest
             build.finishedAt = Date()
             build.state = .done

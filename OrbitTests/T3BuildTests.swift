@@ -255,6 +255,43 @@ struct T3BuildQueueTests {
         #expect(provider.conversations.first?.request?.allowsHandOff == false)
     }
 
+    @Test func switchingAfterT3PublishedKeepsItsApp() async throws {
+        let t3 = FakeT3()
+        let record = Finished()
+        let queue = queue(t3, record: record)
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        let build = queue.enqueue(request("a quiz"), original: nil, generator: generator(provider), observer: nil)
+        await wait { build.t3Task != nil }
+        t3.synced = try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
+        queue.switchRoute(build)
+        await wait { build.state == .done }
+        #expect(build.state == .done)
+        #expect(build.route == .t3)
+        #expect(t3.stopped.isEmpty)
+        #expect(record.saved == 0)
+        #expect(provider.conversations.isEmpty)
+    }
+
+    @Test func anAppT3PublishesDuringTheOrbitBuildIsNotSavedTwice() async throws {
+        let t3 = FakeT3()
+        let record = Finished()
+        let queue = queue(t3, record: record)
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        provider.delay = .milliseconds(50)
+        let build = queue.enqueue(request("a quiz"), original: nil, generator: generator(provider), observer: nil)
+        await wait { build.t3Task != nil }
+        queue.switchRoute(build)
+        #expect(build.route == .orbit)
+        var published = try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
+        published.name = "From T3"
+        t3.synced = published
+        await wait { build.state == .done }
+        #expect(build.state == .done)
+        #expect(record.saved == 0)
+        #expect(build.manifest?.name == "From T3")
+        #expect(build.title == "From T3")
+    }
+
     @Test func buildWithT3InsteadCancelsTheGeneration() async {
         let t3 = FakeT3()
         let record = Finished()
