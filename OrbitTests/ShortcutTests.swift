@@ -379,13 +379,12 @@ struct AppStoreIconTests {
         #expect(AppStoreIcon.storefront("419") == "us")
     }
 
-    /// The API's answer as it comes, trimmed to the fields Orbit reads.
+    /// The API's answer, trimmed to the fields Orbit reads.
     @Test func readsResults() throws {
         let apps = try AppStoreIcon.apps(from: Data("""
         {"resultCount": 2, "results": [
-          {"trackId": 6787819824, "trackName": "T3 Code - Remote Claude & more", "artworkUrl100": "https://a/100.jpg",
-           "artworkUrl512": "https://a/512.jpg", "bundleId": "com.t3tools.t3code"},
-          {"trackId": 1, "trackName": "Old", "artworkUrl100": "https://a/old.jpg"}
+          {"trackId": 6787819824, "artworkUrl100": "https://a/100.jpg", "artworkUrl512": "https://a/512.jpg"},
+          {"trackId": 1, "artworkUrl100": "https://a/old.jpg"}
         ]}
         """.utf8))
         #expect(apps.map(\.trackId) == [6787819824, 1])

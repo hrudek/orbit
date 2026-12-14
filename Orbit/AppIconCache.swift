@@ -14,8 +14,6 @@ final class AppIconCache {
     private var images: [Int: UIImage] = [:]
     @ObservationIgnored private var loading: Set<Int> = []
     @ObservationIgnored private let folder = URL.cachesDirectory.appending(path: "AppIcons", directoryHint: .isDirectory)
-    /// Screenshots and demos show the symbols (launch argument `-OrbitDemoData YES`).
-    @ObservationIgnored private let demoMode = UserDefaults.standard.bool(forKey: "OrbitDemoData")
 
     func image(_ id: Int) -> Image? {
         images[id].map(Image.init(uiImage:))
@@ -23,7 +21,6 @@ final class AppIconCache {
 
     /// Reads or fetches the icons these shortcuts lack, without blocking: from disk, else by App Store id.
     func load(_ shortcuts: [AppShortcut]) {
-        guard !demoMode else { return }
         for id in Set(shortcuts.compactMap(\.appIconID)) where images[id] == nil {
             show(id)
         }

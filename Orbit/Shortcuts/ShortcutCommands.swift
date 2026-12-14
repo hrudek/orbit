@@ -59,7 +59,7 @@ struct ShortcutCommand: Equatable, Sendable {
             "url": ["type": "string", "description": "Only when the person gave a link or URL scheme (spotify://, https://…). Never invent one: Orbit fills in known apps itself."],
             "shortcut_name": ["type": "string", "description": "A shortcut in the Shortcuts app that opens the app, when the person names one"],
             "new_name": ["type": "string", "description": "edit: the new display name"],
-            "icon": ["type": "string", "description": "An SF Symbol name or one emoji"],
+            "icon": ["type": "string", "description": "Only when the person asks for a specific icon: an SF Symbol name or one emoji. Leave it out otherwise, so the app's real icon shows."],
             "color": ["type": "string", "description": "red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray or #RRGGBB"],
             "pin": ["type": "string", "enum": ["dock", "sidebar"], "description": "add: also pin it, only when the person asks; pin and unpin: where"],
         ], "required": ["action", "name"]])

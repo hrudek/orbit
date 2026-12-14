@@ -3,7 +3,7 @@ import Foundation
 /// The real icon of the App Store app a shortcut opens. iOS cannot read other apps' icons, so it comes from Apple's
 /// public iTunes Search API, looked up by the catalog's App Store id. Apps outside the catalog keep their symbol.
 enum AppStoreIcon {
-    struct App: Decodable, Hashable, Sendable {
+    struct App: Decodable, Sendable {
         let trackId: Int
         var artworkUrl512: String?
         var artworkUrl100: String?
@@ -23,19 +23,16 @@ enum AppStoreIcon {
 
     /// `https://itunes.apple.com/lookup?id=…&country=…`.
     static func lookupURL(id: Int, country: String) -> URL? {
-        url("lookup", ["id": String(id), "country": storefront(country)])
+        var components = URLComponents(string: "https://itunes.apple.com/lookup")
+        components?.queryItems = [URLQueryItem(name: "country", value: storefront(country)),
+                                  URLQueryItem(name: "id", value: String(id))]
+        return components?.url
     }
 
     /// A region code as the API takes it ("DE" is `de`); anything else is the US store.
     static func storefront(_ region: String) -> String {
         let code = region.lowercased()
         return code.count == 2 && code.allSatisfy { $0.isASCII && $0.isLetter } ? code : "us"
-    }
-
-    private static func url(_ path: String, _ query: [String: String]) -> URL? {
-        var components = URLComponents(string: "https://itunes.apple.com/\(path)")
-        components?.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
-        return components?.url
     }
 }
 
