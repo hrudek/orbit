@@ -1,0 +1,16 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-web",
+  "name": "Fixture",
+  "symbol": "globe",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "health.steps.today"
+  ],
+  "widgets": {},
+  "web": {
+    "bridgeVersion": 1,
+    "html": "<!DOCTYPE html><html><head><style>.t { color: var(--orbit-tint, teal); }</style></head><body><h1 class=\"t\">Hi</h1><script type=\"module\">const img = new Image(); img.src = \"data:,\"; let href = \"#top\"; document.body.append(img, href);</script></body></html>"
+  }
+}

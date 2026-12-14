@@ -64,8 +64,8 @@ struct ManifestTests {
     }
 
     @Test func rejectsNewerFormatVersion() {
-        let json = #"{"formatVersion": 2, "id": "x", "name": "X", "symbol": "star", "tint": "blue", "version": 1, "layout": {"type": "divider"}}"#
-        #expect(throws: MiniAppFormatError.unsupportedFormatVersion(2)) {
+        let json = #"{"formatVersion": 3, "id": "x", "name": "X", "symbol": "star", "tint": "blue", "version": 1, "layout": {"type": "divider"}}"#
+        #expect(throws: MiniAppFormatError.unsupportedFormatVersion(3)) {
             try MiniAppManifest.decode(Data(json.utf8))
         }
     }

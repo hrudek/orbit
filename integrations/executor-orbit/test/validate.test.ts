@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { templateKeys, validateManifest } from "../validate.js";
+import { externalResources, templateKeys, validateManifest } from "../validate.js";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const hallo = () => read("examples/hallo-orbit.json");
@@ -169,4 +169,54 @@ test("accepts only allowed link schemes, like the app", () => {
   for (const url of ["shortcuts://run-shortcut?name=x", "ftp://example.com", "javascript:alert(1)", "HTTPS://example.com"]) {
     assert.ok(link(url).some((issue) => issue.path.startsWith("layout.children[4].actions[0].params.url")), url);
   }
+});
+
+test("version 1 issues match main's validator exactly", () => {
+  // Inputs and issues recorded with the validator before formatVersion 2 entered the shared schema.
+  for (const { name, manifest, issues } of read("test/v1-issues.golden.json")) {
+    assert.deepEqual(validateManifest(manifest), issues, name);
+  }
+});
+
+test("rejects formatVersion 2 until the phone runs web apps", () => {
+  for (const file of ["v2-web-minimal.json", "v2-web-full.json"]) {
+    assert.deepEqual(validateManifest(read(`../../docs/fixtures/manifests/${file}`)), [
+      { path: "formatVersion", message: "formatVersion 2 is not accepted yet" },
+    ]);
+  }
+  assert.deepEqual(validateManifest(read("../../docs/fixtures/manifests/v1-layout.json")), []);
+});
+
+test("shared manifest fixtures", () => {
+  // Version 2 is refused as a whole until the Executor checks web apps; version 1 cases keep their meaning.
+  const notYet = [{ path: "formatVersion", message: "formatVersion 2 is not accepted yet" }];
+  const dir = "../../docs/fixtures/manifests";
+  const index = read(`${dir}/cases.json`);
+  for (const { file, valid } of index.cases) {
+    const manifest = read(`${dir}/${file}`);
+    const issues = validateManifest(manifest);
+    if (manifest.formatVersion === 2) assert.deepEqual(issues, notYet, file);
+    else if (valid) assert.deepEqual(issues, [], file);
+    else assert.notDeepEqual(issues, [], file);
+  }
+  for (const { name, from, html } of index.generated) {
+    const manifest = read(`${dir}/${from}`);
+    const fill = html.utf8Bytes - Buffer.byteLength(html.prefix) - Buffer.byteLength(html.suffix);
+    manifest.web.html = html.prefix + html.repeat.repeat(fill / Buffer.byteLength(html.repeat)) + html.suffix;
+    assert.equal(Buffer.byteLength(manifest.web.html), html.utf8Bytes, name);
+    assert.deepEqual(validateManifest(manifest), notYet, name);
+  }
+});
+
+test("the page rule matches the iOS app on the shared fixtures", () => {
+  const dir = "../../docs/fixtures/manifests";
+  for (const { file, valid, path } of read(`${dir}/cases.json`).cases) {
+    const html = read(`${dir}/${file}`).web?.html;
+    if (typeof html !== "string" || !html.includes("<html")) continue;
+    const blocked = !valid && path === "web.html";
+    assert.equal(externalResources(html).length > 0, blocked, file);
+  }
+  assert.deepEqual(externalResources(`<script src="data:,1"></script><link/href=x><base><script a"b="c>" src=x>`), [
+    "<script src>", "<link href>", "<base>", "<script src>",
+  ]);
 });

@@ -46,7 +46,103 @@ public enum MiniAppValidator {
         for family in manifest.widgets.families {
             check(manifest.widgets[family]!, path: "widgets.\(family.rawValue)", scope: scope, interactive: false, into: &issues)
         }
+        if let web = manifest.web {
+            checkWeb(web, into: &issues)
+        }
         return issues
+    }
+
+    /// The page must be one self-contained document: Orbit loads nothing else and blocks the network.
+    private static func checkWeb(_ web: MiniAppWeb, into issues: inout [Issue]) {
+        let bytes = web.html.utf8.count
+        if bytes > MiniAppWeb.maxHTMLBytes {
+            issues.append(Issue(path: "web.html", message: "\(bytes) UTF-8 bytes, at most \(MiniAppWeb.maxHTMLBytes)"))
+        }
+        let lowered = web.html.lowercased()
+        if !lowered.contains("<html") && !lowered.contains("<body") {
+            issues.append(Issue(path: "web.html", message: "must be an HTML document with <html> or <body>"))
+        }
+        for tag in externalResources(in: web.html) {
+            issues.append(Issue(path: "web.html", message: "\(tag) is not allowed: put scripts and styles inline, and no <base>, <iframe>, <object> or <embed>"))
+        }
+        for (index, id) in web.actions.enumerated() {
+            let path = "web.actions[\(index)]"
+            if ActionCatalog.spec(id) == nil {
+                issues.append(Issue(path: path, message: "unknown action \"\(id)\""))
+            } else if !MiniAppWeb.allows(action: id) {
+                issues.append(Issue(path: path, message: "\(id) is not available to web apps (only health, calendar and reminders actions)"))
+            } else if web.actions[..<index].contains(id) {
+                issues.append(Issue(path: path, message: "duplicate action \"\(id)\""))
+            }
+        }
+    }
+
+    /// Tags that load or point at something outside the page: `<script src>`, `<link href>`, and any `<base>`,
+    /// `<iframe>`, `<object>` or `<embed>`. Scans every `<` of the document, comments and script text included,
+    /// so it may reject more than a browser would load; attributes are read the way HTML's tokenizer reads them.
+    static func externalResources(in html: String) -> [String] {
+        let bytes = Array(html.utf8).map { (0x41...0x5A).contains($0) ? $0 | 0x20 : $0 }
+        var found: [String] = []
+        for start in bytes.indices where bytes[start] == UInt8(ascii: "<") {
+            for name in ["script", "link", "base", "iframe", "object", "embed"] {
+                let end = start + 1 + name.utf8.count
+                guard bytes[(start + 1)...].starts(with: name.utf8),
+                      end == bytes.count || isHTMLSpace(bytes[end]) || bytes[end] == UInt8(ascii: "/") || bytes[end] == UInt8(ascii: ">")
+                else { continue }
+                switch name {
+                case "script": if attributeNames(bytes, from: end).contains("src") { found.append("<script src>") }
+                case "link": if attributeNames(bytes, from: end).contains("href") { found.append("<link href>") }
+                default: found.append("<\(name)>")
+                }
+            }
+        }
+        return found
+    }
+
+    private static func isHTMLSpace(_ byte: UInt8) -> Bool {
+        [0x09, 0x0A, 0x0C, 0x0D, 0x20].contains(byte)
+    }
+
+    /// The attribute names of a start tag whose name ends at `index`, following HTML's tokenizer states.
+    private static func attributeNames(_ bytes: [UInt8], from index: Int) -> [String] {
+        enum State { case beforeName, name, afterName, beforeValue, quoted(UInt8), unquoted }
+        var state = State.beforeName
+        var names: [String] = []
+        var name: [UInt8] = []
+        var index = index
+        while index < bytes.count {
+            let byte = bytes[index]
+            index += 1
+            switch state {
+            // After a quoted value and after `/` the tokenizer goes on as before a name.
+            case .beforeName:
+                if byte == UInt8(ascii: ">") { return names }
+                if !isHTMLSpace(byte), byte != UInt8(ascii: "/") { name = [byte]; state = .name }
+            case .name:
+                if byte == UInt8(ascii: ">") { names.append(String(decoding: name, as: UTF8.self)); return names }
+                if isHTMLSpace(byte) || byte == UInt8(ascii: "/") || byte == UInt8(ascii: "=") {
+                    names.append(String(decoding: name, as: UTF8.self))
+                    state = byte == UInt8(ascii: "=") ? .beforeValue : byte == UInt8(ascii: "/") ? .beforeName : .afterName
+                } else {
+                    name.append(byte)
+                }
+            case .afterName:
+                if byte == UInt8(ascii: ">") { return names }
+                if byte == UInt8(ascii: "=") { state = .beforeValue }
+                else if byte == UInt8(ascii: "/") { state = .beforeName }
+                else if !isHTMLSpace(byte) { name = [byte]; state = .name }
+            case .beforeValue:
+                if byte == UInt8(ascii: ">") { return names }
+                if byte == UInt8(ascii: "\"") || byte == UInt8(ascii: "'") { state = .quoted(byte) }
+                else if !isHTMLSpace(byte) { state = .unquoted }
+            case .quoted(let quote):
+                if byte == quote { state = .beforeName }
+            case .unquoted:
+                if byte == UInt8(ascii: ">") { return names }
+                if isHTMLSpace(byte) { state = .beforeName }
+            }
+        }
+        return names
     }
 
     /// Input names and state names: `^[a-z][A-Za-z0-9]{0,31}$`.

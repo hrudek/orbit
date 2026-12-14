@@ -1,0 +1,16 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-web",
+  "name": "Fixture",
+  "symbol": "globe",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "health.steps.today"
+  ],
+  "widgets": {},
+  "web": {
+    "bridgeVersion": 1,
+    "html": "<!DOCTYPE html><html><body><h1>Hello</h1><script>orbit.data.get([\"health.steps.today\"]).then(v => document.body.append(String(v[\"health.steps.today\"])));</script></body></html>"
+  }
+}

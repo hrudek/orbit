@@ -291,14 +291,15 @@ public final class ActionJournal: @unchecked Sendable {
 }
 
 extension MiniAppManifest {
-    /// Every action id the layout's components run, in order, without duplicates.
+    /// Every action id the layout's components run and the web page declares, in order, without duplicates.
     public var actionIDs: [String] {
         var seen = Set<String>()
-        return layout.allNodes.flatMap(\.invocations).map(\.action).filter { seen.insert($0).inserted }
+        let ids = layout.allNodes.flatMap(\.invocations).map(\.action) + (web?.actions ?? [])
+        return ids.filter { seen.insert($0).inserted }
     }
 
     /// Whether the mini-app writes anything or has state: then it is more than a view.
     public var isInteractive: Bool {
-        layout.allNodes.contains { $0.content.isInteractive }
+        layout.allNodes.contains { $0.content.isInteractive } || web?.actions.isEmpty == false
     }
 }
