@@ -121,23 +121,33 @@ check_intents "$ios_app/PlugIns/OrbitWidgets.appex"
 # can't unfold, so the inner display (`LCD-1`) is always black: only the others are captured. The first capture of
 # a device finds its displays; later ones reuse them.
 displays=()
+# One screenshot, bounded: simctl sometimes takes minutes for one. A screenshot that fails twice is a warning, not
+# the end of the run.
+screenshot() {
+  local udid=$1 file=$2; shift 2
+  bounded 90 xcrun simctl io "$udid" screenshot --type=png "$@" "$file" >/dev/null 2>&1 \
+    || bounded 90 xcrun simctl io "$udid" screenshot --type=png "$@" "$file" >/dev/null 2>&1 \
+    || echo "::warning::No screenshot $(basename "$file")"
+}
 capture() {
-  local udid=$1 file=$2 message display label entry
+  local udid=$1 file=$2 message display label entry probe=0
   if (( ${#displays[@]} )); then
     for entry in "${displays[@]}"; do
-      xcrun simctl io "$udid" screenshot --type=png "--display=${entry%% *}" "$file-${entry#* }.png" >/dev/null
+      screenshot "$udid" "$file-${entry#* }.png" "--display=${entry%% *}"
     done
-    return
+    return 0
   fi
-  local probe=0
-  message=$(bounded 60 xcrun simctl io "$udid" screenshot --type=png "$file.png" 2>&1) || probe=$?
+  message=$(bounded 90 xcrun simctl io "$udid" screenshot --type=png "$file.png" 2>&1) || probe=$?
   (( probe != 0 )) || return 0
-  (( probe != 142 )) || echo "::warning::The first screenshot of $file ran over 60s"
-  grep -q -- '--display=' <<< "$message" || { echo "$message"; return 1; }
+  if (( probe == 142 )) || ! grep -q -- '--display=' <<< "$message"; then
+    # A slow or failed screenshot on a single-display phone: try once more.
+    screenshot "$udid" "$file.png"
+    return 0
+  fi
   while read -r display label; do
     [[ "$label" == *-1 ]] || displays+=("$display $label")
   done < <(sed -nE 's/^ *--display=([0-9]+) +([A-Za-z0-9-]+).*/\1 \2/p' <<< "$message")
-  (( ${#displays[@]} )) || { echo "No display to capture: $message"; return 1; }
+  (( ${#displays[@]} )) || { echo "::warning::No display to capture: $message"; return 0; }
   capture "$udid" "$file"
 }
 
