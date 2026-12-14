@@ -344,7 +344,7 @@ struct ChatGPTProviderTests {
         await #expect(throws: expected) {
             try await provider(http).reply(to: AIConversation(system: "S", turns: [.user("x")]))
         }
-        #expect(expected.errorDescription?.contains("Nutzungslimit") == true)
+        #expect(expected.errorDescription?.contains("usage limit") == true)
     }
 
     @Test func badRequestsShowTheirDetail() {
