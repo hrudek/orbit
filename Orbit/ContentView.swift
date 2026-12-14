@@ -407,7 +407,7 @@ struct ContentView: View {
     }
 
     private func systemColumn(visible: Bool) -> SystemColumnToolbar {
-        SystemColumnToolbar(visible: visible, canGoBack: !path.isEmpty, back: goBack)
+        SystemColumnToolbar(visible: visible, canGoBack: !path.isEmpty, back: goBack, home: goHome)
     }
 
     private var sidebarContent: SidebarContent {
@@ -495,6 +495,26 @@ struct ContentView: View {
         if !path.isEmpty {
             path.removeLast()
         }
+    }
+
+    /// Back to home from anywhere: closes a full-screen mini-app and every window, the sheets, dialogs, the
+    /// drawer and the keyboard. Only the data-access onboarding stays, so it still gets its answer.
+    private func goHome() {
+        KeyboardState.dismiss()
+        widgetPreview = nil
+        composer = nil
+        chatComposer = nil
+        chat = nil
+        buildsComposer = nil
+        buildsShown = false
+        logsShown = false
+        t3Task = nil
+        shortcutEditor = nil
+        deleting = nil
+        deletingShortcut = nil
+        setDrawer(false)
+        cancelSwipe()
+        path.removeAll()
     }
 
     /// An explicit build or change request opens the builder; everything else, questions, chat and commands

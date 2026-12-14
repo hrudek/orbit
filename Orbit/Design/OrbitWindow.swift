@@ -135,14 +135,15 @@ struct OrbitMoreLabel: View {
 }
 
 /// The iPhone Duo's right system column: apps can only place system toolbar items there. Orbit puts at most
-/// two symbol-only items in it: Back, only while a window is pushed, and while typing the item that hides the
-/// keyboard. Nothing else; Home stays reachable through the menu button and the edge swipe. Where there is no
-/// column (other iPhones, the outer display) the navigation bar stays hidden, since windows carry their own
-/// Close, and there is no hide-keyboard item: a tap on the empty surface or a scroll hides the keyboard.
+/// three symbol-only items in it: Home above Back, both only while a window is pushed, and while typing the item
+/// that hides the keyboard. Nothing else. Where there is no column (other iPhones, the outer display) the
+/// navigation bar stays hidden, since windows carry their own Close, and there is no hide-keyboard item: a tap on
+/// the empty surface or a scroll hides the keyboard.
 struct SystemColumnToolbar: ViewModifier {
     let visible: Bool
     let canGoBack: Bool
     let back: () -> Void
+    let home: () -> Void
     private let keyboard = KeyboardState.shared
 
     func body(content: Content) -> some View {
@@ -154,6 +155,8 @@ struct SystemColumnToolbar: ViewModifier {
                 if visible && (canGoBack || keyboard.isVisible) {
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         if canGoBack {
+                            Button("Home", systemImage: "house", action: home)
+                                .labelStyle(.iconOnly)
                             Button("Back", systemImage: "chevron.backward", action: back)
                                 .labelStyle(.iconOnly)
                         }
