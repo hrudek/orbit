@@ -164,9 +164,9 @@ struct MiniAppGeneratorTests {
         #expect(prompt.formatDocument.contains("## Components"))
     }
 
-    @Test func generatedWebAppsAreSentBackForRepair() throws {
+    @Test func webAppsAreSentBackWhenALayoutIsAsked() throws {
         let web = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/v2-web-full.json")))
-        #expect(MiniAppGenerator.issues(in: web) == ["formatVersion: must be 1; write the app as a layout"])
+        #expect(MiniAppGenerator.issues(in: web, format: .layout) == ["formatVersion: must be 1; write the app as a layout"])
     }
 
     @Test func readOnlyRequestsGetTheActionIdsInsteadOfTheirParameters() throws {
@@ -213,6 +213,144 @@ struct MiniAppGeneratorTests {
         }
         #expect(system.contains("report_missing_data"))
         #expect(system.contains("json"))
+    }
+}
+
+/// Web apps (formatVersion 2): which requests get them, their prompt and schema, validation and the one repair round.
+struct WebAppGenerationTests {
+    let prompt = MiniAppPrompt(formatDocument: "FORMAT", schema: ["type": "object"])
+
+    static func webApp(html: String = WebAppGenerationTests.page, actions: [String]? = nil) -> String {
+        var web: [String: JSONValue] = ["bridgeVersion": 1, "html": .string(html)]
+        if let actions { web["actions"] = .array(actions.map(JSONValue.string)) }
+        let manifest: JSONValue = [
+            "formatVersion": 2, "id": "termine", "name": "Termine", "symbol": "calendar", "tint": "blue", "version": 1,
+            "dataBindings": [], "widgets": [:], "web": .object(web),
+        ]
+        return String(decoding: try! manifest.encoded(), as: UTF8.self)
+    }
+
+    static let page = """
+    <!doctype html><html lang="de"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\
+    <style>body{padding:env(safe-area-inset-top) 16px}</style></head><body><ul id="list"></ul><script>
+    orbit.data.get({source: 'calendar'}).then(events => {
+      list.innerHTML = events.map(e => `<li>${e.title}</li>`).join('')
+    })
+    </script></body></html>
+    """
+
+    func generator(_ provider: FakeProvider, webApps: Bool = true) -> MiniAppGenerator {
+        MiniAppGenerator(provider: provider, prompt: prompt, webApps: webApps)
+    }
+
+    @Test func newAppsAndDashboardsAreWebAppsAndWidgetsStayLayouts() throws {
+        #expect(MiniAppPrompt.format(instruction: "Ein Dashboard für meine Termine diese Woche", current: nil) == .web)
+        #expect(MiniAppPrompt.format(instruction: "Zeig meine offenen Erinnerungen", current: nil) == .web)
+        #expect(MiniAppPrompt.format(instruction: "Build a habit overview app", current: nil) == .web)
+        #expect(MiniAppPrompt.format(instruction: "Ein Widget mit meinen Schritten", current: nil) == .layout)
+        #expect(MiniAppPrompt.format(instruction: "Steps on my lock screen", current: nil) == .layout)
+        #expect(MiniAppPrompt.format(instruction: "Für den Sperrbildschirm", current: nil) == .layout)
+        #expect(MiniAppPrompt.format(instruction: "Ein Wasserzähler zum Eintragen", current: nil) == .layout)
+        #expect(MiniAppPrompt.format(instruction: "Log my coffee", current: nil) == .layout)
+        let web = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/v2-web-full.json")))
+        #expect(MiniAppPrompt.format(instruction: "Mach es blau", current: web) == .web)
+        #expect(MiniAppPrompt.format(instruction: "Mach daraus ein Dashboard", current: try Fixtures.stepsManifest()) == .layout)
+    }
+
+    @Test func webPromptTeachesThePageAndTheBridgeWithAVersionTwoSchema() throws {
+        let prompt = MiniAppPrompt(formatDocument: try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8),
+                                   schema: try AIFixtures.schema())
+        let system = prompt.system(format: .web, interactive: true)
+        #expect(system.contains(MiniAppPrompt.webGuide))
+        for text in ["orbit.data.get({source: 'reminders'", "orbit.theme", "orbit.close()", "<iframe>", "fetch",
+                     "safe-area-inset", "prefers-color-scheme", "## Web apps", "bridgeVersion"] {
+            #expect(system.contains(text), "\(text)")
+        }
+        #expect(!system.contains("## Components") && !system.contains("| `health.logWater` |"))
+        #expect(system.utf8.count < 20_000)
+        let tool = AnthropicProvider.inputSchema(from: prompt.schema(format: .web, interactive: true))
+        for key in ["if", "then", "else"] { #expect(tool[key] == nil, "\(key)") }
+        #expect(tool["properties"]?["formatVersion"] == .object(["const": .int(2)]))
+        #expect(tool["properties"]?["layout"] == nil && tool["properties"]?["state"] == nil)
+        #expect(tool["properties"]?["web"] != nil)
+        #expect(tool["$defs"]?["web"]?["properties"]?["html"] != nil)
+        #expect(tool["$defs"]?["web"]?["properties"]?["actions"] == nil)
+        #expect(tool["$defs"]?["node"] == nil && tool["$defs"]?["color"] != nil && tool["$defs"]?["symbolName"] != nil)
+        #expect(tool["properties"]?["widgets"]?["maxProperties"] == .int(0))
+        let required = tool["required"]?.array ?? []
+        #expect(required.contains(.string("web")) && !required.contains(.string("layout")))
+        // The layout prompt is unchanged.
+        #expect(prompt.system(format: .layout, interactive: true) == prompt.system(interactive: true))
+        #expect(prompt.schema(format: .layout, interactive: false) == prompt.schema(interactive: false))
+    }
+
+    @Test func returnsAValidWebAppRightAway() async throws {
+        let provider = FakeProvider([Self.webApp()])
+        let manifest = try await generator(provider)
+            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(manifest.formatVersion == 2)
+        #expect(manifest.web?.html == Self.page)
+        #expect(provider.conversations.count == 1)
+        #expect(provider.conversations[0].system.contains(MiniAppPrompt.webGuide))
+        #expect(provider.conversations[0].schema == prompt.schema(format: .web, interactive: false))
+    }
+
+    @Test func sendsTheValidatorErrorBackOnce() async throws {
+        let external = Self.page.replacingOccurrences(of: "</head>", with: "<script src=\"https://cdn.example/chart.js\"></script></head>")
+        let provider = FakeProvider([Self.webApp(html: external), Self.webApp()])
+        let manifest = try await generator(provider)
+            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(manifest.web?.html == Self.page)
+        #expect(provider.conversations.count == 2)
+        guard case .repair(let feedback)? = provider.conversations[1].turns.last else {
+            Issue.record("no repair turn")
+            return
+        }
+        #expect(feedback.contains("web.html:"))
+        #expect(feedback.contains("is not allowed"))
+    }
+
+    @Test func givesUpAfterOneRepair() async throws {
+        let network = Self.page.replacingOccurrences(of: "orbit.data.get({source: 'calendar'})", with: "fetch('/events').then(r => r.json())")
+        let provider = FakeProvider([Self.webApp(html: network), Self.webApp(html: network), Self.webApp()])
+        await #expect(throws: AIError.invalidOutput([
+            "web.html: fetch() needs the network, which Orbit blocks: read data with orbit.data.get",
+        ])) {
+            try await generator(provider).generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        }
+        #expect(provider.conversations.count == 2)
+    }
+
+    @Test func aLayoutReplyIsSentBackAsAWebApp() async throws {
+        let provider = FakeProvider([AIFixtures.manifestJSON, Self.webApp()])
+        let manifest = try await generator(provider).generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))
+        #expect(manifest.isWebApp)
+        guard case .repair(let feedback)? = provider.conversations[1].turns.last else {
+            Issue.record("no repair turn")
+            return
+        }
+        #expect(feedback.contains("formatVersion: must be 2"))
+    }
+
+    @Test func withoutWebAppsEveryRequestIsALayout() async throws {
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        let manifest = try await generator(provider, webApps: false)
+            .generate(MiniAppRequest(instruction: "Ein Dashboard", target: .new(existingIDs: [])))
+        #expect(manifest.formatVersion == 1)
+        #expect(!provider.conversations[0].system.contains(MiniAppPrompt.webGuide))
+    }
+
+    @Test func pagesMustNotEmbedLoadOrRunActions() {
+        let bad = MiniAppWeb(html: """
+        <html><body><style>@import 'x.css'; div{background:url( "http://x/y.png")}</style><img src="//x/y.png">\
+        <script>new WebSocket('wss://x'); new XMLHttpRequest()</script></body></html>
+        """, actions: ["health.logWater"])
+        let issues = MiniAppGenerator.webIssues(in: bad)
+        for text in ["@import", "XMLHttpRequest", "WebSocket", "url()", "src loads",
+                     "web.actions"] {
+            #expect(issues.contains { $0.contains(text) }, "\(text)")
+        }
+        #expect(MiniAppGenerator.webIssues(in: MiniAppWeb(html: Self.page)).isEmpty)
     }
 }
 

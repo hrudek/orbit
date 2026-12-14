@@ -1,16 +1,29 @@
 import Foundation
 
+/// What a generation writes: a declarative layout (formatVersion 1) or a web app (formatVersion 2).
+enum MiniAppFormat: Sendable, Equatable {
+    case layout, web
+
+    var formatVersion: Int {
+        self == .web ? MiniAppManifest.webFormatVersion : 1
+    }
+}
+
 /// The prompts. The format description and the schema are the app's bundled copies of
 /// `docs/miniapp-format.md` and `docs/miniapp.schema.json`, so the docs stay the only source.
 struct MiniAppPrompt: Sendable {
+    /// Version 1 only: the document without its "Web apps" section, the schema without `web`.
     var formatDocument: String
     var schema: JSONValue
+    /// Version 2: the document's "Web apps" section and the schema for a web app.
+    var webDocument: String
+    var webSchema: JSONValue
 
-    /// Generation stays on formatVersion 1 until Orbit can build web apps: the schema and the document lose
-    /// their version 2 parts here, so neither the tool's input schema nor the prompt mention them.
     init(formatDocument: String, schema: JSONValue) {
         self.formatDocument = Self.versionOne(formatDocument)
         self.schema = Self.versionOne(schema)
+        webDocument = Self.webSection(of: formatDocument)
+        webSchema = Self.versionTwo(schema)
     }
 
     /// The validation schema (docs/miniapp.schema.json) without `web`, its `if`/`then`/`else` and formatVersion 2.
@@ -32,6 +45,43 @@ struct MiniAppPrompt: Sendable {
             root["required"] = .array(required)
         }
         return .object(root)
+    }
+
+    /// The validation schema for a generated web app: formatVersion 2 with `web` required, and without what
+    /// bridge version 1 cannot use: `layout` (the watch), `state`, `web.actions`, widgets and data keys.
+    static func versionTwo(_ schema: JSONValue) -> JSONValue {
+        guard case .object(var root) = schema else { return schema }
+        for key in ["if", "then", "else"] { root[key] = nil }
+        root["description"] = .string("formatVersion 2 web app. See the Web apps section of docs/miniapp-format.md.")
+        if case .object(var properties)? = root["properties"] {
+            for key in ["layout", "state"] { properties[key] = nil }
+            properties["formatVersion"] = .object(["const": .int(MiniAppManifest.webFormatVersion)])
+            properties["dataBindings"] = .object(["type": "array", "maxItems": 0])
+            properties["widgets"] = .object(["type": "object", "maxProperties": 0])
+            root["properties"] = .object(properties)
+        }
+        if case .object(let defs)? = root["$defs"] {
+            var kept = defs.filter { ["web", "symbolName", "color"].contains($0.key) }
+            if case .object(var web)? = kept["web"], case .object(var webProperties)? = web["properties"] {
+                webProperties["actions"] = nil
+                web["properties"] = .object(webProperties)
+                kept["web"] = .object(web)
+            }
+            root["$defs"] = .object(kept)
+        }
+        if case .array(var required)? = root["required"] {
+            required.removeAll { $0 == .string("layout") }
+            if !required.contains(.string("web")) { required.append(.string("web")) }
+            root["required"] = .array(required)
+        }
+        return .object(root)
+    }
+
+    /// The format document's "Web apps" section.
+    static func webSection(of document: String) -> String {
+        guard let start = document.range(of: "## Web apps\n"),
+              let end = document.range(of: "\n## ", range: start.upperBound..<document.endIndex) else { return "" }
+        return String(document[start.lowerBound..<end.lowerBound])
     }
 
     /// The format document as version 1 describes it: no "Web apps" section and no mention of version 2.
@@ -61,6 +111,14 @@ struct MiniAppPrompt: Sendable {
     /// The full system prompt: everything, including every action's parameters.
     var system: String {
         system(interactive: true)
+    }
+
+    func system(format: MiniAppFormat, interactive: Bool) -> String {
+        format == .web ? webSystem : system(interactive: interactive)
+    }
+
+    func schema(format: MiniAppFormat, interactive: Bool) -> JSONValue {
+        format == .web ? webSchema : schema(interactive: interactive)
     }
 
     /// Without `interactive` the Actions section and the schema's per-action parameter rules shrink to a
@@ -106,6 +164,75 @@ struct MiniAppPrompt: Sendable {
         """
     }
 
+    /// The system prompt for a web app: the rules, the page and the bridge, the "Web apps" section and the schema.
+    var webSystem: String {
+        let schemaText = (try? webSchema.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        return """
+        You design apps that run inside Orbit, a personal iOS app. Each app is a JSON manifest. This one is a web app \
+        (formatVersion 2): its full-screen app is one self-contained HTML document in web.html, which Orbit shows in \
+        a sandboxed web view with no network. The page gets the owner's reminders and calendar only through \
+        window.orbit. Build something personal, polished and useful at a glance, like a well-made iOS app.
+
+        Rules:
+        - Reply with exactly one complete manifest as JSON. If the save_miniapp tool is available, call it once with the \
+        manifest as its input and write nothing else; otherwise reply with the bare json object, no Markdown.
+        - The manifest must validate against the JSON Schema below: formatVersion 2, web.bridgeVersion 1, web.html. \
+        Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
+        - Set "widgets": {} and "dataBindings": []: this app has no widgets, and the page reads data through window.orbit.
+        - Write all user-visible text in German. Format dates and numbers with Intl and the locale "de-DE".
+
+        \(Self.webGuide)
+
+        # Format description (docs/miniapp-format.md)
+
+        \(webDocument)
+
+        # JSON Schema (docs/miniapp.schema.json, web app)
+
+        \(schemaText)
+        """
+    }
+
+    /// How a page is built and what `window.orbit` offers. One constant so it stays easy to align with the bridge.
+    static let webGuide = """
+    # The page (web.html)
+
+    Inline only:
+    - One complete document: <!doctype html><html lang="de"><head>…</head><body>…</body></html>. All CSS in <style>, \
+    all JavaScript in <script> elements without src.
+    - Never use <script src>, <link href>, <base>, <iframe>, <object>, <embed>, CSS @import or web fonts. No \
+    libraries or CDNs: write plain JavaScript. Draw icons and charts with inline SVG or <canvas>; images only as data: URIs.
+    - No network: Orbit blocks it. Never call fetch, XMLHttpRequest, WebSocket, EventSource or navigator.sendBeacon, \
+    and never link to http(s) URLs. All of the owner's data comes from window.orbit.
+    - Keep web.html small: aim for 64 KB at most (most apps need 10 to 30 KB); the hard limit is 262144 UTF-8 bytes.
+
+    # window.orbit (bridgeVersion 1)
+
+    Orbit defines window.orbit before the page's scripts run. This is the whole API; anything else is undefined:
+    - await orbit.data.get({source: 'reminders', list?: string, includeCompleted?: boolean, limit?: number}) \
+    resolves to an array of {id, title, notes?, due?, completed, list, priority}. due is an ISO 8601 string.
+    - await orbit.data.get({source: 'calendar', from?: string, to?: string, limit?: number}) resolves to an array of \
+    {id, title, start, end, allDay, calendar, location?}. from and to are ISO 8601 dates; by default today to 7 days ahead.
+    - orbit.data.get is read-only. It rejects with an Error whose message is "no_access" when the owner has not allowed \
+    that source: show a short German hint instead of the data. An empty array means there is nothing: show a calm empty state.
+    - orbit.theme is {colorScheme: 'light' | 'dark', tint: '#RRGGBB'}: the system appearance and the app's tint.
+    - orbit.close() closes the app. Orbit already shows the app's name and a close button above the page, so add \
+    your own close control only where finishing makes sense (for example a "Fertig" button).
+    - Data cannot be written yet: no logging, no adding reminders or events, no stored state between launches.
+
+    Load the data once on start and again when the page becomes visible (visibilitychange), show a light \
+    placeholder while loading, and never let an error leave the page blank.
+
+    # Design
+
+    - Mobile first, full screen: <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">. \
+    Pad with env(safe-area-inset-top/right/bottom/left) on top of your own spacing; the page scrolls vertically, never sideways.
+    - Light and dark: define colors as CSS variables, switch them with @media (prefers-color-scheme: dark), and use \
+    orbit.theme.tint as the accent. Use font-family: -apple-system, system-ui, and sizes from 13 to 34 px.
+    - Clear hierarchy: one headline number or list first, then details. Cards with 12 to 20 px corner radius, \
+    generous spacing, touch targets at least 44 px high, subtle transitions. No hover-only interactions.
+    """
+
     static let actionsBegin = "<!-- actions:begin -->\n"
     static let actionsEnd = "\n<!-- actions:end -->"
 
@@ -142,6 +269,28 @@ struct MiniAppPrompt: Sendable {
         if let current, current.isInteractive || current.state?.isEmpty == false { return true }
         let words = instruction.lowercased().split { !$0.isLetter }
         return words.contains { word in interactiveWords.contains { word.hasPrefix($0) } }
+    }
+
+    /// Words that ask for a home or lock screen widget or the watch, which only declarative layouts reach.
+    static let widgetWords = [
+        "widget", "lockscreen", "homescreen", "sperrbildschirm", "homebildschirm", "startbildschirm", "watch",
+        "komplikation", "complication",
+    ]
+
+    /// Words that ask for an app that logs or keeps counts: web apps cannot write or keep state yet (bridge 1).
+    static let writeWords = [
+        "log", "track", "record", "count", "counter", "tick", "undo", "journal", "drink", "eintrag", "erfass",
+        "protokollier", "zähl", "abhak", "tagebuch", "notier", "aufschreib", "trink",
+    ]
+
+    /// A web app for new apps and dashboards; a layout for widgets, apps that write, and edits of a layout app.
+    static func format(instruction: String, current: MiniAppManifest?) -> MiniAppFormat {
+        if let current { return current.isWebApp ? .web : .layout }
+        let text = instruction.lowercased()
+        if text.contains("lock screen") || text.contains("home screen") { return .layout }
+        let words = text.split { !$0.isLetter }
+        let declarative = widgetWords + writeWords
+        return words.contains { word in declarative.contains { word.hasPrefix($0) } } ? .layout : .web
     }
 
     func user(instruction: String, current: MiniAppManifest?) -> String {
@@ -213,6 +362,9 @@ struct MiniAppGenerator: Sendable {
     var provider: any AIProvider
     var prompt: MiniAppPrompt
     var maxRepairs = 2
+    /// Whether new apps and dashboards become web apps. Apple Intelligence writes layouts only: it builds its own
+    /// short prompt for version 1.
+    var webApps = false
 
     /// Where a generation is: the model writes, Orbit checks the result.
     enum Step: Sendable, Equatable {
@@ -220,10 +372,13 @@ struct MiniAppGenerator: Sendable {
     }
 
     func generate(_ request: MiniAppRequest, progress: @escaping @Sendable (Step) -> Void = { _ in }) async throws -> MiniAppManifest {
+        let format = webApps ? MiniAppPrompt.format(instruction: request.instruction, current: request.current) : .layout
         let interactive = MiniAppPrompt.isInteractive(instruction: request.instruction, current: request.current)
-        var conversation = AIConversation(system: prompt.system(interactive: interactive),
+        // A web page is large: one repair round with the validator's issues, not more.
+        let maxRepairs = format == .web ? min(maxRepairs, 1) : maxRepairs
+        var conversation = AIConversation(system: prompt.system(format: format, interactive: interactive),
                                           turns: [.user(prompt.user(instruction: request.instruction, current: request.current))],
-                                          request: request, schema: prompt.schema(interactive: interactive))
+                                          request: request, schema: prompt.schema(format: format, interactive: interactive))
         var round = 0
         while true {
             try Task.checkCancellation()
@@ -239,7 +394,7 @@ struct MiniAppGenerator: Sendable {
             switch ManifestExtractor.manifest(from: reply.text) {
             case .success(var manifest):
                 Self.apply(request.target, to: &manifest)
-                issues = Self.issues(in: manifest)
+                issues = Self.issues(in: manifest, format: format)
                 if issues.isEmpty { return manifest }
             case .failure(let failure):
                 issues = [failure.issue]
@@ -266,13 +421,42 @@ struct MiniAppGenerator: Sendable {
         }
     }
 
-    static func issues(in manifest: MiniAppManifest) -> [String] {
-        if manifest.formatVersion != 1 {
-            return ["formatVersion: must be 1; write the app as a layout"]
+    static func issues(in manifest: MiniAppManifest, format: MiniAppFormat) -> [String] {
+        guard manifest.formatVersion == format.formatVersion else {
+            return format == .web
+                ? ["formatVersion: must be 2; write the app as a web app in web.html"]
+                : ["formatVersion: must be 1; write the app as a layout"]
         }
         var issues = MiniAppValidator.issues(in: manifest).map(\.description)
-        if manifest.widgets.families.isEmpty {
+        if let web = manifest.web {
+            issues += webIssues(in: web)
+        } else if manifest.widgets.families.isEmpty {
             issues.append("widgets: add at least a systemSmall layout so the app can be picked in the widget")
+        }
+        return issues
+    }
+
+    /// What generated pages must not contain beyond MiniAppValidator's rules: anything that reaches the network.
+    static let forbiddenInPages: [(text: String, issue: String)] = [
+        ("@import", "CSS @import loads a file: inline all CSS"),
+        ("fetch(", "fetch() needs the network, which Orbit blocks: read data with orbit.data.get"),
+        ("xmlhttprequest", "XMLHttpRequest needs the network, which Orbit blocks: read data with orbit.data.get"),
+        ("websocket", "WebSocket needs the network, which Orbit blocks"),
+        ("eventsource", "EventSource needs the network, which Orbit blocks"),
+        ("sendbeacon", "navigator.sendBeacon needs the network, which Orbit blocks"),
+        ("url(http", "url() loads a file from the network: use inline SVG or a data: URI"),
+        ("url('http", "url() loads a file from the network: use inline SVG or a data: URI"),
+        ("url(\"http", "url() loads a file from the network: use inline SVG or a data: URI"),
+        ("src=\"http", "src loads a file from the network: use inline SVG or a data: URI"),
+        ("src='http", "src loads a file from the network: use inline SVG or a data: URI"),
+        ("src=\"//", "src loads a file from the network: use inline SVG or a data: URI"),
+    ]
+
+    static func webIssues(in web: MiniAppWeb) -> [String] {
+        let page = web.html.lowercased().replacingOccurrences(of: " ", with: "")
+        var issues = forbiddenInPages.filter { page.contains($0.text) }.map { "web.html: \($0.issue)" }
+        if !web.actions.isEmpty {
+            issues.append("web.actions: bridge version 1 cannot run actions yet; leave actions out")
         }
         return issues
     }
