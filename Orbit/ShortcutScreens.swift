@@ -24,6 +24,7 @@ struct ShortcutEditor: View {
     @State private var link: String
     @State private var shortcutName: String
     @State private var catalogID: String?
+    @State private var showsAppIcon: Bool
     @State private var search = ""
     @Environment(\.dismiss) private var dismiss
 
@@ -38,6 +39,7 @@ struct ShortcutEditor: View {
         _icon = State(initialValue: original?.icon ?? AppShortcut.defaultIcon)
         _tint = State(initialValue: original?.tint ?? .named(.blue))
         _catalogID = State(initialValue: original?.catalogID)
+        _showsAppIcon = State(initialValue: original?.showsAppIcon ?? true)
         switch original?.target {
         case .shortcut(let name):
             _kind = State(initialValue: .shortcutsApp)
@@ -88,7 +90,8 @@ struct ShortcutEditor: View {
             ForEach(ShortcutCatalog.search(search).prefix(search.isEmpty ? 14 : 40)) { entry in
                 Button { pick(entry) } label: {
                     HStack(spacing: 12) {
-                        OrbitAppIcon(symbol: entry.symbol, tint: entry.tint.color(tint: .accentColor), size: 30)
+                        OrbitAppIcon(symbol: entry.symbol, tint: entry.tint.color(tint: .accentColor), size: 30,
+                                     appIconID: entry.appStoreID)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.name)
                                 .foregroundStyle(.primary)
@@ -144,12 +147,19 @@ struct ShortcutEditor: View {
         Section("Look") {
             HStack(spacing: 12) {
                 OrbitAppIcon(symbol: AppShortcut.validIcon(icon) ?? AppShortcut.defaultIcon, tint: tint.color(tint: .accentColor),
-                             size: 44)
+                             size: 44, appIconID: draft?.appIconID)
                 TextField("Name", text: $name)
+            }
+            if appStoreIconKnown {
+                Toggle("App Store icon", isOn: $showsAppIcon)
             }
             TextField("SF Symbol or emoji", text: $icon)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .onChange(of: icon) { _, new in
+                    let picked = catalogID.flatMap(ShortcutCatalog.entry(id:))?.symbol
+                    if AppShortcut.validIcon(new) != nil, new != original?.icon, new != picked { showsAppIcon = false }
+                }
             ScrollView(.horizontal) {
                 HStack(spacing: 10) {
                     ForEach(Self.colors, id: \.self) { color in
@@ -190,9 +200,19 @@ struct ShortcutEditor: View {
             guard !runs.isEmpty else { return nil }
             target = .shortcut(runs)
         }
-        return AppShortcut(id: original?.id ?? AppShortcut.makeID(name: name, existing: existingIDs), name: name,
-                           icon: AppShortcut.validIcon(icon) ?? AppShortcut.defaultIcon, tint: tint, target: target,
-                           catalogID: kind == .link ? catalogID : nil)
+        var shortcut = AppShortcut(id: original?.id ?? AppShortcut.makeID(name: name, existing: existingIDs), name: name,
+                                   icon: AppShortcut.validIcon(icon) ?? AppShortcut.defaultIcon, tint: tint, target: target,
+                                   catalogID: kind == .link ? catalogID : nil)
+        shortcut.appStoreID = original?.name == name ? original?.appStoreID : nil
+        shortcut.usesOwnIcon = showsAppIcon ? nil : true
+        return shortcut
+    }
+
+    /// The shortcut has an App Store icon to switch back to.
+    private var appStoreIconKnown: Bool {
+        var shortcut = draft
+        shortcut?.usesOwnIcon = nil
+        return shortcut?.appIconID != nil
     }
 
     private func pick(_ entry: ShortcutCatalogEntry) {
@@ -200,6 +220,7 @@ struct ShortcutEditor: View {
         name = entry.name
         icon = entry.symbol
         tint = entry.tint
+        showsAppIcon = true
         kind = .link
         link = entry.url
     }
