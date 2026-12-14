@@ -374,7 +374,7 @@ final class ChatSession: Identifiable {
         } catch {
             failure = error
         }
-        guard run == self.run, !Task.isCancelled else { return }
+        guard run == self.run else { return }
         done()
         if let failure { return fail(failure.localizedDescription) }
         let apps = Array(found.prefix(AppStoreIcon.searchLimit))

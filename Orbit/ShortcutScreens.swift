@@ -98,7 +98,7 @@ struct ShortcutEditor: View {
                 Button { pick(entry) } label: {
                     HStack(spacing: 12) {
                         OrbitAppIcon(symbol: entry.symbol, tint: entry.tint.color(tint: .accentColor), size: 30,
-                                     appIconID: entry.appStoreID)
+                                     artwork: entry.appStoreID.map(Artwork.appStore))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.name)
                                 .foregroundStyle(.primary)
@@ -154,11 +154,11 @@ struct ShortcutEditor: View {
         Section("Look") {
             HStack(spacing: 12) {
                 OrbitAppIcon(symbol: AppShortcut.validIcon(icon) ?? AppShortcut.defaultIcon, tint: tint.color(tint: .accentColor),
-                             size: 44, appIconID: draft?.appIconID)
+                             size: 44, artwork: draft?.artwork)
                 TextField("Name", text: $name)
             }
-            if appStoreIconKnown {
-                Toggle("App Store icon", isOn: $showsAppIcon)
+            if let knownArtwork {
+                Toggle(Self.toggleTitle(knownArtwork), isOn: $showsAppIcon)
             }
             Button("Find App Store Icon…", systemImage: "magnifyingglass") { findingIcon = true }
                 .sheet(isPresented: $findingIcon) {
@@ -222,11 +222,15 @@ struct ShortcutEditor: View {
         return shortcut
     }
 
-    /// The shortcut has an App Store icon to switch back to.
-    private var appStoreIconKnown: Bool {
+    private static func toggleTitle(_ artwork: Artwork) -> String {
+        if case .website = artwork { "Website icon" } else { "App Store icon" }
+    }
+
+    /// The App Store or website icon the shortcut can switch back to.
+    private var knownArtwork: Artwork? {
         var shortcut = draft
         shortcut?.usesOwnIcon = nil
-        return shortcut?.appIconID != nil
+        return shortcut?.artwork
     }
 
     private func pick(_ entry: ShortcutCatalogEntry) {

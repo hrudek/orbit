@@ -406,7 +406,7 @@ struct AppStoreIconTests {
     /// Only catalog apps get an App Store icon: a link by its scheme, a Shortcuts-app shortcut by its exact name.
     @Test func whichIconShows() {
         #expect(spotify.appIconID == 324684580)
-        #expect(LauncherApp.shortcut(spotify).appIconID == 324684580)
+        #expect(LauncherApp.shortcut(spotify).artwork == .appStore(324684580))
         var own = spotify
         own.usesOwnIcon = true
         #expect(own.appIconID == nil)
@@ -670,12 +670,103 @@ struct AppIconChoiceTests {
         ("remove the icon from Halide", true),
         ("lösche das Icon für Halide", true),
         ("delete the App Store icon of Halide", true),
+        ("remove Halide icon", true),
+        ("delete Halide's icon", true),
+        ("lösche Halides Icon", true),
+        ("lösche das Icon vom Halide-Shortcut", true),
         ("Delete Icon Gallery", false),
         ("Open Symbol Finder", false),
+        ("Delete App Icons", false),
+        ("öffne die App Icons", false),
     ])
     func iconRequests(prompt: String, toChat: Bool) {
-        let apps = [MiniAppRef(id: "icon-gallery", name: "Icon Gallery"), MiniAppRef(id: "symbol-finder", name: "Symbol Finder")]
+        let apps = [MiniAppRef(id: "icon-gallery", name: "Icon Gallery"), MiniAppRef(id: "symbol-finder", name: "Symbol Finder"),
+                    MiniAppRef(id: "app-icons", name: "App Icons")]
         let intent = PromptRouter.intent(of: prompt, apps: apps, shortcuts: [MiniAppRef(id: "halide", name: "Halide")])
         #expect((intent == .answer) == toChat, "\(intent)")
+    }
+}
+
+@Suite("Website icons")
+struct WebIconTests {
+    private let page = URL(string: "https://www.example.com/docs/start")!
+
+    @Test func readsIconLinks() {
+        let html = """
+        <html><head>
+        <link rel="stylesheet" href="/site.css">
+        <LINK REL="icon" type="image/png" sizes="16x16 32x32" href="/favicon-32.png">
+        <link rel=icon sizes=192x192 href=icons/android.png>
+        <link rel="apple-touch-icon" sizes="152x152" href="https://example.com/touch-152.png">
+        <link href='/touch-180.png?v=2&amp;x=1' rel='apple-touch-icon' sizes='180x180' />
+        <link rel="icon" type="image/svg+xml" href="/logo.svg">
+        <link rel="mask-icon" href="/pinned.svg">
+        <linkage rel="icon" href="/no.png">
+        </head></html>
+        """
+        let links = WebIcon.links(in: html, base: page)
+        #expect(links == [
+            WebIcon.Link(url: URL(string: "https://www.example.com/favicon-32.png")!, touch: false, size: 32),
+            WebIcon.Link(url: URL(string: "https://www.example.com/docs/icons/android.png")!, touch: false, size: 192),
+            WebIcon.Link(url: URL(string: "https://example.com/touch-152.png")!, touch: true, size: 152),
+            WebIcon.Link(url: URL(string: "https://www.example.com/touch-180.png?v=2&x=1")!, touch: true, size: 180),
+        ])
+    }
+
+    @Test func resolvesAgainstTheBaseTag() {
+        let html = #"<base href="https://www.example.com/static/"><link rel="apple-touch-icon" href="touch.png">"#
+        #expect(WebIcon.links(in: html, base: page).map(\.url.absoluteString) == ["https://www.example.com/static/touch.png"])
+        let relative = #"<link rel="shortcut icon" href="//cdn.example.com/f.ico">"#
+        #expect(WebIcon.links(in: relative, base: page).map(\.url.absoluteString) == ["https://cdn.example.com/f.ico"])
+    }
+
+    @Test func prefersLargeTouchIconsThenTheDefaultThenBigIcons() {
+        let links = [
+            WebIcon.Link(url: URL(string: "https://www.example.com/favicon-32.png")!, touch: false, size: 32),
+            WebIcon.Link(url: URL(string: "https://www.example.com/icon-96.png")!, touch: false, size: 96),
+            WebIcon.Link(url: URL(string: "https://www.example.com/favicon.ico")!, touch: false, size: nil),
+            WebIcon.Link(url: URL(string: "https://www.example.com/icon-192.png")!, touch: false, size: 192),
+            WebIcon.Link(url: URL(string: "https://www.example.com/touch-120.png")!, touch: true, size: 120),
+            WebIcon.Link(url: URL(string: "https://www.example.com/touch.png")!, touch: true, size: nil),
+            WebIcon.Link(url: URL(string: "https://tracker.other.net/touch-512.png")!, touch: true, size: 512),
+        ]
+        #expect(WebIcon.candidates(links, page: page).map(\.absoluteString) == [
+            "https://www.example.com/touch.png",
+            "https://www.example.com/touch-120.png",
+            "https://www.example.com/apple-touch-icon.png",
+            "https://www.example.com/icon-192.png",
+            "https://www.example.com/icon-96.png",
+            "https://www.example.com/favicon.ico",
+        ])
+        // A page that declares nothing still has the default touch icon to try.
+        #expect(WebIcon.candidates([], page: page).map(\.absoluteString) == ["https://www.example.com/apple-touch-icon.png"])
+    }
+
+    @Test func sitesAndSizes() {
+        let site = URL(string: "https://github.com/hrudek")!
+        #expect(WebIcon.host(of: URL(string: "https://WWW.GitHub.com/x")!) == "github.com")
+        #expect(WebIcon.host(of: URL(string: "spotify://album")!) == nil)
+        #expect(WebIcon.sameSite(URL(string: "https://www.github.com/favicon.ico")!, site))
+        #expect(WebIcon.sameSite(URL(string: "https://gist.github.com/a.png")!, site))
+        #expect(!WebIcon.sameSite(URL(string: "https://github.githubassets.com/favicon.svg")!, site))
+        #expect(!WebIcon.sameSite(URL(string: "https://notgithub.com/a.png")!, site))
+        #expect(WebIcon.largestSize("16x16 32x32") == 32)
+        #expect(WebIcon.largestSize("any") == nil)
+        #expect(WebIcon.largestSize(nil) == nil)
+    }
+
+    @Test func whichShortcutsShowASiteIcon() {
+        let docs = AppShortcut(id: "d", name: "Docs", target: .url("https://www.example.com/docs"))
+        #expect(docs.artwork == .website("example.com"))
+        #expect(AppShortcut(id: "b", name: "Bare", target: .url("example.com")).artwork == .website("example.com"))
+        var own = docs
+        own.usesOwnIcon = true
+        #expect(own.artwork == nil)
+        var chosen = docs
+        chosen.useAppIcon(42)
+        #expect(chosen.artwork == .appStore(42))
+        #expect(spotify.artwork == .appStore(324684580))
+        #expect(AppShortcut(id: "x", name: "X", target: .url("deezer://")).artwork == nil)
+        #expect(AppShortcut(id: "h", name: "Halide", target: .shortcut("Halide")).artwork == nil)
     }
 }
