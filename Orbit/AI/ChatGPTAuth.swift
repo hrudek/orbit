@@ -204,12 +204,28 @@ struct ChatGPTDeviceLogin: Sendable {
     }
 
     func start() async throws -> ChatGPTDeviceCode {
-        let (data, response) = try await http.send(ChatGPTAuth.userCodeRequest())
-        guard response.statusCode == 200 else { throw ChatGPTAuthError.rejected(response.statusCode) }
-        return try ChatGPTAuth.deviceCode(from: data)
+        try await givingUp {
+            let (data, response) = try await http.send(ChatGPTAuth.userCodeRequest())
+            guard response.statusCode == 200 else { throw ChatGPTAuthError.rejected(response.statusCode) }
+            return try ChatGPTAuth.deviceCode(from: data)
+        }
     }
 
     func complete(_ code: ChatGPTDeviceCode) async throws -> ChatGPTCredentials {
+        try await givingUp { try await poll(until: code) }
+    }
+
+    /// A URL error that ends the login: a cancellation when the login was cancelled, otherwise `AIError.network`.
+    private func givingUp<T>(_ body: () async throws -> T) async throws -> T {
+        do {
+            return try await body()
+        } catch let error as URLError {
+            if Task.isCancelled { throw CancellationError() }
+            throw AIError.network(error.localizedDescription)
+        }
+    }
+
+    private func poll(until code: ChatGPTDeviceCode) async throws -> ChatGPTCredentials {
         let deadline = now().addingTimeInterval(ChatGPTAuth.loginTimeout)
         var interval = code.interval
         while now() < deadline {

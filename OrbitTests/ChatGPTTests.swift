@@ -156,12 +156,40 @@ struct ChatGPTLoginTests {
         #expect(http.count == 6)
     }
 
-    @Test func aRealFailureStillEndsTheLogin() async throws {
-        let http = ScriptedResults([.failure(URLError(.badServerResponse))])
+    @Test func aRealFailureEndsTheLoginAsANetworkError() async throws {
+        let error = URLError(.badServerResponse)
+        let http = ScriptedResults([.failure(error)])
         let login = ChatGPTDeviceLogin(http: http, sleep: { _ in })
-        await #expect(throws: URLError(.badServerResponse)) {
+        await #expect(throws: AIError.network(error.localizedDescription)) {
             try await login.complete(ChatGPTDeviceCode(deviceAuthID: "d", userCode: "c", interval: 5))
         }
+    }
+
+    @Test func beingOfflineAtTheStartIsANetworkError() async throws {
+        let error = URLError(.notConnectedToInternet)
+        let login = ChatGPTDeviceLogin(http: ScriptedResults([.failure(error)]), sleep: { _ in })
+        await #expect(throws: AIError.network(error.localizedDescription)) { try await login.start() }
+    }
+
+    @Test func theLastFailedExchangeIsANetworkError() async throws {
+        let lost = URLError(.networkConnectionLost)
+        let http = ScriptedResults([.success((200, #"{"authorization_code":"a","code_verifier":"v"}"#)),
+                                    .failure(lost), .failure(lost), .failure(lost)])
+        let login = ChatGPTDeviceLogin(http: http, sleep: { _ in })
+        await #expect(throws: AIError.network(lost.localizedDescription)) {
+            try await login.complete(ChatGPTDeviceCode(deviceAuthID: "d", userCode: "c", interval: 5))
+        }
+        #expect(http.count == 4)
+    }
+
+    @Test func cancellingDuringARequestIsACancellation() async throws {
+        let http = ScriptedResults([.failure(URLError(.cancelled))])
+        let login = ChatGPTDeviceLogin(http: http, sleep: { _ in })
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await login.complete(ChatGPTDeviceCode(deviceAuthID: "d", userCode: "c", interval: 5))
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
     }
 
     @Test func pokingTheWakerEndsTheWaitAtOnce() async throws {
