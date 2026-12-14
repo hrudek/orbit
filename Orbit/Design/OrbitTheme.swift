@@ -182,7 +182,8 @@ struct OrbitLogo: View {
     }
 }
 
-/// The round button that opens the drawer, with a dot when a status needs attention.
+/// The round menu button (☰) that opens the drawer or brings back the collapsed sidebar, with a dot when a status
+/// needs attention.
 struct OrbitButton: View {
     let needsAttention: Bool
     let action: () -> Void
@@ -190,7 +191,9 @@ struct OrbitButton: View {
 
     var body: some View {
         Button(action: action) {
-            OrbitLogo(size: 20)
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(theme.primary)
                 .frame(width: 40, height: 40)
                 .orbitSurface(.panel, in: Circle())
                 .overlay(alignment: .topTrailing) {
@@ -203,7 +206,7 @@ struct OrbitButton: View {
                 }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Orbit menu")
+        .accessibilityLabel("Menu")
     }
 }
 

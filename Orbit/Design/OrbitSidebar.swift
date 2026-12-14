@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What the sidebar shows and does. The same sidebar sits beside home on the inner display and slides in
-/// as the drawer from the Orbit button on the outer one.
+/// as the drawer from the menu button on the outer one.
 struct SidebarContent {
     /// The apps pinned to the sidebar, mini-apps and shortcuts, in pin order. The Apps screen lists all of them.
     let pinned: [LauncherApp]
@@ -263,7 +263,7 @@ struct OrbitRail: View {
     }
 }
 
-/// The `sidebar.left` toggle at the top of the sidebar and the rail on the inner display. The Orbit button on home
+/// The `sidebar.left` toggle at the top of the sidebar and the rail on the inner display. The menu button on home
 /// or a swipe from the left edge brings the sidebar back.
 struct SidebarToggle: View {
     let action: () -> Void
