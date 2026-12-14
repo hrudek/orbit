@@ -137,15 +137,17 @@ struct OrbitMoreLabel: View {
 /// The iPhone Duo's right system column: apps can only place system toolbar items there. Orbit puts at most
 /// three symbol-only items in it: Home while a window is pushed, Back above it only when it does something else
 /// (pops to another window, or steps back inside a web app), and while typing the item
-/// that hides the keyboard. Nothing else. Where there is no column (other iPhones, the outer display) the
+/// that hides the keyboard. A full-screen mini-app puts its own actions (`leading`) above Home, in place of its
+/// header bar. Nothing else. Where there is no column (other iPhones, the outer display) the
 /// navigation bar stays hidden, since windows carry their own Close, and there is no hide-keyboard item: a tap on
 /// the empty surface or a scroll hides the keyboard.
-struct SystemColumnToolbar: ViewModifier {
+struct SystemColumnToolbar<Leading: View>: ViewModifier {
     let visible: Bool
     let canGoHome: Bool
     let canGoBack: Bool
     let back: () -> Void
     let home: () -> Void
+    @ViewBuilder var leading: Leading
     private let keyboard = KeyboardState.shared
 
     func body(content: Content) -> some View {
@@ -156,6 +158,7 @@ struct SystemColumnToolbar: ViewModifier {
             .toolbar {
                 if visible && (canGoHome || keyboard.isVisible) {
                     ToolbarItemGroup(placement: .topBarTrailing) {
+                        leading
                         if canGoHome {
                             Button("Home", systemImage: "house", action: home)
                                 .labelStyle(.iconOnly)
@@ -171,5 +174,12 @@ struct SystemColumnToolbar: ViewModifier {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+    }
+}
+
+extension SystemColumnToolbar where Leading == EmptyView {
+    init(visible: Bool, canGoHome: Bool, canGoBack: Bool, back: @escaping () -> Void, home: @escaping () -> Void) {
+        self.init(visible: visible, canGoHome: canGoHome, canGoBack: canGoBack, back: back, home: home,
+                  leading: { EmptyView() })
     }
 }

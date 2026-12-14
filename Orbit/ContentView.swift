@@ -304,10 +304,17 @@ struct ContentView: View {
                     .modifier(systemColumn(visible: column))
                     .environment(\.miniAppZoom, miniAppZoom)
                     .navigationDestination(for: OrbitDestination.self) { destination in
-                        screen(for: destination)
-                            .padding(.leading, destination.isMiniApp ? 0 : inset)
-                            .containerBackground(.clear, for: .navigation)
-                            .modifier(systemColumn(visible: column))
+                        Group {
+                            if destination.isMiniApp {
+                                // A mini-app fills the system column itself: its actions above Home and Back.
+                                screen(for: destination)
+                            } else {
+                                screen(for: destination)
+                                    .padding(.leading, inset)
+                                    .modifier(systemColumn(visible: column))
+                            }
+                        }
+                        .containerBackground(.clear, for: .navigation)
                     }
             }
             .simultaneousGesture(edgeSwipe(width: pinnable ? panelWidth : drawerWidth(size), pinnable: pinnable),
@@ -500,7 +507,7 @@ struct ContentView: View {
             }
     }
 
-    private func systemColumn(visible: Bool) -> SystemColumnToolbar {
+    private func systemColumn(visible: Bool) -> SystemColumnToolbar<EmptyView> {
         SystemColumnToolbar(visible: visible, canGoHome: !path.isEmpty, canGoBack: canGoBack, back: goBack, home: goHome)
     }
 
@@ -738,7 +745,8 @@ struct ContentView: View {
                               hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected,
                               pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
                               history: model.history(of: app.id),
-                              actions: model.actions, justBuilt: justBuilt == app.id, close: goBack) { action in
+                              actions: model.actions, justBuilt: justBuilt == app.id, canGoBack: canGoBack, close: goBack,
+                              home: goHome) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
                     case .edit: compose(app)
@@ -755,6 +763,7 @@ struct ContentView: View {
                 OrbitWindow(title: "Not found", icon: .system("circle.hexagongrid"), close: goBack) {
                     ContentUnavailableView("This app no longer exists", systemImage: "circle.hexagongrid")
                 }
+                .modifier(systemColumn(visible: hasSystemColumn))
             }
         case .setup(.health):
             HealthScreen(state: model.health.state, status: status(of: .health), recordsRequested: model.health.recordsRequested,
