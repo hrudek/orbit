@@ -13,7 +13,7 @@ extension OrbitModel {
         let log = OrbitLog(source: .app, category: "builds")
         builds.log = { log.info($0) }
         builds.save = { [weak self] manifest, base in try self?.save(manifest, base: base) }
-        builds.takenIDs = { [weak self] in Set(self?.miniApps.map(\.id) ?? []) }
+        builds.takenIDs = { [weak self] in self?.reservedMiniAppIDs ?? [] }
         builds.missingAccess = { [weak self] manifest in
             guard let self, !demoMode else { return [] }
             await permissions.refresh()
@@ -30,7 +30,8 @@ extension OrbitModel {
         }
         builds.movedToBackground = { [weak self] in self?.askForBuildNotificationsOnce() }
         if !demoMode {
-            builds.t3 = ExecutorT3AppBuilds(executor: executor) { [weak self] id in self?.manifest(id: id) }
+            builds.t3 = ExecutorT3AppBuilds(executor: executor, manifest: { [weak self] id in self?.manifest(id: id) },
+                                            reservedIDs: { [weak self] in self?.reservedMiniAppIDs ?? [] })
         }
         builds.finished = { build in
             guard UIApplication.shared.applicationState != .active else { return }

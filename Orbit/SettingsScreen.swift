@@ -13,6 +13,8 @@ struct SettingsScreen: View {
     let openLogs: () -> Void
     @State private var photoItem: PhotosPickerItem?
     @State private var photoError: String?
+    @State private var restoreError: String?
+    @State private var restoring: String?
     @State private var device = DeviceInfo.current
     @Environment(\.orbitTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
@@ -38,6 +40,9 @@ struct SettingsScreen: View {
                 } footer: {
                     Text(AIProvidersScreen.footer)
                 }
+                if !model.deletedApps.isEmpty {
+                    recentlyDeleted
+                }
                 thisIPhone
                 Section("Diagnostics") {
                     Button(action: openLogs) {
@@ -59,6 +64,51 @@ struct SettingsScreen: View {
             Button("OK") {}
         } message: {
             Text(photoError ?? "")
+        }
+    }
+
+    /// Apps deleted on this phone, with Restore; a swipe forgets one for good. T3 Code apps also keep their code in
+    /// the T3 project.
+    private var recentlyDeleted: some View {
+        Section {
+            ForEach(model.deletedApps) { entry in
+                let t3 = T3AppBuildRequest.isT3Source(entry.source)
+                OrbitSettingsRow(title: entry.manifest.name, symbol: t3 ? "chevron.left.forwardslash.chevron.right" : "trash",
+                                 detail: "Deleted \(entry.deletedAt.formatted(.relative(presentation: .named)))"
+                                     + (t3 ? " · built by T3 Code" : "")) {
+                    if restoring == entry.id {
+                        ProgressView()
+                    } else {
+                        Button("Restore") { restore(entry) }
+                            .buttonStyle(.bordered)
+                            .disabled(restoring != nil)
+                    }
+                }
+                .swipeActions {
+                    Button("Forget", systemImage: "trash", role: .destructive) { model.forgetDeleted(entry) }
+                }
+            }
+        } header: {
+            Text("Recently deleted")
+        } footer: {
+            Text("Restore brings an app back as it was when you deleted it. Swipe to forget one for good.")
+        }
+        .alert("Couldn’t restore", isPresented: Binding { restoreError != nil } set: { if !$0 { restoreError = nil } }) {
+            Button("OK") {}
+        } message: {
+            Text(restoreError ?? "")
+        }
+    }
+
+    private func restore(_ entry: DeletedMiniApps.Entry) {
+        restoring = entry.id
+        Task {
+            do {
+                try await model.restoreDeleted(entry)
+            } catch {
+                restoreError = error.localizedDescription
+            }
+            restoring = nil
         }
     }
 

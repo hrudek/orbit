@@ -8,6 +8,8 @@ struct ChatActions {
     var open: @MainActor (MiniAppRef) -> Void = { _ in }
     /// The mini-app menu's delete: store, sync tombstone and Executor. Runs only after the person confirmed.
     var delete: @MainActor (MiniAppRef) async throws -> Void = { _ in }
+    /// Brings back an app deleted on this phone, as it was.
+    var restore: @MainActor (MiniAppRef) async throws -> Void = { _ in }
     /// Writes an event name to the logs; never values, keys or text.
     var log: @MainActor (String) -> Void = { _ in }
     /// Saves a new or changed shortcut, pinning it there when asked.
@@ -72,6 +74,9 @@ final class ChatSession: Identifiable {
         /// No known app has the name: add the Shortcuts-app fallback? A yes, typed or tapped, adds it; another
         /// app's name adds that one instead.
         case confirmFallback(AppShortcut, PinPlace?)
+        /// A new app named like one deleted on this phone: restore that one, or build the new one with this
+        /// instruction.
+        case offerRestore(MiniAppRef, String)
     }
 
     enum Phase: Equatable {
@@ -88,6 +93,8 @@ final class ChatSession: Identifiable {
     @ObservationIgnored private let makeEngine: @MainActor () throws -> any ChatEngine
     @ObservationIgnored private let apps: @MainActor () -> [MiniAppRef]
     @ObservationIgnored private let shortcuts: @MainActor () -> [AppShortcut]
+    /// Apps deleted on this phone that can be restored.
+    @ObservationIgnored private let deleted: @MainActor () -> [MiniAppRef]
     /// Whether mini-apps also live in Executor, for the delete confirmation.
     @ObservationIgnored private let synced: @MainActor () -> Bool
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -103,11 +110,13 @@ final class ChatSession: Identifiable {
     private(set) var handedOff = false
 
     init(apps: @escaping @MainActor () -> [MiniAppRef], shortcuts: @escaping @MainActor () -> [AppShortcut] = { [] },
+         deleted: @escaping @MainActor () -> [MiniAppRef] = { [] },
          synced: @escaping @MainActor () -> Bool = { false },
          makeFastEngine: (@MainActor () throws -> any ChatEngine)? = nil,
          makeEngine: @escaping @MainActor () throws -> any ChatEngine) {
         self.apps = apps
         self.shortcuts = shortcuts
+        self.deleted = deleted
         self.synced = synced
         self.makeFastEngine = makeFastEngine
         self.makeEngine = makeEngine
@@ -185,7 +194,7 @@ final class ChatSession: Identifiable {
 
     /// The offline path: explicit requests by rule, the rest to the model.
     private func routeByRules(_ text: String) -> Task<Void, Never>? {
-        switch PromptRouter.intent(of: text, apps: apps(), shortcuts: shortcutRefs) {
+        switch PromptRouter.intent(of: text, apps: apps(), shortcuts: shortcutRefs, deleted: deleted()) {
         case .build:
             handOff(nil, text)
             return nil
@@ -313,7 +322,7 @@ final class ChatSession: Identifiable {
                 return
             }
             let minimum = action == .delete && !PromptRouter.namesApp(PromptWords(name).all) ? 2 : 1
-            manage(action, MiniAppResolver.resolve(name, in: apps(), minimumScore: minimum))
+            manage(action, MiniAppResolver.resolve(name, in: action == .restore ? deleted() : apps(), minimumScore: minimum))
         case .shortcut(let command):
             manageShortcut(command, question: question)
         case .findAppIcon:
@@ -338,6 +347,38 @@ final class ChatSession: Identifiable {
     // MARK: Building
 
     private func handOff(_ app: MiniAppRef?, _ instruction: String) {
+        if app == nil, let deleted = deletedApp(namedIn: instruction) {
+            actions.log("Chat: restore offered")
+            messages.append(Message(role: .assistant,
+                                    text: "You deleted “\(deleted.name)” earlier. Restore it as it was, or build a new one?",
+                                    card: .offerRestore(deleted, instruction)))
+            return
+        }
+        build(app, instruction)
+    }
+
+    /// The deleted app whose full name the instruction contains ("baue mir wieder eine Schritte-App").
+    func deletedApp(namedIn instruction: String) -> MiniAppRef? {
+        let words = PromptWords(instruction)
+        return deleted().first { app in
+            let name = PromptWords(app.name).all
+            return !name.isEmpty && words.phraseIndex(name.joined(separator: " ")) != nil
+        }
+    }
+
+    /// "Restore" on the offer: the deleted app comes back.
+    func restoreOffered(in message: Message) {
+        guard case .offerRestore(let app, _) = message.card, resolve(message) else { return }
+        restore(app)
+    }
+
+    /// "Build new" on the offer: the builder starts with the instruction after all.
+    func buildOffered(in message: Message) {
+        guard case .offerRestore(_, let instruction) = message.card, resolve(message) else { return }
+        build(nil, instruction)
+    }
+
+    private func build(_ app: MiniAppRef?, _ instruction: String) {
         actions.log(app == nil ? "Chat: build requested" : "Chat: change requested")
         handedOff = true
         messages.append(Message(role: .assistant, text: app.map { "Opening the builder for “\($0.name)” …" }
@@ -361,12 +402,17 @@ final class ChatSession: Identifiable {
     // MARK: Managing mini-apps
 
     private func manage(_ action: MiniAppAction, _ target: MiniAppTarget) {
-        actions.log(action == .delete ? "Chat: delete proposed" : "Chat: open requested")
+        actions.log(action == .delete ? "Chat: delete proposed" : action == .restore ? "Chat: restore requested" : "Chat: open requested")
         switch target {
         case .one(let app):
             perform(action, app)
         case .several(let apps):
             messages.append(Message(role: .assistant, text: "Several apps match. Which one?", card: .choose(action, apps)))
+        case .none(let name) where action == .restore:
+            let names = deleted().map(\.name)
+            var text = "I couldn’t find a deleted app called “\(name)”."
+            text += names.isEmpty ? " There are no deleted apps to restore." : " Deleted apps: \(names.joined(separator: ", "))."
+            messages.append(Message(role: .assistant, text: text))
         case .none(let name):
             let names = apps().map(\.name)
             var text = "I couldn’t find an app called “\(name)”."
@@ -382,12 +428,31 @@ final class ChatSession: Identifiable {
             actions.open(app)
         case .delete:
             messages.append(Message(role: .assistant, text: confirmation(for: app), card: .confirmDelete(app)))
+        case .restore:
+            restore(app)
+        }
+    }
+
+    /// Restoring needs no confirmation: it only brings back what the person deleted.
+    private func restore(_ app: MiniAppRef) {
+        let message = Message(role: .assistant, text: "Restoring “\(app.name)” …", instant: "Restoring “\(app.name)”")
+        messages.append(message)
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await actions.restore(app)
+                if let index = messages.firstIndex(where: { $0.id == message.id }) {
+                    messages[index].text = "“\(app.name)” is back."
+                }
+            } catch {
+                fail("“\(app.name)” could not be restored: \(error.localizedDescription)")
+            }
         }
     }
 
     func confirmation(for app: MiniAppRef) -> String {
         "Delete “\(app.name)”? This removes it from this iPhone" + (synced() ? " and Executor." : ".")
-            + " Widgets that show it become empty."
+            + " Widgets that show it become empty. You can restore it under Settings › Recently deleted."
     }
 
     /// A tap on one of several mini-apps.
