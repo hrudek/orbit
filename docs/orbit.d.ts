@@ -171,3 +171,31 @@ interface WindowEventMap {
   "orbit-theme": CustomEvent<OrbitTheme>;
   "orbit-data-changed": Event;
 }
+
+/**
+ * The component kit: CSS classes Orbit loads into every page (Orbit/WebRuntime/WebAppDocument.swift `kitCSS`), in
+ * Orbit's look, light and dark. All rules have zero specificity, so the page's own CSS wins. Use them instead of
+ * inventing styles.
+ *
+ * - `orbit-title`: large title. `orbit-section-header`: small uppercase label above a group. `orbit-stack`: column, 16 px gap.
+ * - `orbit-list`: a grouped list (surface, rounded). Its children are `orbit-row` (div, button, a or label; 44 px high,
+ *   iOS separators, pressed state on button, a and label). Inside a row: `orbit-row-body` holding `orbit-row-title`
+ *   and `orbit-row-detail`, then `orbit-row-accessory` at the end.
+ * - `orbit-card`: a surface with radius and padding.
+ * - `orbit-button` (primary, tint), `orbit-button secondary`, `orbit-button destructive`: 44 px high.
+ * - `orbit-input`: input, select or textarea (at least 16 px text, so iOS does not zoom on focus).
+ * - `orbit-checkbox`: on `<input type="checkbox">`, a round iOS checkmark; put it in a `label.orbit-row`.
+ * - `orbit-empty`: a centered hint with an optional `<strong>` title. `orbit-loading`: pulsing placeholder text.
+ * - `orbit-safe`, `orbit-safe-top`, `orbit-safe-bottom`: padding by the safe area, for fixed or full-bleed parts.
+ *
+ * Also always on: `box-sizing: border-box`, the system font, fallbacks for the `--orbit-*` variables plus
+ * `--orbit-separator` and `--orbit-destructive`. And Orbit's native rules, which a page cannot turn off: the viewport
+ * `width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover` (a page's own
+ * viewport is overwritten), no pinch or double-tap zoom, no text size adjust, tap highlight, long-press callout or
+ * link preview, and text selection only in inputs, textareas and contenteditable.
+ */
+type OrbitKitClass =
+  | "orbit-title" | "orbit-section-header" | "orbit-stack" | "orbit-list" | "orbit-row" | "orbit-row-body"
+  | "orbit-row-title" | "orbit-row-detail" | "orbit-row-accessory" | "orbit-card" | "orbit-button" | "secondary"
+  | "destructive" | "orbit-input" | "orbit-checkbox" | "orbit-empty" | "orbit-loading" | "orbit-safe"
+  | "orbit-safe-top" | "orbit-safe-bottom";

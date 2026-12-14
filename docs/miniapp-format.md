@@ -78,7 +78,9 @@ is a sample; Orbit installs it once.
 | `bridgeVersion` | `1` | The `window.orbit` API version the page uses. A newer value is rejected like a newer `formatVersion`. |
 | `html` | string | One HTML document with `<html>` or `<body>`; it may load files over https. At most 262 144 UTF-8 bytes; aim for 64 KB. |
 | `actions` | action ids | Optional. Every action the page may run: only `health.*`, `calendar.*` and `reminders.*` actions. |
-| `baseStyle` | boolean | Optional. `false` will leave out Orbit's baseline stylesheet. |
+| `baseStyle` | boolean | Optional. `false` leaves out Orbit's element defaults (body padding, links, buttons); the native rules and the component kit stay. |
+
+Every page gets Orbit's native rules: a fixed viewport without zoom, selection only in inputs, no tap highlight or callout. It also gets the `orbit-*` component kit (lists, rows, cards, buttons, inputs, round checkboxes, empty states), listed in [`orbit.d.ts`](orbit.d.ts).
 
 `MiniAppValidator` rejects pages over the limit and documents without `<html>`/`<body>`, and
 actions outside the list above or listed twice. Relative URLs load nothing (the page's origin

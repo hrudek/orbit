@@ -66,6 +66,70 @@ Orbit injects `window.orbit` before the page's scripts run and sets CSS variable
 baseline stylesheet pads `<body>` by the safe area; `web.baseStyle: false` drops it. Use the variables so
 the app follows dark mode.
 
+### Feel like an Orbit app, not a website
+
+Orbit enforces the native basics on every page: the viewport is fixed to `width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover`
+(a page's own viewport tag is overwritten, pinch and double-tap zoom are off), text selects only in
+inputs and textareas, and there is no tap highlight, long-press callout or link preview. Don't fight these.
+
+Orbit also always loads a **component kit** (classes in `docs/orbit.d.ts`). Use it instead of inventing styles:
+
+- `.orbit-title` (large title), `.orbit-section-header` (label above a group), `.orbit-stack` (column, 16 px gap)
+- `.orbit-list` of `.orbit-row` (div, button, a or label); inside a row `.orbit-row-body` with
+  `.orbit-row-title` and `.orbit-row-detail`, and `.orbit-row-accessory` at the end
+- `.orbit-card`; `.orbit-button`, `.orbit-button.secondary`, `.orbit-button.destructive` (44 px high)
+- `.orbit-input` (input, select, textarea); `.orbit-checkbox` on `<input type="checkbox">`, a round iOS
+  checkmark: put it in a `label.orbit-row` so the whole row is the touch target
+- `.orbit-empty` (centered hint, optional `<strong>` title), `.orbit-loading` (pulsing placeholder)
+- `.orbit-safe`, `.orbit-safe-top`, `.orbit-safe-bottom`: safe-area padding for fixed or full-bleed parts
+
+Add page CSS only for what the kit lacks (a chart, a ring), with the `--orbit-*` variables. Rules:
+
+- Mobile first, one column. No website chrome: no logo header, nav bar, footer, hero or "Willkommen bei …";
+  Orbit already shows the app's name, so start with the content.
+- Native patterns: grouped lists, section headers, actions as visible buttons (no swipe, no hover-only UI).
+- Text 13 px or larger, touch targets 44 px, colors only from `--orbit-*` (light and dark).
+- Real data via the bridge with a loading state, an empty state and a calm hint when access is denied.
+
+A compact reference, after the bundled Agenda app (`docs/examples/agenda.miniapp.json`):
+
+```html
+<h1 class="orbit-title">Heute</h1>
+<h2 class="orbit-section-header">Erinnerungen</h2>
+<div class="orbit-list" id="reminders"><p class="orbit-row orbit-loading">Lädt …</p></div>
+<script>
+  const list = document.getElementById("reminders");
+  const el = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text ?? "" });
+  function row(item) {
+    const label = el("label", "orbit-row"), body = el("span", "orbit-row-body");
+    const box = Object.assign(el("input", "orbit-checkbox"), { type: "checkbox" });
+    body.append(el("span", "orbit-row-title", item.title));
+    if (item.due) body.append(el("span", "orbit-row-detail", new Date(item.due).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" })));
+    box.addEventListener("change", () => orbit.reminders.complete(item.id, box.checked).catch(() => { box.checked = !box.checked; }));
+    label.append(box, body);
+    return label;
+  }
+  async function load() {
+    try {
+      const data = await orbit.data.get({ source: "reminders" });
+      list.replaceChildren(...(data.items.length ? data.items.map(row)
+        : [el("div", "orbit-empty", data.access === "denied" ? "Erlaube Orbit den Zugriff in den Einstellungen." : "Alles erledigt.")]));
+    } catch { list.replaceChildren(el("div", "orbit-empty", "Gerade nicht erreichbar.")); }
+  }
+  load(); orbit.data.subscribe(load);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+```
+
+**Design checklist, before you test and publish:**
+
+- [ ] No logo header, footer, welcome text or viewport tag of your own; content starts at the top.
+- [ ] Kit classes for lists, rows, cards, buttons, inputs and checkboxes; page CSS only for the rest.
+- [ ] One column at 375 px, nothing scrolls sideways, touch targets 44 px, text 13 px or larger.
+- [ ] Loading, empty, denied and error states; real data from `window.orbit`, nothing invented.
+- [ ] Every action is a visible button or checkbox; nothing depends on hover or swipe.
+- [ ] Colors only from `--orbit-*`; the harness screenshots look right in light and dark.
+
 The bridge (bridgeVersion 1, full types in `docs/orbit.d.ts` of github.com/hrudek/orbit):
 
 ```ts
@@ -270,8 +334,11 @@ const mock = `
     reminders: remindersApi, calendar: calendarApi, close() { state.closed = true; },
   }) });
 })();`;
-const base = manifest.web?.baseStyle === false ? "" : `<style>:where(html){color-scheme:light dark;color:var(--orbit-text);font-family:system-ui,-apple-system,sans-serif;font-size:var(--orbit-font-size,17px)}:where(body){margin:0;padding:calc(var(--orbit-safe-top) + 12px) 16px calc(var(--orbit-safe-bottom) + 16px)}:where(a){color:var(--orbit-tint)}:where(button){font:inherit;color:var(--orbit-tint);background:var(--orbit-surface);border:0;border-radius:var(--orbit-radius);padding:10px 14px}</style>`;
-const inject = `<script>${mock}</script>${base}`;
+// Orbit injects these into every page (Orbit/WebRuntime/WebAppDocument.swift); keep them in step.
+const system = `<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><style id="orbit-system">html{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;touch-action:manipulation}*,*::before,*::after{-webkit-tap-highlight-color:transparent!important;-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important;-webkit-user-drag:none}input,textarea,select,[contenteditable],[contenteditable] *{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}</style>`;
+const base = manifest.web?.baseStyle === false ? "" : `<style id="orbit-base">:where(html){background:transparent;color:var(--orbit-text);font-size:var(--orbit-font-size,17px)}:where(body){margin:0;padding:calc(var(--orbit-safe-top,0px) + 12px) calc(var(--orbit-safe-right,0px) + 16px) calc(var(--orbit-safe-bottom,0px) + 16px) calc(var(--orbit-safe-left,0px) + 16px)}:where(a){color:var(--orbit-tint)}:where(button){font:inherit;color:var(--orbit-tint);background:var(--orbit-surface);border:0;border-radius:var(--orbit-radius);padding:10px 14px}</style>`;
+const kit = `<style id="orbit-kit">:where(*,*::before,*::after){box-sizing:border-box}:where(:root){--orbit-tint:#007aff;--orbit-bg:light-dark(#f2f2f7,#000);--orbit-surface:light-dark(#fff,#1c1c1e);--orbit-text:light-dark(#000,#fff);--orbit-secondary:light-dark(#6c6c70,#98989f);--orbit-radius:12px;--orbit-separator:color-mix(in srgb,var(--orbit-secondary) 28%,transparent);--orbit-destructive:light-dark(#ff3b30,#ff453a);color-scheme:light dark;font-family:-apple-system,system-ui,"SF Pro Text","Helvetica Neue",sans-serif;line-height:1.3}:where(.orbit-safe){padding:var(--orbit-safe-top,0px) var(--orbit-safe-right,0px) var(--orbit-safe-bottom,0px) var(--orbit-safe-left,0px)}:where(.orbit-safe-top){padding-top:var(--orbit-safe-top,0px)}:where(.orbit-safe-bottom){padding-bottom:var(--orbit-safe-bottom,0px)}:where(.orbit-stack){display:flex;flex-direction:column;gap:16px}:where(.orbit-title){font-size:2em;font-weight:700;letter-spacing:-0.02em;margin:4px 0 0}:where(.orbit-section-header){font-size:0.8em;font-weight:500;text-transform:uppercase;letter-spacing:0.04em;color:var(--orbit-secondary);margin:20px 16px 6px}:where(.orbit-list){display:flex;flex-direction:column;background:var(--orbit-surface);border-radius:var(--orbit-radius);overflow:hidden;margin:0;padding:0;list-style:none}:where(.orbit-row){display:flex;align-items:center;gap:12px;min-height:44px;padding:11px 16px;width:100%;margin:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left}:where(.orbit-row+.orbit-row){box-shadow:inset 0 0.5px 0 var(--orbit-separator)}:where(button.orbit-row:active,a.orbit-row:active,label.orbit-row:active){background:var(--orbit-separator)}:where(a.orbit-row){text-decoration:none}:where(.orbit-row-body){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}:where(.orbit-row-title){overflow-wrap:anywhere}:where(.orbit-row-detail){font-size:0.82em;color:var(--orbit-secondary)}:where(.orbit-row-accessory){color:var(--orbit-secondary);font-size:0.9em;flex:none}:where(.orbit-card){background:var(--orbit-surface);border-radius:var(--orbit-radius);padding:16px}:where(.orbit-button){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border:0;border-radius:var(--orbit-radius);font:inherit;font-weight:600;background:var(--orbit-tint);color:#fff;text-decoration:none;transition:opacity .15s}:where(.orbit-button.secondary){background:var(--orbit-surface);color:var(--orbit-tint)}:where(.orbit-button.destructive){background:var(--orbit-surface);color:var(--orbit-destructive)}:where(.orbit-button:active){opacity:.6}:where(.orbit-button:disabled){opacity:.4}:where(.orbit-input){display:block;width:100%;min-height:44px;padding:10px 14px;border:0;border-radius:var(--orbit-radius);background:var(--orbit-surface);color:var(--orbit-text);font:inherit;font-size:max(16px,1em)}:where(.orbit-input::placeholder){color:var(--orbit-secondary)}:where(.orbit-input:focus){outline:2px solid var(--orbit-tint);outline-offset:-2px}:where(.orbit-checkbox){-webkit-appearance:none;appearance:none;flex:none;width:24px;height:24px;margin:0;border-radius:50%;border:2px solid var(--orbit-separator);background:transparent center/14px no-repeat;transition:background-color .15s}:where(.orbit-checkbox:checked){border-color:var(--orbit-tint);background-color:var(--orbit-tint);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='transparent' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}:where(.orbit-empty){display:flex;flex-direction:column;align-items:center;gap:6px;padding:48px 24px;text-align:center;color:var(--orbit-secondary)}:where(.orbit-empty strong){color:var(--orbit-text);font-size:1.1em}:where(.orbit-loading){color:var(--orbit-secondary);animation:orbit-pulse 1.2s ease-in-out infinite alternate}@keyframes orbit-pulse{from{opacity:1}to{opacity:.4}}</style>`;
+const inject = `<script>${mock}</script>${system}${base}${kit}`;
 const page = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + inject)
   : /<html[^>]*>/i.test(html) ? html.replace(/<html[^>]*>/i, (m) => m + "<head>" + inject + "</head>") : inject + html;
 writeFileSync(join(dir, "test.html"), page);
