@@ -41,7 +41,17 @@ struct NavigationTests {
         #expect(OrbitRoute(destination: .overview).path == [])
         #expect(OrbitRoute(destination: .miniApp("steps")).path == [.miniApp("steps")])
         #expect(OrbitRoute(destination: .setup(.ai)).path == [.settings, .setup(.ai)])
+        #expect(OrbitRoute(destination: .aiProvider(.anthropic)).path == [.settings, .aiProvider(.anthropic)])
         #expect(OrbitRoute(destination: .settings).path == [.settings])
+    }
+
+    @Test func onlyMiniAppsCoverTheSidebar() {
+        #expect(OrbitDestination.miniApp("steps").coversSidebar)
+        #expect(!OrbitDestination.settings.coversSidebar)
+        #expect(!OrbitDestination.setup(.ai).coversSidebar)
+        #expect(!OrbitDestination.apps.coversSidebar)
+        #expect(OrbitDestination.aiProvider(.chatgpt).isInSettings)
+        #expect(!OrbitDestination.apps.isInSettings)
     }
 
     @Test func rejectsUnknownLinks() {

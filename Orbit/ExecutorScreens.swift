@@ -10,7 +10,7 @@ struct ExecutorScreen: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     var body: some View {
-        Form {
+        OrbitList {
             Section {
                 LabeledContent("Status") {
                     Text(statusText)

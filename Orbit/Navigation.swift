@@ -41,10 +41,24 @@ enum OrbitDestination: Hashable {
     /// The launcher with every mini-app, shortcuts and system pages.
     case apps
     case settings
+    /// Settings › one AI provider.
+    case aiProvider(AIProviderKind)
     case logs
 
     var isMiniApp: Bool {
         if case .miniApp = self { true } else { false }
+    }
+
+    /// Opens full screen over the pinned sidebar or rail: mini-apps only. Home, Apps and Settings with its pages
+    /// keep the sidebar beside them.
+    var coversSidebar: Bool { isMiniApp }
+
+    /// Settings or a page pushed inside it, where the sidebar keeps Settings selected.
+    var isInSettings: Bool {
+        switch self {
+        case .settings, .setup, .aiProvider: true
+        case .overview, .miniApp, .apps, .logs: false
+        }
     }
 }
 
@@ -76,6 +90,7 @@ struct OrbitRoute: Equatable {
         switch destination {
         case .overview: []
         case .setup: [.settings, destination]
+        case .aiProvider: [.settings, destination]
         default: [destination]
         }
     }

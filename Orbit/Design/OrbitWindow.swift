@@ -199,4 +199,9 @@ enum SystemBar {
     static func columnSeen() {
         UserDefaults.standard.set(true, forKey: seenKey)
     }
+
+    /// Forgets the seen column, for example one restored from another iPhone's backup.
+    static func resetDetection() {
+        UserDefaults.standard.removeObject(forKey: seenKey)
+    }
 }

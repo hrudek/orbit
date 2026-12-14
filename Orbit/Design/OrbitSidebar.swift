@@ -10,7 +10,6 @@ struct SidebarContent {
     /// A connection needs the user (Executor sign-in, no AI provider): Settings, where the status lives, gets a dot.
     let needsAttention: Bool
     let current: OrbitDestination
-    let version: String
     let open: (OrbitDestination) -> Void
     /// A pinned app: a mini-app's window, or the app a shortcut opens.
     let launch: (LauncherApp) -> Void
@@ -25,6 +24,7 @@ struct OrbitSidebar: View {
     /// Beside home on the inner display: hides the sidebar so home takes the full width.
     var collapse: (() -> Void)?
     @Environment(\.orbitTheme) private var theme
+    @Environment(\.orbitSystemColumn) private var hasSystemColumn
 
     var body: some View {
         // The footer sits below the scrolling part, not over it, so it never covers a row at any size.
@@ -111,15 +111,59 @@ struct OrbitSidebar: View {
         }
     }
 
+    /// The iPhone Orbit detected and its layout, with the gear to Settings.
     private var footer: some View {
-        VStack(spacing: 2) {
-            row("Settings", symbol: "gearshape", destination: .settings, trailing: content.version,
-                attention: content.needsAttention)
+        let device = DeviceInfo.current
+        let selected = content.current == .settings
+        return HStack(spacing: 10) {
+            Image(systemName: "iphone")
+                .font(.system(size: 15, weight: .medium))
+                .frame(width: 32, height: 32)
+                .background(theme.rowFill, in: Circle())
+                .overlay(alignment: .bottomTrailing) {
+                    Circle()
+                        .fill(theme.ok)
+                        .frame(width: 8, height: 8)
+                        .overlay { Circle().strokeBorder(theme.panelFill, lineWidth: 1.5) }
+                }
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(device.title)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                Text(device.subtitle(systemColumn: hasSystemColumn))
+                    .font(.caption2)
+                    .foregroundStyle(theme.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Button { content.open(.settings) } label: {
+                Image(systemName: "gearshape")
+                    .font(.body)
+                    .foregroundStyle(selected ? theme.accent : theme.primary)
+                    .frame(width: 34, height: 34)
+                    .background {
+                        if selected {
+                            Circle().fill(theme.accent.opacity(0.15))
+                        }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if content.needsAttention {
+                            Circle()
+                                .fill(theme.accent)
+                                .frame(width: 7, height: 7)
+                                .accessibilityLabel("Needs attention")
+                        }
+                    }
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
         }
+        .padding(.horizontal, 6)
     }
 
-    private func row(_ title: String, symbol: String, destination: OrbitDestination, trailing: String? = nil,
-                     attention: Bool = false) -> some View {
+    private func row(_ title: String, symbol: String, destination: OrbitDestination) -> some View {
         Button { content.open(destination) } label: {
             HStack(spacing: 10) {
                 Image(systemName: symbol)
@@ -128,19 +172,7 @@ struct OrbitSidebar: View {
                     .foregroundStyle(theme.secondary)
                 Text(title)
                     .font(.subheadline.weight(content.current == destination ? .semibold : .regular))
-                if attention {
-                    Circle()
-                        .fill(theme.accent)
-                        .frame(width: 7, height: 7)
-                        .accessibilityLabel("Needs attention")
-                }
                 Spacer(minLength: 4)
-                if let trailing {
-                    Text(trailing)
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(theme.tertiary)
-                        .lineLimit(1)
-                }
             }
             .rowChrome(selected: content.current == destination)
         }

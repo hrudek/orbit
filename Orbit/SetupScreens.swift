@@ -31,7 +31,7 @@ struct WidgetsScreen: View {
     let showPreview: (MiniAppManifest) -> Void
 
     var body: some View {
-        List {
+        OrbitList {
             Section {
                 Steps([
                     "Halte eine freie Stelle auf dem Home-Bildschirm gedrückt und tippe auf „Bearbeiten“, dann auf „Widget hinzufügen“.",
@@ -76,7 +76,7 @@ struct WatchScreen: View {
     let leftOut: [String]
 
     var body: some View {
-        List {
+        OrbitList {
             Section {
                 LabeledContent("Status") {
                     Text(status.text)
@@ -133,7 +133,7 @@ struct HealthScreen: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        List {
+        OrbitList {
             Section {
                 LabeledContent("Status") {
                     Text(status.text)
