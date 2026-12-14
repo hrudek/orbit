@@ -79,6 +79,41 @@ private struct WebAppContainer: UIViewRepresentable {
     }
 }
 
+/// Which open web apps have in-page history (pages that called history.pushState), so Orbit's Back steps back
+/// inside the page before it closes the app.
+@MainActor @Observable
+final class WebAppHistory {
+    static let shared = WebAppHistory()
+    private(set) var backable: Set<String> = []
+    @ObservationIgnored private var webViews: [String: WeakWebView] = [:]
+
+    func canGoBack(_ id: String) -> Bool { backable.contains(id) }
+
+    func goBack(_ id: String) {
+        webViews[id]?.webView?.goBack()
+    }
+
+    fileprivate func track(_ id: String, _ webView: WKWebView) {
+        webViews[id] = WeakWebView(webView: webView)
+        update(id, webView)
+    }
+
+    fileprivate func update(_ id: String, _ webView: WKWebView) {
+        guard webViews[id]?.webView === webView else { return }
+        if webView.canGoBack { backable.insert(id) } else { backable.remove(id) }
+    }
+
+    fileprivate func forget(_ id: String, _ webView: WKWebView) {
+        guard webViews[id]?.webView === webView else { return }
+        webViews[id] = nil
+        backable.remove(id)
+    }
+
+    private struct WeakWebView {
+        weak var webView: WKWebView?
+    }
+}
+
 @MainActor
 final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     let app: MiniAppManifest
@@ -92,6 +127,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var loaded = false
     private var restarts = 0
     private var reportedErrors = 0
+    private var historyObservation: NSKeyValueObservation?
     private let log = OrbitLog(source: .app, category: "webapp")
 
     init(app: MiniAppManifest) {
@@ -138,6 +174,11 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.isInspectable = true
         #endif
         self.webView = webView
+        let app = app
+        WebAppHistory.shared.track(app.id, webView)
+        historyObservation = webView.observe(\.canGoBack) { webView, _ in
+            MainActor.assumeIsolated { WebAppHistory.shared.update(app.id, webView) }
+        }
         load()
         return webView
     }
@@ -160,6 +201,8 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func tearDown() {
         guard let webView else { return }
+        historyObservation = nil
+        WebAppHistory.shared.forget(app.id, webView)
         webView.stopLoading()
         webView.configuration.userContentController.removeAllScriptMessageHandlers()
         webView.configuration.userContentController.removeAllUserScripts()
@@ -232,6 +275,9 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         if let frame = action.targetFrame, !frame.isMainFrame { return .allow }
         if action.targetFrame != nil, !loaded, action.navigationType == .other, url?.scheme == WebAppDocument.scheme {
             loaded = true
+            return .allow
+        }
+        if action.navigationType == .backForward, url?.scheme == WebAppDocument.scheme, url?.host == app.id {
             return .allow
         }
         if action.targetFrame == nil || action.navigationType == .linkActivated {

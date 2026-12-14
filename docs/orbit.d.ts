@@ -127,6 +127,11 @@ interface OrbitTheme {
   css: Record<string, string>;
 }
 
+/**
+ * Subpages: call `history.pushState(state, "")` when opening one and render from `event.state` on the window's
+ * "popstate" event. While the page has such history, Orbit's Back steps back inside the page (`history.back()`)
+ * instead of closing the app. Changing `location` or `location.hash` is blocked.
+ */
 interface Orbit {
   readonly bridgeVersion: 1;
   readonly app: { id: string; name: string; tint: string };
