@@ -72,11 +72,12 @@ enum ChatGPTAuth {
         ])
     }
 
-    static func refreshRequest(refreshToken: String) -> URLRequest {
-        formRequest(tokenURL, [
-            ("grant_type", "refresh_token"),
-            ("refresh_token", refreshToken),
-            ("client_id", clientID),
+    /// JSON, as Codex sends it (`TokenEncoding::Json` in `request_chatgpt_token_refresh`).
+    static func refreshRequest(refreshToken: String) throws -> URLRequest {
+        try jsonRequest(tokenURL, [
+            "client_id": .string(clientID),
+            "grant_type": "refresh_token",
+            "refresh_token": .string(refreshToken),
         ])
     }
 
@@ -262,7 +263,7 @@ struct ChatGPTSession: Sendable {
         try await gate.run {
             guard let current = stored() else { throw AIError.unauthorized(.chatgpt) }
             if current.accessToken != stale.accessToken { return current }
-            let (data, response) = try await http.send(ChatGPTAuth.refreshRequest(refreshToken: current.refreshToken))
+            let (data, response) = try await http.send(try ChatGPTAuth.refreshRequest(refreshToken: current.refreshToken))
             guard response.statusCode == 200 else {
                 if ChatGPTAuth.isPermanentRefreshFailure(status: response.statusCode, body: data) {
                     try? signOut()

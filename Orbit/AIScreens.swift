@@ -187,6 +187,7 @@ private struct AIProviderSection: View {
                 modelError = picker.models.isEmpty ? reason : "\(reason) Showing the last loaded list."
             }
             loadingModels = false
+            reloadSignIn()
         }
     }
 
@@ -231,7 +232,16 @@ private struct AIProviderSection: View {
             } catch {
                 test = .failed(MiniAppComposer.message(for: error))
             }
+            reloadSignIn()
         }
+    }
+
+    /// A refresh that failed for good signs ChatGPT out; show that right away.
+    private func reloadSignIn() {
+        let current = model.apiKeys.maskedKey(for: kind)
+        guard current != masked else { return }
+        masked = current
+        model.refreshAIStatus()
     }
 }
 

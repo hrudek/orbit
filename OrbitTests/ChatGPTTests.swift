@@ -140,8 +140,9 @@ struct ChatGPTSessionTests {
         #expect(refreshed.accessToken == access)
         #expect(refreshed.refreshToken == "refresh_1")
         #expect(session.stored() == refreshed)
-        let body = String(decoding: http.requests[0].httpBody ?? Data(), as: UTF8.self)
-        #expect(body == "grant_type=refresh_token&refresh_token=refresh_1&client_id=app_EMoamEEZ73f0CkXaXp7hrann")
+        #expect(http.requests[0].value(forHTTPHeaderField: "Content-Type") == "application/json")
+        #expect(try AIFixtures.body(http.requests[0]) == ["client_id": "app_EMoamEEZ73f0CkXaXp7hrann",
+                                                          "grant_type": "refresh_token", "refresh_token": "refresh_1"])
     }
 
     @Test func aDeadRefreshTokenSignsOut() async throws {
@@ -296,6 +297,12 @@ struct ChatGPTProviderTests {
         #expect(models == [AIModelInfo(id: "gpt-6.1-terra", displayName: "GPT-6.1 Terra")])
         #expect(http.requests[0].url?.absoluteString == "https://chatgpt.com/backend-api/codex/models?client_version=0.177.0")
         #expect(http.requests[0].httpMethod == "GET")
+    }
+
+    @Test func connectionTestFailsWhenTheBackendIsDown() async throws {
+        let model = try provider(FakeHTTP([(502, ""), (502, "")]))
+        await #expect(throws: AIError.server(.chatgpt, 502)) { try await model.testConnection() }
+        #expect(try await model.models() == ChatGPTProvider.fallbackModels)
     }
 
     @Test func aSignedInAccountCountsAsConfigured() throws {

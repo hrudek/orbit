@@ -39,7 +39,7 @@ struct ChatGPTProvider: AIProvider {
     }
 
     func testConnection() async throws {
-        _ = try await models()
+        _ = try Self.models(from: try await fetchModels())
     }
 
     func body(for conversation: AIConversation) -> JSONValue {
@@ -242,14 +242,18 @@ extension ChatGPTProvider: ChatModel {
 extension ChatGPTProvider: AIModelListing {
     /// `GET /models?client_version=…`: the models this account's plan may use, in Codex's order.
     func models() async throws -> [AIModelInfo] {
-        let url = Self.baseURL.appending(path: "models").appending(queryItems: [URLQueryItem(name: "client_version", value: Self.clientVersion)])
         let data: Data
         do {
-            data = try await send { try request(url, credentials: $0, body: nil) }
+            data = try await fetchModels()
         } catch AIError.badRequest, AIError.server {
             return Self.fallbackModels
         }
         return (try? Self.models(from: data)).flatMap { $0.isEmpty ? nil : $0 } ?? Self.fallbackModels
+    }
+
+    func fetchModels() async throws -> Data {
+        let url = Self.baseURL.appending(path: "models").appending(queryItems: [URLQueryItem(name: "client_version", value: Self.clientVersion)])
+        return try await send { try request(url, credentials: $0, body: nil) }
     }
 
     /// Listed models only (`visibility: "list"`), by `priority`.
