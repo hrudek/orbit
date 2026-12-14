@@ -35,10 +35,18 @@ struct MiniAppHistoryTests {
         #expect(restored.version == 4)
         #expect(restored.summary == "Version 1")
 
-        // What OrbitModel.restore does: the replaced version goes into the history, the restored entry leaves it.
-        try history.record(current, at: Date(timeIntervalSince1970: 3))
-        try history.remove(entry)
+        try history.swap(entry, for: current, at: Date(timeIntervalSince1970: 3))
         #expect(history.entries(id: "steps").map(\.manifest.summary) == ["Version 3", "Version 2"])
+    }
+
+    @Test func restoringFromAFullHistoryKeepsFiveEntries() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        for number in 1...5 {
+            try history.record(version(number), at: Date(timeIntervalSince1970: Double(number)))
+        }
+        let entry = try #require(history.entries(id: "steps").first { $0.manifest.version == 3 })
+        try history.swap(entry, for: version(6), at: Date(timeIntervalSince1970: 6))
+        #expect(history.entries(id: "steps").map(\.manifest.version) == [6, 5, 4, 2, 1])
     }
 
     @Test func deleteRemovesTheHistory() throws {

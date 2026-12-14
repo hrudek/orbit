@@ -491,6 +491,15 @@ struct ShortcutChatTests {
         #expect(chat.messages.last?.text.contains("Kurzbefehl „Zzyzx Planner“") == true)
     }
 
+    @Test func aCommandWhileTheQuestionIsOpenIsNoNameCorrection() {
+        let recorder = Recorder()
+        let chat = session(DemoChat.engine(data: data), recorder)
+        chat.send("erstelle einen Shortcut für Zzyzx Planner")
+        guard case .confirmFallback = chat.messages.last?.card else { Issue.record("no question"); return }
+        chat.send("Spotify öffnen")
+        #expect(recorder.shortcuts.isEmpty)
+    }
+
     @Test func theExactReportedSentenceAddsFilesAndPinsIt() {
         let recorder = Recorder()
         let chat = session(DemoChat.engine(data: data), recorder)
@@ -559,6 +568,19 @@ struct ShortcutChatTests {
         #expect(recorder.shortcuts.map(\.catalogID) == ["files"])
         #expect(recorder.pins.dock == [.shortcut("files")])
         #expect(chat.silentSuccess != nil)
+    }
+
+    @Test func aRejectedFastModelFallsBackToTheMainModel() async {
+        struct UnknownModel: ChatModel {
+            func respond(_ request: ChatModelRequest) async throws -> ChatModelReply {
+                throw AIError.badRequest(.anthropic, "model: not found")
+            }
+        }
+        let main = ScriptedChatModel([ChatModelReply(text: "Hallo.")])
+        let chat = session(ToolChatEngine(model: main, data: data), Recorder(), fast: { ToolChatEngine(model: UnknownModel(), data: self.data) })
+        await chat.send("Wie war mein Schlaf?")?.value
+        #expect(main.requests.count == 1)
+        #expect(chat.messages.last?.text == "Hallo.")
     }
 
     @Test func withoutAProviderTheRuleRouterDecides() {

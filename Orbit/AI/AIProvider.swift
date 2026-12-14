@@ -131,6 +131,7 @@ enum AIError: Error, Equatable, LocalizedError {
     case unsupportedLanguage
     case tooLargeToEditOnDevice
     case tooComplexOnDevice
+    case webAppOnDevice
 
     var errorDescription: String? {
         switch self {
@@ -183,6 +184,8 @@ enum AIError: Error, Equatable, LocalizedError {
             "This app is too large to edit on-device. Add an API key to change it."
         case .tooComplexOnDevice:
             "This change is too complex on-device. Add an API key to make it."
+        case .webAppOnDevice:
+            "Apple Intelligence can't edit web apps. Add an API key or sign in with ChatGPT to change it."
         case .unsupportedLanguage:
             "Apple Intelligence does not support the language of this request or device."
         }

@@ -38,8 +38,11 @@ public struct MiniAppHistory: Sendable {
         try write(Array(([Entry(savedAt: date, manifest: manifest)] + entries(id: manifest.id)).prefix(Self.limit)), id: manifest.id)
     }
 
-    public func remove(_ entry: Entry) throws {
-        try write(entries(id: entry.manifest.id).filter { $0 != entry }, id: entry.manifest.id)
+    /// A restore: `entry` leaves the history and `current`, the version it replaces, becomes the newest entry, so a
+    /// full history keeps `limit` entries.
+    public func swap(_ entry: Entry, for current: MiniAppManifest, at date: Date = .now) throws {
+        let rest = entries(id: entry.manifest.id).filter { $0 != entry }
+        try write(Array(([Entry(savedAt: date, manifest: current)] + rest).prefix(Self.limit)), id: entry.manifest.id)
     }
 
     public func delete(id: String) throws {

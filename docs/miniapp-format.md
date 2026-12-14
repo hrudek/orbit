@@ -69,7 +69,8 @@ app keeps its own `localStorage`, IndexedDB and cookies across launches. The pag
 navigates away: a tapped link or `window.open` opens in Safari (or the app the URL belongs to).
 JS errors reach Orbit's log as name and position only. AI generation writes version 2 for new apps
 and dashboards (also ones that tick off reminders or add events), and version 1 for widgets, apps
-that log to Health or count, and edits of version 1 apps.
+that log to Health or count, and edits of version 1 apps. Apple Intelligence always writes version 1
+and cannot edit a web app: Edit with AI is hidden for web apps while it is the provider.
 [`examples/agenda.miniapp.json`](examples/agenda.miniapp.json)
 is a sample; Orbit installs it once.
 

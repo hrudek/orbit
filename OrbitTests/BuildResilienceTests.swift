@@ -11,6 +11,7 @@ struct TransientFailureTests {
             URLError(.networkConnectionLost), URLError(.timedOut), URLError(.notConnectedToInternet),
             ExecutorError.network("lost"), ExecutorError.server(502), ExecutorError.server(429),
             ExecutorError.toolFailed("Tool call timed out after 60s"), ExecutorError.toolFailed("Service temporarily unavailable"),
+            ExecutorError.toolFailed("Upstream answered 503"),
             AIError.network("x"), AIError.server(.anthropic, 500), AIError.overloaded(.anthropic),
             NSError(domain: NSPOSIXErrorDomain, code: 53),
         ] {
@@ -21,6 +22,7 @@ struct TransientFailureTests {
     @Test func realFailuresAreNot() {
         for error: any Error in [
             URLError(.badURL), ExecutorError.unauthorized, ExecutorError.server(404), ExecutorError.toolFailed("No such thread"),
+            ExecutorError.toolFailed(#"MINIAPP_CONFLICT: "wasser" is at revision 1503, not baseRevision 502x."#),
             ExecutorError.notConnected, AIError.unauthorized(.anthropic), AIError.invalidOutput(["x"]), CancellationError(),
         ] {
             #expect(!TransientFailure.isTransient(error), "\(error)")
