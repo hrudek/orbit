@@ -9,8 +9,13 @@ public struct WatchPayload: Equatable, Sendable {
     public var miniApps: [MiniAppManifest]
     public var snapshot: DataSnapshot
 
+    /// Web apps arrive without their page: the watch draws only `layout`, and the HTML would crowd out other apps.
     public init(miniApps: [MiniAppManifest], snapshot: DataSnapshot) {
-        self.miniApps = miniApps
+        self.miniApps = miniApps.map { app in
+            var app = app
+            app.web?.html = ""
+            return app
+        }
         self.snapshot = snapshot
     }
 

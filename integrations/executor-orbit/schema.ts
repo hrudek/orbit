@@ -3,7 +3,7 @@ export const manifestSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit app manifest",
-  "description": "formatVersion 1, revision 1.2. See docs/miniapp-format.md.",
+  "description": "formatVersion 1 and 2, revision 2.0. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -14,12 +14,37 @@ export const manifestSchema = {
     "tint",
     "version",
     "dataBindings",
-    "layout",
     "widgets"
   ],
+  "if": {
+    "properties": {
+      "formatVersion": {
+        "const": 2
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "web"
+    ]
+  },
+  "else": {
+    "required": [
+      "layout"
+    ],
+    "not": {
+      "required": [
+        "web"
+      ]
+    }
+  },
   "properties": {
     "formatVersion": {
-      "const": 1
+      "description": "1: declarative layout. 2: web app; web is required and layout optional.",
+      "enum": [
+        1,
+        2
+      ]
     },
     "id": {
       "type": "string",
@@ -63,6 +88,9 @@ export const manifestSchema = {
     "layout": {
       "$ref": "#/$defs/node"
     },
+    "web": {
+      "$ref": "#/$defs/web"
+    },
     "widgets": {
       "type": "object",
       "additionalProperties": false,
@@ -89,6 +117,39 @@ export const manifestSchema = {
     }
   },
   "$defs": {
+    "web": {
+      "description": "formatVersion 2: the full-screen app as one self-contained HTML document that uses window.orbit (docs/orbit.d.ts). No network, no external files.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bridgeVersion",
+        "html"
+      ],
+      "properties": {
+        "bridgeVersion": {
+          "const": 1
+        },
+        "html": {
+          "description": "At most 262144 UTF-8 bytes (aim for 64 KB); maxLength counts characters, validators also check bytes. Inline CSS and JS only.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 262144
+        },
+        "actions": {
+          "description": "Every action the page runs with orbit.actions.run: health, calendar and reminders actions only.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(health|calendar|reminders)\\.[A-Za-z]+$"
+          }
+        },
+        "baseStyle": {
+          "type": "boolean",
+          "description": "false: no Orbit baseline stylesheet."
+        }
+      }
+    },
     "dataKey": {
       "description": "A data key; see the Data keys section of docs/miniapp-format.md.",
       "anyOf": [

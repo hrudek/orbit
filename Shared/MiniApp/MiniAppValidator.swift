@@ -46,7 +46,54 @@ public enum MiniAppValidator {
         for family in manifest.widgets.families {
             check(manifest.widgets[family]!, path: "widgets.\(family.rawValue)", scope: scope, interactive: false, into: &issues)
         }
+        if let web = manifest.web {
+            checkWeb(web, into: &issues)
+        }
         return issues
+    }
+
+    /// The page must be one self-contained document: Orbit loads nothing else and blocks the network.
+    private static func checkWeb(_ web: MiniAppWeb, into issues: inout [Issue]) {
+        let bytes = web.html.utf8.count
+        if bytes > MiniAppWeb.maxHTMLBytes {
+            issues.append(Issue(path: "web.html", message: "\(bytes / 1024) KB, at most \(MiniAppWeb.maxHTMLBytes / 1024) KB"))
+        }
+        let lowered = web.html.lowercased()
+        if !lowered.contains("<html") && !lowered.contains("<body") {
+            issues.append(Issue(path: "web.html", message: "must be an HTML document with <html> or <body>"))
+        }
+        for tag in externalResources(in: web.html) {
+            issues.append(Issue(path: "web.html", message: "\(tag) loads a file: inline scripts and styles, Orbit blocks the network"))
+        }
+        for (index, id) in web.actions.enumerated() {
+            let path = "web.actions[\(index)]"
+            if ActionCatalog.spec(id) == nil {
+                issues.append(Issue(path: path, message: "unknown action \"\(id)\""))
+            } else if !MiniAppWeb.allows(action: id) {
+                issues.append(Issue(path: path, message: "\(id) is not available to web apps (only health, calendar and reminders actions)"))
+            } else if web.actions[..<index].contains(id) {
+                issues.append(Issue(path: path, message: "duplicate action \"\(id)\""))
+            }
+        }
+    }
+
+    /// `<script src=…>` (any source but `data:`) and `<link href=…>` to a web address, as written in the page.
+    static func externalResources(in html: String) -> [String] {
+        var found: [String] = []
+        let tags = /<(script|link)\b[^>]*>/.ignoresCase()
+        let attribute = /\b(src|href)\s*=\s*["']?\s*([^"'\s>]*)/.ignoresCase()
+        for match in html.matches(of: tags) {
+            let name = match.output.1.lowercased()
+            guard let value = match.output.0.firstMatch(of: attribute) else { continue }
+            let key = value.output.1.lowercased()
+            let target = value.output.2.lowercased()
+            if name == "script", key == "src", !target.hasPrefix("data:") {
+                found.append("<script src>")
+            } else if name == "link", key == "href", target.hasPrefix("http:") || target.hasPrefix("https:") || target.hasPrefix("//") {
+                found.append("<link href>")
+            }
+        }
+        return found
     }
 
     /// Input names and state names: `^[a-z][A-Za-z0-9]{0,31}$`.

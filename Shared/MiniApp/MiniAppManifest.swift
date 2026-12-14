@@ -5,7 +5,9 @@ import Foundation
 /// `docs/miniapp.schema.json`.
 public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
     /// The newest `formatVersion` this build understands.
-    public static let currentFormatVersion = 1
+    public static let currentFormatVersion = 2
+    /// Web apps: `web` is required and `layout` optional. Version 1 manifests have no `web`.
+    public static let webFormatVersion = 2
 
     public var formatVersion: Int
     public var id: String
@@ -19,11 +21,15 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
     public var dataBindings: [String]
     /// Values the mini-app keeps on this device, read as `state.<name>`.
     public var state: [String: MiniAppStateSpec]?
+    /// The full-screen app in the declarative format. A web app (formatVersion 2) may leave it out:
+    /// then it is `MiniAppNode.empty`, which the Apple Watch draws as nothing.
     public var layout: MiniAppNode
     public var widgets: MiniAppWidgets
+    /// The full-screen app as a web page: required in formatVersion 2, absent in 1. Orbit shows it instead of `layout`.
+    public var web: MiniAppWeb?
 
     enum CodingKeys: String, CodingKey {
-        case formatVersion, id, name, symbol, tint, version, summary, dataBindings, state, layout, widgets
+        case formatVersion, id, name, symbol, tint, version, summary, dataBindings, state, layout, widgets, web
     }
 
     public init(from decoder: any Decoder) throws {
@@ -40,8 +46,38 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
         summary = container.lenient(String.self, forKey: .summary)
         dataBindings = container.lenient([String].self, forKey: .dataBindings) ?? []
         state = container.lenient([String: MiniAppStateSpec].self, forKey: .state)
-        layout = try container.decode(MiniAppNode.self, forKey: .layout)
+        if formatVersion >= Self.webFormatVersion {
+            web = try container.decode(MiniAppWeb.self, forKey: .web)
+            layout = try container.decodeIfPresent(MiniAppNode.self, forKey: .layout) ?? .empty
+        } else {
+            guard !container.contains(.web) else { throw MiniAppFormatError.webNeedsFormatVersion2 }
+            web = nil
+            layout = try container.decode(MiniAppNode.self, forKey: .layout)
+        }
         widgets = container.lenient(MiniAppWidgets.self, forKey: .widgets) ?? MiniAppWidgets()
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(formatVersion, forKey: .formatVersion)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(symbol, forKey: .symbol)
+        try container.encode(tint, forKey: .tint)
+        try container.encode(version, forKey: .version)
+        try container.encodeIfPresent(summary, forKey: .summary)
+        try container.encode(dataBindings, forKey: .dataBindings)
+        try container.encodeIfPresent(state, forKey: .state)
+        if formatVersion < Self.webFormatVersion || layout != .empty {
+            try container.encode(layout, forKey: .layout)
+        }
+        try container.encode(widgets, forKey: .widgets)
+        try container.encodeIfPresent(web, forKey: .web)
+    }
+
+    /// Whether Orbit shows the app as a web page.
+    public var isWebApp: Bool {
+        web != nil
     }
 
     public static func decode(_ data: Data) throws -> MiniAppManifest {
@@ -57,15 +93,76 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
 
 public enum MiniAppFormatError: Error, Equatable, CustomStringConvertible {
     case unsupportedFormatVersion(Int)
+    case unsupportedBridgeVersion(Int)
+    case webNeedsFormatVersion2
     case invalidID(String)
     case invalidColor(String)
 
     public var description: String {
         switch self {
         case .unsupportedFormatVersion(let version): "Unsupported formatVersion \(version)"
+        case .unsupportedBridgeVersion(let version): "Unsupported web.bridgeVersion \(version)"
+        case .webNeedsFormatVersion2: "web needs formatVersion 2"
         case .invalidID(let id): "Invalid app id \"\(id)\""
         case .invalidColor(let value): "Invalid color \"\(value)\""
         }
+    }
+}
+
+// MARK: - Web
+
+/// A web app: one self-contained HTML document (inline CSS and JS, no network) that talks to Orbit
+/// through `window.orbit`, typed in docs/orbit.d.ts.
+public struct MiniAppWeb: Codable, Hashable, Sendable {
+    /// The newest `window.orbit` API this build provides. A newer value is rejected like a newer formatVersion.
+    public static let currentBridgeVersion = 1
+    /// Hard limit in UTF-8 bytes; the validator rejects larger pages. Generation aims for 64 KB.
+    public static let maxHTMLBytes = 256 * 1024
+    /// The categories a page may run actions from. Links, shortcuts, the clipboard, notifications and
+    /// contacts reach outside Orbit and stay with declarative layouts; state is `orbit.state` instead.
+    public static let actionCategories: Set<ActionCategory> = [.health, .calendar, .reminders]
+
+    public var bridgeVersion: Int
+    public var html: String
+    /// Every action id the page may run with `orbit.actions.run`. Like `dataBindings` for data: the
+    /// grant sheet lists them, and anything else is refused.
+    public var actions: [String]
+    /// Orbit's baseline stylesheet before the page's own CSS; `false` leaves the page unstyled.
+    public var baseStyle: Bool?
+
+    public init(bridgeVersion: Int = currentBridgeVersion, html: String, actions: [String] = [], baseStyle: Bool? = nil) {
+        self.bridgeVersion = bridgeVersion
+        self.html = html
+        self.actions = actions
+        self.baseStyle = baseStyle
+    }
+
+    /// Whether a page may run `id` at all.
+    public static func allows(action id: String) -> Bool {
+        ActionCatalog.spec(id).map { actionCategories.contains($0.category) } ?? false
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case bridgeVersion, html, actions, baseStyle
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        bridgeVersion = try container.decode(Int.self, forKey: .bridgeVersion)
+        guard (1...Self.currentBridgeVersion).contains(bridgeVersion) else {
+            throw MiniAppFormatError.unsupportedBridgeVersion(bridgeVersion)
+        }
+        html = try container.decode(String.self, forKey: .html)
+        actions = container.lenient([String].self, forKey: .actions) ?? []
+        baseStyle = container.lenient(Bool.self, forKey: .baseStyle)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(bridgeVersion, forKey: .bridgeVersion)
+        try container.encode(html, forKey: .html)
+        if !actions.isEmpty { try container.encode(actions, forKey: .actions) }
+        try container.encodeIfPresent(baseStyle, forKey: .baseStyle)
     }
 }
 
@@ -298,6 +395,16 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     public struct Spacer: Codable, Hashable, Sendable {
         public var minLength: Double?
 
+    }
+
+    /// What a web app without `layout` has in its place.
+    public static let empty = MiniAppNode(content: .vstack(Stack(children: [])))
+
+    public init(content: Content, padding: Double? = nil, color: MiniAppColor? = nil, expand: Bool? = nil) {
+        self.content = content
+        self.padding = padding
+        self.color = color
+        self.expand = expand
     }
 
     enum CodingKeys: String, CodingKey {

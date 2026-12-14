@@ -1,0 +1,68 @@
+{
+  "$comment": "Shared by the Swift tests (OrbitTests/WebManifestTests.swift) and the Executor app's tests. valid: decodes and passes MiniAppValidator / the Executor validator. Invalid cases name the first path a validator must report. web.html over 262144 UTF-8 bytes is invalid too (path web.html); tests generate that case instead of storing it.",
+  "cases": [
+    {
+      "file": "v1-layout.json",
+      "valid": true,
+      "note": "formatVersion 1 stays as it was"
+    },
+    {
+      "file": "v2-web-minimal.json",
+      "valid": true,
+      "note": "no layout: web is the app"
+    },
+    {
+      "file": "v2-web-full.json",
+      "valid": true,
+      "note": "layout for the watch, widgets, actions, baseStyle"
+    },
+    {
+      "file": "v2-missing-web.json",
+      "valid": false,
+      "path": "web",
+      "note": "formatVersion 2 requires web"
+    },
+    {
+      "file": "v1-with-web.json",
+      "valid": false,
+      "path": "web",
+      "note": "web needs formatVersion 2"
+    },
+    {
+      "file": "v2-unsupported-bridge.json",
+      "valid": false,
+      "path": "web.bridgeVersion",
+      "note": "a newer bridge is rejected like a newer formatVersion"
+    },
+    {
+      "file": "v2-not-html.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "needs <html> or <body>"
+    },
+    {
+      "file": "v2-external-script.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "<script src> is not inlined"
+    },
+    {
+      "file": "v2-external-stylesheet.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "<link href> to the web"
+    },
+    {
+      "file": "v2-disallowed-action.json",
+      "valid": false,
+      "path": "web.actions[0]",
+      "note": "links, shortcuts, clipboard, notifications, contacts and state are not for web apps"
+    },
+    {
+      "file": "v2-unknown-action.json",
+      "valid": false,
+      "path": "web.actions[0]",
+      "note": "not in docs/actions.json"
+    }
+  ]
+}
