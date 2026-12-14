@@ -11,7 +11,7 @@ struct DeviceInfo {
 
     static var current: DeviceInfo {
         let environment = ProcessInfo.processInfo.environment
-        let identifier = environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machine()
+        let identifier = hardwareIdentifier
         let isDuo = SystemBar.isDuo
         return DeviceInfo(identifier: identifier,
                           name: isDuo ? "iPhone Duo" : environment["SIMULATOR_DEVICE_NAME"] ?? models[identifier],
@@ -20,15 +20,17 @@ struct DeviceInfo {
 
     var title: String { name ?? identifier }
 
-    /// The layout Orbit uses, and the raw identifier when the table doesn't know it (so a Duo's can be reported).
-    func subtitle(systemColumn: Bool) -> String {
-        let layout = Self.layout(systemColumn: systemColumn)
-        return Self.models[identifier] == nil && name != nil ? "\(layout) · \(identifier)" : layout
-    }
-
     static func layout(systemColumn: Bool) -> String {
         systemColumn ? "Duo layout · system bar" : "Standard layout · header"
     }
+
+    /// The hardware identifier; in the simulator the simulated model's.
+    static var hardwareIdentifier: String {
+        ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machine()
+    }
+
+    /// Hardware identifiers of the iPhone Duo.
+    static let duoIdentifiers: Set<String> = ["iPhone19,4"]
 
     private static func machine() -> String {
         var info = utsname()
