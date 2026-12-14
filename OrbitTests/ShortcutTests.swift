@@ -399,33 +399,44 @@ struct AppStoreIconTests {
         #expect(apps[1].artworkURL?.absoluteString == "https://a/old.jpg")
     }
 
-    /// Names, ids and top bundle ids as the API gave them (December 2026); only the top result can match.
-    @Test func matchesOnlyAClearTopResult() {
+    /// Names, ids and top bundle ids as the API gave them (December 2026); only the top result can match, and only
+    /// when the link's scheme names it.
+    @Test func matchesOnlyATopResultTheSchemeNames() {
         let overcast = [app(888422857, "Overcast Podcast App", "fm.overcast.overcast"),
                         app(1, "Pocket Casts", "au.com.shiftyjelly.podcasts")]
         #expect(AppStoreIcon.match(overcast, name: "Overcast", scheme: "overcast")?.trackId == 888422857)
+        let waze = [app(323229106, "Waze Navigation und Verkehr", "com.waze.iphone")]
+        #expect(AppStoreIcon.match(waze, name: "Waze", scheme: "waze")?.trackId == 323229106)
         let komoot = [app(447374873, "komoot - Wandern und Radfahren", "de.komoot.berlinbikeapp")]
         #expect(AppStoreIcon.match(komoot, name: "Komoot", scheme: "komoot")?.trackId == 447374873)
         let perplexity = [app(1668000334, "Perplexity - Fragen Sie etwas", "ai.perplexity.app")]
         #expect(AppStoreIcon.match(perplexity, name: "Perplexity", scheme: "perplexity-app")?.trackId == 1668000334)
-        // The bundle id names neither the app nor the scheme.
+        // The name alone is no evidence: the scheme opens another app.
+        let wikipedia = [app(324715238, "Wikipedia", "org.wikimedia.wikipedia")]
+        #expect(AppStoreIcon.match(wikipedia, name: "Wikipedia", scheme: "wikiwand") == nil)
+        #expect(AppStoreIcon.match(overcast, name: "Overcast", scheme: "pktc") == nil)
         let bank = [app(284847138, "Bank of America Mobile Banking", "com.bankofamerica.BofA")]
         #expect(AppStoreIcon.match(bank, name: "Bank", scheme: "bank") == nil)
         let timer = [app(1279716547, "Timer Plus – Trainings-Timer", "com.vgfit.timerplus")]
         #expect(AppStoreIcon.match(timer, name: "Timer", scheme: "timer") == nil)
-        let halide = [app(885697368, "Halide Mark III - Pro Camera", "com.chromanoir.Zeit")]
-        #expect(AppStoreIcon.match(halide, name: "Halide", scheme: "halide") == nil)
+        // Apple's apps come only from the catalog.
+        let camera = [app(1584216193, "Camera", "com.apple.camera")]
+        #expect(AppStoreIcon.match(camera, name: "Camera", scheme: "halide") == nil)
+        #expect(AppStoreIcon.match(camera, name: "Camera", scheme: "obscura") == nil)
+        #expect(AppStoreIcon.match(camera, name: "Camera", scheme: "camera") == nil)
+        let facetime = [app(1110145091, "FaceTime", "com.apple.facetime")]
+        #expect(AppStoreIcon.match(facetime, name: "FaceTime", scheme: "whatsapp-call") == nil)
+        let stocks = [app(1069512882, "Stocks", "com.apple.stocks")]
+        #expect(AppStoreIcon.match(stocks, name: "Stocks", scheme: "stocks-app") == nil)
         // Several apps share the name.
         let ivoryUS = [app(6761933603, "Ivory - Learn piano", "com.ivory.piano.app"),
                        app(6444602274, "Ivory for Mastodon by Tapbots", "com.tapbots.Ivory"),
                        app(6741870646, "IVORY", "")]
         #expect(AppStoreIcon.match(ivoryUS, name: "Ivory", scheme: "ivory") == nil)
-        let ivoryDE = [app(6444602274, "Ivory for Mastodon by Tapbots", "com.tapbots.Ivory"), app(2, "Ivory Gem", "")]
-        #expect(AppStoreIcon.match(ivoryDE, name: "Ivory", scheme: "ivory") == nil)
         // A lower result, a partial word, or nothing.
         #expect(AppStoreIcon.match([app(1, "Pocket Casts", "au.pocketcasts"), app(888422857, "Overcast", "fm.overcast.overcast")],
                                    name: "Overcast", scheme: "overcast") == nil)
-        #expect(AppStoreIcon.match(overcast, name: "Over", scheme: "over") == nil)
+        #expect(AppStoreIcon.match(overcast, name: "Over", scheme: "overcast") == nil)
         #expect(AppStoreIcon.match([], name: "Overcast", scheme: "overcast") == nil)
     }
 

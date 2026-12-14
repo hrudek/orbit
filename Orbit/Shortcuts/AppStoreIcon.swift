@@ -41,18 +41,20 @@ enum AppStoreIcon {
         return code.count == 2 && code.allSatisfy { $0.isASCII && $0.isLetter } ? code : "us"
     }
 
-    /// The top search result when it is clearly the app, else nil: its name starts with `name` as whole words
-    /// ("Overcast Podcast App", "komoot - Wandern und Radfahren"), no other result's name does, and one part of its
-    /// bundle id is the name or the link's scheme (`fm.overcast.overcast`). So generic names ("Bank" finds
-    /// `com.bankofamerica.BofA`, "Timer" finds "Timer Plus") and shared ones ("Ivory": a piano app, a Mastodon app,
-    /// games) get no icon.
-    static func match(_ apps: [App], name: String, scheme: String?) -> App? {
+    /// The top search result when the link's scheme names it, else nil: its name starts with `name` as whole words,
+    /// no other result's name does, and one part of its bundle id is the scheme, also without an `-app`, `-action`
+    /// or `-call` ending (`overcast://` and `fm.overcast.overcast`, `perplexity-app://` and `ai.perplexity.app`).
+    /// The name is never enough ("Camera" opening `halide://` finds Apple's Camera), and Apple's own apps come only
+    /// from the catalog.
+    static func match(_ apps: [App], name: String, scheme: String) -> App? {
         let nameWords = words(name)
-        let key = nameWords.joined()
         let named = apps.filter { words($0.trackName).starts(with: nameWords) }
-        guard !key.isEmpty, let top = apps.first, named.count == 1, named[0] == top else { return nil }
-        let parts = Set((top.bundleId ?? "").lowercased().split(separator: ".").map(String.init))
-        return parts.contains(key) || scheme.map { parts.contains($0.lowercased()) } == true ? top : nil
+        guard !nameWords.isEmpty, let top = apps.first, named.count == 1, named[0] == top,
+              let bundle = top.bundleId?.lowercased(), !bundle.hasPrefix("com.apple.") else { return nil }
+        let parts = Set(bundle.split(separator: ".").map(String.init))
+        let scheme = scheme.lowercased()
+        let bare = ["-app", "-action", "-call"].first(where: scheme.hasSuffix).map { String(scheme.dropLast($0.count)) }
+        return parts.contains(scheme) || bare.map(parts.contains) == true ? top : nil
     }
 
     private static func words(_ text: String) -> [String] {

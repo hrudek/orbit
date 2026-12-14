@@ -61,9 +61,9 @@ final class AppIconCache {
     }
 
     private func search(_ shortcut: AppShortcut, found: @MainActor @Sendable (AppShortcut) -> Void) async {
-        guard let url = AppStoreIcon.searchURL(name: shortcut.name, country: Self.region),
+        guard let scheme = shortcut.scheme, let url = AppStoreIcon.searchURL(name: shortcut.name, country: Self.region),
               let apps = try? await AppStoreIcon.apps(from: Self.get(url)),
-              let app = AppStoreIcon.match(apps, name: shortcut.name, scheme: shortcut.scheme) else { return }
+              let app = AppStoreIcon.match(apps, name: shortcut.name, scheme: scheme) else { return }
         var matched = shortcut
         matched.appStoreID = app.trackId
         found(matched)
