@@ -107,9 +107,10 @@ final class OrbitModel {
     /// Saves the earlier version as the app's next version, so the one it replaces stays in the history.
     func restore(_ entry: MiniAppHistory.Entry) throws {
         guard let current = manifest(id: entry.manifest.id) else { return }
-        try save(MiniAppHistory.restoring(entry, over: current), base: current)
-        try? history.remove(entry)
+        try executor.save(MiniAppHistory.restoring(entry, over: current), base: current)
+        try? history.swap(entry, for: current)
         historyRevision += 1
+        miniAppsChanged()
     }
 
     /// Deletes the mini-app; its last version stays in the deleted apps, so it can be restored.
