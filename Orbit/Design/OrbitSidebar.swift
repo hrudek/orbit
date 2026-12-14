@@ -5,8 +5,6 @@ import SwiftUI
 struct SidebarContent {
     /// The apps pinned to the sidebar, mini-apps and shortcuts, in pin order. The Apps screen lists all of them.
     let pinned: [LauncherApp]
-    /// Mini-apps come from Executor.
-    let synced: Bool
     /// A connection needs the user (Executor sign-in, no AI provider): Settings, where the status lives, gets a dot.
     let needsAttention: Bool
     let current: OrbitDestination
@@ -23,6 +21,8 @@ struct OrbitSidebar: View {
     var close: (() -> Void)?
     /// Beside home on the inner display: hides the sidebar so home takes the full width.
     var collapse: (() -> Void)?
+    /// VoiceOver starts on Close when the drawer opens.
+    @AccessibilityFocusState private var closeFocused: Bool
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
@@ -69,9 +69,10 @@ struct OrbitSidebar: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close")
+                .accessibilityFocused($closeFocused)
+                .onAppear { closeFocused = true }
             }
         }
-        // The 44 pt buttons set the row height; the padding keeps the logo where the 30 pt buttons had it.
         .padding(.horizontal, 18)
         .padding(.top, 7)
         .padding(.bottom, 3)
@@ -87,7 +88,7 @@ struct OrbitSidebar: View {
     /// One "Pinned" section for everything pinned to the sidebar: mini-apps and shortcuts to other apps.
     private var pinnedApps: some View {
         VStack(alignment: .leading, spacing: 2) {
-            sectionTitle("Pinned", trailing: content.synced ? "synced" : nil)
+            sectionTitle("Pinned")
             ForEach(content.pinned) { app in
                 Button { content.launch(app) } label: {
                     HStack(spacing: 10) {
@@ -164,18 +165,11 @@ struct OrbitSidebar: View {
         .accessibilityAddTraits(content.current == destination ? .isSelected : [])
     }
 
-    private func sectionTitle(_ title: String, trailing: String? = nil) -> some View {
-        HStack {
-            Text(title)
-                .font(.caption.weight(.medium))
-            Spacer()
-            if let trailing {
-                Label(trailing, systemImage: "arrow.triangle.2.circlepath")
-                    .font(.caption2)
-                    .labelStyle(.titleAndIcon)
-            }
-        }
-        .foregroundStyle(theme.secondary)
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.caption.weight(.medium))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(theme.secondary)
         .padding(.horizontal, 8)
         .padding(.bottom, 2)
     }

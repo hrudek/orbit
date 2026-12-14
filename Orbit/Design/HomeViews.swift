@@ -81,6 +81,8 @@ private struct BergseeHome: View {
     let chrome: HomeChrome
     let actions: HomeActions
     @FocusState private var focused: Bool
+    /// VoiceOver returns to Menu when the drawer closes.
+    @AccessibilityFocusState private var menuFocused: Bool
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
@@ -120,9 +122,13 @@ private struct BergseeHome: View {
                     OrbitButton(needsAttention: needsAttention, action: actions.openDrawer)
                         .opacity(chrome.drawerOpen ? 0 : 1)
                         .accessibilityHidden(chrome.drawerOpen)
+                        .accessibilityFocused($menuFocused)
                         .frame(height: 44)
                         .padding(.leading, 20)
                 }
+            }
+            .onChange(of: chrome.drawerOpen) { _, open in
+                if !open { menuFocused = true }
             }
         }
     }

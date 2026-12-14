@@ -224,17 +224,15 @@ struct ContentView: View {
         } message: { app in
             Text(deleteMessage(for: app))
         }
-        .confirmationDialog("Use the Executor version?",
+        .confirmationDialog(takingExecutorVersion.map { executorDeleted($0) ? "Delete “\($0.name)” from this phone?" : "Use the Executor version?" } ?? "",
                             isPresented: Binding { takingExecutorVersion != nil } set: { if !$0 { takingExecutorVersion = nil } },
                             titleVisibility: .visible, presenting: takingExecutorVersion) { app in
-            let deletes = executorDeleted(app)
-            Button(deletes ? "Delete “\(app.name)” on this phone" : "Replace with the Executor version",
-                   role: .destructive) {
+            Button(executorDeleted(app) ? "Delete from this phone" : "Replace with the Executor version", role: .destructive) {
                 Task { await model.executor.resolveConflict(id: app.id, keepPhone: false) }
             }
         } message: { app in
             Text(executorDeleted(app)
-                 ? "Executor deleted “\(app.name)”. Taking its version deletes the app on this phone too."
+                 ? "Executor deleted this app. Your changes on this phone are lost and can’t be restored from Recently deleted."
                  : "Your changes to “\(app.name)” on this phone are replaced by the version in Executor.")
         }
         .sheet(item: $shortcutEditor) { request in
@@ -370,12 +368,11 @@ struct ContentView: View {
             if (shown || pulled) && !appCovering {
                 pinnedPanel
                     .offset(x: pulled ? (drawerPull ?? 0) - panelWidth : 0)
-                    .transition(.move(edge: .leading))
+                    .transition(slide)
             }
             if miniAppOpen && !drawerOpen {
                 appEdge(width: drawerWidth(size))
             }
-            // A drawer still open when the sidebar becomes pinned slides out instead of vanishing.
             if !pinned || drawerOpen {
                 drawer(width: drawerWidth(size), pulled: pinnable ? nil : drawerPull)
             }
@@ -524,7 +521,7 @@ struct ContentView: View {
                 .padding(.vertical, 6)
                 .padding(.leading, 6)
                 .offset(x: pulled.map { $0 - width - 6 } ?? -push)
-                .transition(.move(edge: .leading))
+                .transition(slide)
                 .zIndex(2)
                 .gesture(drawerPushGesture(width: width))
         }
@@ -564,7 +561,7 @@ struct ContentView: View {
     }
 
     private var sidebarContent: SidebarContent {
-        SidebarContent(pinned: model.pinnedApps(.sidebar), synced: model.executor.isConnected,
+        SidebarContent(pinned: model.pinnedApps(.sidebar),
                        needsAttention: needsAttention,
                        current: path.last.map { $0.isInSettings ? .settings : $0 } ?? .overview,
                        open: { destination in
@@ -635,6 +632,10 @@ struct ContentView: View {
     /// Drawer and sidebar movement; a short fade with Reduce Motion.
     private var motion: Animation {
         OrbitMotion.animation(reduceMotion: reduceMotion)
+    }
+
+    private var slide: AnyTransition {
+        reduceMotion ? .opacity : .move(edge: .leading)
     }
 
     private func setDrawer(_ open: Bool) {
@@ -834,7 +835,7 @@ struct ContentView: View {
         case .overview:
             EmptyView()
         case .apps:
-            AppsScreen(apps: model.launcherApps, synced: model.executor.isConnected, close: goBack, launch: launch,
+            AppsScreen(apps: model.launcherApps, close: goBack, launch: launch,
                        newMiniApp: { compose(nil) }, ask: { compose(nil, instruction: $0) },
                        isPinned: { model.pins.isPinned($0, to: $1) }, togglePin: togglePin,
                        editShortcut: { shortcutEditor = ShortcutEditorRequest(shortcut: $0) },
@@ -1042,10 +1043,21 @@ struct ContentView: View {
             .tint(theme.accent)
     }
 
+    /// Where the deletion goes: this phone only, or Executor too once it syncs.
     private func deleteMessage(for app: MiniAppManifest) -> String {
         let restore = "Widgets that show it become empty. You can restore it under Settings › Recently deleted."
-        guard let source = model.executor.source(of: app.id) else { return restore }
-        return "It is also deleted in Executor (\(source)). " + restore
+        let executor = model.executor
+        let reach: String
+        if executor.source(of: app.id) == nil {
+            reach = "It is deleted on this phone only."
+        } else if executor.hasConflict(app.id) {
+            reach = "It has an unresolved Executor conflict, so Executor keeps its version until the conflict is resolved."
+        } else if executor.publishMiniApps {
+            reach = "It will also be removed from Executor on the next sync."
+        } else {
+            reach = "Saving to Executor is off, so it is deleted on this phone only."
+        }
+        return reach + " " + restore
     }
 
     /// Executor's side of the conflict is a deletion.
@@ -1097,7 +1109,11 @@ struct ContentView: View {
             compose(nil)
         }
         if let question = route.ask {
-            ask(question)
+            if working == nil {
+                ask(question)
+            } else {
+                prompt = question
+            }
         }
         widgetPreview = route.widgetPreview.flatMap { model.manifest(id: $0) }
     }

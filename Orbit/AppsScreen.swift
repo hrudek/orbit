@@ -7,7 +7,6 @@ import SwiftUI
 /// It fills the area next to the pinned sidebar, or the whole display when unpinned.
 struct AppsScreen: View {
     let apps: [LauncherApp]
-    let synced: Bool
     let close: () -> Void
     /// A mini-app's window, or the app a shortcut opens.
     let launch: (LauncherApp) -> Void
@@ -79,8 +78,8 @@ struct AppsScreen: View {
                 }
                 searchField
             }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 10)
+            .padding(.horizontal, 14)
+            .padding(.bottom, 10)
         }
         .background {
             Color.clear
@@ -89,17 +88,12 @@ struct AppsScreen: View {
         }
     }
 
-    /// The one heading, with the sync state; Close only where no system column offers Home.
+    /// The one heading; Close only where no system column offers Home.
     private var header: some View {
         HStack(spacing: 10) {
             Text("Apps")
                 .font(.title2.bold())
                 .foregroundStyle(theme.primary)
-            if synced {
-                Label("synced", systemImage: "arrow.triangle.2.circlepath")
-                    .font(.caption2)
-                    .foregroundStyle(theme.secondary)
-            }
             Spacer(minLength: 4)
             if !hasSystemColumn {
                 Button(action: close) {
@@ -149,6 +143,7 @@ struct AppsScreen: View {
 
     /// Return opens the one match; building stays an explicit choice in `noMatch`.
     private func submit() {
+        guard searched != nil else { return }
         if let app = matches.first, matches.count == 1 {
             launch(app)
         }
