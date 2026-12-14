@@ -123,6 +123,16 @@ final class ChatSession: Identifiable {
         return messages[1].instant
     }
 
+    /// The first prompt only asked to delete an app or a shortcut: its confirmation, which home shows as a small
+    /// dialog instead of the chat.
+    var deleteConfirmation: Message? {
+        guard messages.count == 2, messages[0].role == .user, let card = messages[1].card else { return nil }
+        switch card {
+        case .confirmDelete, .confirmDeleteShortcut: return messages[1]
+        default: return nil
+        }
+    }
+
     var canSend: Bool {
         !isWorking && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }

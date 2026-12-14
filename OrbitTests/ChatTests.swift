@@ -475,7 +475,10 @@ struct ChatSessionTests {
         let card = chat.messages.last!
         #expect(card.card == .confirmDelete(sleep))
         #expect(card.text.contains("Executor"))
+        // Deleting is all the prompt asked for: home shows the small dialog instead of the chat.
+        #expect(chat.deleteConfirmation?.id == card.id)
         await chat.confirmDelete(in: card)?.value
+        #expect(chat.deleteConfirmation == nil)
         #expect(recorder.deleted == [sleep])
         #expect(chat.messages.last?.text == "“Sleep” deleted.")
         // The card is gone: a second tap does nothing.
@@ -533,8 +536,11 @@ struct ChatSessionTests {
         chat.send("delete sleep")
         let card = chat.messages.last!
         #expect(card.card == .choose(.delete, [week, score]))
+        #expect(chat.deleteConfirmation == nil)
         chat.choose(score, in: card)
         #expect(chat.messages.last?.card == .confirmDelete(score))
+        // The choice already happened in the chat: the confirmation stays there.
+        #expect(chat.deleteConfirmation == nil)
         #expect(recorder.deleted.isEmpty)
     }
 
