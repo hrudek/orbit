@@ -1,38 +1,64 @@
 import SwiftUI
 
-/// The launcher: one grid of every app (mini-apps now, shortcuts and links later; long-press pins one to the dock
-/// or the sidebar). Settings is in the sidebar and drawer.
-/// The field at the bottom finds an app, or asks Orbit when nothing matches.
+/// The launcher: one grid of every app, mini-apps and shortcuts that open other installed apps (long-press pins one
+/// to the dock or the sidebar; a shortcut also edits or deletes there). "+" in the header adds a shortcut.
+/// Settings is in the sidebar and drawer. The field at the bottom finds an app, or asks Orbit when nothing matches.
 struct AppsScreen: View {
-    let apps: [MiniAppManifest]
+    let apps: [LauncherApp]
     let synced: Bool
     let close: () -> Void
-    let open: (OrbitDestination) -> Void
+    /// A mini-app's window, or the app a shortcut opens.
+    let launch: (LauncherApp) -> Void
     let newMiniApp: () -> Void
     let ask: (String) -> Void
-    let isPinned: (String, PinPlace) -> Bool
-    let togglePin: (String, PinPlace) -> Void
+    let isPinned: (PinRef, PinPlace) -> Bool
+    let togglePin: (PinRef, PinPlace) -> Void
+    /// Opens the shortcut sheet: a new shortcut (nil) or this one.
+    let editShortcut: (AppShortcut?) -> Void
+    let deleteShortcut: (AppShortcut) -> Void
     @State private var query = ""
     @Environment(\.orbitTheme) private var theme
 
-    private var matches: [MiniAppManifest] {
+    private var matches: [LauncherApp] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return apps }
-        return apps.filter { $0.name.localizedStandardContains(query) || ($0.summary?.localizedStandardContains(query) ?? false) }
+        return apps.filter { app in
+            if app.name.localizedStandardContains(query) { return true }
+            if case .miniApp(let manifest) = app { return manifest.summary?.localizedStandardContains(query) ?? false }
+            return false
+        }
     }
 
     var body: some View {
         OrbitWindow(title: "Apps", icon: .system("square.grid.2x2"), close: close) {
+            Button { editShortcut(nil) } label: {
+                Image(systemName: "plus")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(theme.primary)
+                    .frame(width: 32, height: 32)
+                    .background(theme.rowFill, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add shortcut")
+        } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     section("Apps", trailing: synced ? "synced" : nil) {
                         grid {
                             ForEach(matches) { app in
-                                tile(app.name, action: { open(.miniApp(app.id)) }) {
-                                    OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 56)
+                                tile(app.name, action: { launch(app) }) {
+                                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 56)
                                 }
                                 .contextMenu {
-                                    PinMenuItems(isPinned: { isPinned(app.id, $0) }, toggle: { togglePin(app.id, $0) })
+                                    if case .shortcut(let shortcut) = app {
+                                        Button("Edit Shortcut", systemImage: "pencil") { editShortcut(shortcut) }
+                                    }
+                                    PinMenuItems(isPinned: { isPinned(app.ref, $0) }, toggle: { togglePin(app.ref, $0) })
+                                    if case .shortcut(let shortcut) = app {
+                                        Button("Delete Shortcut", systemImage: "trash", role: .destructive) {
+                                            deleteShortcut(shortcut)
+                                        }
+                                    }
                                 }
                             }
                             tile("New", action: newMiniApp) {
@@ -71,7 +97,7 @@ struct AppsScreen: View {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
         if let app = matches.first, matches.count == 1 {
-            open(.miniApp(app.id))
+            launch(app)
         } else if matches.isEmpty {
             ask(query)
         }

@@ -43,6 +43,8 @@ enum PromptIntent: Equatable, Sendable {
     case manage(MiniAppAction, MiniAppTarget)
     /// A command Orbit answers itself: deleting Health data, deleting everything, deleting nothing.
     case reply(ChatNotice)
+    /// Adding, deleting, opening or pinning a shortcut to another app; a delete waits for confirmation.
+    case shortcut(ShortcutCommand)
 }
 
 /// Fixed answers to commands the chat does not carry out.
@@ -75,9 +77,12 @@ enum ChatNotice: Equatable, Sendable {
 /// The cheap first pass over a prompt: explicit phrases in English and German. Only an explicit request
 /// builds, changes, deletes or opens a mini-app; everything else is a question for the chat.
 enum PromptRouter {
-    static func intent(of prompt: String, apps: [MiniAppRef]) -> PromptIntent {
+    /// `shortcuts`: the stored shortcuts, so "delete Spotify" finds one when no mini-app has that name.
+    static func intent(of prompt: String, apps: [MiniAppRef], shortcuts: [MiniAppRef] = []) -> PromptIntent {
         let words = PromptWords(prompt)
         guard !words.all.isEmpty else { return .answer }
+        // Before building and deleting: "füge einen Shortcut zu der T3 Code-App hinzu" names an app, but builds none.
+        if let command = ShortcutRouter.command(in: prompt) { return .shortcut(command) }
         if let action = managementAction(in: words) {
             let rest = action.verbIndex < 0 ? Array(words.all.dropLast()) : Array(words.all.dropFirst(action.verbIndex + 1))
             // "lösche die Mail von Max", "open my latest email": not a mini-app; the chat answers, through Executor.
@@ -87,7 +92,12 @@ enum PromptRouter {
             let query = words.remainder(afterVerbAt: action.verbIndex)
             guard !query.isEmpty else { return .answer }
             let minimum = action.action == .delete && !namesApp(rest) ? 2 : 1
-            return .manage(action.action, MiniAppResolver.resolve(query.joined(separator: " "), in: apps, minimumScore: minimum))
+            let target = MiniAppResolver.resolve(query.joined(separator: " "), in: apps, minimumScore: minimum)
+            if case .none = target,
+               case .one(let shortcut) = MiniAppResolver.resolve(query.joined(separator: " "), in: shortcuts, minimumScore: 2) {
+                return .shortcut(ShortcutCommand(action: action.action == .delete ? .delete : .open, name: shortcut.name))
+            }
+            return .manage(action.action, target)
         }
         if isBuildRequest(words) { return .build }
         if let verb = words.firstIndex(in: changeVerbs, within: 4), !words.all.prefix(verb).contains(where: negations.contains),

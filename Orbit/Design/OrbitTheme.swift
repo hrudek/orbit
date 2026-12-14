@@ -209,17 +209,39 @@ struct OrbitButton: View {
 
 /// A mini-app's icon: a rounded square in E, a circle in F.
 struct OrbitAppIcon: View {
+    /// An SF Symbol name, or an emoji (shortcuts may use one).
     let symbol: String
     let tint: Color
     var size: CGFloat = 44
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: size * 0.42, weight: .semibold))
-            .foregroundStyle(.white)
+        glyph
             .frame(width: size, height: size)
             .background(tint.gradient, in: RoundedRectangle(cornerRadius: min(theme.appIconRadius * size / 52, size / 2), style: .continuous))
+    }
+
+    @ViewBuilder private var glyph: some View {
+        if AppShortcut.isSymbolName(symbol) {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.42, weight: .semibold))
+                .foregroundStyle(.white)
+        } else {
+            Text(symbol)
+                .font(.system(size: size * 0.5))
+        }
+    }
+}
+
+extension LauncherApp {
+    var tintColor: Color {
+        tint.color(tint: .accentColor)
+    }
+}
+
+extension AppShortcut {
+    var tintColor: Color {
+        tint.color(tint: .accentColor)
     }
 }
 

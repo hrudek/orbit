@@ -9,7 +9,9 @@ final class OrbitModel {
     static let shared = OrbitModel()
 
     private(set) var miniApps: [MiniAppManifest] = []
-    /// Mini-apps pinned to the dock (and F's arc) and to the sidebar, on this phone.
+    /// Shortcuts that open other installed apps, on this phone (Executor does not sync them yet).
+    private(set) var shortcuts: [AppShortcut] = []
+    /// Mini-apps and shortcuts pinned to the dock (and F's arc) and to the sidebar, on this phone.
     private(set) var pins = AppPins()
     private(set) var snapshot: DataSnapshot
     /// Screenshots and demos: sample data, no permission prompts (launch argument `-OrbitDemoData YES`).
@@ -31,6 +33,7 @@ final class OrbitModel {
     let builds = BuildQueue()
 
     @ObservationIgnored private let miniAppStore = MiniAppStore.shared
+    @ObservationIgnored private let shortcutStore = ShortcutStore.shared
     @ObservationIgnored private let snapshotStore = SnapshotStore.shared
     @ObservationIgnored private let reloadPolicy = WidgetReloadPolicy()
     @ObservationIgnored private var lastReload: (snapshot: DataSnapshot, date: Date)?
@@ -45,6 +48,7 @@ final class OrbitModel {
         }
         let stored = miniAppStore.all()
         miniApps = stored
+        shortcuts = shortcutStore.all()
         pins = demoMode ? AppPinStore.demo : AppPinStore().load(migrating: stored)
         snapshot = snapshotStore.load()
         executor = ExecutorService(store: KeychainExecutorCredentialStore(), applier: MiniAppSyncApplier(store: .shared),
@@ -86,15 +90,47 @@ final class OrbitModel {
         miniAppsChanged()
     }
 
-    // MARK: Pins (mini-apps for now; shortcuts will pin the same way)
+    // MARK: Shortcuts
 
-    func pin(_ id: String, to place: PinPlace) throws {
-        try pins.pin(.miniApp(id), to: place)
+    /// Every app for the Apps grid: mini-apps and shortcuts, by name.
+    var launcherApps: [LauncherApp] {
+        LauncherApp.all(miniApps: miniApps, shortcuts: shortcuts)
+    }
+
+    /// The apps pinned to the dock or the sidebar that exist, in pin order.
+    func pinnedApps(_ place: PinPlace) -> [LauncherApp] {
+        pins.apps(place, miniApps: miniApps, shortcuts: shortcuts)
+    }
+
+    func shortcut(id: String) -> AppShortcut? {
+        shortcuts.first { $0.id == id }
+    }
+
+    /// Adds or changes a shortcut; `pin` also pins it there (a full dock throws after saving).
+    func saveShortcut(_ shortcut: AppShortcut, pin place: PinPlace? = nil) throws {
+        try shortcutStore.save(shortcut)
+        shortcuts = shortcutStore.all()
+        if let place {
+            try pin(.shortcut(shortcut.id), to: place)
+        }
+    }
+
+    func deleteShortcut(id: String) throws {
+        try shortcutStore.delete(id: id)
+        shortcuts = shortcutStore.all()
+        pins.remove(.shortcut(id))
         savePins()
     }
 
-    func unpin(_ id: String, from place: PinPlace) {
-        pins.unpin(.miniApp(id), from: place)
+    // MARK: Pins
+
+    func pin(_ ref: PinRef, to place: PinPlace) throws {
+        try pins.pin(ref, to: place)
+        savePins()
+    }
+
+    func unpin(_ ref: PinRef, from place: PinPlace) {
+        pins.unpin(ref, from: place)
         savePins()
     }
 

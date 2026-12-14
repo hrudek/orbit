@@ -17,6 +17,8 @@ struct ChatExchange: Equatable, Sendable {
 struct ChatContext: Sendable {
     var history: [ChatExchange] = []
     var apps: [MiniAppRef] = []
+    /// The names of the person's shortcuts to other apps.
+    var shortcuts: [String] = []
     var now: Date = .now
     var locale: Locale = .autoupdatingCurrent
     var timeZone: TimeZone = .autoupdatingCurrent
@@ -31,6 +33,8 @@ enum ChatOutcome: Equatable, Sendable {
     case build(instruction: String)
     /// A proposal only: the app resolves the name and asks before it deletes anything.
     case manage(MiniAppAction, name: String)
+    /// Add, edit, pin or delete a shortcut to another app; the app asks before it deletes one.
+    case shortcut(ShortcutCommand)
 }
 
 /// What the chat shows while it works.
@@ -74,6 +78,14 @@ enum ChatPrompt {
     something, say an app can do it and offer to build one; build only once they ask for it.
     - Call manage_miniapp only when the person explicitly asks to delete or open one of their apps. You cannot \
     delete anything yourself: Orbit asks them to confirm.
+    - Orbit's Apps screen also holds shortcuts that open other apps installed on the iPhone (for example T3 Code or \
+    Spotify), and they can be pinned to the Dock and the sidebar. You can add them: call manage_shortcut with action \
+    add and the app's name when the person asks for a shortcut, link or Verknüpfung to an app; it needs no \
+    confirmation. Set pin only when they ask for the Dock or sidebar. Orbit fills in the link for these known apps: \
+    \(ShortcutCatalog.entries.map(\.name).joined(separator: ", ")). Pass url only when the person gave a link; never \
+    invent a URL scheme. For any other app Orbit runs a shortcut of the same name in the Shortcuts app and tells the \
+    person the one-time setup. Edit and delete work the same way (Orbit asks before deleting). Use manage_shortcut, \
+    never build_miniapp or manage_miniapp, for shortcuts to other apps. Never say you cannot add shortcuts to other apps.
 
     # Orbit data keys
 
@@ -113,9 +125,11 @@ enum ChatPrompt {
         style = style.weekday(.wide).day().month(.wide).year().hour().minute()
         let apps = context.apps.isEmpty ? "none yet"
             : context.apps.map { "\($0.name) (id \($0.id))" }.joined(separator: ", ")
+        let shortcuts = context.shortcuts.isEmpty ? "none yet" : context.shortcuts.joined(separator: ", ")
         return """
         Now: \(context.now.formatted(style)). Locale: \(context.locale.identifier).
         The person's apps: \(apps).
+        The person's shortcuts to other apps: \(shortcuts).
         """
     }
 
@@ -148,6 +162,7 @@ enum ChatPrompt {
                     "action": ["type": "string", "enum": ["delete", "open"]],
                     "name": ["type": "string", "description": "The app's name or id"],
                  ], "required": ["action", "name"]]),
+        ShortcutCommand.tool,
     ]
 }
 
@@ -196,6 +211,11 @@ struct ToolChatEngine: ChatEngine {
                     if let action = call.arguments["action"]?.string.flatMap(MiniAppAction.init(rawValue:)),
                        let name = call.arguments["name"]?.string, !name.isEmpty {
                         return .manage(action, name: name)
+                    }
+                    outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: "{\"error\": \"Give action and name.\"}"))
+                case "manage_shortcut":
+                    if let command = ShortcutCommand(arguments: call.arguments) {
+                        return .shortcut(command)
                     }
                     outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: "{\"error\": \"Give action and name.\"}"))
                 case "read_data":
@@ -247,7 +267,7 @@ struct PlannedChatEngine: ChatEngine {
     friendly sentences, in the language of their question. Use only the data below for anything about them: \
     never invent or estimate a number. If a value has status no_access, say Orbit may not read it yet and can be \
     allowed under Data Access. If it says no_data, say there is no value right now. For general questions that need \
-    no data, answer briefly from your knowledge.
+    no data, answer briefly from your knowledge. To add a shortcut to another app, the person can tap + on the Apps screen.
     """
 
     func respond(to question: String, context: ChatContext,

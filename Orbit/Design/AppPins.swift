@@ -13,8 +13,7 @@ enum PinPlace: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// What a pin points at: a mini-app now, a shortcut or link later. Saved as `miniapp:<id>` or `shortcut:<id>`, so
-/// shortcuts need no second migration.
+/// What a pin points at: a mini-app or a shortcut to another app. Saved as `miniapp:<id>` or `shortcut:<id>`.
 struct PinRef: Hashable, Codable, Sendable, CustomStringConvertible {
     enum Kind: String, Sendable {
         case miniApp = "miniapp"
@@ -25,6 +24,7 @@ struct PinRef: Hashable, Codable, Sendable, CustomStringConvertible {
     let id: String
 
     static func miniApp(_ id: String) -> PinRef { PinRef(kind: .miniApp, id: id) }
+    static func shortcut(_ id: String) -> PinRef { PinRef(kind: .shortcut, id: id) }
 
     var description: String { "\(kind.rawValue):\(id)" }
 
@@ -64,7 +64,7 @@ enum PinError: LocalizedError, Equatable {
     }
 }
 
-/// Two ordered lists of apps (mini-apps, later shortcuts), one per place, in pin order. Nothing is pinned on its
+/// Two ordered lists of apps (mini-apps and shortcuts), one per place, in pin order. Nothing is pinned on its
 /// own; a pin whose app is missing (deleted elsewhere, not synced yet) stays but isn't shown.
 struct AppPins: Codable, Equatable, Sendable {
     /// What the dock and the arc fit.
@@ -87,7 +87,7 @@ struct AppPins: Codable, Equatable, Sendable {
         return ids(place).compactMap { $0.kind == .miniApp ? byID[$0.id] : nil }
     }
 
-    /// Appends the mini-app; pinning it again changes nothing. A full dock refuses.
+    /// Appends the app; pinning it again changes nothing. A full dock refuses.
     mutating func pin(_ ref: PinRef, to place: PinPlace) throws(PinError) {
         guard !isPinned(ref, to: place) else { return }
         switch place {
