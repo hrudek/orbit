@@ -252,6 +252,11 @@ struct WebAppGenerationTests {
         #expect(MiniAppPrompt.format(instruction: "Für den Sperrbildschirm", current: nil) == .layout)
         #expect(MiniAppPrompt.format(instruction: "Ein Wasserzähler zum Eintragen", current: nil) == .layout)
         #expect(MiniAppPrompt.format(instruction: "Log my coffee", current: nil) == .layout)
+        #expect(MiniAppPrompt.format(instruction: "Wie viel ich heute trinken soll", current: nil) == .layout)
+        for instruction in ["Ein Countdown bis Weihnachten", "Zeig das Logo groß", "Meine Watchlist", "Login-Übersicht",
+                            "Trinkgeld-Rechner"] {
+            #expect(MiniAppPrompt.format(instruction: instruction, current: nil) == .web, "\(instruction)")
+        }
         let web = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/v2-web-full.json")))
         #expect(MiniAppPrompt.format(instruction: "Mach es blau", current: web) == .web)
         #expect(MiniAppPrompt.format(instruction: "Mach daraus ein Dashboard", current: try Fixtures.stepsManifest()) == .layout)

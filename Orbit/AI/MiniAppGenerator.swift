@@ -287,26 +287,30 @@ struct MiniAppPrompt: Sendable {
         return words.contains { word in interactiveWords.contains { word.hasPrefix($0) } }
     }
 
-    /// Words that ask for a home or lock screen widget or the watch, which only declarative layouts reach.
-    static let widgetWords = [
-        "widget", "lockscreen", "homescreen", "sperrbildschirm", "homebildschirm", "startbildschirm", "watch",
-        "komplikation", "complication",
+    /// Whole words that ask for a widget, the watch, or an app that logs or keeps counts: only declarative layouts
+    /// reach widgets and the watch, and web apps cannot write or keep state yet (bridge 1).
+    static let layoutWords: Set<String> = [
+        "widget", "widgets", "lockscreen", "homescreen", "watch", "complication", "complications",
+        "log", "logs", "logging", "track", "tracker", "tracking", "record", "count", "counter", "counting", "tick",
+        "undo", "journal", "drink", "drinks",
     ]
 
-    /// Words that ask for an app that logs or keeps counts: web apps cannot write or keep state yet (bridge 1).
-    static let writeWords = [
-        "log", "track", "record", "count", "counter", "tick", "undo", "journal", "drink", "eintrag", "erfass",
-        "protokollier", "zähl", "abhak", "tagebuch", "notier", "aufschreib", "trink",
+    /// German stems, matched as word prefixes because German inflects them.
+    static let layoutStems = [
+        "widget", "sperrbildschirm", "homebildschirm", "startbildschirm", "komplikation", "eintrag", "erfass",
+        "protokollier", "zähl", "abhak", "tagebuch", "notier", "aufschreib", "trinken", "trinke", "trinkt",
     ]
 
     /// A web app for new apps and dashboards; a layout for widgets, apps that write, and edits of a layout app.
     static func format(instruction: String, current: MiniAppManifest?) -> MiniAppFormat {
         if let current { return current.isWebApp ? .web : .layout }
         let text = instruction.lowercased()
-        if text.contains("lock screen") || text.contains("home screen") { return .layout }
-        let words = text.split { !$0.isLetter }
-        let declarative = widgetWords + writeWords
-        return words.contains { word in declarative.contains { word.hasPrefix($0) } } ? .layout : .web
+        if text.contains("lock screen") || text.contains("home screen") || text.contains("apple watch") { return .layout }
+        let words = text.split { !$0.isLetter }.map(String.init)
+        let declarative = words.contains { word in
+            layoutWords.contains(word) || layoutStems.contains { word.hasPrefix($0) }
+        }
+        return declarative ? .layout : .web
     }
 
     func user(instruction: String, current: MiniAppManifest?) -> String {
