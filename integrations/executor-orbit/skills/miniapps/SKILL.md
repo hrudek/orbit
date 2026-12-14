@@ -29,7 +29,7 @@ phone meanwhile is not overwritten; on `MINIAPP_CONFLICT`, `get` it again and me
 
 All fields except `summary` are required:
 
-- `formatVersion`: `1`.
+- `formatVersion`: `1`. Version 2 (web apps) is not accepted yet.
 - `id`: `^[a-z0-9][a-z0-9-]{0,63}$`, such as `hallo-orbit`. It names the app; `put` with the same id replaces it.
 - `name`: shown in the list, the title bar and the widget picker.
 - `symbol`: an SF Symbol name, such as `figure.walk`, `sparkles`, `cup.and.saucer`.

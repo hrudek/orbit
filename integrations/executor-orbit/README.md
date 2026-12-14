@@ -34,6 +34,13 @@ Agents learn the format from the packaged skill
 is checked against the schema entry for its `type`, so an error names the component's own field
 (`layout.children[1].style: must be one of …`) instead of one failed `oneOf` for the whole layout.
 
+The schema covers formatVersion 1 and 2. For now the validator checks against its version 1 part
+(`versionOne`) and refuses version 2 (web apps) with `formatVersion 2 is not accepted yet`;
+`test/v1-issues.golden.json` keeps the version 1 issues identical to before. `externalResources`
+already implements the page rule the iOS app applies to `web.html`: any `<script src>`, any
+`<link href>` and any `<base>`, `<iframe>`, `<object>` or `<embed>`, scanning the whole text.
+The shared fixtures in `docs/fixtures/manifests` run in both test suites.
+
 The schema has one source, `docs/miniapp.schema.json`. [`schema.ts`](schema.ts) is generated from
 it, and the data keys, formats and component types the validator uses are read from it. The data
 keys in the schema and the "Data keys" section of the skill come from `docs/data-bindings.json`:

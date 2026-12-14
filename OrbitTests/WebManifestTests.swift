@@ -129,14 +129,15 @@ struct WebManifestTests {
 
     @Test func externalResourcesAreFound() {
         let html = """
-        <script>inline()</script><SCRIPT type="module" SRC='/app.js'></SCRIPT><script src="data:text/javascript,1"></script>
-        <link rel=stylesheet href=//cdn.example.com/a.css><link rel="icon" href="data:,"><link href="http://x.test/b.css">
-        <script data-src="https://x.test/a.js"></script><link href="css/app.css"><link href="&#104;ttps://x.test/c.css">
-        <script title='a > b' src=https://x.test/d.js></script><!-- <script src="https://x.test/e.js"></script> -->
-        <script src="data:x" src="https://x.test/f.js"></script><img src="https://x.test/g.png">
+        <script>inline()</script><SCRIPT type="module" SRC='/app.js'></SCRIPT><script src="data:,1"></script>
+        <link rel=stylesheet HREF=css/a.css><link rel="icon"><link/href=x><base target=_self>
+        <script data-src="x" title='a > b' srcset=y></script><scripts src=x><iframe><OBJECT data=x><embed src=x>
+        <!-- <script src="x"> --><script a"b="c>" src=x></script><img src="https://x.test/g.png"><script src
         """
+        // The unfinished tag at the end is dropped, as by a browser.
         #expect(MiniAppValidator.externalResources(in: html) == [
-            "<script src>", "<link href>", "<link href>", "<link href>", "<script src>", "<script src>",
+            "<script src>", "<script src>", "<link href>", "<link href>", "<base>", "<iframe>", "<object>", "<embed>",
+            "<script src>", "<script src>",
         ])
     }
 

@@ -72,13 +72,15 @@
     },
     {
       "file": "v2-data-script.json",
-      "valid": true,
-      "note": "a data: script loads nothing from outside"
+      "valid": false,
+      "path": "web.html",
+      "note": "any <script src>, data: too: scripts are inline"
     },
     {
       "file": "v2-relative-stylesheet.json",
-      "valid": true,
-      "note": "a relative href is no web address (it loads nothing either)"
+      "valid": false,
+      "path": "web.html",
+      "note": "any <link href>, relative too: styles are inline"
     },
     {
       "file": "v2-script-second-attribute.json",
@@ -91,6 +93,65 @@
       "valid": false,
       "path": "web.html",
       "note": "src= inside another attribute's value is not the src"
+    },
+    {
+      "file": "v2-comment-open-close.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "comments are not skipped"
+    },
+    {
+      "file": "v2-comment-dash.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "comments are not skipped"
+    },
+    {
+      "file": "v2-comment-bang.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "comments are not skipped"
+    },
+    {
+      "file": "v2-script-string-comment.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "script text is not skipped"
+    },
+    {
+      "file": "v2-style-comment.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "style text is not skipped"
+    },
+    {
+      "file": "v2-link-href-newline.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "any <link href>"
+    },
+    {
+      "file": "v2-base.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "no <base>"
+    },
+    {
+      "file": "v2-iframe.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "no <iframe>, <object> or <embed>"
+    },
+    {
+      "file": "v2-quoted-bracket.json",
+      "valid": false,
+      "path": "web.html",
+      "note": "a > inside a quoted value does not end the tag"
+    },
+    {
+      "file": "v2-inline-script-style.json",
+      "valid": true,
+      "note": "inline <script> and <style> are fine, whatever their text says"
     }
   ],
   "generated": [

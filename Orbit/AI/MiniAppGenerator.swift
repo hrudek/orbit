@@ -17,6 +17,7 @@ struct MiniAppPrompt: Sendable {
     static func versionOne(_ schema: JSONValue) -> JSONValue {
         guard case .object(var root) = schema else { return schema }
         for key in ["if", "then", "else"] { root[key] = nil }
+        root["description"] = .string("formatVersion 1, revision 1.2. See docs/miniapp-format.md.")
         if case .object(var properties)? = root["properties"] {
             properties["web"] = nil
             properties["formatVersion"] = .object(["const": .int(1)])
@@ -33,11 +34,19 @@ struct MiniAppPrompt: Sendable {
         return .object(root)
     }
 
-    /// The format document without its "Web apps" section.
+    /// The format document as version 1 describes it: no "Web apps" section and no mention of version 2.
     static func versionOne(_ document: String) -> String {
-        guard let start = document.range(of: "## Web apps\n"),
-              let end = document.range(of: "\n## ", range: start.upperBound..<document.endIndex) else { return document }
-        return document.replacingCharacters(in: start.lowerBound..<end.lowerBound, with: "")
+        var text = document
+            .replacingOccurrences(of: "(formatVersion 1 and 2, revision 2.0)", with: "(formatVersion 1, revision 1.2)")
+            .replacingOccurrences(of: "; `2` is described under [Web apps](#web-apps)", with: "")
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.hasPrefix("- 2.0: ") }
+            .joined(separator: "\n")
+        if let start = text.range(of: "## Web apps\n"),
+           let end = text.range(of: "\n## ", range: start.upperBound..<text.endIndex) {
+            text.removeSubrange(start.lowerBound..<end.lowerBound)
+        }
+        return text
     }
 
     static func bundled(in bundle: Bundle = .main) throws -> MiniAppPrompt {
@@ -258,7 +267,6 @@ struct MiniAppGenerator: Sendable {
     }
 
     static func issues(in manifest: MiniAppManifest) -> [String] {
-        // Generation writes version 1 only; this build cannot run web apps yet.
         if manifest.formatVersion != 1 {
             return ["formatVersion: must be 1; write the app as a layout"]
         }

@@ -156,6 +156,10 @@ struct MiniAppGeneratorTests {
             let system = prompt.system(interactive: interactive)
             #expect(!system.contains("## Web apps"))
             #expect(!system.contains("bridgeVersion"))
+            #expect(!system.contains("web-apps"))
+            #expect(!system.contains("formatVersion 2"))
+            #expect(!system.contains("revision 2.0"))
+            #expect(system.contains("# App format (formatVersion 1, revision 1.2)"))
         }
         #expect(prompt.formatDocument.contains("## Components"))
     }
@@ -199,7 +203,7 @@ struct MiniAppGeneratorTests {
         let prompt = MiniAppPrompt(formatDocument: try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8),
                                    schema: try AIFixtures.schema())
         let system = prompt.system
-        #expect(system.contains("# App format (formatVersion 1 and 2, revision 2.0)"))
+        #expect(system.contains("# App format (formatVersion 1, revision 1.2)"))
         #expect(system.contains("\"$defs\""))
         for binding in DataCatalog.sourceKeys {
             #expect(system.contains("| `\(binding.key)` |"))

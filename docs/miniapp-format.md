@@ -58,10 +58,11 @@ Executor app refuses version 2 for now.
 | `actions` | action ids | Optional. Every action the page may run: only `health.*`, `calendar.*` and `reminders.*` actions. |
 | `baseStyle` | boolean | Optional. `false` will leave out Orbit's baseline stylesheet. |
 
-The page is planned to run without network, so it must not load files: `MiniAppValidator` rejects
-pages over the limit, documents without `<html>`/`<body>`, `<script src>` other than `data:`,
-`<link href>` other than `data:` or a relative path, and actions outside the list above or listed
-twice. Shared valid and invalid manifests live in [`fixtures/manifests`](fixtures/manifests):
+The page must not load anything: scripts and styles are inline. `MiniAppValidator` rejects pages
+over the limit, documents without `<html>`/`<body>`, any `<script>` with a `src` and any `<link>`
+with an `href` (also `data:` and relative ones), and any `<base>`, `<iframe>`, `<object>` or
+`<embed>`. The check reads the whole text, comments and script text included, so such a tag in a
+comment or a string counts too. It also rejects actions outside the list above or listed twice. Shared valid and invalid manifests live in [`fixtures/manifests`](fixtures/manifests):
 `cases.json` names the path each invalid one must report and describes the generated size cases.
 
 ## Components

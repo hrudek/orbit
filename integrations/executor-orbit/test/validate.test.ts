@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { templateKeys, validateManifest } from "../validate.js";
+import { externalResources, templateKeys, validateManifest } from "../validate.js";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const hallo = () => read("examples/hallo-orbit.json");
@@ -206,4 +206,17 @@ test("shared manifest fixtures", () => {
     assert.equal(Buffer.byteLength(manifest.web.html), html.utf8Bytes, name);
     assert.deepEqual(validateManifest(manifest), notYet, name);
   }
+});
+
+test("the page rule matches the iOS app on the shared fixtures", () => {
+  const dir = "../../docs/fixtures/manifests";
+  for (const { file, valid, path } of read(`${dir}/cases.json`).cases) {
+    const html = read(`${dir}/${file}`).web?.html;
+    if (typeof html !== "string" || !html.includes("<html")) continue;
+    const blocked = !valid && path === "web.html";
+    assert.equal(externalResources(html).length > 0, blocked, file);
+  }
+  assert.deepEqual(externalResources(`<script src="data:,1"></script><link/href=x><base><script a"b="c>" src=x>`), [
+    "<script src>", "<link href>", "<base>", "<script src>",
+  ]);
 });

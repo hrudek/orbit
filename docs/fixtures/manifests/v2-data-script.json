@@ -11,6 +11,6 @@
   "widgets": {},
   "web": {
     "bridgeVersion": 1,
-    "html": "<!DOCTYPE html><html><body><script src=\"data:text/javascript,document.body.append(1)\"></script></body></html>"
+    "html": "<!DOCTYPE html><html><head></head><body><script src=\"data:text/javascript,document.body.append(1)\"></script></body></html>"
   }
 }

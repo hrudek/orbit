@@ -1,0 +1,16 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-web",
+  "name": "Fixture",
+  "symbol": "globe",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "health.steps.today"
+  ],
+  "widgets": {},
+  "web": {
+    "bridgeVersion": 1,
+    "html": "<!DOCTYPE html><html><head></head><body><!-- x --!><script src=https://e.test/a.js></script></body></html>"
+  }
+}
