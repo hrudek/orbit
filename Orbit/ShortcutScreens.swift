@@ -203,9 +203,6 @@ struct ShortcutEditor: View {
         var shortcut = AppShortcut(id: original?.id ?? AppShortcut.makeID(name: name, existing: existingIDs), name: name,
                                    icon: AppShortcut.validIcon(icon) ?? AppShortcut.defaultIcon, tint: tint, target: target,
                                    catalogID: kind == .link ? catalogID : nil)
-        if original?.name == name, original?.target == target {
-            shortcut.appStoreID = original?.appStoreID
-        }
         shortcut.usesOwnIcon = showsAppIcon ? nil : true
         return shortcut
     }

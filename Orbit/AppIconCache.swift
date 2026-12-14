@@ -11,15 +11,8 @@ import UIKit
 final class AppIconCache {
     static let shared = AppIconCache()
 
-    private struct Search: Hashable {
-        let name: String
-        let target: AppShortcut.Target
-    }
-
     private var images: [Int: UIImage] = [:]
     @ObservationIgnored private var loading: Set<Int> = []
-    /// Searched this launch, found or not: searched again on the next launch.
-    @ObservationIgnored private var searched: Set<Search> = []
     @ObservationIgnored private let folder = URL.cachesDirectory.appending(path: "AppIcons", directoryHint: .isDirectory)
     /// Screenshots and demos show the symbols (launch argument `-OrbitDemoData YES`).
     @ObservationIgnored private let demoMode = UserDefaults.standard.bool(forKey: "OrbitDemoData")
@@ -28,16 +21,11 @@ final class AppIconCache {
         images[id].map(Image.init(uiImage:))
     }
 
-    /// Reads or fetches the icons these shortcuts lack, without blocking: from disk, by id, or by a search for the
-    /// name. `found` gets each shortcut whose search matched an App Store app, with `appStoreID` set, to save.
-    func load(_ shortcuts: [AppShortcut], found: @escaping @MainActor @Sendable (AppShortcut) -> Void) {
+    /// Reads or fetches the icons these shortcuts lack, without blocking: from disk, else by App Store id.
+    func load(_ shortcuts: [AppShortcut]) {
         guard !demoMode else { return }
-        for shortcut in shortcuts {
-            if let id = shortcut.appIconID {
-                if images[id] == nil { show(id) }
-            } else if shortcut.searchesAppStore, searched.insert(Search(name: shortcut.name, target: shortcut.target)).inserted {
-                Task { await search(shortcut, found: found) }
-            }
+        for id in Set(shortcuts.compactMap(\.appIconID)) where images[id] == nil {
+            show(id)
         }
     }
 
@@ -58,18 +46,6 @@ final class AppIconCache {
             }
             await download(app)
         }
-    }
-
-    private func search(_ shortcut: AppShortcut, found: @MainActor @Sendable (AppShortcut) -> Void) async {
-        guard let scheme = shortcut.scheme, let url = AppStoreIcon.searchURL(name: shortcut.name, country: Self.region),
-              let apps = try? await AppStoreIcon.apps(from: Self.get(url)),
-              let app = AppStoreIcon.match(apps, name: shortcut.name, scheme: scheme) else { return }
-        var matched = shortcut
-        matched.appStoreID = app.trackId
-        found(matched)
-        guard loading.insert(app.trackId).inserted else { return }
-        defer { loading.remove(app.trackId) }
-        await download(app)
     }
 
     private func download(_ app: AppStoreIcon.App) async {

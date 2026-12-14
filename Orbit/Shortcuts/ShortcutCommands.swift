@@ -179,9 +179,6 @@ enum ShortcutPlanner {
         if let newName = command.newName.map(displayName), !newName.isEmpty {
             shortcut.name = newName
         }
-        if shortcut.name != existing.name || shortcut.target != existing.target {
-            shortcut.appStoreID = nil
-        }
         apply(command, to: &shortcut)
         return .update(shortcut)
     }

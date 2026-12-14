@@ -22,8 +22,6 @@ struct AppShortcut: Codable, Hashable, Sendable, Identifiable {
     var target: Target
     /// The catalog entry it was made from, if any.
     var catalogID: String?
-    /// The App Store app a search by name found, for its icon (catalog apps carry their own id).
-    var appStoreID: Int?
     /// true: `icon` shows even where the App Store icon is known (the user chose it).
     var usesOwnIcon: Bool?
 

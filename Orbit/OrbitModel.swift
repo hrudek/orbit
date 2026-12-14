@@ -117,16 +117,9 @@ final class OrbitModel {
         }
     }
 
-    /// Fetches the App Store icons shortcuts lack in the background; a search that finds the app saves its id.
+    /// Fetches the App Store icons of catalog apps in the background.
     private func loadAppIcons() {
-        AppIconCache.shared.load(shortcuts) { [weak self] matched in
-            guard let self, let current = shortcut(id: matched.id), current.name == matched.name,
-                  current.target == matched.target, current.searchesAppStore else { return }
-            var updated = current
-            updated.appStoreID = matched.appStoreID
-            try? shortcutStore.save(updated)
-            shortcuts = shortcutStore.all()
-        }
+        AppIconCache.shared.load(shortcuts)
     }
 
     func deleteShortcut(id: String) throws {
