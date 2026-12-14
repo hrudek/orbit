@@ -379,7 +379,7 @@ struct ContentView: View {
 
     /// A mini-app is on screen, full screen over home and the sidebar or rail.
     private var miniAppOpen: Bool {
-        path.last?.isMiniApp ?? false
+        path.last?.coversSidebar ?? false
     }
 
     /// A thin strip along the left edge over a full-screen mini-app: its swipe pulls the drawer out. It takes the
@@ -407,10 +407,11 @@ struct ContentView: View {
         min(320, size.width * 0.84)
     }
 
-    /// The swipe from the left edge works on home only: not in a pushed window, where the system swipes back,
-    /// not under a sheet, and in landscape on the inner display only while the sidebar or rail is collapsed.
+    /// The swipe from the left edge works on home, Apps and the Settings list only: not in a pushed window, where the
+    /// system swipes back, not under a sheet, and in landscape on the inner display only while the sidebar or rail is collapsed.
     private func edgeSwipeEnabled(pinnable: Bool) -> Bool {
-        (!pinnable || sidebarCollapsed) && !drawerOpen && path.isEmpty && composer == nil && widgetPreview == nil
+        (!pinnable || sidebarCollapsed) && !drawerOpen && (path.isEmpty || path == [.apps] || path == [.settings])
+            && composer == nil && widgetPreview == nil
             && t3Task == nil && t3Build == nil && !logsShown && !offerDataAccess
     }
 
@@ -517,7 +518,7 @@ struct ContentView: View {
     private var sidebarContent: SidebarContent {
         SidebarContent(pinned: model.pinnedApps(.sidebar), synced: model.executor.isConnected,
                        needsAttention: needsAttention,
-                       current: path.last ?? .overview, version: Bundle.main.marketingVersion,
+                       current: path.last.map { $0.isInSettings ? .settings : $0 } ?? .overview,
                        open: { destination in
                            setDrawer(false)
                            navigate(destination)
@@ -717,16 +718,19 @@ struct ContentView: View {
                        editShortcut: { shortcutEditor = ShortcutEditorRequest(shortcut: $0) },
                        deleteShortcut: { deletingShortcut = $0 })
         case .settings:
-            SettingsScreen(design: $design, wallpaper: $wallpaper,
+            SettingsScreen(design: $design, wallpaper: $wallpaper, model: model,
                            statuses: Dictionary(uniqueKeysWithValues: SetupArea.allCases.map { ($0, status(of: $0)) }),
                            version: Bundle.main.marketingVersion, close: goBack, openLogs: { logsShown = true })
         case .logs:
             EmptyView()
         case .setup(let area):
-            OrbitWindow(title: area.title, subtitle: status(of: area).text, icon: .system(area.symbol),
-                        closeIsBack: path.count > 1, close: goBack) {
+            SettingsPageView(title: area.title, subtitle: status(of: area).text, back: goBack) {
                 detail(for: destination)
                     .scrollContentBackground(.hidden)
+            }
+        case .aiProvider(let kind):
+            SettingsPageView(title: kind.title, subtitle: AIProviderBadge(kind, model: model).text, back: goBack) {
+                AIProviderScreen(kind: kind, model: model)
             }
         case .miniApp:
             detail(for: destination)
@@ -778,11 +782,11 @@ struct ContentView: View {
             WatchScreen(state: model.watch.state, status: status(of: .watch), leftOut: model.watch.leftOut)
         case .setup(.permissions):
             PermissionsScreen(permissions: model.permissions, changed: model.dataAccessChanged, miniApps: model.miniApps, actions: model.actions)
-        case .setup(.ai):
-            AIProvidersScreen(model: model)
         case .setup(.executor):
             ExecutorScreen(executor: model.executor)
-        case .overview, .apps, .settings, .logs:
+        case .setup(.ai):
+            AIProvidersScreen(model: model)
+        case .overview, .apps, .settings, .aiProvider, .logs:
             EmptyView()
         }
     }

@@ -1,43 +1,25 @@
 import SwiftUI
 
-/// Settings › KI-Anbieter: default provider, Apple Intelligence, API keys (Keychain only) and models.
+/// Settings › KI-Anbieter: every provider with its status and the default marked; a provider's details (sign-in or
+/// API key, model, connection test, default) are one level down in `AIProviderScreen`. Settings shows the same rows.
 struct AIProvidersScreen: View {
     static let onDeviceHint = "Apple Intelligence runs on this device – free and private, but meant for simple apps. Add an API key for more complex apps."
+    static let footer = "New apps and changes are made with the default provider. Without an API key, Apple Intelligence steps in when it is available."
 
-    let model: OrbitModel
-    @State private var provider: AIProviderKind
-
-    init(model: OrbitModel) {
-        self.model = model
-        _provider = State(initialValue: model.aiSettings.provider)
+    /// Cloud providers first, Apple Intelligence last; a provider added later shows up before it.
+    static var ordered: [AIProviderKind] {
+        let known: [AIProviderKind] = [.anthropic, .chatgpt, .deepseek]
+        return known + AIProviderKind.allCases.filter { !known.contains($0) && $0 != .appleIntelligence } + [.appleIntelligence]
     }
 
+    let model: OrbitModel
+
     var body: some View {
-        Form {
+        OrbitList {
             Section {
-                Picker("Standard-Anbieter", selection: $provider) {
-                    ForEach(AIProviderKind.allCases) { Text($0.title).tag($0) }
-                }
+                ForEach(Self.ordered) { AIProviderRow(kind: $0, model: model) }
             } footer: {
-                Text("New apps and changes are made with this provider. Without an API key, Apple Intelligence steps in when it is available.")
-            }
-            Section {
-                let availability = model.onDeviceAvailability
-                LabeledContent("Status") {
-                    Text(availability == .available ? "Available" : "Not available")
-                        .foregroundStyle(availability == .available ? Color.green : Color.orange)
-                }
-                if let reason = availability.reason {
-                    Text(reason).foregroundStyle(.secondary)
-                }
-            } header: {
-                Text(AIProviderKind.appleIntelligence.title)
-            } footer: {
-                Text(Self.onDeviceHint)
-            }
-            AIProviderSection(kind: .chatgpt, model: model)
-            ForEach(AIProviderKind.remote) { kind in
-                AIProviderSection(kind: kind, model: model)
+                Text(Self.footer)
             }
             Section {
             } footer: {
@@ -45,14 +27,73 @@ struct AIProvidersScreen: View {
             }
         }
         .navigationTitle("KI-Anbieter")
-        .onChange(of: provider) { _, provider in
-            model.aiSettings.provider = provider
-            model.refreshAIStatus()
+    }
+}
+
+/// A provider in a list: icon, name, "Default" when it is, and its status; opens the provider's page.
+struct AIProviderRow: View {
+    let kind: AIProviderKind
+    let model: OrbitModel
+    @State private var badge: AIProviderBadge?
+    @State private var isDefault = false
+
+    var body: some View {
+        NavigationLink(value: OrbitDestination.aiProvider(kind)) {
+            OrbitSettingsRow(title: kind.title, symbol: kind.symbol, detail: isDefault ? "Default" : nil) {
+                if let badge {
+                    OrbitBadge(text: badge.text, color: badge.color)
+                }
+            }
+        }
+        .onAppear(perform: reload)
+        .onChange(of: model.aiProvider) { reload() }
+    }
+
+    /// Keys and the default live in the Keychain and UserDefaults, which SwiftUI does not observe: read them again
+    /// whenever the row shows, for example after the provider's page closes.
+    private func reload() {
+        isDefault = model.aiSettings.provider == kind
+        badge = AIProviderBadge(kind, model: model)
+    }
+}
+
+/// A provider's status in the list and on its page: green when it can run, grey when not set up, red when it is
+/// the default but cannot run.
+struct AIProviderBadge {
+    let text: String
+    let color: Color
+
+    init(_ kind: AIProviderKind, model: OrbitModel) {
+        let ready: Bool
+        switch kind {
+        case .appleIntelligence:
+            ready = model.onDeviceAvailability == .available
+            text = ready ? "Available" : "Not available"
+        case .chatgpt:
+            ready = model.apiKeys.maskedKey(for: kind) != nil
+            text = ready ? "Signed in" : "Not set up"
+        default:
+            ready = model.apiKeys.maskedKey(for: kind) != nil
+            text = ready ? "API key set" : "Not set up"
+        }
+        color = ready ? Color.green : model.aiSettings.provider == kind ? Color.red : Color.secondary
+    }
+}
+
+extension AIProviderKind {
+    var symbol: String {
+        switch self {
+        case .anthropic: "asterisk"
+        case .chatgpt: "bubble.left.and.text.bubble.right"
+        case .appleIntelligence: "apple.intelligence"
+        default: "cpu"
         }
     }
 }
 
-private struct AIProviderSection: View {
+/// Settings › KI-Anbieter › one provider: sign-in or API key (Keychain only), model, connection test and
+/// "Make default".
+struct AIProviderScreen: View {
     let kind: AIProviderKind
     let model: OrbitModel
     @State private var masked: String?
@@ -65,6 +106,8 @@ private struct AIProviderSection: View {
     @State private var fetched: Date?
     @State private var loadingModels = false
     @State private var modelError: String?
+    @State private var isDefault = false
+    @Environment(\.orbitTheme) private var theme
 
     enum TestState: Equatable {
         case idle, running, passed
@@ -78,6 +121,53 @@ private struct AIProviderSection: View {
     }
 
     var body: some View {
+        OrbitList {
+            if kind == .appleIntelligence {
+                onDeviceSection
+            } else {
+                accountSection
+                Section("Model") { modelRows }
+                if masked != nil {
+                    connectionSection
+                }
+            }
+            defaultSection
+            if masked != nil, kind != .chatgpt, kind != .appleIntelligence {
+                Section {
+                    Button("Schlüssel löschen", role: .destructive, action: deleteKey)
+                }
+            }
+        }
+        .navigationTitle(kind.title)
+        .onAppear {
+            isDefault = model.aiSettings.provider == kind
+            guard kind != .appleIntelligence else { return }
+            masked = model.apiKeys.maskedKey(for: kind)
+            let cached = model.modelCache.entry(for: kind)
+            picker.models = cached?.models ?? []
+            fetched = cached?.fetched
+            picker.selected = model.aiSettings.model(for: kind)
+            customID = picker.selected
+            if masked != nil, cached == nil { refreshModels() }
+        }
+    }
+
+    private var onDeviceSection: some View {
+        Section {
+            let availability = model.onDeviceAvailability
+            LabeledContent("Status") {
+                Text(availability == .available ? "Available" : "Not available")
+                    .foregroundStyle(availability == .available ? Color.green : Color.orange)
+            }
+            if let reason = availability.reason {
+                Text(reason).foregroundStyle(.secondary)
+            }
+        } footer: {
+            Text(AIProvidersScreen.onDeviceHint)
+        }
+    }
+
+    private var accountSection: some View {
         Section {
             if kind == .chatgpt {
                 ChatGPTSignInRows(session: ChatGPTSession(keys: model.apiKeys), signedIn: masked != nil) { change, apply in
@@ -87,39 +177,48 @@ private struct AIProviderSection: View {
             } else {
                 keyRows
             }
-            if masked != nil {
-                Button("Verbindung testen", systemImage: "network", action: testConnection)
-                    .disabled(test == .running)
-                switch test {
-                case .idle: EmptyView()
-                case .running: ProgressView()
-                case .passed: Label("Verbindung klappt", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                case .failed(let reason): Label(reason, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                }
-                if kind != .chatgpt {
-                    Button("Schlüssel löschen", role: .destructive, action: deleteKey)
-                }
-            }
-            modelRows
             if let message {
                 Text(message).foregroundStyle(.red)
             }
         } header: {
-            Text(kind.title)
+            Text(kind == .chatgpt ? "Account" : "API key")
         } footer: {
             if kind == .chatgpt {
                 Text("Nutzt dein ChatGPT-Abo wie Codex CLI. Diese Anmeldung ist von OpenAI nicht offiziell für andere Apps gedacht und kann jederzeit aufhören zu funktionieren.")
             }
         }
-        .onAppear {
-            masked = model.apiKeys.maskedKey(for: kind)
-            let cached = model.modelCache.entry(for: kind)
-            picker.models = cached?.models ?? []
-            fetched = cached?.fetched
-            picker.selected = model.aiSettings.model(for: kind)
-            customID = picker.selected
-            if masked != nil, cached == nil { refreshModels() }
+    }
+
+    private var connectionSection: some View {
+        Section("Connection") {
+            Button("Verbindung testen", systemImage: "network", action: testConnection)
+                .disabled(test == .running)
+            switch test {
+            case .idle: EmptyView()
+            case .running: ProgressView()
+            case .passed: Label("Verbindung klappt", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            case .failed(let reason): Label(reason, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            }
         }
+    }
+
+    private var defaultSection: some View {
+        Section {
+            if isDefault {
+                Label("Default provider", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(theme.accent)
+            } else {
+                Button("Make default", systemImage: "star", action: makeDefault)
+            }
+        } footer: {
+            Text("New apps and changes are made with the default provider.")
+        }
+    }
+
+    private func makeDefault() {
+        model.aiSettings.provider = kind
+        model.refreshAIStatus()
+        isDefault = true
     }
 
     @ViewBuilder private var keyRows: some View {

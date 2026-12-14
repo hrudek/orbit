@@ -3,6 +3,7 @@ import SwiftUI
 /// The launcher: one grid of every app, mini-apps and shortcuts that open other installed apps (long-press pins one
 /// to the dock or the sidebar; a shortcut also edits or deletes there). "+" in the header adds a shortcut.
 /// Settings is in the sidebar and drawer. The field at the bottom finds an app, or asks Orbit when nothing matches.
+/// It fills the area next to the pinned sidebar or rail, or the whole display when unpinned.
 struct AppsScreen: View {
     let apps: [LauncherApp]
     let synced: Bool
@@ -18,6 +19,7 @@ struct AppsScreen: View {
     let deleteShortcut: (AppShortcut) -> Void
     @State private var query = ""
     @Environment(\.orbitTheme) private var theme
+    @Environment(\.orbitSystemColumn) private var hasSystemColumn
 
     private var matches: [LauncherApp] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -30,40 +32,69 @@ struct AppsScreen: View {
     }
 
     var body: some View {
-        OrbitWindow(title: "Apps", icon: .system("square.grid.2x2"), close: close) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    section("Apps", trailing: synced ? "synced" : nil) {
-                        grid {
-                            ForEach(matches) { app in
-                                tile(app.name, action: { launch(app) }) {
-                                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 56, artwork: app.artwork)
-                                }
-                                .contextMenu {
-                                    if case .shortcut(let shortcut) = app {
-                                        Button("Edit Shortcut", systemImage: "pencil") { editShortcut(shortcut) }
-                                    }
-                                    PinMenuItems(isPinned: { isPinned(app.ref, $0) }, toggle: { togglePin(app.ref, $0) })
-                                    if case .shortcut(let shortcut) = app {
-                                        Button("Delete Shortcut", systemImage: "trash", role: .destructive) {
-                                            deleteShortcut(shortcut)
-                                        }
-                                    }
-                                }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                grid {
+                    ForEach(matches) { app in
+                        tile(app.name, action: { launch(app) }) {
+                            OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 56, artwork: app.artwork)
+                        }
+                        .contextMenu {
+                            if case .shortcut(let shortcut) = app {
+                                Button("Edit Shortcut", systemImage: "pencil") { editShortcut(shortcut) }
                             }
-                            tile("New", action: newMiniApp) {
-                                OrbitSystemIcon(symbol: "plus", size: 56, dashed: true)
+                            PinMenuItems(isPinned: { isPinned(app.ref, $0) }, toggle: { togglePin(app.ref, $0) })
+                            if case .shortcut(let shortcut) = app {
+                                Button("Delete Shortcut", systemImage: "trash", role: .destructive) {
+                                    deleteShortcut(shortcut)
+                                }
                             }
                         }
                     }
+                    tile("New", action: newMiniApp) {
+                        OrbitSystemIcon(symbol: "plus", size: 56, dashed: true)
+                    }
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
             }
-            .safeAreaInset(edge: .bottom) {
-                searchField
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 10)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            searchField
+                .padding(.horizontal, 14)
+                .padding(.bottom, 10)
+        }
+        .background {
+            Color.clear
+                .orbitSurface(.panel, in: Rectangle())
+                .ignoresSafeArea()
+        }
+    }
+
+    /// The one heading, with the sync state; Close only where no system column offers Home.
+    private var header: some View {
+        HStack(spacing: 10) {
+            Text("Apps")
+                .font(theme.isGlass ? .title2.bold() : .title3.weight(.semibold))
+                .foregroundStyle(theme.primary)
+            if synced {
+                Label("synced", systemImage: "arrow.triangle.2.circlepath")
+                    .font(.caption2)
+                    .foregroundStyle(theme.secondary)
+            }
+            Spacer(minLength: 4)
+            if !hasSystemColumn {
+                Button(action: close) {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(theme.primary)
+                        .frame(width: 34, height: 34)
+                        .background(theme.rowFill, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
             }
         }
     }
@@ -90,23 +121,6 @@ struct AppsScreen: View {
             launch(app)
         } else if matches.isEmpty {
             ask(query)
-        }
-    }
-
-    private func section<Content: View>(_ title: String, trailing: String? = nil, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(title)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(theme.secondary)
-                Spacer()
-                if let trailing {
-                    Label(trailing, systemImage: "arrow.triangle.2.circlepath")
-                        .font(.caption2)
-                        .foregroundStyle(theme.secondary)
-                }
-            }
-            content()
         }
     }
 

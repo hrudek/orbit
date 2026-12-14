@@ -1,51 +1,55 @@
 import PhotosUI
 import SwiftUI
 
-/// Settings: the live status of each connection first, then appearance (design and wallpaper), other screens
-/// and diagnostics. Each row opens its page on top, in the same window.
+/// Settings: one column of groups next to the sidebar. The status of each connection (each opens its page on top),
+/// design and wallpaper, the AI providers (each opens its page), and diagnostics.
 struct SettingsScreen: View {
     @Binding var design: OrbitDesign
     @Binding var wallpaper: WallpaperChoice
+    let model: OrbitModel
     let statuses: [SetupArea: SetupStatus]
     let version: String
     let close: () -> Void
     let openLogs: () -> Void
     @State private var photoItem: PhotosPickerItem?
     @State private var photoError: String?
+    @State private var device = DeviceInfo.current
     @Environment(\.orbitTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.orbitSystemColumn) private var hasSystemColumn
     private let photo = WallpaperPhoto.shared
 
     var body: some View {
-        OrbitWindow(title: "Settings", subtitle: "Orbit \(version)", icon: .system("gearshape"), close: close) {
-            List {
+        SettingsPageView(title: "Settings", subtitle: "Orbit \(version)", close: close) {
+            OrbitList {
                 Section("Status") {
-                    link(.executor, title: "Executor")
-                    link(.ai, title: "AI provider")
-                    link(.permissions, title: "Data access")
-                    link(.watch, title: "Watch")
+                    link(.executor)
+                    link(.permissions)
+                    link(.watch)
+                    link(.health)
+                    link(.widgets)
                 }
                 appearance
                 wallpaperSection
-                Section("On other screens") {
-                    link(.widgets, title: "Widgets")
-                    link(.health, title: "Health")
+                Section {
+                    ForEach(AIProvidersScreen.ordered) { AIProviderRow(kind: $0, model: model) }
+                } header: {
+                    Text("AI providers")
+                } footer: {
+                    Text(AIProvidersScreen.footer)
                 }
+                thisIPhone
                 Section("Diagnostics") {
                     Button(action: openLogs) {
-                        HStack {
-                            Label("Logs", systemImage: "list.bullet.rectangle")
-                            Spacer()
+                        OrbitSettingsRow(title: "Logs", symbol: "list.bullet.rectangle") {
                             Image(systemName: "chevron.forward")
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(.tertiary)
                         }
-                        .contentShape(.rect)
                     }
-                    .foregroundStyle(theme.primary)
+                    .buttonStyle(.plain)
                 }
             }
-            .scrollContentBackground(.hidden)
         }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
@@ -55,6 +59,37 @@ struct SettingsScreen: View {
             Button("OK") {}
         } message: {
             Text(photoError ?? "")
+        }
+    }
+
+    /// The iPhone Orbit detected and the layout it chose; "Reset detection" forgets a Duo column seen before, for
+    /// example one restored from another iPhone's backup.
+    private var thisIPhone: some View {
+        Section {
+            LabeledContent("Model", value: device.title)
+            LabeledContent("Identifier", value: device.identifier)
+                .textSelection(.enabled)
+            LabeledContent("Layout", value: DeviceInfo.layout(systemColumn: hasSystemColumn))
+            if device.isDuo {
+                Button("Reset detection", systemImage: "arrow.counterclockwise") {
+                    SystemBar.resetDetection()
+                    device = DeviceInfo.current
+                }
+            }
+        } header: {
+            Text("This iPhone")
+        } footer: {
+            Text("Orbit shows the iPhone Duo layout once it has seen the inner display's system column. Reset if that is wrong; the layout follows on the next launch.")
+        }
+    }
+
+    private func link(_ area: SetupArea) -> some View {
+        NavigationLink(value: OrbitDestination.setup(area)) {
+            OrbitSettingsRow(title: area.title, symbol: area.symbol) {
+                if let status = statuses[area] {
+                    StatusDot(text: status.text, color: status.color)
+                }
+            }
         }
     }
 
@@ -69,7 +104,7 @@ struct SettingsScreen: View {
                             .font(.headline.monospaced())
                             .foregroundStyle(option == design ? theme.onAccent : theme.primary)
                             .frame(width: 34, height: 34)
-                            .background(option == design ? theme.accent : theme.rowFill,
+                            .background(option == design ? theme.accent : theme.primary.opacity(0.08),
                                         in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(option.title)
@@ -135,19 +170,6 @@ struct SettingsScreen: View {
 
     private var night: Bool { colorScheme == .dark }
 
-    private func link(_ area: SetupArea, title: String) -> some View {
-        NavigationLink(value: OrbitDestination.setup(area)) {
-            HStack {
-                Label(title, systemImage: area.symbol)
-                Spacer()
-                if let status = statuses[area] {
-                    StatusDot(text: status.text, color: status.color)
-                        .lineLimit(1)
-                }
-            }
-        }
-    }
-
     private func usePhoto(_ item: PhotosPickerItem) async {
         defer { photoItem = nil }
         do {
@@ -168,5 +190,71 @@ struct SettingsScreen: View {
         } catch {
             photoError = error.localizedDescription
         }
+    }
+}
+
+/// Settings and the pages on top of it: a column of comfortable width in the content area next to the sidebar, on
+/// the panel surface. Back and Close show only where no system column offers them.
+struct SettingsPageView<Content: View>: View {
+    let title: String
+    var subtitle: String?
+    var back: (() -> Void)?
+    var close: (() -> Void)?
+    @ViewBuilder var content: Content
+    @Environment(\.orbitTheme) private var theme
+    @Environment(\.orbitSystemColumn) private var hasSystemColumn
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            content
+                .frame(maxHeight: .infinity)
+        }
+        .frame(maxWidth: 680)
+        .frame(maxWidth: .infinity)
+        .background {
+            Color.clear
+                .orbitSurface(.panel, in: Rectangle())
+                .ignoresSafeArea()
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            if let back, !hasSystemColumn {
+                circleButton("chevron.backward", label: "Back", action: back)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(theme.isGlass ? .title2.bold() : .title3.weight(.semibold))
+                    .foregroundStyle(theme.primary)
+                    .lineLimit(1)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(theme.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            if let close, !hasSystemColumn {
+                circleButton("xmark", label: "Close", action: close)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .padding(.bottom, 4)
+    }
+
+    private func circleButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(theme.primary)
+                .frame(width: 34, height: 34)
+                .background(theme.rowFill, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }
