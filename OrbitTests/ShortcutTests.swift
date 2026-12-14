@@ -218,9 +218,10 @@ struct ShortcutPlannerTests {
         #expect(t3.target == .url("t3code://"))
         #expect(t3.id == "t3-code")
         #expect(t3.catalogID == "t3-code")
-        guard case .add(let bank, .dock) = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "meine bank", pin: .dock),
-                                                                shortcuts: [], miniApps: []) else {
-            Issue.record("no add"); return
+        // An unknown name is only proposed: it may be misread.
+        guard case .unknownApp(let bank, .dock) = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "meine bank", pin: .dock),
+                                                                       shortcuts: [], miniApps: []) else {
+            Issue.record("no proposal"); return
         }
         #expect(bank.name == "Meine Bank")
         #expect(bank.target == .shortcut("Meine Bank"))
@@ -395,10 +396,13 @@ struct ShortcutChatTests {
         let missing = session(DemoChat.engine(data: data), recorder)
         missing.send("pin Nonexistentapp to the dock")
         #expect(missing.silentSuccess == nil)
+        let unknown = session(DemoChat.engine(data: data), recorder)
+        unknown.send("add a shortcut to Zzyzx Planner")
+        #expect(unknown.silentSuccess == nil, "An unknown app asks first")
         let fallback = session(DemoChat.engine(data: data), recorder)
         fallback.send("add a shortcut to Zzyzx Planner")
-        #expect(recorder.shortcuts.contains { if case .shortcut = $0.target { true } else { false } })
-        #expect(fallback.silentSuccess == nil, "The Shortcuts-app fallback has a setup step to read")
+        fallback.send("yes")
+        #expect(fallback.messages.last?.text.contains("Shortcuts app") == true, "The setup step to read")
 
         struct Full: Error {}
         let failing = session(DemoChat.engine(data: data), recorder)
@@ -406,6 +410,82 @@ struct ShortcutChatTests {
         failing.send("add a shortcut to ChatGPT and pin it to the dock")
         #expect(recorder.shortcuts.contains { $0.id == "chatgpt" })
         #expect(failing.silentSuccess == nil)
+    }
+
+    // MARK: An unknown app asks before the Shortcuts-app fallback
+
+    @Test("Well-known apps come from the catalog", arguments: [
+        ("erstelle einen Shortcut für Claude", "claude"),
+        ("erstelle mir einen Shortcut zur Claude-App", "claude"),
+        ("füge einen Shortcut zu Claude hinzu", "claude"),
+        ("add a shortcut to the Claude app", "claude"),
+        ("erstelle mir einen Shortcut zur ChatGPT-App und lege ihn auf meinen Dock", "chatgpt"),
+        ("Shortcut für Chat GPT erstellen", "chatgpt"),
+    ])
+    func wellKnownApps(_ prompt: String, _ id: String) {
+        let recorder = Recorder()
+        session(DemoChat.engine(data: data), recorder).send(prompt)
+        #expect(recorder.shortcuts.map(\.catalogID) == [id])
+    }
+
+    @Test func theModelEchoingAKnownAppAsShortcutNameGetsItsLink() {
+        let plan = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "Claude", shortcutName: "Claude"), shortcuts: [], miniApps: [])
+        guard case .add(let claude, nil) = plan else { Issue.record("no add"); return }
+        #expect(claude.target == .url("claude://"))
+        let named = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "Claude", shortcutName: "Open Claude"), shortcuts: [],
+                                         miniApps: [])
+        guard case .add(let own, nil) = named else { Issue.record("no add"); return }
+        #expect(own.target == .shortcut("Open Claude"))
+    }
+
+    @Test func anUnknownAppAsksAndAYesAddsTheFallback() {
+        let recorder = Recorder()
+        let chat = session(DemoChat.engine(data: data), recorder)
+        chat.send("erstelle einen Shortcut für Zzyzx Planner und leg ihn ins Dock")
+        #expect(recorder.shortcuts.isEmpty)
+        let ask = chat.messages.last!
+        guard case .confirmFallback(let proposed, .dock) = ask.card else { Issue.record("no question"); return }
+        #expect(proposed.target == .shortcut("Zzyzx Planner"))
+        #expect(ask.text.hasPrefix("Ich habe „Zzyzx Planner“ verstanden"))
+        #expect(ask.text.contains("Kurzbefehl „Zzyzx Planner“"))
+        #expect(chat.silentSuccess == nil)
+        chat.send("ja, mach so")
+        #expect(recorder.shortcuts.map(\.target) == [.shortcut("Zzyzx Planner")])
+        #expect(recorder.pins.dock == [.shortcut(recorder.shortcuts[0].id)])
+        #expect(chat.messages.last?.text.contains("Kurzbefehl „Zzyzx Planner“") == true)
+    }
+
+    @Test func theQuestionCanBeTappedCancelledOrCorrected() {
+        let recorder = Recorder()
+        let tapped = session(DemoChat.engine(data: data), recorder)
+        tapped.send("add a shortcut to Zzyzx Planner")
+        tapped.confirmFallback(in: tapped.messages.last!)
+        #expect(recorder.shortcuts.count == 1)
+
+        let cancelled = Recorder()
+        let no = session(DemoChat.engine(data: data), cancelled)
+        no.send("add a shortcut to Zzyzx Planner")
+        no.cancelCard(in: no.messages.last!)
+        #expect(cancelled.shortcuts.isEmpty)
+        #expect(no.messages.last?.text == "Okay, nothing added.")
+
+        let corrected = Recorder()
+        let other = session(DemoChat.engine(data: data), corrected)
+        other.send("pin Chatgbd to the dock")
+        #expect(corrected.shortcuts.isEmpty)
+        other.send("ChatGPT")
+        #expect(corrected.shortcuts.map(\.catalogID) == ["chatgpt"])
+        #expect(corrected.pins.dock == [.shortcut("chatgpt")])
+        #expect(other.messages.dropLast().last?.card == nil, "The question is answered")
+    }
+
+    @Test func yesMeansOnlyYes() {
+        #expect(ShortcutReplies.isYes("ja, mach so"))
+        #expect(ShortcutReplies.isYes("Yes please"))
+        #expect(ShortcutReplies.isYes("ok"))
+        #expect(!ShortcutReplies.isYes("ja, aber für Notion"))
+        #expect(!ShortcutReplies.isYes("nein"))
+        #expect(!ShortcutReplies.isYes("mach so"))
     }
 
     @Test func answersAndLaterTurnsOpenTheChat() async {

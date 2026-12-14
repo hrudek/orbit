@@ -234,6 +234,13 @@ private struct ChatMessageRow: View {
                 Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
                     .buttonStyle(.borderless)
             }
+        case .confirmFallback:
+            HStack(spacing: 10) {
+                Button("Yes, do that") { session.confirmFallback(in: message) }
+                    .buttonStyle(.borderedProminent)
+                Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
+                    .buttonStyle(.bordered)
+            }
         case nil:
             EmptyView()
         }

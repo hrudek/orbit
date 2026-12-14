@@ -69,6 +69,9 @@ final class ChatSession: Identifiable {
         case confirmExecutor(ChatConfirmation)
         /// App Store results A, B, … for a shortcut's icon; only the person's tap or letter chooses.
         case chooseAppIcon(AppShortcut, [AppStoreIcon.App])
+        /// No known app has the name: add the Shortcuts-app fallback? A yes, typed or tapped, adds it; another
+        /// app's name adds that one instead.
+        case confirmFallback(AppShortcut, PinPlace?)
     }
 
     enum Phase: Equatable {
@@ -132,6 +135,18 @@ final class ChatSession: Identifiable {
         if let (message, app) = typedIconChoice(text) {
             chooseAppIcon(app, in: message)
             return nil
+        }
+        if let message = openFallback {
+            if ShortcutReplies.isYes(text) {
+                confirmFallback(in: message)
+                return nil
+            }
+            // The app's right name: "ChatGPT" after "I understood “Chat G”".
+            if case .confirmFallback(_, let place) = message.card, text.split(separator: " ").count <= 4,
+               let entry = ShortcutCatalog.entry(named: text), resolve(message) {
+                manageShortcut(ShortcutCommand(action: .add, name: entry.name, pin: place), question: message.question ?? text)
+                return nil
+            }
         }
         switch PromptRouter.intent(of: text, apps: apps(), shortcuts: shortcutRefs) {
         case .build:
@@ -363,6 +378,10 @@ final class ChatSession: Identifiable {
         if case .confirmDeleteShortcut(let shortcut) = card {
             messages.append(Message(role: .assistant, text: "Okay, “\(shortcut.name)” stays."))
         }
+        if case .confirmFallback = card {
+            messages.append(Message(role: .assistant,
+                                    text: ShortcutReplies.fallbackDeclined(german: ShortcutReplies.isGerman(message.question ?? ""))))
+        }
     }
 
     // MARK: App Store icons
@@ -456,27 +475,10 @@ final class ChatSession: Identifiable {
         actions.log("Chat: shortcut \(command.action.rawValue)")
         switch ShortcutPlanner.plan(command, shortcuts: all, miniApps: apps()) {
         case .add(let shortcut, let place):
-            do {
-                try actions.saveShortcut(shortcut, nil)
-            } catch {
-                return fail(error.localizedDescription)
-            }
-            var text = ShortcutReplies.added(shortcut, pinned: nil, german: german)
-            var pinFailed = false
-            if let place {
-                do {
-                    try actions.setPin(.shortcut(shortcut.id), place, true)
-                    text = ShortcutReplies.added(shortcut, pinned: place, german: german)
-                } catch {
-                    text += " " + error.localizedDescription
-                    pinFailed = true
-                }
-            }
-            // A Shortcuts-app fallback comes with a setup step to read.
-            var needsSetup = false
-            if case .shortcut = shortcut.target { needsSetup = true }
-            let instant = pinFailed || needsSetup ? nil : ShortcutReplies.addedPill(shortcut, pinned: place, german: german)
-            messages.append(Message(role: .assistant, text: text, instant: instant))
+            add(shortcut, place, german: german)
+        case .unknownApp(let shortcut, let place):
+            messages.append(Message(role: .assistant, text: ShortcutReplies.askFallback(shortcut, german: german),
+                                    card: .confirmFallback(shortcut, place), question: question))
         case .exists(let shortcut, let place):
             guard let place else {
                 return messages.append(Message(role: .assistant, text: ShortcutReplies.exists(shortcut, german: german)))
@@ -506,6 +508,46 @@ final class ChatSession: Identifiable {
         case .badLink(let link):
             messages.append(Message(role: .assistant, text: ShortcutReplies.badLink(link, german: german)))
         }
+    }
+
+    /// Saves a new shortcut and pins it when asked.
+    private func add(_ shortcut: AppShortcut, _ place: PinPlace?, german: Bool) {
+        do {
+            try actions.saveShortcut(shortcut, nil)
+        } catch {
+            return fail(error.localizedDescription)
+        }
+        var text = ShortcutReplies.added(shortcut, pinned: nil, german: german)
+        var pinFailed = false
+        if let place {
+            do {
+                try actions.setPin(.shortcut(shortcut.id), place, true)
+                text = ShortcutReplies.added(shortcut, pinned: place, german: german)
+            } catch {
+                text += " " + error.localizedDescription
+                pinFailed = true
+            }
+        }
+        // A Shortcuts-app fallback comes with a setup step to read.
+        var needsSetup = false
+        if case .shortcut = shortcut.target { needsSetup = true }
+        let instant = pinFailed || needsSetup ? nil : ShortcutReplies.addedPill(shortcut, pinned: place, german: german)
+        messages.append(Message(role: .assistant, text: text, instant: instant))
+    }
+
+    /// The open fallback proposal, when it is the newest answer.
+    private var openFallback: Message? {
+        guard let last = messages.last(where: { $0.role == .assistant }), case .confirmFallback = last.card else { return nil }
+        return last
+    }
+
+    /// Yes to the Shortcuts-app fallback, tapped or typed.
+    func confirmFallback(in message: Message) {
+        guard case .confirmFallback(let shortcut, let place) = message.card, resolve(message) else { return }
+        actions.log("Chat: shortcut fallback confirmed")
+        var fresh = shortcut
+        fresh.id = AppShortcut.makeID(name: shortcut.name, existing: Set(shortcuts().map(\.id)))
+        add(fresh, place, german: ShortcutReplies.isGerman(message.question ?? ""))
     }
 
     private func pin(_ ref: PinRef, name: String, _ place: PinPlace, on: Bool, german: Bool) {
