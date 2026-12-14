@@ -55,6 +55,8 @@ struct ContentView: View {
     @State private var failure: String?
     /// Pinning to a full dock.
     @State private var pinNotice: String?
+    /// The short note after a pin change.
+    @State private var pinNote: PinNote?
     /// The add or edit sheet for a shortcut to another app.
     @State private var shortcutEditor: ShortcutEditorRequest?
     @State private var deletingShortcut: AppShortcut?
@@ -93,6 +95,15 @@ struct ContentView: View {
             // the drawer, as on the outer display.
             let pinnable = wide && geometry.size.width > height
             shell(wide: wide, pinnable: pinnable, column: column, size: geometry.size)
+                .overlay(alignment: .top) {
+                    if let note = pinNote {
+                        PinConfirmation(note: note) {
+                            if pinNote?.id == note.id { pinNote = nil }
+                        }
+                        .padding(.top, OrbitSpacing.xs)
+                    }
+                }
+                .animation(.smooth, value: pinNote?.id)
                 .onChange(of: column, initial: true) { _, visible in hasSystemColumn = visible }
                 // On the inner display the column sits at the trailing edge; the safe area does not always report
                 // it (in landscape it reads 0), so the Duo reserves at least the column's own width.
@@ -307,7 +318,7 @@ struct ContentView: View {
                           actions: HomeActions(openDrawer: { openOrbit(pinnable: pinnable) }, open: navigate, launch: launch,
                                                newMiniApp: { compose(nil) },
                                                submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
-                                               unpinFromDock: { model.unpin($0, from: .dock) }))
+                                               unpinFromDock: { unpin($0, from: .dock) }))
                     .overlay(alignment: .top) {
                         Group {
                             if let session = working {
@@ -572,7 +583,7 @@ struct ContentView: View {
                            setDrawer(false)
                            launch(app)
                        },
-                       unpin: { model.unpin($0, from: .sidebar) })
+                       unpin: { unpin($0, from: .sidebar) })
     }
 
     /// The dot on the menu button: Executor needs a new sign-in or the AI flow has no provider.
@@ -582,14 +593,25 @@ struct ContentView: View {
 
     private func togglePin(_ ref: PinRef, _ place: PinPlace) {
         if model.pins.isPinned(ref, to: place) {
-            model.unpin(ref, from: place)
+            unpin(ref, from: place)
         } else {
             do {
                 try model.pin(ref, to: place)
+                notePin(ref, place, pinned: true)
             } catch {
                 pinNotice = error.localizedDescription
             }
         }
+    }
+
+    private func unpin(_ ref: PinRef, from place: PinPlace) {
+        model.unpin(ref, from: place)
+        notePin(ref, place, pinned: false)
+    }
+
+    private func notePin(_ ref: PinRef, _ place: PinPlace, pinned: Bool) {
+        guard let name = model.launcherApps.first(where: { $0.ref == ref })?.name else { return }
+        pinNote = PinNote(text: place.confirmation(name, pinned: pinned), pinned: pinned)
     }
 
     /// A mini-app opens full screen; a shortcut opens its app, or says why it couldn't.
@@ -893,7 +915,12 @@ struct ContentView: View {
                 }
             } else {
                 OrbitWindow(title: "Not found", icon: .system("circle.hexagongrid"), close: goBack) {
-                    ContentUnavailableView("This app no longer exists", systemImage: "circle.hexagongrid")
+                    ContentUnavailableView {
+                        Label("This app no longer exists", systemImage: "circle.hexagongrid")
+                    } actions: {
+                        Button("Show Apps") { navigate(.apps) }
+                            .buttonStyle(.borderedProminent)
+                    }
                 }
                 .modifier(systemColumn(visible: hasSystemColumn))
             }
@@ -1092,9 +1119,6 @@ struct ContentView: View {
     }
 
     private func open(_ route: OrbitRoute) {
-        if case .miniApp(let id) = route.destination, model.manifest(id: id) == nil {
-            return
-        }
         path = route.destination == .logs ? [] : route.path
         logsShown = route.destination == .logs
         if sidebarPinnable {
