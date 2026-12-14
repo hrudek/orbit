@@ -6,10 +6,16 @@ final class FakeBrowser: ExecutorBrowsing, @unchecked Sendable {
     private let lock = NSLock()
     private(set) var searches: [JSONValue] = []
     var result: JSONValue = ["items": [["path": "tools.gmail.readMessage", "input": "{ messageId: string }"]]]
+    /// Thrown by `search` instead of answering.
+    var error: ExecutorError?
+    /// Runs before every search, e.g. to hold it at a `Gate`.
+    var beforeSearch: (@Sendable () async -> Void)?
 
     func search(_ input: JSONValue) async throws -> JSONValue {
-        lock.withLock {
+        await beforeSearch?()
+        return try lock.withLock {
             searches.append(input)
+            if let error { throw error }
             return result
         }
     }

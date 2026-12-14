@@ -137,6 +137,52 @@ struct ExecutorDiscoveryTests {
         #expect(client.executor.calls.isEmpty)
     }
 
+    @MainActor @Test func aFailedLookupSaysWhyInsteadOfNoAccount() async throws {
+        let client = FakeExecutorBrowser([], search: Self.search(accounts: nil))
+        client.browser.error = .network("offline")
+        let service = Self.service(client)
+        await #expect(throws: ExecutorError.network("offline")) { try await service.launchThread(title: "t", message: "m") }
+        client.browser.error = nil
+        await #expect(throws: ExecutorError.t3NotLinked) { try await service.launchThread(title: "t", message: "m") }
+    }
+
+    @MainActor @Test func buildsMayGoToT3WhileTheAccountIsStillLookedUp() async {
+        let client = FakeExecutorBrowser([.value(Self.list([]))], search: Self.search(accounts: "service: acc_a (devbox)"))
+        let gate = Gate()
+        client.browser.beforeSearch = { await gate.wait() }
+        let service = Self.service(client)
+        #expect(!service.canBuildWithT3)
+        let detection = Task { await service.detect() }
+        while !service.isDetecting { await Task.yield() }
+        #expect(service.canBuildWithT3)
+        await gate.open()
+        await detection.value
+        #expect(service.canBuildWithT3)
+    }
+
+    @MainActor @Test func twoFirstBuildsCreateOneAppsProject() async throws {
+        let created: JSONValue = ["structuredContent": ["id": "p-apps", "title": "Orbit Apps"]]
+        let client = FakeExecutorBrowser([.value(Self.list([])), .value(Self.list([])), .value(created)],
+                                         search: Self.search(accounts: "service: acc_a (devbox)"))
+        let service = Self.service(client)
+        await service.detect()
+        let arrivals = Arrivals()
+        let gate = Gate()
+        client.executor.beforeCall = {
+            await arrivals.arrive()
+            await gate.wait()
+        }
+        let first = Task { try await service.appsWorkspace() }
+        while await arrivals.count == 0 { await Task.yield() }
+        let second = Task { try await service.appsWorkspace() }
+        for _ in 0..<20 { await Task.yield() }
+        await gate.open()
+        #expect(try await first.value.0.projectID == "p-apps")
+        #expect(try await second.value.0.projectID == "p-apps")
+        #expect(client.executor.calls.filter { $0.path == ExecutorConfig.Tool.t3ProjectCreate }.count == 1)
+        #expect(client.executor.calls.filter { $0.path == ExecutorConfig.Tool.t3ProjectList }.count == 2)
+    }
+
     @MainActor @Test func switchingTheAccountLooksUpItsProjects() async throws {
         let client = FakeExecutorBrowser([.value(Self.list([Self.project("p1", "Orbit")])), .value(Self.list([Self.project("p2", "Orbit")]))],
                                          search: Self.search(accounts: "service: acc_a (devbox) | acc_b (laptop)"))
@@ -146,5 +192,14 @@ struct ExecutorDiscoveryTests {
         #expect(service.discovery.t3AccountID == "acc_b")
         #expect(service.discovery.orbitProjectID == "p2")
         #expect(client.executor.calls.last?.input["accountId"] == "acc_b")
+    }
+}
+
+/// Counts how many calls reached a point.
+actor Arrivals {
+    private(set) var count = 0
+
+    func arrive() {
+        count += 1
     }
 }

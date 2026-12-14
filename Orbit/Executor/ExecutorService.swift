@@ -72,6 +72,10 @@ final class ExecutorService {
     @ObservationIgnored private let workspaceStore: T3WorkspaceStore
     @ObservationIgnored private let discoveryStore: ExecutorDiscoveryStore
     @ObservationIgnored private var detection: Task<Void, Never>?
+    /// Why the last detection failed (e.g. offline), so a launch says that rather than "no T3 Code account".
+    @ObservationIgnored private var detectionError: (any Error)?
+    /// The running "Orbit Apps" lookup; a second build waits for it instead of creating a second project.
+    @ObservationIgnored private var workspaceLookup: Task<(T3Workspace, notice: String?), any Error>?
     /// T3 Code failed to answer: app builds stay in Orbit until then.
     @ObservationIgnored private var t3PausedUntil: Date?
     @ObservationIgnored private let defaults: UserDefaults
@@ -211,6 +215,7 @@ final class ExecutorService {
     }
 
     private func performDetect() async {
+        detectionError = nil
         do {
             let accounts = ExecutorDiscoveryParser.t3Accounts(fromSearch: try await browser.search(ExecutorDiscoveryParser.searchInput))
             let chosen = accounts.first { $0.id == discovery.t3AccountID } ?? accounts.first
@@ -224,6 +229,7 @@ final class ExecutorService {
             discoveryStore.save(discovery)
             if chosen != nil, !discovery.projectsChecked { try await detectOrbitProject() }
         } catch {
+            if discovery.t3AccountID == nil { detectionError = error }
             report(error)
         }
     }
@@ -256,7 +262,7 @@ final class ExecutorService {
 
     private func t3AccountID() async throws -> String {
         if discovery.t3AccountID == nil { await detect() }
-        guard let id = discovery.t3AccountID else { throw ExecutorError.t3NotLinked }
+        guard let id = discovery.t3AccountID else { throw detectionError ?? ExecutorError.t3NotLinked }
         return id
     }
 
@@ -386,15 +392,24 @@ final class ExecutorService {
 
     // MARK: T3 Code app builds
 
-    /// Builds may go to T3 Code: Executor is connected, a T3 Code account is linked and T3 Code did not just fail.
+    /// Builds may go to T3 Code: Executor is connected, a T3 Code account is linked (or still being looked up,
+    /// as after a fresh sign-in) and T3 Code did not just fail.
     var canBuildWithT3: Bool {
-        isConnected && discovery.t3AccountID != nil && (t3PausedUntil.map { $0 < .now } ?? true)
+        isConnected && (discovery.t3AccountID != nil || isDetecting) && (t3PausedUntil.map { $0 < .now } ?? true)
     }
 
     /// Finds or creates the "Orbit Apps" project once and remembers it; falls back to "No project" when T3 Code
     /// cannot create it. The notice tells the owner about the fallback, once.
     func appsWorkspace() async throws -> (T3Workspace, notice: String?) {
         if let saved = workspaceStore.load() { return (saved, nil) }
+        if let workspaceLookup { return (try await workspaceLookup.value.0, nil) }
+        let lookup = Task { try await lookUpAppsWorkspace() }
+        workspaceLookup = lookup
+        defer { workspaceLookup = nil }
+        return try await lookup.value
+    }
+
+    private func lookUpAppsWorkspace() async throws -> (T3Workspace, notice: String?) {
         let accountID = try await t3AccountID()
         let (existing, model) = try T3AppBuildRequest.workspace(fromList: try await performT3(ExecutorConfig.Tool.t3ProjectList,
                                                                                              input: T3AppBuildRequest.listInput(accountID: accountID)))
