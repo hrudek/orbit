@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     let model: OrbitModel
-    /// Home is the root; mini-apps, Apps, Settings and settings pages open on top as windows.
+    /// Home is the root; mini-apps open on top full screen, Apps, Settings and settings pages as windows.
     @State private var path: [OrbitDestination] = []
     @State private var drawerOpen = false
     /// How far the edge swipe has pulled the drawer, or the pinnable sidebar or rail, out while the finger is down.
@@ -45,6 +45,8 @@ struct ContentView: View {
     /// Whether the iPhone Duo's system column is on screen, handed to sheets through the environment.
     @State private var hasSystemColumn = false
     @Environment(\.colorScheme) private var colorScheme
+    /// Launcher icons on home are where mini-apps zoom out of.
+    @Namespace private var miniAppZoom
 
     private var theme: OrbitTheme {
         OrbitTheme(design: design, night: colorScheme == .dark)
@@ -247,6 +249,7 @@ struct ContentView: View {
                         }
                         .containerBackground(.clear, for: .navigation)
                         .modifier(systemColumn(visible: column))
+                        .environment(\.miniAppZoom, miniAppZoom)
                         .navigationDestination(for: OrbitDestination.self) { destination in
                             screen(for: destination)
                                 .containerBackground(.clear, for: .navigation)
@@ -415,7 +418,7 @@ struct ContentView: View {
         }
     }
 
-    /// A mini-app opens as a window; a shortcut opens its app, or says why it couldn't.
+    /// A mini-app opens full screen; a shortcut opens its app, or says why it couldn't.
     private func launch(_ app: LauncherApp) {
         switch app {
         case .miniApp(let manifest):
@@ -551,6 +554,7 @@ struct ContentView: View {
             }
         case .miniApp:
             detail(for: destination)
+                .navigationTransition(.zoom(sourceID: destination, in: miniAppZoom))
         }
     }
 

@@ -224,6 +224,7 @@ private struct OrbitDock: View {
             ForEach(apps) { app in
                 Button { open(app) } label: {
                     OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 52, appIconID: app.appIconID)
+                        .miniAppZoomSource(app.destination)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(app.name)
@@ -398,6 +399,7 @@ private struct OrbitArc: View {
         case .app(let app):
             moon(title: app.name, action: { open(app) }) {
                 OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 46, appIconID: app.appIconID)
+                    .miniAppZoomSource(app.destination)
             }
             .unpinMenu(from: .dock) { unpin(app.ref) }
         case .new:

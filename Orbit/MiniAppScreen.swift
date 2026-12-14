@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// A mini-app as a standalone app window: icon, name, sync state, Close, Edit (AI) and More. The manifest's
-/// layout renders the content.
+/// A mini-app full screen, like an app of its own: its content edge to edge and, floating over it, a small bar with
+/// its name, Edit (AI), More and Close. The content slot (`renderer`) holds whatever draws the app.
 struct MiniAppScreen: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot
@@ -25,92 +25,176 @@ struct MiniAppScreen: View {
         case togglePin(PinPlace)
     }
 
-    private var subtitle: String {
-        if hasConflict { return "App · conflict" }
-        return source == nil ? "App · local" : "App · synced"
+    private var status: String {
+        if hasConflict { return "Conflict" }
+        return source == nil ? "Only on this iPhone" : "Synced"
     }
 
     var body: some View {
-        OrbitWindow(title: app.name, subtitle: subtitle, icon: .app(symbol: app.symbol, tint: app.tintColor), tint: app.tintColor,
-                    close: close) {
-            OrbitEditButton { perform(.edit) }
-            more
-        } content: {
-            TimelineView(.everyMinute) { timeline in
-                ScrollView {
-                    if let healthNotice {
-                        HealthNoticeView(notice: healthNotice, requestAccess: { perform(.requestHealth) },
-                                         requestRecords: { perform(.requestHealthRecords) })
-                            .padding()
-                    }
-                    MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: timeline.date), tint: app.tintColor)
-                        .environment(\.miniAppActions, actions.handler(for: app) { [snapshot = self.snapshot] in DataContext(snapshot: snapshot) })
-                        .frame(maxWidth: 560)
-                        .frame(maxWidth: .infinity)
-                    if !app.widgets.families.isEmpty {
-                        Button { perform(.showWidgets) } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "square.grid.2x2")
-                                    .foregroundStyle(theme.secondary)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Widgets")
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(theme.primary)
-                                    Text("Preview the Home Screen and Lock Screen sizes")
-                                        .font(.caption)
-                                        .foregroundStyle(theme.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.forward")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(theme.tertiary)
-                            }
-                            .padding(14)
-                            .orbitSurface(.row, radius: theme.panelRadius - 6)
-                        }
-                        .buttonStyle(.plain)
-                        .frame(maxWidth: 560)
-                        .padding(.horizontal)
-                    }
-                    if hasConflict {
-                        Label("Conflict · keeping the version on this iPhone", systemImage: "exclamationmark.triangle")
-                            .font(.footnote)
-                            .foregroundStyle(.orange)
-                            .padding()
-                    } else if let source {
-                        Label("Synced with Executor · \(source)", systemImage: "arrow.triangle.2.circlepath")
-                            .font(.footnote)
-                            .foregroundStyle(theme.secondary)
-                            .padding()
-                    }
+        TimelineView(.everyMinute) { timeline in
+            ScrollView {
+                if let healthNotice {
+                    HealthNoticeView(notice: healthNotice, requestAccess: { perform(.requestHealth) },
+                                     requestRecords: { perform(.requestHealthRecords) })
+                        .padding()
+                }
+                renderer(date: timeline.date)
+                    .frame(maxWidth: 560)
+                    .frame(maxWidth: .infinity)
+                if !app.widgets.families.isEmpty {
+                    widgetsRow
+                }
+                if hasConflict {
+                    Label("Conflict · keeping the version on this iPhone", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                        .padding()
+                } else if let source {
+                    Label("Synced with Executor · \(source)", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.footnote)
+                        .foregroundStyle(theme.secondary)
+                        .padding()
                 }
             }
         }
+        .safeAreaBar(edge: .top, spacing: 0) { bar }
+        .background { background }
         .modifier(MiniAppActionPrompts(runner: actions))
         .sheet(isPresented: $grantsShown) {
             MiniAppGrantsSheet(app: app, runner: actions)
         }
     }
 
+    /// The content slot: the app's own UI. The layout renderer draws it today; a web view for apps that bring
+    /// their own HTML goes here.
+    private func renderer(date: Date) -> some View {
+        MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: date), tint: app.tintColor)
+            .environment(\.miniAppActions, actions.handler(for: app) { [snapshot = self.snapshot] in DataContext(snapshot: snapshot) })
+    }
+
+    /// The name small on the left; Edit, More and Close on small floating surfaces on the right. No header block:
+    /// content scrolls under the bar, and its scroll edge effect keeps the name readable.
+    private var bar: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 22)
+                Text(app.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(theme.primary)
+                    .lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            OrbitEditButton { perform(.edit) }
+                .orbitSurface(.panel, in: Capsule())
+            more
+            Button(action: close) {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(theme.primary)
+                    .frame(width: 32, height: 32)
+                    .orbitSurface(.panel, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    /// Edge to edge behind the content and the bars: the window surface with a wash of the app's color at the top.
+    private var background: some View {
+        ZStack(alignment: .top) {
+            if theme.isGlass {
+                Rectangle().fill(.regularMaterial)
+            }
+            theme.windowFill
+            LinearGradient(colors: [app.tintColor.opacity(theme.isGlass ? (theme.night ? 0.28 : 0.18) : 0.07), .clear],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 260)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+
+    private var widgetsRow: some View {
+        Button { perform(.showWidgets) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "square.grid.2x2")
+                    .foregroundStyle(theme.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Widgets")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(theme.primary)
+                    Text("Preview the Home Screen and Lock Screen sizes")
+                        .font(.caption)
+                        .foregroundStyle(theme.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(theme.tertiary)
+            }
+            .padding(14)
+            .orbitSurface(.row, radius: theme.panelRadius - 6)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: 560)
+        .padding(.horizontal)
+    }
+
     private var more: some View {
         Menu {
-            Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
-            if !app.widgets.families.isEmpty {
-                Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
-            }
-            PinMenuItems(isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
-            if hasConflict {
-                Button("Use the Executor version", systemImage: "arrow.down.circle") { perform(.takeExecutorVersion) }
-            }
-            if !app.actionIDs.isEmpty {
-                Button("Action Permissions", systemImage: "hand.raised") { grantsShown = true }
-            }
-            if canSendToT3 {
-                Button("Send to T3 Code …", systemImage: "paperplane") { perform(.sendToT3) }
+            Section("\(app.name) · \(status)") {
+                Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
+                if !app.widgets.families.isEmpty {
+                    Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
+                }
+                PinMenuItems(isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
+                if hasConflict {
+                    Button("Use the Executor version", systemImage: "arrow.down.circle") { perform(.takeExecutorVersion) }
+                }
+                if !app.actionIDs.isEmpty {
+                    Button("Action Permissions", systemImage: "hand.raised") { grantsShown = true }
+                }
+                if canSendToT3 {
+                    Button("Send to T3 Code …", systemImage: "paperplane") { perform(.sendToT3) }
+                }
             }
             Button("Delete", systemImage: "trash", role: .destructive) { perform(.delete) }
         } label: {
             OrbitMoreLabel()
+                .orbitSurface(.panel, in: Circle())
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The namespace launcher icons inside the navigation stack register in, so a mini-app zooms out of its icon
+    /// and back into it. Nil elsewhere; there the app zooms from the middle of the screen.
+    @Entry var miniAppZoom: Namespace.ID?
+}
+
+extension View {
+    /// Makes this launcher icon the one `destination` zooms out of when it opens and back into when it closes.
+    func miniAppZoomSource(_ destination: OrbitDestination?) -> some View {
+        modifier(MiniAppZoomSource(destination: destination))
+    }
+}
+
+private struct MiniAppZoomSource: ViewModifier {
+    let destination: OrbitDestination?
+    @Environment(\.miniAppZoom) private var namespace
+    @Environment(\.orbitTheme) private var theme
+
+    func body(content: Content) -> some View {
+        if let destination, let namespace {
+            content.matchedTransitionSource(id: destination, in: namespace) { source in
+                source.clipShape(RoundedRectangle(cornerRadius: theme.appIconRadius, style: .continuous))
+            }
+        } else {
+            content
         }
     }
 }
