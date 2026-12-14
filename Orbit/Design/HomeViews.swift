@@ -91,15 +91,8 @@ private struct BergseeHome: View {
     var body: some View {
         TimelineView(.everyMinute) { timeline in
             VStack(spacing: 0) {
-                HStack {
-                    if chrome.showsOrbitButton {
-                        OrbitButton(needsAttention: needsAttention, action: actions.openDrawer)
-                            .opacity(chrome.drawerOpen ? 0 : 1)
-                            .accessibilityHidden(chrome.drawerOpen)
-                    }
-                    Spacer()
-                }
-                .frame(height: 44)
+                Color.clear
+                    .frame(height: 44)
                 Spacer(minLength: 8)
                     .frame(maxHeight: wide ? 70 : 28)
                 ClockText(date: timeline.date, size: wide ? 108 : 88)
@@ -125,6 +118,16 @@ private struct BergseeHome: View {
             .frame(maxWidth: .infinity)
             .dismissesKeyboardOnBackgroundTap { focused = false }
             .liftsAboveKeyboard()
+            // Outside the lift: the menu button stays pinned in its corner while the content moves up.
+            .overlay(alignment: .topLeading) {
+                if chrome.showsOrbitButton {
+                    OrbitButton(needsAttention: needsAttention, action: actions.openDrawer)
+                        .opacity(chrome.drawerOpen ? 0 : 1)
+                        .accessibilityHidden(chrome.drawerOpen)
+                        .frame(height: 44)
+                        .padding(.leading, 20)
+                }
+            }
         }
     }
 }
