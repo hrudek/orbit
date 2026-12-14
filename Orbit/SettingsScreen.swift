@@ -70,7 +70,7 @@ struct SettingsScreen: View {
             LabeledContent("Identifier", value: device.identifier)
                 .textSelection(.enabled)
             LabeledContent("Layout", value: DeviceInfo.layout(systemColumn: hasSystemColumn))
-            if device.isDuo {
+            if device.isDuo && !SystemBar.isDuoHardware {
                 Button("Reset detection", systemImage: "arrow.counterclockwise") {
                     SystemBar.resetDetection()
                     device = DeviceInfo.current
@@ -79,7 +79,9 @@ struct SettingsScreen: View {
         } header: {
             Text("This iPhone")
         } footer: {
-            Text("Orbit shows the iPhone Duo layout once it has seen the inner display's system column. Reset if that is wrong; the layout follows on the next launch.")
+            Text(SystemBar.isDuoHardware
+                 ? "Orbit recognises the iPhone Duo by its hardware and uses its system bar on every display."
+                 : "Orbit shows the iPhone Duo layout once it has seen the inner display's system column. Reset if that is wrong; the layout follows on the next launch.")
         }
     }
 

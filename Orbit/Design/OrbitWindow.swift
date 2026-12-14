@@ -186,13 +186,19 @@ extension SystemColumnToolbar where Leading == EmptyView {
 
 /// Whether this iPhone is an iPhone Duo, whose system bar hosts `.topBarTrailing` items on every display and in
 /// every orientation: a column on the inner display, a top bar on the cover display. iOS has no API for it, so
-/// the Duo simulator says so by name, and a device counts once its inner display's column has been seen.
+/// Orbit knows the Duo's hardware identifier, the Duo simulator says so by name, and any other device counts once
+/// its inner display's column has been seen.
 enum SystemBar {
     private static let seenKey = "orbit.systemBarSeen"
 
     static var isDuo: Bool {
+        isDuoHardware || UserDefaults.standard.bool(forKey: seenKey)
+    }
+
+    /// Detected from the hardware itself, so there is nothing to reset.
+    static var isDuoHardware: Bool {
         ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.contains("Duo") == true
-            || UserDefaults.standard.bool(forKey: seenKey)
+            || DeviceInfo.duoIdentifiers.contains(DeviceInfo.hardwareIdentifier)
     }
 
     /// Called when the layout finds the inner display's column; remembered for the cover display and later launches.
