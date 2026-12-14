@@ -25,6 +25,12 @@ struct ContentView: View {
     @State private var failure: String?
     /// Pinning to a full dock.
     @State private var pinNotice: String?
+    /// The add or edit sheet for a shortcut to another app.
+    @State private var shortcutEditor: ShortcutEditorRequest?
+    @State private var deletingShortcut: AppShortcut?
+    /// A shortcut whose app didn't open.
+    @State private var launchNotice: String?
+    @Environment(\.openURL) private var openURL
     @State private var offerDataAccess = false
     /// Logs open as a sheet: the screen brings its own navigation, toolbar and search.
     @State private var logsShown = false
@@ -133,6 +139,26 @@ struct ContentView: View {
         } message: { _ in
             Text("Widgets that show it become empty.")
         }
+        .sheet(item: $shortcutEditor) { request in
+            ShortcutEditor(original: request.shortcut, existingIDs: Set(model.shortcuts.map(\.id))) { shortcut in
+                perform { try model.saveShortcut(shortcut) }
+            }
+            .environment(\.orbitTheme, theme)
+            .tint(theme.accent)
+        }
+        .confirmationDialog("Delete shortcut?", isPresented: Binding { deletingShortcut != nil } set: { if !$0 { deletingShortcut = nil } },
+                            titleVisibility: .visible, presenting: deletingShortcut) { shortcut in
+            Button("Delete “\(shortcut.name)”", role: .destructive) {
+                perform { try model.deleteShortcut(id: shortcut.id) }
+            }
+        } message: { _ in
+            Text("The app itself stays installed.")
+        }
+        .alert("Couldn’t open", isPresented: Binding { launchNotice != nil } set: { if !$0 { launchNotice = nil } }) {
+            Button("OK") {}
+        } message: {
+            Text(launchNotice ?? "")
+        }
         .alert("Dock full", isPresented: Binding { pinNotice != nil } set: { if !$0 { pinNotice = nil } }) {
             Button("OK") {}
         } message: {
@@ -183,11 +209,12 @@ struct ContentView: View {
                 }
                 NavigationStack(path: $path) {
                     OrbitHome(design: design, wide: wide, apps: model.miniApps,
-                              dockApps: model.pins.miniApps(.dock, from: model.miniApps), prompt: $prompt,
+                              dockApps: model.pinnedApps(.dock), prompt: $prompt,
                               needsAttention: needsAttention, drawerOpen: (drawerOpen || drawerPull != nil) && !showsSidebar,
                               sidebarVisible: showsSidebar || showsRail,
                               executorConnected: model.executor.isConnected,
-                              actions: HomeActions(openDrawer: { openOrbit(wide: wide) }, open: navigate, newMiniApp: { compose(nil) },
+                              actions: HomeActions(openDrawer: { openOrbit(wide: wide) }, open: navigate, launch: launch,
+                                                   newMiniApp: { compose(nil) },
                                                    submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
                                                    unpinFromDock: { model.unpin($0, from: .dock) }))
                         .overlay(alignment: .top) {
@@ -283,12 +310,16 @@ struct ContentView: View {
     }
 
     private var sidebarContent: SidebarContent {
-        SidebarContent(pinned: model.pins.miniApps(.sidebar, from: model.miniApps), synced: model.executor.isConnected,
+        SidebarContent(pinned: model.pinnedApps(.sidebar), synced: model.executor.isConnected,
                        needsAttention: needsAttention,
                        current: path.last ?? .overview, version: Bundle.main.marketingVersion,
                        open: { destination in
                            setDrawer(false)
                            navigate(destination)
+                       },
+                       launch: { app in
+                           setDrawer(false)
+                           launch(app)
                        },
                        unpin: { model.unpin($0, from: .sidebar) })
     }
@@ -298,14 +329,36 @@ struct ContentView: View {
         model.executor.needsSignIn || model.aiProvider == nil
     }
 
-    private func togglePin(_ id: String, _ place: PinPlace) {
-        if model.pins.isPinned(.miniApp(id), to: place) {
-            model.unpin(id, from: place)
+    private func togglePin(_ ref: PinRef, _ place: PinPlace) {
+        if model.pins.isPinned(ref, to: place) {
+            model.unpin(ref, from: place)
         } else {
             do {
-                try model.pin(id, to: place)
+                try model.pin(ref, to: place)
             } catch {
                 pinNotice = error.localizedDescription
+            }
+        }
+    }
+
+    /// A mini-app opens as a window; a shortcut opens its app, or says why it couldn't.
+    private func launch(_ app: LauncherApp) {
+        switch app {
+        case .miniApp(let manifest):
+            navigate(.miniApp(manifest.id))
+        case .shortcut(let shortcut):
+            openShortcut(shortcut)
+        }
+    }
+
+    private func openShortcut(_ shortcut: AppShortcut) {
+        guard let url = shortcut.url else {
+            launchNotice = ShortcutReplies.openFailed(shortcut)
+            return
+        }
+        openURL(url) { accepted in
+            if !accepted {
+                launchNotice = ShortcutReplies.openFailed(shortcut)
             }
         }
     }
@@ -352,19 +405,21 @@ struct ContentView: View {
             return
         }
         prompt = ""
-        switch PromptRouter.intent(of: text, apps: model.miniApps.map(MiniAppRef.init)) {
+        switch PromptRouter.intent(of: text, apps: model.miniApps.map(MiniAppRef.init),
+                                   shortcuts: model.shortcuts.map { MiniAppRef(id: $0.id, name: $0.name) }) {
         case .build:
             compose(nil, instruction: text)
         case .change(let app):
             compose(model.manifest(id: app.id), instruction: text)
-        case .answer, .manage, .reply:
+        case .answer, .manage, .reply, .shortcut:
             ask(text)
         }
     }
 
     /// Opens the chat, sending `question` when there is one.
     private func ask(_ question: String) {
-        let session = ChatSession(apps: { model.miniApps.map(MiniAppRef.init) }, synced: { model.executor.isConnected }) {
+        let session = ChatSession(apps: { model.miniApps.map(MiniAppRef.init) }, shortcuts: { model.shortcuts },
+                                  synced: { model.executor.isConnected }) {
             try model.makeChatEngine()
         }
         let log = OrbitLog(source: .app, category: "chat")
@@ -377,7 +432,20 @@ struct ContentView: View {
                 navigate(.miniApp(app.id))
             },
             delete: { app in try await deleteMiniApp(id: app.id) },
-            log: { log.info($0) })
+            log: { log.info($0) },
+            saveShortcut: { shortcut, place in try model.saveShortcut(shortcut, pin: place) },
+            deleteShortcut: { shortcut in try model.deleteShortcut(id: shortcut.id) },
+            openShortcut: { shortcut in
+                chat = nil
+                openShortcut(shortcut)
+            },
+            setPin: { ref, place, on in
+                if on {
+                    try model.pin(ref, to: place)
+                } else {
+                    model.unpin(ref, from: place)
+                }
+            })
         chat = session
         if !question.isEmpty {
             session.send(question)
@@ -389,9 +457,11 @@ struct ContentView: View {
         case .overview:
             EmptyView()
         case .apps:
-            AppsScreen(apps: model.miniApps, synced: model.executor.isConnected, close: goBack, open: navigate,
+            AppsScreen(apps: model.launcherApps, synced: model.executor.isConnected, close: goBack, launch: launch,
                        newMiniApp: { compose(nil) }, ask: { compose(nil, instruction: $0) },
-                       isPinned: { model.pins.isPinned(.miniApp($0), to: $1) }, togglePin: togglePin)
+                       isPinned: { model.pins.isPinned($0, to: $1) }, togglePin: togglePin,
+                       editShortcut: { shortcutEditor = ShortcutEditorRequest(shortcut: $0) },
+                       deleteShortcut: { deletingShortcut = $0 })
         case .settings:
             SettingsScreen(design: $design, wallpaper: $wallpaper,
                            statuses: Dictionary(uniqueKeysWithValues: SetupArea.allCases.map { ($0, status(of: $0)) }),
@@ -426,7 +496,7 @@ struct ContentView: View {
                     case .takeExecutorVersion: Task { await model.executor.resolveConflict(id: app.id, keepPhone: false) }
                     case .requestHealth: Task { await model.requestHealthAccess() }
                     case .requestHealthRecords: Task { await model.requestHealthRecordAccess() }
-                    case .togglePin(let place): togglePin(app.id, place)
+                    case .togglePin(let place): togglePin(.miniApp(app.id), place)
                     }
                 }
             } else {

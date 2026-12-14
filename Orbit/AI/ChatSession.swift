@@ -10,6 +10,13 @@ struct ChatActions {
     var delete: @MainActor (MiniAppRef) async throws -> Void = { _ in }
     /// Writes an event name to the logs; never values, keys or text.
     var log: @MainActor (String) -> Void = { _ in }
+    /// Saves a new or changed shortcut, pinning it there when asked.
+    var saveShortcut: @MainActor (AppShortcut, PinPlace?) throws -> Void = { _, _ in }
+    /// Deletes a shortcut and its pins. Runs only after the person confirmed.
+    var deleteShortcut: @MainActor (AppShortcut) throws -> Void = { _ in }
+    var openShortcut: @MainActor (AppShortcut) -> Void = { _ in }
+    /// Pins (true) or unpins a mini-app or shortcut.
+    var setPin: @MainActor (PinRef, PinPlace, Bool) throws -> Void = { _, _, _ in }
 }
 
 /// The conversation of one prompt sheet, kept in memory: questions, answers with their sources, and cards
@@ -50,6 +57,8 @@ final class ChatSession: Identifiable {
     enum Card: Equatable {
         /// "Delete Sleep?" with Delete and Cancel.
         case confirmDelete(MiniAppRef)
+        /// "Delete the shortcut Spotify?" with Delete and Cancel.
+        case confirmDeleteShortcut(AppShortcut)
         /// Several mini-apps fit the name.
         case choose(MiniAppAction, [MiniAppRef])
         /// An Executor write ("Send Max an e-mail …") with Confirm and Cancel; it runs only after Confirm.
@@ -69,6 +78,7 @@ final class ChatSession: Identifiable {
     @ObservationIgnored var actions = ChatActions()
     @ObservationIgnored private let makeEngine: @MainActor () throws -> any ChatEngine
     @ObservationIgnored private let apps: @MainActor () -> [MiniAppRef]
+    @ObservationIgnored private let shortcuts: @MainActor () -> [AppShortcut]
     /// Whether mini-apps also live in Executor, for the delete confirmation.
     @ObservationIgnored private let synced: @MainActor () -> Bool
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -76,9 +86,11 @@ final class ChatSession: Identifiable {
     /// Executor writes waiting for Confirm or Cancel, by the id of their card's message.
     @ObservationIgnored private var confirmations: [UUID: CheckedContinuation<Bool, Never>] = [:]
 
-    init(apps: @escaping @MainActor () -> [MiniAppRef], synced: @escaping @MainActor () -> Bool = { false },
+    init(apps: @escaping @MainActor () -> [MiniAppRef], shortcuts: @escaping @MainActor () -> [AppShortcut] = { [] },
+         synced: @escaping @MainActor () -> Bool = { false },
          makeEngine: @escaping @MainActor () throws -> any ChatEngine) {
         self.apps = apps
+        self.shortcuts = shortcuts
         self.synced = synced
         self.makeEngine = makeEngine
     }
@@ -103,7 +115,7 @@ final class ChatSession: Identifiable {
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isWorking else { return nil }
         messages.append(Message(role: .user, text: text))
-        switch PromptRouter.intent(of: text, apps: apps()) {
+        switch PromptRouter.intent(of: text, apps: apps(), shortcuts: shortcutRefs) {
         case .build:
             handOff(nil, text)
             return nil
@@ -115,6 +127,9 @@ final class ChatSession: Identifiable {
             return nil
         case .reply(let notice):
             messages.append(Message(role: .assistant, text: notice.text(german: DemoChat.isGerman(text))))
+            return nil
+        case .shortcut(let command):
+            manageShortcut(command, question: text)
             return nil
         case .answer:
             return ask(text)
@@ -132,7 +147,7 @@ final class ChatSession: Identifiable {
         }
         actions.log("Chat: question sent")
         let run = UUID()
-        let context = ChatContext(history: history, apps: apps(), confirm: { [weak self] confirmation in
+        let context = ChatContext(history: history, apps: apps(), shortcuts: shortcuts().map(\.name), confirm: { [weak self] confirmation in
             await self?.askToConfirm(confirmation, run: run) ?? false
         })
         self.run = run
@@ -214,6 +229,8 @@ final class ChatSession: Identifiable {
             }
             let minimum = action == .delete && !PromptRouter.namesApp(PromptWords(name).all) ? 2 : 1
             manage(action, MiniAppResolver.resolve(name, in: apps(), minimumScore: minimum))
+        case .shortcut(let command):
+            manageShortcut(command, question: question)
         }
     }
 
@@ -292,6 +309,10 @@ final class ChatSession: Identifiable {
     /// Delete was tapped: the only way the chat deletes anything.
     @discardableResult
     func confirmDelete(in message: Message) -> Task<Void, Never>? {
+        if case .confirmDeleteShortcut(let shortcut) = message.card {
+            confirmDeleteShortcut(shortcut, in: message)
+            return nil
+        }
         guard case .confirmDelete(let app) = message.card, apps().contains(app), resolve(message) else { return nil }
         actions.log("Chat: delete confirmed")
         return Task { [weak self] in
@@ -313,6 +334,87 @@ final class ChatSession: Identifiable {
         if case .confirmExecutor = card {
             actions.log("Chat: Executor write declined")
             confirmations.removeValue(forKey: message.id)?.resume(returning: false)
+        }
+        if case .confirmDeleteShortcut(let shortcut) = card {
+            messages.append(Message(role: .assistant, text: "Okay, “\(shortcut.name)” stays."))
+        }
+    }
+
+    // MARK: Shortcuts
+
+    private var shortcutRefs: [MiniAppRef] {
+        shortcuts().map { MiniAppRef(id: $0.id, name: $0.name) }
+    }
+
+    /// Adds, changes, pins and opens right away; a delete shows a card first.
+    private func manageShortcut(_ command: ShortcutCommand, question: String) {
+        let german = ShortcutReplies.isGerman(question)
+        let all = shortcuts()
+        actions.log("Chat: shortcut \(command.action.rawValue)")
+        switch ShortcutPlanner.plan(command, shortcuts: all, miniApps: apps()) {
+        case .add(let shortcut, let place):
+            do {
+                try actions.saveShortcut(shortcut, nil)
+            } catch {
+                return fail(error.localizedDescription)
+            }
+            var text = ShortcutReplies.added(shortcut, pinned: nil, german: german)
+            if let place {
+                do {
+                    try actions.setPin(.shortcut(shortcut.id), place, true)
+                    text = ShortcutReplies.added(shortcut, pinned: place, german: german)
+                } catch {
+                    text += " " + error.localizedDescription
+                }
+            }
+            messages.append(Message(role: .assistant, text: text))
+        case .exists(let shortcut, let place):
+            guard let place else {
+                return messages.append(Message(role: .assistant, text: ShortcutReplies.exists(shortcut, german: german)))
+            }
+            pin(.shortcut(shortcut.id), name: shortcut.name, place, on: true, german: german)
+        case .update(let shortcut):
+            do {
+                try actions.saveShortcut(shortcut, nil)
+                messages.append(Message(role: .assistant, text: ShortcutReplies.updated(shortcut, german: german)))
+            } catch {
+                fail(error.localizedDescription)
+            }
+        case .confirmDelete(let shortcut):
+            messages.append(Message(role: .assistant, text: ShortcutReplies.confirmDelete(shortcut, german: german),
+                                    card: .confirmDeleteShortcut(shortcut)))
+        case .open(let shortcut):
+            messages.append(Message(role: .assistant, text: "Opening “\(shortcut.name)” …"))
+            actions.openShortcut(shortcut)
+        case .pin(let ref, let name, let place):
+            pin(ref, name: name, place, on: true, german: german)
+        case .unpin(let ref, let name, let place):
+            pin(ref, name: name, place, on: false, german: german)
+        case .notFound(let name):
+            messages.append(Message(role: .assistant, text: ShortcutReplies.notFound(name, shortcuts: all, german: german)))
+        case .badLink(let link):
+            messages.append(Message(role: .assistant, text: ShortcutReplies.badLink(link, german: german)))
+        }
+    }
+
+    private func pin(_ ref: PinRef, name: String, _ place: PinPlace, on: Bool, german: Bool) {
+        do {
+            try actions.setPin(ref, place, on)
+            messages.append(Message(role: .assistant, text: on ? ShortcutReplies.pinned(name, to: place, german: german)
+                                        : ShortcutReplies.unpinned(name, from: place, german: german)))
+        } catch {
+            fail(error.localizedDescription)
+        }
+    }
+
+    private func confirmDeleteShortcut(_ shortcut: AppShortcut, in message: Message) {
+        guard shortcuts().contains(where: { $0.id == shortcut.id }), resolve(message) else { return }
+        actions.log("Chat: shortcut delete confirmed")
+        do {
+            try actions.deleteShortcut(shortcut)
+            messages.append(Message(role: .assistant, text: "“\(shortcut.name)” deleted."))
+        } catch {
+            fail("“\(shortcut.name)” could not be deleted: \(error.localizedDescription)")
         }
     }
 

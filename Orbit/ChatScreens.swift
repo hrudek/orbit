@@ -199,7 +199,7 @@ private struct ChatMessageRow: View {
 
     @ViewBuilder private var card: some View {
         switch message.card {
-        case .confirmDelete:
+        case .confirmDelete, .confirmDeleteShortcut:
             HStack(spacing: 10) {
                 Button("Delete", role: .destructive) { session.confirmDelete(in: message) }
                     .buttonStyle(.borderedProminent)

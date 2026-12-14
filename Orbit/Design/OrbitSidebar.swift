@@ -3,8 +3,8 @@ import SwiftUI
 /// What the sidebar shows and does. The same sidebar sits beside home on the inner display and slides in
 /// as the drawer from the menu button on the outer one.
 struct SidebarContent {
-    /// The apps pinned to the sidebar, in pin order (mini-apps; shortcuts later). The Apps screen lists all of them.
-    let pinned: [MiniAppManifest]
+    /// The apps pinned to the sidebar, mini-apps and shortcuts, in pin order. The Apps screen lists all of them.
+    let pinned: [LauncherApp]
     /// Mini-apps come from Executor.
     let synced: Bool
     /// A connection needs the user (Executor sign-in, no AI provider): Settings, where the status lives, gets a dot.
@@ -12,8 +12,10 @@ struct SidebarContent {
     let current: OrbitDestination
     let version: String
     let open: (OrbitDestination) -> Void
-    /// Long-press on a pinned mini-app.
-    let unpin: (String) -> Void
+    /// A pinned app: a mini-app's window, or the app a shortcut opens.
+    let launch: (LauncherApp) -> Void
+    /// Long-press on a pinned app.
+    let unpin: (PinRef) -> Void
 }
 
 struct OrbitSidebar: View {
@@ -88,23 +90,23 @@ struct OrbitSidebar: View {
         }
     }
 
-    /// One "Apps" section for everything pinned to the sidebar: mini-apps now, shortcuts and links later.
+    /// One "Apps" section for everything pinned to the sidebar: mini-apps and shortcuts to other apps.
     private var pinnedApps: some View {
         VStack(alignment: .leading, spacing: 2) {
             sectionTitle("Apps", trailing: content.synced ? "synced" : nil)
             ForEach(content.pinned) { app in
-                Button { content.open(.miniApp(app.id)) } label: {
+                Button { content.launch(app) } label: {
                     HStack(spacing: 10) {
-                        OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 24)
+                        OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 24)
                         Text(app.name)
                             .font(.subheadline)
                             .lineLimit(1)
                         Spacer(minLength: 0)
                     }
-                    .rowChrome(selected: content.current == .miniApp(app.id))
+                    .rowChrome(selected: app.destination != nil && content.current == app.destination)
                 }
                 .buttonStyle(.plain)
-                .unpinMenu(from: .sidebar) { content.unpin(app.id) }
+                .unpinMenu(from: .sidebar) { content.unpin(app.ref) }
             }
         }
     }
@@ -221,18 +223,18 @@ struct OrbitRail: View {
             icon("house", label: "Home", destination: .overview)
             icon("square.grid.2x2", label: "Apps", destination: .apps)
             ForEach(content.pinned.prefix(6)) { app in
-                Button { content.open(.miniApp(app.id)) } label: {
-                    OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 28)
+                Button { content.launch(app) } label: {
+                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 28)
                         .padding(4)
                         .background {
-                            if content.current == .miniApp(app.id) {
+                            if app.destination != nil && content.current == app.destination {
                                 Circle().fill(theme.accent.opacity(0.15))
                             }
                         }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(app.name)
-                .unpinMenu(from: .sidebar) { content.unpin(app.id) }
+                .unpinMenu(from: .sidebar) { content.unpin(app.ref) }
             }
             Spacer(minLength: 8)
             icon("gearshape", label: "Settings", destination: .settings)

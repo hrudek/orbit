@@ -80,6 +80,56 @@ targets:
           - CFBundleURLName: dev.rudek.orbit
             CFBundleURLSchemes:
               - orbit
+        # Apps Orbit's shortcuts can check with canOpenURL: the schemes of ShortcutCatalog, in its order (max. 50).
+        LSApplicationQueriesSchemes:
+          - shortcuts
+          - message
+          - sms
+          - maps
+          - music
+          - podcasts
+          - photos-redirect
+          - calshow
+          - x-apple-reminderkit
+          - mobilenotes
+          - shareddocuments
+          - x-apple-health
+          - shoebox
+          - com.apple.home
+          - itms-apps
+          - ibooks
+          - t3code
+          - spotify
+          - whatsapp
+          - tg
+          - sgnl
+          - instagram
+          - youtube
+          - nflx
+          - slack
+          - discord
+          - twitter
+          - fb
+          - linkedin
+          - reddit
+          - comgooglemaps
+          - googlegmail
+          - googlechrome
+          - notion
+          - obsidian
+          - things
+          - todoist
+          - zoomus
+          - msteams
+          - ms-outlook
+          - uber
+          - github
+          - onepassword
+          - strava
+          - duolingo
+          - dbnavigator
+          - claude
+          - chatgpt
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
