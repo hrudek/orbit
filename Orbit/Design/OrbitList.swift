@@ -8,16 +8,23 @@ struct OrbitList<Content: View>: View {
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
-        List {
-            Group { content }
-                .listRowBackground(theme.rowFill)
-                .listRowSeparatorTint(theme.primary.opacity(theme.night ? 0.1 : 0.08))
+        // The list sits beside a side safe area such as the iPhone Duo's system column rather than under it: a
+        // list reaching under it lays its rows out to the screen edge but clips their fill at the safe area.
+        GeometryReader { proxy in
+            List {
+                Group { content }
+                    .listRowBackground(theme.rowFill)
+                    .listRowSeparatorTint(theme.primary.opacity(theme.night ? 0.1 : 0.08))
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .contentMargins(.top, 4, for: .scrollContent)
+            .tint(theme.accent)
+            .padding(.leading, proxy.safeAreaInsets.leading)
+            .padding(.trailing, proxy.safeAreaInsets.trailing)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .contentMargins(.horizontal, 16, for: .scrollContent)
-        .contentMargins(.top, 4, for: .scrollContent)
-        .tint(theme.accent)
+        .ignoresSafeArea(.container, edges: .horizontal)
     }
 }
 
