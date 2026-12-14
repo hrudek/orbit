@@ -54,7 +54,7 @@ struct OrbitSidebar: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            OrbitLogo(size: 18)
+            OrbitLogo(size: 22)
             Text("Orbit")
                 .font(.headline)
             Spacer()
