@@ -15,7 +15,9 @@ enum TransientFailure {
     private static let posixCodes: Set<Int> = [53, 54, 57, 60]
     /// Executor tool errors that name a timeout or an unreachable service.
     private static let toolHints = ["timeout", "timed out", "temporarily", "unavailable", "econnreset", "socket hang up",
-                                    "network", "502", "503", "504"]
+                                    "network"]
+    /// Gateway statuses, as whole words only: "revision 503" or an id with these digits is no outage.
+    private static let toolStatuses: Set<Substring> = ["502", "503", "504"]
 
     static func isTransient(_ error: any Error) -> Bool {
         switch error {
@@ -27,6 +29,7 @@ enum TransientFailure {
             case .toolFailed(let message):
                 let lower = message.lowercased()
                 return toolHints.contains { lower.contains($0) }
+                    || lower.split { !$0.isLetter && !$0.isNumber }.contains(where: toolStatuses.contains)
             default: return false
             }
         case let error as AIError:
