@@ -1,9 +1,8 @@
 name: Simulator
 run-name: "Simulator · ${{ github.event_name == 'pull_request' && format('PR #{0}', github.event.number) || github.ref_name }}"
 
+# Not on pushes to main: the PR already ran it on the same code, and the TestFlight build compiles main again.
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, labeled]
