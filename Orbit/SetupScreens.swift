@@ -34,34 +34,34 @@ struct WidgetsScreen: View {
         OrbitList {
             Section {
                 Steps([
-                    "Halte eine freie Stelle auf dem Home-Bildschirm gedrückt und tippe auf „Bearbeiten“, dann auf „Widget hinzufügen“.",
-                    "Suche „Orbit“ und wähle das Widget „App“ in der gewünschten Größe.",
-                    "Halte das Widget gedrückt, tippe auf „Widget bearbeiten“ und wähle die App.",
+                    "Touch and hold an empty spot on the Home Screen, then tap Edit and Add Widget.",
+                    "Search for Orbit and choose the “App” widget in the size you want.",
+                    "Touch and hold the widget, tap Edit Widget and choose the app.",
                 ])
             } header: {
-                Text("Home-Bildschirm")
+                Text("Home Screen")
             }
             Section {
                 Steps([
-                    "Halte den Sperrbildschirm gedrückt und tippe auf „Anpassen“, dann auf „Sperrbildschirm“.",
-                    "Tippe auf den Widget-Bereich und wähle unter „Orbit“ das Widget „App“.",
-                    "Tippe auf das Widget und wähle die App.",
+                    "Touch and hold the Lock Screen, then tap Customize and Lock Screen.",
+                    "Tap the widget area and, under Orbit, choose the “App” widget.",
+                    "Tap the widget and choose the app.",
                 ])
             } header: {
-                Text("Sperrbildschirm")
+                Text("Lock Screen")
             }
-            Section("Apps mit Widget") {
+            Section("Apps with a widget") {
                 let withWidgets = apps.filter { !$0.widgets.families.isEmpty }
                 ForEach(withWidgets) { app in
                     HStack {
                         MiniAppRow(app: app)
                         Spacer()
-                        Button("Vorschau") { showPreview(app) }
+                        Button("Preview") { showPreview(app) }
                             .buttonStyle(.bordered)
                     }
                 }
                 if withWidgets.isEmpty {
-                    Text("Keine App bringt ein Widget mit.")
+                    Text("No app includes a widget.")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -143,48 +143,48 @@ struct HealthScreen: View {
             if state != .unavailable {
                 Section {
                     Steps([
-                        "Tippe auf „Alle Health-Daten freigeben“.",
-                        "iOS zeigt ein eigenes Fenster: Tippe dort auf „Alle aktivieren“ und dann auf „Erlauben“.",
+                        "Tap Allow All Health Data.",
+                        "iOS shows its own sheet: tap Turn On All, then Allow.",
                     ])
-                    Button("Alle Health-Daten freigeben", systemImage: "checkmark.shield", action: requestAccess)
+                    Button("Allow all Health data", systemImage: "checkmark.shield", action: requestAccess)
                 } header: {
-                    Text("Freigeben")
+                    Text("Allow access")
                 } footer: {
-                    Text("Orbit kann sich den Zugriff nicht selbst geben: Nur du schaltest die Daten im Fenster von iOS frei. Orbit liest sie nur, um sie in Apps und Widgets zu zeigen, und schreibt nichts in Health. Neue Datentypen nach einem Update fragt der Knopf erneut an.")
+                    Text("Orbit can’t give itself access: only you turn data on in the iOS sheet. Orbit only reads it to show in apps and widgets, and never writes to Health. After an update, the button asks again for any new data types.")
                 }
                 Section {
                     LabeledContent("Status") {
-                        Text(recordsRequested ? "Angefragt" : "Nicht freigegeben")
+                        Text(recordsRequested ? "Requested" : "Not allowed")
                             .foregroundStyle(recordsRequested ? .green : .secondary)
                     }
                     Steps([
-                        "Tippe auf „Medikamente & Sehhilfen freigeben“.",
-                        "iOS zeigt zwei Fenster: eins für Medikamente, eins für Brillen- und Kontaktlinsenrezepte. Wähle dort aus, was Orbit sehen darf.",
+                        "Tap Allow medications & vision prescriptions.",
+                        "iOS shows two sheets: one for medications, one for glasses and contact lens prescriptions. Choose what Orbit may see.",
                     ])
-                    Button("Medikamente & Sehhilfen freigeben", systemImage: "pills", action: requestRecords)
+                    Button("Allow medications & vision prescriptions", systemImage: "pills", action: requestRecords)
                 } header: {
-                    Text("Medikamente & Sehhilfen")
+                    Text("Medications & vision prescriptions")
                 } footer: {
-                    Text("Diese Daten gibt iOS nicht mit „Alle aktivieren“ frei, sondern nur einzeln. Neue Medikamente oder Rezepte gibst du hier erneut frei. Ohne Freigabe zeigen Apps „Keine Medikamente freigegeben“.")
+                    Text("iOS doesn’t include these in Turn On All; you allow them one by one. Allow new medications or prescriptions here again. Without access, apps show “Keine Medikamente freigegeben”.")
                 }
                 Section {
-                    Button("Einstellungen öffnen", systemImage: "gear") {
+                    Button("Open Settings", systemImage: "gear") {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             openURL(url)
                         }
                     }
                 } header: {
-                    Text("Ändern")
+                    Text("Change")
                 } footer: {
-                    Text("iOS sagt Apps nicht, ob du einzelne Daten abgelehnt hast; abgelehnte Daten sehen für Orbit aus wie fehlende. Ändern kannst du das unter Einstellungen › Apps › Orbit › Health.")
+                    Text("iOS doesn’t tell apps which data you declined; declined data looks missing to Orbit. You can change this under Settings › Apps › Orbit › Health.")
                 }
-                Section("Nicht enthalten") {
-                    Text("Gesundheitsakten (Orbit braucht dafür eine eigene Berechtigung, die mit einem späteren Update kommt), Impfnachweise und Trainingsrouten.")
+                Section("Not included") {
+                    Text("Health records (Orbit needs its own permission for them, coming in a later update), vaccination records and workout routes.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             } else {
-                Text("Health ist auf diesem Gerät nicht verfügbar.")
+                Text("Health isn’t available on this device.")
                     .foregroundStyle(.secondary)
             }
         }
