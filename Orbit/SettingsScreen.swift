@@ -258,9 +258,8 @@ struct SettingsPageView<Content: View>: View {
     @Environment(\.orbitSystemColumnWidth) private var columnWidth
 
     var body: some View {
-        // The trailing edge is decided here once, for the cards and the panel alike. The safe area may or may not
-        // report the iPhone Duo's system column, so the page reserves whichever is wider, the inset or the column;
-        // reserving both would stop the panel far short of the column while the cards still run on.
+        // The trailing edge of the cards is decided here once. The safe area may or may not report the iPhone Duo's
+        // system column, so the page reserves whichever is wider, the inset or the column, never both.
         GeometryReader { proxy in
             let inset = proxy.safeAreaInsets.trailing
             let column = columnWidth > 0 ? max(inset, columnWidth) : 0
@@ -273,11 +272,11 @@ struct SettingsPageView<Content: View>: View {
             .frame(maxWidth: .infinity)
             .padding(.trailing, max(inset, column))
             .background {
-                // Elsewhere the panel runs under the trailing safe area; on the Duo it stops where the column starts.
+                // The panel runs to the screen edge, under the Duo's column too, so the column sits on the panel
+                // rather than on the wallpaper; only the cards keep clear of it.
                 Color.clear
                     .orbitSurface(.panel, in: Rectangle())
-                    .padding(.trailing, column)
-                    .ignoresSafeArea(edges: [.top, .bottom, .leading])
+                    .ignoresSafeArea()
             }
         }
         .ignoresSafeArea(.container, edges: .trailing)
