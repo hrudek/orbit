@@ -82,7 +82,7 @@ enum T3TaskRequest {
         wrap(["threadId": .string(threadID), "limit": 1])
     }
 
-    private static func wrap(_ input: JSONValue) -> JSONValue {
+    static func wrap(_ input: JSONValue) -> JSONValue {
         ["accountId": .string(ExecutorConfig.t3AccountID), "input": input]
     }
 

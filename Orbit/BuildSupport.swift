@@ -27,6 +27,9 @@ extension OrbitModel {
             return { token.end() }
         }
         builds.movedToBackground = { [weak self] in self?.askForBuildNotificationsOnce() }
+        if !demoMode {
+            builds.t3 = ExecutorT3AppBuilds(executor: executor) { [weak self] id in self?.manifest(id: id) }
+        }
         builds.finished = { build in
             guard UIApplication.shared.applicationState != .active else { return }
             Self.notify(build)

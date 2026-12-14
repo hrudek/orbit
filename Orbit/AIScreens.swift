@@ -367,6 +367,7 @@ struct MiniAppComposerSheet: View {
                 request = composer.instruction.trimmingCharacters(in: .whitespacesAndNewlines)
             }
             if case .finished(let id) = phase { open(id) }
+            if phase == .handedOff { dismiss() }
         }
         // While building, swiping down sends the build to the background.
         .onDisappear { composer.sheetClosed() }
@@ -427,6 +428,11 @@ struct MiniAppComposerSheet: View {
                           : "\(provider.title) is building your app …", systemImage: "sparkles")
                         .font(.subheadline)
                         .foregroundStyle(theme.primary)
+                    if let decision = composer.build?.decision {
+                        Text(BuildStatusText.explanation(for: decision))
+                            .font(.footnote)
+                            .foregroundStyle(theme.secondary)
+                    }
                     BuildSteps(done: composer.build.map(Self.stepsDone) ?? 0, working: composer.build?.state != .queued)
                     HStack(spacing: 10) {
                         Button("Continue in background", systemImage: "arrow.down.right.and.arrow.up.left") {
@@ -437,13 +443,17 @@ struct MiniAppComposerSheet: View {
                         Button("Cancel", role: .cancel) { composer.cancel() }
                             .buttonStyle(.bordered)
                     }
+                    if composer.canSwitchToT3 {
+                        Button("Build with T3 Code instead", systemImage: "terminal") { composer.switchToT3() }
+                            .buttonStyle(.bordered)
+                    }
                     Text("You can close this sheet. Orbit keeps building, adds the app to Apps and opens it when it is ready.")
                         .font(.footnote)
                         .foregroundStyle(theme.secondary)
                 }
                 .padding()
             }
-        case .finished:
+        case .finished, .handedOff:
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message):
@@ -512,7 +522,7 @@ struct MiniAppComposerSheet: View {
         case .prompting:
             Button("Change") { composer.submit() }
                 .disabled(!composer.canSubmit)
-        case .generating, .finished, .failed, .missingData:
+        case .generating, .finished, .failed, .missingData, .handedOff:
             EmptyView()
         }
     }

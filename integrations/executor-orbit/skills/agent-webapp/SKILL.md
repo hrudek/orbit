@@ -1,0 +1,359 @@
+---
+name: agent-webapp
+description: Build a web app for Orbit as a coding agent (for example a T3 Code thread Orbit started). The formatVersion 2 manifest, the window.orbit bridge, the size limit, a self-contained test harness with a mock bridge and sample data for a headless browser, publishing new apps and edits with tools.orbit.miniapps.put, and how to report back.
+---
+
+# Build a web app for Orbit as an agent
+
+Orbit is the owner's iPhone app. When a request is too big for Orbit's in-app generator (several
+screens, real logic, external APIs, games, larger CRUD apps), Orbit hands it to a coding agent with
+this guide. You write one HTML document, test it against a mock of the phone's bridge, and publish it
+through Executor. The phone syncs it on its own and opens it when it arrives.
+
+Rules:
+
+- **Never use live user data.** Test only with the harness's sample data. Do not read the owner's
+  calendar, reminders, Health data or other Orbit apps' content to "check" anything.
+- **Do not change Orbit itself** from this workspace. If the app needs something the bridge or format
+  cannot do (a new data source, a native feature), publish the best version that works now and say
+  exactly what Orbit would need in your final message.
+- Keep each app in its own folder, `apps/<app-id>/`, with `manifest.json`, the page as `index.html`
+  and the harness files. Commit there; there is no remote to push to.
+
+## 1. The manifest
+
+A web app is a manifest with `formatVersion: 2` and `web.html`. The full format is in the `miniapps`
+skill (`skills({ app: "orbit", name: "miniapps" })`, sections "Manifest" and "Web apps"). The short form:
+
+```json
+{
+  "formatVersion": 2,
+  "id": "packliste",
+  "name": "Packliste",
+  "symbol": "suitcase",
+  "tint": "teal",
+  "version": 1,
+  "summary": "Was für die Reise noch fehlt",
+  "dataBindings": [],
+  "web": { "bridgeVersion": 1, "html": "<!doctype html><html>…</html>" },
+  "widgets": {}
+}
+```
+
+- `id`: `^[a-z0-9][a-z0-9-]{0,63}$`. For a new app pick a short, unused id (`tools.orbit.miniapps.list({})`
+  shows the taken ones). For an edit, keep the id you were given.
+- `version`: `1` for a new app; for an edit the stored version plus one.
+- `symbol`: an SF Symbol name; `tint`: a color from the `miniapps` skill ("Colors").
+- `dataBindings`: `[]`, or `"calendar.today.count"` / `"reminders.open.count"` when the page reads calendar
+  or reminders, so Orbit asks for access.
+- `web.actions`: leave it out; the bridge writes reminders and events directly.
+- `widgets`: `{}`. Widgets stay declarative and are not part of an agent-built web app.
+- Texts in the app are in the owner's language (German unless the request is in another language).
+
+## 2. The page and the bridge
+
+`web.html` is one complete HTML document (`<html` or `<body>` required). Inline your CSS and JS. It
+may load libraries from a CDN over https and `fetch` https APIs (plain http is blocked; relative URLs
+load nothing). Each app has its own `localStorage`, which survives restarts: use it for the app's own
+data (lists, scores, settings).
+
+**Size:** the hard limit is 262144 UTF-8 bytes (256 KB) for `web.html`; aim for 64 KB or less. Load big
+libraries from a CDN instead of inlining them.
+
+Orbit injects `window.orbit` before the page's scripts run and sets CSS variables on `<html>`:
+`--orbit-bg`, `--orbit-surface`, `--orbit-text`, `--orbit-secondary`, `--orbit-tint`, `--orbit-radius`,
+`--orbit-font-size` and `--orbit-safe-top/right/bottom/left` (the space Orbit's floating bar covers). A
+baseline stylesheet pads `<body>` by the safe area; `web.baseStyle: false` drops it. Use the variables so
+the app follows dark mode.
+
+The bridge (bridgeVersion 1, full types in `docs/orbit.d.ts` of github.com/hrudek/orbit):
+
+```ts
+orbit.bridgeVersion            // 1
+orbit.app                      // { id, name, tint }
+orbit.theme                    // { dark, tint, colors: { background, surface, text, secondary, tint }, radius, fontSize, css }
+window.addEventListener("orbit-theme", e => …)        // theme changed, e.detail is the new theme
+
+await orbit.data.get({ source: "calendar", from?, to?, calendar? })
+// → { source, access: "granted" | "denied", today: { count, remaining }, tomorrow: { count },
+//     busyUntil, freeUntil, events: [{ id, title, start, end, allDay, location, notes, calendar, color, recurring }],
+//     calendars: [{ title, color, default }] }   (default range: today and the next 6 days)
+await orbit.data.get({ source: "reminders", includeCompleted?, list? })
+// → { source, access, counts: { open, today, overdue },
+//     items: [{ id, title, notes, due, dueHasTime, priority, list, color, completed, completedAt }],
+//     lists: [{ title, color, default }] }
+const unsubscribe = orbit.data.subscribe(() => reload())   // reminders or calendars changed
+
+await orbit.reminders.create({ title, notes?, due?, list?, priority? })
+await orbit.reminders.update(id, patch)       // null clears notes or due
+await orbit.reminders.complete(id, done = true)
+await orbit.reminders.delete(id)              // asks the user first; rejects with code "cancelled" on no
+await orbit.calendar.create({ title, start, end?, allDay?, location?, notes?, calendar? })
+await orbit.calendar.update(id, patch)
+await orbit.calendar.delete(id)               // asks first, like reminders
+orbit.close()                                 // closes the app
+```
+
+Dates come back as RFC 3339 strings with the phone's offset; pass them to `new Date()`. Send RFC 3339
+(`toISOString()`) or `"YYYY-MM-DD"` for a whole day. A rejected call is an `Error` with `code`:
+`permission_denied`, `not_found`, `invalid_params`, `rate_limited`, `unavailable` or `cancelled`. With
+access denied, counts are `null` and lists empty: show a friendly empty state, never a blank page.
+
+There is no bridge for Health, contacts, location or notifications in web apps yet. An app that needs
+them is an Orbit change: say so in your report.
+
+## 3. Test with the harness
+
+Write the two files below into `apps/<app-id>/`. `harness.mjs` puts a mock `window.orbit` with sample
+data in front of your page (the way Orbit injects the real one), writes `test.html`, and, when Playwright
+can start Chromium, opens it headless at iPhone size in light and dark mode, fails on any page error or
+`console.error`, and saves screenshots. `checks.js` is where your app's own checks go.
+
+```sh
+cd apps/<app-id>
+node harness.mjs manifest.json          # builds test.html, runs it when a browser is available
+```
+
+If it says Playwright is missing, try `npm i -D playwright && npx playwright install chromium` in the
+workspace once (or use a Chromium already on the machine). If no headless browser can run, at least run
+`tools.orbit.miniapps.validate` and open nothing else; say in your report that only validation ran.
+
+Look at the screenshots. Test the flows the request asks for in `checks.js` (tap through screens, add
+and remove items, check a game's rules); the mock records every write in `window.__orbitMock.writes`.
+
+`harness.mjs`:
+
+```js
+// Orbit web app test harness: mock window.orbit with sample data, no real user data.
+// Usage: node harness.mjs manifest.json [--no-browser]
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+const manifestPath = resolve(process.argv[2] ?? "manifest.json");
+const noBrowser = process.argv.includes("--no-browser");
+const dir = dirname(manifestPath);
+const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+const html = manifest.web?.html ?? "";
+const problems = [];
+if (manifest.formatVersion !== 2) problems.push("formatVersion must be 2");
+if (manifest.web?.bridgeVersion !== 1) problems.push("web.bridgeVersion must be 1");
+if (!/<html|<body/i.test(html)) problems.push("web.html must contain <html or <body");
+const bytes = Buffer.byteLength(html, "utf8");
+if (bytes > 262144) problems.push(`web.html is ${bytes} bytes; the limit is 262144`);
+else if (bytes > 65536) console.warn(`note: web.html is ${bytes} bytes; aim for 65536 or less`);
+if (/(src|href)=["']http:\/\//i.test(html)) problems.push("plain http is blocked; use https");
+
+const mock = `
+(() => {
+  const day = (offset, h = 0, m = 0) => { const d = new Date(); d.setHours(h, m, 0, 0); d.setDate(d.getDate() + offset); return d; };
+  const iso = (d) => { const p = (n) => String(n).padStart(2, "0"); const o = -d.getTimezoneOffset();
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes()) + ":00" +
+      (o >= 0 ? "+" : "-") + p(Math.floor(Math.abs(o) / 60)) + ":" + p(Math.abs(o) % 60); };
+  const dark = new URLSearchParams(location.search).get("dark") === "1";
+  const colors = dark
+    ? { background: "#000000", surface: "#1c1c1e", text: "#ffffff", secondary: "#98989f", tint: "#30b0c7" }
+    : { background: "#f2f2f7", surface: "#ffffff", text: "#000000", secondary: "#6c6c70", tint: "#30b0c7" };
+  const css = { "--orbit-bg": colors.background, "--orbit-surface": colors.surface, "--orbit-text": colors.text,
+    "--orbit-secondary": colors.secondary, "--orbit-tint": colors.tint, "--orbit-radius": "12px", "--orbit-font-size": "17px",
+    "--orbit-safe-top": "59px", "--orbit-safe-right": "0px", "--orbit-safe-bottom": "34px", "--orbit-safe-left": "0px" };
+  for (const [k, v] of Object.entries(css)) document.documentElement.style.setProperty(k, v);
+  document.documentElement.style.background = colors.background;
+  const calendars = [{ title: "Privat", color: "#34c759", default: true }, { title: "Arbeit", color: "#007aff", default: false }];
+  const lists = [{ title: "Erinnerungen", color: "#ff9500", default: true }, { title: "Einkauf", color: "#af52de", default: false }];
+  let nextId = 100;
+  const events = [
+    { id: "e1", title: "Standup", start: iso(day(0, 9)), end: iso(day(0, 9, 15)), allDay: false, location: null, notes: null, calendar: "Arbeit", color: "#007aff", recurring: true },
+    { id: "e2", title: "Mittagessen mit Alex", start: iso(day(0, 12, 30)), end: iso(day(0, 13, 30)), allDay: false, location: "Café Mitte", notes: null, calendar: "Privat", color: "#34c759", recurring: false },
+    { id: "e3", title: "Zahnarzt", start: iso(day(1, 8)), end: iso(day(1, 9)), allDay: false, location: null, notes: "Karte mitnehmen", calendar: "Privat", color: "#34c759", recurring: false },
+    { id: "e4", title: "Urlaub", start: iso(day(3)), end: iso(day(5)), allDay: true, location: null, notes: null, calendar: "Privat", color: "#34c759", recurring: false },
+  ];
+  const reminders = [
+    { id: "r1", title: "Milch kaufen", notes: null, due: iso(day(0)), dueHasTime: false, priority: 0, list: "Einkauf", color: "#af52de", completed: false, completedAt: null },
+    { id: "r2", title: "Steuer abgeben", notes: "Belege im Ordner", due: iso(day(-1, 18)), dueHasTime: true, priority: 1, list: "Erinnerungen", color: "#ff9500", completed: false, completedAt: null },
+    { id: "r3", title: "Pflanzen gießen", notes: null, due: null, dueHasTime: null, priority: 0, list: "Erinnerungen", color: "#ff9500", completed: false, completedAt: null },
+    { id: "r4", title: "Paket abholen", notes: null, due: iso(day(-2)), dueHasTime: false, priority: 0, list: "Erinnerungen", color: "#ff9500", completed: true, completedAt: iso(day(-1, 10)) },
+  ];
+  const state = { access: { calendar: "granted", reminders: "granted" }, confirmDeletes: true, writes: [], closed: false };
+  const listeners = new Set();
+  const changed = () => setTimeout(() => { listeners.forEach((l) => l()); window.dispatchEvent(new Event("orbit-data-changed")); }, 0);
+  const fail = (code, message) => { const e = new Error(message); e.code = code; return Promise.reject(e); };
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const isDay = (s) => typeof s === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(s);
+  const toIso = (s) => (s == null ? s : isDay(s) ? iso(new Date(s + "T00:00:00")) : iso(new Date(s)));
+  const startOfToday = day(0), endOfToday = day(1);
+  const within = (d, a, b) => new Date(d) >= a && new Date(d) < b;
+  const get = (query = {}) => {
+    if (query.source === "calendar") {
+      if (state.access.calendar !== "granted") return Promise.resolve({ source: "calendar", access: "denied", today: { count: null, remaining: null }, tomorrow: { count: null }, busyUntil: null, freeUntil: null, events: [], calendars: [] });
+      const from = query.from ? new Date(query.from) : startOfToday, to = query.to ? new Date(query.to) : day(7);
+      const list = events.filter((e) => new Date(e.end) > from && new Date(e.start) < to && (!query.calendar || e.calendar === query.calendar)).sort((a, b) => new Date(a.start) - new Date(b.start));
+      const today = events.filter((e) => new Date(e.end) > startOfToday && new Date(e.start) < endOfToday);
+      const now = new Date(), current = today.find((e) => !e.allDay && new Date(e.start) <= now && new Date(e.end) > now);
+      const next = today.find((e) => !e.allDay && new Date(e.start) > now);
+      return Promise.resolve(clone({ source: "calendar", access: "granted", today: { count: today.length, remaining: today.filter((e) => new Date(e.end) > now).length },
+        tomorrow: { count: events.filter((e) => new Date(e.end) > endOfToday && new Date(e.start) < day(2)).length },
+        busyUntil: current ? current.end : null, freeUntil: !current && next ? next.start : null, events: list, calendars }));
+    }
+    if (query.source === "reminders") {
+      if (state.access.reminders !== "granted") return Promise.resolve({ source: "reminders", access: "denied", counts: { open: null, today: null, overdue: null }, items: [], lists: [] });
+      const mine = reminders.filter((r) => !query.list || r.list === query.list);
+      const open = mine.filter((r) => !r.completed);
+      const due = (r) => (r.due ? new Date(r.due) : new Date(8.64e15));
+      const items = open.sort((a, b) => due(a) - due(b)).concat(query.includeCompleted ? mine.filter((r) => r.completed) : []);
+      return Promise.resolve(clone({ source: "reminders", access: "granted", counts: { open: open.length,
+        today: open.filter((r) => r.due && within(r.due, startOfToday, endOfToday)).length,
+        overdue: open.filter((r) => r.due && new Date(r.due) < (r.dueHasTime ? new Date() : startOfToday)).length }, items, lists }));
+    }
+    return fail("invalid_params", "source must be calendar or reminders");
+  };
+  const confirmDelete = () => (state.confirmDeletes ? Promise.resolve() : fail("cancelled", "The user said no."));
+  const record = (kind, payload) => state.writes.push({ kind, ...clone(payload) });
+  const remindersApi = {
+    create(fields) {
+      if (!fields || !fields.title) return fail("invalid_params", "title is required");
+      const list = lists.find((l) => l.title === (fields.list ?? "Erinnerungen"));
+      if (!list) return fail("not_found", "no such list");
+      const r = { id: "r" + nextId++, title: fields.title, notes: fields.notes ?? null, due: toIso(fields.due ?? null),
+        dueHasTime: fields.due ? !isDay(fields.due) : null, priority: fields.priority ?? 0, list: list.title, color: list.color,
+        completed: !!fields.completed, completedAt: fields.completed ? iso(new Date()) : null };
+      reminders.push(r); record("reminders.create", fields); changed(); return Promise.resolve(clone(r));
+    },
+    update(id, patch = {}) {
+      const r = reminders.find((x) => x.id === id);
+      if (!r) return fail("not_found", "no such reminder");
+      for (const k of ["title", "notes", "priority"]) if (k in patch) r[k] = patch[k];
+      if ("due" in patch) { r.due = toIso(patch.due); r.dueHasTime = patch.due == null ? null : !isDay(patch.due); }
+      if ("list" in patch) { const l = lists.find((x) => x.title === patch.list); if (!l) return fail("not_found", "no such list"); r.list = l.title; r.color = l.color; }
+      if ("completed" in patch) { r.completed = !!patch.completed; r.completedAt = r.completed ? iso(new Date()) : null; }
+      record("reminders.update", { id, ...patch }); changed(); return Promise.resolve(clone(r));
+    },
+    complete(id, done = true) { return remindersApi.update(id, { completed: done }); },
+    delete(id) {
+      const i = reminders.findIndex((x) => x.id === id);
+      if (i < 0) return fail("not_found", "no such reminder");
+      return confirmDelete().then(() => { reminders.splice(i, 1); record("reminders.delete", { id }); changed(); return { deleted: true, id }; });
+    },
+  };
+  const calendarApi = {
+    create(fields) {
+      if (!fields || !fields.title || !fields.start) return fail("invalid_params", "title and start are required");
+      const cal = calendars.find((c) => c.title === (fields.calendar ?? "Privat"));
+      if (!cal) return fail("not_found", "no such calendar");
+      const allDay = fields.allDay ?? isDay(fields.start);
+      const start = new Date(isDay(fields.start) ? fields.start + "T00:00:00" : fields.start);
+      const end = fields.end ? new Date(isDay(fields.end) ? fields.end + "T00:00:00" : fields.end) : new Date(start.getTime() + (allDay ? 864e5 : 36e5));
+      const e = { id: "e" + nextId++, title: fields.title, start: iso(start), end: iso(end), allDay, location: fields.location ?? null,
+        notes: fields.notes ?? null, calendar: cal.title, color: cal.color, recurring: false };
+      events.push(e); record("calendar.create", fields); changed(); return Promise.resolve(clone(e));
+    },
+    update(id, patch = {}) {
+      const e = events.find((x) => x.id === id);
+      if (!e) return fail("not_found", "no such event");
+      const length = new Date(e.end) - new Date(e.start);
+      for (const k of ["title", "location", "notes", "allDay"]) if (k in patch) e[k] = patch[k];
+      if ("start" in patch) { e.start = toIso(patch.start); if (!("end" in patch)) e.end = iso(new Date(new Date(e.start).getTime() + length)); }
+      if ("end" in patch) e.end = toIso(patch.end);
+      if ("calendar" in patch) { const c = calendars.find((x) => x.title === patch.calendar); if (!c) return fail("not_found", "no such calendar"); e.calendar = c.title; e.color = c.color; }
+      record("calendar.update", { id, ...patch }); changed(); return Promise.resolve(clone(e));
+    },
+    delete(id) {
+      const i = events.findIndex((x) => x.id === id);
+      if (i < 0) return fail("not_found", "no such event");
+      return confirmDelete().then(() => { events.splice(i, 1); record("calendar.delete", { id }); changed(); return { deleted: true, id }; });
+    },
+  };
+  const theme = { dark, tint: colors.tint, colors, radius: 12, fontSize: 17, css };
+  window.__orbitMock = { state, events, reminders, writes: state.writes, setAccess: (source, value) => { state.access[source] = value; changed(); } };
+  Object.defineProperty(window, "orbit", { value: Object.freeze({
+    bridgeVersion: 1, app: { id: ${JSON.stringify(manifest.id ?? "test")}, name: ${JSON.stringify(manifest.name ?? "Test")}, tint: colors.tint },
+    theme, data: { get, subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); } },
+    reminders: remindersApi, calendar: calendarApi, close() { state.closed = true; },
+  }) });
+})();`;
+const base = manifest.web?.baseStyle === false ? "" : `<style>:where(html){color-scheme:light dark;color:var(--orbit-text);font-family:system-ui,-apple-system,sans-serif;font-size:var(--orbit-font-size,17px)}:where(body){margin:0;padding:calc(var(--orbit-safe-top) + 12px) 16px calc(var(--orbit-safe-bottom) + 16px)}:where(a){color:var(--orbit-tint)}:where(button){font:inherit;color:var(--orbit-tint);background:var(--orbit-surface);border:0;border-radius:var(--orbit-radius);padding:10px 14px}</style>`;
+const inject = `<script>${mock}</script>${base}`;
+const page = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + inject)
+  : /<html[^>]*>/i.test(html) ? html.replace(/<html[^>]*>/i, (m) => m + "<head>" + inject + "</head>") : inject + html;
+writeFileSync(join(dir, "test.html"), page);
+writeFileSync(join(dir, "index.html"), html);
+if (problems.length) { console.error("FAIL\n- " + problems.join("\n- ")); process.exit(1); }
+console.log(`wrote test.html (${bytes} bytes of web.html)`);
+if (noBrowser) process.exit(0);
+
+let chromium;
+try { ({ chromium } = await import("playwright")); } catch {
+  console.log("Playwright is not installed: only the static checks ran. Install it (npm i -D playwright && npx playwright install chromium) to run the page.");
+  process.exit(0);
+}
+const checksPath = join(dir, "checks.js");
+const checks = existsSync(checksPath) ? readFileSync(checksPath, "utf8") : "";
+let browser;
+try { browser = await chromium.launch(); } catch (e) {
+  console.log("Chromium did not start (" + e.message.split("\n")[0] + "): only the static checks ran. Try npx playwright install chromium.");
+  process.exit(0);
+}
+let failed = false;
+for (const dark of [false, true]) {
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, colorScheme: dark ? "dark" : "light", hasTouch: true, isMobile: true });
+  const tab = await context.newPage();
+  const errors = [];
+  tab.on("pageerror", (e) => errors.push("page error: " + e.message));
+  tab.on("console", (m) => { if (m.type() === "error") errors.push("console.error: " + m.text()); });
+  await tab.goto("file://" + join(dir, "test.html") + (dark ? "?dark=1" : ""));
+  await tab.waitForLoadState("networkidle").catch(() => {});
+  await tab.waitForTimeout(500);
+  if (checks) {
+    try { await new Function("page", "return (async () => {" + checks + "})()")(tab); }
+    catch (e) { errors.push("check failed: " + e.message); }
+  }
+  const shot = join(dir, dark ? "screenshot-dark.png" : "screenshot-light.png");
+  await tab.screenshot({ path: shot, fullPage: true });
+  const empty = await tab.evaluate(() => document.body.innerText.trim().length === 0 && !document.querySelector("canvas,svg,img"));
+  if (empty) errors.push("the page shows nothing");
+  console.log(`${dark ? "dark" : "light"}: ${errors.length ? "FAIL" : "ok"} (${shot})`);
+  for (const e of errors) console.log("  - " + e);
+  failed ||= errors.length > 0;
+  await context.close();
+}
+await browser.close();
+process.exit(failed ? 1 : 0);
+```
+
+`checks.js` runs once per color scheme with Playwright's `page`; throw to fail. For example:
+
+```js
+await page.getByRole("button", { name: "Hinzufügen" }).click();
+await page.getByRole("textbox").fill("Zahnbürste");
+await page.keyboard.press("Enter");
+if (!(await page.getByText("Zahnbürste").isVisible())) throw new Error("new item not shown");
+const writes = await page.evaluate(() => window.__orbitMock.writes);
+// Denied access must show an empty state, not an error:
+await page.evaluate(() => window.__orbitMock.setAccess("reminders", "denied"));
+```
+
+`window.__orbitMock` also has `events`, `reminders` and `state.confirmDeletes` (set it to `false` to make
+deletes reject with `cancelled`).
+
+## 4. Publish
+
+1. `tools.orbit.miniapps.validate({ manifest })`; fix every issue.
+2. **New app:** `tools.orbit.miniapps.put({ manifest, source, baseRevision: 0 })`. `MINIAPP_CONFLICT`
+   means the id is taken: pick another.
+3. **Edit of an existing app id:** `tools.orbit.miniapps.get({ id })`, change its manifest, set
+   `version` to the stored one plus one and keep the `id`, then
+   `tools.orbit.miniapps.put({ manifest, source, baseRevision: <revision from get> })`. On
+   `MINIAPP_CONFLICT`, get it again and merge. If `get` finds nothing (the app only lived on the phone),
+   build it from the manifest in your task with the same id and `baseRevision: 0`.
+4. `source`: exactly the string your task gives (Orbit uses it to know the build is done and that later
+   edits go back to an agent). Without one, use `"t3-code thread <your thread id>"`.
+
+Orbit syncs on its own; the app opens on the phone when the owner taps "<Name> is ready".
+
+## 5. Report back
+
+End with a short message the owner reads in T3 Code:
+
+- the app id and version you published;
+- what you tested (harness with a browser, or only validation) and what passed;
+- anything that does not work yet, and any Orbit change the app would need (new bridge call, data
+  source, native feature), one line each.

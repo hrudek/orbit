@@ -30,5 +30,9 @@ enum ExecutorConfig {
         static let miniAppGet = "tools.orbit.miniapps.get"
         static let t3ThreadLaunch = #"tools["t3-code"].t3_thread_launch"#
         static let t3ThreadRead = #"tools["t3-code"].t3_thread_read"#
+        static let t3ThreadInterrupt = #"tools["t3-code"].t3_thread_interrupt"#
+        static let t3ProjectList = #"tools["t3-code"].t3_project_list"#
+        static let t3ProjectCreate = #"tools["t3-code"].t3_project_create"#
+        static let t3ProjectUpdate = #"tools["t3-code"].t3_project_update"#
     }
 }
