@@ -22,7 +22,9 @@ calls `changes` with it; `sinceRevision: 0` returns every stored app and every d
 
 Agents learn the format from the packaged skill
 [`skills/miniapps/SKILL.md`](skills/miniapps/SKILL.md), read with
-`skills({ app: "orbit", name: "miniapps" })`. How the iOS app calls these tools is in
+`skills({ app: "orbit", name: "miniapps" })`. Coding agents that build bigger web apps for Orbit (T3 Code
+threads Orbit starts) also read [`skills/agent-webapp/SKILL.md`](skills/agent-webapp/SKILL.md): a test
+harness with a mock `window.orbit`, publishing and reporting. How the iOS app calls these tools is in
 [IOS-CLIENT.md](IOS-CLIENT.md).
 
 ## Validation

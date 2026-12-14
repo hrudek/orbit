@@ -25,6 +25,9 @@ Workflow: `validate`, fix every issue, then `put` with `source` naming yourself,
 one and `put` it again with `baseRevision` set to the `revision` from `get`, so a change made on the
 phone meanwhile is not overwritten; on `MINIAPP_CONFLICT`, `get` it again and merge.
 
+A coding agent building a bigger web app (several screens, logic, external APIs, games) also reads
+`skills({ app: "orbit", name: "agent-webapp" })`: a test harness with a mock bridge, and how to report back.
+
 ## Manifest
 
 All fields except `summary`, `state` and `web` are required. `layout` is required for `formatVersion` 1 and optional for 2, which requires `web`:
