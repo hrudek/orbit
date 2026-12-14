@@ -486,7 +486,7 @@ struct ContentView: View {
     }
 
     private func systemColumn(visible: Bool) -> SystemColumnToolbar {
-        SystemColumnToolbar(visible: visible, canGoBack: !path.isEmpty, back: goBack, home: goHome)
+        SystemColumnToolbar(visible: visible, canGoHome: !path.isEmpty, canGoBack: canGoBack, back: goBack, home: goHome)
     }
 
     private var sidebarContent: SidebarContent {
@@ -573,8 +573,20 @@ struct ContentView: View {
         }
     }
 
+    /// Back only when it differs from Home: a step back inside a web app, or a pop that leaves a window open.
+    private var canGoBack: Bool {
+        webAppWithHistory != nil || path.count >= 2
+    }
+
+    private var webAppWithHistory: String? {
+        guard case .miniApp(let id) = path.last, WebAppHistory.shared.canGoBack(id) else { return nil }
+        return id
+    }
+
     private func goBack() {
-        if !path.isEmpty {
+        if let id = webAppWithHistory {
+            WebAppHistory.shared.goBack(id)
+        } else if !path.isEmpty {
             path.removeLast()
         }
     }

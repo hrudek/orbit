@@ -210,6 +210,7 @@ struct MiniAppPrompt: Sendable {
     http is blocked, and relative URLs load nothing.
     - Each app has its own persistent localStorage and IndexedDB: use them to keep the app's own settings and entries.
     - Links (<a href> and window.open) open in Safari; the page itself never navigates away.
+    - For subpages use history.pushState and render on popstate: Orbit's Back then steps back inside the page.
     - Keep web.html small: aim for 64 KB at most (most apps need 10 to 30 KB); the hard limit is 262144 UTF-8 bytes.
 
     # window.orbit (bridgeVersion 1)
