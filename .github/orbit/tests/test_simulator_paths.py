@@ -39,6 +39,21 @@ class SimulatorPathTests(unittest.TestCase):
         self.assertTrue(paths.needs_simulator('docs/miniapp.schema.json', project))
         self.assertFalse(paths.needs_simulator('docs/executor.md', project))
 
+    def test_extended_tests_also_run_for_apple_only_tests_and_their_own_files(self):
+        for path in (
+            'OrbitTests/HealthKitTests.swift', 'OrbitTests/PermissionMappingTests.swift',
+            '.github/workflows/orbit-extended.yml', '.github/orbit/extended.sh', '.github/orbit/simulators.py',
+            'Orbit/AI/AIProvider.swift', 'project.yml', '.github/orbit/simulator.sh',
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(paths.needs_extended(path))
+        for path in ('OrbitTests/StoreTests.swift', 'README.md', 'Package.swift', 'docs/executor.md'):
+            with self.subTest(path=path):
+                self.assertFalse(paths.needs_extended(path))
+        # The smoke test on pull requests does not build the Apple-only tests.
+        self.assertFalse(paths.needs_simulator('OrbitTests/HealthKitTests.swift'))
+        self.assertFalse(paths.needs_simulator('.github/workflows/orbit-extended.yml'))
+
 
 class ChangedPathTests(unittest.TestCase):
     def git(self, *args):
