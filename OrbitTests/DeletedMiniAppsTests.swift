@@ -132,3 +132,35 @@ struct RestoreCommandTests {
         #expect(session.messages.last?.text == "I couldn’t find a deleted app called “wetter”. Deleted apps: Sleep.")
     }
 }
+
+@MainActor
+struct RestoreOfferTests {
+    let sleep = MiniAppRef(id: "sleep", name: "Sleep")
+
+    func session(deleted: [MiniAppRef], built: @escaping (String) -> Void) -> ChatSession {
+        let session = ChatSession(apps: { [] }, deleted: { deleted }) {
+            DemoChat.engine(data: FakeChatData(context: DataContext(snapshot: DataSnapshot(), locale: Locale(identifier: "en_US"))))
+        }
+        session.actions = ChatActions(build: { _, instruction in built(instruction) })
+        return session
+    }
+
+    @Test func aBuildNamedLikeADeletedAppOffersToRestoreIt() {
+        var built: [String] = []
+        let chat = session(deleted: [sleep]) { built.append($0) }
+        chat.send("Build me a Sleep app")
+        let offer = chat.messages.last!
+        #expect(offer.card == .offerRestore(sleep, "Build me a Sleep app"))
+        #expect(built.isEmpty && !chat.handedOff)
+        chat.buildOffered(in: offer)
+        #expect(built == ["Build me a Sleep app"])
+        #expect(chat.handedOff)
+    }
+
+    @Test func otherBuildsGoStraightToTheBuilder() {
+        var built: [String] = []
+        let chat = session(deleted: [sleep]) { built.append($0) }
+        chat.send("Build me a water tracker app")
+        #expect(built == ["Build me a water tracker app"])
+    }
+}

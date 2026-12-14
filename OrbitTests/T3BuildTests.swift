@@ -115,6 +115,15 @@ struct T3AppBuildRequestTests {
         #expect(prompt.contains("`hello`"))
         #expect(prompt.contains("Do not change Orbit itself"))
         #expect(!T3AppBuildRequest.prompt(instruction: "x", app: nil, source: source).contains("existing app"))
+        #expect(!prompt.contains("This is a new app"))
+    }
+
+    @Test func aNewAppReusesEarlierCodeUnderAFreshID() {
+        let source = T3AppBuildRequest.source(buildID: UUID())
+        let prompt = T3AppBuildRequest.prompt(instruction: "Schritte-App", app: nil, source: source, reservedIDs: ["sleep", "schritte"])
+        #expect(prompt.contains("First look in `apps/`"))
+        #expect(prompt.contains("fresh id"))
+        #expect(prompt.contains("schritte, sleep."))
     }
 }
 

@@ -684,12 +684,24 @@ struct ContentView: View {
         }
         switch PromptRouter.intent(of: text, apps: model.miniApps.map(MiniAppRef.init),
                                    shortcuts: model.shortcuts.map { MiniAppRef(id: $0.id, name: $0.name) }) {
-        case .build:
+        case .build where !namesDeletedApp(text):
             compose(nil, instruction: text)
+        case .build:
+            // Named like a deleted app: the chat offers to restore it first.
+            ask(text)
         case .change(let app):
             compose(model.manifest(id: app.id), instruction: text)
         case .answer, .manage, .reply, .shortcut:
             ask(text)
+        }
+    }
+
+    /// The prompt contains the full name of an app deleted on this phone.
+    private func namesDeletedApp(_ text: String) -> Bool {
+        let words = PromptWords(text)
+        return model.deletedApps.contains { entry in
+            let name = PromptWords(entry.manifest.name).all
+            return !name.isEmpty && words.phraseIndex(name.joined(separator: " ")) != nil
         }
     }
 

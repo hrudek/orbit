@@ -74,6 +74,9 @@ final class ChatSession: Identifiable {
         /// No known app has the name: add the Shortcuts-app fallback? A yes, typed or tapped, adds it; another
         /// app's name adds that one instead.
         case confirmFallback(AppShortcut, PinPlace?)
+        /// A new app named like one deleted on this phone: restore that one, or build the new one with this
+        /// instruction.
+        case offerRestore(MiniAppRef, String)
     }
 
     enum Phase: Equatable {
@@ -334,6 +337,38 @@ final class ChatSession: Identifiable {
     // MARK: Building
 
     private func handOff(_ app: MiniAppRef?, _ instruction: String) {
+        if app == nil, let deleted = deletedApp(namedIn: instruction) {
+            actions.log("Chat: restore offered")
+            messages.append(Message(role: .assistant,
+                                    text: "You deleted “\(deleted.name)” earlier. Restore it as it was, or build a new one?",
+                                    card: .offerRestore(deleted, instruction)))
+            return
+        }
+        build(nil, instruction)
+    }
+
+    /// The deleted app whose full name the instruction contains ("baue mir wieder eine Schritte-App").
+    func deletedApp(namedIn instruction: String) -> MiniAppRef? {
+        let words = PromptWords(instruction)
+        return deleted().first { app in
+            let name = PromptWords(app.name).all
+            return !name.isEmpty && words.phraseIndex(name.joined(separator: " ")) != nil
+        }
+    }
+
+    /// "Restore" on the offer: the deleted app comes back.
+    func restoreOffered(in message: Message) {
+        guard case .offerRestore(let app, _) = message.card, resolve(message) else { return }
+        restore(app)
+    }
+
+    /// "Build new" on the offer: the builder starts with the instruction after all.
+    func buildOffered(in message: Message) {
+        guard case .offerRestore(_, let instruction) = message.card, resolve(message) else { return }
+        build(nil, instruction)
+    }
+
+    private func build(_ app: MiniAppRef?, _ instruction: String) {
         actions.log(app == nil ? "Chat: build requested" : "Chat: change requested")
         handedOff = true
         messages.append(Message(role: .assistant, text: app.map { "Opening the builder for “\($0.name)” …" }

@@ -35,7 +35,9 @@ enum T3AppBuildRequest {
 
     /// The first prompt: the request, the app to change, how to build, test, publish and report. It carries no
     /// user data: only the request and, for an edit, the app's manifest.
-    static func prompt(instruction: String, app: MiniAppManifest?, source: String) -> String {
+    /// `reservedIDs`: ids a new app must not take, the installed apps and the ones deleted on the phone that can
+    /// still be restored.
+    static func prompt(instruction: String, app: MiniAppManifest?, source: String, reservedIDs: Set<String> = []) -> String {
         var parts = ["Build a web app for Orbit, the owner's iPhone app. The request, as typed on the phone:\n\n\(instruction)"]
         if let app {
             var edit = """
@@ -46,6 +48,16 @@ enum T3AppBuildRequest {
                 edit += " The phone's current manifest, in case Executor does not have it yet:\n```json\n\(String(decoding: json, as: UTF8.self))\n```"
             }
             parts.append(edit)
+        } else {
+            var reuse = """
+            This is a new app. First look in `apps/` of this workspace for an earlier app that fits the request \
+            (apps deleted in Orbit keep their code here). If one fits, start from its code, but give the new app a \
+            fresh id of its own and say which app you started from.
+            """
+            if !reservedIDs.isEmpty {
+                reuse += " These ids are taken on the phone, also by deleted apps it can restore: \(reservedIDs.sorted().joined(separator: ", "))."
+            }
+            parts.append(reuse)
         }
         parts.append("""
         How to work:
@@ -181,10 +193,13 @@ protocol T3AppBuilding: AnyObject {
 final class ExecutorT3AppBuilds: T3AppBuilding {
     private let executor: ExecutorService
     private let manifest: @MainActor (String) -> MiniAppManifest?
+    private let reservedIDs: @MainActor () -> Set<String>
 
-    init(executor: ExecutorService, manifest: @escaping @MainActor (String) -> MiniAppManifest?) {
+    init(executor: ExecutorService, manifest: @escaping @MainActor (String) -> MiniAppManifest?,
+         reservedIDs: @escaping @MainActor () -> Set<String> = { [] }) {
         self.executor = executor
         self.manifest = manifest
+        self.reservedIDs = reservedIDs
     }
 
     var isAvailable: Bool { executor.canBuildWithT3 }
@@ -194,7 +209,8 @@ final class ExecutorT3AppBuilds: T3AppBuilding {
     }
 
     func launch(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> (task: T3Task, notice: String?) {
-        try await executor.launchAppBuild(instruction: request.instruction, app: request.current, source: source, requestID: requestID)
+        try await executor.launchAppBuild(instruction: request.instruction, app: request.current, source: source,
+                                          reservedIDs: request.current == nil ? reservedIDs() : [], requestID: requestID)
     }
 
     func refresh(_ task: T3Task) async throws -> T3Task {

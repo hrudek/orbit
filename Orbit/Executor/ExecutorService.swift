@@ -422,13 +422,13 @@ final class ExecutorService {
     }
 
     /// Starts a T3 Code thread that builds and publishes the app; it also shows under "Aufgaben".
-    func launchAppBuild(instruction: String, app: MiniAppManifest?, source: String,
+    func launchAppBuild(instruction: String, app: MiniAppManifest?, source: String, reservedIDs: Set<String> = [],
                         requestID: UUID) async throws -> (task: T3Task, notice: String?) {
         do {
             var (workspace, notice) = try await appsWorkspace()
             let accountID = try await t3AccountID()
             let title = T3AppBuildRequest.title(instruction: instruction, app: app)
-            let message = T3AppBuildRequest.prompt(instruction: instruction, app: app, source: source)
+            let message = T3AppBuildRequest.prompt(instruction: instruction, app: app, source: source, reservedIDs: reservedIDs)
             let value: JSONValue
             do {
                 value = try await performT3(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
