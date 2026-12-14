@@ -9,6 +9,9 @@ final class OrbitModel {
     static let shared = OrbitModel()
 
     private(set) var miniApps: [MiniAppManifest] = []
+    /// Earlier versions of each mini-app; `historyRevision` makes views read them again after a change.
+    private let history = MiniAppHistory.shared
+    private var historyRevision = 0
     /// Shortcuts that open other installed apps, on this phone (Executor does not sync them yet).
     private(set) var shortcuts: [AppShortcut] = []
     /// Mini-apps and shortcuts pinned to the dock (and F's arc) and to the sidebar, on this phone.
@@ -81,13 +84,35 @@ final class OrbitModel {
     /// Own mini-apps also go to Executor when "In Executor speichern" is on.
     /// `base` is the version an edit started from, so a sync that changed the mini-app meanwhile
     /// turns the save into a conflict instead of losing Executor's version.
+    /// The version it replaces goes to the app's history first, so "Restore Previous Version" can bring it back.
     func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) throws {
+        let replaced = self.manifest(id: manifest.id)
         try executor.save(manifest, base: base)
+        if let replaced, replaced != manifest {
+            try? history.record(replaced)
+            historyRevision += 1
+        }
         miniAppsChanged()
+    }
+
+    /// Earlier versions of the mini-app, newest first.
+    func history(of id: String) -> [MiniAppHistory.Entry] {
+        _ = historyRevision
+        return history.entries(id: id)
+    }
+
+    /// Saves the earlier version as the app's next version, so the one it replaces stays in the history.
+    func restore(_ entry: MiniAppHistory.Entry) throws {
+        guard let current = manifest(id: entry.manifest.id) else { return }
+        try save(MiniAppHistory.restoring(entry, over: current), base: current)
+        try? history.remove(entry)
+        historyRevision += 1
     }
 
     func delete(id: String) async throws {
         try await executor.delete(id: id)
+        try? history.delete(id: id)
+        historyRevision += 1
         pins.remove(.miniApp(id))
         savePins()
         miniAppsChanged()
