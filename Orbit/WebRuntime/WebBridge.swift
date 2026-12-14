@@ -35,6 +35,7 @@ enum WebBridgeCall: Equatable {
     case createEvent(WebEventChange)
     case updateEvent(id: String, WebEventChange)
     case deleteEvent(id: String)
+    case haptic(WebHaptic)
     case close
 
     static let maxBytes = 16 * 1024
@@ -91,6 +92,12 @@ enum WebBridgeCall: Equatable {
         case "calendar.delete":
             try params.only(["id"])
             return .deleteEvent(id: try params.id())
+        case "haptic":
+            try params.only(["style"])
+            guard let name = params.values["style"]?.string, let style = WebHaptic(rawValue: name) else {
+                throw WebBridgeError(.invalidParams, "haptic: style must be one of \(WebHaptic.allCases.map(\.rawValue).joined(separator: ", "))")
+            }
+            return .haptic(style)
         case "close":
             return .close
         default:
@@ -188,6 +195,11 @@ private struct Params {
     }
 }
 
+/// The feedback `orbit.haptic(style)` plays: an impact, a selection tick or a notification.
+enum WebHaptic: String, CaseIterable, Sendable {
+    case light, medium, heavy, selection, success, warning, error
+}
+
 /// The data a page can read: one source at a time.
 enum WebDataSource: String, CaseIterable {
     case calendar, reminders
@@ -219,6 +231,7 @@ final class WebBridge {
 
     enum Outcome: Equatable {
         case reply(JSONValue)
+        case haptic(WebHaptic)
         case close
     }
 
@@ -252,6 +265,8 @@ final class WebBridge {
         switch call {
         case .close:
             return .close
+        case .haptic(let style):
+            return .haptic(style)
         case .reminders(let includeCompleted, let list):
             return .reply(try await reminders(includeCompleted: includeCompleted, list: list))
         case .calendar(let from, let to, let name):

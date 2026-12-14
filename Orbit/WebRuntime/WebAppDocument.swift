@@ -43,7 +43,7 @@ enum WebAppDocument {
     static let systemStyle = """
     html{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;touch-action:manipulation}\
     *,*::before,*::after{-webkit-tap-highlight-color:transparent!important;-webkit-touch-callout:none!important;\
-    -webkit-user-select:none!important;user-select:none!important;-webkit-user-drag:none}\
+    -webkit-user-select:none!important;user-select:none!important}img:not([draggable=true]),a:not([draggable=true]){-webkit-user-drag:none}\
     input,textarea,select,[contenteditable],[contenteditable] *{-webkit-user-select:text!important;\
     user-select:text!important;-webkit-touch-callout:default!important}
     """
@@ -58,7 +58,7 @@ enum WebAppDocument {
     /// Orbit's element defaults, before the page's own CSS; zero specificity so any page rule wins.
     /// `web.baseStyle: false` leaves them out.
     static let baseStyle = """
-    <style id="orbit-base">:where(html){background:transparent;color:var(--orbit-text);font-size:var(--orbit-font-size,17px)}\
+    <style id="orbit-base">:where(*,*::before,*::after){box-sizing:border-box}:where(html){background:transparent;color:var(--orbit-text);font-size:var(--orbit-font-size,17px)}\
     :where(body){margin:0;padding:calc(var(--orbit-safe-top,0px) + 12px) calc(var(--orbit-safe-right,0px) + 16px) \
     calc(var(--orbit-safe-bottom,0px) + 16px) calc(var(--orbit-safe-left,0px) + 16px)}\
     :where(a){color:var(--orbit-tint)}:where(button){font:inherit;color:var(--orbit-tint);background:var(--orbit-surface);\
@@ -69,7 +69,7 @@ enum WebAppDocument {
     /// fallback theme variables, safe-area helpers and list, card, button, input and checkbox styles in Orbit's
     /// look. Zero specificity, after the base style, so the page's own rules still win.
     static let kitCSS = """
-    :where(*,*::before,*::after){box-sizing:border-box}\
+    :where(.orbit-list,.orbit-row,.orbit-card,.orbit-button,.orbit-input,.orbit-checkbox){box-sizing:border-box}\
     :where(:root){--orbit-tint:#007aff;--orbit-bg:light-dark(#f2f2f7,#000);--orbit-surface:light-dark(#fff,#1c1c1e);\
     --orbit-text:light-dark(#000,#fff);--orbit-secondary:light-dark(#6c6c70,#98989f);--orbit-radius:12px;\
     --orbit-separator:color-mix(in srgb,var(--orbit-secondary) 28%,transparent);\
@@ -131,7 +131,10 @@ enum WebAppDocument {
           if (meta.getAttribute("content") !== content) meta.setAttribute("content", content);
         }
       };
-      new MutationObserver(fix).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["content", "name"] });
+      const isMeta = (node) => node.nodeName === "META" || (node.nodeType === 1 && node.querySelector("meta") !== null);
+      const touchesMeta = (record) => record.type === "attributes" ? record.target.nodeName === "META" : [...record.addedNodes].some(isMeta);
+      new MutationObserver((records) => { if (records.some(touchesMeta)) fix(); })
+        .observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["content", "name"] });
       document.addEventListener("DOMContentLoaded", fix);
       for (const type of ["gesturestart", "gesturechange"]) document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
     })();
@@ -159,7 +162,9 @@ enum WebAppDocument {
             "bridgeVersion": .int(MiniAppWeb.currentBridgeVersion),
         ])
         let json = (try? boot.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-        return bridgeScript.replacingOccurrences(of: "__ORBIT_BOOT__", with: json)
+        let haptics = (try? JSONValue.array(WebHaptic.allCases.map { .string($0.rawValue) }).encoded())
+            .map { String(decoding: $0, as: UTF8.self) } ?? "[]"
+        return bridgeScript.replacingOccurrences(of: "__ORBIT_BOOT__", with: json).replacingOccurrences(of: "__ORBIT_HAPTICS__", with: haptics)
     }
 
     /// The JavaScript to run when reminders or calendars changed.
@@ -221,6 +226,7 @@ enum WebAppDocument {
         delete(id) { return typeof id === "string" ? call(`${kind}.delete`, { id }) : invalid(`orbit.${kind}.delete takes an id`); },
       });
       const reminders = writes("reminders"), calendar = writes("calendar");
+      const haptics = __ORBIT_HAPTICS__;
       const orbit = Object.freeze({
         bridgeVersion: boot.bridgeVersion,
         app: Object.freeze(boot.app),
@@ -247,6 +253,10 @@ enum WebAppDocument {
           },
         }),
         calendar,
+        haptic(style = "success") {
+          if (!haptics.includes(style)) throw new TypeError(`orbit.haptic takes one of ${haptics.join(", ")}`);
+          call("haptic", { style }).catch(() => {});
+        },
         close() { call("close", {}).catch(() => {}); },
       });
       Object.defineProperty(window, "orbit", { value: orbit, enumerable: true });

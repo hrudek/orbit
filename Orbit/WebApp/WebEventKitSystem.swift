@@ -162,20 +162,18 @@ final class WebEventKitSystem: WebSystem, @unchecked Sendable {
         return lists(.event)
     }
 
-    /// `<eventIdentifier>|<start in Unix seconds>`: the occurrence of a repeating event.
+    /// The occurrence a `WebEventID` names. A stale id of a repeating event is not found, so a write never hits
+    /// another occurrence; a single event is still found after it moved.
     private func find(event id: String) throws -> EKEvent {
-        let parts = id.split(separator: "|", omittingEmptySubsequences: false)
-        if parts.count >= 2, let seconds = TimeInterval(parts.last!) {
-            let identifier = parts.dropLast().joined(separator: "|")
-            let start = Date(timeIntervalSince1970: seconds)
-            let predicate = store.predicateForEvents(withStart: start.addingTimeInterval(-1), end: start.addingTimeInterval(1), calendars: nil)
-            if let match = store.events(matching: predicate).first(where: {
-                $0.eventIdentifier == identifier && Int($0.startDate.timeIntervalSince1970) == Int(seconds)
-            }) {
-                return match
-            }
-            if let event = store.event(withIdentifier: identifier) { return event }
+        guard let parsed = WebEventID.parse(id) else { throw WebBridgeError(.notFound, "no event with that id") }
+        let identifier = parsed.identifier, start = parsed.start
+        let predicate = store.predicateForEvents(withStart: start.addingTimeInterval(-1), end: start.addingTimeInterval(1), calendars: nil)
+        if let match = store.events(matching: predicate).first(where: {
+            $0.eventIdentifier == identifier && Int($0.startDate.timeIntervalSince1970) == Int(start.timeIntervalSince1970)
+        }) {
+            return match
         }
+        if let event = store.event(withIdentifier: identifier), !event.hasRecurrenceRules { return event }
         throw WebBridgeError(.notFound, "no event with that id")
     }
 
@@ -235,7 +233,7 @@ final class WebEventKitSystem: WebSystem, @unchecked Sendable {
     static func item(_ event: EKEvent) -> WebEvent {
         let identifier = event.eventIdentifier ?? event.calendarItemIdentifier
         return WebEvent(
-            id: "\(identifier)|\(Int(event.startDate.timeIntervalSince1970))", title: event.title ?? "",
+            id: WebEventID.make(identifier: identifier, start: event.startDate), title: event.title ?? "",
             start: event.startDate, end: event.endDate, allDay: event.isAllDay, location: event.location, notes: event.notes,
             calendar: event.calendar?.title ?? "", color: event.calendar?.cgColor.flatMap(EventKitReader.hex),
             recurring: event.hasRecurrenceRules)

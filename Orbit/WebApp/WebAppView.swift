@@ -80,37 +80,35 @@ private struct WebAppContainer: UIViewRepresentable {
 }
 
 /// Which open web apps have in-page history (pages that called history.pushState), so Orbit's Back steps back
-/// inside the page before it closes the app.
+/// inside the page before it closes the app. With two pages of one app open, Back belongs to the newest.
 @MainActor @Observable
 final class WebAppHistory {
     static let shared = WebAppHistory()
     private(set) var backable: Set<String> = []
-    @ObservationIgnored private var webViews: [String: WeakWebView] = [:]
+    @ObservationIgnored private var pages = WebPageRegistry<WKWebView>()
 
     func canGoBack(_ id: String) -> Bool { backable.contains(id) }
 
     func goBack(_ id: String) {
-        webViews[id]?.webView?.goBack()
+        pages.current(id)?.goBack()
     }
 
     fileprivate func track(_ id: String, _ webView: WKWebView) {
-        webViews[id] = WeakWebView(webView: webView)
-        update(id, webView)
+        pages.add(webView, for: id)
+        refresh(id)
     }
 
     fileprivate func update(_ id: String, _ webView: WKWebView) {
-        guard webViews[id]?.webView === webView else { return }
-        if webView.canGoBack { backable.insert(id) } else { backable.remove(id) }
+        if pages.current(id) === webView { refresh(id) }
     }
 
     fileprivate func forget(_ id: String, _ webView: WKWebView) {
-        guard webViews[id]?.webView === webView else { return }
-        webViews[id] = nil
-        backable.remove(id)
+        pages.remove(webView, for: id)
+        refresh(id)
     }
 
-    private struct WeakWebView {
-        weak var webView: WKWebView?
+    private func refresh(_ id: String) {
+        if pages.current(id)?.canGoBack == true { backable.insert(id) } else { backable.remove(id) }
     }
 }
 
@@ -128,6 +126,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var restarts = 0
     private var reportedErrors = 0
     private var historyObservation: NSKeyValueObservation?
+    private var pendingQuestion: PendingQuestion?
     private let log = OrbitLog(source: .app, category: "webapp")
 
     init(app: MiniAppManifest) {
@@ -220,6 +219,10 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func tearDown() {
+        if let pendingQuestion, pendingQuestion.isOpen {
+            pendingQuestion.alert?.dismiss(animated: false)
+            pendingQuestion.answer(false)
+        }
         guard let webView else { return }
         historyObservation = nil
         WebAppHistory.shared.forget(app.id, webView)
@@ -242,6 +245,9 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         case .success(.reply(let value)):
             guard let data = try? value.encoded() else { return (nil, WebBridgeError(.unavailable, "no reply").reply) }
             return (String(decoding: data, as: UTF8.self), nil)
+        case .success(.haptic(let style)):
+            ActionRunner.haptic(style.rawValue)
+            return ("null", nil)
         case .success(.close):
             close()
             return ("null", nil)
@@ -260,15 +266,19 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    /// The native yes/no question before a delete. No answer (nothing to present on) counts as no.
+    /// The native yes/no question before a delete. No answer (nothing to present on, another question open, the
+    /// alert could not be shown, the app closed) counts as no.
     private func ask(_ confirmation: WebConfirmation) async -> Bool {
-        guard var presenter = webView?.window?.rootViewController else { return false }
+        guard pendingQuestion?.isOpen != true, var presenter = webView?.window?.rootViewController else { return false }
         while let presented = presenter.presentedViewController, !presented.isBeingDismissed { presenter = presented }
         return await withCheckedContinuation { continuation in
             let alert = UIAlertController(title: WebConfirmation.question, message: confirmation.message, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { _ in continuation.resume(returning: false) })
-            alert.addAction(UIAlertAction(title: confirmation.action, style: .destructive) { _ in continuation.resume(returning: true) })
+            let question = PendingQuestion(alert: alert, continuation: continuation)
+            alert.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { _ in question.answer(false) })
+            alert.addAction(UIAlertAction(title: confirmation.action, style: .destructive) { _ in question.answer(true) })
+            pendingQuestion = question
             presenter.present(alert, animated: true)
+            if alert.presentingViewController == nil { question.answer(false) }
         }
     }
 
@@ -287,25 +297,29 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     // MARK: Navigation
 
-    /// The main frame loads Orbit's document once and never leaves it: a tapped link or a new window opens in
-    /// Safari (or the app the URL belongs to), anything else is cancelled. Frames inside the page load freely.
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-        if action.shouldPerformDownload { return .cancel }
-        let url = action.request.url
-        if let frame = action.targetFrame, !frame.isMainFrame { return .allow }
-        if action.targetFrame != nil, !loaded, action.navigationType == .other, url?.scheme == WebAppDocument.scheme {
+        let target: WebNavigation.Target = action.targetFrame.map { $0.isMainFrame ? .mainFrame : .subframe } ?? .newWindow
+        let kind: WebNavigation.Kind = switch action.navigationType {
+        case .linkActivated: .link
+        case .backForward: .backForward
+        case .reload: .reload
+        case .formSubmitted, .formResubmitted: .formSubmission
+        default: .other
+        }
+        switch WebNavigation.decide(action.request.url, target: target, kind: kind, app: app.id, current: webView.url, loaded: loaded,
+                                    download: action.shouldPerformDownload) {
+        case .loadDocument:
             loaded = true
             return .allow
-        }
-        if action.navigationType == .backForward, url?.scheme == WebAppDocument.scheme, url?.host == app.id {
+        case .allow:
             return .allow
-        }
-        if action.targetFrame == nil || action.navigationType == .linkActivated {
-            openOutside(url)
-        } else {
+        case .openOutside:
+            openOutside(action.request.url)
+            return .cancel
+        case .cancel:
             log.info("\(app.id): blocked a navigation of the page")
+            return .cancel
         }
-        return .cancel
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
@@ -344,6 +358,25 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
             return
         }
         load()
+    }
+}
+
+/// A delete confirmation on screen; the first answer resumes the waiting call, later ones do nothing.
+@MainActor
+private final class PendingQuestion {
+    private(set) weak var alert: UIAlertController?
+    private var continuation: CheckedContinuation<Bool, Never>?
+
+    init(alert: UIAlertController, continuation: CheckedContinuation<Bool, Never>) {
+        self.alert = alert
+        self.continuation = continuation
+    }
+
+    var isOpen: Bool { continuation != nil }
+
+    func answer(_ yes: Bool) {
+        continuation?.resume(returning: yes)
+        continuation = nil
     }
 }
 
