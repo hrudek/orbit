@@ -508,6 +508,8 @@ struct MiniAppComposerSheet: View {
     let current: MiniAppManifest?
     /// The build saved the app with this id: the caller closes the sheet and opens it full screen.
     let open: (String) -> Void
+    /// Home in the Duo's system bar, as in the windows.
+    var home: (() -> Void)?
     @State private var t3Instruction: String?
     /// The request being built, shown as the user's message above the build steps.
     @State private var request = ""
@@ -670,8 +672,8 @@ struct MiniAppComposerSheet: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) { cancelButton }
         ToolbarItem(placement: .confirmationAction) { confirmButton }
-        if hasSystemColumn && keyboard.isVisible {
-            ToolbarItem(placement: .topBarTrailing) { DismissKeyboardButton() }
+        if hasSystemColumn {
+            SheetHomeItems(home: home, keyboardVisible: keyboard.isVisible)
         }
         ToolbarItemGroup(placement: .bottomBar) {
             if composer.phase == .prompting, executor.isConnected {

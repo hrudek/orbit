@@ -54,6 +54,8 @@ struct MiniAppScreen: View {
             .safeAreaBar(edge: .top, spacing: 0) {
                 if !hasSystemColumn { bar }
             }
+            .navigationTitle(hasSystemColumn ? app.name : "")
+            .navigationBarTitleDisplayMode(.inline)
             .modifier(SystemColumnToolbar(visible: hasSystemColumn, canGoHome: true, canGoBack: canGoBack,
                                           back: close, home: home) { columnActions })
             .background { background }

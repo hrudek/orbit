@@ -162,7 +162,7 @@ struct ContentView: View {
                       openDataAccess: {
                           chat = nil
                           navigate(.setup(.permissions))
-                      }) { composer in
+                      }, home: goHome) { composer in
                 composerSheet(composer) { id in
                     chatComposer = nil
                     chat = nil
@@ -1065,7 +1065,7 @@ struct ContentView: View {
     private func composerSheet(_ composer: MiniAppComposer, open: @escaping (String) -> Void) -> some View {
         MiniAppComposerSheet(composer: composer, provider: model.aiProvider ?? model.aiSettings.provider,
                              executor: model.executor, current: composer.original.flatMap { model.manifest(id: $0.id) },
-                             open: open)
+                             open: open, home: goHome)
             .environment(\.orbitTheme, theme)
             .environment(\.orbitSystemColumn, hasSystemColumn)
             .tint(theme.accent)
