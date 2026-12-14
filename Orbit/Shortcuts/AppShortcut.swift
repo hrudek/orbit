@@ -22,6 +22,8 @@ struct AppShortcut: Codable, Hashable, Sendable, Identifiable {
     var target: Target
     /// The catalog entry it was made from, if any.
     var catalogID: String?
+    /// true: `icon` shows even where the App Store icon is known (the user chose it).
+    var usesOwnIcon: Bool?
 
     init(id: String, name: String, icon: String = AppShortcut.defaultIcon, tint: MiniAppColor = .named(.blue),
          target: Target, catalogID: String? = nil) {
@@ -168,6 +170,12 @@ enum LauncherApp: Identifiable, Hashable, Sendable {
         case .miniApp(let app): app.symbol
         case .shortcut(let shortcut): shortcut.icon
         }
+    }
+
+    /// The App Store app whose icon a shortcut shows instead of `icon`.
+    var appIconID: Int? {
+        if case .shortcut(let shortcut) = self { return shortcut.appIconID }
+        return nil
     }
 
     var tint: MiniAppColor {

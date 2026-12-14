@@ -368,3 +368,87 @@ struct ShortcutChatTests {
         #expect(outcome == .answer(text: "Which app?", readings: []))
     }
 }
+
+@Suite("App Store icons")
+struct AppStoreIconTests {
+    @Test func lookupURL() {
+        #expect(AppStoreIcon.lookupURL(id: 324684580, country: "DE")?.absoluteString
+            == "https://itunes.apple.com/lookup?country=de&id=324684580")
+        #expect(AppStoreIcon.lookupURL(id: 324684580, country: "")?.absoluteString
+            == "https://itunes.apple.com/lookup?country=us&id=324684580")
+        #expect(AppStoreIcon.storefront("419") == "us")
+    }
+
+    /// The API's answer, trimmed to the fields Orbit reads.
+    @Test func readsResults() throws {
+        let apps = try AppStoreIcon.apps(from: Data("""
+        {"resultCount": 2, "results": [
+          {"trackId": 6787819824, "artworkUrl100": "https://a/100.jpg", "artworkUrl512": "https://a/512.jpg"},
+          {"trackId": 1, "artworkUrl100": "https://a/old.jpg"}
+        ]}
+        """.utf8))
+        #expect(apps.map(\.trackId) == [6787819824, 1])
+        #expect(apps[0].artworkURL?.absoluteString == "https://a/512.jpg")
+        #expect(apps[1].artworkURL?.absoluteString == "https://a/old.jpg")
+    }
+
+    @Test func oldShortcutsStillLoadAndNewFieldsRoundTrip() throws {
+        let old = try JSONDecoder().decode(AppShortcut.self, from: Data("""
+        {"id": "a", "name": "A", "icon": "star", "tint": "blue", "target": {"url": "a://"}}
+        """.utf8))
+        #expect(old.usesOwnIcon == nil && old.showsAppIcon)
+        #expect(!String(decoding: try JSONEncoder().encode(old), as: UTF8.self).contains("usesOwnIcon"))
+        var own = spotify
+        own.usesOwnIcon = true
+        #expect(try JSONDecoder().decode(AppShortcut.self, from: JSONEncoder().encode(own)) == own)
+    }
+
+    /// Only catalog apps get an App Store icon: a link by its scheme, a Shortcuts-app shortcut by its exact name.
+    @Test func whichIconShows() {
+        #expect(spotify.appIconID == 324684580)
+        #expect(LauncherApp.shortcut(spotify).appIconID == 324684580)
+        var own = spotify
+        own.usesOwnIcon = true
+        #expect(own.appIconID == nil)
+        #expect(AppShortcut(id: "w", name: "Wallet", target: .shortcut("Wallet")).appIconID == 1160481993)
+        #expect(AppShortcut(id: "m", name: "Meine Musik", target: .url("music://")).appIconID == 1108187390)
+        // A link whose scheme is not in the catalog keeps its symbol, whatever its name.
+        let others = [("Mail", "protonmail://"), ("Calendar", "x-fantastical3://"), ("Music", "deezer://"), ("Notes", "bear://"),
+                      ("Maps", "https://www.google.com/maps"), ("Overcast", "overcast://")]
+        for (name, link) in others {
+            #expect(AppShortcut(id: "x", name: name, target: .url(link)).appIconID == nil, "\(name)")
+        }
+        #expect(AppShortcut(id: "i", name: "Ivory", target: .shortcut("Ivory")).appIconID == nil)
+        // In the catalog but not in the App Store.
+        #expect(ShortcutCatalog.entry(id: "app-store")!.shortcut(id: "app-store").appIconID == nil)
+    }
+
+    @Test func catalogIDsAreUnique() {
+        let ids = ShortcutCatalog.entries.compactMap(\.appStoreID)
+        #expect(Set(ids).count == ids.count)
+        #expect(ShortcutCatalog.entry(id: "t3-code")?.appStoreID == 6787819824)
+    }
+
+    @Test func chatAddsUseTheCatalogAndTheChosenIcon() {
+        let wallet = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "Wallet", shortcutName: "Wallet"), shortcuts: [],
+                                          miniApps: [])
+        guard case .add(let added, _) = wallet else { Issue.record("no add"); return }
+        #expect(added.appIconID == 1160481993)
+        let headphones = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "Spotify", icon: "🎧"), shortcuts: [],
+                                              miniApps: [])
+        guard case .add(let own, _) = headphones else { Issue.record("no add"); return }
+        #expect(own.icon == "🎧" && own.usesOwnIcon == true && own.appIconID == nil)
+    }
+
+    @Test func chatEdits() {
+        func edited(_ command: ShortcutCommand) -> AppShortcut? {
+            let plan = ShortcutPlanner.plan(command, shortcuts: [spotify], miniApps: [])
+            guard case .update(let shortcut) = plan else { return nil }
+            return shortcut
+        }
+        let icon = edited(ShortcutCommand(action: .edit, name: "Spotify", icon: "🐘"))
+        #expect(icon?.icon == "🐘" && icon?.usesOwnIcon == true && icon?.appIconID == nil)
+        #expect(edited(ShortcutCommand(action: .edit, name: "Spotify", url: "deezer://"))?.appIconID == nil)
+        #expect(edited(ShortcutCommand(action: .edit, name: "Spotify", url: "music://"))?.appIconID == 1108187390)
+    }
+}

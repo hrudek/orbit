@@ -70,6 +70,7 @@ final class OrbitModel {
         refreshAIStatus()
         watch.start()
         sendToWatch()
+        loadAppIcons()
     }
 
     // MARK: Mini-apps
@@ -110,9 +111,16 @@ final class OrbitModel {
     func saveShortcut(_ shortcut: AppShortcut, pin place: PinPlace? = nil) throws {
         try shortcutStore.save(shortcut)
         shortcuts = shortcutStore.all()
+        loadAppIcons()
         if let place {
             try pin(.shortcut(shortcut.id), to: place)
         }
+    }
+
+    /// Fetches the App Store icons of catalog apps in the background; screenshots and demos show the symbols.
+    private func loadAppIcons() {
+        guard !demoMode else { return }
+        AppIconCache.shared.load(shortcuts)
     }
 
     func deleteShortcut(id: String) throws {
