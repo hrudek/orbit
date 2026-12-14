@@ -17,6 +17,9 @@ export const manifestSchema = {
     "widgets"
   ],
   "if": {
+    "required": [
+      "formatVersion"
+    ],
     "properties": {
       "formatVersion": {
         "const": 2

@@ -6,6 +6,39 @@ struct MiniAppPrompt: Sendable {
     var formatDocument: String
     var schema: JSONValue
 
+    /// Generation stays on formatVersion 1 until Orbit can build web apps: the schema and the document lose
+    /// their version 2 parts here, so neither the tool's input schema nor the prompt mention them.
+    init(formatDocument: String, schema: JSONValue) {
+        self.formatDocument = Self.versionOne(formatDocument)
+        self.schema = Self.versionOne(schema)
+    }
+
+    /// The validation schema (docs/miniapp.schema.json) without `web`, its `if`/`then`/`else` and formatVersion 2.
+    static func versionOne(_ schema: JSONValue) -> JSONValue {
+        guard case .object(var root) = schema else { return schema }
+        for key in ["if", "then", "else"] { root[key] = nil }
+        if case .object(var properties)? = root["properties"] {
+            properties["web"] = nil
+            properties["formatVersion"] = .object(["const": .int(1)])
+            root["properties"] = .object(properties)
+        }
+        if case .object(var defs)? = root["$defs"] {
+            defs["web"] = nil
+            root["$defs"] = .object(defs)
+        }
+        if case .array(let required)? = root["required"], !required.contains(.string("layout")) {
+            root["required"] = .array(required + [.string("layout")])
+        }
+        return .object(root)
+    }
+
+    /// The format document without its "Web apps" section.
+    static func versionOne(_ document: String) -> String {
+        guard let start = document.range(of: "## Web apps\n"),
+              let end = document.range(of: "\n## ", range: start.upperBound..<document.endIndex) else { return document }
+        return document.replacingCharacters(in: start.lowerBound..<end.lowerBound, with: "")
+    }
+
     static func bundled(in bundle: Bundle = .main) throws -> MiniAppPrompt {
         guard let docURL = bundle.url(forResource: "miniapp-format", withExtension: "md"),
               let schemaURL = bundle.url(forResource: "miniapp.schema", withExtension: "json") else {

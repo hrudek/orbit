@@ -6,7 +6,7 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["formatVersion", "id", "name", "symbol", "tint", "version", "dataBindings", "widgets"],
-  "if": { "properties": { "formatVersion": { "const": 2 } } },
+  "if": { "required": ["formatVersion"], "properties": { "formatVersion": { "const": 2 } } },
   "then": { "required": ["web"] },
   "else": { "required": ["layout"], "not": { "required": ["web"] } },
   "properties": {

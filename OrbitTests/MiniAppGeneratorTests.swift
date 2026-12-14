@@ -141,6 +141,25 @@ struct MiniAppGeneratorTests {
         #expect(ManifestExtractor.missingData(from: AIFixtures.manifestJSON) == nil)
     }
 
+    @Test func generationStaysOnFormatVersionOne() throws {
+        let full = try AIFixtures.schema()
+        #expect(full["web"] == nil && full["properties"]?["web"] != nil && full["if"] != nil)
+        let prompt = MiniAppPrompt(formatDocument: try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8),
+                                   schema: full)
+        for interactive in [true, false] {
+            let tool = AnthropicProvider.inputSchema(from: prompt.schema(interactive: interactive))
+            for key in ["if", "then", "else"] { #expect(tool[key] == nil, "\(key)") }
+            #expect(tool["properties"]?["web"] == nil)
+            #expect(tool["$defs"]?["web"] == nil)
+            #expect(tool["properties"]?["formatVersion"] == .object(["const": .int(1)]))
+            #expect(tool["required"]?.array?.contains(.string("layout")) == true)
+            let system = prompt.system(interactive: interactive)
+            #expect(!system.contains("## Web apps"))
+            #expect(!system.contains("bridgeVersion"))
+        }
+        #expect(prompt.formatDocument.contains("## Components"))
+    }
+
     @Test func readOnlyRequestsGetTheActionIdsInsteadOfTheirParameters() throws {
         let prompt = MiniAppPrompt(formatDocument: try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8),
                                    schema: try AIFixtures.schema())
