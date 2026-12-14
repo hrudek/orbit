@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The launcher: every mini-app, shortcuts and links (empty until the user adds some), and system pages.
+/// The launcher: one grid of every app (mini-apps now, shortcuts and links later; long-press pins one to the dock
+/// or the sidebar). Settings is in the sidebar and drawer.
 /// The field at the bottom finds an app, or asks Orbit when nothing matches.
 struct AppsScreen: View {
     let apps: [MiniAppManifest]
@@ -9,6 +10,8 @@ struct AppsScreen: View {
     let open: (OrbitDestination) -> Void
     let newMiniApp: () -> Void
     let ask: (String) -> Void
+    let isPinned: (String, PinPlace) -> Bool
+    let togglePin: (String, PinPlace) -> Void
     @State private var query = ""
     @Environment(\.orbitTheme) private var theme
 
@@ -22,35 +25,18 @@ struct AppsScreen: View {
         OrbitWindow(title: "Apps", icon: .system("square.grid.2x2"), close: close) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    section("Mini-apps", trailing: synced ? "synced" : nil) {
+                    section("Apps", trailing: synced ? "synced" : nil) {
                         grid {
                             ForEach(matches) { app in
                                 tile(app.name, action: { open(.miniApp(app.id)) }) {
                                     OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 56)
                                 }
+                                .contextMenu {
+                                    PinMenuItems(isPinned: { isPinned(app.id, $0) }, toggle: { togglePin(app.id, $0) })
+                                }
                             }
                             tile("New", action: newMiniApp) {
                                 OrbitSystemIcon(symbol: "plus", size: 56, dashed: true)
-                            }
-                        }
-                    }
-                    section("Shortcuts and links") {
-                        HStack(alignment: .top, spacing: 14) {
-                            OrbitSystemIcon(symbol: "link", size: 56)
-                                .opacity(0.6)
-                            Text("Shortcuts and links you add show up here. You can pin them to the dock.")
-                                .font(.footnote)
-                                .foregroundStyle(theme.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                    section("System") {
-                        grid {
-                            tile("Settings", action: { open(.settings) }) {
-                                OrbitSystemIcon(symbol: "gearshape", size: 56)
-                            }
-                            tile("Logs", action: { open(.logs) }) {
-                                OrbitSystemIcon(symbol: "list.bullet.rectangle", size: 56)
                             }
                         }
                     }

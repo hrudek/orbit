@@ -96,6 +96,8 @@ targets:
       - Orbit/LegacyBuiltins.swift
       - Orbit/Navigation.swift
       - Orbit/Design/Appearance.swift
+      - Orbit/Design/PromptSuggestion.swift
+      - Orbit/Design/AppPins.swift
       - Orbit/SetupState.swift
       - Orbit/SystemData
       - Orbit/HealthAccess.swift

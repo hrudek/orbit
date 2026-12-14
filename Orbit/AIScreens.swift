@@ -291,8 +291,13 @@ struct MiniAppComposerSheet: View {
                             Text(AIProvidersScreen.onDeviceHint)
                         }
                     }
+                    // The footer fills the empty part of the sheet: a tap there hides the keyboard.
+                    .frame(maxWidth: .infinity, minHeight: 240, alignment: .topLeading)
+                    .contentShape(.rect)
+                    .onTapGesture { focused = false }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .onAppear { focused = true }
         case .generating:
             ScrollView {
@@ -372,6 +377,10 @@ struct MiniAppComposerSheet: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) { cancelButton }
         ToolbarItem(placement: .confirmationAction) { confirmButton }
+        ToolbarItemGroup(placement: .keyboard) {
+            Spacer()
+            DismissKeyboardButton()
+        }
         ToolbarItemGroup(placement: .bottomBar) {
             if composer.phase == .preview {
                 Button("Change …", systemImage: "sparkles") { composer.refine() }

@@ -1,8 +1,8 @@
 import PhotosUI
 import SwiftUI
 
-/// Settings: appearance (design and wallpaper), connections, other screens and diagnostics. Each row
-/// opens its page on top, in the same window.
+/// Settings: the live status of each connection first, then appearance (design and wallpaper), other screens
+/// and diagnostics. Each row opens its page on top, in the same window.
 struct SettingsScreen: View {
     @Binding var design: OrbitDesign
     @Binding var wallpaper: WallpaperChoice
@@ -19,16 +19,16 @@ struct SettingsScreen: View {
     var body: some View {
         OrbitWindow(title: "Settings", subtitle: "Orbit \(version)", icon: .system("gearshape"), close: close) {
             List {
+                Section("Status") {
+                    link(.executor, title: "Executor")
+                    link(.ai, title: "AI provider")
+                    link(.permissions, title: "Data access")
+                    link(.watch, title: "Watch")
+                }
                 appearance
                 wallpaperSection
-                Section("Connections") {
-                    link(.executor, title: "Executor")
-                    link(.ai, title: "AI providers and models")
-                    link(.permissions, title: "Data access")
-                }
                 Section("On other screens") {
                     link(.widgets, title: "Widgets")
-                    link(.watch, title: "Watch")
                     link(.health, title: "Health")
                 }
                 Section("Diagnostics") {
@@ -141,9 +141,8 @@ struct SettingsScreen: View {
                 Label(title, systemImage: area.symbol)
                 Spacer()
                 if let status = statuses[area] {
-                    Text(status.text)
-                        .font(.footnote)
-                        .foregroundStyle(status.color)
+                    StatusDot(text: status.text, color: status.color)
+                        .lineLimit(1)
                 }
             }
         }
@@ -153,7 +152,7 @@ struct SettingsScreen: View {
         defer { photoItem = nil }
         do {
             guard let data = try await item.loadTransferable(type: Data.self) else { throw WallpaperPhotoError.unreadable }
-            try photo.set(data)
+            try await photo.set(data)
             wallpaper = .photo
         } catch {
             photoError = error.localizedDescription

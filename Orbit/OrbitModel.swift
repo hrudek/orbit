@@ -9,6 +9,8 @@ final class OrbitModel {
     static let shared = OrbitModel()
 
     private(set) var miniApps: [MiniAppManifest] = []
+    /// Mini-apps pinned to the dock (and F's arc) and to the sidebar, on this phone.
+    private(set) var pins = AppPins()
     private(set) var snapshot: DataSnapshot
     /// Screenshots and demos: sample data, no permission prompts (launch argument `-OrbitDemoData YES`).
     let demoMode: Bool
@@ -41,7 +43,9 @@ final class OrbitModel {
         if demoMode {
             miniAppStore.installDemoMiniApps()
         }
-        miniApps = miniAppStore.all()
+        let stored = miniAppStore.all()
+        miniApps = stored
+        pins = demoMode ? AppPinStore.demo : AppPinStore().load(migrating: stored)
         snapshot = snapshotStore.load()
         executor = ExecutorService(store: KeychainExecutorCredentialStore(), applier: MiniAppSyncApplier(store: .shared),
                                    clientVersion: Bundle.main.marketingVersion)
@@ -77,7 +81,31 @@ final class OrbitModel {
 
     func delete(id: String) async throws {
         try await executor.delete(id: id)
+        pins.remove(.miniApp(id))
+        savePins()
         miniAppsChanged()
+    }
+
+    // MARK: Pins (mini-apps for now; shortcuts will pin the same way)
+
+    func pin(_ id: String, to place: PinPlace) throws {
+        try pins.pin(.miniApp(id), to: place)
+        savePins()
+    }
+
+    func unpin(_ id: String, from place: PinPlace) {
+        pins.unpin(.miniApp(id), from: place)
+        savePins()
+    }
+
+    func movePins(in place: PinPlace, fromOffsets source: IndexSet, toOffset destination: Int) {
+        pins.move(in: place, fromOffsets: source, toOffset: destination)
+        savePins()
+    }
+
+    private func savePins() {
+        guard !demoMode else { return }
+        AppPinStore().save(pins)
     }
 
     private func miniAppsChanged() {

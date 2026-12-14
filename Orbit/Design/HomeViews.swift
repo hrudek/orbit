@@ -7,26 +7,12 @@ struct HomeActions {
     let newMiniApp: () -> Void
     /// Sends the prompt to the AI flow.
     let submit: () -> Void
-}
-
-/// A suggestion under the prompt. A chip with an instruction prefills the field; one without starts a new mini-app.
-struct PromptSuggestion: Identifiable {
-    let title: String
-    let symbol: String
-    var instruction: String?
-
-    var id: String { title }
-
-    static let bergsee = [
-        PromptSuggestion(title: "New mini-app", symbol: "plus"),
-        PromptSuggestion(title: "How did I sleep?", symbol: "moon.stars", instruction: "Show how I slept this week"),
-        PromptSuggestion(title: "Steps today", symbol: "figure.walk", instruction: "Show my steps today with a ring toward my goal"),
-    ]
-
-    static let horizon = [
-        PromptSuggestion(title: "How did I sleep?", symbol: "moon.stars", instruction: "Show how I slept this week"),
-        PromptSuggestion(title: "Build a mini-app", symbol: "sparkles"),
-    ]
+    /// Opens the chat with a question, which it answers from the phone's data.
+    let ask: (String) -> Void
+    /// Opens Settings › Executor.
+    let connectExecutor: () -> Void
+    /// Long-press on a dock or arc icon.
+    let unpinFromDock: (String) -> Void
 }
 
 /// Home in the selected design: no widget cards, only the clock, the prompt and the way into apps.
@@ -35,17 +21,68 @@ struct OrbitHome: View {
     /// The inner (unfolded) display, where the sidebar or rail sits beside home.
     let wide: Bool
     let apps: [MiniAppManifest]
+    /// The mini-apps pinned to the dock (E) or the orbit arc (F), in pin order.
+    let dockApps: [MiniAppManifest]
     @Binding var prompt: String
     let needsAttention: Bool
+    /// The drawer covers home: the Orbit button hides so it doesn't peek out beside it.
+    let drawerOpen: Bool
+    /// The sidebar or rail sits beside home (inner display, not collapsed): no Orbit button then.
+    let sidebarVisible: Bool
+    let executorConnected: Bool
     let actions: HomeActions
 
     var body: some View {
+        let chrome = HomeChrome(drawerOpen: drawerOpen, showsOrbitButton: !sidebarVisible,
+                                showsExecutorHint: apps.isEmpty && !executorConnected, dockApps: dockApps)
         switch design {
         case .bergsee:
-            BergseeHome(wide: wide, apps: apps, prompt: $prompt, needsAttention: needsAttention, actions: actions)
+            BergseeHome(wide: wide, apps: apps, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
         case .horizon:
-            HorizonHome(wide: wide, apps: apps, prompt: $prompt, needsAttention: needsAttention, actions: actions)
+            HorizonHome(wide: wide, apps: apps, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
         }
+    }
+}
+
+/// What both homes show around the clock and the prompt.
+private struct HomeChrome {
+    let drawerOpen: Bool
+    let showsOrbitButton: Bool
+    /// A fresh install: no mini-apps and Executor not connected.
+    let showsExecutorHint: Bool
+    let dockApps: [MiniAppManifest]
+}
+
+extension HomeActions {
+    /// A chip opens the mini-app it asks for when there is one, else asks its question in the chat or starts a new
+    /// mini-app.
+    @MainActor func choose(_ suggestion: PromptSuggestion, apps: [MiniAppManifest]) {
+        if let app = suggestion.existingApp(in: apps) {
+            open(.miniApp(app.id))
+        } else if let question = suggestion.question {
+            ask(question)
+        } else {
+            newMiniApp()
+        }
+    }
+}
+
+/// The one hint on an empty home: where mini-apps come from.
+private struct ExecutorHint: View {
+    let action: () -> Void
+    @Environment(\.orbitTheme) private var theme
+
+    var body: some View {
+        Button(action: action) {
+            Label("Connect Executor to sync your mini-apps", systemImage: "arrow.triangle.2.circlepath")
+                .font(.footnote)
+                .foregroundStyle(theme.primary)
+                .labelStyle(ChipLabelStyle(tint: theme.accent))
+                .padding(.horizontal, 12)
+                .frame(height: 30)
+                .orbitSurface(.panel, in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -56,6 +93,7 @@ private struct BergseeHome: View {
     let apps: [MiniAppManifest]
     @Binding var prompt: String
     let needsAttention: Bool
+    let chrome: HomeChrome
     let actions: HomeActions
     @FocusState private var focused: Bool
     @Environment(\.orbitTheme) private var theme
@@ -64,8 +102,10 @@ private struct BergseeHome: View {
         TimelineView(.everyMinute) { timeline in
             VStack(spacing: 0) {
                 HStack {
-                    if !wide {
+                    if chrome.showsOrbitButton {
                         OrbitButton(needsAttention: needsAttention, action: actions.openDrawer)
+                            .opacity(chrome.drawerOpen ? 0 : 1)
+                            .accessibilityHidden(chrome.drawerOpen)
                     }
                     Spacer()
                 }
@@ -85,21 +125,22 @@ private struct BergseeHome: View {
                 .frame(maxWidth: 520)
                 .padding(.top, 14)
                 Spacer(minLength: 16)
-                OrbitDock(apps: Array(apps.prefix(4)), openApps: { actions.open(.apps) }, open: { actions.open(.miniApp($0)) })
+                if chrome.showsExecutorHint {
+                    ExecutorHint(action: actions.connectExecutor)
+                        .padding(.bottom, 12)
+                }
+                OrbitDock(apps: chrome.dockApps, openApps: { actions.open(.apps) }, open: { actions.open(.miniApp($0)) },
+                          unpin: actions.unpinFromDock)
                     .padding(.bottom, 6)
             }
             .padding(.horizontal, 20)
             .frame(maxWidth: .infinity)
+            .dismissesKeyboardOnBackgroundTap { focused = false }
         }
     }
 
     private func choose(_ suggestion: PromptSuggestion) {
-        if let instruction = suggestion.instruction {
-            prompt = instruction
-            focused = true
-        } else {
-            actions.newMiniApp()
-        }
+        actions.choose(suggestion, apps: apps)
     }
 }
 
@@ -198,15 +239,31 @@ private struct ChipLabelStyle: LabelStyle {
     }
 }
 
-/// The dock: the Apps launcher, then the first mini-apps.
+/// The dock: the mini-apps pinned to it, then, set apart by a faint divider, the Apps launcher on the right.
 private struct OrbitDock: View {
     let apps: [MiniAppManifest]
     let openApps: () -> Void
     let open: (String) -> Void
+    let unpin: (String) -> Void
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
         HStack(spacing: 12) {
+            ForEach(apps) { app in
+                Button { open(app.id) } label: {
+                    OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 52)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(app.name)
+                .unpinMenu(from: .dock) { unpin(app.id) }
+            }
+            if !apps.isEmpty {
+                Capsule()
+                    .fill(theme.night ? Color.white.opacity(0.18) : theme.primary.opacity(0.14))
+                    .frame(width: 1, height: 32)
+                    .padding(.horizontal, 4)
+                    .accessibilityHidden(true)
+            }
             Button(action: openApps) {
                 Image(systemName: "square.grid.2x2")
                     .font(.system(size: 20, weight: .semibold))
@@ -217,13 +274,6 @@ private struct OrbitDock: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Apps")
-            ForEach(apps) { app in
-                Button { open(app.id) } label: {
-                    OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 52)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(app.name)
-            }
         }
         .padding(10)
         .orbitSurface(.panel, radius: theme.dockRadius)
@@ -237,6 +287,7 @@ private struct HorizonHome: View {
     let apps: [MiniAppManifest]
     @Binding var prompt: String
     let needsAttention: Bool
+    let chrome: HomeChrome
     let actions: HomeActions
     @FocusState private var focused: Bool
     @Environment(\.orbitTheme) private var theme
@@ -246,8 +297,10 @@ private struct HorizonHome: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Spacer()
-                    if !wide {
+                    if chrome.showsOrbitButton {
                         OrbitButton(needsAttention: needsAttention, action: actions.openDrawer)
+                            .opacity(chrome.drawerOpen ? 0 : 1)
+                            .accessibilityHidden(chrome.drawerOpen)
                     }
                 }
                 .frame(height: 44)
@@ -259,21 +312,19 @@ private struct HorizonHome: View {
                 ClockText(date: timeline.date, size: wide ? 110 : 92, alignment: .leading)
                     .padding(.leading, -4)
                 Spacer(minLength: 12)
-                OrbitArc(apps: apps, openApps: { actions.open(.apps) }, open: { actions.open(.miniApp($0)) },
-                         newMiniApp: actions.newMiniApp)
+                OrbitArc(apps: chrome.dockApps, openApps: { actions.open(.apps) }, open: { actions.open(.miniApp($0)) },
+                         newMiniApp: actions.newMiniApp, unpin: actions.unpinFromDock)
                     .frame(maxWidth: 560)
                     .frame(height: wide ? 210 : 200)
                     .frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 10) {
+                    if chrome.showsExecutorHint {
+                        ExecutorHint(action: actions.connectExecutor)
+                    }
                     HStack(spacing: 8) {
                         ForEach(PromptSuggestion.horizon) { suggestion in
                             Button {
-                                if let instruction = suggestion.instruction {
-                                    prompt = instruction
-                                    focused = true
-                                } else {
-                                    actions.newMiniApp()
-                                }
+                                actions.choose(suggestion, apps: apps)
                             } label: {
                                 Text(suggestion.title)
                                     .font(.footnote)
@@ -292,6 +343,7 @@ private struct HorizonHome: View {
                 .padding(.bottom, 6)
             }
             .padding(.horizontal, wide ? 40 : 20)
+            .dismissesKeyboardOnBackgroundTap { focused = false }
         }
     }
 }
@@ -333,6 +385,7 @@ private struct OrbitArc: View {
     let openApps: () -> Void
     let open: (String) -> Void
     let newMiniApp: () -> Void
+    let unpin: (String) -> Void
     @Environment(\.orbitTheme) private var theme
 
     private enum Item: Identifiable {
@@ -348,7 +401,7 @@ private struct OrbitArc: View {
     }
 
     var body: some View {
-        let items = [Item.apps] + apps.prefix(5).map(Item.app) + [.new]
+        let items = [Item.apps] + apps.prefix(AppPins.dockLimit).map(Item.app) + [.new]
         GeometryReader { geometry in
             let size = geometry.size
             let rx = size.width * 0.46, ry = size.height * 0.62
@@ -377,19 +430,23 @@ private struct OrbitArc: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 46, height: 46)
-                    .background(Color(hex: theme.night ? 0x2B2C44 : 0x2E2D45), in: Circle())
+                    .background(Color(hex: theme.night ? 0x3A3C66 : 0x2E2D45), in: Circle())
+                    // A light edge keeps the dark moon apart from the planet and its ring on night wallpapers.
+                    .overlay { Circle().strokeBorder(.white.opacity(theme.night ? 0.35 : 0), lineWidth: 1) }
             }
         case .app(let app):
             moon(title: app.name, action: { open(app.id) }) {
                 OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 46)
             }
+            .unpinMenu(from: .dock) { unpin(app.id) }
         case .new:
             moon(title: "New", action: newMiniApp) {
                 Image(systemName: "plus")
                     .font(.system(size: 17, weight: .regular))
                     .foregroundStyle(theme.primary)
-                    .frame(width: 44, height: 44)
-                    .overlay { Circle().strokeBorder(theme.primary.opacity(0.4), lineWidth: 1) }
+                    .frame(width: 46, height: 46)
+                    // A solid backing: the outline alone got lost on the ring of the Orbit wallpaper.
+                    .orbitSurface(.panel, in: Circle())
             }
         }
     }
@@ -399,10 +456,11 @@ private struct OrbitArc: View {
             VStack(spacing: 4) {
                 icon()
                 Text(title)
-                    .font(.caption2)
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(theme.primary)
                     .lineLimit(1)
                     .frame(maxWidth: 76)
+                    .shadow(color: theme.night ? .black.opacity(0.9) : .white.opacity(0.8), radius: 3)
             }
         }
         .buttonStyle(.plain)

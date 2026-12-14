@@ -5,9 +5,13 @@ struct ContentView: View {
     /// Home is the root; mini-apps, Apps, Settings and settings pages open on top as windows.
     @State private var path: [OrbitDestination] = []
     @State private var drawerOpen = false
+    /// How far the edge swipe has pulled the drawer out, while the finger is down.
+    @State private var drawerPull: CGFloat?
     @State private var prompt = ""
     @AppStorage(Appearance.designKey) private var design = OrbitDesign.default
     @AppStorage(Appearance.wallpaperKey) private var wallpaper = WallpaperChoice.automatic
+    /// The inner display's sidebar (E) or rail (F) is hidden; home takes the full width.
+    @AppStorage("OrbitSidebarCollapsed") private var sidebarCollapsed = false
     @State private var widgetPreview: MiniAppManifest?
     @State private var composer: MiniAppComposer?
     /// The chat behind the prompt field, and the builder it opens on top of itself.
@@ -19,6 +23,8 @@ struct ContentView: View {
     @State private var deleting: MiniAppManifest?
     @State private var t3Task: T3TaskDraft?
     @State private var failure: String?
+    /// Pinning to a full dock.
+    @State private var pinNotice: String?
     @State private var offerDataAccess = false
     /// Logs open as a sheet: the screen brings its own navigation, toolbar and search.
     @State private var logsShown = false
@@ -120,6 +126,11 @@ struct ContentView: View {
         } message: { _ in
             Text("Widgets that show it become empty.")
         }
+        .alert("Dock full", isPresented: Binding { pinNotice != nil } set: { if !$0 { pinNotice = nil } }) {
+            Button("OK") {}
+        } message: {
+            Text(pinNotice ?? "")
+        }
         .alert("Error", isPresented: Binding { failure != nil } set: { if !$0 { failure = nil } }) {
             Button("OK") {}
         } message: {
@@ -138,29 +149,40 @@ struct ContentView: View {
             if let route = UserDefaults.standard.string(forKey: "OrbitRoute").flatMap(OrbitRoute.init(route:)) {
                 open(route)
             }
+            if model.demoMode {
+                await ScreenshotReadiness.signal()
+            }
         }
     }
 
     @ViewBuilder private func shell(wide: Bool, column: Bool, size: CGSize) -> some View {
-        let showsSidebar = wide && design == .bergsee
+        let showsSidebar = wide && design == .bergsee && !sidebarCollapsed
+        let showsRail = wide && design == .horizon && !sidebarCollapsed
         ZStack(alignment: .leading) {
             WallpaperView(design: design, choice: wallpaper,
                           display: WallpaperDisplay(width: size.width, height: size.height))
             HStack(spacing: 0) {
                 if showsSidebar {
-                    OrbitSidebar(content: sidebarContent)
+                    OrbitSidebar(content: sidebarContent, collapse: { setSidebarCollapsed(true) })
                         .frame(width: theme.sidebarWidth)
                         .orbitSurface(.panel, radius: theme.windowRadius - 6)
                         .padding(10)
-                } else if wide {
-                    OrbitRail(content: sidebarContent, needsAttention: needsAttention) { setDrawer(true) }
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                } else if showsRail {
+                    OrbitRail(content: sidebarContent, needsAttention: needsAttention, openDrawer: { setDrawer(true) },
+                              collapse: { setSidebarCollapsed(true) })
                         .padding(10)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
                 }
                 NavigationStack(path: $path) {
-                    OrbitHome(design: design, wide: wide, apps: model.miniApps, prompt: $prompt,
-                              needsAttention: needsAttention,
-                              actions: HomeActions(openDrawer: { setDrawer(true) }, open: navigate, newMiniApp: { compose(nil) },
-                                                   submit: submitPrompt))
+                    OrbitHome(design: design, wide: wide, apps: model.miniApps,
+                              dockApps: model.pins.miniApps(.dock, from: model.miniApps), prompt: $prompt,
+                              needsAttention: needsAttention, drawerOpen: (drawerOpen || drawerPull != nil) && !showsSidebar,
+                              sidebarVisible: showsSidebar || showsRail,
+                              executorConnected: model.executor.isConnected,
+                              actions: HomeActions(openDrawer: { openOrbit(wide: wide) }, open: navigate, newMiniApp: { compose(nil) },
+                                                   submit: submitPrompt, ask: ask, connectExecutor: { navigate(.setup(.executor)) },
+                                                   unpinFromDock: { model.unpin($0, from: .dock) }))
                         .overlay(alignment: .top) {
                             BuildPill(queue: model.builds) { buildsShown = true }
                                 .frame(maxWidth: 260)
@@ -175,18 +197,64 @@ struct ContentView: View {
                                 .modifier(systemColumn(visible: column))
                         }
                 }
+                .simultaneousGesture(edgeSwipe(width: drawerWidth(size), wide: wide),
+                                     including: edgeSwipeEnabled(wide: wide) ? .all : .subviews)
             }
             if !showsSidebar {
-                drawer(width: min(320, size.width * 0.84))
+                drawer(width: drawerWidth(size))
             }
         }
         .animation(.smooth(duration: 0.3), value: drawerOpen)
     }
 
+    private func drawerWidth(_ size: CGSize) -> CGFloat {
+        min(320, size.width * 0.84)
+    }
+
+    /// The swipe from the left edge works on home only: not in a pushed window, where the system swipes back,
+    /// not under a sheet, and on the inner display only while the sidebar or rail is collapsed.
+    private func edgeSwipeEnabled(wide: Bool) -> Bool {
+        (!wide || sidebarCollapsed) && !drawerOpen && path.isEmpty && composer == nil && widgetPreview == nil && t3Task == nil
+            && !logsShown && !offerDataAccess
+    }
+
+    /// Pulls the drawer out with the finger from the left edge; it opens past 40 % or on a quick flick, else snaps back.
+    /// On the inner display it brings the collapsed sidebar or rail back instead of leaving the drawer open.
+    private func edgeSwipe(width: CGFloat, wide: Bool) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .onChanged { value in
+                guard drawerPull != nil || (value.startLocation.x <= 22
+                    && value.translation.width > abs(value.translation.height)) else { return }
+                drawerPull = min(max(value.translation.width, 0), width)
+            }
+            .onEnded { value in
+                guard let pull = drawerPull else { return }
+                let flick = value.predictedEndTranslation.width - value.translation.width > 120
+                if pull > width * 0.4 || (flick && pull > 0) {
+                    withAnimation(.smooth(duration: 0.3)) {
+                        if wide {
+                            sidebarCollapsed = false
+                        } else {
+                            drawerOpen = true
+                        }
+                        drawerPull = nil
+                    }
+                } else {
+                    withAnimation(.smooth(duration: 0.25)) {
+                        drawerPull = 0
+                    } completion: {
+                        drawerPull = nil
+                    }
+                }
+            }
+    }
+
     @ViewBuilder private func drawer(width: CGFloat) -> some View {
-        if drawerOpen {
+        if drawerOpen || drawerPull != nil {
+            let progress = drawerPull.map { $0 / width } ?? 1
             theme.scrim
                 .ignoresSafeArea()
+                .opacity(progress)
                 .onTapGesture { setDrawer(false) }
                 .transition(.opacity)
             OrbitSidebar(content: sidebarContent) { setDrawer(false) }
@@ -195,6 +263,7 @@ struct ContentView: View {
                 .orbitSurface(.window, radius: theme.windowRadius)
                 .padding(.vertical, 6)
                 .padding(.leading, 6)
+                .offset(x: drawerPull.map { $0 - width - 6 } ?? 0)
                 .transition(.move(edge: .leading))
                 .gesture(DragGesture().onEnded { value in
                     if value.translation.width < -60 { setDrawer(false) }
@@ -207,23 +276,46 @@ struct ContentView: View {
     }
 
     private var sidebarContent: SidebarContent {
-        SidebarContent(apps: model.miniApps, synced: model.executor.isConnected,
-                       statuses: [(SetupArea.executor, "Executor"), (.ai, "AI provider"), (.permissions, "Data access"), (.watch, "Watch")]
-                           .map { SidebarStatus(area: $0.0, title: $0.1, status: status(of: $0.0)) },
+        SidebarContent(pinned: model.pins.miniApps(.sidebar, from: model.miniApps), synced: model.executor.isConnected,
+                       needsAttention: needsAttention,
                        current: path.last ?? .overview, version: Bundle.main.marketingVersion,
                        open: { destination in
                            setDrawer(false)
                            navigate(destination)
                        },
-                       newMiniApp: {
-                           setDrawer(false)
-                           compose(nil)
-                       })
+                       unpin: { model.unpin($0, from: .sidebar) })
     }
 
     /// The dot on the Orbit button: Executor needs a new sign-in or the AI flow has no provider.
     private var needsAttention: Bool {
         model.executor.needsSignIn || model.aiProvider == nil
+    }
+
+    private func togglePin(_ id: String, _ place: PinPlace) {
+        if model.pins.isPinned(.miniApp(id), to: place) {
+            model.unpin(id, from: place)
+        } else {
+            do {
+                try model.pin(id, to: place)
+            } catch {
+                pinNotice = error.localizedDescription
+            }
+        }
+    }
+
+    /// The Orbit button: the drawer, or on the inner display the collapsed sidebar or rail.
+    private func openOrbit(wide: Bool) {
+        if wide && sidebarCollapsed {
+            setSidebarCollapsed(false)
+        } else {
+            setDrawer(true)
+        }
+    }
+
+    private func setSidebarCollapsed(_ collapsed: Bool) {
+        withAnimation(.smooth(duration: 0.3)) {
+            sidebarCollapsed = collapsed
+        }
     }
 
     private func setDrawer(_ open: Bool) {
@@ -291,7 +383,8 @@ struct ContentView: View {
             EmptyView()
         case .apps:
             AppsScreen(apps: model.miniApps, synced: model.executor.isConnected, close: goBack, open: navigate,
-                       newMiniApp: { compose(nil) }, ask: { compose(nil, instruction: $0) })
+                       newMiniApp: { compose(nil) }, ask: { compose(nil, instruction: $0) },
+                       isPinned: { model.pins.isPinned(.miniApp($0), to: $1) }, togglePin: togglePin)
         case .settings:
             SettingsScreen(design: $design, wallpaper: $wallpaper,
                            statuses: Dictionary(uniqueKeysWithValues: SetupArea.allCases.map { ($0, status(of: $0)) }),
@@ -316,6 +409,7 @@ struct ContentView: View {
                 MiniAppScreen(app: app, snapshot: model.actions.snapshot(model.snapshot, for: app), healthNotice: model.healthNotice(for: app),
                               source: model.executor.source(of: app.id),
                               hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected,
+                              pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
                               actions: model.actions, close: goBack) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
@@ -325,6 +419,7 @@ struct ContentView: View {
                     case .takeExecutorVersion: Task { await model.executor.resolveConflict(id: app.id, keepPhone: false) }
                     case .requestHealth: Task { await model.requestHealthAccess() }
                     case .requestHealthRecords: Task { await model.requestHealthRecordAccess() }
+                    case .togglePin(let place): togglePin(app.id, place)
                     }
                 }
             } else {
@@ -458,6 +553,17 @@ struct ContentView: View {
             ask(question)
         }
         widgetPreview = route.widgetPreview.flatMap { model.manifest(id: $0) }
+    }
+}
+
+/// Tells the simulator script (`.github/orbit/simulator.sh`) that a demo launch has opened its route, so it can
+/// screenshot without a fixed wait: `tmp/orbit-ready` in the app's data container, written once the
+/// push, drawer or sheet animation is over.
+enum ScreenshotReadiness {
+    static func signal() async {
+        try? await Task.sleep(for: .seconds(1.2))
+        let marker = FileManager.default.temporaryDirectory.appending(path: "orbit-ready")
+        try? Data("ready".utf8).write(to: marker, options: .atomic)
     }
 }
 

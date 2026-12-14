@@ -1,31 +1,27 @@
 import SwiftUI
 
-/// A status line in the sidebar: Executor sync, AI provider, Data access, Watch.
-struct SidebarStatus: Identifiable {
-    let area: SetupArea
-    let title: String
-    let status: SetupStatus
-
-    var id: SetupArea { area }
-}
-
 /// What the sidebar shows and does. The same sidebar sits beside home on the inner display and slides in
 /// as the drawer from the Orbit button on the outer one.
 struct SidebarContent {
-    let apps: [MiniAppManifest]
+    /// The apps pinned to the sidebar, in pin order (mini-apps; shortcuts later). The Apps screen lists all of them.
+    let pinned: [MiniAppManifest]
     /// Mini-apps come from Executor.
     let synced: Bool
-    let statuses: [SidebarStatus]
+    /// A connection needs the user (Executor sign-in, no AI provider): Settings, where the status lives, gets a dot.
+    let needsAttention: Bool
     let current: OrbitDestination
     let version: String
     let open: (OrbitDestination) -> Void
-    let newMiniApp: () -> Void
+    /// Long-press on a pinned mini-app.
+    let unpin: (String) -> Void
 }
 
 struct OrbitSidebar: View {
     let content: SidebarContent
     /// Shown in the drawer; nil beside home.
     var close: (() -> Void)?
+    /// Beside home on the inner display: hides the sidebar so home takes the full width.
+    var collapse: (() -> Void)?
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
@@ -35,9 +31,9 @@ struct OrbitSidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     navigation
-                    miniApps
-                    shortcuts
-                    status
+                    if !content.pinned.isEmpty {
+                        pinnedApps
+                    }
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 12)
@@ -60,6 +56,9 @@ struct OrbitSidebar: View {
             Text("Orbit")
                 .font(.headline)
             Spacer()
+            if let collapse {
+                SidebarToggle(action: collapse)
+            }
             if let close {
                 Button(action: close) {
                     Image(systemName: "xmark")
@@ -89,10 +88,11 @@ struct OrbitSidebar: View {
         }
     }
 
-    private var miniApps: some View {
+    /// One "Apps" section for everything pinned to the sidebar: mini-apps now, shortcuts and links later.
+    private var pinnedApps: some View {
         VStack(alignment: .leading, spacing: 2) {
-            sectionTitle("Mini-apps", trailing: content.synced ? "synced" : nil)
-            ForEach(content.apps) { app in
+            sectionTitle("Apps", trailing: content.synced ? "synced" : nil)
+            ForEach(content.pinned) { app in
                 Button { content.open(.miniApp(app.id)) } label: {
                     HStack(spacing: 10) {
                         OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 24)
@@ -104,88 +104,20 @@ struct OrbitSidebar: View {
                     .rowChrome(selected: content.current == .miniApp(app.id))
                 }
                 .buttonStyle(.plain)
-            }
-            Button(action: content.newMiniApp) {
-                Label("New mini-app", systemImage: "plus")
-                    .font(.subheadline)
-                    .foregroundStyle(theme.accent)
-                    .rowChrome(selected: false)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private var shortcuts: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            sectionTitle("Shortcuts")
-            Text("None yet. Shortcuts and links you add in Apps show up here.")
-                .font(.caption)
-                .foregroundStyle(theme.tertiary)
-                .padding(.horizontal, 8)
-        }
-    }
-
-    @ViewBuilder private var status: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            sectionTitle("Status")
-            if theme.isGlass {
-                VStack(spacing: 0) {
-                    ForEach(content.statuses) { item in
-                        Button { content.open(.setup(item.area)) } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: item.area.symbol)
-                                    .font(.caption)
-                                    .frame(width: 18)
-                                    .foregroundStyle(theme.secondary)
-                                Text(item.title)
-                                    .font(.footnote)
-                                Spacer(minLength: 4)
-                                StatusDot(text: item.status.text, color: item.status.color)
-                                    .lineLimit(1)
-                            }
-                            .padding(.horizontal, 10)
-                            .frame(minHeight: 30)
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.vertical, 4)
-                .orbitSurface(.row, radius: theme.itemRadius + 2)
-            } else {
-                LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)],
-                          alignment: .leading, spacing: 10) {
-                    ForEach(content.statuses) { item in
-                        Button { content.open(.setup(item.area)) } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Circle().fill(item.status.color).frame(width: 6, height: 6)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(item.title)
-                                        .font(.caption.weight(.semibold))
-                                    Text(item.status.text)
-                                        .font(.caption2)
-                                        .foregroundStyle(theme.secondary)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 8)
+                .unpinMenu(from: .sidebar) { content.unpin(app.id) }
             }
         }
     }
 
     private var footer: some View {
         VStack(spacing: 2) {
-            row("Logs", symbol: "list.bullet.rectangle", destination: .logs)
-            row("Settings", symbol: "gearshape", destination: .settings, trailing: content.version)
+            row("Settings", symbol: "gearshape", destination: .settings, trailing: content.version,
+                attention: content.needsAttention)
         }
     }
 
-    private func row(_ title: String, symbol: String, destination: OrbitDestination, trailing: String? = nil) -> some View {
+    private func row(_ title: String, symbol: String, destination: OrbitDestination, trailing: String? = nil,
+                     attention: Bool = false) -> some View {
         Button { content.open(destination) } label: {
             HStack(spacing: 10) {
                 Image(systemName: symbol)
@@ -194,6 +126,12 @@ struct OrbitSidebar: View {
                     .foregroundStyle(theme.secondary)
                 Text(title)
                     .font(.subheadline.weight(content.current == destination ? .semibold : .regular))
+                if attention {
+                    Circle()
+                        .fill(theme.accent)
+                        .frame(width: 7, height: 7)
+                        .accessibilityLabel("Needs attention")
+                }
                 Spacer(minLength: 4)
                 if let trailing {
                     Text(trailing)
@@ -267,19 +205,22 @@ private extension View {
 }
 
 /// F on the inner display: a slim icon rail instead of the full sidebar. The Orbit mark opens the full
-/// sidebar as a drawer, so status stays one tap away.
+/// sidebar as a drawer.
 struct OrbitRail: View {
     let content: SidebarContent
     let needsAttention: Bool
     let openDrawer: () -> Void
+    /// Hides the rail so home takes the full width.
+    let collapse: () -> Void
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
         VStack(spacing: 14) {
+            SidebarToggle(action: collapse)
             OrbitButton(needsAttention: needsAttention, action: openDrawer)
             icon("house", label: "Home", destination: .overview)
             icon("square.grid.2x2", label: "Apps", destination: .apps)
-            ForEach(content.apps.prefix(6)) { app in
+            ForEach(content.pinned.prefix(6)) { app in
                 Button { content.open(.miniApp(app.id)) } label: {
                     OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 28)
                         .padding(4)
@@ -291,17 +232,9 @@ struct OrbitRail: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(app.name)
+                .unpinMenu(from: .sidebar) { content.unpin(app.id) }
             }
-            Button(action: content.newMiniApp) {
-                Image(systemName: "plus")
-                    .font(.body)
-                    .foregroundStyle(theme.secondary)
-                    .frame(width: 36, height: 36)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("New mini-app")
             Spacer(minLength: 8)
-            icon("list.bullet.rectangle", label: "Logs", destination: .logs)
             icon("gearshape", label: "Settings", destination: .settings)
         }
         .padding(.vertical, 12)
@@ -325,5 +258,22 @@ struct OrbitRail: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+/// The `sidebar.left` toggle at the top of the sidebar and the rail on the inner display. The Orbit button on home
+/// or a swipe from the left edge brings the sidebar back.
+struct SidebarToggle: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "sidebar.left")
+                .font(.body)
+                .frame(width: 30, height: 30)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Hide sidebar")
     }
 }

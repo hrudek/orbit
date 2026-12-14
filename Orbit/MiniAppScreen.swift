@@ -11,6 +11,8 @@ struct MiniAppScreen: View {
     let source: String?
     let hasConflict: Bool
     let canSendToT3: Bool
+    /// Where the mini-app is pinned.
+    let pinned: Set<PinPlace>
     /// Runs the actions of interactive components; the snapshot already holds the mini-app's state.
     let actions: ActionRunner
     let close: () -> Void
@@ -20,6 +22,7 @@ struct MiniAppScreen: View {
 
     enum Action {
         case showWidgets, edit, delete, sendToT3, takeExecutorVersion, requestHealth, requestHealthRecords
+        case togglePin(PinPlace)
     }
 
     private var subtitle: String {
@@ -95,6 +98,7 @@ struct MiniAppScreen: View {
             if !app.widgets.families.isEmpty {
                 Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
             }
+            PinMenuItems(isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
             if hasConflict {
                 Button("Use the Executor version", systemImage: "arrow.down.circle") { perform(.takeExecutorVersion) }
             }

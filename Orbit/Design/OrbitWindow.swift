@@ -145,11 +145,14 @@ struct OrbitMoreLabel: View {
 /// The iPhone Duo's right system column: apps can only place system toolbar items there. Orbit puts
 /// exactly two symbol-only items in it, Back first and then "+" (new mini-app). Where there is no column
 /// (other iPhones) the navigation bar stays hidden, since windows carry their own Close.
+/// The iPhone Duo's system column: back, then +, and while typing the item that hides the keyboard. Nothing else.
+/// Without the column the same item sits above the keyboard.
 struct SystemColumnToolbar: ViewModifier {
     let visible: Bool
     let canGoBack: Bool
     let back: () -> Void
     let newMiniApp: () -> Void
+    private let keyboard = KeyboardState.shared
 
     func body(content: Content) -> some View {
         content
@@ -164,8 +167,17 @@ struct SystemColumnToolbar: ViewModifier {
                             .disabled(!canGoBack)
                         Button("New mini-app", systemImage: "plus", action: newMiniApp)
                             .labelStyle(.iconOnly)
+                        if keyboard.isVisible {
+                            DismissKeyboardButton()
+                        }
+                    }
+                } else {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        DismissKeyboardButton()
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
     }
 }
