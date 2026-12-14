@@ -715,6 +715,7 @@ struct ContentView: View {
                               source: model.executor.source(of: app.id),
                               hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected,
                               pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
+                              history: model.history(of: app.id),
                               actions: model.actions, justBuilt: justBuilt == app.id, close: goBack) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
@@ -725,6 +726,7 @@ struct ContentView: View {
                     case .requestHealth: Task { await model.requestHealthAccess() }
                     case .requestHealthRecords: Task { await model.requestHealthRecordAccess() }
                     case .togglePin(let place): togglePin(.miniApp(app.id), place)
+                    case .restore(let entry): perform { try model.restore(entry) }
                     }
                 }
             } else {

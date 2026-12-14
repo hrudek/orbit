@@ -13,6 +13,8 @@ struct MiniAppScreen: View {
     let canSendToT3: Bool
     /// Where the mini-app is pinned.
     let pinned: Set<PinPlace>
+    /// Earlier versions, newest first; "Restore Previous Version" lists them.
+    var history: [MiniAppHistory.Entry] = []
     /// Runs the actions of interactive components; the snapshot already holds the mini-app's state.
     let actions: ActionRunner
     /// Just built by the AI: the bar offers "Discard", the undo for an app the person doesn't like.
@@ -25,6 +27,7 @@ struct MiniAppScreen: View {
     enum Action {
         case showWidgets, edit, delete, sendToT3, takeExecutorVersion, requestHealth, requestHealthRecords
         case togglePin(PinPlace)
+        case restore(MiniAppHistory.Entry)
     }
 
     private var status: String {
@@ -172,6 +175,16 @@ struct MiniAppScreen: View {
         Menu {
             Section("\(app.name) · \(status)") {
                 Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
+                if !history.isEmpty {
+                    Menu("Restore Previous Version", systemImage: "clock.arrow.circlepath") {
+                        ForEach(history) { entry in
+                            Button { perform(.restore(entry)) } label: {
+                                Text(entry.savedAt, format: .relative(presentation: .named))
+                                Text(entry.manifest.summary ?? entry.manifest.name)
+                            }
+                        }
+                    }
+                }
                 if !app.widgets.families.isEmpty {
                     Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
                 }
