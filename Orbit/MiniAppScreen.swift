@@ -2,7 +2,9 @@ import SwiftUI
 import UIKit
 
 /// A mini-app full screen, like an app of its own: its content edge to edge and, floating over it, a small bar with
-/// its name, Edit (AI), More and Close. The content slot (`renderer`) holds whatever draws the app.
+/// its name, Edit (AI), More and Close. On the iPhone Duo there is no bar: Edit, More and Discard sit in the system
+/// bar (a column on the inner display, a top bar on the cover display) before Home, which closes the app. The content slot (`renderer`) holds whatever draws
+/// the app.
 struct MiniAppScreen: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot
@@ -19,9 +21,13 @@ struct MiniAppScreen: View {
     let actions: ActionRunner
     /// Just built by the AI: the bar offers "Discard", the undo for an app the person doesn't like.
     var justBuilt = false
+    /// Back in the system column does something other than Home (see `SystemColumnToolbar`).
+    var canGoBack = false
     let close: () -> Void
+    let home: () -> Void
     let perform: (Action) -> Void
     @Environment(\.orbitTheme) private var theme
+    @Environment(\.orbitSystemColumn) private var hasSystemColumn
     @State private var grantsShown = false
 
     enum Action {
@@ -37,7 +43,12 @@ struct MiniAppScreen: View {
 
     var body: some View {
         content
-            .safeAreaBar(edge: .top, spacing: 0) { bar }
+            // The bar goes empty rather than away, so the content, a web view included, keeps its identity.
+            .safeAreaBar(edge: .top, spacing: 0) {
+                if !hasSystemColumn { bar }
+            }
+            .modifier(SystemColumnToolbar(visible: hasSystemColumn, canGoHome: true, canGoBack: canGoBack,
+                                          back: close, home: home) { columnActions })
             .background { background }
             .modifier(MiniAppActionPrompts(runner: actions))
             .sheet(isPresented: $grantsShown) {
@@ -115,7 +126,12 @@ struct MiniAppScreen: View {
             }
             OrbitEditButton { perform(.edit) }
                 .orbitSurface(.panel, in: Capsule())
-            more
+            Menu {
+                moreItems
+            } label: {
+                OrbitMoreLabel()
+                    .orbitSurface(.panel, in: Circle())
+            }
             Button(action: close) {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
@@ -171,39 +187,46 @@ struct MiniAppScreen: View {
         .padding(.horizontal)
     }
 
-    private var more: some View {
-        Menu {
-            Section("\(app.name) · \(status)") {
-                Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
-                if !history.isEmpty {
-                    Menu("Restore Previous Version", systemImage: "clock.arrow.circlepath") {
-                        ForEach(history) { entry in
-                            Button { perform(.restore(entry)) } label: {
-                                Text(entry.savedAt, format: .relative(presentation: .named))
-                                Text(entry.manifest.summary ?? entry.manifest.name)
-                            }
+    /// The bar's actions as symbol-only system bar items, in order: Edit, More, Discard while just built; Home follows.
+    @ViewBuilder private var columnActions: some View {
+        Button("Edit with AI", systemImage: "sparkles") { perform(.edit) }
+            .labelStyle(.iconOnly)
+        Menu("More", systemImage: "ellipsis") { moreItems }
+            .labelStyle(.iconOnly)
+        if justBuilt {
+            Button("Discard", systemImage: "trash", role: .destructive) { perform(.delete) }
+                .labelStyle(.iconOnly)
+        }
+    }
+
+    @ViewBuilder private var moreItems: some View {
+        Section("\(app.name) · \(status)") {
+            Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
+            if !history.isEmpty {
+                Menu("Restore Previous Version", systemImage: "clock.arrow.circlepath") {
+                    ForEach(history) { entry in
+                        Button { perform(.restore(entry)) } label: {
+                            Text(entry.savedAt, format: .relative(presentation: .named))
+                            Text(entry.manifest.summary ?? entry.manifest.name)
                         }
                     }
                 }
-                if !app.widgets.families.isEmpty {
-                    Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
-                }
-                PinMenuItems(isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
-                if hasConflict {
-                    Button("Use the Executor version", systemImage: "arrow.down.circle") { perform(.takeExecutorVersion) }
-                }
-                if !app.actionIDs.isEmpty {
-                    Button("Action Permissions", systemImage: "hand.raised") { grantsShown = true }
-                }
-                if canSendToT3 {
-                    Button("Send to T3 Code …", systemImage: "paperplane") { perform(.sendToT3) }
-                }
             }
-            Button("Delete", systemImage: "trash", role: .destructive) { perform(.delete) }
-        } label: {
-            OrbitMoreLabel()
-                .orbitSurface(.panel, in: Circle())
+            if !app.widgets.families.isEmpty {
+                Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
+            }
+            PinMenuItems(isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
+            if hasConflict {
+                Button("Use the Executor version", systemImage: "arrow.down.circle") { perform(.takeExecutorVersion) }
+            }
+            if !app.actionIDs.isEmpty {
+                Button("Action Permissions", systemImage: "hand.raised") { grantsShown = true }
+            }
+            if canSendToT3 {
+                Button("Send to T3 Code …", systemImage: "paperplane") { perform(.sendToT3) }
+            }
         }
+        Button("Delete", systemImage: "trash", role: .destructive) { perform(.delete) }
     }
 }
 

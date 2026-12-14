@@ -59,7 +59,7 @@ struct ContentView: View {
     @State private var offerDataAccess = false
     /// Logs open as a sheet: the screen brings its own navigation, toolbar and search.
     @State private var logsShown = false
-    /// Whether the iPhone Duo's system column is on screen, handed to sheets through the environment.
+    /// Whether the iPhone Duo's system bar hosts the toolbar items, handed to sheets through the environment.
     @State private var hasSystemColumn = false
     @Environment(\.colorScheme) private var colorScheme
     /// Launcher icons on home are where mini-apps zoom out of.
@@ -78,12 +78,15 @@ struct ContentView: View {
             let height = geometry.size.height + geometry.safeAreaInsets.bottom
             let wide = min(geometry.size.width, height) >= 560 && geometry.size.width >= 600
             // The iPhone Duo's system column is a trailing inset in portrait, which other iPhones don't have.
-            let column = wide || (geometry.safeAreaInsets.trailing > 20 && geometry.size.height > geometry.size.width)
+            let innerColumn = wide || (geometry.safeAreaInsets.trailing > 20 && geometry.size.height > geometry.size.width)
+            // On the Duo the system bar hosts the toolbar items on every display, as a top bar on the cover display.
+            let column = innerColumn || SystemBar.isDuo
             // The sidebar or rail is pinned beside home only on the inner display in landscape; in portrait it is
             // the drawer, as on the outer display.
             let pinnable = wide && geometry.size.width > height
             shell(wide: wide, pinnable: pinnable, column: column, size: geometry.size)
                 .onChange(of: column, initial: true) { _, visible in hasSystemColumn = visible }
+                .onChange(of: innerColumn, initial: true) { _, seen in if seen { SystemBar.columnSeen() } }
                 .onChange(of: pinnable, initial: true) { old, new in
                     sidebarPinnable = new
                     guard old != new else { return }
@@ -304,10 +307,17 @@ struct ContentView: View {
                     .modifier(systemColumn(visible: column))
                     .environment(\.miniAppZoom, miniAppZoom)
                     .navigationDestination(for: OrbitDestination.self) { destination in
-                        screen(for: destination)
-                            .padding(.leading, destination.isMiniApp ? 0 : inset)
-                            .containerBackground(.clear, for: .navigation)
-                            .modifier(systemColumn(visible: column))
+                        Group {
+                            if destination.isMiniApp {
+                                // A mini-app fills the system bar itself: its actions before Home and Back.
+                                screen(for: destination)
+                            } else {
+                                screen(for: destination)
+                                    .padding(.leading, inset)
+                                    .modifier(systemColumn(visible: column))
+                            }
+                        }
+                        .containerBackground(.clear, for: .navigation)
                     }
             }
             .simultaneousGesture(edgeSwipe(width: pinnable ? panelWidth : drawerWidth(size), pinnable: pinnable),
@@ -500,7 +510,7 @@ struct ContentView: View {
             }
     }
 
-    private func systemColumn(visible: Bool) -> SystemColumnToolbar {
+    private func systemColumn(visible: Bool) -> SystemColumnToolbar<EmptyView> {
         SystemColumnToolbar(visible: visible, canGoHome: !path.isEmpty, canGoBack: canGoBack, back: goBack, home: goHome)
     }
 
@@ -738,7 +748,8 @@ struct ContentView: View {
                               hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected,
                               pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
                               history: model.history(of: app.id),
-                              actions: model.actions, justBuilt: justBuilt == app.id, close: goBack) { action in
+                              actions: model.actions, justBuilt: justBuilt == app.id, canGoBack: canGoBack, close: goBack,
+                              home: goHome) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
                     case .edit: compose(app)
@@ -755,6 +766,7 @@ struct ContentView: View {
                 OrbitWindow(title: "Not found", icon: .system("circle.hexagongrid"), close: goBack) {
                     ContentUnavailableView("This app no longer exists", systemImage: "circle.hexagongrid")
                 }
+                .modifier(systemColumn(visible: hasSystemColumn))
             }
         case .setup(.health):
             HealthScreen(state: model.health.state, status: status(of: .health), recordsRequested: model.health.recordsRequested,
