@@ -11,6 +11,8 @@ struct ContentView: View {
     @GestureState private var homeDragging = false
     /// The display turned or folded during the edge swipe: it stays cancelled until the finger lifts.
     @State private var swipeCancelled = false
+    /// The pull is sliding back out; a second slide-back would end it early.
+    @State private var pullSettling = false
     /// The sidebar or rail can be pinned beside home: the inner display in landscape.
     @State private var sidebarPinnable = false
     @State private var prompt = ""
@@ -67,14 +69,15 @@ struct ContentView: View {
                     sidebarPinnable = new
                     guard old != new else { return }
                     drawerOpen = false
-                    drawerPull = nil
-                    swipeCancelled = homeDragging
+                    cancelSwipe()
                 }
+                .onChange(of: geometry.size.width) { cancelSwipe() }
                 .onChange(of: homeDragging) { _, dragging in
-                    if !dragging {
-                        swipeCancelled = false
-                        settleBackIfPulled()
-                    }
+                    guard !dragging else { return }
+                    swipeCancelled = false
+                    // On a normal release `onEnded` has already decided; this only catches a cancelled drag, in
+                    // whichever order SwiftUI resets the gesture state and calls `onEnded`.
+                    Task { @MainActor in settleBackIfPulled() }
                 }
         }
         .environment(\.orbitTheme, theme)
@@ -316,7 +319,8 @@ struct ContentView: View {
                 drawerPull = min(max(value.translation.width, 0), width)
             }
             .onEnded { value in
-                guard !swipeCancelled, let pull = drawerPull else { return }
+                guard !swipeCancelled, drawerPull != nil else { return }
+                let pull = min(max(value.translation.width, 0), width)
                 let flick = value.predictedEndTranslation.width - value.translation.width > 120
                 if pull > width * 0.4 || (flick && pull > 0) {
                     withAnimation(.smooth(duration: 0.3)) {
@@ -333,13 +337,21 @@ struct ContentView: View {
             }
     }
 
+    /// The display turned or folded: a swipe in progress stops until the finger lifts.
+    private func cancelSwipe() {
+        drawerPull = nil
+        swipeCancelled = homeDragging
+    }
+
     /// Slides a pulled drawer, sidebar or rail back out: the swipe stopped short, or the drag was cancelled.
     private func settleBackIfPulled() {
-        guard drawerPull != nil else { return }
+        guard drawerPull != nil, !pullSettling else { return }
+        pullSettling = true
         withAnimation(.smooth(duration: 0.25)) {
             drawerPull = 0
         } completion: {
             drawerPull = nil
+            pullSettling = false
         }
     }
 
