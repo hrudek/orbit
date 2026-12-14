@@ -134,8 +134,8 @@ struct MiniAppGeneratorTests {
 
     @Test func missingDataNamesWhatIsAvailableAndPrefillsTheTask() {
         let missing = MissingData(data: "Kalendertermine", reason: "Für den nächsten Termin.", suggestedKey: "calendar.next.title")
-        #expect(missing.message.hasPrefix("Dafür hat Orbit noch keine Daten: Kalendertermine. Für den nächsten Termin."))
-        #expect(missing.message.contains("\n\nApps können zeigen: Datum und Uhrzeit, Schritte, Schlaf"))
+        #expect(missing.message.hasPrefix("Orbit has no data for that yet: Kalendertermine. Für den nächsten Termin."))
+        #expect(missing.message.contains("\n\nApps can show: Datum und Uhrzeit, Schritte, Schlaf"))
         #expect(missing.task(for: "Mein nächster Termin") == """
         Neue Datenbindung für Apps hinzufügen: Kalendertermine (Vorschlag: `calendar.next.title`). Für den nächsten Termin.
         Danach soll diese App möglich sein: Mein nächster Termin

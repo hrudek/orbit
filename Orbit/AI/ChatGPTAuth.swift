@@ -174,10 +174,10 @@ enum ChatGPTAuthError: Error, Equatable, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unreadable: "Die Antwort von OpenAI bei der Anmeldung war nicht lesbar."
-        case .missingAccount: "Die Anmeldung enthält kein ChatGPT-Konto. Melde dich mit einem Konto mit ChatGPT-Abo an."
-        case .rejected(let status): "OpenAI hat die Anmeldung abgelehnt (\(status))."
-        case .timedOut: "Der Code ist nach 15 Minuten abgelaufen. Starte die Anmeldung neu."
+        case .unreadable: "OpenAI's sign-in response was unreadable."
+        case .missingAccount: "This sign-in has no ChatGPT account. Sign in with an account that has a ChatGPT plan."
+        case .rejected(let status): "OpenAI rejected the sign-in (\(status))."
+        case .timedOut: "The code expired after 15 minutes. Start sign-in again."
         }
     }
 }

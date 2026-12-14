@@ -182,7 +182,7 @@ struct ChatGPTOutput: Equatable {
             return .usageLimit(resetsAt: error?["resets_at"]?.int.map { Date(timeIntervalSince1970: TimeInterval($0)) })
         }
         if code == "context_length_exceeded" { return .contextTooLong }
-        return .badRequest(.chatgpt, error?["message"]?.string ?? "Die Antwort ist fehlgeschlagen.")
+        return .badRequest(.chatgpt, error?["message"]?.string ?? "The response failed.")
     }
 }
 

@@ -32,7 +32,7 @@ enum APIKeyMask {
 struct KeychainError: Error, LocalizedError, Equatable {
     var status: Int32
 
-    var errorDescription: String? { "Der Schlüsselbund hat den Zugriff verweigert (Fehler \(status))." }
+    var errorDescription: String? { "Keychain denied access (error \(status))." }
 }
 
 #if canImport(Security)

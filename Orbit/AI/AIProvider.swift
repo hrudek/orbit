@@ -97,7 +97,7 @@ struct URLSessionHTTPClient: HTTPClient {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         do {
             let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse else { throw AIError.network("Keine HTTP-Antwort") }
+            guard let http = response as? HTTPURLResponse else { throw AIError.network("No HTTP response") }
             return (data, http)
         } catch let error as URLError where passesURLErrors {
             throw error
@@ -136,41 +136,41 @@ enum AIError: Error, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingKey(.chatgpt):
-            "Du bist nicht mit ChatGPT angemeldet. Melde dich unter „KI-Anbieter“ mit ChatGPT an."
+            "Not signed in to ChatGPT. Sign in under Settings › AI providers."
         case .unauthorized(.chatgpt):
-            "Deine ChatGPT-Anmeldung ist abgelaufen. Melde dich unter „KI-Anbieter“ erneut mit ChatGPT an."
+            "Your ChatGPT sign-in expired. Sign in again under Settings › AI providers."
         case .forbidden(.chatgpt):
-            "ChatGPT erlaubt diesem Konto die Anfrage nicht (403). Prüfe dein Abo und das Modell unter „KI-Anbieter“."
+            "ChatGPT doesn't allow this request for your account (403). Check your plan and model under Settings › AI providers."
         case .usageLimit(let resetsAt):
             if let resetsAt {
-                "Du hast das Nutzungslimit deines ChatGPT-Abos erreicht. Wieder verfügbar \(resetsAt.formatted(.relative(presentation: .named)))."
+                "You've reached your ChatGPT usage limit. Available again \(resetsAt.formatted(.relative(presentation: .named)))."
             } else {
-                "Du hast das Nutzungslimit deines ChatGPT-Abos erreicht. Versuche es später erneut."
+                "You've reached your ChatGPT usage limit. Try again later."
             }
         case .missingKey(let provider):
-            "Für \(provider.title) ist kein API-Schlüssel hinterlegt. Trage ihn unter „KI-Anbieter“ ein."
+            "No API key for \(provider.title) — add one in Settings › AI providers."
         case .unauthorized(let provider):
-            "\(provider.title) hat den API-Schlüssel abgelehnt (401). Prüfe oder ersetze ihn unter „KI-Anbieter“."
+            "\(provider.title) rejected the API key (401). Check or replace it in Settings › AI providers."
         case .forbidden(let provider):
-            "\(provider.title) erlaubt diesem API-Schlüssel die Anfrage nicht (403). Prüfe die Berechtigungen des Schlüssels und das Modell unter „KI-Anbieter“."
+            "\(provider.title) doesn't allow this request for the API key (403). Check the key's permissions and the model in Settings › AI providers."
         case .insufficientBalance(let provider):
-            "Das Guthaben bei \(provider.title) reicht nicht aus."
+            "Not enough credit at \(provider.title)."
         case .rateLimited(let provider):
-            "\(provider.title) meldet zu viele Anfragen. Versuche es in einer Minute erneut."
+            "\(provider.title) reports too many requests. Try again in a minute."
         case .overloaded(let provider):
-            "\(provider.title) ist gerade überlastet. Versuche es gleich noch einmal."
+            "\(provider.title) is overloaded right now. Try again shortly."
         case .badRequest(let provider, let message):
-            "\(provider.title) hat die Anfrage abgelehnt: \(message)"
+            "\(provider.title) rejected the request: \(message)"
         case .server(let provider, let status):
-            "\(provider.title) hat einen Serverfehler gemeldet (\(status))."
+            "\(provider.title) reported a server error (\(status))."
         case .network(let message):
-            "Keine Verbindung zum KI-Anbieter: \(message)"
+            "Couldn't reach the AI provider: \(message)"
         case .refused:
-            "Das Modell hat die Anfrage abgelehnt. Formuliere sie anders."
+            "The model declined the request. Try phrasing it differently."
         case .truncated:
-            "Die Antwort des Modells wurde abgeschnitten. Beschreibe eine kleinere App."
+            "The model's response was cut off. Describe a smaller app."
         case .unreadableResponse(let provider):
-            "Die Antwort von \(provider.title) war nicht lesbar."
+            "\(provider.title)'s response was unreadable."
         case .invalidOutput(let issues):
             "The model did not return a valid manifest, even after corrections:\n"
                 + issues.prefix(8).map { "• \($0)" }.joined(separator: "\n")

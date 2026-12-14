@@ -186,6 +186,6 @@ final class MiniAppComposer: Identifiable, BuildObserver {
         if let error = error as? LocalizedError, let description = error.errorDescription {
             return description
         }
-        return "Die App konnte nicht erstellt werden: \(error.localizedDescription)"
+        return "Couldn't build the app: \(error.localizedDescription)"
     }
 }
