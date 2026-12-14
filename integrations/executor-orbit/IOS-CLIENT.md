@@ -128,7 +128,7 @@ tokens are refused at connection URLs, so scoping requires OAuth.
 **Needs human**: Executor offers no MCP tool to create connections. In the dashboard, open
 **Connections** → **New connection**, name it "Orbit iPhone", turn on **Orbit** (All tools) and
 **T3 Code** (All tools, or Specific tools: `t3_thread_launch`, `t3_thread_send`, `t3_thread_read`,
-`t3_thread_list`, `t3_project_list`), clear **Events**, and save. Then sign in as in 1 and pick it under **Access**.
+`t3_thread_list`, `t3_thread_interrupt`, `t3_project_list`, `t3_project_create`, `t3_project_update`), clear **Events**, and save. Then sign in as in 1 and pick it under **Access**.
 Orbit can post to the connection's URL (`…/mcp?connection=<id>`, shown under **Copy MCP URL**)
 or to the plain `/mcp`; the grant decides what is reachable.
 
@@ -283,3 +283,25 @@ shape was checked; no thread was launched.
 The project id comes from `tools["t3-code"].t3_project_list` (`{ accountId, input: { limit: 100 } }`,
 the project whose `repositoryIdentity.canonicalKey` is `github.com/hrudek/orbit`). Look it up at
 runtime if it may change.
+
+## 6. Hand bigger app builds to T3 Code
+
+Orbit's build queue routes each app build (`Orbit/AI/BuildRouter.swift`): simple apps and dashboards
+are generated on the phone; bigger ones (games, several screens, external APIs, larger CRUD apps, or
+when the in-app model answers `{"handOff": {"reason"}}`) start a T3 Code thread. "T3 Code" in the
+request forces it, "ohne T3 Code" / "selbst bauen" forces the phone, and edits go where the app was
+built (its `source` starts with `t3-code`).
+
+1. **Workspace, once:** `t3_project_list`; use the project titled "Orbit Apps". Otherwise
+   `t3_project_create` with `{ title: "Orbit Apps" }` only (T3 Code refuses other fields in this form)
+   makes `~/.t3/projects/orbit-apps` with a first commit and no remote; then `t3_project_update` sets
+   `defaultModelSelection`. The project id and model are kept in app defaults. If creation fails,
+   threads run with `scratch: true` ("No project") and the owner is told once.
+2. **Launch:** `t3_thread_launch` with `projectId`, `workspaceStrategy: { type: "root" }` and an
+   explicit `modelSelection` (a project's default; checked: a project without a default model works).
+   The prompt has the request, for edits the app id and manifest, and a `source` of the form
+   `t3-code orbit-build <8 hex>`. It tells the agent to read the `agent-webapp` skill.
+3. **Poll:** every 15 s, `t3_thread_read` (`limit: 1`) for the status, then a sync. The build is done
+   when an app with that `source` arrives; it failed when the thread stops twice in a row without one.
+4. **Switch:** "Build in Orbit instead" calls `t3_thread_interrupt` (`{ threadId, stop: true }`) and
+   generates on the phone; "Build with T3 Code instead" cancels the generation and launches.

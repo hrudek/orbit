@@ -64,6 +64,9 @@ final class ExecutorService {
     @ObservationIgnored private let browser: any ExecutorBrowsing
     @ObservationIgnored private let http: any HTTPClient
     @ObservationIgnored private let taskStore: T3TaskStore
+    @ObservationIgnored private let workspaceStore: T3WorkspaceStore
+    /// T3 Code failed to answer: app builds stay in Orbit until then.
+    @ObservationIgnored private var t3PausedUntil: Date?
     @ObservationIgnored private let defaults: UserDefaults
     /// Called after a sync wrote or deleted mini-apps.
     @ObservationIgnored var miniAppsChanged: @MainActor () -> Void = {}
@@ -81,6 +84,7 @@ final class ExecutorService {
         browser = (client as? any ExecutorBrowsing) ?? executorClient
         self.http = http
         taskStore = T3TaskStore(defaults: defaults)
+        workspaceStore = T3WorkspaceStore(defaults: defaults)
         self.defaults = defaults
         connection = Self.connection(for: try? store.credential())
         let state = stateStore.load()
@@ -277,6 +281,100 @@ final class ExecutorService {
     func removeTask(_ task: T3Task) {
         tasks.removeAll { $0.threadID == task.threadID }
         taskStore.save(tasks)
+    }
+
+    // MARK: T3 Code app builds
+
+    /// Builds may go to T3 Code: Executor is connected and T3 Code did not just fail.
+    var canBuildWithT3: Bool {
+        isConnected && (t3PausedUntil.map { $0 < .now } ?? true)
+    }
+
+    /// Finds or creates the "Orbit Apps" project once and remembers it; falls back to "No project" when T3 Code
+    /// cannot create it. The notice tells the owner about the fallback, once.
+    func appsWorkspace() async throws -> (T3Workspace, notice: String?) {
+        if let saved = workspaceStore.load() { return (saved, nil) }
+        let (existing, model) = try T3AppBuildRequest.workspace(fromList: try await performT3(ExecutorConfig.Tool.t3ProjectList,
+                                                                                             input: T3AppBuildRequest.listInput()))
+        if let existing {
+            workspaceStore.save(existing)
+            return (existing, nil)
+        }
+        do {
+            let value = try await performT3(ExecutorConfig.Tool.t3ProjectCreate, input: T3AppBuildRequest.createInput())
+            let created = try T3AppBuildRequest.workspace(fromCreate: value, model: model)
+            if let projectID = created.projectID, let model {
+                // For threads the owner starts there by hand; Orbit's launches pass the model anyway.
+                _ = try? await performT3(ExecutorConfig.Tool.t3ProjectUpdate,
+                                         input: T3AppBuildRequest.updateModelInput(projectID: projectID, model: model))
+            }
+            workspaceStore.save(created)
+            return (created, nil)
+        } catch ExecutorError.unauthorized {
+            throw ExecutorError.unauthorized
+        } catch {
+            // Scratch is not saved: the next build tries to create the project again.
+            return (T3Workspace(projectID: nil, modelSelection: model),
+                    workspaceStore.takeScratchNotice() ? T3AppBuildRequest.scratchNotice : nil)
+        }
+    }
+
+    /// Starts a T3 Code thread that builds and publishes the app; it also shows under "Aufgaben".
+    func launchAppBuild(instruction: String, app: MiniAppManifest?, source: String) async throws -> (task: T3Task, notice: String?) {
+        do {
+            var (workspace, notice) = try await appsWorkspace()
+            let title = T3AppBuildRequest.title(instruction: instruction, app: app)
+            let message = T3AppBuildRequest.prompt(instruction: instruction, app: app, source: source)
+            let value: JSONValue
+            do {
+                value = try await performT3(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
+                    workspace: workspace, title: title, message: message, clientRequestID: UUID()))
+            } catch ExecutorError.toolFailed where !workspace.isScratch {
+                // The remembered project may be gone: look it up again once.
+                workspaceStore.save(nil)
+                (workspace, notice) = try await appsWorkspace()
+                value = try await performT3(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
+                    workspace: workspace, title: title, message: message, clientRequestID: UUID()))
+            }
+            let task = try T3TaskRequest.task(fromLaunch: value, title: title, now: .now)
+            tasks.removeAll { $0.threadID == task.threadID }
+            tasks.insert(task, at: 0)
+            taskStore.save(tasks)
+            t3PausedUntil = nil
+            return (task, notice)
+        } catch {
+            if !(error is CancellationError) { t3PausedUntil = .now.addingTimeInterval(10 * 60) }
+            throw error
+        }
+    }
+
+    func refreshAppBuild(_ task: T3Task) async throws -> T3Task {
+        let updated = try T3TaskRequest.update(task, fromRead: try await performT3(ExecutorConfig.Tool.t3ThreadRead,
+                                                                                    input: T3TaskRequest.readInput(threadID: task.threadID)))
+        if let index = tasks.firstIndex(where: { $0.threadID == task.threadID }) {
+            tasks[index] = updated
+            taskStore.save(tasks)
+        }
+        return updated
+    }
+
+    func stopAppBuild(_ task: T3Task) async {
+        _ = try? await performT3(ExecutorConfig.Tool.t3ThreadInterrupt, input: T3AppBuildRequest.interruptInput(threadID: task.threadID))
+    }
+
+    /// The synced app a T3 Code build published with `source`.
+    func appID(publishedWith source: String) -> String? {
+        syncState.apps.first { $0.value.source == source && $0.value.fingerprint != nil && !$0.value.deletedOnPhone }?.key
+    }
+
+    private func performT3(_ path: String, input: JSONValue) async throws -> JSONValue {
+        guard isConnected else { throw ExecutorError.notConnected }
+        do {
+            return try await syncer.client.perform(path, input: input, approve: approver)
+        } catch ExecutorError.unauthorized {
+            needsSignIn = true
+            throw ExecutorError.unauthorized
+        }
     }
 
     // MARK: Chat

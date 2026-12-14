@@ -39,6 +39,8 @@ struct ContentView: View {
     /// The list of background builds.
     @State private var buildsShown = false
     @State private var buildsComposer: MiniAppComposer?
+    /// The status of a build T3 Code runs, from the pill.
+    @State private var t3Build: MiniAppBuild?
     /// The app a build just opened: its bar offers "Discard".
     @State private var justBuilt: String?
     /// Failed background builds already shown or left in the Builds list, so each pops up once.
@@ -179,6 +181,14 @@ struct ContentView: View {
         }
         .sheet(item: $t3Task) { draft in
             T3TaskSheet(executor: model.executor, miniApp: draft.miniApp, instruction: "")
+        }
+        .sheet(item: $t3Build) { build in
+            T3BuildSheet(build: build, queue: model.builds) { id in
+                model.builds.dismiss(build)
+                openBuilt(id, new: build.original == nil)
+            }
+            .environment(\.orbitTheme, theme)
+            .tint(theme.accent)
         }
         .modifier(ExecutorApprovalAlert(executor: model.executor))
         .onChange(of: path) {
@@ -391,7 +401,7 @@ struct ContentView: View {
     /// not under a sheet, and in landscape on the inner display only while the sidebar or rail is collapsed.
     private func edgeSwipeEnabled(pinnable: Bool) -> Bool {
         (!pinnable || sidebarCollapsed) && !drawerOpen && path.isEmpty && composer == nil && widgetPreview == nil
-            && t3Task == nil && !logsShown && !offerDataAccess
+            && t3Task == nil && t3Build == nil && !logsShown && !offerDataAccess
     }
 
     /// Pulls the drawer, or in landscape on the inner display the pinned sidebar or rail, out with the finger from
@@ -820,6 +830,8 @@ struct ContentView: View {
         if build.state == .done, let id = build.manifest?.id {
             model.builds.dismiss(build)
             openBuilt(id, new: build.original == nil)
+        } else if build.route == .t3 {
+            t3Build = build
         } else if build.failure != nil {
             showFailure(of: build)
         } else if [.queued, .writing, .validating].contains(build.state) {
@@ -832,7 +844,7 @@ struct ContentView: View {
     }
 
     private var sheetShown: Bool {
-        composer != nil || chat != nil || buildsShown || widgetPreview != nil || t3Task != nil || logsShown
+        composer != nil || chat != nil || buildsShown || widgetPreview != nil || t3Task != nil || t3Build != nil || logsShown
             || shortcutEditor != nil || offerDataAccess
     }
 
@@ -846,6 +858,10 @@ struct ContentView: View {
 
     private func showFailure(of build: MiniAppBuild) {
         seenFailures.insert(build.id)
+        if build.route == .t3 {
+            t3Build = build
+            return
+        }
         composer = MiniAppComposer(failed: build, queue: model.builds, existingIDs: Set(model.miniApps.map(\.id))) {
             try model.makeGenerator()
         }

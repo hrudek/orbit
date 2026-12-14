@@ -12,6 +12,7 @@ struct AnthropicProvider: AIProvider {
     static let apiVersion = "2026-10-21"
     static let toolName = "save_miniapp"
     static let missingDataToolName = "report_missing_data"
+    static let handOffToolName = "hand_off_to_t3_code"
     static let maxTokens = 64_000
 
     var apiKey: String
@@ -52,29 +53,45 @@ struct AnthropicProvider: AIProvider {
             "max_tokens": .int(Self.maxTokens),
             "system": [["type": "text", "text": .string(conversation.system), "cache_control": ["type": "ephemeral"]]],
             "messages": .array(Self.messages(for: conversation.turns)),
-            "tools": [
-                [
-                    "name": .string(Self.toolName),
-                    "description": "Saves the complete Orbit app manifest. Call it exactly once with the whole manifest as input.",
-                    "input_schema": Self.inputSchema(from: conversation.schema ?? schema),
-                ],
-                [
-                    "name": .string(Self.missingDataToolName),
-                    "description": "Reports that the request needs data no Orbit data key provides. Call it instead of save_miniapp.",
-                    "input_schema": [
-                        "type": "object",
-                        "properties": [
-                            "data": ["type": "string", "description": "What is missing, in German."],
-                            "reason": ["type": "string", "description": "One German sentence why the app needs it."],
-                            "suggestedKey": ["type": "string", "description": "A data key name that would provide it."],
-                        ],
-                        "required": ["data", "reason"],
-                    ],
-                ],
-            ],
+            "tools": .array(Self.tools(handOff: conversation.request?.allowsHandOff == true, schema: conversation.schema ?? schema)),
             "tool_choice": ["type": "auto"],
             "stream": true,
         ]
+    }
+
+    static func tools(handOff: Bool, schema: JSONValue) -> [JSONValue] {
+        var tools: [JSONValue] = [
+            [
+                "name": .string(Self.toolName),
+                "description": "Saves the complete Orbit app manifest. Call it exactly once with the whole manifest as input.",
+                "input_schema": inputSchema(from: schema),
+            ],
+            [
+                "name": .string(Self.missingDataToolName),
+                "description": "Reports that the request needs data no Orbit data key provides. Call it instead of save_miniapp.",
+                "input_schema": [
+                    "type": "object",
+                    "properties": [
+                        "data": ["type": "string", "description": "What is missing, in German."],
+                        "reason": ["type": "string", "description": "One German sentence why the app needs it."],
+                        "suggestedKey": ["type": "string", "description": "A data key name that would provide it."],
+                    ],
+                    "required": ["data", "reason"],
+                ],
+            ],
+        ]
+        if handOff {
+            tools.append([
+                "name": .string(handOffToolName),
+                "description": "Hands a request that is too big for one manifest to T3 Code. Call it instead of save_miniapp.",
+                "input_schema": [
+                    "type": "object",
+                    "properties": ["reason": ["type": "string", "description": "One short English sentence why."]],
+                    "required": ["reason"],
+                ],
+            ])
+        }
+        return tools
     }
 
     func addHeaders(to request: inout URLRequest) {
@@ -134,6 +151,10 @@ struct AnthropicProvider: AIProvider {
         }
         if let call = content.first(where: { $0["type"]?.string == "tool_use" && $0["name"]?.string == missingDataToolName }),
            let input = call["input"], let json = try? JSONValue.object(["missingData": input]).encoded() {
+            return AIReply(text: String(decoding: json, as: UTF8.self), content: .array(content), toolUseID: call["id"]?.string)
+        }
+        if let call = content.first(where: { $0["type"]?.string == "tool_use" && $0["name"]?.string == handOffToolName }),
+           let input = call["input"], let json = try? JSONValue.object(["handOff": input]).encoded() {
             return AIReply(text: String(decoding: json, as: UTF8.self), content: .array(content), toolUseID: call["id"]?.string)
         }
         let text = content.filter { $0["type"]?.string == "text" }.compactMap { $0["text"]?.string }.joined(separator: "\n")

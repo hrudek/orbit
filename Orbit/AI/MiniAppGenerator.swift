@@ -336,6 +336,16 @@ struct MiniAppPrompt: Sendable {
         """
     }
 
+    /// Added to the system prompt when T3 Code is connected and the request is not routed already.
+    static let handOffRule = """
+    # Too big for one manifest
+    A coding agent (T3 Code) on the owner's server can build bigger apps: several screens or flows, nontrivial \
+    logic, external APIs or integrations, games, larger apps that manage records. If the request is one of those, \
+    or you cannot build it well as one manifest, do not write a manifest. Call the hand_off_to_t3_code tool if it \
+    is available, otherwise reply with {"handOff": {"reason": "<one short English sentence why>"}}. Simple apps and \
+    dashboards that show existing data, such as steps from Health or today's events, you build yourself.
+    """
+
     func repair(_ issues: [String]) -> String {
         """
         The manifest is not valid yet:
@@ -383,6 +393,8 @@ struct MiniAppRequest: Sendable {
     /// The manifest to change: the saved one, or the draft being refined.
     var current: MiniAppManifest?
     var target: Target
+    /// The model may answer that T3 Code should build it instead (see `BuildRouter`).
+    var allowsHandOff = false
 }
 
 /// Asks the provider for a manifest, decodes it leniently, validates it and sends the problems back
@@ -405,7 +417,9 @@ struct MiniAppGenerator: Sendable {
         let interactive = MiniAppPrompt.isInteractive(instruction: request.instruction, current: request.current)
         // A web page is large: one repair round with the validator's issues, not more.
         let maxRepairs = format == .web ? min(maxRepairs, 1) : maxRepairs
-        var conversation = AIConversation(system: prompt.system(format: format, interactive: interactive),
+        var system = prompt.system(format: format, interactive: interactive)
+        if request.allowsHandOff { system += "\n\n" + MiniAppPrompt.handOffRule }
+        var conversation = AIConversation(system: system,
                                           turns: [.user(prompt.user(instruction: request.instruction, current: request.current))],
                                           request: request, schema: prompt.schema(format: format, interactive: interactive))
         var round = 0
@@ -418,6 +432,9 @@ struct MiniAppGenerator: Sendable {
             conversation.turns.append(.assistant(reply))
             if let missing = ManifestExtractor.missingData(from: reply.text) {
                 throw missing
+            }
+            if request.allowsHandOff, let handOff = ManifestExtractor.handOff(from: reply.text) {
+                throw handOff
             }
             let issues: [String]
             switch ManifestExtractor.manifest(from: reply.text) {

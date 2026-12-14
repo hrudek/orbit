@@ -36,6 +36,12 @@ enum ManifestExtractor {
                            suggestedKey: object["suggestedKey"]?.string.flatMap { $0.isEmpty ? nil : $0 })
     }
 
+    /// A `{"handOff": {"reason"}}` reply: the model finds the request too big and hands it to T3 Code.
+    static func handOff(from text: String) -> HandOffToT3? {
+        guard let object = jsonObject(in: text)?["handOff"], object["web"] == nil else { return nil }
+        return HandOffToT3(reason: object["reason"]?.string ?? "")
+    }
+
     /// The first JSON object in `text` that parses; fenced code is preferred over the surrounding prose.
     static func jsonObject(in text: String) -> JSONValue? {
         for candidate in fencedBlocks(in: text) + [text[...]] {

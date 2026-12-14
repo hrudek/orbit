@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The small pill on home while builds run in the background: "Building Sleep … 2/4", "Sleep is ready",
-/// "Build failed". Tapping it opens the finished app, the failure or the running build; with several, the Builds list.
+/// The small pill on home while builds run in the background: "Sleep · building" with a sparkle (Orbit) or a
+/// terminal (T3 Code), "Sleep is ready", "Sleep · failed". The name comes first and truncates; tapping opens the
+/// finished app, the failure or the running build's status; with several, the Builds list.
 struct BuildPill: View {
     let queue: BuildQueue
     let open: () -> Void
@@ -10,7 +11,8 @@ struct BuildPill: View {
     var body: some View {
         if let build = featured {
             Button(action: open) {
-                OrbitIsland(text: text(for: build), badge: queue.background.count > 1 ? "+\(queue.background.count - 1)" : nil) {
+                OrbitIsland(text: build.title, detail: BuildStatusText.pillDetail(for: build.state),
+                            badge: queue.background.count > 1 ? "+\(queue.background.count - 1)" : nil) {
                     icon(for: build)
                 }
             }
@@ -30,16 +32,11 @@ struct BuildPill: View {
         switch build.state {
         case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.ok)
         case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-        default: ProgressView().controlSize(.small)
-        }
-    }
-
-    private func text(for build: MiniAppBuild) -> String {
-        switch build.state {
-        case .done: "\(build.title) is ready"
-        case .failed: "Building \(build.title) failed"
-        case .queued: "Waiting: \(build.title)"
-        default: "Building \(build.title) … \(build.state.stepNumber ?? 1)/\(BuildState.steps.count)"
+        default:
+            Image(systemName: BuildStatusText.symbol(for: build.route))
+                .foregroundStyle(theme.secondary)
+                .symbolEffect(.pulse, options: .repeating)
+                .accessibilityLabel(build.route == .t3 ? "T3 Code" : "Orbit")
         }
     }
 }
@@ -48,6 +45,8 @@ struct BuildPill: View {
 /// "Shortcut created".
 struct OrbitIsland<Icon: View>: View {
     let text: String
+    /// After the text, never truncated: the text gives way.
+    var detail: String?
     var badge: String?
     @ViewBuilder let icon: Icon
     @Environment(\.orbitTheme) private var theme
@@ -55,10 +54,17 @@ struct OrbitIsland<Icon: View>: View {
     var body: some View {
         HStack(spacing: 8) {
             icon
-            Text(text)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(theme.primary)
-                .lineLimit(1)
+            HStack(spacing: 4) {
+                Text(text)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if let detail {
+                    Text(detail)
+                        .fixedSize()
+                }
+            }
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(theme.primary)
             if let badge {
                 Text(badge)
                     .font(.caption2.weight(.semibold))
@@ -112,6 +118,7 @@ struct BuildsSheet<Builder: View>: View {
     let openMiniApp: (String) -> Void
     let openDataAccess: () -> Void
     @ViewBuilder let builder: (MiniAppComposer) -> Builder
+    @State private var t3Status: MiniAppBuild?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.orbitTheme) private var theme
 
@@ -123,8 +130,9 @@ struct BuildsSheet<Builder: View>: View {
                                            description: Text("Builds you continue in the background show up here."))
                 }
                 ForEach(queue.background) { build in
-                    BuildRow(build: build, queue: queue, reopen: { composer = makeComposer($0) }, openMiniApp: openMiniApp,
-                             openDataAccess: openDataAccess)
+                    BuildRow(build: build, queue: queue, reopen: { build in
+                        if build.route == .t3 { t3Status = build } else { composer = makeComposer(build) }
+                    }, openMiniApp: openMiniApp, openDataAccess: openDataAccess)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -138,6 +146,9 @@ struct BuildsSheet<Builder: View>: View {
         }
         .presentationDetents([.medium, .large])
         .sheet(item: $composer) { builder($0) }
+        .sheet(item: $t3Status) { build in
+            T3BuildSheet(build: build, queue: queue, openMiniApp: openMiniApp)
+        }
         .presentationBackground {
             if theme.isGlass {
                 Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
@@ -169,11 +180,15 @@ private struct BuildRow: View {
                         .lineLimit(1)
                 }
                 Spacer()
-                Text(build.state == .done ? "Ready" : build.failure != nil ? "Failed" : build.state.title)
+                Text(stateTitle)
                     .font(.caption)
                     .foregroundStyle(theme.secondary)
             }
-            if build.state != .done, build.failure == nil {
+            if build.state == .handedOff {
+                Label("T3 Code builds and tests it on your server.", systemImage: "terminal")
+                    .font(.footnote)
+                    .foregroundStyle(theme.secondary)
+            } else if build.state != .done, build.failure == nil {
                 steps
             }
             if let failure = build.failure {
@@ -196,6 +211,15 @@ private struct BuildRow: View {
             if !build.state.isActive {
                 Button("Remove", role: .destructive) { queue.dismiss(build) }
             }
+        }
+    }
+
+    private var stateTitle: String {
+        switch build.state {
+        case .done: "Ready"
+        case .failed: "Failed"
+        case .handedOff: build.t3Task.map { BuildStatusText.threadStatus($0.status) } ?? "Starting"
+        default: build.state.title
         }
     }
 
@@ -236,13 +260,140 @@ private struct BuildRow: View {
             case .failed:
                 Button("Retry", systemImage: "arrow.clockwise") { queue.retry(build) }
                     .buttonStyle(.borderedProminent)
+                if build.route == .t3 {
+                    Button("Details") { reopen(build) }
+                }
                 Button("Remove") { queue.dismiss(build) }
-            case .queued, .writing, .validating:
+            case .queued, .writing, .validating, .handedOff:
                 Button("Show") { reopen(build) }
                 Button("Cancel", role: .destructive) { queue.cancel(build) }
             case .dataAccess, .adding, .cancelled:
                 EmptyView()
             }
         }
+    }
+}
+
+/// The status of a build T3 Code runs: where and why, the thread, and "Build in Orbit instead".
+struct T3BuildSheet: View {
+    let build: MiniAppBuild
+    let queue: BuildQueue
+    let openMiniApp: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.orbitTheme) private var theme
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(build.request.instruction)
+                        .font(.callout)
+                        .foregroundStyle(theme.primary)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .orbitSurface(.field, radius: 14)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label(headline, systemImage: symbol)
+                            .font(.headline)
+                            .foregroundStyle(theme.primary)
+                        if let decision = build.decision {
+                            Text(BuildStatusText.explanation(for: decision))
+                                .font(.subheadline)
+                                .foregroundStyle(theme.secondary)
+                        }
+                    }
+                    if let task = build.t3Task {
+                        HStack {
+                            Text(BuildStatusText.threadStatus(task.status))
+                                .font(.footnote)
+                                .foregroundStyle(theme.secondary)
+                            Spacer()
+                            if let link = task.link {
+                                Link("Open in T3 Code", destination: link)
+                                    .font(.footnote)
+                            }
+                        }
+                    } else if build.state == .handedOff {
+                        ProgressView("Starting T3 Code …")
+                            .font(.footnote)
+                    }
+                    if let failure = build.failure {
+                        Text(failure)
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                    if let notice = build.notice {
+                        Label(notice, systemImage: "info.circle")
+                            .font(.footnote)
+                            .foregroundStyle(theme.secondary)
+                    }
+                    actions
+                }
+                .padding()
+            }
+            .navigationTitle(build.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationBackground {
+            if theme.isGlass {
+                Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
+            } else {
+                theme.windowFill
+            }
+        }
+        // Switched to Orbit: the build left this sheet.
+        .onChange(of: build.route) { _, route in
+            if route != .t3 { dismiss() }
+        }
+    }
+
+    private var headline: String {
+        switch build.state {
+        case .done: "\(build.title) is ready"
+        case .failed: "That didn’t work"
+        default: BuildStatusText.title(for: .t3)
+        }
+    }
+
+    private var symbol: String {
+        switch build.state {
+        case .done: "checkmark.circle.fill"
+        case .failed: "exclamationmark.triangle.fill"
+        default: "terminal"
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if build.state == .done, let id = build.manifest?.id {
+                Button("Open") {
+                    dismiss()
+                    openMiniApp(id)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            if case .failed = build.state {
+                Button("Retry with T3 Code", systemImage: "arrow.clockwise") { queue.retry(build) }
+                    .buttonStyle(.borderedProminent)
+            }
+            if queue.canSwitch(build) {
+                Button("Build in Orbit instead", systemImage: "sparkles") { queue.switchRoute(build) }
+                    .buttonStyle(.bordered)
+            }
+            if build.state.isActive {
+                Button("Cancel build", role: .destructive) {
+                    queue.cancel(build)
+                    dismiss()
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .font(.subheadline)
     }
 }
