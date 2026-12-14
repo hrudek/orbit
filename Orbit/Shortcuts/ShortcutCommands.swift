@@ -259,6 +259,13 @@ enum ShortcutRouter {
         return nil
     }
 
+    /// The text asks for something ("Spotify öffnen", "pin Notion") rather than naming an app.
+    static func hasVerb(_ text: String) -> Bool {
+        let verbs = PromptRouter.openVerbs.union(PromptRouter.deleteVerbs).union(PromptRouter.changeVerbs)
+            .union(addVerbs).union(pinVerbs).union(unpinVerbs)
+        return text.split { !$0.isLetter && !$0.isNumber }.map { fold(String($0)) }.contains(where: verbs.contains)
+    }
+
     static func isNoun(_ word: String) -> Bool {
         nouns.contains(word) || (word.count > 8 && (word.hasSuffix("shortcut") || word.hasSuffix("verknupfung")))
     }

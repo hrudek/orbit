@@ -172,14 +172,14 @@ final class ChatSession: Identifiable {
             }
             // The app's right name: "ChatGPT" after "I understood “Chat G”".
             if case .confirmFallback(_, let place) = message.card, text.split(separator: " ").count <= 4,
-               let entry = ShortcutCatalog.entry(named: text), resolve(message) {
+               !ShortcutRouter.hasVerb(text), let entry = ShortcutCatalog.entry(named: text), resolve(message) {
                 manageShortcut(ShortcutCommand(action: .add, name: entry.name, pin: place), question: message.question ?? text)
                 return nil
             }
         }
         if let engine = toolEngine() {
             routing = messages.count == 1
-            return ask(text, engine: engine, rulesWhenOffline: true)
+            return ask(text, engine: engine, rulesWhenOffline: true, fallback: routing ? makeEngine : nil)
         }
         return routeByRules(text)
     }
@@ -217,7 +217,10 @@ final class ChatSession: Identifiable {
 
     /// Asks the model; its answer, or its decision to build or manage, arrives later. `rulesWhenOffline`: without
     /// a connection the rule router handles the prompt instead.
-    private func ask(_ question: String, engine given: (any ChatEngine)? = nil, rulesWhenOffline: Bool = false) -> Task<Void, Never>? {
+    /// `fallback`: the main engine, asked once when the fast one rejects the request (a fast model id the provider
+    /// doesn't know).
+    private func ask(_ question: String, engine given: (any ChatEngine)? = nil, rulesWhenOffline: Bool = false,
+                     fallback: (@MainActor () throws -> any ChatEngine)? = nil) -> Task<Void, Never>? {
         let engine: any ChatEngine
         do {
             engine = try given ?? makeEngine()
@@ -240,7 +243,13 @@ final class ChatSession: Identifiable {
         }
         let task = Task { [weak self] in
             do {
-                let outcome = try await engine.respond(to: question, context: context, progress: progress)
+                let outcome: ChatOutcome
+                do {
+                    outcome = try await engine.respond(to: question, context: context, progress: progress)
+                } catch AIError.badRequest where fallback != nil {
+                    self?.actions.log("Chat: fast model rejected, asking the main model")
+                    outcome = try await fallback!().respond(to: question, context: context, progress: progress)
+                }
                 await self?.finish(outcome, question: question, run: run)
             } catch is CancellationError {
             } catch {
