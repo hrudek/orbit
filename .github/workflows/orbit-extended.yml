@@ -1,0 +1,126 @@
+name: Extended tests
+run-name: "Extended tests · ${{ github.event_name == 'schedule' && 'nightly' || github.ref_name }}"
+
+# Runs in the background after merges to main, nightly and by hand; no pull request or TestFlight build waits for it.
+# A failure on main opens (or comments on) an issue labeled `extended-tests`; a later passing run closes it.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Only the newest commit of a branch runs.
+  group: orbit-extended-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Extended tests needed?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.paths.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Match the paths changed by the push (nightly and manual runs always run)
+        id: paths
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != push ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            run=true
+          else
+            run=$(python3 -I .github/orbit/simulator-paths.py --extended "$BEFORE" 2> matches.txt)
+            if [ "$run" = true ]; then
+              { echo "Changed paths that need the extended tests:"; sed 's/^/- `/; s/$/`/' matches.txt; } >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "No app, project or test-job change: the extended tests are skipped." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  extended:
+    name: Extended simulator tests
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ${{ vars.MACOS_RUNNER || 'xcode-27' }}
+    # Watchdog: each step has its own limit ; the job ends after 30 minutes. A good run takes about 15.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Select and verify Xcode
+        timeout-minutes: 2
+        env:
+          XCODE_PATH: ${{ vars.XCODE_PATH }}
+        run: bash .github/orbit/select-xcode.sh
+      - name: Build Orbit once (Watch app and widgets embedded)
+        id: build
+        timeout-minutes: 8
+        run: bash .github/orbit/extended.sh build
+      # The phases below each run after a good build, also when an earlier one failed.
+      - name: Apple-only unit tests (HealthKitTests, PermissionMappingTests)
+        # The first boot of the phone alone takes about 4.5 minutes.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: bash .github/orbit/extended.sh test
+      - name: iPhone Duo, home in design E and F
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 4
+        run: bash .github/orbit/extended.sh phone
+      - name: Apple Watch app
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 4
+        run: bash .github/orbit/extended.sh watch
+      - name: Stop the simulators
+        # A hung simulator starves the runner and stalls the upload below.
+        if: failure()
+        timeout-minutes: 1
+        run: |
+          xcrun simctl shutdown all || true
+          pkill -KILL -x xcodebuild || true
+      - name: Upload screenshots and logs
+        if: ${{ !cancelled() }}
+        timeout-minutes: 2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: orbit-extended-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/screenshots
+            ${{ runner.temp }}/simulator-logs
+          if-no-files-found: ignore
+          retention-days: 14
+
+  report:
+    name: Report on main
+    needs: extended
+    # Only results on main; a cancelled run (a newer commit took over) reports nothing.
+    if: always() && github.ref == 'refs/heads/main' && contains(fromJSON('["success", "failure"]'), needs.extended.result)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Open, update or close the `extended-tests` issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+          RESULT: ${{ needs.extended.result }}
+        run: bash .github/orbit/extended-issue.sh

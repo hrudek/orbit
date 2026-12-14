@@ -137,6 +137,35 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.rudek.orbit
         PRODUCT_NAME: Orbit
         TARGETED_DEVICE_FAMILY: "1"
+  OrbitTests:
+    # Only the tests that need Apple's frameworks (HealthKit, EventKit, ...); the rest of OrbitTests runs on
+    # Linux (Package.swift). Built and run by the extended tests (orbit-extended.yml, scheme OrbitTests), never by
+    # the Orbit scheme the smoke test and TestFlight build.
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - OrbitTests/HealthKitTests.swift
+      - OrbitTests/PermissionMappingTests.swift
+      - Shared
+      - Orbit/LegacyBuiltins.swift
+      - Orbit/Navigation.swift
+      - Orbit/Design/Appearance.swift
+      - Orbit/Design/AppPins.swift
+      - Orbit/SetupState.swift
+      - Orbit/SystemData
+      - Orbit/HealthAccess.swift
+      - Orbit/AI
+      - Orbit/Executor
+      - Orbit/Health
+      - Orbit/Logs
+    info:
+      path: OrbitTests/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
   OrbitWidgets:
     type: app-extension
     platform: iOS
@@ -230,3 +259,10 @@ schemes:
     build:
       targets:
         OrbitWatch: all
+  OrbitTests:
+    build:
+      targets:
+        OrbitTests: [test]
+    test:
+      targets:
+        - OrbitTests

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Prints `true` if the changes since the merge base with BASE need the macOS simulator job."""
+"""Prints `true` if the changes since the merge base with BASE need the macOS simulator job.
+
+With --extended: the extended tests after a merge (orbit-extended.yml), which also run the Apple-only unit tests.
+"""
 import re
 import subprocess
 import sys
@@ -11,6 +14,15 @@ SIMULATOR_FILES = {
     '.github/orbit/select-xcode.sh',
     '.github/orbit/simulator.sh',
     '.github/orbit/simulator-paths.py',
+}
+# Only the extended tests build these: the Apple-only unit tests (the OrbitTests scheme) and the extended job.
+EXTENDED_FILES = {
+    'OrbitTests/HealthKitTests.swift',
+    'OrbitTests/PermissionMappingTests.swift',
+    '.github/workflows/orbit-extended.yml',
+    '.github/orbit/extended.sh',
+    '.github/orbit/extended-issue.sh',
+    '.github/orbit/simulators.py',
 }
 
 
@@ -41,9 +53,16 @@ def needs_simulator(path, project=frozenset()):
     )
 
 
+def needs_extended(path, project=frozenset()):
+    return path in EXTENDED_FILES or needs_simulator(path, project)
+
+
 def main():
+    args = sys.argv[1:]
+    check = needs_extended if '--extended' in args else needs_simulator
+    base = next(arg for arg in args if arg != '--extended')
     project = project_paths(Path('project.yml').read_text())
-    matches = [path for path in changed_paths(sys.argv[1]) if needs_simulator(path, project)]
+    matches = [path for path in changed_paths(base) if check(path, project)]
     for path in matches[:20]:
         print(path, file=sys.stderr)
     print('true' if matches else 'false')
