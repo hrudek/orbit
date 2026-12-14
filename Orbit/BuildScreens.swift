@@ -10,21 +10,9 @@ struct BuildPill: View {
     var body: some View {
         if let build = featured {
             Button(action: open) {
-                HStack(spacing: 8) {
+                OrbitIsland(text: text(for: build), badge: queue.background.count > 1 ? "+\(queue.background.count - 1)" : nil) {
                     icon(for: build)
-                    Text(text(for: build))
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(theme.primary)
-                        .lineLimit(1)
-                    if queue.background.count > 1 {
-                        Text("+\(queue.background.count - 1)")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(theme.secondary)
-                    }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .orbitSurface(.field, in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityHint("Shows your app builds")
@@ -52,6 +40,64 @@ struct BuildPill: View {
         case .failed: "Building \(build.title) failed"
         case .queued: "Waiting: \(build.title)"
         default: "Building \(build.title) … \(build.state.stepNumber ?? 1)/\(BuildState.steps.count)"
+        }
+    }
+}
+
+/// The island at the top of home: one short line in a capsule, for running builds and for instant results such as
+/// "Shortcut created".
+struct OrbitIsland<Icon: View>: View {
+    let text: String
+    var badge: String?
+    @ViewBuilder let icon: Icon
+    @Environment(\.orbitTheme) private var theme
+
+    var body: some View {
+        HStack(spacing: 8) {
+            icon
+            Text(text)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(theme.primary)
+                .lineLimit(1)
+            if let badge {
+                Text(badge)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(theme.secondary)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .orbitSurface(.field, in: Capsule())
+    }
+}
+
+/// A command from the prompt field that finished at once: a checkmark and one line instead of the chat. It goes
+/// away by itself; a tap opens the chat with the exchange.
+struct InstantResult: Identifiable {
+    let id = UUID()
+    let session: ChatSession
+    let text: String
+}
+
+struct InstantPill: View {
+    let result: InstantResult
+    let open: () -> Void
+    let dismiss: () -> Void
+    @Environment(\.orbitTheme) private var theme
+
+    var body: some View {
+        Button(action: open) {
+            OrbitIsland(text: result.text) {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.ok)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Shows the chat")
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .sensoryFeedback(.success, trigger: result.id)
+        .task(id: result.id) {
+            try? await Task.sleep(for: .seconds(2.5))
+            if !Task.isCancelled { dismiss() }
         }
     }
 }

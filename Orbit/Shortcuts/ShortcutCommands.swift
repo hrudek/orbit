@@ -57,7 +57,7 @@ struct ShortcutCommand: Equatable, Sendable {
             "action": ["type": "string", "enum": ["add", "edit", "delete", "pin", "unpin"]],
             "name": ["type": "string", "description": "The app's name, e.g. T3 Code or Spotify; for edit and delete the shortcut's current name"],
             "url": ["type": "string", "description": "Only when the person gave a link or URL scheme (spotify://, https://…). Never invent one: Orbit fills in known apps itself."],
-            "shortcut_name": ["type": "string", "description": "A shortcut in the Shortcuts app that opens the app, when the person names one"],
+            "shortcut_name": ["type": "string", "description": "Only when the person names a shortcut in the Shortcuts app that opens the app; never for a known app"],
             "new_name": ["type": "string", "description": "edit: the new display name"],
             "icon": ["type": "string", "description": "Only when the person asks for a specific icon: an SF Symbol name or one emoji. Leave it out otherwise, so the app's real icon shows."],
             "color": ["type": "string", "description": "red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray or #RRGGBB"],
@@ -78,12 +78,20 @@ enum ShortcutPlan: Equatable, Sendable {
     case pin(PinRef, name: String, PinPlace)
     case unpin(PinRef, name: String, PinPlace)
     case notFound(String)
+    /// No known app has that name: the Shortcuts-app fallback, proposed. It waits for the person's yes.
+    case unknownApp(AppShortcut, pin: PinPlace?)
     /// A link that cannot open anything.
     case badLink(String)
 }
 
 enum ShortcutPlanner {
     static func plan(_ command: ShortcutCommand, shortcuts: [AppShortcut], miniApps: [MiniAppRef]) -> ShortcutPlan {
+        var command = command
+        // The model echoing a known app's name as the Shortcuts-app shortcut: the app's own link opens it directly.
+        if let runs = command.shortcutName, ShortcutCatalog.key(runs) == ShortcutCatalog.key(command.name),
+           ShortcutCatalog.entry(exactly: runs) != nil {
+            command.shortcutName = nil
+        }
         switch command.action {
         case .add:
             if command.url == nil, command.shortcutName == nil, let existing = find(command.name, in: shortcuts) {
@@ -138,12 +146,13 @@ enum ShortcutPlanner {
         return nil
     }
 
-    /// A new shortcut: the given link or Shortcuts-app shortcut, else the catalog's link, else the Shortcuts app
-    /// fallback named after the app.
+    /// A new shortcut: the given link or Shortcuts-app shortcut, else the catalog's link. Else the Shortcuts-app
+    /// fallback named after the app, only proposed: the name may be misread.
     static func make(_ command: ShortcutCommand, existing: [AppShortcut]) -> ShortcutPlan {
         let ids = Set(existing.map(\.id))
         let typedName = displayName(command.name)
         var shortcut: AppShortcut
+        var known = true
         if let link = command.url {
             guard let url = AppShortcut.link(link) else { return .badLink(link) }
             let entry = ShortcutCatalog.entry(for: url)
@@ -163,9 +172,10 @@ enum ShortcutPlanner {
             guard !typedName.isEmpty else { return .notFound(command.name) }
             shortcut = AppShortcut(id: AppShortcut.makeID(name: typedName, existing: ids), name: typedName,
                                    target: .shortcut(typedName))
+            known = false
         }
         apply(command, to: &shortcut)
-        return .add(shortcut, pin: command.pin)
+        return known ? .add(shortcut, pin: command.pin) : .unknownApp(shortcut, pin: command.pin)
     }
 
     static func edit(_ existing: AppShortcut, with command: ShortcutCommand) -> ShortcutPlan {
@@ -374,6 +384,47 @@ enum ShortcutReplies {
         case .shortcut(let name):
             "Shortcuts couldn’t run “\(name)”. In the Shortcuts app, create a shortcut with that name and the “Open App” action."
         }
+    }
+
+    // MARK: Success pills: one short line in place of the chat.
+
+    static func addedPill(_ shortcut: AppShortcut, pinned place: PinPlace?, german: Bool) -> String {
+        guard let place else { return german ? "Verknüpfung „\(shortcut.name)“ erstellt" : "Shortcut “\(shortcut.name)” created" }
+        return pinPill(shortcut.name, place, on: true, german: german)
+    }
+
+    static func updatedPill(_ shortcut: AppShortcut, german: Bool) -> String {
+        german ? "„\(shortcut.name)“ geändert" : "Updated “\(shortcut.name)”"
+    }
+
+    static func pinPill(_ name: String, _ place: PinPlace, on: Bool, german: Bool) -> String {
+        let spot = german ? (place == .dock ? "im Dock" : "in der Seitenleiste") : "the \(place.title)"
+        if on { return german ? "„\(name)“ ist \(spot)" : "“\(name)” added to \(spot)" }
+        return german ? "„\(name)“ nicht mehr \(spot)" : "“\(name)” removed from \(spot)"
+    }
+
+    static func openingPill(_ name: String, german: Bool) -> String {
+        german ? "Öffne „\(name)“" : "Opening “\(name)”"
+    }
+
+    /// The fallback, asked first: what was understood, where Orbit looked, and what it would do instead.
+    static func askFallback(_ shortcut: AppShortcut, german: Bool) -> String {
+        german
+            ? "Ich habe „\(shortcut.name)“ verstanden, aber unter den \(ShortcutCatalog.entries.count) Apps, für die Orbit einen Link kennt, keine passende gefunden. Soll ich stattdessen eine Verknüpfung anlegen, die den Kurzbefehl „\(shortcut.name)“ aus der Kurzbefehle-App startet? Oder meintest du eine andere App? Dann schreib mir ihren Namen."
+            : "I understood “\(shortcut.name)”, but none of the \(ShortcutCatalog.entries.count) apps Orbit knows a link for matches. Should I add a shortcut that runs the Shortcuts-app shortcut “\(shortcut.name)” instead? Or did you mean another app? Then tell me its name."
+    }
+
+    static func fallbackDeclined(german: Bool) -> String {
+        german ? "Okay, ich lege nichts an." : "Okay, nothing added."
+    }
+
+    /// "ja", "ja, mach so", "yes please", "ok": a yes to an open proposal, nothing more.
+    static func isYes(_ text: String) -> Bool {
+        let words = text.split { !$0.isLetter }.map { ShortcutRouter.fold(String($0)) }
+        let yes: Set<String> = ["ja", "yes", "ok", "okay", "klar", "jep", "jo", "yep", "sure", "genau", "passt", "gerne", "gern"]
+        let filler: Set<String> = ["bitte", "please", "mach", "machs", "mache", "so", "das", "es", "do", "it", "that", "go",
+                                   "ahead", "gut", "einfach", "dann", "the", "fallback", "nimm", "den", "kurzbefehl"]
+        return words.contains(where: yes.contains) && words.allSatisfy { yes.contains($0) || filler.contains($0) }
     }
 
     static func badLink(_ link: String, german: Bool) -> String {

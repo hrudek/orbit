@@ -25,6 +25,8 @@ struct ContentView: View {
     /// The chat behind the prompt field, and the builder it opens on top of itself.
     @State private var chat: ChatSession?
     @State private var chatComposer: MiniAppComposer?
+    /// A prompt command that finished at once shows this pill instead of the chat.
+    @State private var instantResult: InstantResult?
     /// The list of background builds.
     @State private var buildsShown = false
     @State private var buildsComposer: MiniAppComposer?
@@ -244,10 +246,22 @@ struct ContentView: View {
                                                    submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
                                                    unpinFromDock: { model.unpin($0, from: .dock) }))
                         .overlay(alignment: .top) {
-                            BuildPill(queue: model.builds) { buildsShown = true }
-                                .frame(maxWidth: 260)
-                                .frame(height: 44)
-                                .animation(.smooth, value: model.builds.background.map(\.state))
+                            Group {
+                                if let result = instantResult {
+                                    InstantPill(result: result, open: {
+                                        instantResult = nil
+                                        chat = result.session
+                                    }, dismiss: {
+                                        if instantResult?.id == result.id { instantResult = nil }
+                                    })
+                                } else {
+                                    BuildPill(queue: model.builds) { buildsShown = true }
+                                }
+                            }
+                            .frame(maxWidth: 260)
+                            .frame(height: 44)
+                            .animation(.smooth, value: model.builds.background.map(\.state))
+                            .animation(.smooth, value: instantResult?.id)
                         }
                         .containerBackground(.clear, for: .navigation)
                         .modifier(systemColumn(visible: column))
@@ -548,9 +562,16 @@ struct ContentView: View {
                 }
             },
             searchAppIcons: model.searchAppIcons)
-        chat = session
-        if !question.isEmpty {
-            session.send(question)
+        instantResult = nil
+        guard !question.isEmpty else {
+            chat = session
+            return
+        }
+        // A command that finished at once, without anything to read, confirm or choose, shows a pill instead.
+        if session.send(question) == nil, let text = session.silentSuccess {
+            instantResult = InstantResult(session: session, text: text)
+        } else {
+            chat = session
         }
     }
 

@@ -42,6 +42,10 @@ extension ShortcutReplies {
         return german ? "„\(shortcut.name)“ zeigt jetzt das Icon von \(app.name)." : "“\(shortcut.name)” now shows the icon of \(app.name)."
     }
 
+    static func iconSetPill(_ shortcut: AppShortcut, german: Bool) -> String {
+        german ? "Icon von „\(shortcut.name)“ gesetzt" : "Icon of “\(shortcut.name)” set"
+    }
+
     static func noIconChoice(_ shortcut: AppShortcut, german: Bool) -> String {
         german ? "Such zuerst nach dem Icon für „\(shortcut.name)“, dann wähle eins aus."
             : "Search for an icon for “\(shortcut.name)” first, then pick one."

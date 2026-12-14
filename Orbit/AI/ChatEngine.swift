@@ -87,8 +87,8 @@ enum ChatPrompt {
     add and the app's name when the person asks for a shortcut, link or Verknüpfung to an app; it needs no \
     confirmation. Set pin only when they ask for the Dock or sidebar. Orbit fills in the link for these known apps: \
     \(ShortcutCatalog.entries.map(\.name).joined(separator: ", ")). Pass url only when the person gave a link; never \
-    invent a URL scheme. For any other app Orbit runs a shortcut of the same name in the Shortcuts app and tells the \
-    person the one-time setup. Edit and delete work the same way (Orbit asks before deleting). Use manage_shortcut, \
+    invent a URL scheme. For any other app Orbit asks the person whether to run a shortcut of the same name in the \
+    Shortcuts app instead; when they answer with another app's name, call manage_shortcut again with that name. Edit and delete work the same way (Orbit asks before deleting). Use manage_shortcut, \
     never build_miniapp or manage_miniapp, for shortcuts to other apps. Never say you cannot add shortcuts to other apps.
     - When the person asks for a shortcut's real or App Store icon, call find_app_icon. Orbit shows the results as \
     choices A, B, …; call set_app_icon only with the letter the person then picks. Never choose for them.
