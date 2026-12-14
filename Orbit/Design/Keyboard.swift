@@ -9,10 +9,13 @@ import UIKit
 final class KeyboardState {
     static let shared = KeyboardState()
 
-    private(set) var isVisible = false
     /// The keyboard's top edge in screen points once it has settled; nil while it is hidden. Changes inside the
     /// keyboard's own animation, so views that follow it move with the keyboard.
     private(set) var top: CGFloat?
+
+    /// Derived from the frame, not from the show/hide notifications: a keyboard that shows off screen (folding,
+    /// a hardware keyboard) or goes away without a hide notification must not leave the dismiss item behind.
+    var isVisible: Bool { top != nil }
 
     private init() {
         let center = NotificationCenter.default
@@ -21,14 +24,11 @@ final class KeyboardState {
             let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
             MainActor.assumeIsolated { KeyboardState.shared.follow(end: end, duration: duration) }
         }
-        center.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { KeyboardState.shared.isVisible = true }
-        }
         center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated {
-                KeyboardState.shared.isVisible = false
-                KeyboardState.shared.follow(end: nil, duration: 0.25)
-            }
+            MainActor.assumeIsolated { KeyboardState.shared.follow(end: nil, duration: 0.25) }
+        }
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { KeyboardState.shared.follow(end: nil, duration: 0) }
         }
     }
 
