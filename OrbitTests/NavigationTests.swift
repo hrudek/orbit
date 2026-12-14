@@ -64,7 +64,7 @@ struct NavigationTests {
     @Test func askLinkKeepsTheTypedDraft() {
         #expect(OrbitRoute.draft("", adding: "Wie viele Schritte?") == "Wie viele Schritte?")
         #expect(OrbitRoute.draft("Baue eine Wasser-App ", adding: "Wie viele Schritte?")
-            == "Baue eine Wasser-App\nWie viele Schritte?")
+            == "Baue eine Wasser-App Wie viele Schritte?")
         #expect(OrbitRoute.draft("Baue eine Wasser-App", adding: "") == "Baue eine Wasser-App")
         #expect(OrbitRoute.draft("Wie viele Schritte?", adding: "Wie viele Schritte?") == "Wie viele Schritte?")
     }
