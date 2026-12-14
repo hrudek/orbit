@@ -50,11 +50,11 @@ jobs:
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
   simulator:
-    name: Simulator build and screenshots
+    name: Simulator smoke test
     needs: changes
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.run == 'true') }}
     runs-on: ${{ vars.MACOS_RUNNER || 'xcode-27' }}
-    timeout-minutes: 60
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -63,26 +63,17 @@ jobs:
         env:
           XCODE_PATH: ${{ vars.XCODE_PATH }}
         run: bash .github/orbit/select-xcode.sh
-      - name: Build for iOS and watchOS simulators, screenshot the app
-        # Below the job limit, so a hang still ends with the log and the screenshots taken so far.
-        timeout-minutes: 45
-        env:
-          # Both designs (light and dark) on pull requests, also those forced with the `simulator` label; main stays short.
-          SHOOT_DESIGNS: ${{ github.event_name == 'pull_request' }}
+      - name: Build for the iOS simulator, launch the app, take a screenshot
+        # The script's watchdog (18 min) ends a hang first, so the log and the uploads below still happen.
+        timeout-minutes: 20
         run: bash .github/orbit/simulator.sh
-      - name: Upload screenshots
+      - name: Upload screenshot and logs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: orbit-screenshots-${{ github.run_id }}
-          path: ${{ runner.temp }}/screenshots
-          if-no-files-found: error
-          retention-days: 14
-      - name: Upload build logs
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: orbit-simulator-logs-${{ github.run_id }}
-          path: ${{ runner.temp }}/simulator-logs
+          name: orbit-simulator-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/screenshots
+            ${{ runner.temp }}/simulator-logs
           if-no-files-found: ignore
           retention-days: 7

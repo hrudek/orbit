@@ -87,42 +87,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.rudek.orbit
         PRODUCT_NAME: Orbit
         TARGETED_DEVICE_FAMILY: "1"
-  OrbitTests:
-    type: bundle.unit-test
-    platform: iOS
-    sources:
-      - OrbitTests
-      - Shared
-      - Orbit/LegacyBuiltins.swift
-      - Orbit/Navigation.swift
-      - Orbit/Design/Appearance.swift
-      - Orbit/Design/PromptSuggestion.swift
-      - Orbit/Design/AppPins.swift
-      - Orbit/SetupState.swift
-      - Orbit/SystemData
-      - Orbit/HealthAccess.swift
-      - Orbit/AI
-      - Orbit/Executor
-      - Orbit/Health
-      - Orbit/Logs
-      - path: docs/miniapp-format.md
-        buildPhase: resources
-      - path: docs/miniapp.schema.json
-        buildPhase: resources
-      - path: docs/examples/sleep.miniapp.json
-        buildPhase: resources
-      - path: docs/examples/steps.miniapp.json
-        buildPhase: resources
-      - path: docs/examples/water.miniapp.json
-        buildPhase: resources
-    info:
-      path: OrbitTests/Info.plist
-      properties:
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-    settings:
-      base:
-        TARGETED_DEVICE_FAMILY: "1"
   OrbitWidgets:
     type: app-extension
     platform: iOS
@@ -212,9 +176,6 @@ schemes:
     build:
       targets:
         Orbit: all
-    test:
-      targets:
-        - OrbitTests
   OrbitWatch:
     build:
       targets:

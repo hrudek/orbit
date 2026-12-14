@@ -10,7 +10,6 @@ SIMULATOR_FILES = {
     '.github/workflows/orbit-simulator.yml',
     '.github/orbit/select-xcode.sh',
     '.github/orbit/simulator.sh',
-    '.github/orbit/simulators.py',
     '.github/orbit/simulator-paths.py',
 }
 
@@ -29,7 +28,8 @@ def project_paths(project_yml):
 def needs_simulator(path, project=frozenset()):
     if path in project:
         return True
-    if path.endswith('.md') or path in LINUX_ONLY:
+    # OrbitTests only runs on Linux (Package.swift).
+    if path.endswith('.md') or path in LINUX_ONLY or path.startswith('OrbitTests/'):
         return False
     top, _, rest = path.partition('/')
     name = path.rpartition('/')[2]
