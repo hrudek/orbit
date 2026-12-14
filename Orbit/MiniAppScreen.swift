@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 /// A mini-app full screen, like an app of its own: its content edge to edge and, floating over it, a small bar with
-/// its name, Edit (AI), More and Close. On the iPhone Duo's inner display there is no bar: Edit, More and Discard
-/// sit in the system column above Home, which closes the app. The content slot (`renderer`) holds whatever draws
+/// its name, Edit (AI), More and Close. On the iPhone Duo there is no bar: Edit, More and Discard sit in the system
+/// bar (a column on the inner display, a top bar on the cover display) before Home, which closes the app. The content slot (`renderer`) holds whatever draws
 /// the app.
 struct MiniAppScreen: View {
     let app: MiniAppManifest
@@ -43,7 +43,7 @@ struct MiniAppScreen: View {
 
     var body: some View {
         content
-            // The bar goes empty rather than away, so folding or unfolding keeps the content, a web view included.
+            // The bar goes empty rather than away, so the content, a web view included, keeps its identity.
             .safeAreaBar(edge: .top, spacing: 0) {
                 if !hasSystemColumn { bar }
             }
@@ -187,7 +187,7 @@ struct MiniAppScreen: View {
         .padding(.horizontal)
     }
 
-    /// The bar's actions as symbol-only system column items, top to bottom: Edit, More, Discard while just built.
+    /// The bar's actions as symbol-only system bar items, in order: Edit, More, Discard while just built; Home follows.
     @ViewBuilder private var columnActions: some View {
         Button("Edit with AI", systemImage: "sparkles") { perform(.edit) }
             .labelStyle(.iconOnly)

@@ -59,7 +59,7 @@ struct ContentView: View {
     @State private var offerDataAccess = false
     /// Logs open as a sheet: the screen brings its own navigation, toolbar and search.
     @State private var logsShown = false
-    /// Whether the iPhone Duo's system column is on screen, handed to sheets through the environment.
+    /// Whether the iPhone Duo's system bar hosts the toolbar items, handed to sheets through the environment.
     @State private var hasSystemColumn = false
     @Environment(\.colorScheme) private var colorScheme
     /// Launcher icons on home are where mini-apps zoom out of.
@@ -78,12 +78,15 @@ struct ContentView: View {
             let height = geometry.size.height + geometry.safeAreaInsets.bottom
             let wide = min(geometry.size.width, height) >= 560 && geometry.size.width >= 600
             // The iPhone Duo's system column is a trailing inset in portrait, which other iPhones don't have.
-            let column = wide || (geometry.safeAreaInsets.trailing > 20 && geometry.size.height > geometry.size.width)
+            let innerColumn = wide || (geometry.safeAreaInsets.trailing > 20 && geometry.size.height > geometry.size.width)
+            // On the Duo the system bar hosts the toolbar items on every display, as a top bar on the cover display.
+            let column = innerColumn || SystemBar.isDuo
             // The sidebar or rail is pinned beside home only on the inner display in landscape; in portrait it is
             // the drawer, as on the outer display.
             let pinnable = wide && geometry.size.width > height
             shell(wide: wide, pinnable: pinnable, column: column, size: geometry.size)
                 .onChange(of: column, initial: true) { _, visible in hasSystemColumn = visible }
+                .onChange(of: innerColumn, initial: true) { _, seen in if seen { SystemBar.columnSeen() } }
                 .onChange(of: pinnable, initial: true) { old, new in
                     sidebarPinnable = new
                     guard old != new else { return }
@@ -306,7 +309,7 @@ struct ContentView: View {
                     .navigationDestination(for: OrbitDestination.self) { destination in
                         Group {
                             if destination.isMiniApp {
-                                // A mini-app fills the system column itself: its actions above Home and Back.
+                                // A mini-app fills the system bar itself: its actions before Home and Back.
                                 screen(for: destination)
                             } else {
                                 screen(for: destination)
