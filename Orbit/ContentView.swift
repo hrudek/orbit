@@ -5,12 +5,12 @@ struct ContentView: View {
     /// Home is the root; mini-apps, Apps, Settings and settings pages open on top as windows.
     @State private var path: [OrbitDestination] = []
     @State private var drawerOpen = false
-    /// How far the edge swipe has pulled the drawer out, while the finger is down.
+    /// How far the edge swipe has pulled the drawer, or the pinnable sidebar or rail, out while the finger is down.
     @State private var drawerPull: CGFloat?
     @State private var prompt = ""
     @AppStorage(Appearance.designKey) private var design = OrbitDesign.default
     @AppStorage(Appearance.wallpaperKey) private var wallpaper = WallpaperChoice.automatic
-    /// The inner display's sidebar (E) or rail (F) is hidden; home takes the full width.
+    /// The inner display's sidebar (E) or rail (F) is hidden in landscape; home takes the full width.
     @AppStorage("OrbitSidebarCollapsed") private var sidebarCollapsed = false
     @State private var widgetPreview: MiniAppManifest?
     @State private var composer: MiniAppComposer?
@@ -52,8 +52,15 @@ struct ContentView: View {
             let wide = min(geometry.size.width, height) >= 560 && geometry.size.width >= 600
             // The iPhone Duo's system column is a trailing inset in portrait, which other iPhones don't have.
             let column = wide || (geometry.safeAreaInsets.trailing > 20 && geometry.size.height > geometry.size.width)
-            shell(wide: wide, column: column, size: geometry.size)
+            // The sidebar or rail is pinned beside home only on the inner display in landscape; in portrait it is
+            // the drawer, as on the outer display.
+            let pinnable = wide && geometry.size.width > height
+            shell(wide: wide, pinnable: pinnable, column: column, size: geometry.size)
                 .onChange(of: column, initial: true) { _, visible in hasSystemColumn = visible }
+                .onChange(of: pinnable) {
+                    drawerOpen = false
+                    drawerPull = nil
+                }
         }
         .environment(\.orbitTheme, theme)
         .environment(\.orbitSystemColumn, hasSystemColumn)
@@ -191,41 +198,25 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder private func shell(wide: Bool, column: Bool, size: CGSize) -> some View {
-        let showsSidebar = wide && design == .bergsee && !sidebarCollapsed
-        let showsRail = wide && design == .horizon && !sidebarCollapsed
+    @ViewBuilder private func shell(wide: Bool, pinnable: Bool, column: Bool, size: CGSize) -> some View {
+        let pinned = pinnable && !sidebarCollapsed
+        // The edge swipe pulls the pinned sidebar or rail itself out; on release it stays pinned or slides back.
+        let pulled = pinnable && drawerPull != nil
+        let panelWidth = pinnedWidth
         ZStack(alignment: .leading) {
             WallpaperView(design: design, choice: wallpaper,
                           display: WallpaperDisplay(width: size.width, height: size.height))
             HStack(spacing: 0) {
-                if showsSidebar {
-                    // E: flush with the top, bottom and leading edges, frosted over the wallpaper; the rows stay
-                    // inside the safe area.
-                    OrbitSidebar(content: sidebarContent, collapse: { setSidebarCollapsed(true) })
-                        .frame(width: theme.sidebarWidth)
-                        .frame(maxHeight: .infinity)
-                        .background {
-                            Color.clear
-                                .orbitSurface(.panel, in: Rectangle())
-                                .ignoresSafeArea()
-                        }
-                        // The keyboard slides over the sidebar instead of squeezing it.
-                        .ignoresSafeArea(.keyboard)
-                        .transition(.move(edge: .leading).combined(with: .opacity))
-                } else if showsRail {
-                    OrbitRail(content: sidebarContent, needsAttention: needsAttention, openDrawer: { setDrawer(true) },
-                              collapse: { setSidebarCollapsed(true) })
-                        .padding(10)
-                        .ignoresSafeArea(.keyboard)
-                        .transition(.move(edge: .leading).combined(with: .opacity))
-                }
+                Color.clear
+                    .frame(width: pinned ? panelWidth : 0)
                 NavigationStack(path: $path) {
                     OrbitHome(design: design, wide: wide, apps: model.miniApps,
                               dockApps: model.pinnedApps(.dock), prompt: $prompt,
-                              needsAttention: needsAttention, drawerOpen: (drawerOpen || drawerPull != nil) && !showsSidebar,
-                              sidebarVisible: showsSidebar || showsRail,
+                              needsAttention: needsAttention,
+                              drawerOpen: (drawerOpen || drawerPull != nil) && !(pinned && design == .bergsee),
+                              sidebarVisible: pinned,
                               executorConnected: model.executor.isConnected,
-                              actions: HomeActions(openDrawer: { openOrbit(wide: wide) }, open: navigate, launch: launch,
+                              actions: HomeActions(openDrawer: { openOrbit(pinnable: pinnable) }, open: navigate, launch: launch,
                                                    newMiniApp: { compose(nil) },
                                                    submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
                                                    unpinFromDock: { model.unpin($0, from: .dock) }))
@@ -243,14 +234,49 @@ struct ContentView: View {
                                 .modifier(systemColumn(visible: column))
                         }
                 }
-                .simultaneousGesture(edgeSwipe(width: drawerWidth(size), wide: wide),
-                                     including: edgeSwipeEnabled(wide: wide) ? .all : .subviews)
+                .simultaneousGesture(edgeSwipe(width: pinnable ? panelWidth : drawerWidth(size), pinnable: pinnable),
+                                     including: edgeSwipeEnabled(pinnable: pinnable) ? .all : .subviews)
             }
-            if !showsSidebar {
-                drawer(width: drawerWidth(size))
+            if pinned || pulled {
+                pinnedPanel
+                    .offset(x: pulled ? (drawerPull ?? 0) - panelWidth : 0)
+                    .transition(.move(edge: .leading))
+            }
+            if !(pinned && design == .bergsee) {
+                drawer(width: drawerWidth(size), pulled: pinnable ? nil : drawerPull)
             }
         }
         .animation(.smooth(duration: 0.3), value: drawerOpen)
+    }
+
+    /// E: the sidebar flush with the top, bottom and leading edges, frosted over the wallpaper; the rows stay inside
+    /// the safe area. F: the rail. Both let the keyboard slide over them instead of squeezing them.
+    @ViewBuilder private var pinnedPanel: some View {
+        switch design {
+        case .bergsee:
+            OrbitSidebar(content: sidebarContent, collapse: { setSidebarCollapsed(true) })
+                .frame(width: theme.sidebarWidth)
+                .frame(maxHeight: .infinity)
+                .background {
+                    Color.clear
+                        .orbitSurface(.panel, in: Rectangle())
+                        .ignoresSafeArea()
+                }
+                .ignoresSafeArea(.keyboard)
+        case .horizon:
+            OrbitRail(content: sidebarContent, needsAttention: needsAttention, openDrawer: { setDrawer(true) },
+                      collapse: { setSidebarCollapsed(true) })
+                .padding(10)
+                .ignoresSafeArea(.keyboard)
+        }
+    }
+
+    /// The width the pinned sidebar or rail takes from home, padding included.
+    private var pinnedWidth: CGFloat {
+        switch design {
+        case .bergsee: theme.sidebarWidth
+        case .horizon: OrbitRail.width + 2 * 10
+        }
     }
 
     private func drawerWidth(_ size: CGSize) -> CGFloat {
@@ -258,15 +284,15 @@ struct ContentView: View {
     }
 
     /// The swipe from the left edge works on home only: not in a pushed window, where the system swipes back,
-    /// not under a sheet, and on the inner display only while the sidebar or rail is collapsed.
-    private func edgeSwipeEnabled(wide: Bool) -> Bool {
-        (!wide || sidebarCollapsed) && !drawerOpen && path.isEmpty && composer == nil && widgetPreview == nil && t3Task == nil
-            && !logsShown && !offerDataAccess
+    /// not under a sheet, and in landscape on the inner display only while the sidebar or rail is collapsed.
+    private func edgeSwipeEnabled(pinnable: Bool) -> Bool {
+        (!pinnable || sidebarCollapsed) && !drawerOpen && path.isEmpty && composer == nil && widgetPreview == nil
+            && t3Task == nil && !logsShown && !offerDataAccess
     }
 
-    /// Pulls the drawer out with the finger from the left edge; it opens past 40 % or on a quick flick, else snaps back.
-    /// On the inner display it brings the collapsed sidebar or rail back instead of leaving the drawer open.
-    private func edgeSwipe(width: CGFloat, wide: Bool) -> some Gesture {
+    /// Pulls the drawer, or in landscape on the inner display the pinned sidebar or rail, out with the finger from
+    /// the left edge; it opens past 40 % or on a quick flick, else slides back.
+    private func edgeSwipe(width: CGFloat, pinnable: Bool) -> some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .onChanged { value in
                 guard drawerPull != nil || (value.startLocation.x <= 22
@@ -278,7 +304,7 @@ struct ContentView: View {
                 let flick = value.predictedEndTranslation.width - value.translation.width > 120
                 if pull > width * 0.4 || (flick && pull > 0) {
                     withAnimation(.smooth(duration: 0.3)) {
-                        if wide {
+                        if pinnable {
                             sidebarCollapsed = false
                         } else {
                             drawerOpen = true
@@ -295,9 +321,10 @@ struct ContentView: View {
             }
     }
 
-    @ViewBuilder private func drawer(width: CGFloat) -> some View {
-        if drawerOpen || drawerPull != nil {
-            let progress = drawerPull.map { $0 / width } ?? 1
+    /// `pulled` is how far the edge swipe has pulled the drawer out, while the finger is down.
+    @ViewBuilder private func drawer(width: CGFloat, pulled: CGFloat?) -> some View {
+        if drawerOpen || pulled != nil {
+            let progress = pulled.map { $0 / width } ?? 1
             theme.scrim
                 .ignoresSafeArea()
                 .opacity(progress)
@@ -309,7 +336,7 @@ struct ContentView: View {
                 .orbitSurface(.window, radius: theme.windowRadius)
                 .padding(.vertical, 6)
                 .padding(.leading, 6)
-                .offset(x: drawerPull.map { $0 - width - 6 } ?? 0)
+                .offset(x: pulled.map { $0 - width - 6 } ?? 0)
                 .transition(.move(edge: .leading))
                 .gesture(DragGesture().onEnded { value in
                     if value.translation.width < -60 { setDrawer(false) }
@@ -375,9 +402,9 @@ struct ContentView: View {
         }
     }
 
-    /// The menu button: the drawer, or on the inner display the collapsed sidebar or rail.
-    private func openOrbit(wide: Bool) {
-        if wide && sidebarCollapsed {
+    /// The menu button: the drawer, or in landscape on the inner display the collapsed sidebar or rail.
+    private func openOrbit(pinnable: Bool) {
+        if pinnable && sidebarCollapsed {
             setSidebarCollapsed(false)
         } else {
             setDrawer(true)
