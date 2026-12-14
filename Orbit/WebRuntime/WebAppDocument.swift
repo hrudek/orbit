@@ -28,6 +28,7 @@ enum WebAppDocument {
     /// Always first: the policy, a fixed viewport and no selection callouts outside inputs.
     static let head = """
     <meta http-equiv="Content-Security-Policy" content="\(contentSecurityPolicy)">\
+    <meta http-equiv="x-dns-prefetch-control" content="off">\
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">\
     <style id="orbit-system">html{-webkit-text-size-adjust:100%}\
     body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}\
@@ -68,6 +69,39 @@ enum WebAppDocument {
         let json = (try? boot.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         return bridgeScript.replacingOccurrences(of: "__ORBIT_BOOT__", with: json)
     }
+
+    /// Runs first in every frame: removes WebRTC (it reaches the network past the CSP and the content rules,
+    /// through STUN/TURN and DNS), keeps frames' windows out of reach, and strips link hints that open
+    /// connections (preconnect, dns-prefetch, prefetch, preload) when a script inserts them.
+    static let lockdownScript = #"""
+    (() => {
+      "use strict";
+      const locked = { value: undefined, writable: false, configurable: false, enumerable: false };
+      for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "RTCSessionDescription",
+        "RTCIceCandidate", "RTCRtpSender", "RTCRtpReceiver", "RTCRtpTransceiver", "RTCCertificate", "RTCDtlsTransport",
+        "RTCIceTransport", "RTCSctpTransport", "RTCPeerConnectionIceEvent", "RTCDataChannelEvent", "RTCTrackEvent"]) {
+        try { Object.defineProperty(window, name, locked); } catch (_) {}
+      }
+      for (const type of ["HTMLIFrameElement", "HTMLFrameElement", "HTMLObjectElement", "HTMLEmbedElement"]) {
+        const prototype = window[type] && window[type].prototype;
+        for (const name of ["contentWindow", "contentDocument", "getSVGDocument"]) {
+          try { if (prototype) Object.defineProperty(prototype, name, { get: () => null, configurable: false }); } catch (_) {}
+        }
+      }
+      const hints = /\b(preconnect|dns-prefetch|prefetch|preload|modulepreload|prerender)\b/i;
+      const strip = (node) => {
+        if (node.nodeType !== 1) return;
+        const links = node.localName === "link" ? [node] : node.querySelectorAll ? node.querySelectorAll("link") : [];
+        for (const link of links) if (hints.test(link.getAttribute("rel") || "")) link.remove();
+      };
+      new MutationObserver((records) => {
+        for (const record of records) {
+          if (record.type === "attributes") strip(record.target);
+          else record.addedNodes.forEach(strip);
+        }
+      }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["rel", "href"] });
+    })();
+    """#
 
     /// The JavaScript to run when the theme changes.
     static func themeUpdate(_ theme: WebAppTheme) -> String {

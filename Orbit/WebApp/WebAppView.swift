@@ -117,6 +117,9 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         configuration.dataDetectorTypes = []
         configuration.upgradeKnownHostsToHTTPS = false
         let controller = configuration.userContentController
+        // WebKit has no public switch for WebRTC, which the CSP and the content rules do not cover.
+        controller.addUserScript(WKUserScript(source: WebAppDocument.lockdownScript, injectionTime: .atDocumentStart,
+                                              forMainFrameOnly: false, in: .page))
         controller.addUserScript(WKUserScript(source: WebAppDocument.bootstrapScript(app: app, theme: theme),
                                               injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         controller.addScriptMessageHandler(WeakReplyHandler(self), contentWorld: .page, name: "orbit")
@@ -229,7 +232,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
             loaded = true
             return .allow
         }
-        log.info("\(app.id): blocked a navigation (\(action.request.url?.scheme ?? "no scheme"))")
+        log.info("\(app.id): blocked a navigation")
         return .cancel
     }
 

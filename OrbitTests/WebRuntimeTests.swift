@@ -125,6 +125,16 @@ struct WebRuntimeTests {
         #expect(bare.contains("orbit-system"))
     }
 
+    @Test func lockdownRemovesWebRTCForGood() {
+        let script = WebAppDocument.lockdownScript
+        for name in ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "RTCSessionDescription", "RTCIceCandidate"] {
+            #expect(script.contains("\"\(name)\""), "\(name)")
+        }
+        #expect(script.contains("writable: false, configurable: false"))
+        #expect(script.contains("contentWindow"))
+        #expect(WebAppDocument.head.contains("x-dns-prefetch-control"))
+    }
+
     @Test func contentRulesBlockEverythingButThePage() throws {
         let rules = try #require(try JSONSerialization.jsonObject(with: Data(WebAppDocument.contentRules.utf8)) as? [[String: Any]])
         let first = try #require(rules.first)
