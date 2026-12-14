@@ -151,6 +151,7 @@ struct AIProviderFactory: Sendable {
         switch kind {
         case .anthropic: AnthropicProvider(apiKey: try key(kind), model: model, schema: schema, http: http)
         case .deepseek: DeepSeekProvider(apiKey: try key(kind), model: model, http: http)
+        case .chatgpt: ChatGPTProvider(session: ChatGPTSession(keys: keys, http: http), model: model, http: http)
         case .appleIntelligence: OnDeviceProvider(model: onDevice, prompt: compactPrompt)
         }
     }

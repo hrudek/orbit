@@ -158,7 +158,7 @@ enum AIProviderSelection {
         switch preferred {
         case .appleIntelligence:
             return onDevice == .available ? .success(.appleIntelligence) : .failure(.onDeviceUnavailable(onDevice))
-        case .anthropic, .deepseek:
+        case .anthropic, .deepseek, .chatgpt:
             if hasKey(preferred) { return .success(preferred) }
             return onDevice == .available ? .success(.appleIntelligence) : .failure(.missingKey(preferred))
         }

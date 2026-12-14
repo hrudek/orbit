@@ -6,6 +6,8 @@ import FoundationNetworking
 enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
     case anthropic
     case deepseek
+    /// The person's ChatGPT subscription, signed in like Codex CLI: no API key, tokens in the Keychain.
+    case chatgpt
     /// Apple's on-device model (Foundation Models): no key, no model choice.
     case appleIntelligence
 
@@ -18,6 +20,7 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .anthropic: "Anthropic"
         case .deepseek: "DeepSeek"
+        case .chatgpt: "ChatGPT (Abo)"
         case .appleIntelligence: "Apple Intelligence"
         }
     }
@@ -26,6 +29,7 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .anthropic: "claude-sonnet-5-5"
         case .deepseek: "deepseek-flash"
+        case .chatgpt: "gpt-6.1-terra"
         case .appleIntelligence: ""
         }
     }
@@ -89,6 +93,8 @@ enum AIError: Error, Equatable, LocalizedError {
     case forbidden(AIProviderKind)
     case insufficientBalance(AIProviderKind)
     case rateLimited(AIProviderKind)
+    /// The ChatGPT plan's usage limit; `resetsAt` when ChatGPT says.
+    case usageLimit(resetsAt: Date?)
     case overloaded(AIProviderKind)
     case badRequest(AIProviderKind, String)
     case server(AIProviderKind, Int)
@@ -106,6 +112,18 @@ enum AIError: Error, Equatable, LocalizedError {
 
     var errorDescription: String? {
         switch self {
+        case .missingKey(.chatgpt):
+            "Du bist nicht mit ChatGPT angemeldet. Melde dich unter „KI-Anbieter“ mit ChatGPT an."
+        case .unauthorized(.chatgpt):
+            "Deine ChatGPT-Anmeldung ist abgelaufen. Melde dich unter „KI-Anbieter“ erneut mit ChatGPT an."
+        case .forbidden(.chatgpt):
+            "ChatGPT erlaubt diesem Konto die Anfrage nicht (403). Prüfe dein Abo und das Modell unter „KI-Anbieter“."
+        case .usageLimit(let resetsAt):
+            if let resetsAt {
+                "Du hast das Nutzungslimit deines ChatGPT-Abos erreicht. Wieder verfügbar \(resetsAt.formatted(.relative(presentation: .named)))."
+            } else {
+                "Du hast das Nutzungslimit deines ChatGPT-Abos erreicht. Versuche es später erneut."
+            }
         case .missingKey(let provider):
             "Für \(provider.title) ist kein API-Schlüssel hinterlegt. Trage ihn unter „KI-Anbieter“ ein."
         case .unauthorized(let provider):
