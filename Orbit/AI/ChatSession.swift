@@ -354,7 +354,7 @@ final class ChatSession: Identifiable {
                                     card: .offerRestore(deleted, instruction)))
             return
         }
-        build(nil, instruction)
+        build(app, instruction)
     }
 
     /// The deleted app whose full name the instruction contains ("baue mir wieder eine Schritte-App").
