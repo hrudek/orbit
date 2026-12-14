@@ -158,7 +158,7 @@ struct WebRuntimeTests {
     static func reply(_ bridge: WebBridge, _ method: String, _ params: [String: Any]) async -> Result<JSONValue, WebBridgeError> {
         switch await bridge.handle(message(["method": method, "params": params])) {
         case .success(.reply(let value)): .success(value)
-        case .success(.close): .success(.null)
+        case .success(.close), .success(.haptic): .success(.null)
         case .failure(let error): .failure(error)
         }
     }
@@ -418,5 +418,118 @@ struct WebRuntimeTests {
         #expect(WebAppSample.install(data, store: store))
         #expect(store.manifest(id: "agenda")?.name == "Agenda")
         #expect(!WebAppSample.install(Data("{}".utf8), store: store))
+    }
+
+    @Test func eachSampleVersionInstallsOnce() throws {
+        let store = MiniAppStore(directory: Fixtures.temporaryDirectory())
+        let defaults = try #require(UserDefaults(suiteName: "sample-\(UUID())"))
+        let data = try Data(contentsOf: Fixtures.docURL("examples/agenda.miniapp.json"))
+        var newer = try MiniAppManifest.decode(data)
+        newer.version += 1
+        WebAppSample.installIfNeeded(data, store: store, defaults: defaults)
+        #expect(store.manifest(id: "agenda") != nil)
+        try store.delete(id: "agenda")
+        WebAppSample.installIfNeeded(data, store: store, defaults: defaults)
+        #expect(store.manifest(id: "agenda") == nil)
+        WebAppSample.installIfNeeded(try newer.encoded(), store: store, defaults: defaults)
+        #expect(store.manifest(id: "agenda")?.version == newer.version)
+
+        let upgraded = MiniAppStore(directory: Fixtures.temporaryDirectory())
+        let legacy = try #require(UserDefaults(suiteName: "sample-\(UUID())"))
+        legacy.set(true, forKey: WebAppSample.legacyInstalledKey)
+        var old = newer
+        old.version = 2
+        WebAppSample.installIfNeeded(try old.encoded(), store: upgraded, defaults: legacy)
+        #expect(upgraded.manifest(id: "agenda") == nil)
+        WebAppSample.installIfNeeded(data, store: upgraded, defaults: legacy)
+        #expect(upgraded.manifest(id: "agenda") != nil)
+    }
+
+    @Test func agendaUsesTheKit() throws {
+        let html = try #require(try Self.agenda().web?.html)
+        for name in ["orbit-list", "orbit-row", "orbit-checkbox", "orbit-section-header", "orbit-empty"] {
+            #expect(html.contains(name), "\(name)")
+        }
+        #expect(html.contains("orbit.haptic("))
+    }
+
+    @Test func eventIDsNameOneOccurrence() {
+        let start = Fixtures.date("2026-12-14T10:00:00Z")
+        let id = WebEventID.make(identifier: "A1:B2|x", start: start)
+        let parsed = WebEventID.parse(id)
+        #expect(parsed?.identifier == "A1:B2|x")
+        #expect(parsed?.start == start)
+        for garbage in ["abc", "abc|", "|1765706400", "abc|inf", "abc|nan", "abc|1e400", "abc|1.5", "abc|9223372036854775807"] {
+            #expect(WebEventID.parse(garbage) == nil, "\(garbage)")
+        }
+    }
+
+    @Test func pageStaysOnItsDocument() throws {
+        let document = URL(string: "orbit-app://agenda/")!
+        func decide(_ url: String, _ target: WebNavigation.Target = .mainFrame, _ kind: WebNavigation.Kind = .other,
+                    current: URL? = document, loaded: Bool = true) -> WebNavigation.Decision {
+            WebNavigation.decide(URL(string: url), target: target, kind: kind, app: "agenda", current: current, loaded: loaded)
+        }
+        #expect(decide("orbit-app://agenda/", loaded: false) == .loadDocument)
+        #expect(decide("orbit-app://agenda/") == .cancel)
+        #expect(decide("orbit-app://agenda/#notes", .mainFrame, .link) == .allow)
+        #expect(decide("orbit-app://agenda/#notes") == .allow)
+        #expect(decide("orbit-app://agenda/sub#notes", .mainFrame, .link, current: URL(string: "orbit-app://agenda/sub#top")) == .allow)
+        #expect(decide("orbit-app://agenda/other#notes", .mainFrame, .link) == .openOutside)
+        #expect(decide("orbit-app://other/#notes") == .cancel)
+        #expect(decide("orbit-app://agenda/sub", .mainFrame, .backForward) == .allow)
+        #expect(decide("https://example.com/", .mainFrame, .link) == .openOutside)
+        #expect(decide("https://example.com/") == .cancel)
+        #expect(decide("https://example.com/", .newWindow) == .openOutside)
+        #expect(decide("https://example.com/", .subframe) == .allow)
+        #expect(WebNavigation.decide(URL(string: "orbit-app://agenda/#x"), target: .mainFrame, kind: .link, app: "agenda", current: document,
+                                     loaded: true, download: true) == .cancel)
+    }
+
+    @Test func backBelongsToTheNewestPageOfAnApp() {
+        final class Page {}
+        var registry = WebPageRegistry<Page>()
+        let app = Page(), preview = Page()
+        registry.add(app, for: "agenda")
+        registry.add(preview, for: "agenda")
+        #expect(registry.current("agenda") === preview)
+        registry.remove(preview, for: "agenda")
+        #expect(registry.current("agenda") === app)
+        do {
+            let gone = Page()
+            registry.add(gone, for: "agenda")
+        }
+        #expect(registry.current("agenda") === app)
+        registry.remove(app, for: "agenda")
+        #expect(registry.current("agenda") == nil)
+    }
+
+    @Test func hapticsAreChecked() async throws {
+        let zone = Fixtures.berlin
+        #expect(WebBridgeCall.parse(Self.message(["method": "haptic", "params": ["style": "selection"]]), timeZone: zone) == .success(.haptic(.selection)))
+        for params: [String: Any] in [[:], ["style": "buzz"], ["style": "light", "times": 3]] {
+            guard case .failure(let error) = WebBridgeCall.parse(Self.message(["method": "haptic", "params": params]), timeZone: zone) else {
+                Issue.record("accepted \(params)")
+                continue
+            }
+            #expect(error.code == .invalidParams)
+        }
+        let bridge = try Self.bridge(Self.system())
+        #expect(await bridge.handle(Self.message(["method": "haptic", "params": ["style": "success"]])) == .success(.haptic(.success)))
+        let script = WebAppDocument.bootstrapScript(app: try Self.agenda(), theme: WebAppTheme(
+            dark: false, tint: "#000", background: "#fff", surface: "#fff", text: "#000", secondary: "#888", radius: 12, fontSize: 17,
+            safeArea: (0, 0, 0, 0)))
+        #expect(script.contains(#"const haptics = ["light","medium","heavy","selection","success","warning","error"];"#))
+    }
+
+    @Test func pagesThatOptOutKeepTheirBoxModel() {
+        let bare = WebAppDocument.prepare(MiniAppWeb(html: "<html><body>x</body></html>", baseStyle: false))
+        let based = WebAppDocument.prepare(MiniAppWeb(html: "<html><body>x</body></html>"))
+        let universal = ":where(*,*::before,*::after){box-sizing:border-box}"
+        #expect(!bare.contains(universal))
+        #expect(based.contains(universal))
+        #expect(WebAppDocument.kitCSS.contains(":where(.orbit-list,.orbit-row,.orbit-card,.orbit-button,.orbit-input,.orbit-checkbox){box-sizing:border-box}"))
+        #expect(!WebAppDocument.systemStyle.contains("user-select:none!important;-webkit-user-drag"))
+        #expect(WebAppDocument.systemStyle.contains("img:not([draggable=true]),a:not([draggable=true]){-webkit-user-drag:none}"))
     }
 }

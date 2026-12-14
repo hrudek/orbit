@@ -1,15 +1,23 @@
 import Foundation
 
-/// The bundled Agenda web app (`docs/examples/agenda.miniapp.json`), installed once so the web runtime can be
-/// tried on the phone. Deleting it keeps it deleted (until a newer sample ships with a new key).
+/// The bundled Agenda web app (`docs/examples/agenda.miniapp.json`), installed so the web runtime can be tried on
+/// the phone. Each bundled version installs once: deleting it keeps it deleted until a newer version ships.
 enum WebAppSample {
-    static let installedKey = "webAppSample.agenda.v2.installed"
+    static let installedVersionKey = "webAppSample.agenda.installedVersion"
+    /// Set by builds that shipped version 2 of the sample.
+    static let legacyInstalledKey = "webAppSample.agenda.v2.installed"
 
     static func installIfNeeded(store: MiniAppStore, defaults: UserDefaults = .standard, bundle: Bundle = .main) {
-        guard !defaults.bool(forKey: installedKey),
-              let url = bundle.url(forResource: "agenda.miniapp", withExtension: "json"),
-              let data = try? Data(contentsOf: url), install(data, store: store) else { return }
-        defaults.set(true, forKey: installedKey)
+        guard let url = bundle.url(forResource: "agenda.miniapp", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return }
+        installIfNeeded(data, store: store, defaults: defaults)
+    }
+
+    static func installIfNeeded(_ data: Data, store: MiniAppStore, defaults: UserDefaults) {
+        guard let manifest = try? MiniAppManifest.decode(data) else { return }
+        let installed = max(defaults.integer(forKey: installedVersionKey), defaults.bool(forKey: legacyInstalledKey) ? 2 : 0)
+        guard manifest.version > installed, install(data, store: store) else { return }
+        defaults.set(manifest.version, forKey: installedVersionKey)
     }
 
     /// Saves the sample unless an app with its id and at least its version exists (an older sample is replaced);

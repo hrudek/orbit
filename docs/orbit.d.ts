@@ -1,6 +1,9 @@
 // window.orbit, bridgeVersion 1: what an Orbit web app (formatVersion 2) can call. See docs/miniapp-format.md#web-apps.
 // Orbit data comes only through this API; the page may also use the network over https (fetch, CDN scripts).
 
+/** What `orbit.haptic` plays: an impact, a selection tick or a notification, as in the `system.haptic` action. */
+type OrbitHaptic = "light" | "medium" | "heavy" | "selection" | "success" | "warning" | "error";
+
 /** A rejected call carries one of these codes. `cancelled`: the user said no to a delete. */
 type OrbitErrorCode = "permission_denied" | "not_found" | "invalid_params" | "rate_limited" | "unavailable" | "cancelled";
 
@@ -47,8 +50,12 @@ interface OrbitEvent {
 interface OrbitCalendar {
   source: "calendar";
   access: OrbitAccess;
-  /** Counts for today, whatever range was asked. */
+  /**
+   * Events today and still to come today, in the asked calendar (all calendars when none is named), whatever
+   * range was asked.
+   */
   today: { count: number | null; remaining: number | null };
+  /** Events tomorrow, in the same calendars. */
   tomorrow: { count: number | null };
   /** When the current event ends, or null when free now. */
   busyUntil: OrbitDate | null;
@@ -130,7 +137,8 @@ interface OrbitTheme {
 /**
  * Subpages: call `history.pushState(state, "")` when opening one and render from `event.state` on the window's
  * "popstate" event. While the page has such history, Orbit's Back steps back inside the page (`history.back()`)
- * instead of closing the app. Changing `location` or `location.hash` is blocked.
+ * instead of closing the app. Links to an anchor on the page (`href="#section"`, `location.hash`) jump there and
+ * count as history too; any other change of `location` is blocked, and links to other pages open outside Orbit.
  */
 interface Orbit {
   readonly bridgeVersion: 1;
@@ -159,6 +167,8 @@ interface Orbit {
     update(id: string, patch: OrbitEventFields): Promise<OrbitEvent>;
     delete(id: string): Promise<{ deleted: true; id: string }>;
   };
+  /** Plays haptic feedback (default "success"); throws a TypeError for an unknown style. */
+  haptic(style?: OrbitHaptic): void;
   /** Closes the app. */
   close(): void;
 }
@@ -188,11 +198,12 @@ interface WindowEventMap {
  * - `orbit-empty`: a centered hint with an optional `<strong>` title. `orbit-loading`: pulsing placeholder text.
  * - `orbit-safe`, `orbit-safe-top`, `orbit-safe-bottom`: padding by the safe area, for fixed or full-bleed parts.
  *
- * Also always on: `box-sizing: border-box`, the system font, fallbacks for the `--orbit-*` variables plus
+ * Also always on: `box-sizing: border-box` on the kit's classes (on every element unless `web.baseStyle` is false), the system font, fallbacks for the `--orbit-*` variables plus
  * `--orbit-separator` and `--orbit-destructive`. And Orbit's native rules, which a page cannot turn off: the viewport
  * `width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover` (a page's own
  * viewport is overwritten), no pinch or double-tap zoom, no text size adjust, tap highlight, long-press callout or
- * link preview, and text selection only in inputs, textareas and contenteditable.
+ * link preview, images and links not draggable (unless `draggable="true"`), and text selection only in inputs,
+ * textareas and contenteditable.
  */
 type OrbitKitClass =
   | "orbit-title" | "orbit-section-header" | "orbit-stack" | "orbit-list" | "orbit-row" | "orbit-row-body"

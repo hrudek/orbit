@@ -60,19 +60,21 @@ Orbit shows the page full screen under its floating bar. The page talks to Orbit
 - `orbit.data.subscribe(listener)` (or the window's `orbit-data-changed` event) fires when reminders
   or calendars change, in the page or elsewhere.
 - `orbit.theme` plus CSS variables (`--orbit-tint`, `--orbit-bg`, `--orbit-surface`, `--orbit-text`,
-  `--orbit-secondary`, `--orbit-radius`, `--orbit-font-size`, `--orbit-safe-*`), and `orbit.close()`.
+  `--orbit-secondary`, `--orbit-radius`, `--orbit-font-size`, `--orbit-safe-*`), `orbit.haptic(style)`
+  (the styles of the `system.haptic` action) and `orbit.close()`.
 
 The page may use the network over https: scripts, styles, fonts, images and data from
 anywhere (CDN libraries such as Chart.js, web APIs via `fetch`), plus inline code, `data:` and `blob:`
 (Orbit's Content Security Policy before its markup allows exactly that; plain http is blocked). Each
 app keeps its own `localStorage`, IndexedDB and cookies across launches. The page itself never
-navigates away: a tapped link or `window.open` opens in Safari (or the app the URL belongs to).
+navigates away: a tapped link or `window.open` opens in Safari (or the app the URL belongs to); a link
+to an anchor on the page jumps there, and Orbit's Back steps back through anchors and `history.pushState`.
 JS errors reach Orbit's log as name and position only. AI generation writes version 2 for new apps
 and dashboards (also ones that tick off reminders or add events), and version 1 for widgets, apps
 that log to Health or count, and edits of version 1 apps. Apple Intelligence always writes version 1
 and cannot edit a web app: Edit with AI is hidden for web apps while it is the provider.
 [`examples/agenda.miniapp.json`](examples/agenda.miniapp.json)
-is a sample; Orbit installs it once.
+is a sample; Orbit installs each new version of it once.
 
 | Field | Type | |
 |---|---|---|

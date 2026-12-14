@@ -142,3 +142,17 @@ enum WebDate {
         return calendar.date(from: components)
     }
 }
+
+/// An event's id as pages see it, `<eventIdentifier>|<start in Unix seconds>`: one per occurrence of a repeating event.
+enum WebEventID {
+    static func make(identifier: String, start: Date) -> String {
+        "\(identifier)|\(Int(start.timeIntervalSince1970))"
+    }
+
+    static func parse(_ id: String) -> (identifier: String, start: Date)? {
+        guard let split = id.lastIndex(of: "|"), let seconds = Int(id[id.index(after: split)...]) else { return nil }
+        let identifier = String(id[..<split])
+        guard !identifier.isEmpty, abs(seconds) < 1 << 40 else { return nil }
+        return (identifier, Date(timeIntervalSince1970: TimeInterval(seconds)))
+    }
+}
