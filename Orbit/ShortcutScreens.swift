@@ -16,7 +16,7 @@ struct ShortcutEditor: View {
 
     let original: AppShortcut?
     let existingIDs: Set<String>
-    let save: (AppShortcut) -> Void
+    let save: (AppShortcut) throws -> Void
     let searchAppIcons: @MainActor (String) async throws -> [AppStoreIcon.App]
     @State private var name: String
     @State private var icon: String
@@ -29,6 +29,7 @@ struct ShortcutEditor: View {
     @State private var appStoreID: Int?
     @State private var findingIcon = false
     @State private var search = ""
+    @State private var saveError: String?
     @Environment(\.dismiss) private var dismiss
 
     static let colors: [MiniAppColor] = [MiniAppColor.Name.blue, .indigo, .purple, .pink, .red, .orange, .yellow, .green, .mint,
@@ -36,7 +37,7 @@ struct ShortcutEditor: View {
 
     init(original: AppShortcut?, existingIDs: Set<String>,
          searchAppIcons: @escaping @MainActor (String) async throws -> [AppStoreIcon.App] = { _ in [] },
-         save: @escaping (AppShortcut) -> Void) {
+         save: @escaping (AppShortcut) throws -> Void) {
         self.searchAppIcons = searchAppIcons
         self.original = original
         self.existingIDs = existingIDs
@@ -79,14 +80,27 @@ struct ShortcutEditor: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        guard let draft else { return }
-                        save(draft)
-                        dismiss()
-                    }
-                    .disabled(draft == nil)
+                    Button("Save", action: commit)
+                        .disabled(draft == nil)
                 }
             }
+            .alert("Couldn't save shortcut", isPresented: Binding { saveError != nil } set: { if !$0 { saveError = nil } }) {
+                Button("Retry", action: commit)
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(saveError ?? "")
+            }
+        }
+    }
+
+    /// Saves the draft and closes the sheet only when that worked; on failure the fields stay as they are.
+    private func commit() {
+        guard let draft else { return }
+        do {
+            try save(draft)
+            dismiss()
+        } catch {
+            saveError = error.localizedDescription
         }
     }
 

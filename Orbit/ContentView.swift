@@ -220,7 +220,7 @@ struct ContentView: View {
         .sheet(item: $shortcutEditor) { request in
             ShortcutEditor(original: request.shortcut, existingIDs: Set(model.shortcuts.map(\.id)),
                            searchAppIcons: model.searchAppIcons) { shortcut in
-                perform { try model.saveShortcut(shortcut) }
+                try model.saveShortcut(shortcut)
             }
             .environment(\.orbitTheme, theme)
             .tint(theme.accent)
