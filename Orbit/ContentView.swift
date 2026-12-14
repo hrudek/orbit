@@ -7,6 +7,12 @@ struct ContentView: View {
     @State private var drawerOpen = false
     /// How far the edge swipe has pulled the drawer, or the pinnable sidebar or rail, out while the finger is down.
     @State private var drawerPull: CGFloat?
+    /// A finger is dragging on home. Resets when the drag ends or is cancelled, which `onEnded` doesn't report.
+    @GestureState private var homeDragging = false
+    /// The display turned or folded during the edge swipe: it stays cancelled until the finger lifts.
+    @State private var swipeCancelled = false
+    /// The sidebar or rail can be pinned beside home: the inner display in landscape.
+    @State private var sidebarPinnable = false
     @State private var prompt = ""
     @AppStorage(Appearance.designKey) private var design = OrbitDesign.default
     @AppStorage(Appearance.wallpaperKey) private var wallpaper = WallpaperChoice.automatic
@@ -57,9 +63,18 @@ struct ContentView: View {
             let pinnable = wide && geometry.size.width > height
             shell(wide: wide, pinnable: pinnable, column: column, size: geometry.size)
                 .onChange(of: column, initial: true) { _, visible in hasSystemColumn = visible }
-                .onChange(of: pinnable) {
+                .onChange(of: pinnable, initial: true) { old, new in
+                    sidebarPinnable = new
+                    guard old != new else { return }
                     drawerOpen = false
                     drawerPull = nil
+                    swipeCancelled = homeDragging
+                }
+                .onChange(of: homeDragging) { _, dragging in
+                    if !dragging {
+                        swipeCancelled = false
+                        settleBackIfPulled()
+                    }
                 }
         }
         .environment(\.orbitTheme, theme)
@@ -294,13 +309,14 @@ struct ContentView: View {
     /// the left edge; it opens past 40 % or on a quick flick, else slides back.
     private func edgeSwipe(width: CGFloat, pinnable: Bool) -> some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .updating($homeDragging) { _, dragging, _ in dragging = true }
             .onChanged { value in
-                guard drawerPull != nil || (value.startLocation.x <= 22
+                guard !swipeCancelled, drawerPull != nil || (value.startLocation.x <= 22
                     && value.translation.width > abs(value.translation.height)) else { return }
                 drawerPull = min(max(value.translation.width, 0), width)
             }
             .onEnded { value in
-                guard let pull = drawerPull else { return }
+                guard !swipeCancelled, let pull = drawerPull else { return }
                 let flick = value.predictedEndTranslation.width - value.translation.width > 120
                 if pull > width * 0.4 || (flick && pull > 0) {
                     withAnimation(.smooth(duration: 0.3)) {
@@ -312,13 +328,19 @@ struct ContentView: View {
                         drawerPull = nil
                     }
                 } else {
-                    withAnimation(.smooth(duration: 0.25)) {
-                        drawerPull = 0
-                    } completion: {
-                        drawerPull = nil
-                    }
+                    settleBackIfPulled()
                 }
             }
+    }
+
+    /// Slides a pulled drawer, sidebar or rail back out: the swipe stopped short, or the drag was cancelled.
+    private func settleBackIfPulled() {
+        guard drawerPull != nil else { return }
+        withAnimation(.smooth(duration: 0.25)) {
+            drawerPull = 0
+        } completion: {
+            drawerPull = nil
+        }
     }
 
     /// `pulled` is how far the edge swipe has pulled the drawer out, while the finger is down.
@@ -662,7 +684,14 @@ struct ContentView: View {
         }
         path = route.destination == .logs ? [] : route.path
         logsShown = route.destination == .logs
-        drawerOpen = route.drawer
+        if sidebarPinnable {
+            drawerOpen = false
+            if route.drawer {
+                sidebarCollapsed = false
+            }
+        } else {
+            drawerOpen = route.drawer
+        }
         if route.prompt {
             compose(nil)
         }
