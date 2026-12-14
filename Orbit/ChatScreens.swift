@@ -214,6 +214,13 @@ private struct ChatMessageRow: View {
                 Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
                     .buttonStyle(.borderless)
             }
+        case .confirmExecutor:
+            HStack(spacing: 10) {
+                Button("Confirm") { session.confirmExecutor(in: message) }
+                    .buttonStyle(.borderedProminent)
+                Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
+                    .buttonStyle(.bordered)
+            }
         case nil:
             EmptyView()
         }
@@ -251,6 +258,9 @@ private struct ChatWorking: View {
         case .reading(let labels) where labels.isEmpty: "Reading your data …"
         case .reading(let labels):
             "Reading \(labels.prefix(2).joined(separator: ", "))\(labels.count > 2 ? " and more" : "") …"
+        case .searchingExecutor: "Searching Executor …"
+        case .callingExecutor(let tool): "Calling \(tool) …"
+        case .confirming: "Waiting for your confirmation …"
         }
     }
 }

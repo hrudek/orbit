@@ -192,7 +192,7 @@ final class OrbitModel {
         let data = OrbitChatData(model: self)
         if demoMode { return DemoChat.engine(data: data) }
         let kind = try factory().resolve(aiSettings.provider).get()
-        return try factory().chatEngine(kind, model: aiSettings.model(for: kind), data: data)
+        return try factory().chatEngine(kind, model: aiSettings.model(for: kind), data: data, executor: executor.chatTools())
     }
 
     /// The chat's `read_data`: reads what the keys need now (Health keys no mini-app shows yet included), then
