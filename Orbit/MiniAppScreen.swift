@@ -31,6 +31,26 @@ struct MiniAppScreen: View {
     }
 
     var body: some View {
+        content
+            .safeAreaBar(edge: .top, spacing: 0) { bar }
+            .background { background }
+            .modifier(MiniAppActionPrompts(runner: actions))
+            .sheet(isPresented: $grantsShown) {
+                MiniAppGrantsSheet(app: app, runner: actions)
+            }
+    }
+
+    /// A web app's page fills the screen and scrolls itself; a layout scrolls with the notices and rows below it.
+    @ViewBuilder
+    private var content: some View {
+        if app.isWebApp {
+            WebAppView(app: app, snapshot: snapshot, close: close)
+        } else {
+            layoutContent
+        }
+    }
+
+    private var layoutContent: some View {
         TimelineView(.everyMinute) { timeline in
             ScrollView {
                 if let healthNotice {
@@ -57,16 +77,9 @@ struct MiniAppScreen: View {
                 }
             }
         }
-        .safeAreaBar(edge: .top, spacing: 0) { bar }
-        .background { background }
-        .modifier(MiniAppActionPrompts(runner: actions))
-        .sheet(isPresented: $grantsShown) {
-            MiniAppGrantsSheet(app: app, runner: actions)
-        }
     }
 
-    /// The content slot: the app's own UI. The layout renderer draws it today; a web view for apps that bring
-    /// their own HTML goes here.
+    /// The content slot of a layout app: the layout renderer.
     private func renderer(date: Date) -> some View {
         MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: date), tint: app.tintColor)
             .environment(\.miniAppActions, actions.handler(for: app) { [snapshot = self.snapshot] in DataContext(snapshot: snapshot) })
@@ -86,8 +99,11 @@ struct MiniAppScreen: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
-            OrbitEditButton { perform(.edit) }
-                .orbitSurface(.panel, in: Capsule())
+            // AI edits write layouts and would drop a web app's page.
+            if !app.isWebApp {
+                OrbitEditButton { perform(.edit) }
+                    .orbitSurface(.panel, in: Capsule())
+            }
             more
             Button(action: close) {
                 Image(systemName: "xmark")
@@ -147,7 +163,9 @@ struct MiniAppScreen: View {
     private var more: some View {
         Menu {
             Section("\(app.name) · \(status)") {
-                Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
+                if !app.isWebApp {
+                    Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
+                }
                 if !app.widgets.families.isEmpty {
                     Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
                 }

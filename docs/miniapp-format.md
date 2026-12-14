@@ -47,9 +47,19 @@ present. Everything else is as in version 1: `dataBindings`, `widgets` (declarat
 `symbol`. Version 1 manifests must not have `web`. Older apps skip version 2 manifests, and a
 manifest with a newer `web.bridgeVersion` is skipped like a newer `formatVersion`.
 
-Not live yet: this build stores version 2 manifests but does not show them (not in the app, its
-widgets or the watch) until the web runtime ships, and AI generation writes version 1 only. The
-Executor app refuses version 2 for now.
+Orbit shows the page full screen under its floating bar. The page talks to Orbit only through
+`window.orbit` (bridgeVersion 1, typed in [`orbit.d.ts`](orbit.d.ts)): `orbit.data.get({source})`
+for `calendar` and `reminders`, `orbit.theme` plus CSS variables (`--orbit-tint`, `--orbit-bg`,
+`--orbit-surface`, `--orbit-text`, `--orbit-secondary`, `--orbit-radius`, `--orbit-font-size`,
+`--orbit-safe-*`), and `orbit.close()`. A page reads a source only when `dataBindings` lists one of
+its keys (`calendar.today.count`, `reminders.open.count`, …); without the OS permission the values
+are `null`. The page has no network: Orbit puts a Content Security Policy (`default-src 'none'`,
+inline scripts and styles, images and fonts from `data:`/`blob:` only) before its markup, a WebKit
+content rule list blocks every load but the page (the page does not open if the list cannot be
+installed), every navigation after the first is cancelled, and the web view keeps nothing on disk.
+JS errors reach Orbit's log as name and position only. AI generation still writes version 1.
+[`examples/agenda.miniapp.json`](examples/agenda.miniapp.json)
+is a sample; Orbit installs it once.
 
 | Field | Type | |
 |---|---|---|

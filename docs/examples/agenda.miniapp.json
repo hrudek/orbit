@@ -1,0 +1,45 @@
+{
+  "formatVersion": 2,
+  "id": "agenda",
+  "name": "Agenda",
+  "symbol": "calendar.badge.clock",
+  "tint": "indigo",
+  "version": 1,
+  "summary": "Your next events and reminders, as a web app.",
+  "dataBindings": [
+    "calendar.today.count",
+    "reminders.open.count"
+  ],
+  "web": {
+    "bridgeVersion": 1,
+    "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<title>Agenda</title>\n<style>\n  body { display: grid; gap: 18px; }\n  h1 { font-size: 2em; margin: 4px 0 0; letter-spacing: -0.02em; }\n  h2 { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.06em; color: var(--orbit-secondary); margin: 0 0 8px; }\n  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }\n  .stat, .row { background: var(--orbit-surface); border-radius: var(--orbit-radius); }\n  .stat { padding: 12px; }\n  .stat b { display: block; font-size: 1.6em; font-variant-numeric: tabular-nums; color: var(--orbit-tint); }\n  .stat span { font-size: 0.8em; color: var(--orbit-secondary); }\n  .list { display: grid; gap: 8px; }\n  .row { padding: 12px 14px; display: grid; grid-template-columns: 6px 1fr; gap: 12px; align-items: center; }\n  .dot { width: 6px; height: 100%; min-height: 28px; border-radius: 3px; background: var(--orbit-tint); }\n  .row small { display: block; color: var(--orbit-secondary); margin-top: 2px; }\n  .empty, .note { color: var(--orbit-secondary); font-size: 0.9em; }\n  .check { font-size: 0.8em; color: var(--orbit-secondary); }\n</style>\n</head>\n<body>\n  <header>\n    <h2 id=\"day\"></h2>\n    <h1>Agenda</h1>\n  </header>\n  <section class=\"stats\">\n    <div class=\"stat\"><b id=\"today\">–</b><span>events today</span></div>\n    <div class=\"stat\"><b id=\"open\">–</b><span>open reminders</span></div>\n    <div class=\"stat\"><b id=\"overdue\">–</b><span>overdue</span></div>\n  </section>\n  <section><h2>Next events</h2><div class=\"list\" id=\"events\"></div></section>\n  <section><h2>Reminders</h2><div class=\"list\" id=\"reminders\"></div></section>\n  <p class=\"check\" id=\"network\">Checking the sandbox …</p>\n<script>\n  const time = (iso) => iso ? new Date(iso).toLocaleString([], { weekday: \"short\", hour: \"2-digit\", minute: \"2-digit\" }) : \"\";\n  const row = (title, detail, color) => {\n    const element = document.createElement(\"div\");\n    element.className = \"row\";\n    const dot = document.createElement(\"div\");\n    dot.className = \"dot\";\n    if (color) dot.style.background = color;\n    const text = document.createElement(\"div\");\n    text.textContent = title;\n    const small = document.createElement(\"small\");\n    small.textContent = detail;\n    text.append(small);\n    element.append(dot, text);\n    return element;\n  };\n  const fill = (id, items, empty) => {\n    const list = document.getElementById(id);\n    list.replaceChildren(...(items.length ? items : [Object.assign(document.createElement(\"p\"), { className: \"empty\", textContent: empty })]));\n  };\n  const number = (value) => value === null ? \"–\" : String(value);\n\n  async function load() {\n    document.getElementById(\"day\").textContent = new Date().toLocaleDateString([], { weekday: \"long\", day: \"numeric\", month: \"long\" });\n    try {\n      const [calendar, reminders] = await Promise.all([orbit.data.get({ source: \"calendar\" }), orbit.data.get({ source: \"reminders\" })]);\n      document.getElementById(\"today\").textContent = number(calendar.today.count);\n      document.getElementById(\"open\").textContent = number(reminders.counts.open);\n      document.getElementById(\"overdue\").textContent = number(reminders.counts.overdue);\n      fill(\"events\", calendar.events.map((event) => row(event.title, [time(event.start), event.location].filter(Boolean).join(\" · \"), event.color)),\n        calendar.today.count === null ? \"No access: allow Calendar for Orbit.\" : \"Nothing coming up.\");\n      fill(\"reminders\", reminders.items.map((item) => row(item.title, [item.due ? \"due \" + time(item.due) : \"\", item.list].filter(Boolean).join(\" · \"))),\n        reminders.counts.open === null ? \"No access: allow Reminders for Orbit.\" : \"All done.\");\n    } catch (error) {\n      fill(\"events\", [], `Orbit said: ${error.code}`);\n    }\n  }\n\n  // Tries three ways out (fetch, an image, a CSS url) and reports what the sandbox stopped.\n  async function checkSandbox() {\n    const violations = new Set();\n    document.addEventListener(\"securitypolicyviolation\", (event) => violations.add(event.blockedURI));\n    const fetchBlocked = await fetch(\"https://example.com/\", { cache: \"no-store\" }).then(() => false, () => true);\n    const imageBlocked = await new Promise((resolve) => {\n      const image = new Image();\n      image.onload = () => resolve(false);\n      image.onerror = () => resolve(true);\n      image.src = \"https://example.com/favicon.ico\";\n    });\n    const probe = document.createElement(\"div\");\n    probe.style.cssText = \"width:1px;height:1px;background-image:url(https://example.com/bg.png)\";\n    document.body.append(probe);\n    getComputedStyle(probe).backgroundImage;\n    await new Promise((resolve) => setTimeout(resolve, 1500));\n    probe.remove();\n    const cssBlocked = [...violations].some((uri) => uri.includes(\"bg.png\"));\n    const all = fetchBlocked && imageBlocked && cssBlocked;\n    document.getElementById(\"network\").textContent = (all ? \"Sandbox ✓ \" : \"Sandbox ✗ \") +\n      `fetch ${fetchBlocked ? \"blocked\" : \"reached the network\"}, image ${imageBlocked ? \"blocked\" : \"loaded\"}, ` +\n      `CSS url ${cssBlocked ? \"blocked\" : \"not reported\"}`;\n  }\n\n  load();\n  checkSandbox();\n  window.addEventListener(\"orbit-theme\", load);\n  document.addEventListener(\"visibilitychange\", () => { if (!document.hidden) load(); });\n</script>\n</body>\n</html>\n"
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "spacing": 4,
+      "alignment": "leading",
+      "children": [
+        {
+          "type": "symbol",
+          "name": "calendar.badge.clock",
+          "style": "title3",
+          "color": "tint"
+        },
+        {
+          "type": "number",
+          "value": "calendar.today.count",
+          "format": "number",
+          "style": "largeTitle",
+          "weight": "bold"
+        },
+        {
+          "type": "text",
+          "text": "events today · {reminders.open.count:number} reminders",
+          "style": "caption",
+          "color": "secondary"
+        }
+      ]
+    }
+  }
+}
