@@ -42,6 +42,10 @@ enum OrbitDestination: Hashable {
     case apps
     case settings
     case logs
+
+    var isMiniApp: Bool {
+        if case .miniApp = self { true } else { false }
+    }
 }
 
 /// Where `orbit://<route>` leads: `overview` (home), `drawer` (home with the drawer open), `prompt` (the prompt
