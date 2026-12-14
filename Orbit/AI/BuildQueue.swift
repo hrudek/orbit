@@ -89,6 +89,8 @@ final class MiniAppBuild: Identifiable {
     fileprivate(set) var missingData: MissingData?
     fileprivate(set) var startedAt = Date()
     fileprivate(set) var finishedAt: Date?
+    /// When this attempt went to T3 Code: `t3MaxWait` counts from here.
+    @ObservationIgnored fileprivate var handedOffAt = Date()
     /// Where it builds and why; nil until it starts.
     fileprivate(set) var decision: BuildDecision?
     /// The T3 Code thread building it.
@@ -194,9 +196,10 @@ final class BuildQueue {
     @ObservationIgnored var t3PollInterval: Duration = .seconds(15)
     /// Checks after T3 Code says the thread ended before the build fails for want of the app: a late sync still counts.
     @ObservationIgnored var t3EndedChecks = 8
-    /// How long after it started Orbit stops checking a T3 Code build and fails it; the app still finishes it when
+    /// How long after the hand-off Orbit stops checking a T3 Code build and fails it; the app still finishes it when
     /// it arrives later.
     @ObservationIgnored var t3MaxWait: TimeInterval = 4 * 60 * 60
+    @ObservationIgnored var now: @MainActor () -> Date = { Date() }
 
     /// The builds that run, or ran, without a sheet: the home pill and the Builds list.
     var background: [MiniAppBuild] {
@@ -532,6 +535,7 @@ final class BuildQueue {
     /// Hands the build to T3 Code behind the pill: a watching sheet lets go of it.
     private func startT3(_ build: MiniAppBuild) {
         build.state = .handedOff
+        build.handedOffAt = now()
         build.missingData = nil
         let observer = build.observer
         build.observer = nil
@@ -591,7 +595,7 @@ final class BuildQueue {
                     await finishT3(build, manifest: manifest, attempt: attempt)
                     return
                 }
-                if Date.now.timeIntervalSince(build.startedAt) >= t3MaxWait {
+                if now().timeIntervalSince(build.handedOffAt) >= t3MaxWait {
                     return failT3(build, message: "Timed out: Orbit stopped checking. Open the thread in T3 Code; "
                         + "the app still lands in Apps if it publishes.")
                 }
@@ -688,6 +692,15 @@ final class BuildQueue {
         if case .failed = state { return true }
         return state.isActive && !state.isRunning
     }
+
+    #if DEBUG
+    /// For tests: a state the queue only passes through, such as a queued T3 Code build.
+    func setState(_ state: BuildState, of build: MiniAppBuild) {
+        build.task?.cancel()
+        build.task = nil
+        build.state = state
+    }
+    #endif
 
     private func finishT3(_ build: MiniAppBuild, manifest: MiniAppManifest, attempt: Int) async {
         build.named(manifest)

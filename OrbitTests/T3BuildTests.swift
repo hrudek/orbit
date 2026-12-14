@@ -278,12 +278,30 @@ struct T3BuildQueueTests {
         #expect(switched["input"]?["reason"] == "why")
     }
 
+    final class Clock {
+        var now = Date(timeIntervalSince1970: 1_800_000_000)
+        func advance(hours: Double) { now += hours * 3600 }
+    }
+
+    func clocked(_ t3: FakeT3, _ clock: Clock, record: Finished = Finished()) -> BuildQueue {
+        let queue = queue(t3, record: record)
+        queue.now = { clock.now }
+        return queue
+    }
+
+    func polls(_ t3: FakeT3, more: Int) async {
+        let target = t3.refreshes + more
+        await wait { t3.refreshes >= target }
+    }
+
     @Test func aThreadThatRunsTooLongTimesOutAndALateAppStillFinishesIt() async throws {
         let t3 = FakeT3()
-        let record = Finished()
-        let queue = queue(t3, record: record)
-        queue.t3MaxWait = 0.05
+        let clock = Clock()
+        let queue = clocked(t3, clock)
         let build = queue.enqueue(request("a quiz"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        await polls(t3, more: 3)
+        #expect(build.state == .handedOff)
+        clock.advance(hours: 4)
         await wait { build.failure != nil }
         #expect(build.failure?.hasPrefix("Timed out") == true)
         #expect(t3.stopped.isEmpty)
@@ -294,6 +312,53 @@ struct T3BuildQueueTests {
         t3.synced = try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
         await queue.checkArrivals()
         #expect(build.state == .done)
+    }
+
+    @Test func retryingATimedOutBuildWaitsTheFullTimeAgain() async {
+        let t3 = FakeT3()
+        let clock = Clock()
+        let queue = clocked(t3, clock)
+        let build = queue.enqueue(request("a quiz"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        await wait { build.t3Task != nil }
+        clock.advance(hours: 5)
+        await wait { build.failure != nil }
+        queue.retry(build)
+        await polls(t3, more: 5)
+        #expect(build.state == .handedOff)
+    }
+
+    @Test func anOldOrbitBuildSwitchedToT3DoesNotTimeOutAtOnce() async {
+        let t3 = FakeT3()
+        let clock = Clock()
+        let queue = clocked(t3, clock)
+        let slow = FakeProvider([AIFixtures.manifestJSON])
+        slow.delay = .seconds(30)
+        let build = queue.enqueue(request("Zeig meine Schritte"), original: nil, generator: generator(slow), observer: nil)
+        #expect(build.route == .orbit)
+        clock.advance(hours: 5)
+        queue.switchRoute(build)
+        await polls(t3, more: 5)
+        #expect(build.route == .t3)
+        #expect(build.state == .handedOff)
+    }
+
+    @Test(arguments: [BuildState.queued, .paused])
+    func switchingAWaitingT3BuildWhoseAppArrivedFinishesIt(state: BuildState) async throws {
+        let t3 = FakeT3()
+        let record = Finished()
+        let queue = queue(t3, record: record)
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        let build = queue.enqueue(request("a quiz"), original: nil, generator: generator(provider), observer: nil)
+        await wait { build.t3Task != nil }
+        queue.setState(state, of: build)
+        t3.synced = try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
+        queue.switchRoute(build)
+        await wait { build.state == .done }
+        #expect(build.state == .done)
+        #expect(build.route == .t3)
+        #expect(t3.stopped.isEmpty)
+        #expect(record.saved == 0)
+        #expect(provider.conversations.isEmpty)
     }
 
     @Test func anArrivedAppFinishesAT3BuildInAnyWaitingState() {
