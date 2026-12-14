@@ -162,23 +162,17 @@ extension View {
     }
 }
 
-/// The Orbit mark: a planet with a tilted ring, as in the app icon.
+/// The Orbit mark: the app icon itself (light and dark variants), with the icon's rounded corners.
 struct OrbitLogo: View {
-    var size: CGFloat = 18
-    @Environment(\.orbitTheme) private var theme
+    var size: CGFloat = 22
 
     var body: some View {
-        ZStack {
-            Circle()
-                .frame(width: size * 0.5, height: size * 0.5)
-            Ellipse()
-                .stroke(lineWidth: max(1, size * 0.09))
-                .frame(width: size, height: size * 0.36)
-                .rotationEffect(.degrees(-18))
-        }
-        .frame(width: size, height: size)
-        .foregroundStyle(theme.primary)
-        .accessibilityHidden(true)
+        Image("OrbitIcon")
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size, height: size)
+            .clipShape(.rect(cornerRadius: size * 0.225, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 
