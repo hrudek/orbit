@@ -78,16 +78,30 @@ enum WebAppDocument {
     static let lockdownScript = #"""
     (() => {
       "use strict";
+      // Everything the lockdown calls later is saved now, before the page can change a prototype.
+      const apply = Reflect.apply, define = Object.defineProperty, describe = Object.getOwnPropertyDescriptor;
+      const getter = (object, name) => describe(object, name).get;
+      const windowLength = getter(window, "length");
+      const nodeType = getter(Node.prototype, "nodeType"), localName = getter(Element.prototype, "localName");
+      const listLength = getter(NodeList.prototype, "length"), listItem = NodeList.prototype.item;
+      const query = Element.prototype.querySelectorAll, attribute = Element.prototype.getAttribute;
+      const removeNode = Element.prototype.remove, documentElement = getter(Document.prototype, "documentElement");
+      const addListener = EventTarget.prototype.addEventListener, test = RegExp.prototype.test;
+      const seen = new WeakSet(), has = WeakSet.prototype.has, add = WeakSet.prototype.add;
       const rtc = ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "RTCSessionDescription",
         "RTCIceCandidate", "RTCRtpSender", "RTCRtpReceiver", "RTCRtpTransceiver", "RTCCertificate", "RTCDtlsTransport",
         "RTCIceTransport", "RTCSctpTransport", "RTCPeerConnectionIceEvent", "RTCDataChannelEvent", "RTCTrackEvent"];
+      const frameSelector = "iframe,frame,object,embed";
       const frameTags = ["iframe", "frame", "object", "embed"];
       const hints = /\b(preconnect|dns-prefetch|prefetch|preload|modulepreload|prerender)\b/i;
-      const installed = new WeakSet();
+      const refused = () => { throw new DOMException("Not available in Orbit", "NotSupportedError"); };
+      const lock = (object, name, value) => {
+        try { if (object) define(object, name, { value, writable: false, configurable: false, enumerable: false }); } catch (_) {}
+      };
 
       const lockFrames = (win) => {
         let count = 0;
-        try { count = win.length; } catch (_) {}
+        try { count = apply(windowLength, win, []); } catch (_) {}
         for (let index = 0; index < count; index++) {
           try {
             const child = win[index];
@@ -97,80 +111,83 @@ enum WebAppDocument {
         }
       };
 
+      const each = (list, action) => {
+        const count = apply(listLength, list, []);
+        for (let index = count - 1; index >= 0; index--) action(apply(listItem, list, [index]));
+      };
+
+      // Removes frame elements and connection hints in the page's document, then locks every frame window left.
+      const relock = () => {
+        try {
+          const root = apply(documentElement, document, []);
+          if (root) {
+            each(apply(query, root, [frameSelector]), (node) => apply(removeNode, node, []));
+            each(apply(query, root, ["link"]), (link) => {
+              if (apply(test, hints, [apply(attribute, link, ["rel"]) || ""])) apply(removeNode, link, []);
+            });
+          }
+        } catch (_) {}
+        lockFrames(window);
+      };
+
       function install(win) {
-        if (installed.has(win)) return;
-        installed.add(win);
-        const locked = { value: undefined, writable: false, configurable: false, enumerable: false };
-        for (const name of rtc) {
-          try { Object.defineProperty(win, name, locked); } catch (_) {}
-        }
-        for (const type of ["HTMLIFrameElement", "HTMLFrameElement", "HTMLObjectElement", "HTMLEmbedElement"]) {
-          const prototype = win[type] && win[type].prototype;
-          for (const name of ["contentWindow", "contentDocument", "getSVGDocument"]) {
-            try { if (prototype) Object.defineProperty(prototype, name, { get: () => null, configurable: false }); } catch (_) {}
+        if (apply(has, seen, [win])) return;
+        apply(add, seen, [win]);
+        for (let index = 0; index < rtc.length; index++) lock(win, rtc[index], undefined);
+        lock(win, "open", () => null);
+        const frameTypes = ["HTMLIFrameElement", "HTMLFrameElement", "HTMLObjectElement", "HTMLEmbedElement"];
+        const frameGetters = ["contentWindow", "contentDocument", "getSVGDocument"];
+        for (let type = 0; type < frameTypes.length; type++) {
+          const prototype = win[frameTypes[type]] && win[frameTypes[type]].prototype;
+          for (let name = 0; name < frameGetters.length; name++) {
+            try { if (prototype) define(prototype, frameGetters[name], { get: () => null, configurable: false }); } catch (_) {}
           }
         }
-        const doc = win.document;
-        const refuse = (create) => function (...args) {
-          const name = String(args[args.length > 1 && create.name === "createElementNS" ? 1 : 0]).toLowerCase();
-          if (frameTags.some((tag) => name === tag || name.endsWith(":" + tag))) throw new DOMException("Frames are not available", "NotSupportedError");
-          return create.apply(this, args);
-        };
-        for (const name of ["createElement", "createElementNS"]) {
-          try {
-            const original = win.Document.prototype[name];
-            Object.defineProperty(win.Document.prototype, name, { value: refuse(original), writable: false, configurable: false });
-          } catch (_) {}
+        lock(win.Element && win.Element.prototype, "attachShadow", refused);
+        const htmlTypes = ["Element", "ShadowRoot", "Document"];
+        for (let type = 0; type < htmlTypes.length; type++) {
+          const prototype = win[htmlTypes[type]] && win[htmlTypes[type]].prototype;
+          if (prototype && "setHTMLUnsafe" in prototype) lock(prototype, "setHTMLUnsafe", refused);
         }
-        const relock = () => {
-          try { clean(window.document.documentElement); } catch (_) {}
-          lockFrames(window);
-        };
+        for (const name of ["createElement", "createElementNS"]) {
+          const prototype = win.Document && win.Document.prototype;
+          const create = prototype && prototype[name];
+          if (typeof create !== "function") continue;
+          lock(prototype, name, function (...args) {
+            const tag = String(args[name === "createElementNS" ? 1 : 0]).toLowerCase();
+            for (const frame of frameTags) if (tag === frame || tag.endsWith(":" + frame)) refused();
+            return apply(create, this, args);
+          });
+        }
         // Insertion runs the guard before control returns to the page, whether or not DOMNodeInserted still fires.
         const after = (prototype, name) => {
-          try {
-            const original = prototype && prototype[name];
-            if (typeof original !== "function") return;
-            Object.defineProperty(prototype, name, {
-              value: function (...args) { const result = original.apply(this, args); relock(); return result; },
-              writable: false, configurable: false,
-            });
-          } catch (_) {}
+          const original = prototype && prototype[name];
+          if (typeof original !== "function") return;
+          lock(prototype, name, function (...args) { const result = apply(original, this, args); relock(); return result; });
         };
         for (const name of ["appendChild", "insertBefore", "replaceChild"]) after(win.Node && win.Node.prototype, name);
-        for (const name of ["append", "prepend", "after", "before", "replaceWith", "replaceChildren", "insertAdjacentElement", "insertAdjacentHTML"]) {
-          after(win.Element && win.Element.prototype, name);
-          after(win.DocumentFragment && win.DocumentFragment.prototype, name);
+        for (const type of ["Element", "DocumentFragment", "Document"]) {
+          for (const name of ["append", "prepend", "after", "before", "replaceWith", "replaceChildren", "insertAdjacentElement",
+            "insertAdjacentHTML", "write", "writeln"]) {
+            after(win[type] && win[type].prototype, name);
+          }
         }
         for (const name of ["innerHTML", "outerHTML"]) {
           try {
-            const descriptor = Object.getOwnPropertyDescriptor(win.Element.prototype, name);
-            Object.defineProperty(win.Element.prototype, name, {
+            const descriptor = describe(win.Element.prototype, name);
+            define(win.Element.prototype, name, {
               get: descriptor.get,
-              set: function (value) { descriptor.set.call(this, value); relock(); },
+              set: function (value) { apply(descriptor.set, this, [value]); relock(); },
               configurable: false,
             });
           } catch (_) {}
         }
-        for (const name of ["write", "writeln"]) after(win.Document && win.Document.prototype, name);
-        const clean = (node) => {
-          if (!node || node.nodeType !== 1) return;
-          const found = frameTags.includes(node.localName) ? [node] : node.querySelectorAll ? [...node.querySelectorAll(frameTags.join(","))] : [];
-          for (const frame of found) frame.remove();
-          const links = node.localName === "link" ? [node] : node.querySelectorAll ? node.querySelectorAll("link") : [];
-          for (const link of links) if (hints.test(link.getAttribute("rel") || "")) link.remove();
-        };
+        try { apply(addListener, win, ["DOMNodeInserted", relock, true]); } catch (_) {}
+        try { apply(addListener, win.document, ["load", relock, true]); } catch (_) {}
         try {
-          doc.addEventListener("DOMNodeInserted", (event) => { relock(); clean(event.target); }, true);
-        } catch (_) {}
-        try {
-          new win.MutationObserver((records) => {
-            relock();
-            for (const record of records) {
-              if (record.type === "attributes") clean(record.target);
-              else record.addedNodes.forEach(clean);
-            }
-          }).observe(doc, { childList: true, subtree: true, attributes: true, attributeFilter: ["rel", "href", "src"] });
+          new win.MutationObserver(relock).observe(win.document, {
+            childList: true, subtree: true, attributes: true, attributeFilter: ["rel", "href", "src"],
+          });
         } catch (_) {}
       }
 
