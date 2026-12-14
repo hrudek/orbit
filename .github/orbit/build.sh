@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-: "${APP_CONFIG:?}" "${SOURCE_SHA:?}" "${RUNNER_TEMP:?}" "${ARTIFACT_AGE_RECIPIENT:?}" "${GITHUB_RUN_NUMBER:?}"
+: "${APP_CONFIG:?}" "${SOURCE_SHA:?}" "${RUNNER_TEMP:?}" "${GITHUB_RUN_NUMBER:?}"
 here=$(cd "$(dirname "$0")" && pwd)
 field() { python3 -c 'import json,os,sys; print(json.loads(os.environ["APP_CONFIG"])[sys.argv[1]])' "$1"; }
 scheme=$(field scheme) project=$(field project)
@@ -18,4 +18,4 @@ xcodebuild archive \
   | tee "$RUNNER_TEMP/output/xcodebuild.log"
 echo "Build number $BUILD_NUMBER" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 echo "build_number=$BUILD_NUMBER" >> "${GITHUB_OUTPUT:-/dev/null}"
-python3 "$here/package-archive.py"
+python3 "$here/provenance.py"

@@ -54,14 +54,17 @@ jobs:
         run: python3 .github/orbit/config.py
 
   build:
-    name: Unsigned archive
+    name: Build, sign and upload
     needs: config
+    if: github.ref == 'refs/heads/main'
     runs-on: ${{ vars.MACOS_BUILD_RUNNER || 'xcode-27' }}
-    timeout-minutes: 60
+    timeout-minutes: 75
+    environment: orbit-testflight
     outputs:
       build_number: ${{ steps.archive.outputs.build_number }}
     env:
       APP_CONFIG: ${{ needs.config.outputs.config }}
+      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       ARTIFACT_AGE_RECIPIENT: ${{ vars.ARTIFACT_AGE_RECIPIENT }}
       SOURCE_SHA: ${{ github.sha }}
     steps:
@@ -77,48 +80,6 @@ jobs:
       - name: Build unsigned device archive (app, extensions, Watch app)
         id: archive
         run: bash .github/orbit/build.sh
-      - name: Upload encrypted archive and public provenance
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: orbit-unsigned-${{ github.run_id }}
-          path: |
-            ${{ runner.temp }}/output/archive.zip.age
-            ${{ runner.temp }}/output/build.json
-          if-no-files-found: error
-          retention-days: 7
-
-  sign:
-    name: Sign and upload
-    needs: [config, build]
-    if: github.ref == 'refs/heads/main'
-    concurrency:
-      group: orbit-ci-sign
-      cancel-in-progress: false
-    runs-on: ${{ vars.MACOS_BUILD_RUNNER || 'xcode-27' }}
-    timeout-minutes: 30
-    environment: orbit-testflight
-    env:
-      APP_CONFIG: ${{ needs.config.outputs.config }}
-      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-      ARTIFACT_AGE_RECIPIENT: ${{ vars.ARTIFACT_AGE_RECIPIENT }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - name: Install pinned artifact encryption tool
-        run: bash .github/orbit/install-age.sh
-      - name: Select and verify Xcode
-        env:
-          XCODE_PATH: ${{ vars.XCODE_PATH }}
-        run: bash .github/orbit/select-xcode.sh
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: orbit-unsigned-${{ github.run_id }}
-          path: ${{ runner.temp }}/input
-      - name: Decrypt archive with environment-protected identity
-        env:
-          ARTIFACT_AGE_IDENTITY: ${{ secrets.ARTIFACT_AGE_IDENTITY }}
-        run: bash .github/orbit/decrypt-artifact.sh "$RUNNER_TEMP/input/archive.zip.age" "$RUNNER_TEMP/input/archive.zip"
       - name: Sign and export IPA
         env:
           IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
@@ -151,7 +112,7 @@ jobs:
             echo 'Upload failed. Download and decrypt the signing diagnostics.'
             exit 1
           fi
-          echo "Uploaded build ${{ needs.build.outputs.build_number }} to TestFlight." >> "$GITHUB_STEP_SUMMARY"
+          echo "Uploaded build ${{ steps.archive.outputs.build_number }} to TestFlight." >> "$GITHUB_STEP_SUMMARY"
       - name: Encrypt signing diagnostics
         if: always()
         run: bash .github/orbit/encrypt-signing-logs.sh
@@ -169,8 +130,8 @@ jobs:
 
   testers:
     name: TestFlight group (best effort)
-    needs: [config, build, sign]
-    if: needs.sign.result == 'success' && (github.event_name == 'push' || inputs.upload)
+    needs: [config, build]
+    if: needs.build.result == 'success' && (github.event_name == 'push' || inputs.upload)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     continue-on-error: true
