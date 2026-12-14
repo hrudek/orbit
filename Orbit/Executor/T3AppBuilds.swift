@@ -161,11 +161,14 @@ protocol T3AppBuilding: AnyObject {
     var isAvailable: Bool { get }
     /// The app was published by a T3 Code thread, so its edits go back there.
     func isBuiltByT3(_ appID: String) -> Bool
-    /// Starts the thread; the notice, if any, is for the owner once.
-    func launch(_ request: MiniAppRequest, source: String) async throws -> (task: T3Task, notice: String?)
+    /// Starts the thread; the notice, if any, is for the owner once. The same `requestID` never starts a second
+    /// thread, so a launch whose answer got lost can be sent again.
+    func launch(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> (task: T3Task, notice: String?)
     func refresh(_ task: T3Task) async throws -> T3Task
     /// Syncs, then returns the app published with `source`, if it arrived.
     func published(source: String) async -> MiniAppManifest?
+    /// The app published with `source`, if an earlier sync brought it; no network.
+    func arrived(source: String) -> MiniAppManifest?
     /// Stops the thread, best effort.
     func stop(_ task: T3Task) async
 }
@@ -187,8 +190,8 @@ final class ExecutorT3AppBuilds: T3AppBuilding {
         T3AppBuildRequest.isT3Source(executor.source(of: appID))
     }
 
-    func launch(_ request: MiniAppRequest, source: String) async throws -> (task: T3Task, notice: String?) {
-        try await executor.launchAppBuild(instruction: request.instruction, app: request.current, source: source)
+    func launch(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> (task: T3Task, notice: String?) {
+        try await executor.launchAppBuild(instruction: request.instruction, app: request.current, source: source, requestID: requestID)
     }
 
     func refresh(_ task: T3Task) async throws -> T3Task {
@@ -197,7 +200,11 @@ final class ExecutorT3AppBuilds: T3AppBuilding {
 
     func published(source: String) async -> MiniAppManifest? {
         await executor.sync()
-        return executor.appID(publishedWith: source).flatMap(manifest)
+        return arrived(source: source)
+    }
+
+    func arrived(source: String) -> MiniAppManifest? {
+        executor.appID(publishedWith: source).flatMap(manifest)
     }
 
     func stop(_ task: T3Task) async {

@@ -8,6 +8,8 @@ final class FakeProvider: AIProvider, @unchecked Sendable {
     private(set) var conversations: [AIConversation] = []
     var delay: Duration?
     var ignoresCancellation = false
+    /// Thrown by the next replies, one each.
+    var errors: [any Error] = []
 
     init(_ replies: [String]) {
         self.replies = replies
@@ -21,8 +23,9 @@ final class FakeProvider: AIProvider, @unchecked Sendable {
                 try await Task.sleep(for: delay)
             }
         }
-        let text = lock.withLock {
+        let text = try lock.withLock {
             conversations.append(conversation)
+            if !errors.isEmpty { throw errors.removeFirst() }
             return replies.isEmpty ? "" : replies.removeFirst()
         }
         return AIReply(text: text)

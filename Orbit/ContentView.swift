@@ -846,6 +846,8 @@ struct ContentView: View {
             openBuilt(id, new: build.original == nil)
         } else if build.route == .t3 {
             t3Build = build
+        } else if build.state == .paused {
+            model.builds.resume(build)
         } else if build.failure != nil {
             showFailure(of: build)
         } else if [.queued, .writing, .validating].contains(build.state) {

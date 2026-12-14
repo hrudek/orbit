@@ -1,0 +1,285 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import Testing
+
+@Suite("Transient build errors")
+struct TransientFailureTests {
+    @Test func networkDropsTimeoutsAndServerErrorsAreTransient() {
+        for error: any Error in [
+            URLError(.networkConnectionLost), URLError(.timedOut), URLError(.notConnectedToInternet),
+            ExecutorError.network("lost"), ExecutorError.server(502), ExecutorError.server(429),
+            ExecutorError.toolFailed("Tool call timed out after 60s"), ExecutorError.toolFailed("Service temporarily unavailable"),
+            AIError.network("x"), AIError.server(.anthropic, 500), AIError.overloaded(.anthropic),
+            NSError(domain: NSPOSIXErrorDomain, code: 53),
+        ] {
+            #expect(TransientFailure.isTransient(error), "\(error)")
+        }
+    }
+
+    @Test func realFailuresAreNot() {
+        for error: any Error in [
+            URLError(.badURL), ExecutorError.unauthorized, ExecutorError.server(404), ExecutorError.toolFailed("No such thread"),
+            ExecutorError.notConnected, AIError.unauthorized(.anthropic), AIError.invalidOutput(["x"]), CancellationError(),
+        ] {
+            #expect(!TransientFailure.isTransient(error), "\(error)")
+        }
+    }
+
+    @Test func backoffGrowsAndStops() {
+        #expect(TransientFailure.backoff(after: 1) == .seconds(5))
+        #expect(TransientFailure.backoff(after: 2) == .seconds(10))
+        #expect(TransientFailure.backoff(after: 20) == .seconds(120))
+    }
+
+    @Test func threadStatuses() {
+        #expect(BuildQueue.threadOutcome("running") == .running)
+        #expect(BuildQueue.threadOutcome("something-new") == .running)
+        #expect(BuildQueue.threadOutcome("failed") == .failed)
+        #expect(BuildQueue.threadOutcome("error") == .failed)
+        #expect(BuildQueue.threadOutcome("idle") == .ended)
+    }
+}
+
+final class MemoryBuildStore: BuildStoring {
+    var records: [BuildRecord] = []
+    func load() -> [BuildRecord] { records }
+    func save(_ records: [BuildRecord]) { self.records = records }
+}
+
+@MainActor
+@Suite("Builds that survive the background")
+struct BuildResilienceTests {
+    let prompt = MiniAppPrompt(formatDocument: "FORMAT", schema: ["type": "object"])
+
+    final class Recorder {
+        var finished: [MiniAppBuild] = []
+        var saved = 0
+        var expire: (@MainActor () -> Void)?
+        var ended: [Bool] = []
+        var active = false
+    }
+
+    func queue(_ t3: FakeT3? = nil, store: MemoryBuildStore = MemoryBuildStore(), recorder: Recorder = Recorder(),
+               active: Bool = true) -> BuildQueue {
+        let queue = BuildQueue()
+        queue.t3 = t3
+        queue.t3PollInterval = .milliseconds(1)
+        queue.backoff = { _ in .milliseconds(2) }
+        queue.store = store
+        queue.isAppActive = { active }
+        queue.finished = { recorder.finished.append($0) }
+        queue.save = { _, _ in recorder.saved += 1 }
+        queue.beginBackgroundWork = { _, expired in
+            recorder.expire = expired
+            return BuildBackgroundWork(end: { recorder.ended.append($0) })
+        }
+        return queue
+    }
+
+    func generator(_ provider: FakeProvider) -> MiniAppGenerator {
+        MiniAppGenerator(provider: provider, prompt: prompt, maxRepairs: 0)
+    }
+
+    func request(_ text: String) -> MiniAppRequest {
+        MiniAppRequest(instruction: text, current: nil, target: .new(existingIDs: []))
+    }
+
+    func wait(until condition: () -> Bool) async {
+        for _ in 0..<400 where !condition() {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    func app() throws -> MiniAppManifest {
+        try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
+    }
+
+    // MARK: T3 Code
+
+    @Test func t3ChecksThatCannotReachT3KeepWaiting() async throws {
+        let t3 = FakeT3()
+        t3.refreshError = ExecutorError.network("The network connection was lost.")
+        let queue = queue(t3)
+        let build = queue.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        await wait { t3.refreshes >= 5 }
+        #expect(build.state == .handedOff)
+        #expect(build.notice?.contains("Can't reach T3 Code") == true)
+        // Even a non-network error from the check does not fail it: only T3 Code's own status does.
+        t3.refreshError = ExecutorError.toolFailed("Executor call timed out")
+        await wait { t3.refreshes >= 10 }
+        #expect(build.state == .handedOff)
+        t3.refreshError = nil
+        t3.publishes = try app()
+        await wait { build.state == .done }
+        #expect(build.state == .done)
+        #expect(build.notice == nil)
+    }
+
+    @Test func t3FailsOnlyWhenTheThreadFails() async {
+        let t3 = FakeT3()
+        t3.status = "failed"
+        let queue = queue(t3)
+        let build = queue.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        await wait { build.failure != nil }
+        #expect(build.failure?.contains("reported the thread as failed") == true)
+    }
+
+    @Test func aDroppedLaunchIsSentAgainWithTheSameRequestID() async {
+        let t3 = FakeT3()
+        t3.launchErrors = [URLError(.networkConnectionLost), ExecutorError.server(503)]
+        let queue = queue(t3)
+        let build = queue.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        await wait { build.t3Task != nil }
+        #expect(build.route == .t3)
+        #expect(t3.launched.count == 3)
+        #expect(Set(t3.requestIDs) == [build.id])
+        queue.cancel(build)
+    }
+
+    @Test func aRunningT3BuildIsSavedAndResumedAfterARelaunch() async throws {
+        let t3 = FakeT3()
+        let store = MemoryBuildStore()
+        let first = queue(t3, store: store)
+        let build = first.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        await wait { store.records.first?.t3Task != nil }
+        let record = try #require(store.records.first)
+        #expect(record.id == build.id)
+        #expect(record.route == .t3)
+        #expect(record.t3Task?.threadID == "thread-1")
+        first.cancel(build)
+        store.records = [record]
+
+        // Orbit restarts: the build polls the same thread, no second launch.
+        let relaunched = FakeT3()
+        let recorder = Recorder()
+        let second = queue(relaunched, store: store, recorder: recorder)
+        second.restore()
+        let restored = try #require(second.background.first)
+        #expect(restored.id == build.id)
+        #expect(restored.state == .handedOff)
+        #expect(restored.decision?.reason == .restored)
+        relaunched.publishes = try app()
+        await wait { restored.state == .done }
+        #expect(restored.state == .done)
+        #expect(relaunched.launched.isEmpty)
+        #expect(recorder.finished.map(\.id) == [build.id])
+        #expect(store.records.isEmpty)
+    }
+
+    @Test func anAppArrivingThroughSyncFinishesTheBuildEvenAfterItFailed() async throws {
+        let t3 = FakeT3()
+        t3.status = "failed"
+        let recorder = Recorder()
+        let queue = queue(t3, recorder: recorder)
+        let build = queue.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        await wait { build.failure != nil }
+        t3.synced = try app()
+        await queue.checkArrivals()
+        #expect(build.state == .done)
+        #expect(build.manifest?.id == "hello")
+        #expect(recorder.finished.last?.id == build.id)
+    }
+
+    @Test func anAppArrivingThroughSyncFinishesARunningBuild() async throws {
+        let t3 = FakeT3()
+        t3.refreshError = URLError(.timedOut)
+        let queue = queue(t3)
+        queue.t3PollInterval = .seconds(60)
+        let build = queue.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        await wait { build.t3Task != nil }
+        t3.synced = try app()
+        await queue.checkArrivals()
+        #expect(build.state == .done)
+        #expect(build.title == "Hallo")
+    }
+
+    // MARK: In Orbit
+
+    @Test func aDroppedConnectionInTheBackgroundPausesAndResumesWhenActive() async {
+        let recorder = Recorder()
+        let store = MemoryBuildStore()
+        let queue = queue(store: store, recorder: recorder)
+        queue.isAppActive = { recorder.active }
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        provider.errors = [URLError(.networkConnectionLost)]
+        let build = queue.enqueue(request("A greeting"), original: nil, generator: generator(provider), observer: nil)
+        await wait { build.state == .paused }
+        #expect(build.state == .paused)
+        #expect(build.failure == nil)
+        #expect(recorder.ended == [false])
+        #expect(store.records.map(\.id) == [build.id])
+        recorder.active = true
+        queue.becameActive()
+        await wait { build.state == .done }
+        #expect(build.state == .done)
+        #expect(recorder.saved == 1)
+        #expect(store.records.isEmpty)
+    }
+
+    @Test func onScreenADroppedConnectionIsRetried() async {
+        let recorder = Recorder()
+        let queue = queue(recorder: recorder)
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        provider.errors = [AIError.network("lost"), URLError(.timedOut)]
+        let build = queue.enqueue(request("A greeting"), original: nil, generator: generator(provider), observer: nil)
+        await wait { build.state == .done }
+        #expect(build.state == .done)
+        #expect(provider.conversations.count == 3)
+    }
+
+    @Test func retriesRunOutWithASpecificMessage() async {
+        let queue = queue()
+        queue.maxRetries = 1
+        let provider = FakeProvider([])
+        provider.errors = [AIError.network("lost"), AIError.network("lost again")]
+        let build = queue.enqueue(request("A greeting"), original: nil, generator: generator(provider), observer: nil)
+        await wait { build.failure != nil }
+        #expect(build.failure?.hasPrefix("Writing the app failed:") == true)
+    }
+
+    @Test func expiredBackgroundTimePausesTheBuild() async {
+        let recorder = Recorder()
+        let queue = queue(recorder: recorder)
+        let slow = FakeProvider([AIFixtures.manifestJSON])
+        slow.delay = .seconds(30)
+        let build = queue.enqueue(request("A greeting"), original: nil, generator: generator(slow), observer: nil)
+        #expect(build.state == .writing)
+        await wait { recorder.expire != nil }
+        recorder.expire?()
+        #expect(build.state == .paused)
+        #expect(build.notice?.contains("iOS paused") == true)
+        await wait { !recorder.ended.isEmpty }
+        #expect(recorder.ended == [false])
+        queue.cancel(build)
+    }
+
+    @Test func aRestoredOrbitBuildWaitsPausedAndMakesItsGenerator() async throws {
+        let store = MemoryBuildStore()
+        store.records = [BuildRecord(id: UUID(), instruction: "A greeting", original: nil, title: "A greeting", route: .orbit,
+                                     t3Task: nil, startedAt: .now)]
+        let queue = queue(store: store)
+        queue.makeGenerator = { generator(FakeProvider([AIFixtures.manifestJSON])) }
+        queue.restore()
+        let build = try #require(queue.background.first)
+        #expect(build.state == .paused)
+        #expect(BuildStatusText.pillDetail(for: build.state) == "· paused – tap to resume")
+        queue.becameActive()
+        await wait { build.state == .done }
+        #expect(build.state == .done)
+    }
+
+    @Test func theFileStoreRoundTrips() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("builds-\(UUID().uuidString).json")
+        let store = BuildFileStore(url: url)
+        let record = BuildRecord(id: UUID(), instruction: "x", original: try app(), title: "Hallo", route: .t3,
+                                 t3Task: T3Task(threadID: "t", title: "t", link: nil, status: "running", createdAt: .now),
+                                 startedAt: Date(timeIntervalSince1970: 1_000))
+        store.save([record])
+        #expect(store.load() == [record])
+        store.save([])
+        #expect(store.load().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+}

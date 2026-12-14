@@ -188,13 +188,17 @@ private struct BuildRow: View {
                 Label("T3 Code builds and tests it on your server.", systemImage: "terminal")
                     .font(.footnote)
                     .foregroundStyle(theme.secondary)
-            } else if build.state != .done, build.failure == nil {
+            } else if build.state != .done, build.state != .paused, build.failure == nil {
                 steps
             }
             if let failure = build.failure {
                 Text(failure)
                     .font(.footnote)
                     .foregroundStyle(.orange)
+            } else if let notice = build.notice, build.route == .orbit {
+                Text(notice)
+                    .font(.footnote)
+                    .foregroundStyle(theme.secondary)
             }
             if build.state == .done, !build.missingAccess.isEmpty {
                 Button("Allow \(build.missingAccess.map(\.title).joined(separator: ", "))", systemImage: "hand.raised.fill",
@@ -264,6 +268,10 @@ private struct BuildRow: View {
                     Button("Details") { reopen(build) }
                 }
                 Button("Remove") { queue.dismiss(build) }
+            case .paused:
+                Button("Resume", systemImage: "play.fill") { queue.resume(build) }
+                    .buttonStyle(.borderedProminent)
+                Button("Cancel", role: .destructive) { queue.cancel(build) }
             case .queued, .writing, .validating, .handedOff:
                 Button("Show") { reopen(build) }
                 Button("Cancel", role: .destructive) { queue.cancel(build) }
