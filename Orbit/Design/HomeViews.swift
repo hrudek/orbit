@@ -7,8 +7,6 @@ struct HomeActions {
     let newMiniApp: () -> Void
     /// Sends the prompt to the AI flow.
     let submit: () -> Void
-    /// Opens the chat with a question, which it answers from the phone's data.
-    let ask: (String) -> Void
     /// Opens Settings › Executor.
     let connectExecutor: () -> Void
     /// Long-press on a dock or arc icon.
@@ -37,9 +35,9 @@ struct OrbitHome: View {
                                 showsExecutorHint: apps.isEmpty && !executorConnected, dockApps: dockApps)
         switch design {
         case .bergsee:
-            BergseeHome(wide: wide, apps: apps, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
+            BergseeHome(wide: wide, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
         case .horizon:
-            HorizonHome(wide: wide, apps: apps, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
+            HorizonHome(wide: wide, prompt: $prompt, needsAttention: needsAttention, chrome: chrome, actions: actions)
         }
     }
 }
@@ -53,20 +51,6 @@ private struct HomeChrome {
     let dockApps: [MiniAppManifest]
 }
 
-extension HomeActions {
-    /// A chip opens the mini-app it asks for when there is one, else asks its question in the chat or starts a new
-    /// mini-app.
-    @MainActor func choose(_ suggestion: PromptSuggestion, apps: [MiniAppManifest]) {
-        if let app = suggestion.existingApp(in: apps) {
-            open(.miniApp(app.id))
-        } else if let question = suggestion.question {
-            ask(question)
-        } else {
-            newMiniApp()
-        }
-    }
-}
-
 /// The one hint on an empty home: where mini-apps come from.
 private struct ExecutorHint: View {
     let action: () -> Void
@@ -74,7 +58,7 @@ private struct ExecutorHint: View {
 
     var body: some View {
         Button(action: action) {
-            Label("Connect Executor to sync your mini-apps", systemImage: "arrow.triangle.2.circlepath")
+            Label("Connect Executor to sync your apps", systemImage: "arrow.triangle.2.circlepath")
                 .font(.footnote)
                 .foregroundStyle(theme.primary)
                 .labelStyle(ChipLabelStyle(tint: theme.accent))
@@ -90,7 +74,6 @@ private struct ExecutorHint: View {
 
 private struct BergseeHome: View {
     let wide: Bool
-    let apps: [MiniAppManifest]
     @Binding var prompt: String
     let needsAttention: Bool
     let chrome: HomeChrome
@@ -119,11 +102,6 @@ private struct BergseeHome: View {
                 PromptField(placeholder: "Ask, tell, or build anything", text: $prompt, focused: $focused, submit: actions.submit)
                     .frame(maxWidth: 520)
                     .padding(.top, 22)
-                SuggestionChips(suggestions: PromptSuggestion.bergsee) { suggestion in
-                    choose(suggestion)
-                }
-                .frame(maxWidth: 520)
-                .padding(.top, 14)
                 Spacer(minLength: 16)
                 if chrome.showsExecutorHint {
                     ExecutorHint(action: actions.connectExecutor)
@@ -137,10 +115,6 @@ private struct BergseeHome: View {
             .frame(maxWidth: .infinity)
             .dismissesKeyboardOnBackgroundTap { focused = false }
         }
-    }
-
-    private func choose(_ suggestion: PromptSuggestion) {
-        actions.choose(suggestion, apps: apps)
     }
 }
 
@@ -198,31 +172,6 @@ private struct PromptField: View {
         .frame(height: 54)
         .orbitSurface(.field, radius: theme.fieldRadius)
         .shadow(color: theme.accent.opacity(theme.night ? 0.3 : 0.22), radius: 22)
-    }
-}
-
-private struct SuggestionChips: View {
-    let suggestions: [PromptSuggestion]
-    let choose: (PromptSuggestion) -> Void
-    @Environment(\.orbitTheme) private var theme
-
-    var body: some View {
-        FlowLayout(spacing: 8) {
-            ForEach(suggestions) { suggestion in
-                Button {
-                    choose(suggestion)
-                } label: {
-                    Label(suggestion.title, systemImage: suggestion.symbol)
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(theme.primary)
-                        .labelStyle(ChipLabelStyle(tint: theme.accent))
-                        .padding(.horizontal, 12)
-                        .frame(height: 32)
-                        .orbitSurface(.panel, in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
     }
 }
 
@@ -284,7 +233,6 @@ private struct OrbitDock: View {
 
 private struct HorizonHome: View {
     let wide: Bool
-    let apps: [MiniAppManifest]
     @Binding var prompt: String
     let needsAttention: Bool
     let chrome: HomeChrome
@@ -320,21 +268,6 @@ private struct HorizonHome: View {
                 VStack(alignment: .leading, spacing: 10) {
                     if chrome.showsExecutorHint {
                         ExecutorHint(action: actions.connectExecutor)
-                    }
-                    HStack(spacing: 8) {
-                        ForEach(PromptSuggestion.horizon) { suggestion in
-                            Button {
-                                actions.choose(suggestion, apps: apps)
-                            } label: {
-                                Text(suggestion.title)
-                                    .font(.footnote)
-                                    .foregroundStyle(theme.primary)
-                                    .padding(.horizontal, 12)
-                                    .frame(height: 30)
-                                    .orbitSurface(.panel, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        }
                     }
                     HorizonPromptBar(text: $prompt, focused: $focused, submit: actions.submit)
                 }
@@ -464,56 +397,5 @@ private struct OrbitArc: View {
             }
         }
         .buttonStyle(.plain)
-    }
-}
-
-/// Lays out views in rows, centered, wrapping when a row is full.
-struct FlowLayout: Layout {
-    var spacing: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = rows(width: proposal.width ?? .infinity, subviews: subviews)
-        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
-        let width = rows.map(\.width).max() ?? 0
-        return CGSize(width: proposal.width ?? width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in rows(width: bounds.width, subviews: subviews) {
-            var x = bounds.minX + (bounds.width - row.width) / 2
-            for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: ProposedViewSize(size))
-                x += size.width + spacing
-            }
-            y += row.height + spacing
-        }
-    }
-
-    private struct Row {
-        var indices: [Int] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-    }
-
-    private func rows(width: CGFloat, subviews: Subviews) -> [Row] {
-        var rows: [Row] = []
-        var current = Row()
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            let needed = current.indices.isEmpty ? size.width : current.width + spacing + size.width
-            if needed > width, !current.indices.isEmpty {
-                rows.append(current)
-                current = Row()
-            }
-            current.width = current.indices.isEmpty ? size.width : current.width + spacing + size.width
-            current.height = max(current.height, size.height)
-            current.indices.append(index)
-        }
-        if !current.indices.isEmpty {
-            rows.append(current)
-        }
-        return rows
     }
 }

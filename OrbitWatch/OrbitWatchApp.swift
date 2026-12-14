@@ -31,7 +31,7 @@ struct WatchHome: View {
             }
             .overlay {
                 if model.miniApps.isEmpty {
-                    ContentUnavailableView("No mini-apps", systemImage: "circle.hexagongrid",
+                    ContentUnavailableView("No apps", systemImage: "circle.hexagongrid",
                                            description: Text("Open Orbit on your iPhone to sync."))
                 }
             }
@@ -40,7 +40,7 @@ struct WatchHome: View {
                 if let app = model.miniApps.first(where: { $0.id == id }) {
                     WatchMiniAppScreen(app: app, snapshot: model.snapshot)
                 } else {
-                    ContentUnavailableView("Mini-app not found", systemImage: "circle.hexagongrid",
+                    ContentUnavailableView("App not found", systemImage: "circle.hexagongrid",
                                            description: Text("Open Orbit on your iPhone to sync."))
                 }
             }

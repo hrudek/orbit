@@ -27,7 +27,7 @@ struct BuildPill: View {
                 .orbitSurface(.field, in: Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Shows your mini-app builds")
+            .accessibilityHint("Shows your app builds")
             .transition(.move(edge: .top).combined(with: .opacity))
         }
     }

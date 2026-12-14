@@ -2,7 +2,7 @@
 export const manifestSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
-  "title": "Orbit mini-app manifest",
+  "title": "Orbit app manifest",
   "description": "formatVersion 1, revision 1.2. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
@@ -50,7 +50,7 @@ export const manifestSchema = {
       }
     },
     "state": {
-      "description": "Values the mini-app keeps on this device: counters, switches, notes and lists. Read as state.<name>.",
+      "description": "Values the app keeps on this device: counters, switches, notes and lists. Read as state.<name>.",
       "type": "object",
       "maxProperties": 20,
       "propertyNames": {

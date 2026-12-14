@@ -5,7 +5,7 @@ enum DemoLogs {
     static func entries(now: Date) -> [OrbitLogEntry] {
         func at(_ minutesAgo: Double) -> Date { now.addingTimeInterval(-minutesAgo * 60) }
         return [
-            OrbitLogEntry(date: at(1), level: .info, source: .app, category: "sync", message: "Synced 3 mini-apps from Executor"),
+            OrbitLogEntry(date: at(1), level: .info, source: .app, category: "sync", message: "Synced 3 apps from Executor"),
             OrbitLogEntry(date: at(2), level: .error, source: .app, category: "executor",
                           message: "t3_thread_launch failed: The request timed out."),
             OrbitLogEntry(date: at(4), level: .notice, source: .widgets, category: "timeline", message: "Built timeline for Steps (systemSmall)"),
@@ -17,7 +17,7 @@ enum DemoLogs {
                           message: "Orbit – Crash: EXC_BREAKPOINT (SIGTRAP)",
                           detail: "Crash report\nApp: Orbit\nApp version: 0.1.0 (1)\nOS: iPhone OS 27.1 (24B5)\nException: EXC_BREAKPOINT (SIGTRAP)\n\nCrashed thread 0 (com.apple.main-thread):\n0  Orbit  MiniAppStore.load() + 120\n1  Orbit  OrbitModel.launched() + 64",
                           origin: "Orbit-2026-12-13-084102.ips"),
-            OrbitLogEntry(date: at(180), level: .info, source: .app, category: "ai", message: "Generated mini-app water-glasses with Anthropic"),
+            OrbitLogEntry(date: at(180), level: .info, source: .app, category: "ai", message: "Generated app water-glasses with Anthropic"),
         ]
     }
 }

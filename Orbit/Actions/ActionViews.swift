@@ -84,7 +84,7 @@ struct ActionGrantSheet: View {
                     }
                 }
                 Section {
-                    Text("Orbit checks every value before it is saved and asks again before anything is deleted. You can take this back in the mini-app’s More menu or in Settings › Data Access.")
+                    Text("Orbit checks every value before it is saved and asks again before anything is deleted. You can take this back in the app’s More menu or in Settings › Data Access.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -154,7 +154,7 @@ struct MiniAppGrantsSheet: View {
                 Section {
                     MiniAppGrantsList(appID: app.id, appName: app.name, runner: runner)
                 } footer: {
-                    Text("Revoking stops the mini-app until you allow it again. iOS permissions (Health, Calendar, …) stay as they are in the Settings app.")
+                    Text("Revoking stops the app until you allow it again. iOS permissions (Health, Calendar, …) stay as they are in the Settings app.")
                 }
                 if let state = app.state, !state.isEmpty {
                     Section {
@@ -182,7 +182,7 @@ struct MiniAppGrantsSection: View {
         let granted = apps.filter { !runner.grantedCategories(for: $0.id).isEmpty }
         Section {
             if granted.isEmpty {
-                Text("No mini-app may write anything yet. Each one asks the first time it needs to.")
+                Text("No app may write anything yet. Each one asks the first time it needs to.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -194,9 +194,9 @@ struct MiniAppGrantsSection: View {
                 }
             }
         } header: {
-            Text("Mini-app actions")
+            Text("App actions")
         } footer: {
-            Text("What each mini-app may write or change. Destructive actions always ask again.")
+            Text("What each app may write or change. Destructive actions always ask again.")
         }
     }
 }

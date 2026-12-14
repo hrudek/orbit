@@ -48,7 +48,7 @@ struct PermissionsOnboarding: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Mini-apps show events, reminders, weather, birthdays, motion and Health data. Orbit needs your permission for each.")
+                    Text("Apps show events, reminders, weather, birthdays, motion and Health data. Orbit needs your permission for each.")
                 }
                 Section {
                     ForEach(Permission.allCases) { source in
@@ -85,7 +85,7 @@ struct PermissionsOnboarding: View {
 }
 
 private enum PermissionsText {
-    static let intro = "iOS asks for each source in its own dialog; Orbit cannot grant itself anything. Orbit reads these sources and writes only when a mini-app you allowed runs an action."
+    static let intro = "iOS asks for each source in its own dialog; Orbit cannot grant itself anything. Orbit reads these sources and writes only when an app you allowed runs an action."
     static let settings = "iOS does not ask a second time after you deny access. Change it in Settings › Apps › Orbit; for Health, in the Health app under Profile › Apps › Orbit. Focus status is not available yet."
 }
 

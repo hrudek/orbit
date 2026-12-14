@@ -61,9 +61,9 @@ enum ChatNotice: Equatable, Sendable {
         case (.healthData, true):
             "Health-Daten kann ich im Chat nicht löschen – Orbit liest sie nur. Verwalten und löschen kannst du sie in der Health-App."
         case (.bulkDelete, false):
-            "I can only delete one mini-app at a time. To remove several, use the Apps screen."
+            "I can only delete one app at a time. To remove several, use the Apps screen."
         case (.bulkDelete, true):
-            "Ich kann immer nur eine Mini-App löschen. Mehrere entfernst du im Apps-Bildschirm."
+            "Ich kann immer nur eine App löschen. Mehrere entfernst du im Apps-Bildschirm."
         case (.nothing, false):
             "Okay, nothing deleted."
         case (.nothing, true):

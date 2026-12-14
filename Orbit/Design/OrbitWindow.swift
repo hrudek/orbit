@@ -165,7 +165,7 @@ struct SystemColumnToolbar: ViewModifier {
                         Button("Back", systemImage: "chevron.backward", action: back)
                             .labelStyle(.iconOnly)
                             .disabled(!canGoBack)
-                        Button("New mini-app", systemImage: "plus", action: newMiniApp)
+                        Button("New app", systemImage: "plus", action: newMiniApp)
                             .labelStyle(.iconOnly)
                         if keyboard.isVisible {
                             DismissKeyboardButton()

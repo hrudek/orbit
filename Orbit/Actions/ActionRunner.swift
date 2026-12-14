@@ -142,7 +142,7 @@ final class ActionRunner {
         let known = Set(grants.appIDs).union(stateStore.ids()).union(journal.entries().map(\.appID))
         for id in known.subtracting(ids) {
             removeState(of: id)
-            log.info("\(id): removed grants and state of a deleted mini-app")
+            log.info("\(id): removed grants and state of a deleted app")
         }
     }
 
@@ -192,7 +192,7 @@ final class ActionRunner {
                 return false
             }
             // A sync may have deleted the mini-app while the sheet was open: grant nothing to a gone id.
-            guard liveIDs?.contains(app.id) ?? true else { return fail(app, names, "This mini-app was removed.", outcome: "rejected (mini-app removed)") }
+            guard liveIDs?.contains(app.id) ?? true else { return fail(app, names, "This app was removed.", outcome: "rejected (app removed)") }
             grants.grant(missing.values.flatMap { $0 }, for: app.id)
             grantsRevision += 1
             log.info("\(app.id): granted \(missing.keys.map(\.rawValue).sorted().joined(separator: ", "))")
@@ -205,7 +205,7 @@ final class ActionRunner {
                 return false
             }
         }
-        guard liveIDs?.contains(app.id) ?? true else { return fail(app, names, "This mini-app was removed.", outcome: "rejected (mini-app removed)") }
+        guard liveIDs?.contains(app.id) ?? true else { return fail(app, names, "This app was removed.", outcome: "rejected (app removed)") }
         guard limiter.allow(plan.specs.map(\.id), app: app.id) else {
             return fail(app, names, "Too many actions in a short time. Try again in a minute.", outcome: "rate-limited")
         }

@@ -118,7 +118,7 @@ struct OnDeviceProvider: AIProvider {
     }
 
     static let editInstructions = """
-    You change an existing mini-app. Keep name, symbol, tint and summary unless the change asks for new ones. \
+    You change an existing app. Keep name, symbol, tint and summary unless the change asks for new ones. \
     Add blocks only for new parts the change asks for; the existing parts stay as they are.
 
     """
@@ -129,7 +129,7 @@ struct OnDeviceProvider: AIProvider {
         var text = request.instruction
         if let current = request.current {
             text = """
-            Current mini-app: name "\(current.name)", symbol \(current.symbol), \
+            Current app: name "\(current.name)", symbol \(current.symbol), \
             tint \((try? JSONValue.decode(current.encoded()))?["tint"]?.string ?? "blue"), summary "\(current.summary ?? "")".
             It shows: \(current.dataBindings.joined(separator: ", ")).
             Change: \(request.instruction)

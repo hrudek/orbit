@@ -1,7 +1,7 @@
 # Executor
 
 Orbit connects to [Executor](https://executor.sh) under **Einrichtung › Executor** (`orbit://executor`).
-Executor's `orbit` app stores the mini-app manifests; its `t3-code` app starts T3 Code threads.
+Executor's `orbit` app stores the app manifests; its `t3-code` app starts T3 Code threads.
 The client contract (endpoints, ids, responses) is `integrations/executor-orbit/IOS-CLIENT.md`.
 The code lives in `Orbit/Executor/` (logic, unit-tested) and `Orbit/ExecutorScreens.swift` (views).
 
@@ -30,49 +30,49 @@ resumes only after the owner taps „Freigegeben, fortsetzen“. Orbit continues
 repeats the original call. If the refresh token is rejected (`invalid_grant`), Executor shows
 „Nicht verbunden – erneut anmelden“.
 
-## Mini-app sync
+## App sync
 
 Orbit syncs on launch and on foreground (at most once a minute), on pull-to-refresh, on
-„Jetzt synchronisieren“, and after a mini-app is saved or deleted on the phone. Each sync first pulls
+„Jetzt synchronisieren“, and after an app is saved or deleted on the phone. Each sync first pulls
 `orbit.miniapps.changes` since the last revision, then, with „In Executor speichern“ on (the default),
 pushes the phone's changes. A save writes its file at once; its sync state, deletes and syncs go through
-one queue, and a push skips a mini-app whose save is not recorded yet, so they never overwrite each
+one queue, and a push skips an app whose save is not recorded yet, so they never overwrite each
 other's files or state. A deletion Orbit pushed keeps its revision, so its echo in the next pull is
 ignored. When a sync wrote or
-deleted mini-apps, Orbit reloads them even if the push afterwards failed.
+deleted apps, Orbit reloads them even if the push afterwards failed.
 
-For each mini-app that came from or went to Executor, `executor-sync.json` in the App Group container
+For each app that came from or went to Executor, `executor-sync.json` in the App Group container
 stores the revision and a fingerprint of the version both sides last agreed on. A deletion on the phone
 leaves a tombstone until Executor has deleted the app too. Pulling then works like this:
 
 - A changed manifest is validated again (`MiniAppValidator`) and written. Widget timelines are reloaded.
-- A mini-app that only exists on the phone is never touched. If Executor has a different mini-app with
+- An app that only exists on the phone is never touched. If Executor has a different app with
   the same id, that becomes a conflict.
-- If a mini-app was changed or deleted on the phone since the last sync, a remote change or deletion
+- If an app was changed or deleted on the phone since the last sync, a remote change or deletion
   does not replace it. It becomes a conflict („Konflikt · lokal behalten“). Under Executor › Konflikte, or in
-  the mini-app's menu, „Executor-Version übernehmen“ takes Executor's version; „Lokal behalten“ publishes
+  the app's menu, „Executor-Version übernehmen“ takes Executor's version; „Lokal behalten“ publishes
   the phone's version (or deletion) on the next push.
 - A change that cannot be written (a file error) is not marked as synced. The cursor stays before it, so the
   next sync retries it.
 
-Pushing calls `orbit.miniapps.put` (source „Orbit iOS“) for mini-apps whose fingerprint changed, and
+Pushing calls `orbit.miniapps.put` (source „Orbit iOS“) for apps whose fingerprint changed, and
 `orbit.miniapps.delete` for tombstones. Each put sends `baseRevision`, the revision both sides last
-agreed on (0 for a new mini-app). If Executor has a newer version, it rejects the put with
+agreed on (0 for a new app). If Executor has a newer version, it rejects the put with
 `MINIAPP_CONFLICT`; Orbit then pulls again in the same sync, and the change becomes a conflict instead of
 replacing that version. If that pull does not bring the newer version, Orbit reads it with
-`orbit.miniapps.get`. Each mini-app is pushed on its own: a failed push is listed under the sync status
+`orbit.miniapps.get`. Each app is pushed on its own: a failed push is listed under the sync status
 and retried on the next sync without holding back the others. A synced
-mini-app shows „Über Executor · <source>“.
+app shows „Über Executor · <source>“.
 
 A save also knows the version the edit started from. If a sync replaced that version with Executor's
 while the change sheet was open, the sheet warns, and saving records a conflict instead of overwriting
-Executor's version unseen. A mini-app saved again under the id of one deleted on the phone, before that
+Executor's version unseen. An app saved again under the id of one deleted on the phone, before that
 deletion reached Executor, is published as a new version instead of being deleted.
 
 ## T3 Code tasks
 
-"An T3 Code senden" is available in the "Neue Mini-App" and change sheets and in a mini-app's menu.
+"An T3 Code senden" is available in the "Neue App" and change sheets and in an app's menu.
 It calls `t3-code.t3_thread_launch` in the T3 project "Orbit", in a worktree from `origin/main`.
-The prompt tells the agent to publish a mini-app through the `orbit` app (no release needed) or, if
+The prompt tells the agent to publish an app through the `orbit` app (no release needed) or, if
 native code is needed, to open a PR in hrudek/orbit. Launched threads are listed under "Aufgaben",
-and `t3_thread_read` updates their status. Mini-apps the agent publishes arrive with the next sync.
+and `t3_thread_read` updates their status. Apps the agent publishes arrive with the next sync.
