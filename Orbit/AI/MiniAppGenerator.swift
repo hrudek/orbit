@@ -373,7 +373,7 @@ struct MissingData: Error, Equatable, Sendable {
 /// What to generate and where the result goes.
 struct MiniAppRequest: Sendable {
     enum Target: Sendable, Equatable {
-        /// A new mini-app; its id must not collide with these.
+        /// A new mini-app; its id must not collide with these (the build queue checks again when it saves).
         case new(existingIDs: Set<String>)
         /// Replaces the mini-app with this id; the result gets the next version.
         case replace(id: String, version: Int)

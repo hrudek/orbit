@@ -108,16 +108,18 @@ final class MiniAppBuild: Identifiable {
 }
 
 /// Runs mini-app builds outside any sheet: one at a time (provider rate limits, and Apple Intelligence runs
-/// one session at once), the rest wait. Every build checks data access, saves and syncs like "Add to Apps": the new
-/// app is the preview. A sheet watching the build then opens it; one in the background reports "ready".
+/// one session at once), the rest wait. Every build checks data access, then saves and syncs the app: the new app is
+/// the preview. A sheet watching the build then opens it; one in the background reports "ready".
 @MainActor
 @Observable
 final class BuildQueue {
     private(set) var builds: [MiniAppBuild] = []
     @ObservationIgnored var maxConcurrent = 1
 
-    /// Saves like "Add to Apps": store, widgets, Executor.
+    /// Saves the app: store, widgets, Executor.
     @ObservationIgnored var save: @MainActor (MiniAppManifest, MiniAppManifest?) throws -> Void = { _, _ in }
+    /// The ids saved apps use now; a new app's id is checked against them when it saves, not when it was queued.
+    @ObservationIgnored var takenIDs: @MainActor () -> Set<String> = { [] }
     /// The sources a mini-app reads that Orbit may not read.
     @ObservationIgnored var missingAccess: @MainActor (MiniAppManifest) async -> [Permission] = { _ in [] }
     /// A background build finished (done or failed).
@@ -215,7 +217,7 @@ final class BuildQueue {
             pump()
         }
         do {
-            let manifest = try await build.generator.generate(build.request) { step in
+            var manifest = try await build.generator.generate(build.request) { step in
                 Task { @MainActor in
                     guard build.state == .writing || build.state == .validating else { return }
                     build.state = step == .writing ? .writing : .validating
@@ -223,6 +225,9 @@ final class BuildQueue {
                 }
             }
             guard build.state.isActive else { return }
+            if case .new(let existing) = build.request.target {
+                MiniAppGenerator.apply(.new(existingIDs: existing.union(takenIDs())), to: &manifest)
+            }
             build.named(manifest)
             build.state = .dataAccess
             build.observer?.buildProgressed(build)

@@ -41,6 +41,8 @@ struct ContentView: View {
     @State private var buildsComposer: MiniAppComposer?
     /// The app a build just opened: its bar offers "Discard".
     @State private var justBuilt: String?
+    /// Failed background builds already shown or left in the Builds list, so each pops up once.
+    @State private var seenFailures: Set<UUID> = []
     @State private var deleting: MiniAppManifest?
     @State private var t3Task: T3TaskDraft?
     @State private var failure: String?
@@ -118,7 +120,7 @@ struct ContentView: View {
         .sheet(item: $composer) { composer in
             composerSheet(composer) { id in
                 self.composer = nil
-                openBuilt(id)
+                openBuilt(id, new: composer.original == nil)
             }
         }
         .sheet(item: $chat) { session in
@@ -130,7 +132,7 @@ struct ContentView: View {
                 composerSheet(composer) { id in
                     chatComposer = nil
                     chat = nil
-                    openBuilt(id)
+                    openBuilt(id, new: composer.original == nil)
                 }
             }
             // Executor's approval pauses from the chat's tool calls show on top of the chat.
@@ -148,10 +150,9 @@ struct ContentView: View {
                         composer: $buildsComposer,
                         openMiniApp: { id in
                             buildsShown = false
-                            if let build = model.builds.background.first(where: { $0.manifest?.id == id }) {
-                                model.builds.dismiss(build)
-                            }
-                            openBuilt(id)
+                            let build = model.builds.background.first { $0.manifest?.id == id }
+                            if let build { model.builds.dismiss(build) }
+                            openBuilt(id, new: build?.original == nil)
                         },
                         openDataAccess: {
                             buildsShown = false
@@ -160,7 +161,7 @@ struct ContentView: View {
                 composerSheet(composer) { id in
                     buildsComposer = nil
                     buildsShown = false
-                    openBuilt(id)
+                    openBuilt(id, new: composer.original == nil)
                 }
             }
             .environment(\.orbitTheme, theme)
@@ -180,11 +181,11 @@ struct ContentView: View {
             T3TaskSheet(executor: model.executor, miniApp: draft.miniApp, instruction: "")
         }
         .modifier(ExecutorApprovalAlert(executor: model.executor))
-        .onChange(of: model.builds.background.filter { $0.failure != nil }.map(\.id)) { old, _ in
-            guard composer == nil, chat == nil, !buildsShown,
-                  let build = model.builds.background.first(where: { $0.failure != nil && !old.contains($0.id) }) else { return }
-            showFailure(of: build)
+        .onChange(of: path) {
+            if let justBuilt, !path.contains(.miniApp(justBuilt)) { self.justBuilt = nil }
         }
+        .onChange(of: model.builds.background.filter { $0.failure != nil }.map(\.id)) { showNewFailure() }
+        .onChange(of: sheetShown) { showNewFailure() }
         .confirmationDialog("Delete app?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
                             titleVisibility: .visible, presenting: deleting) { app in
             Button("Delete “\(app.name)”", role: .destructive) { delete(app) }
@@ -578,7 +579,6 @@ struct ContentView: View {
     }
 
     private func goBack() {
-        justBuilt = nil
         if !path.isEmpty {
             path.removeLast()
         }
@@ -594,7 +594,6 @@ struct ContentView: View {
         chat = nil
         buildsComposer = nil
         buildsShown = false
-        justBuilt = nil
         logsShown = false
         t3Task = nil
         shortcutEditor = nil
@@ -805,9 +804,9 @@ struct ContentView: View {
         return composer.submitInBackground() ? nil : composer
     }
 
-    /// A build saved the app: open it full screen, with "Discard" in its bar.
-    private func openBuilt(_ id: String) {
-        justBuilt = id
+    /// A build saved the app: open it full screen, a new one with "Discard" in its bar.
+    private func openBuilt(_ id: String, new: Bool) {
+        justBuilt = new ? id : nil
         navigate(.miniApp(id))
     }
 
@@ -820,7 +819,7 @@ struct ContentView: View {
         }
         if build.state == .done, let id = build.manifest?.id {
             model.builds.dismiss(build)
-            openBuilt(id)
+            openBuilt(id, new: build.original == nil)
         } else if build.failure != nil {
             showFailure(of: build)
         } else if [.queued, .writing, .validating].contains(build.state) {
@@ -832,8 +831,21 @@ struct ContentView: View {
         }
     }
 
-    /// A background build failed: its sheet shows why, so the problem never hides behind the pill.
+    private var sheetShown: Bool {
+        composer != nil || chat != nil || buildsShown || widgetPreview != nil || t3Task != nil || logsShown
+            || shortcutEditor != nil || offerDataAccess
+    }
+
+    /// A background build failed: its sheet opens once no other sheet is up, so the problem never hides behind the pill.
+    private func showNewFailure() {
+        if buildsShown { seenFailures.formUnion(model.builds.background.map(\.id)) }
+        guard !sheetShown,
+              let build = model.builds.background.first(where: { $0.failure != nil && !seenFailures.contains($0.id) }) else { return }
+        showFailure(of: build)
+    }
+
     private func showFailure(of build: MiniAppBuild) {
+        seenFailures.insert(build.id)
         composer = MiniAppComposer(failed: build, queue: model.builds, existingIDs: Set(model.miniApps.map(\.id))) {
             try model.makeGenerator()
         }

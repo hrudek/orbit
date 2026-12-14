@@ -325,6 +325,9 @@ struct MiniAppComposerSheet: View {
                 }
                 .padding()
             }
+        case .finished:
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message):
             ContentUnavailableView {
                 Label("That didn’t work", systemImage: "exclamationmark.triangle")

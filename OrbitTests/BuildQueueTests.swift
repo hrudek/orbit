@@ -17,6 +17,7 @@ struct BuildQueueTests {
     func queue(_ recorder: Recorder, missing: [Permission] = []) -> BuildQueue {
         let queue = BuildQueue()
         queue.save = { recorder.saved.append(($0, $1)) }
+        queue.takenIDs = { Set(recorder.saved.map(\.0.id)) }
         queue.missingAccess = { _ in missing }
         queue.finished = { recorder.finished.append($0) }
         queue.beginBackgroundTask = {
@@ -70,6 +71,7 @@ struct BuildQueueTests {
         await queue.task(of: second)?.value
         #expect(second.state == .done)
         #expect(recorder.saved.count == 2)
+        #expect(recorder.saved.map(\.0.id) == ["hello", "hello-2"])
     }
 
     @Test func failureKeepsTheBuildForRetry() async {

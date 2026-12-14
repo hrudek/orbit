@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 import UserNotifications
 
-/// The app side of background builds: saving like "Add to Apps", the data access check, an iOS background
+/// The app side of builds: saving, the data access check, an iOS background
 /// task so a running build can finish shortly after the app leaves the screen (iOS may still suspend a long
 /// one), and a local notification when a build finishes while Orbit is not on screen.
 extension OrbitModel {
@@ -12,6 +12,7 @@ extension OrbitModel {
         let log = OrbitLog(source: .app, category: "builds")
         builds.log = { log.info($0) }
         builds.save = { [weak self] manifest, base in try self?.save(manifest, base: base) }
+        builds.takenIDs = { [weak self] in Set(self?.miniApps.map(\.id) ?? []) }
         builds.missingAccess = { [weak self] manifest in
             guard let self, !demoMode else { return [] }
             await permissions.refresh()
