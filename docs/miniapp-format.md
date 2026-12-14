@@ -58,7 +58,8 @@ anywhere (CDN libraries such as Chart.js, web APIs via `fetch`), plus inline cod
 (Orbit's Content Security Policy before its markup allows exactly that; plain http is blocked). Each
 app keeps its own `localStorage`, IndexedDB and cookies across launches. The page itself never
 navigates away: a tapped link or `window.open` opens in Safari (or the app the URL belongs to).
-JS errors reach Orbit's log as name and position only. AI generation still writes version 1.
+JS errors reach Orbit's log as name and position only. AI generation writes version 2 for new apps
+and dashboards, and version 1 for widgets, apps that log or count, and edits of version 1 apps.
 [`examples/agenda.miniapp.json`](examples/agenda.miniapp.json)
 is a sample; Orbit installs it once.
 

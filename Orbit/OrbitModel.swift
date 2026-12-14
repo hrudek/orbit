@@ -233,10 +233,12 @@ final class OrbitModel {
         try factory().provider(kind, model: aiSettings.model(for: kind))
     }
 
-    /// Apple Intelligence gets one repair round: each round is a full generation on the device.
+    /// Apple Intelligence gets one repair round: each round is a full generation on the device. It writes layouts only.
     func makeGenerator() throws -> MiniAppGenerator {
         let kind = try factory().resolve(aiSettings.provider).get()
-        return MiniAppGenerator(provider: try makeProvider(kind), prompt: try loadPrompt(), maxRepairs: kind == .appleIntelligence ? 1 : 2)
+        let onDevice = kind == .appleIntelligence
+        return MiniAppGenerator(provider: try makeProvider(kind), prompt: try loadPrompt(), maxRepairs: onDevice ? 1 : 2,
+                                webApps: !onDevice)
     }
 
     /// The chat for the selected provider; demo mode answers from the demo values without a network.

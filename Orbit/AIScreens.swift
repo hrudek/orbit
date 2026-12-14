@@ -433,10 +433,18 @@ private struct MiniAppDraftPreview: View {
                         RequestBubble(text: request)
                     }
                     MiniAppRow(app: app)
-                    MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: timeline.date), tint: app.tintColor)
-                        .frame(maxWidth: 560)
-                        .frame(maxWidth: .infinity)
-                        .orbitSurface(.row, radius: theme.panelRadius)
+                    Group {
+                        if app.isWebApp {
+                            WebAppView(app: app, snapshot: snapshot, close: {})
+                                .frame(height: 560)
+                                .clipShape(RoundedRectangle(cornerRadius: theme.panelRadius))
+                        } else {
+                            MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: timeline.date), tint: app.tintColor)
+                                .orbitSurface(.row, radius: theme.panelRadius)
+                        }
+                    }
+                    .frame(maxWidth: 560)
+                    .frame(maxWidth: .infinity)
                     BuildSteps(done: 2, working: false)
                     if !app.widgets.families.isEmpty {
                         NavigationLink {

@@ -160,7 +160,7 @@ enum ChatPrompt {
         ChatTool(name: "build_miniapp",
                  description: "Opens Orbit's app builder. Only when the person explicitly asks to build, create or make an app or widget.",
                  parameters: ["type": "object", "properties": [
-                    "instruction": ["type": "string", "description": "What to build, self-contained, in the person's language, with details from the conversation"],
+                    "instruction": ["type": "string", "description": "What to build, self-contained, in the person's language, with details from the conversation. Say widget when they want a home or lock screen widget."],
                  ], "required": ["instruction"]]),
         ChatTool(name: "manage_miniapp",
                  description: "Proposes deleting or opening one of the person's apps. Orbit asks them to confirm a delete.",

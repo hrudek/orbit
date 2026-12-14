@@ -215,7 +215,7 @@ struct OnDeviceProviderTests {
         let bindings = Dictionary(compact.bindings.map { ($0.key, $0) }) { a, _ in a }
         let converted = OnDeviceDraft.manifest(from: try JSONValue.decode(Data(draft.utf8)), bindings: bindings)
         let manifest = try ManifestExtractor.manifest(from: String(decoding: try converted.encoded(), as: UTF8.self)).get()
-        #expect(MiniAppGenerator.issues(in: manifest) == [])
+        #expect(MiniAppGenerator.issues(in: manifest, format: .layout) == [])
         #expect(manifest.dataBindings.contains("health.activity.moveGoal"))
         let json = String(decoding: try manifest.encoded(), as: UTF8.self).filter { !$0.isWhitespace }
         #expect(json.contains(#""format":"unit""#))
