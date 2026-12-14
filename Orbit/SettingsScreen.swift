@@ -205,6 +205,7 @@ struct SettingsPageView<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.orbitTheme) private var theme
     @Environment(\.orbitSystemColumn) private var hasSystemColumn
+    @Environment(\.orbitSystemColumnWidth) private var columnWidth
 
     var body: some View {
         VStack(spacing: 0) {
@@ -214,10 +215,14 @@ struct SettingsPageView<Content: View>: View {
         }
         .frame(maxWidth: 680)
         .frame(maxWidth: .infinity)
+        // The iPhone Duo's system column stays free: neither the cards nor the panel reach under it.
+        .padding(.trailing, columnWidth)
+        .ignoresSafeArea(.container, edges: columnWidth > 0 ? .trailing : [])
         .background {
             Color.clear
                 .orbitSurface(.panel, in: Rectangle())
-                .ignoresSafeArea()
+                .padding(.trailing, columnWidth)
+                .ignoresSafeArea(edges: columnWidth > 0 ? [.top, .bottom, .leading] : .all)
         }
     }
 

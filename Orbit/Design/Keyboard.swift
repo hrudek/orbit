@@ -62,6 +62,9 @@ extension EnvironmentValues {
     /// Whether the iPhone Duo's system column is on screen, so sheets can put the hide-keyboard item there too.
     /// Set by `ContentView` from the same check that places its own column items; false on other devices.
     @Entry var orbitSystemColumn = false
+    /// The width the iPhone Duo's system column takes at the trailing edge of the inner display, 0 elsewhere.
+    /// Settings keeps its column of cards and its panel clear of it.
+    @Entry var orbitSystemColumnWidth: CGFloat = 0
 }
 
 extension View {
