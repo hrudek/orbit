@@ -15,9 +15,13 @@ struct ContentView: View {
     @State private var pullSettling = false
     /// How far the finger pushes the open drawer back in, while it is down.
     @State private var drawerPush: CGFloat?
+    /// A finger is pushing the open drawer. Resets when the drag ends or is cancelled, which `onEnded` doesn't report.
+    @GestureState private var drawerPushing = false
     /// A mini-app is open or still zooming back into its icon: the pinned sidebar or rail is drawn inside home then,
     /// so the app covers it instead of the sidebar moving away.
     @State private var appCovering = false
+    /// Mini-app screens on screen, counted by `onAppear` and `onDisappear`.
+    @State private var appScreens = 0
     /// The sidebar or rail can be pinned beside home: the inner display in landscape.
     @State private var sidebarPinnable = false
     @State private var prompt = ""
@@ -87,6 +91,13 @@ struct ContentView: View {
                     // On a normal release `onEnded` has already decided; this only catches a cancelled drag, in
                     // whichever order SwiftUI resets the gesture state and calls `onEnded`.
                     Task { @MainActor in settleBackIfPulled() }
+                }
+                .onChange(of: drawerPushing) { _, pushing in
+                    // A normal release has already settled in `onEnded`; this catches a cancelled push.
+                    guard !pushing, drawerPush != nil else { return }
+                    Task { @MainActor in
+                        withAnimation(.smooth(duration: 0.3)) { drawerPush = nil }
+                    }
                 }
         }
         .environment(\.orbitTheme, theme)
@@ -302,7 +313,12 @@ struct ContentView: View {
         .onChange(of: miniAppOpen) { _, open in
             // The zoom out of the icon starts over the panel where it is; it moves back on top only once the app
             // has zoomed back in, from `onDisappear` of the app.
-            if open { setAppCovering(true) }
+            if open {
+                setAppCovering(true)
+            } else if appScreens == 0 {
+                // The app never got on screen, so no `onDisappear` will move the panel back.
+                setAppCovering(false)
+            }
         }
     }
 
@@ -393,6 +409,7 @@ struct ContentView: View {
                             sidebarCollapsed = false
                         } else {
                             drawerOpen = true
+                            drawerPush = nil
                         }
                         drawerPull = nil
                     }
@@ -405,6 +422,7 @@ struct ContentView: View {
     /// The display turned or folded: a swipe in progress stops until the finger lifts.
     private func cancelSwipe() {
         drawerPull = nil
+        drawerPush = nil
         swipeCancelled = homeDragging
     }
 
@@ -450,6 +468,7 @@ struct ContentView: View {
     /// on a quick flick, else slides back open.
     private func drawerPushGesture(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 8)
+            .updating($drawerPushing) { _, pushing, _ in pushing = true }
             .onChanged { value in
                 guard drawerOpen, drawerPush != nil || -value.translation.width > abs(value.translation.height) else { return }
                 drawerPush = min(max(-value.translation.width, 0), width + 6)
@@ -669,8 +688,10 @@ struct ContentView: View {
         case .miniApp:
             detail(for: destination)
                 .navigationTransition(.zoom(sourceID: destination, in: miniAppZoom))
+                .onAppear { appScreens += 1 }
                 .onDisappear {
-                    if !miniAppOpen { setAppCovering(false) }
+                    appScreens -= 1
+                    if appScreens == 0 && !miniAppOpen { setAppCovering(false) }
                 }
         }
     }
@@ -826,6 +847,7 @@ struct ContentView: View {
             }
         } else {
             drawerOpen = route.drawer
+            drawerPush = nil
         }
         if route.prompt {
             compose(nil)
