@@ -32,12 +32,15 @@ struct PinNote: Identifiable {
     let pinned: Bool
 }
 
-/// A short note at the top after a pin change, with a selection haptic. It goes away by itself and never takes a tap.
+/// A short note after a pin change. It goes away by itself and never takes a tap.
 struct PinConfirmation: View {
     let note: PinNote
+    /// The screen edge it slides in from.
+    let edge: Edge
     let dismiss: () -> Void
     @Environment(\.orbitTheme) private var theme
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         OrbitIsland(text: note.text) {
@@ -45,8 +48,7 @@ struct PinConfirmation: View {
         }
         .frame(maxWidth: 320)
         .allowsHitTesting(false)
-        .transition(.move(edge: .top).combined(with: .opacity))
-        .sensoryFeedback(.selection, trigger: note.id)
+        .transition(reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity))
         .task(id: note.id) {
             if voiceOver { AccessibilityNotification.Announcement(note.text).post() }
             try? await Task.sleep(for: .seconds(voiceOver ? OrbitMotion.toastAccessible : OrbitMotion.toast))

@@ -509,7 +509,7 @@ struct MiniAppComposerSheet: View {
     /// The build saved the app with this id: the caller closes the sheet and opens it full screen.
     let open: (String) -> Void
     /// Home in the Duo's system bar, as in the windows.
-    var home: (() -> Void)?
+    let home: () -> Void
     @State private var t3Instruction: String?
     /// The request being built, shown as the user's message above the build steps.
     @State private var request = ""

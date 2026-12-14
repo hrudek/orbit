@@ -174,11 +174,17 @@ private struct PromptField: View {
             Image(systemName: "sparkles")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(theme.accent)
-            TextField(placeholder, text: $text, prompt: Text(placeholder).foregroundStyle(theme.secondary))
+            TextField(placeholder, text: $text, prompt: Text(placeholder).foregroundStyle(theme.secondary), axis: .vertical)
+                .lineLimit(1...2)
                 .focused(focused)
                 .submitLabel(.go)
-                .onSubmit(submit)
                 .foregroundStyle(theme.primary)
+                .onChange(of: text) { _, new in
+                    // A vertical field inserts Return as a line break instead of submitting.
+                    guard new.hasSuffix("\n") else { return }
+                    text.removeLast()
+                    submit()
+                }
             if busy {
                 ProgressView()
                     .controlSize(.small)
@@ -199,7 +205,8 @@ private struct PromptField: View {
         }
         .padding(.leading, 16)
         .padding(.trailing, 6)
-        .frame(height: 54)
+        .padding(.vertical, 6)
+        .frame(minHeight: 54)
         .orbitSurface(.field, radius: theme.fieldRadius)
         .shadow(color: theme.accent.opacity(theme.night ? 0.3 : 0.22), radius: 22)
     }

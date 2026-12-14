@@ -102,8 +102,8 @@ struct WallpaperView: View {
         }
     }
 
-    /// Keeps the clock and the field readable on any photo: a light veil behind the dark clock in light mode, a dark
-    /// one behind the white clock at night, strongest at the top where the clock sits.
+    /// Keeps the clock readable on any photo: a light veil at the top behind the dark clock in light mode, a dark one
+    /// behind the white clock at night, fading out by the middle of the screen.
     private var photoScrim: some View {
         let night = colorScheme == .dark
         let tone = night ? Color.black : Color.white

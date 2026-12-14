@@ -95,15 +95,14 @@ struct ContentView: View {
             // the drawer, as on the outer display.
             let pinnable = wide && geometry.size.width > height
             shell(wide: wide, pinnable: pinnable, column: column, size: geometry.size)
-                .overlay(alignment: .top) {
-                    if let note = pinNote {
-                        PinConfirmation(note: note) {
-                            if pinNote?.id == note.id { pinNote = nil }
-                        }
-                        .padding(.top, OrbitSpacing.xs)
+                .overlay(alignment: .bottom) {
+                    if !path.isEmpty, let note = pinNote {
+                        pinConfirmation(note, from: .bottom)
+                            .padding(.bottom, OrbitSpacing.l)
                     }
                 }
                 .animation(.smooth, value: pinNote?.id)
+                .sensoryFeedback(.selection, trigger: pinNote?.id) { _, new in new != nil }
                 .onChange(of: column, initial: true) { _, visible in hasSystemColumn = visible }
                 // On the inner display the column sits at the trailing edge; the safe area does not always report
                 // it (in landscape it reads 0), so the Duo reserves at least the column's own width.
@@ -326,6 +325,8 @@ struct ContentView: View {
                                     working = nil
                                     chat = session
                                 })
+                            } else if path.isEmpty, let note = pinNote {
+                                pinConfirmation(note, from: .top)
                             } else if let result = instantResult {
                                 InstantPill(result: result, open: {
                                     instantResult = nil
@@ -607,6 +608,14 @@ struct ContentView: View {
     private func unpin(_ ref: PinRef, from place: PinPlace) {
         model.unpin(ref, from: place)
         notePin(ref, place, pinned: false)
+    }
+
+    /// Home shows it in the status pill's place; windows and mini-apps at the bottom, clear of their header and the
+    /// Duo's top system bar.
+    private func pinConfirmation(_ note: PinNote, from edge: Edge) -> some View {
+        PinConfirmation(note: note, edge: edge) {
+            if pinNote?.id == note.id { pinNote = nil }
+        }
     }
 
     private func notePin(_ ref: PinRef, _ place: PinPlace, pinned: Bool) {
@@ -1083,7 +1092,7 @@ struct ContentView: View {
         } else if executor.publishMiniApps {
             reach = "It will also be removed from Executor on the next sync."
         } else {
-            reach = "Saving to Executor is off, so Executor keeps its copy for now. Once saving is on again, it is deleted there too."
+            reach = "Saving to Executor is off: Executor keeps its copy until the next sync after you turn saving back on. If the app changes in Executor first, Orbit asks which version to keep."
         }
         return reach + " " + restore
     }

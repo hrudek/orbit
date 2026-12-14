@@ -9,7 +9,7 @@ struct ChatSheet<Builder: View>: View {
     @Binding var composer: MiniAppComposer?
     let openDataAccess: () -> Void
     /// Home in the Duo's system bar, as in the windows.
-    var home: (() -> Void)?
+    let home: () -> Void
     @ViewBuilder let builder: (MiniAppComposer) -> Builder
     @Environment(\.dismiss) private var dismiss
     @Environment(\.orbitTheme) private var theme
