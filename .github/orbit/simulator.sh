@@ -98,6 +98,10 @@ for device in "${devices[@]}"; do
   IFS='|' read -r name type runtime _ <<< "$device"
   udids+=("$(xcrun simctl create "Orbit $name" "$type" "$runtime")")
 done
+# Runs a command for at most $1 seconds (macOS has no `timeout`); exit status 142 when it ran out.
+bounded() {
+  perl -e 'alarm shift; exec @ARGV' "$@"
+}
 boot() {
   xcrun simctl boot "$1" 2>/dev/null || true
   xcrun simctl bootstatus "$1" -b >/dev/null
@@ -125,9 +129,10 @@ capture() {
     done
     return
   fi
-  if message=$(xcrun simctl io "$udid" screenshot --type=png "$file.png" 2>&1); then
-    return
-  fi
+  local probe=0
+  message=$(bounded 60 xcrun simctl io "$udid" screenshot --type=png "$file.png" 2>&1) || probe=$?
+  (( probe != 0 )) || return 0
+  (( probe != 142 )) || echo "::warning::The first screenshot of $file ran over 60s"
   grep -q -- '--display=' <<< "$message" || { echo "$message"; return 1; }
   while read -r display label; do
     [[ "$label" == *-1 ]] || displays+=("$display $label")
@@ -159,7 +164,7 @@ fixtures="$PWD/docs/examples"
 launch() {
   local udid=$1 bundle=$2; shift 2
   xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
-  xcrun simctl launch "$udid" "$bundle" -OrbitDemoData YES "$@" >/dev/null
+  bounded 120 xcrun simctl launch "$udid" "$bundle" -OrbitDemoData YES "$@" >/dev/null
 }
 
 # Launches the phone app and waits until it says its route is on screen (ScreenshotReadiness in
@@ -207,14 +212,20 @@ shoot() {
   boot "$udid"
   step "$name booted"
   xcrun simctl status_bar "$udid" override --time 9:41 >/dev/null 2>&1 || true
-  xcrun simctl install "$udid" "$app"
+  bounded 300 xcrun simctl install "$udid" "$app"
+  step "Installed on $name"
   if [[ "$bundle" == dev.rudek.orbit ]]; then
     ready_marker="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/orbit-ready"
     open_route "$udid" -OrbitRoute overview
+    step "First launch on $name"
     capture "$udid" "$out/$name-empty"
+    step "First screenshot of $name"
     open_route "$udid" -OrbitDemoMiniApps "$fixtures" -OrbitRoute overview
     capture "$udid" "$out/$name"
-    for route in miniapp/steps widgets/steps miniapp/sleep miniapp/water health widgets watch permissions ai executor logs; do
+    # Every screen on the first phone; the others (the iPhone Duo) show a few, for their layout.
+    local routes=(miniapp/steps widgets/steps miniapp/sleep miniapp/water health widgets watch permissions ai executor logs)
+    [[ "$name" == "$first_phone" ]] || routes=(miniapp/steps apps settings)
+    for route in "${routes[@]}"; do
       open_route "$udid" -OrbitDemoMiniApps "$fixtures" -OrbitRoute "$route"
       capture "$udid" "$out/$name-${route//\//-}"
     done
