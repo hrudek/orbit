@@ -10,7 +10,7 @@ struct PermissionsScreen: View {
     var actions: ActionRunner?
 
     var body: some View {
-        List {
+        OrbitList {
             Section {
                 AllowAllButton(permissions: permissions, changed: changed)
             } footer: {
