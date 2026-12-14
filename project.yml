@@ -45,6 +45,9 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         OrbitRepository: $(ORBIT_REPOSITORY)
         UILaunchScreen: {}
+        # App builds keep running in the background as BGContinuedProcessingTask (BuildSupport.swift).
+        BGTaskSchedulerPermittedIdentifiers:
+          - $(PRODUCT_BUNDLE_IDENTIFIER).build.*
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
         UISupportedInterfaceOrientations:

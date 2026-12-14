@@ -15,6 +15,8 @@ enum BuildState: Equatable, Sendable {
     case adding
     /// T3 Code builds it on the owner's server; done when the app arrives through Executor sync.
     case handedOff
+    /// iOS cut the build short in the background (or the network dropped): it starts over when Orbit is active.
+    case paused
     case done
     case failed(String)
     case cancelled
@@ -29,7 +31,7 @@ enum BuildState: Equatable, Sendable {
         }
     }
 
-    var isActive: Bool { self == .queued || self == .handedOff || isRunning }
+    var isActive: Bool { self == .queued || self == .handedOff || self == .paused || isRunning }
 
     /// 1-based step number while running; the step count when done.
     var stepNumber: Int? {
@@ -45,6 +47,7 @@ enum BuildState: Equatable, Sendable {
         case .dataAccess: "Checking data access"
         case .adding: "Adding to Apps"
         case .handedOff: "Building with T3 Code"
+        case .paused: "Paused – tap to resume"
         case .done: "Ready"
         case .failed: "Failed"
         case .cancelled: "Cancelled"
@@ -61,13 +64,15 @@ protocol BuildObserver: AnyObject {
     func buildFailed(_ build: MiniAppBuild, error: any Error)
     /// The build went to T3 Code: it runs on behind the pill.
     func buildHandedOff(_ build: MiniAppBuild)
+    /// iOS paused the build in the background: it waits behind the pill and resumes when Orbit is active.
+    func buildPaused(_ build: MiniAppBuild)
 }
 
 /// One generation of a mini-app, owned by the queue so closing its sheet never cancels it.
 @MainActor
 @Observable
 final class MiniAppBuild: Identifiable {
-    let id = UUID()
+    let id: UUID
     let request: MiniAppRequest
     /// The saved mini-app being changed: the base for saving, so a sync meanwhile becomes a conflict.
     let original: MiniAppManifest?
@@ -82,7 +87,7 @@ final class MiniAppBuild: Identifiable {
     fileprivate(set) var missingAccess: [Permission] = []
     /// The request needs data no key provides, for a failed build.
     fileprivate(set) var missingData: MissingData?
-    let startedAt = Date()
+    fileprivate(set) var startedAt = Date()
     fileprivate(set) var finishedAt: Date?
     /// Where it builds and why; nil until it starts.
     fileprivate(set) var decision: BuildDecision?
@@ -90,16 +95,26 @@ final class MiniAppBuild: Identifiable {
     fileprivate(set) var t3Task: T3Task?
     /// Shown in the status sheet, such as why T3 Code builds in "No project".
     fileprivate(set) var notice: String?
+    /// The notice is about a dropped connection or a pause, and goes once the build gets through.
+    @ObservationIgnored fileprivate var noticeIsTransient = false
 
     var route: BuildRoute? { decision?.route }
 
-    @ObservationIgnored fileprivate let generator: MiniAppGenerator
+    /// nil for a build restored after a relaunch: the queue makes one when it starts.
+    @ObservationIgnored fileprivate var generator: MiniAppGenerator?
     @ObservationIgnored fileprivate weak var observer: (any BuildObserver)?
     @ObservationIgnored fileprivate var task: Task<Void, Never>?
     /// Raised when the build switches route: a run from before stops applying its results.
     @ObservationIgnored fileprivate var attempt = 0
+    /// Network failures in a row while Orbit was on screen; an Orbit build retries a few before it fails.
+    @ObservationIgnored fileprivate var transientFailures = 0
+    /// A queued retry waits until then.
+    @ObservationIgnored fileprivate var notBefore: Date?
+    /// Orbit became active: a T3 Code build checks its thread now instead of after the interval.
+    @ObservationIgnored fileprivate var pollNow = false
 
-    fileprivate init(request: MiniAppRequest, original: MiniAppManifest?, generator: MiniAppGenerator) {
+    fileprivate init(id: UUID = UUID(), request: MiniAppRequest, original: MiniAppManifest?, generator: MiniAppGenerator?) {
+        self.id = id
         self.request = request
         self.original = original
         self.generator = generator
@@ -108,6 +123,22 @@ final class MiniAppBuild: Identifiable {
 
     fileprivate func named(_ manifest: MiniAppManifest) {
         title = manifest.name
+    }
+
+    fileprivate func setTransientNotice(_ text: String) {
+        notice = text
+        noticeIsTransient = true
+    }
+
+    fileprivate func clearTransientNotice() {
+        guard noticeIsTransient else { return }
+        notice = nil
+        noticeIsTransient = false
+    }
+
+    fileprivate func restored(_ record: BuildRecord) {
+        title = record.title
+        startedAt = record.startedAt
     }
 
     /// The first few words of the request.
@@ -139,8 +170,20 @@ final class BuildQueue {
     @ObservationIgnored var missingAccess: @MainActor (MiniAppManifest) async -> [Permission] = { _ in [] }
     /// A background build finished (done or failed).
     @ObservationIgnored var finished: @MainActor (MiniAppBuild) -> Void = { _ in }
-    /// Starts an iOS background task; the returned closure ends it.
-    @ObservationIgnored var beginBackgroundTask: @MainActor () -> @MainActor () -> Void = { { } }
+    /// Holds background time for a running Orbit build (title, expiration handler); see `BuildBackgroundWork`.
+    @ObservationIgnored var beginBackgroundWork: @MainActor (String, @escaping @MainActor () -> Void) -> BuildBackgroundWork = { _, _ in
+        BuildBackgroundWork()
+    }
+    /// Orbit is on screen: a network failure is retried at once rather than paused until the owner returns.
+    @ObservationIgnored var isAppActive: @MainActor () -> Bool = { true }
+    /// Running builds survive a relaunch.
+    @ObservationIgnored var store: (any BuildStoring)?
+    /// The generator for a build restored after a relaunch.
+    @ObservationIgnored var makeGenerator: (@MainActor () throws -> MiniAppGenerator)?
+    /// The wait after the nth network failure in a row.
+    @ObservationIgnored var backoff: (Int) -> Duration = TransientFailure.backoff
+    /// Network failures an Orbit build retries on screen before it fails.
+    @ObservationIgnored var maxRetries = 3
     /// A build was sent to the background (the first time is when to ask for notifications).
     @ObservationIgnored var movedToBackground: @MainActor () -> Void = {}
     /// Event names only.
@@ -149,6 +192,8 @@ final class BuildQueue {
     @ObservationIgnored var t3: (any T3AppBuilding)?
     /// How often a T3 Code build checks its thread and syncs.
     @ObservationIgnored var t3PollInterval: Duration = .seconds(15)
+    /// Checks after T3 Code says the thread ended before the build fails for want of the app: a late sync still counts.
+    @ObservationIgnored var t3EndedChecks = 8
 
     /// The builds that run, or ran, without a sheet: the home pill and the Builds list.
     var background: [MiniAppBuild] {
@@ -180,7 +225,7 @@ final class BuildQueue {
 
     /// The sheet for a running build opened again.
     func attach(_ build: MiniAppBuild, observer: any BuildObserver) {
-        guard build.state.isActive, ![.dataAccess, .adding, .handedOff].contains(build.state) else { return }
+        guard build.state.isActive, ![.dataAccess, .adding, .handedOff, .paused].contains(build.state) else { return }
         build.observer = observer
         build.inBackground = false
     }
@@ -201,6 +246,8 @@ final class BuildQueue {
     /// A failed background build, again from the start.
     func retry(_ build: MiniAppBuild) {
         guard case .failed = build.state else { return }
+        build.transientFailures = 0
+        build.notBefore = nil
         build.missingData = nil
         build.finishedAt = nil
         build.attempt += 1
@@ -208,6 +255,73 @@ final class BuildQueue {
         build.state = .queued
         log("Build: retried")
         pump()
+    }
+
+    /// A paused build starts over now.
+    func resume(_ build: MiniAppBuild) {
+        guard build.state == .paused else { return }
+        build.notBefore = nil
+        build.state = .queued
+        log("Build: resumed")
+        pump()
+    }
+
+    /// Orbit is on screen again: paused builds start over, T3 Code builds check their thread at once.
+    func becameActive() {
+        for build in builds {
+            if build.state == .paused {
+                build.transientFailures = 0
+                resume(build)
+            } else if build.state == .handedOff {
+                build.pollNow = true
+            }
+        }
+    }
+
+    /// Picks up the builds that ran when Orbit last quit: T3 Code builds poll their thread again (or launch it, if
+    /// the launch never answered; the request id keeps T3 Code from starting it twice), Orbit builds wait as paused.
+    func restore() {
+        guard let store else { return }
+        let records = store.load().filter { record in !builds.contains { $0.id == record.id } }
+        for record in records {
+            let target: MiniAppRequest.Target = record.original.map { .replace(id: $0.id, version: $0.version) }
+                ?? .new(existingIDs: takenIDs())
+            let build = MiniAppBuild(id: record.id, request: MiniAppRequest(instruction: record.instruction, current: record.original,
+                                                                             target: target),
+                                     original: record.original, generator: nil)
+            build.restored(record)
+            build.inBackground = true
+            build.decision = BuildDecision(route: record.route, reason: .restored)
+            build.t3Task = record.t3Task
+            build.state = record.route == .t3 ? .queued : .paused
+            builds.append(build)
+        }
+        guard !records.isEmpty else { return }
+        log("Build: restored \(records.count)")
+        pump()
+    }
+
+    /// iOS is about to take the background time: the build stops cleanly and resumes when Orbit is active.
+    private func pauseForBackground(_ build: MiniAppBuild, attempt: Int) {
+        guard build.attempt == attempt, build.state.isRunning || build.state == .queued else { return }
+        build.attempt += 1
+        build.task?.cancel()
+        build.task = nil
+        pause(build, notice: "iOS paused the build while Orbit was in the background. It continues when you open Orbit.")
+        log("Build: paused, background time ran out")
+        pump()
+    }
+
+    private func pause(_ build: MiniAppBuild, notice: String) {
+        build.state = .paused
+        build.setTransientNotice(notice)
+        let observer = build.observer
+        build.observer = nil
+        if !build.inBackground {
+            build.inBackground = true
+            movedToBackground()
+        }
+        observer?.buildPaused(build)
     }
 
     /// Removes a finished or failed build from the list.
@@ -233,8 +347,11 @@ final class BuildQueue {
         build.task = nil
         build.t3Task = nil
         build.notice = nil
+        build.noticeIsTransient = false
         build.missingData = nil
         build.finishedAt = nil
+        build.transientFailures = 0
+        build.notBefore = nil
         build.decision = BuildDecision(route: target, reason: .switched)
         build.state = .queued
         log("Build: switched to \(target.rawValue)")
@@ -263,12 +380,22 @@ final class BuildQueue {
         }
         var running = builds.filter { $0.task != nil && $0.state.isRunning }.count
         for build in builds where build.state == .queued && build.task == nil {
+            if let notBefore = build.notBefore, notBefore > .now { continue }
             guard running < maxConcurrent else { break }
             running += 1
             build.state = .writing
             build.observer?.buildProgressed(build)
             build.task = Task { [weak self] in await self?.run(build) }
         }
+        persist()
+    }
+
+    /// Saves the builds still under way, so a relaunch picks them up.
+    private func persist() {
+        store?.save(builds.filter { $0.state.isActive }.map { build in
+            BuildRecord(id: build.id, instruction: build.request.instruction, original: build.original, title: build.title,
+                        route: build.route ?? .orbit, t3Task: build.t3Task, startedAt: build.startedAt)
+        })
     }
 
     /// The task a build runs in, for callers that wait for it.
@@ -278,19 +405,25 @@ final class BuildQueue {
 
     private func run(_ build: MiniAppBuild) async {
         let attempt = build.attempt
-        let endBackgroundTask = beginBackgroundTask()
+        let work = beginBackgroundWork(build.title) { [weak self] in self?.pauseForBackground(build, attempt: attempt) }
+        work.progress(0.05, BuildState.writing.title)
         defer {
-            endBackgroundTask()
+            work.end(build.state == .done)
             if build.attempt == attempt, !build.state.isActive { build.task = nil }
             pump()
         }
         var request = build.request
         request.allowsHandOff = build.decision?.allowsHandOff == true && t3?.isAvailable == true
         do {
-            var manifest = try await build.generator.generate(request) { step in
+            if build.generator == nil {
+                guard let makeGenerator else { throw CancellationError() }
+                build.generator = try makeGenerator()
+            }
+            var manifest = try await build.generator!.generate(request) { generatorStep in
                 Task { @MainActor in
                     guard build.attempt == attempt, build.state == .writing || build.state == .validating else { return }
-                    build.state = step == .writing ? .writing : .validating
+                    build.state = generatorStep == .writing ? .writing : .validating
+                    work.progress(build.state == .writing ? 0.1 : 0.6, build.state.title)
                     build.observer?.buildProgressed(build)
                 }
             }
@@ -300,14 +433,18 @@ final class BuildQueue {
             }
             build.named(manifest)
             build.state = .dataAccess
+            work.progress(0.8, BuildState.dataAccess.title)
             build.observer?.buildProgressed(build)
             build.missingAccess = await missingAccess(manifest)
             guard build.attempt == attempt, build.state == .dataAccess else { return }
             build.state = .adding
+            work.progress(0.9, BuildState.adding.title)
             try save(manifest, build.original)
             build.manifest = manifest
             build.finishedAt = Date()
             build.state = .done
+            build.clearTransientNotice()
+            work.progress(1, BuildState.done.title)
             if let observer = build.observer {
                 builds.removeAll { $0 === build }
                 observer.buildFinished(build, manifest: manifest)
@@ -323,19 +460,57 @@ final class BuildQueue {
             build.decision = BuildDecision(route: .t3, reason: .model(handOff.reason))
             build.state = .queued
             log("Build: handed off by the model")
+        } catch where TransientFailure.isTransient(error) && build.attempt == attempt && build.state.isActive {
+            retryLater(build, error: error, step: build.state)
         } catch {
             guard build.attempt == attempt, build.state.isActive else { return }
             if let observer = build.observer {
-                build.state = .failed(MiniAppComposer.message(for: error))
+                build.state = .failed(BuildStatusText.failure(step: build.state, message: MiniAppComposer.message(for: error)))
                 builds.removeAll { $0 === build }
                 observer.buildFailed(build, error: error)
                 return
             }
             build.missingData = error as? MissingData
             build.finishedAt = Date()
-            build.state = .failed(build.missingData?.message ?? MiniAppComposer.message(for: error))
+            build.state = .failed(build.missingData?.message
+                ?? BuildStatusText.failure(step: build.state, message: MiniAppComposer.message(for: error)))
             log("Build: failed in background")
             finished(build)
+        }
+    }
+
+    /// The network dropped: on screen the build tries again after a pause, a few times; in the background it
+    /// waits as paused until Orbit is active.
+    private func retryLater(_ build: MiniAppBuild, error: any Error, step: BuildState) {
+        build.attempt += 1
+        build.task = nil
+        let message = MiniAppComposer.message(for: error)
+        guard isAppActive() else {
+            pause(build, notice: "The connection dropped while Orbit was in the background. It continues when you open Orbit.")
+            log("Build: paused, connection lost in background")
+            return
+        }
+        build.transientFailures += 1
+        guard build.transientFailures <= maxRetries else {
+            build.finishedAt = Date()
+            build.state = .failed(BuildStatusText.failure(step: step, message: message))
+            log("Build: failed after retries")
+            if let observer = build.observer {
+                builds.removeAll { $0 === build }
+                observer.buildFailed(build, error: error)
+            } else {
+                finished(build)
+            }
+            return
+        }
+        let delay = backoff(build.transientFailures)
+        build.setTransientNotice("No connection, trying again shortly. (\(message))")
+        build.notBefore = .now.addingTimeInterval(Double(delay.components.seconds) + Double(delay.components.attoseconds) / 1e18)
+        build.state = .queued
+        log("Build: connection lost, retrying")
+        Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            self?.pump()
         }
     }
 
@@ -356,25 +531,46 @@ final class BuildQueue {
         build.task = Task { [weak self] in await self?.runT3(build, attempt: attempt) }
     }
 
-    /// Launches the thread, then checks it and syncs until the app arrives or the thread ends without one.
+    /// Launches the thread (unless a restored build has one), then checks it and syncs until the app arrives. Only
+    /// T3 Code saying the thread failed, or ended without the app, fails the build: a check that cannot reach
+    /// T3 Code (Orbit was suspended, the network dropped, Executor timed out) just waits and tries again.
     private func runT3(_ build: MiniAppBuild, attempt: Int) async {
         guard let t3 else { return fallBackToOrbit(build, attempt: attempt, notice: "T3 Code isn't connected, so Orbit builds it.") }
         let source = T3AppBuildRequest.source(buildID: build.id)
         do {
-            let launched = try await t3.launch(build.request, source: source)
-            guard build.attempt == attempt else {
-                await t3.stop(launched.task)
-                return
+            if build.t3Task == nil {
+                let launched = try await launchT3(build, t3: t3, source: source, attempt: attempt)
+                guard build.attempt == attempt else {
+                    await t3.stop(launched.task)
+                    return
+                }
+                build.t3Task = launched.task
+                build.clearTransientNotice()
+                if let notice = launched.notice { build.notice = notice }
+                persist()
+                log("Build: T3 Code thread started")
             }
-            build.t3Task = launched.task
-            build.notice = launched.notice
-            log("Build: T3 Code thread started")
             var endedChecks = 0
+            var failures = 0
             while true {
-                try await Task.sleep(for: t3PollInterval)
+                try await waitForCheck(build, failures: failures)
                 guard build.attempt == attempt else { return }
-                if let task = build.t3Task, let updated = try? await t3.refresh(task), build.attempt == attempt {
-                    build.t3Task = updated
+                build.pollNow = false
+                if let task = build.t3Task {
+                    do {
+                        let updated = try await t3.refresh(task)
+                        guard build.attempt == attempt else { return }
+                        build.t3Task = updated
+                        build.clearTransientNotice()
+                        failures = 0
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        guard build.attempt == attempt else { return }
+                        failures += 1
+                        build.setTransientNotice("Can't reach T3 Code right now; Orbit keeps checking. (\(MiniAppComposer.message(for: error)))")
+                        log("Build: T3 Code check failed, retrying")
+                    }
                 }
                 let published = await t3.published(source: source)
                 guard build.attempt == attempt else { return }
@@ -382,13 +578,18 @@ final class BuildQueue {
                     await finishT3(build, manifest: manifest, attempt: attempt)
                     return
                 }
-                // The thread ended without publishing: one more round for a late sync, then it failed.
-                if let task = build.t3Task, !task.isActive {
+                guard let task = build.t3Task else { continue }
+                switch Self.threadOutcome(task.status) {
+                case .running:
+                    endedChecks = 0
+                case .failed:
+                    return failT3(build, message: "T3 Code reported the thread as \(task.status). Open the thread to see why.")
+                case .ended:
+                    // A few more rounds for a late sync, then it failed.
                     endedChecks += 1
-                    if endedChecks >= 2 {
+                    if endedChecks >= t3EndedChecks {
                         let status = BuildStatusText.threadStatus(task.status).lowercased()
-                        failT3(build, message: "T3 Code stopped (\(status)) without publishing the app. Open the thread to see why.")
-                        return
+                        return failT3(build, message: "T3 Code stopped (\(status)) without publishing the app. Open the thread to see why.")
                     }
                 }
             }
@@ -397,11 +598,69 @@ final class BuildQueue {
             guard build.attempt == attempt else { return }
             switch build.decision?.reason {
             case .override?, .switched?:
-                failT3(build, message: MiniAppComposer.message(for: error))
+                failT3(build, message: "Starting the T3 Code thread failed: \(MiniAppComposer.message(for: error))")
             default:
                 // Orbit chose T3 Code, the owner didn't: build it here rather than fail.
                 fallBackToOrbit(build, attempt: attempt, notice: "T3 Code didn't answer, so Orbit builds it.")
             }
+        }
+    }
+
+    enum ThreadOutcome: Equatable {
+        case running, ended, failed
+    }
+
+    /// What a `t3_thread_read` status means for the build. Statuses Orbit does not know count as running.
+    nonisolated static func threadOutcome(_ status: String) -> ThreadOutcome {
+        switch status {
+        case "failed", "error", "errored": .failed
+        case "idle", "completed", "interrupted", "cancelled", "rolled_back": .ended
+        default: .running
+        }
+    }
+
+    /// The launch, again after a pause when the network drops: the build id is the request id, so T3 Code starts
+    /// the thread once even when an answer got lost. On screen it gives up after a few tries; in the background it
+    /// waits for Orbit to come back.
+    private func launchT3(_ build: MiniAppBuild, t3: any T3AppBuilding, source: String,
+                          attempt: Int) async throws -> (task: T3Task, notice: String?) {
+        var failures = 0
+        while true {
+            do {
+                return try await t3.launch(build.request, source: source, requestID: build.id)
+            } catch where TransientFailure.isTransient(error) {
+                guard build.attempt == attempt else { throw CancellationError() }
+                if isAppActive() { failures += 1 }
+                guard failures <= maxRetries else { throw error }
+                build.setTransientNotice("Can't reach T3 Code right now; Orbit keeps trying. (\(MiniAppComposer.message(for: error)))")
+                log("Build: T3 Code launch failed, retrying")
+                try await waitForCheck(build, failures: max(failures, 1))
+                guard build.attempt == attempt else { throw CancellationError() }
+                build.pollNow = false
+            }
+        }
+    }
+
+    /// The poll interval, or the backoff after failures; ends early when Orbit becomes active.
+    private func waitForCheck(_ build: MiniAppBuild, failures: Int) async throws {
+        let wait = failures > 0 ? max(t3PollInterval, backoff(failures)) : t3PollInterval
+        let deadline = ContinuousClock.now + wait
+        while ContinuousClock.now < deadline, !build.pollNow {
+            try await Task.sleep(for: min(.seconds(1), deadline - ContinuousClock.now))
+        }
+    }
+
+    /// An app that arrived through any sync finishes its T3 Code build, even one whose checks lost track or failed.
+    func checkArrivals() async {
+        guard let t3 else { return }
+        for build in builds where build.route == .t3 && (build.state == .handedOff || build.failure != nil) {
+            guard let manifest = t3.arrived(source: T3AppBuildRequest.source(buildID: build.id)) else { continue }
+            build.attempt += 1
+            build.task?.cancel()
+            build.task = nil
+            build.state = .handedOff
+            log("Build: T3 Code app arrived through sync")
+            await finishT3(build, manifest: manifest, attempt: build.attempt)
         }
     }
 
@@ -412,7 +671,9 @@ final class BuildQueue {
         build.manifest = manifest
         build.finishedAt = Date()
         build.state = .done
+        build.clearTransientNotice()
         build.task = nil
+        persist()
         log("Build: T3 Code published the app")
         finished(build)
     }
@@ -421,6 +682,7 @@ final class BuildQueue {
         build.finishedAt = Date()
         build.state = .failed(message)
         build.task = nil
+        persist()
         log("Build: T3 Code build failed")
         finished(build)
     }
@@ -431,6 +693,7 @@ final class BuildQueue {
         build.task = nil
         build.decision = BuildDecision(route: .orbit, reason: .t3Unavailable)
         build.notice = notice
+        build.noticeIsTransient = false
         build.state = .queued
         log("Build: T3 Code unavailable, building in Orbit")
         pump()

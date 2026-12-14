@@ -126,25 +126,38 @@ final class FakeT3: T3AppBuilding {
     var sources: [String] = []
     var stopped: [String] = []
     var launchError: (any Error)?
+    /// Thrown by the next launches, one each.
+    var launchErrors: [any Error] = []
+    var requestIDs: [UUID] = []
     var status = "running"
+    var refreshError: (any Error)?
+    var refreshes = 0
     var publishes: MiniAppManifest?
+    /// What an earlier sync brought, without syncing.
+    var synced: MiniAppManifest?
 
     func isBuiltByT3(_ appID: String) -> Bool { t3Apps.contains(appID) }
 
-    func launch(_ request: MiniAppRequest, source: String) async throws -> (task: T3Task, notice: String?) {
+    func launch(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> (task: T3Task, notice: String?) {
         launched.append(request)
         sources.append(source)
+        requestIDs.append(requestID)
+        if !launchErrors.isEmpty { throw launchErrors.removeFirst() }
         if let launchError { throw launchError }
         return (T3Task(threadID: "thread-\(launched.count)", title: "t", link: nil, status: "starting", createdAt: .now), nil)
     }
 
     func refresh(_ task: T3Task) async throws -> T3Task {
+        refreshes += 1
+        if let refreshError { throw refreshError }
         var task = task
         task.status = status
         return task
     }
 
     func published(source: String) async -> MiniAppManifest? { publishes }
+
+    func arrived(source: String) -> MiniAppManifest? { synced }
 
     func stop(_ task: T3Task) async { stopped.append(task.threadID) }
 }

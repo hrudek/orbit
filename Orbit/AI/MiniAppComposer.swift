@@ -158,7 +158,7 @@ final class MiniAppComposer: Identifiable, BuildObserver {
         if let missing = error as? MissingData {
             phase = .missingData(missing)
         } else {
-            phase = .failed(Self.message(for: error))
+            phase = .failed(build.failure ?? Self.message(for: error))
         }
         if instruction.isEmpty { instruction = build.request.instruction }
         self.build = nil
@@ -168,6 +168,18 @@ final class MiniAppComposer: Identifiable, BuildObserver {
         guard build === self.build, phase == .generating else { return }
         phase = .handedOff
         self.build = nil
+    }
+
+    /// Paused in the background: the sheet lets go, the pill offers to resume.
+    func buildPaused(_ build: MiniAppBuild) {
+        buildHandedOff(build)
+    }
+
+    /// "Retry" after a failure: the same request again.
+    func retry() {
+        guard case .failed = phase else { return }
+        phase = .prompting
+        submit()
     }
 
     static func message(for error: any Error) -> String {

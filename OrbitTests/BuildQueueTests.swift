@@ -20,9 +20,9 @@ struct BuildQueueTests {
         queue.takenIDs = { Set(recorder.saved.map(\.0.id)) }
         queue.missingAccess = { _ in missing }
         queue.finished = { recorder.finished.append($0) }
-        queue.beginBackgroundTask = {
+        queue.beginBackgroundWork = { _, _ in
             recorder.backgroundTasks += 1
-            return { recorder.endedTasks += 1 }
+            return BuildBackgroundWork(end: { _ in recorder.endedTasks += 1 })
         }
         return queue
     }

@@ -192,6 +192,8 @@ final class OrbitModel {
         WidgetCenter.shared.reloadAllTimelines()
         sendToWatch()
         Task { await readHealth() }
+        // A T3 Code build whose checks lost track still finishes when its app arrives.
+        Task { await builds.checkArrivals() }
     }
 
     /// The watch app renders the same mini-apps and shows the phone's values for keys it cannot read itself.
@@ -334,6 +336,7 @@ final class OrbitModel {
             await permissions.refresh()
             return
         }
+        builds.becameActive()
         Task {
             await executor.syncIfStale()
             if executor.discovery.t3AccountID == nil { await executor.detect() }

@@ -462,8 +462,13 @@ struct MiniAppComposerSheet: View {
             } description: {
                 Text(message)
             } actions: {
-                Button("Back") { composer.back() }
-                    .buttonStyle(.bordered)
+                HStack {
+                    Button("OK") { composer.back() }
+                        .buttonStyle(.bordered)
+                    Button("Retry", systemImage: "arrow.clockwise") { composer.retry() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!composer.canSubmit)
+                }
             }
         case .missingData(let missing):
             ContentUnavailableView {

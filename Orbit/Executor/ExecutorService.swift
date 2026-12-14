@@ -415,7 +415,8 @@ final class ExecutorService {
     }
 
     /// Starts a T3 Code thread that builds and publishes the app; it also shows under "Aufgaben".
-    func launchAppBuild(instruction: String, app: MiniAppManifest?, source: String) async throws -> (task: T3Task, notice: String?) {
+    func launchAppBuild(instruction: String, app: MiniAppManifest?, source: String,
+                        requestID: UUID) async throws -> (task: T3Task, notice: String?) {
         do {
             var (workspace, notice) = try await appsWorkspace()
             let accountID = try await t3AccountID()
@@ -424,13 +425,14 @@ final class ExecutorService {
             let value: JSONValue
             do {
                 value = try await performT3(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
-                    workspace: workspace, title: title, message: message, accountID: accountID, clientRequestID: UUID()))
-            } catch ExecutorError.toolFailed where !workspace.isScratch {
+                    workspace: workspace, title: title, message: message, accountID: accountID, clientRequestID: requestID))
+            } catch let error as ExecutorError where !workspace.isScratch && !TransientFailure.isTransient(error) {
+                guard case .toolFailed = error else { throw error }
                 // The remembered project may be gone: look it up again once.
                 workspaceStore.save(nil)
                 (workspace, notice) = try await appsWorkspace()
                 value = try await performT3(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
-                    workspace: workspace, title: title, message: message, accountID: accountID, clientRequestID: UUID()))
+                    workspace: workspace, title: title, message: message, accountID: accountID, clientRequestID: requestID))
             }
             let task = try T3TaskRequest.task(fromLaunch: value, title: title, now: .now)
             tasks.removeAll { $0.threadID == task.threadID }
@@ -439,7 +441,8 @@ final class ExecutorService {
             t3PausedUntil = nil
             return (task, notice)
         } catch {
-            if !(error is CancellationError) { t3PausedUntil = .now.addingTimeInterval(10 * 60) }
+            // A dropped connection says nothing about T3 Code; the build retries it.
+            if !(error is CancellationError), !TransientFailure.isTransient(error) { t3PausedUntil = .now.addingTimeInterval(10 * 60) }
             throw error
         }
     }

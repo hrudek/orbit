@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where an app build runs: Orbit's own generator, or a T3 Code thread on the owner's server.
-enum BuildRoute: String, Equatable, Sendable {
+enum BuildRoute: String, Codable, Equatable, Sendable {
     case orbit, t3
 }
 
@@ -22,6 +22,8 @@ struct BuildDecision: Equatable, Sendable {
         case simple
         /// The owner switched in the status sheet.
         case switched
+        /// Picked up again after Orbit restarted.
+        case restored
     }
 
     var route: BuildRoute
@@ -124,9 +126,11 @@ enum BuildStatusText {
         case (.orbit, .t3Unavailable): "Built right here in Orbit."
         case (.orbit, .editOfOrbitApp): "Orbit made this app, so Orbit changes it."
         case (.orbit, .override), (.orbit, .switched): "Built right here in Orbit, as you asked."
+        case (.orbit, .restored): "Built right here in Orbit, picked up again after Orbit restarted."
         case (.orbit, _): "Simple app — built right here in Orbit."
         case (.t3, .editOfT3App): "T3 Code made this app, so T3 Code changes it."
         case (.t3, .override), (.t3, .switched): "T3 Code builds and tests it on your server, as you asked."
+        case (.t3, .restored): "T3 Code builds it on your server; Orbit picked it up again after a restart."
         case (.t3, .model(let reason)) where !reason.isEmpty: "Bigger app — T3 Code builds and tests it. \(reason)"
         case (.t3, _): "Bigger app — T3 Code builds and tests it on your server."
         }
@@ -138,8 +142,21 @@ enum BuildStatusText {
         case .done: "is ready"
         case .failed: "· failed"
         case .queued: "· waiting"
+        case .paused: "· paused – tap to resume"
         default: "· building"
         }
+    }
+
+    /// A failure that says which step failed: "Writing the manifest failed: …".
+    static func failure(step: BuildState, message: String) -> String {
+        let what = switch step {
+        case .writing: "Writing the app"
+        case .validating: "Checking the app"
+        case .dataAccess: "Checking data access"
+        case .adding: "Saving the app"
+        default: "The build"
+        }
+        return "\(what) failed: \(message)"
     }
 
     static func symbol(for route: BuildRoute?) -> String {
