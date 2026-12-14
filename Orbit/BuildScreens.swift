@@ -108,6 +108,22 @@ struct InstantPill: View {
     }
 }
 
+/// The fast model reads a typed prompt: a tap shows the chat while it works.
+struct WorkingPill: View {
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            OrbitIsland(text: "Working …") {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Shows the chat")
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
+}
+
 /// Every background build with its steps: reopen or cancel a running one, open a finished mini-app, retry a failed one.
 /// A reopened build's sheet opens on top of the list.
 struct BuildsSheet<Builder: View>: View {

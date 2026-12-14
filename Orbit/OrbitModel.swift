@@ -268,12 +268,18 @@ final class OrbitModel {
                                 webApps: !onDevice)
     }
 
-    /// The chat for the selected provider; demo mode answers from the demo values without a network.
-    func makeChatEngine() throws -> any ChatEngine {
+    /// The chat for the selected provider; demo mode answers from the demo values without a network. `fast`: the
+    /// provider's fast model, for prompts typed on the home screen.
+    func makeChatEngine(fast: Bool = false) throws -> any ChatEngine {
         let data = OrbitChatData(model: self)
         if demoMode { return DemoChat.engine(data: data) }
         let kind = try factory().resolve(aiSettings.provider).get()
-        return try factory().chatEngine(kind, model: aiSettings.model(for: kind), data: data, executor: executor.chatTools())
+        let name = fast ? fastModel(for: kind) : aiSettings.model(for: kind)
+        return try factory().chatEngine(kind, model: name, data: data, executor: executor.chatTools())
+    }
+
+    func fastModel(for kind: AIProviderKind) -> String {
+        aiSettings.fastModel(for: kind, fallback: kind.fastModel(in: modelCache.entry(for: kind)?.models ?? []))
     }
 
     /// The chat's `read_data`: reads what the keys need now (Health keys no mini-app shows yet included), then

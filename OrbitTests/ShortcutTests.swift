@@ -306,8 +306,10 @@ struct ShortcutChatTests {
 
     private let data = FakeChatData(context: DataContext(snapshot: DataSnapshot(points: [:]), locale: Locale(identifier: "en_US")))
 
-    private func session(_ engine: any ChatEngine, _ recorder: Recorder) -> ChatSession {
-        let session = ChatSession(apps: { [sleepApp] }, shortcuts: { recorder.shortcuts }, synced: { false }) { engine }
+    private func session(_ engine: any ChatEngine, _ recorder: Recorder,
+                         fast: (@MainActor () throws -> any ChatEngine)? = nil) -> ChatSession {
+        let session = ChatSession(apps: { [sleepApp] }, shortcuts: { recorder.shortcuts }, synced: { false },
+                                  makeFastEngine: fast) { engine }
         session.actions = ChatActions(
             build: { _, _ in recorder.built += 1 },
             delete: { recorder.deletedMiniApps.append($0) },
@@ -507,28 +509,79 @@ struct ShortcutChatTests {
         #expect(recorder.shortcuts.map(\.catalogID) == ["files"])
     }
 
-    @Test func anUnknownNameGoesToTheModelFirst() async {
-        let recorder = Recorder()
-        let model = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "s", name: "manage_shortcut", arguments: [
-            "action": "add", "name": "Files", "pin": "dock",
-        ])])])
-        let chat = session(ToolChatEngine(model: model, data: data), recorder)
-        await chat.send("mach mir einen Shortcut zur Fles-App und pinne ihn im Dock fest")?.value
-        #expect(model.requests.count == 1)
-        #expect(recorder.shortcuts.map(\.catalogID) == ["files"])
-        #expect(recorder.pins.dock == [.shortcut("files")])
+    // MARK: The fast model reads every prompt when a provider calls tools
+
+    static let reported = "erstelle einen Shortcut zu der iOS-Files-App und pinne es im Dock fest"
+
+    struct Offline: ChatModel {
+        func respond(_ request: ChatModelRequest) async throws -> ChatModelReply { throw AIError.network("offline") }
     }
 
-    @Test func theModelUnsureTooStillAsks() async {
+    @Test func theFastModelReadsTheFirstPromptAndTheInstantPillStays() async {
         let recorder = Recorder()
-        let model = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "s", name: "manage_shortcut", arguments: [
-            "action": "add", "name": "Zzyzx Planner",
+        let fast = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "s", name: "manage_shortcut", arguments: [
+            "action": "add", "name": "Files", "pin": "dock",
         ])])])
-        let chat = session(ToolChatEngine(model: model, data: data), recorder)
-        await chat.send("add a shortcut to Zzyzx Planner")?.value
-        #expect(model.requests.count == 1)
-        #expect(recorder.shortcuts.isEmpty)
-        guard case .confirmFallback = chat.messages.last?.card else { Issue.record("no question"); return }
+        let main = ScriptedChatModel([])
+        let chat = session(ToolChatEngine(model: main, data: data), recorder, fast: { ToolChatEngine(model: fast, data: self.data) })
+        let run = chat.send(Self.reported)
+        #expect(run != nil)
+        #expect(chat.routing, "The home screen shows Working … meanwhile")
+        await run?.value
+        #expect(!chat.routing)
+        #expect(fast.requests.count == 1)
+        #expect(fast.requests.first?.tools.contains { $0.name == "manage_shortcut" } == true)
+        #expect(main.requests.isEmpty)
+        #expect(recorder.shortcuts.map(\.target) == [.url("shareddocuments://")])
+        #expect(recorder.pins.dock == [.shortcut("files")])
+        #expect(chat.silentSuccess != nil, "A finished instant action shows only the pill")
+    }
+
+    @Test func laterTurnsUseTheMainModel() async {
+        let recorder = Recorder()
+        let fast = ScriptedChatModel([ChatModelReply(text: "Hi!")])
+        let main = ScriptedChatModel([ChatModelReply(text: "Sure.")])
+        let chat = session(ToolChatEngine(model: main, data: data), recorder, fast: { ToolChatEngine(model: fast, data: self.data) })
+        await chat.send("hello")?.value
+        #expect(chat.silentSuccess == nil, "A real answer opens the chat")
+        let next = chat.send("and pin Spotify to the dock")
+        #expect(!chat.routing)
+        await next?.value
+        #expect(fast.requests.count == 1)
+        #expect(main.requests.count == 1)
+    }
+
+    @Test func offlineTheRuleRouterStepsIn() async {
+        let recorder = Recorder()
+        let main = ScriptedChatModel([])
+        let chat = session(ToolChatEngine(model: main, data: data), recorder, fast: { ToolChatEngine(model: Offline(), data: self.data) })
+        await chat.send(Self.reported)?.value
+        #expect(recorder.shortcuts.map(\.catalogID) == ["files"])
+        #expect(recorder.pins.dock == [.shortcut("files")])
+        #expect(chat.silentSuccess != nil)
+    }
+
+    @Test func withoutAProviderTheRuleRouterDecides() {
+        struct NoKey: Error {}
+        let recorder = Recorder()
+        let chat = session(DemoChat.engine(data: data), recorder, fast: { throw NoKey() })
+        #expect(chat.send(Self.reported) == nil)
+        #expect(recorder.shortcuts.map(\.catalogID) == ["files"])
+        let onDevice = session(DemoChat.engine(data: data), Recorder(), fast: { DemoChat.engine(data: self.data) })
+        #expect(onDevice.send("pin Spotify to the dock") == nil, "A model without tools leaves it to the rules")
+    }
+
+    @Test func theFastModelHandsChangesToTheBuilder() async {
+        let recorder = Recorder()
+        let fast = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "b", name: "build_miniapp", arguments: [
+            "instruction": "Show deep sleep too", "app": "Sleep",
+        ])])])
+        let chat = session(DemoChat.engine(data: data), recorder, fast: { ToolChatEngine(model: fast, data: self.data) })
+        var changed: MiniAppRef?
+        chat.actions.build = { app, _ in changed = app }
+        await chat.send("change Sleep to show deep sleep too")?.value
+        #expect(changed == sleepApp)
+        #expect(chat.handedOff)
     }
 
     @Test func theQuestionCanBeTappedCancelledOrCorrected() {

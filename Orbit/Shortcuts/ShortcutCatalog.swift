@@ -188,7 +188,6 @@ enum ShortcutCatalog {
                 let name = key(label)
                 for query in queries {
                     let distance = MiniAppResolver.distance(query, name)
-                    // One typo from three letters on, two from six.
                     if distance <= 2, distance * 3 <= name.count, distance < (best?.distance ?? .max) {
                         best = (label, distance)
                     }

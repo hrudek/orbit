@@ -33,6 +33,24 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
         case .appleIntelligence: ""
         }
     }
+
+    /// The model that reads prompts typed on the home screen: the provider's fast tier. ChatGPT names its small
+    /// models differently per release, so its pick comes from the live list (`fastModel(in:)`).
+    var defaultFastModel: String {
+        switch self {
+        case .anthropic: "claude-haiku-5-5"
+        case .deepseek, .chatgpt, .appleIntelligence: defaultModel
+        }
+    }
+
+    /// The fast default for this list: ChatGPT's nano, else mini, else fast model; the fixed default otherwise.
+    func fastModel(in models: [AIModelInfo]) -> String {
+        guard self == .chatgpt else { return defaultFastModel }
+        for tier in ["nano", "mini", "fast", "flash"] {
+            if let model = models.first(where: { $0.id.localizedCaseInsensitiveContains(tier) }) { return model.id }
+        }
+        return defaultFastModel
+    }
 }
 
 /// One turn of a generation conversation, independent of the provider's wire format.
