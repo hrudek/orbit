@@ -4,11 +4,18 @@ import FoundationNetworking
 #endif
 
 /// The ChatGPT subscription through Codex's backend (`chatgpt.com/backend-api/codex/responses`): the Responses API,
-/// stateless (`store: false`) and streamed, with the account id header Codex sends. Generation reads the reply text
-/// as the manifest, like DeepSeek; the chat uses function calling.
+/// stateless (`store: false`) and streamed, with the account id header Codex sends. Orbit identifies itself the way
+/// Pi does (badlogic/pi-mono `packages/ai/src/api/openai-codex-responses.ts`): its own `originator` and `User-Agent`,
+/// `session-id` for prompt-cache affinity, and the system prompt as a leading developer item rather than top-level
+/// `instructions`. Generation reads the reply text as the manifest, like DeepSeek; the chat uses function calling.
 struct ChatGPTProvider: AIProvider {
     static let baseURL = URL(string: "https://chatgpt.com/backend-api/codex")!
     static let originator = "orbit"
+    static var userAgent: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        return "orbit/\(version) (iOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion))"
+    }
     /// The models endpoint only lists models a Codex client of at least this version may use.
     static let clientVersion = "0.177.0"
     /// The models Codex lists when the models endpoint cannot be read.
@@ -23,6 +30,8 @@ struct ChatGPTProvider: AIProvider {
     var session: ChatGPTSession
     var model: String
     var http: any HTTPClient = URLSessionHTTPClient()
+    /// One per provider, so the rounds of one chat answer or one generation share the prompt cache.
+    var sessionID = UUID().uuidString.lowercased()
 
     func reply(to conversation: AIConversation) async throws -> AIReply {
         let output = try await stream(body(for: conversation), timeout: 300)
@@ -40,17 +49,17 @@ struct ChatGPTProvider: AIProvider {
             case .assistant(let reply): Self.message("assistant", reply.text)
             }
         }
-        return Self.baseBody(model: model, instructions: conversation.system, input: input)
+        return baseBody(system: conversation.system, input: input)
     }
 
-    static func baseBody(model: String, instructions: String, input: [JSONValue]) -> JSONValue {
+    func baseBody(system: String, input: [JSONValue]) -> JSONValue {
         [
             "model": .string(model),
-            "instructions": .string(instructions),
-            "input": .array(input),
+            "input": .array([Self.message("developer", system)] + input),
             "store": false,
             "stream": true,
             "include": ["reasoning.encrypted_content"],
+            "prompt_cache_key": .string(sessionID),
         ]
     }
 
@@ -64,9 +73,12 @@ struct ChatGPTProvider: AIProvider {
         request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue(credentials.accountID, forHTTPHeaderField: "chatgpt-account-id")
         request.setValue(Self.originator, forHTTPHeaderField: "originator")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         if let body {
             request.httpMethod = "POST"
             request.setValue("responses=experimental", forHTTPHeaderField: "OpenAI-Beta")
+            request.setValue(sessionID, forHTTPHeaderField: "session-id")
+            request.setValue(sessionID, forHTTPHeaderField: "x-client-request-id")
             request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try body.encoded()
@@ -206,7 +218,7 @@ extension ChatGPTProvider: ChatModel {
                 input += outputs.map { ["type": "function_call_output", "call_id": .string($0.callID), "output": .string($0.content)] }
             }
         }
-        guard case .object(var body) = Self.baseBody(model: model, instructions: request.system, input: input) else { return [:] }
+        guard case .object(var body) = baseBody(system: request.system, input: input) else { return [:] }
         if !request.tools.isEmpty {
             body["tools"] = .array(request.tools.map {
                 ["type": "function", "name": .string($0.name), "description": .string($0.description),

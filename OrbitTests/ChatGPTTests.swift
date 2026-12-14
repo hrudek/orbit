@@ -185,13 +185,19 @@ struct ChatGPTProviderTests {
         #expect(request.value(forHTTPHeaderField: "chatgpt-account-id") == "acct_1")
         #expect(request.value(forHTTPHeaderField: "originator") == "orbit")
         #expect(request.value(forHTTPHeaderField: "OpenAI-Beta") == "responses=experimental")
+        #expect(request.value(forHTTPHeaderField: "User-Agent")?.hasPrefix("orbit/") == true)
+        let session = try #require(request.value(forHTTPHeaderField: "session-id"))
+        #expect(request.value(forHTTPHeaderField: "x-client-request-id") == session)
         let body = try AIFixtures.body(request)
         #expect(body["model"] == "gpt-6.1-terra")
-        #expect(body["instructions"] == "SYSTEM")
+        #expect(body["instructions"] == nil)
+        #expect(body["prompt_cache_key"] == .string(session))
         #expect(body["store"] == false)
         #expect(body["stream"] == true)
-        #expect(body["input"]?.array?.map { $0["role"] } == ["user", "assistant", "user"])
-        #expect(body["input"]?.array?[1]["content"]?.array?.first?["type"] == "output_text")
+        let input = body["input"]?.array ?? []
+        #expect(input.map { $0["role"] } == ["developer", "user", "assistant", "user"])
+        #expect(input[0]["content"]?.array?.first?["text"] == "SYSTEM")
+        #expect(input[2]["content"]?.array?.first?["type"] == "output_text")
         #expect(body["tools"] == nil)
     }
 
@@ -237,11 +243,11 @@ struct ChatGPTProviderTests {
         ], tools: [tool]))
 
         let input = body["input"]?.array ?? []
-        #expect(input.map { $0["type"] } == ["message", "message", "function_call", "function_call_output"])
-        #expect(input[0]["role"] == "developer")
-        #expect(input[2]["call_id"] == "call_1")
-        #expect(input[2]["arguments"] == #"{"keys":["steps"]}"#)
-        #expect(input[3]["output"] == "6843")
+        #expect(input.map { $0["type"] } == ["message", "message", "message", "function_call", "function_call_output"])
+        #expect(input.prefix(2).map { $0["role"] } == ["developer", "developer"])
+        #expect(input[3]["call_id"] == "call_1")
+        #expect(input[3]["arguments"] == #"{"keys":["steps"]}"#)
+        #expect(input[4]["output"] == "6843")
         #expect(body["tools"] == [["type": "function", "name": "read_data", "description": "Reads data",
                                   "parameters": ["type": "object"], "strict": false]])
         #expect(body["tool_choice"] == "auto")
@@ -258,7 +264,7 @@ struct ChatGPTProviderTests {
 
         #expect(reply.calls == [ChatToolCall(id: "call_7", name: "read_data", arguments: ["keys": ["steps"]])])
         let next = model.chatBody(for: ChatModelRequest(system: "S", items: [.user("x"), .assistant(reply)]))
-        let resent = next["input"]?.array?.dropFirst() ?? []
+        let resent = next["input"]?.array?.dropFirst(2) ?? []
         #expect(resent.map { $0["type"] } == ["reasoning", "function_call"])
         #expect(resent.allSatisfy { $0["id"] == nil })
         #expect(resent.first?["encrypted_content"] == "enc")
