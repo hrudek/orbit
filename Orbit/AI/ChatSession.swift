@@ -162,6 +162,13 @@ final class ChatSession: Identifiable {
             messages.append(Message(role: .assistant, text: notice.text(german: DemoChat.isGerman(text))))
             return nil
         case .shortcut(let command):
+            // A name no catalog app matches may be misread: a model with tools reads the request first, and Orbit
+            // asks only when the model's name is unknown too.
+            if case .unknownApp = ShortcutPlanner.plan(command, shortcuts: shortcuts(), miniApps: apps()),
+               (try? makeEngine())?.callsTools == true {
+                actions.log("Chat: shortcut name unknown, asking the model")
+                return ask(text)
+            }
             manageShortcut(command, question: text)
             return nil
         case .answer:

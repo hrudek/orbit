@@ -138,7 +138,7 @@ enum ShortcutCatalog {
         entries.first { $0.id == id }
     }
 
-    /// The app a name means: its name or an alias ("T3 Code", "die T3 Code-App", "Kalender"), then a prefix
+    /// The app a name means: its name or an alias ("T3 Code", "die iOS-Files-App", "Kalender"), then a prefix
     /// ("Spoti") or one typo ("Spotfy").
     static func entry(named text: String) -> ShortcutCatalogEntry? {
         if let exact = entry(exactly: text) { return exact }
@@ -174,13 +174,38 @@ enum ShortcutCatalog {
         }
     }
 
-    /// A name as one lowercase word without "app" and articles: "die T3 Code-App" is `t3code`.
+    /// The names closest to an unknown one, for "Did you mean …?": the name or alias that was nearest, in the
+    /// catalog's spelling ("Fles" suggests Files). Never added without a yes: a near name may
+    /// be another app.
+    static func closest(to text: String, limit: Int = 2) -> [String] {
+        let words = PromptWords(text).all.filter { !ignored.contains($0) }
+        let queries = Set([words.joined()] + words).filter { $0.count >= 3 }
+        guard !queries.isEmpty else { return [] }
+        var found: [(name: String, distance: Int)] = []
+        for entry in entries {
+            var best: (name: String, distance: Int)?
+            for label in [entry.name] + entry.aliases {
+                let name = key(label)
+                for query in queries {
+                    let distance = MiniAppResolver.distance(query, name)
+                    // One typo from three letters on, two from six.
+                    if distance <= 2, distance * 3 <= name.count, distance < (best?.distance ?? .max) {
+                        best = (label, distance)
+                    }
+                }
+            }
+            if let best { found.append(best) }
+        }
+        return found.sorted { $0.distance < $1.distance }.prefix(limit).map(\.name)
+    }
+
+    /// A name as one lowercase word without "app", articles and platform words: "die iOS-Files-App" is `files`.
     static func key(_ text: String) -> String {
         PromptWords(text).all.filter { !ignored.contains($0) }.joined()
     }
 
     private static let ignored: Set<String> = ["app", "apps", "the", "a", "an", "my", "die", "der", "das", "den", "dem", "des",
-                                               "meine", "meiner", "meinen", "mein"]
+                                               "meine", "meiner", "meinen", "mein", "ios", "ipados", "iphone", "ipad"]
 
     private static func keys(_ entry: ShortcutCatalogEntry) -> [String] {
         ([entry.name] + entry.aliases).map(key)

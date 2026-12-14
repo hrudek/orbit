@@ -56,6 +56,12 @@ enum ChatProgress: Equatable, Sendable {
 protocol ChatEngine: Sendable {
     func respond(to question: String, context: ChatContext,
                  progress: @escaping @Sendable (ChatProgress) -> Void) async throws -> ChatOutcome
+    /// true: the model calls Orbit's tools, so it can read a request the rule router could not.
+    var callsTools: Bool { get }
+}
+
+extension ChatEngine {
+    var callsTools: Bool { false }
 }
 
 enum ChatPrompt {
@@ -175,6 +181,7 @@ enum ChatPrompt {
 /// Anthropic and DeepSeek: the model reads data through tools, in up to `maxRounds` rounds; with Executor
 /// connected also its apps' tools, in up to `executorRounds` rounds.
 struct ToolChatEngine: ChatEngine {
+    var callsTools: Bool { true }
     var model: any ChatModel
     var data: any ChatDataSource
     var maxRounds = 5
@@ -415,6 +422,7 @@ enum TwoStepChat {
 struct FallbackChatEngine: ChatEngine {
     var primary: any ChatEngine
     var fallback: any ChatEngine
+    var callsTools: Bool { primary.callsTools }
 
     func respond(to question: String, context: ChatContext,
                  progress: @escaping @Sendable (ChatProgress) -> Void) async throws -> ChatOutcome {

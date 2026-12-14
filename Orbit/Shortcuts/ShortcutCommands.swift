@@ -251,8 +251,9 @@ enum ShortcutRouter {
         let adds = words.contains(where: addVerbs.contains) || words.contains(where: newWords.contains)
         let pins = words.contains(where: pinVerbs.contains)
         // Add: "add a shortcut to Spotify", "füge einen Shortcut zu der T3 Code-App hinzu", "neue Verknüpfung für Notion",
-        // also "… and pin it to the dock".
-        if hasNoun, adds { return make(.add, pin: place) }
+        // also "… and pin it to the dock", and the noun first: "Shortcut für die Einstellungen-App".
+        let nounFirst = verb.map(isNoun) == true && lead + 1 < words.count && ["for", "fur", "to", "zu", "zum", "zur"].contains(words[lead + 1])
+        if hasNoun, adds || nounFirst { return make(.add, pin: place) }
         // Pin: "pin Spotify to the dock", "pinne Spotify ans Dock", "add Spotify to the sidebar".
         if let place, pins || adds { return make(.pin, pin: place) }
         return nil
@@ -268,12 +269,21 @@ enum ShortcutRouter {
         return nil
     }
 
-    /// The tokens that name the app, as typed: everything but verbs, articles, prepositions and the nouns.
+    /// The tokens that name the app, as typed: everything but verbs, articles, prepositions, the nouns, platform
+    /// words ("iOS") and verb particles ("pinne es fest"). Only the first clause that names something counts:
+    /// "… zu der Files-App und pinne es im Dock fest" names Files, never "Files fest".
     static func nameWords(tokens: [String], words: [String]) -> String {
-        let kept = zip(tokens, words).filter { token, word in
-            !stopWords.contains(word) && !isNoun(word) && placeWord(word) == nil
-        }.map(\.0)
-        return ShortcutPlanner.displayName(kept.joined(separator: " "))
+        var clause: [String] = []
+        for (token, word) in zip(tokens, words) {
+            if conjunctions.contains(word) {
+                if !clause.isEmpty { break }
+                continue
+            }
+            if !stopWords.contains(word) && !isNoun(word) && placeWord(word) == nil {
+                clause.append(token)
+            }
+        }
+        return ShortcutPlanner.displayName(clause.joined(separator: " "))
     }
 
     /// A link in the text (`spotify://`, `mailto:…`, `https://…`, `example.com`) and the text without it.
@@ -307,8 +317,14 @@ enum ShortcutRouter {
     static let pinVerbs: Set<String> = ["pin", "pinne", "pinn", "pinnen", "anpinnen", "anheften", "hefte", "heft", "fixiere"]
     static let unpinVerbs: Set<String> = ["unpin", "abpinnen", "losheften", "abheften"]
     static let fromWords: Set<String> = ["from", "aus", "vom", "von", "off"]
+    static let conjunctions: Set<String> = ["and", "und", "then", "dann"]
+    /// "iOS-Files-App" is Files.
+    static let platformWords: Set<String> = ["ios", "ipados", "iphone", "ipad", "apple"]
+    /// The rest of a German separable verb: "pinne es fest", "leg sie ab", "pack sie rein".
+    static let particles: Set<String> = ["fest", "an", "ab", "hinzu", "rein", "hinein", "dazu", "drauf", "drin", "ein", "mit"]
     static let stopWords: Set<String> = MiniAppResolver.fillers.union(PromptRouter.politeWords).union(addVerbs).union(newWords)
         .union(pinVerbs).union(unpinVerbs).union(fromWords).union(PromptRouter.deleteVerbs).union(PromptRouter.openVerbs)
+        .union(conjunctions).union(platformWords).union(particles)
         .union(["als", "as", "and", "und", "it", "ihn", "sie", "es", "ans", "an", "ins", "in", "im", "into", "on", "onto", "auf",
                 "zum", "zur", "fur", "of", "einer", "eines", "loschen", "entfernen", "offnen", "hinzufugen", "hinzu",
                 "homescreen", "startbildschirm", "my", "our", "unsere", "unser", "deine", "dein", "noch", "gerne",
@@ -408,8 +424,16 @@ enum ShortcutReplies {
     }
 
     /// The fallback, asked first: what was understood, where Orbit looked, and what it would do instead.
+    /// The closest catalog names come first: "Meintest du „Dateien“?"
     static func askFallback(_ shortcut: AppShortcut, german: Bool) -> String {
-        german
+        let close = ShortcutCatalog.closest(to: shortcut.name)
+        let quoted = close.map { german ? "„\($0)“" : "“\($0)”" }.joined(separator: german ? " oder " : " or ")
+        if !close.isEmpty {
+            return german
+                ? "Meintest du \(quoted)? Dann schreib mir den Namen. Sonst lege ich eine Verknüpfung an, die den Kurzbefehl „\(shortcut.name)“ aus der Kurzbefehle-App startet."
+                : "Did you mean \(quoted)? Then tell me the name. Otherwise I’ll add a shortcut that runs the Shortcuts-app shortcut “\(shortcut.name)”."
+        }
+        return german
             ? "Ich habe „\(shortcut.name)“ verstanden, aber unter den \(ShortcutCatalog.entries.count) Apps, für die Orbit einen Link kennt, keine passende gefunden. Soll ich stattdessen eine Verknüpfung anlegen, die den Kurzbefehl „\(shortcut.name)“ aus der Kurzbefehle-App startet? Oder meintest du eine andere App? Dann schreib mir ihren Namen."
             : "I understood “\(shortcut.name)”, but none of the \(ShortcutCatalog.entries.count) apps Orbit knows a link for matches. Should I add a shortcut that runs the Shortcuts-app shortcut “\(shortcut.name)” instead? Or did you mean another app? Then tell me its name."
     }
