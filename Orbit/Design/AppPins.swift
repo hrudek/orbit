@@ -11,6 +11,11 @@ enum PinPlace: String, Codable, CaseIterable, Sendable {
         case .sidebar: "Sidebar"
         }
     }
+
+    /// The short note after a pin change.
+    func confirmation(_ name: String, pinned: Bool) -> String {
+        pinned ? "Pinned “\(name)” to \(title)" : "Unpinned “\(name)” from \(title)"
+    }
 }
 
 /// What a pin points at: a mini-app or a shortcut to another app. Saved as `miniapp:<id>` or `shortcut:<id>`.

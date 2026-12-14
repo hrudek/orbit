@@ -22,11 +22,15 @@ struct MiniAppScreen: View {
     let actions: ActionRunner
     /// Edit with AI is offered: Apple Intelligence writes layouts only, so it cannot edit a web app.
     var canEdit = true
+    /// Executor's side of the conflict is a deletion.
+    var executorDeleted = false
     /// Just built by the AI: the bar offers "Discard", the undo for an app the person doesn't like.
     var justBuilt = false
     /// Back in the system column does something other than Home (see `SystemColumnToolbar`).
     var canGoBack = false
     let close: () -> Void
+    /// Leaves the app, back to where it was opened from: the page's `orbit.close()`.
+    let closeApp: () -> Void
     let home: () -> Void
     let perform: (Action) -> Void
     @Environment(\.orbitTheme) private var theme
@@ -50,6 +54,8 @@ struct MiniAppScreen: View {
             .safeAreaBar(edge: .top, spacing: 0) {
                 if !hasSystemColumn { bar }
             }
+            .navigationTitle(hasSystemColumn ? app.name : "")
+            .navigationBarTitleDisplayMode(.inline)
             .modifier(SystemColumnToolbar(visible: hasSystemColumn, canGoHome: true, canGoBack: canGoBack,
                                           back: close, home: home) { columnActions })
             .background { background }
@@ -63,7 +69,7 @@ struct MiniAppScreen: View {
     @ViewBuilder
     private var content: some View {
         if app.isWebApp {
-            WebAppView(app: app, close: close, exit: home)
+            WebAppView(app: app, close: closeApp, exit: home)
         } else {
             layoutContent
         }
@@ -257,7 +263,9 @@ struct MiniAppScreen: View {
                 Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
             }
             PinMenuItems(isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
-            if hasConflict {
+            if hasConflict && executorDeleted {
+                Button("Accept Executor Deletion …", systemImage: "trash", role: .destructive) { perform(.takeExecutorVersion) }
+            } else if hasConflict {
                 Button("Use the Executor version", systemImage: "arrow.down.circle") { perform(.takeExecutorVersion) }
             }
             if !app.actionIDs.isEmpty {

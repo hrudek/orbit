@@ -121,4 +121,13 @@ struct OrbitRoute: Equatable {
         guard let url = URL(string: "\(OrbitShared.urlScheme)://\(route)") else { return nil }
         self.init(url: url)
     }
+
+    /// The prompt field after an `ask` link arrives while another prompt is working: what the user typed stays,
+    /// and the question follows it after a space.
+    static func draft(_ draft: String, adding question: String) -> String {
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if question.isEmpty || typed.contains(question) { return draft }
+        return typed.isEmpty ? question : typed + " " + question
+    }
 }

@@ -55,6 +55,8 @@ struct ContentView: View {
     @State private var failure: String?
     /// Pinning to a full dock.
     @State private var pinNotice: String?
+    /// The short note after a pin change.
+    @State private var pinNote: PinNote?
     /// The add or edit sheet for a shortcut to another app.
     @State private var shortcutEditor: ShortcutEditorRequest?
     @State private var deletingShortcut: AppShortcut?
@@ -93,6 +95,14 @@ struct ContentView: View {
             // the drawer, as on the outer display.
             let pinnable = wide && geometry.size.width > height
             shell(wide: wide, pinnable: pinnable, column: column, size: geometry.size)
+                .overlay(alignment: .bottom) {
+                    if !path.isEmpty, let note = pinNote {
+                        pinConfirmation(note, from: .bottom)
+                            .padding(.bottom, OrbitSpacing.l)
+                    }
+                }
+                .animation(.smooth, value: pinNote?.id)
+                .sensoryFeedback(.selection, trigger: pinNote?.id) { _, new in new != nil }
                 .onChange(of: column, initial: true) { _, visible in hasSystemColumn = visible }
                 // On the inner display the column sits at the trailing edge; the safe area does not always report
                 // it (in landscape it reads 0), so the Duo reserves at least the column's own width.
@@ -151,7 +161,7 @@ struct ContentView: View {
                       openDataAccess: {
                           chat = nil
                           navigate(.setup(.permissions))
-                      }) { composer in
+                      }, home: goHome) { composer in
                 composerSheet(composer) { id in
                     chatComposer = nil
                     chat = nil
@@ -307,7 +317,7 @@ struct ContentView: View {
                           actions: HomeActions(openDrawer: { openOrbit(pinnable: pinnable) }, open: navigate, launch: launch,
                                                newMiniApp: { compose(nil) },
                                                submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
-                                               unpinFromDock: { model.unpin($0, from: .dock) }))
+                                               unpinFromDock: { unpin($0, from: .dock) }))
                     .overlay(alignment: .top) {
                         Group {
                             if let session = working {
@@ -315,6 +325,8 @@ struct ContentView: View {
                                     working = nil
                                     chat = session
                                 })
+                            } else if path.isEmpty, let note = pinNote {
+                                pinConfirmation(note, from: .top)
                             } else if let result = instantResult {
                                 InstantPill(result: result, open: {
                                     instantResult = nil
@@ -572,7 +584,7 @@ struct ContentView: View {
                            setDrawer(false)
                            launch(app)
                        },
-                       unpin: { model.unpin($0, from: .sidebar) })
+                       unpin: { unpin($0, from: .sidebar) })
     }
 
     /// The dot on the menu button: Executor needs a new sign-in or the AI flow has no provider.
@@ -582,14 +594,33 @@ struct ContentView: View {
 
     private func togglePin(_ ref: PinRef, _ place: PinPlace) {
         if model.pins.isPinned(ref, to: place) {
-            model.unpin(ref, from: place)
+            unpin(ref, from: place)
         } else {
             do {
                 try model.pin(ref, to: place)
+                notePin(ref, place, pinned: true)
             } catch {
                 pinNotice = error.localizedDescription
             }
         }
+    }
+
+    private func unpin(_ ref: PinRef, from place: PinPlace) {
+        model.unpin(ref, from: place)
+        notePin(ref, place, pinned: false)
+    }
+
+    /// Home shows it in the status pill's place; windows and mini-apps at the bottom, clear of their header and the
+    /// Duo's top system bar.
+    private func pinConfirmation(_ note: PinNote, from edge: Edge) -> some View {
+        PinConfirmation(note: note, edge: edge) {
+            if pinNote?.id == note.id { pinNote = nil }
+        }
+    }
+
+    private func notePin(_ ref: PinRef, _ place: PinPlace, pinned: Bool) {
+        guard let name = model.launcherApps.first(where: { $0.ref == ref })?.name else { return }
+        pinNote = PinNote(text: place.confirmation(name, pinned: pinned), pinned: pinned)
     }
 
     /// A mini-app opens full screen; a shortcut opens its app, or says why it couldn't.
@@ -876,8 +907,9 @@ struct ContentView: View {
                               pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
                               history: model.history(of: app.id),
                               actions: model.actions, canEdit: !(app.isWebApp && model.aiProvider == .appleIntelligence),
+                              executorDeleted: executorDeleted(app),
                               justBuilt: justBuilt == app.id, canGoBack: canGoBack, close: goBack,
-                              home: goHome) { action in
+                              closeApp: { path.removeAll { $0 == .miniApp(app.id) } }, home: goHome) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
                     case .edit: compose(app)
@@ -892,7 +924,12 @@ struct ContentView: View {
                 }
             } else {
                 OrbitWindow(title: "Not found", icon: .system("circle.hexagongrid"), close: goBack) {
-                    ContentUnavailableView("This app no longer exists", systemImage: "circle.hexagongrid")
+                    ContentUnavailableView {
+                        Label("This app no longer exists", systemImage: "circle.hexagongrid")
+                    } actions: {
+                        Button("Show Apps") { navigate(.apps) }
+                            .buttonStyle(.borderedProminent)
+                    }
                 }
                 .modifier(systemColumn(visible: hasSystemColumn))
             }
@@ -1037,7 +1074,7 @@ struct ContentView: View {
     private func composerSheet(_ composer: MiniAppComposer, open: @escaping (String) -> Void) -> some View {
         MiniAppComposerSheet(composer: composer, provider: model.aiProvider ?? model.aiSettings.provider,
                              executor: model.executor, current: composer.original.flatMap { model.manifest(id: $0.id) },
-                             open: open)
+                             open: open, home: goHome)
             .environment(\.orbitTheme, theme)
             .environment(\.orbitSystemColumn, hasSystemColumn)
             .tint(theme.accent)
@@ -1055,7 +1092,7 @@ struct ContentView: View {
         } else if executor.publishMiniApps {
             reach = "It will also be removed from Executor on the next sync."
         } else {
-            reach = "Saving to Executor is off, so it is deleted on this iPhone only."
+            reach = "Saving to Executor is off: Executor keeps its copy until the next sync after you turn saving back on. If the app changes in Executor first, Orbit asks which version to keep."
         }
         return reach + " " + restore
     }
@@ -1091,9 +1128,6 @@ struct ContentView: View {
     }
 
     private func open(_ route: OrbitRoute) {
-        if case .miniApp(let id) = route.destination, model.manifest(id: id) == nil {
-            return
-        }
         path = route.destination == .logs ? [] : route.path
         logsShown = route.destination == .logs
         if sidebarPinnable {
@@ -1112,7 +1146,7 @@ struct ContentView: View {
             if working == nil {
                 ask(question)
             } else {
-                prompt = question
+                prompt = OrbitRoute.draft(prompt, adding: question)
             }
         }
         widgetPreview = route.widgetPreview.flatMap { model.manifest(id: $0) }

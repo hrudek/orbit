@@ -58,6 +58,11 @@ struct AppPinsTests {
         #expect(pins.sidebar.map(\.description) == ["miniapp:water", "miniapp:gone", "shortcut:steps", "miniapp:steps"])
     }
 
+    @Test func pinChangesSayWhatMovedWhere() {
+        #expect(PinPlace.dock.confirmation("Steps", pinned: true) == "Pinned “Steps” to Dock")
+        #expect(PinPlace.sidebar.confirmation("Steps", pinned: false) == "Unpinned “Steps” from Sidebar")
+    }
+
     @Test func deletingAMiniAppRemovesItsPins() throws {
         var pins = AppPins(dock: refs("steps", "sleep"), sidebar: refs("sleep"))
         pins.remove(.miniApp("sleep"))

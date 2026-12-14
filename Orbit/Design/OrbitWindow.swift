@@ -159,6 +159,22 @@ struct SystemColumnToolbar<Leading: View>: ViewModifier {
     }
 }
 
+/// A sheet's items in the Duo's system bar: Home, and hide-keyboard while the keyboard is up.
+struct SheetHomeItems: ToolbarContent {
+    let home: () -> Void
+    let keyboardVisible: Bool
+
+    var body: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button("Home", systemImage: "house", action: home)
+                .labelStyle(.iconOnly)
+            if keyboardVisible {
+                DismissKeyboardButton()
+            }
+        }
+    }
+}
+
 extension SystemColumnToolbar where Leading == EmptyView {
     init(visible: Bool, canGoHome: Bool, canGoBack: Bool, back: @escaping () -> Void, home: @escaping () -> Void) {
         self.init(visible: visible, canGoHome: canGoHome, canGoBack: canGoBack, back: back, home: home,

@@ -24,3 +24,35 @@ extension View {
         }
     }
 }
+
+/// A pin change, confirmed by `PinConfirmation`.
+struct PinNote: Identifiable {
+    let id = UUID()
+    let text: String
+    let pinned: Bool
+}
+
+/// A short note after a pin change. It goes away by itself and never takes a tap.
+struct PinConfirmation: View {
+    let note: PinNote
+    /// The screen edge it slides in from.
+    let edge: Edge
+    let dismiss: () -> Void
+    @Environment(\.orbitTheme) private var theme
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        OrbitIsland(text: note.text) {
+            Image(systemName: note.pinned ? "pin.fill" : "pin.slash").foregroundStyle(theme.accent)
+        }
+        .frame(maxWidth: 320)
+        .allowsHitTesting(false)
+        .transition(reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity))
+        .task(id: note.id) {
+            if voiceOver { AccessibilityNotification.Announcement(note.text).post() }
+            try? await Task.sleep(for: .seconds(voiceOver ? OrbitMotion.toastAccessible : OrbitMotion.toast))
+            if !Task.isCancelled { dismiss() }
+        }
+    }
+}
