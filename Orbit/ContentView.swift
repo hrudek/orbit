@@ -219,7 +219,9 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder private func shell(wide: Bool, pinnable: Bool, column: Bool, size: CGSize) -> some View {
+    @ViewBuilder private func shell(wide: Bool, pinnable inner: Bool, column: Bool, size: CGSize) -> some View {
+        // A full-screen mini-app covers the pinned sidebar or rail too: over it the edge swipe opens the drawer.
+        let pinnable = inner && !miniAppOpen
         let pinned = pinnable && !sidebarCollapsed
         // The edge swipe pulls the pinned sidebar or rail itself out; on release it stays pinned or slides back.
         let pulled = pinnable && drawerPull != nil
@@ -264,11 +266,15 @@ struct ContentView: View {
                     .offset(x: pulled ? (drawerPull ?? 0) - panelWidth : 0)
                     .transition(.move(edge: .leading))
             }
+            if miniAppOpen && !drawerOpen {
+                appEdge(width: drawerWidth(size))
+            }
             if !(pinned && design == .bergsee) {
                 drawer(width: drawerWidth(size), pulled: pinnable ? nil : drawerPull)
             }
         }
         .animation(.smooth(duration: 0.3), value: drawerOpen)
+        .animation(.smooth(duration: 0.3), value: miniAppOpen)
     }
 
     /// E: the sidebar flush with the top, bottom and leading edges, frosted over the wallpaper; the rows stay inside
@@ -291,6 +297,24 @@ struct ContentView: View {
                 .padding(10)
                 .ignoresSafeArea(.keyboard)
         }
+    }
+
+    /// A mini-app is on screen, full screen over home and the sidebar or rail.
+    private var miniAppOpen: Bool {
+        if case .miniApp? = path.last { true } else { false }
+    }
+
+    /// A thin strip along the left edge over a full-screen mini-app: its swipe pulls the drawer out. It takes the
+    /// touches there, so the app's own content, a web view included, never sees the swipe and keeps all of its
+    /// gestures everywhere else.
+    private func appEdge(width: CGFloat) -> some View {
+        Color.clear
+            .frame(width: 20)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .ignoresSafeArea()
+            .gesture(edgeSwipe(width: width, pinnable: false))
+            .accessibilityHidden(true)
     }
 
     /// The width the pinned sidebar or rail takes from home, padding included.
