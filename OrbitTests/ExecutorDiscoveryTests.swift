@@ -142,8 +142,12 @@ struct ExecutorDiscoveryTests {
         client.browser.error = .network("offline")
         let service = Self.service(client)
         await #expect(throws: ExecutorError.network("offline")) { try await service.launchThread(title: "t", message: "m") }
+        #expect(!service.accountsChecked)
+        #expect(service.detectionFailure == ExecutorError.network("offline").errorDescription)
         client.browser.error = nil
         await #expect(throws: ExecutorError.t3NotLinked) { try await service.launchThread(title: "t", message: "m") }
+        #expect(service.accountsChecked)
+        #expect(service.detectionFailure == nil)
     }
 
     @MainActor @Test func buildsMayGoToT3WhileTheAccountIsStillLookedUp() async {

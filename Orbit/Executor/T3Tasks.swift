@@ -1,6 +1,6 @@
 import Foundation
 
-/// A T3 Code thread Orbit started, shown under "Aufgaben".
+/// A T3 Code thread Orbit started, shown under "Tasks".
 struct T3Task: Codable, Equatable, Identifiable, Sendable {
     var threadID: String
     var title: String
@@ -12,15 +12,30 @@ struct T3Task: Codable, Equatable, Identifiable, Sendable {
 
     var statusTitle: String {
         switch status {
-        case "preparing", "queued", "starting": "Startet"
-        case "running": "Läuft"
-        case "waiting": "Wartet auf Antwort"
-        case "idle", "completed": "Fertig"
-        case "interrupted": "Unterbrochen"
-        case "failed": "Fehlgeschlagen"
-        case "cancelled": "Abgebrochen"
-        case "rolled_back": "Zurückgerollt"
+        case "preparing", "queued", "starting": "Starting"
+        case "running": "Running"
+        case "waiting": "Waiting for reply"
+        case "idle", "completed": "Completed"
+        case "interrupted": "Interrupted"
+        case "failed": "Failed"
+        case "cancelled": "Cancelled"
+        case "rolled_back": "Rolled back"
         default: status
+        }
+    }
+
+    /// How the status badge reads: only a finished task is green, a stopped one is neither green nor red.
+    enum Tone: Equatable, Sendable {
+        case active, waiting, done, failed, stopped
+    }
+
+    var tone: Tone {
+        switch status {
+        case "waiting": .waiting
+        case "idle", "completed": .done
+        case "failed": .failed
+        case "interrupted", "cancelled", "rolled_back": .stopped
+        default: isActive ? .active : .stopped
         }
     }
 

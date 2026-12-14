@@ -18,10 +18,10 @@ struct ExecutorAccount: Equatable, Sendable {
 
     var approvalTitle: String? {
         switch approvalMode {
-        case "automatic": "Automatisch"
-        case "model": "In Orbit bestätigen"
-        case "browser": "Im Browser"
-        case "native": "Im Client"
+        case "automatic": "Automatic"
+        case "model": "Confirm in Orbit"
+        case "browser": "In the browser"
+        case "native": "In the client"
         default: approvalMode
         }
     }
@@ -52,6 +52,10 @@ final class ExecutorService {
     /// Organization, T3 Code account and Orbit project, found after sign-in.
     private(set) var discovery: ExecutorDiscovery
     private(set) var isDetecting = false
+    /// A detection finished since launch, so "no account" is an answer rather than "not looked yet".
+    private(set) var accountsChecked = false
+    /// Why the last detection failed while no account is known, for Settings › Executor; nil after a success.
+    private(set) var detectionFailure: String?
     /// Set once, on the first launch that went to "No project".
     private(set) var scratchNotice: String?
     /// A paused call waiting for "Erlauben" or "Ablehnen".
@@ -194,7 +198,7 @@ final class ExecutorService {
 
     // MARK: Discovery
 
-    /// "Neu erkennen": looks up the organization, the T3 Code accounts and the Orbit project again.
+    /// "Re-detect": looks up the organization, the T3 Code accounts and the Orbit project again.
     func redetect() async {
         discovery.projectsChecked = false
         await refreshAccount()
@@ -227,9 +231,14 @@ final class ExecutorService {
                 discovery.orbitProjectTitle = nil
             }
             discoveryStore.save(discovery)
+            accountsChecked = true
+            detectionFailure = nil
             if chosen != nil, !discovery.projectsChecked { try await detectOrbitProject() }
         } catch {
-            if discovery.t3AccountID == nil { detectionError = error }
+            if discovery.t3AccountID == nil {
+                detectionError = error
+                detectionFailure = Self.message(for: error)
+            }
             report(error)
         }
     }
@@ -331,7 +340,7 @@ final class ExecutorService {
         Task { await sync() }
     }
 
-    /// "Executor-Version übernehmen" or "Lokal behalten".
+    /// "Use Executor version" or "Keep this iPhone's version".
     func resolveConflict(id: String, keepPhone: Bool) async {
         do {
             if try await syncer.resolve(id: id, keepPhone: keepPhone) { miniAppsChanged() }

@@ -28,7 +28,7 @@ struct MiniAppChangeSet: Equatable, Sendable {
         self.revision = revision
         hasMore = json["hasMore"]?.bool ?? false
         self.changes = try changes.map { change in
-            guard let id = change["id"]?.string else { throw ExecutorError.unreadableResponse("Änderung ohne id") }
+            guard let id = change["id"]?.string else { throw ExecutorError.unreadableResponse("change without id") }
             return Change(id: id, revision: change["revision"]?.int ?? revision, deleted: change["deleted"]?.bool ?? false,
                           source: change["source"]?.string, manifest: change["manifest"])
         }
@@ -189,7 +189,7 @@ struct MiniAppSyncApplier: Sendable {
     }
 
     private func apply(_ change: MiniAppChangeSet.Change, to state: inout ExecutorSyncState) -> Outcome {
-        guard MiniAppValidator.isValidID(change.id) else { return .skipped("ungültige ID") }
+        guard MiniAppValidator.isValidID(change.id) else { return .skipped("invalid id") }
         let local = store.manifest(id: change.id)
         guard var known = state.apps[change.id] else {
             return applyUnknown(change, local: local, to: &state)
@@ -212,7 +212,7 @@ struct MiniAppSyncApplier: Sendable {
             if editedOnPhone {
                 known.conflict = conflict
                 state.apps[change.id] = known
-                return .conflict("in Executor gelöscht, auf dem iPhone geändert")
+                return .conflict("deleted in Executor, changed on this iPhone")
             }
             do {
                 try store.delete(id: change.id)
@@ -238,7 +238,7 @@ struct MiniAppSyncApplier: Sendable {
         if editedOnPhone {
             known.conflict = conflict
             state.apps[change.id] = known
-            return .conflict(known.deletedOnPhone ? "auf dem iPhone gelöscht, in Executor geändert" : "auf beiden Seiten geändert")
+            return .conflict(known.deletedOnPhone ? "deleted on this iPhone, changed in Executor" : "changed on both sides")
         }
         do {
             try store.save(manifest)
@@ -284,7 +284,7 @@ struct MiniAppSyncApplier: Sendable {
     /// Executor's manifest as this build reads and validates it.
     func validated(_ json: JSONValue?, id: String) -> Result<MiniAppManifest, Rejection> {
         guard let json, let data = try? json.encoded(),
-              let manifest = try? MiniAppManifest.decode(data) else { return .failure(Rejection(message: "Manifest nicht lesbar")) }
+              let manifest = try? MiniAppManifest.decode(data) else { return .failure(Rejection(message: "manifest unreadable")) }
         guard manifest.id == id else { return .failure(Rejection(message: "Manifest-ID \(manifest.id) passt nicht")) }
         if let issue = MiniAppValidator.issues(in: manifest).first { return .failure(Rejection(message: issue.description)) }
         return .success(manifest)
@@ -366,7 +366,7 @@ final class MiniAppSyncer: Sendable {
                         do {
                             state.apps[id]?.conflict = try await executorVersion(of: id, approve: approve)
                             try stateStore.save(state)
-                            report.conflicts.append(.init(id: id, reason: "in Executor geändert"))
+                            report.conflicts.append(.init(id: id, reason: "changed in Executor"))
                         } catch {
                             report.failed.append(.init(id: id, reason: ExecutorService.message(for: error)))
                         }
