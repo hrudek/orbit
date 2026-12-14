@@ -73,6 +73,8 @@ struct ContentView: View {
                     }
                 }
             }
+            // Executor's approval pauses from the chat's tool calls show on top of the chat.
+            .modifier(ExecutorApprovalAlert(executor: model.executor))
             .environment(\.orbitTheme, theme)
             .tint(theme.accent)
         }

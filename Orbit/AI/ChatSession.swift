@@ -52,6 +52,8 @@ final class ChatSession: Identifiable {
         case confirmDelete(MiniAppRef)
         /// Several mini-apps fit the name.
         case choose(MiniAppAction, [MiniAppRef])
+        /// An Executor write ("Send Max an e-mail …") with Confirm and Cancel; it runs only after Confirm.
+        case confirmExecutor(ChatConfirmation)
     }
 
     enum Phase: Equatable {
@@ -71,6 +73,8 @@ final class ChatSession: Identifiable {
     @ObservationIgnored private let synced: @MainActor () -> Bool
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var run: UUID?
+    /// Executor writes waiting for Confirm or Cancel, by the id of their card's message.
+    @ObservationIgnored private var confirmations: [UUID: CheckedContinuation<Bool, Never>] = [:]
 
     init(apps: @escaping @MainActor () -> [MiniAppRef], synced: @escaping @MainActor () -> Bool = { false },
          makeEngine: @escaping @MainActor () throws -> any ChatEngine) {
@@ -127,8 +131,10 @@ final class ChatSession: Identifiable {
             return nil
         }
         actions.log("Chat: question sent")
-        let context = ChatContext(history: history, apps: apps())
         let run = UUID()
+        let context = ChatContext(history: history, apps: apps(), confirm: { [weak self] confirmation in
+            await self?.askToConfirm(confirmation, run: run) ?? false
+        })
         self.run = run
         phase = .working(.thinking)
         let progress: @Sendable (ChatProgress) -> Void = { [weak self] step in
@@ -155,7 +161,33 @@ final class ChatSession: Identifiable {
 
     func cancel() {
         task?.cancel()
+        declinePendingConfirmations()
         done()
+    }
+
+    /// Shows an Executor write as a card and waits for Confirm or Cancel. A stale run is declined at once.
+    func askToConfirm(_ confirmation: ChatConfirmation, run: UUID) async -> Bool {
+        guard run == self.run else { return false }
+        let message = Message(role: .assistant, text: confirmation.text, card: .confirmExecutor(confirmation))
+        messages.append(message)
+        actions.log("Chat: Executor write proposed")
+        return await withCheckedContinuation { confirmations[message.id] = $0 }
+    }
+
+    /// Confirm was tapped: the only way the chat writes through Executor.
+    func confirmExecutor(in message: Message) {
+        guard case .confirmExecutor = message.card, resolve(message) else { return }
+        actions.log("Chat: Executor write confirmed")
+        confirmations.removeValue(forKey: message.id)?.resume(returning: true)
+    }
+
+    private func declinePendingConfirmations() {
+        for index in messages.indices where messages[index].card.map({ if case .confirmExecutor = $0 { true } else { false } }) == true {
+            messages[index].card = nil
+        }
+        let pending = confirmations
+        confirmations = [:]
+        pending.values.forEach { $0.resume(returning: false) }
     }
 
     private func done() {
@@ -277,6 +309,10 @@ final class ChatSession: Identifiable {
         guard let card = message.card, resolve(message) else { return }
         if case .confirmDelete(let app) = card {
             messages.append(Message(role: .assistant, text: "Okay, “\(app.name)” stays."))
+        }
+        if case .confirmExecutor = card {
+            actions.log("Chat: Executor write declined")
+            confirmations.removeValue(forKey: message.id)?.resume(returning: false)
         }
     }
 

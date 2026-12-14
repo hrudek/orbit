@@ -61,6 +61,7 @@ final class ExecutorService {
     @ObservationIgnored private let auth: ExecutorAuth
     @ObservationIgnored private let session: MCPSession
     @ObservationIgnored private let syncer: MiniAppSyncer
+    @ObservationIgnored private let browser: any ExecutorBrowsing
     @ObservationIgnored private let http: any HTTPClient
     @ObservationIgnored private let taskStore: T3TaskStore
     @ObservationIgnored private let defaults: UserDefaults
@@ -75,7 +76,9 @@ final class ExecutorService {
          clientVersion: String) {
         auth = ExecutorAuth(store: store, http: http)
         session = MCPSession(auth: auth, http: http, clientVersion: clientVersion)
-        syncer = MiniAppSyncer(client: client ?? ExecutorClient(session: session), applier: applier, stateStore: stateStore)
+        let executorClient = ExecutorClient(session: session)
+        syncer = MiniAppSyncer(client: client ?? executorClient, applier: applier, stateStore: stateStore)
+        browser = (client as? any ExecutorBrowsing) ?? executorClient
         self.http = http
         taskStore = T3TaskStore(defaults: defaults)
         self.defaults = defaults
@@ -274,6 +277,15 @@ final class ExecutorService {
     func removeTask(_ task: T3Task) {
         tasks.removeAll { $0.threadID == task.threadID }
         taskStore.save(tasks)
+    }
+
+    // MARK: Chat
+
+    /// The chat's Executor tools while Orbit is connected; nil otherwise, so the chat offers none.
+    /// The token stays inside the MCP session: the chat only sees tool paths and results.
+    func chatTools() -> ExecutorChatTools? {
+        guard isConnected else { return nil }
+        return ExecutorChatTools(caller: syncer.client, browser: browser, approve: approver)
     }
 
     // MARK: Approvals

@@ -80,6 +80,8 @@ enum PromptRouter {
         guard !words.all.isEmpty else { return .answer }
         if let action = managementAction(in: words) {
             let rest = action.verbIndex < 0 ? Array(words.all.dropLast()) : Array(words.all.dropFirst(action.verbIndex + 1))
+            // "lösche die Mail von Max", "open my latest email": not a mini-app; the chat answers, through Executor.
+            if namesServiceItem(rest) && !namesApp(rest) { return .answer }
             if action.action == .delete, let notice = deleteNotice(rest) { return .reply(notice) }
             if rest.contains(where: negations.contains) { return .answer }
             let query = words.remainder(afterVerbAt: action.verbIndex)
@@ -88,7 +90,8 @@ enum PromptRouter {
             return .manage(action.action, MiniAppResolver.resolve(query.joined(separator: " "), in: apps, minimumScore: minimum))
         }
         if isBuildRequest(words) { return .build }
-        if let verb = words.firstIndex(in: changeVerbs, within: 4), !words.all.prefix(verb).contains(where: negations.contains) {
+        if let verb = words.firstIndex(in: changeVerbs, within: 4), !words.all.prefix(verb).contains(where: negations.contains),
+           !namesServiceItem(Array(words.all.dropFirst(verb + 1))) {
             let query = words.remainder(afterVerbAt: verb)
             let minimum = namesApp(Array(words.all.dropFirst(verb + 1))) ? 1 : 2
             if case .one(let app) = MiniAppResolver.resolve(query.joined(separator: " "), in: apps, phrase: true,
@@ -107,6 +110,27 @@ enum PromptRouter {
                 || (word.count > 6 && (word.hasSuffix("widget") || word.hasSuffix("miniapp")))
         }
     }
+
+    /// The words name something in the person's online services rather than a mini-app: an e-mail, a message,
+    /// an event, a file, an issue. Such commands go to the chat, which reaches them through Executor.
+    static func namesServiceItem(_ words: [String]) -> Bool {
+        words.contains { word in
+            serviceItems.contains(word) || (word.count > 5 && serviceEndings.contains { word.hasSuffix($0) })
+        }
+    }
+
+    static let serviceItems: Set<String> = [
+        "mail", "mails", "email", "emails", "inbox", "posteingang", "nachricht", "nachrichten", "message", "messages",
+        "draft", "drafts", "entwurf", "entwurfe", "thread", "threads", "newsletter", "anhang", "attachment", "attachments",
+        "event", "events", "termin", "termine", "meeting", "meetings", "einladung", "invite", "invitation",
+        "file", "files", "datei", "dateien", "document", "documents", "dokument", "dokumente", "ordner", "folder",
+        "issue", "issues", "ticket", "tickets", "pr", "repo", "repository", "kommentar", "comment", "comments",
+        "notiz", "notizen", "note", "notes", "aufgabe", "aufgaben", "task", "tasks", "todo", "todos",
+        "kontakt", "kontakte", "contact", "contacts", "gmail", "github", "slack", "linear", "notion", "drive",
+    ]
+
+    /// German compounds: "Rechnungsmail", "Teammeeting", "Projektordner".
+    static let serviceEndings = ["mail", "mails", "nachricht", "nachrichten", "termin", "meeting", "datei", "ordner"]
 
     /// A delete that is not about one mini-app: Health data ("my sleep data", "Schlafdaten", "step count"),
     /// everything, or nothing.

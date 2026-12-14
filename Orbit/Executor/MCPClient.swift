@@ -172,9 +172,18 @@ enum MCPMessages {
     }
 }
 
-/// Executor's `call` and `resume` tools on top of an MCP session.
-struct ExecutorClient: ExecutorToolCalling {
+/// Executor's `call`, `resume`, `search` and `describe` tools on top of an MCP session.
+struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
     var session: MCPSession
+
+    func search(_ input: JSONValue) async throws -> JSONValue {
+        try Self.plainResult(try await session.request("tools/call", params: ["name": "search", "arguments": input]))
+    }
+
+    func describe(_ paths: [String]) async throws -> JSONValue {
+        let params: JSONValue = ["name": "describe", "arguments": ["paths": .array(paths.map(JSONValue.string))]]
+        return try Self.plainResult(try await session.request("tools/call", params: params))
+    }
 
     func call(_ path: String, input: JSONValue) async throws -> ExecutorToolResult {
         let result = try await session.request("tools/call", params: Self.callParams(path, input: input))
@@ -232,6 +241,17 @@ struct ExecutorClient: ExecutorToolCalling {
 
     private static func errorMessage(_ error: JSONValue?) -> String {
         error?["response"]?["message"]?.string ?? error?["message"]?.string ?? error?.string ?? "Der Aufruf in Executor ist fehlgeschlagen."
+    }
+
+    /// The value of a plain MCP tool result (`search`, `describe`): `structuredContent`, else the text as JSON or text.
+    static func plainResult(_ result: JSONValue) throws -> JSONValue {
+        let text = result["content"]?.array?.compactMap { $0["type"]?.string == "text" ? $0["text"]?.string : nil }
+            .joined(separator: "\n") ?? ""
+        if result["isError"]?.bool == true {
+            throw ExecutorError.toolFailed(text.isEmpty ? "Executor hat die Anfrage abgelehnt." : text)
+        }
+        if let structured = result["structuredContent"] { return structured }
+        return (try? JSONValue.decode(Data(text.utf8))) ?? .string(text)
     }
 
     /// A T3 Code tool answers like an MCP tool: `structuredContent`, or `isError` with text content.
