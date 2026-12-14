@@ -224,16 +224,16 @@ struct ContentView: View {
         } message: { app in
             Text(deleteMessage(for: app))
         }
-        .confirmationDialog(takingExecutorVersion.map { executorDeleted($0) ? "Delete “\($0.name)” from this phone?" : "Use the Executor version?" } ?? "",
+        .confirmationDialog(takingExecutorVersion.map { executorDeleted($0) ? "Delete “\($0.name)” from this iPhone?" : "Use Executor version?" } ?? "",
                             isPresented: Binding { takingExecutorVersion != nil } set: { if !$0 { takingExecutorVersion = nil } },
                             titleVisibility: .visible, presenting: takingExecutorVersion) { app in
-            Button(executorDeleted(app) ? "Delete from this phone" : "Replace with the Executor version", role: .destructive) {
+            Button(executorDeleted(app) ? "Delete from this iPhone" : "Use Executor version", role: .destructive) {
                 Task { await model.executor.resolveConflict(id: app.id, keepPhone: false) }
             }
         } message: { app in
             Text(executorDeleted(app)
-                 ? "Executor deleted this app. Your changes on this phone are lost and can’t be restored from Recently deleted."
-                 : "Your changes to “\(app.name)” on this phone are replaced by the version in Executor.")
+                 ? "Executor deleted this app. Your changes on this iPhone are lost and can’t be restored from Recently deleted."
+                 : "Your changes to “\(app.name)” on this iPhone are replaced by the version in Executor.")
         }
         .sheet(item: $shortcutEditor) { request in
             ShortcutEditor(original: request.shortcut, existingIDs: Set(model.shortcuts.map(\.id)),
@@ -1049,13 +1049,13 @@ struct ContentView: View {
         let executor = model.executor
         let reach: String
         if executor.source(of: app.id) == nil {
-            reach = "It is deleted on this phone only."
+            reach = "It is deleted on this iPhone only."
         } else if executor.hasConflict(app.id) {
             reach = "It has an unresolved Executor conflict, so Executor keeps its version until the conflict is resolved."
         } else if executor.publishMiniApps {
             reach = "It will also be removed from Executor on the next sync."
         } else {
-            reach = "Saving to Executor is off, so it is deleted on this phone only."
+            reach = "Saving to Executor is off, so it is deleted on this iPhone only."
         }
         return reach + " " + restore
     }
