@@ -10,7 +10,7 @@ import {
   type MutationContext,
   type QueryContext,
 } from "apps";
-import { baseRevisionConflict } from "./revision.js";
+import { baseRevisionConflict, pageChanges, utf8Bytes } from "./revision.js";
 import { validateManifest, type Issue } from "./validate.js";
 
 const requirements = {};
@@ -152,20 +152,22 @@ const changes = query(
   {
     description:
       "Everything changed after a revision, for phone sync: pass the last revision you saw (0 for all). " +
-      "Each change has the manifest, or deleted: true.",
+      "Each change has the manifest, or deleted: true. A page holds about 1 MB of changes: pass the returned revision " +
+      "again while hasMore is true.",
     input: object({ sinceRevision: number({ description: "Last revision the caller has, 0 for everything" }).default(0) }),
   },
-  async ({ sql }: Query, { sinceRevision }) => ({
-    revision: currentRevision(sql),
-    changes: sql
+  async ({ sql }: Query, { sinceRevision }) => {
+    const all = sql
       .exec<Row>("SELECT * FROM miniapps WHERE revision > ? ORDER BY revision", sinceRevision)
       .toArray()
       .map((row) =>
         row.deleted
-          ? { id: row.id, revision: row.revision, updatedAt: row.updated_at, deleted: true }
-          : { ...summary(row), deleted: false, manifest: JSON.parse(row.manifest!) },
-      ),
-  }),
+          ? { id: row.id, revision: row.revision, updatedAt: row.updated_at, deleted: true as const }
+          : { ...summary(row), deleted: false as const, manifest: JSON.parse(row.manifest!) },
+      );
+    const { page, cursor, hasMore } = pageChanges(all, (change) => utf8Bytes(JSON.stringify(change)), currentRevision(sql));
+    return { revision: cursor, changes: page, hasMore };
+  },
 );
 
 export default defineApp(requirements, {

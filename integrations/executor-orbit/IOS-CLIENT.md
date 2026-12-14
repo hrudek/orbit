@@ -182,6 +182,15 @@ Read `execution.value.ok`; on `false` the call failed and `execution.value.error
 
 `calls` also takes an array of `{ path, input }`; the results keep its order.
 
+Manifests returned by `changes` may be `formatVersion` 2 web apps: `web: { bridgeVersion, html, … }` (up to
+256 KB, about 1.5× that in the MCP result) and no `layout`. Treat a manifest your build cannot render as
+skipped, not as an error for the whole sync.
+
+`changes` returns about 4 MB of changes per call (always at least one) as `{ revision, changes, hasMore }`.
+`revision` is always the cursor to pass next: the last delivered revision while `hasMore` is true, the store's
+revision on the last page. A client that ignores `hasMore` and stores `revision` stays correct and gets the
+rest on its next sync; one that pages calls again at once, saving `revision` after each page.
+
 ### Sync loop
 
 1. Load the last `revision` from the App Group (0 on first run).
@@ -190,7 +199,7 @@ Read `execution.value.ok`; on `false` the call failed and `execution.value.error
    `manifest` there. The server validated every manifest
    against the same schema as `MiniAppValidator`. Keep an app that was changed or deleted on the
    phone since the last sync instead of overwriting it (a conflict).
-4. Save the revision of the last change that was applied and reload widgets if anything changed.
+4. Save the response's `revision` (the cursor) and, while `hasMore`, go back to step 2. Reload widgets if anything changed.
 5. Push the phone's changes: `tools.orbit.miniapps.put` with
    `{ "manifest": …, "source": "Orbit iOS", "baseRevision": <revision last synced for this id, 0 if new> }`,
    and `tools.orbit.miniapps.delete` with `{ "id": … }`.

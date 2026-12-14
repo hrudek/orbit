@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { externalResources, templateKeys, validateManifest } from "../validate.js";
+import { externalResources, maxWebHtmlBytes, templateKeys, validateManifest } from "../validate.js";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const hallo = () => read("examples/hallo-orbit.json");
@@ -178,33 +178,72 @@ test("version 1 issues match main's validator exactly", () => {
   }
 });
 
-test("rejects formatVersion 2 until the phone runs web apps", () => {
-  for (const file of ["v2-web-minimal.json", "v2-web-full.json"]) {
-    assert.deepEqual(validateManifest(read(`../../docs/fixtures/manifests/${file}`)), [
-      { path: "formatVersion", message: "formatVersion 2 is not accepted yet" },
-    ]);
-  }
-  assert.deepEqual(validateManifest(read("../../docs/fixtures/manifests/v1-layout.json")), []);
+const webApp = (html = "<!doctype html><html><body>Hi</body></html>", extra: Record<string, unknown> = {}) => ({
+  formatVersion: 2, id: "web", name: "Web", symbol: "globe", tint: "teal", version: 1, dataBindings: [], widgets: {},
+  web: { bridgeVersion: 1, html, ...extra },
+});
+const firstPath = (manifest: unknown) => validateManifest(manifest)[0]?.path;
+
+test("accepts web apps with or without layout, and the example", () => {
+  assert.deepEqual(validateManifest(read("examples/web-hello.json")), []);
+  assert.deepEqual(validateManifest(webApp()), []);
+  assert.deepEqual(validateManifest({ ...hallo(), formatVersion: 2, web: webApp().web }), []);
+  assert.deepEqual(validateManifest(webApp(undefined, { actions: ["health.logWater"], baseStyle: false })), []);
+});
+
+test("formatVersion 2 requires web and a supported bridge; formatVersion 1 forbids web", () => {
+  const { web, ...noWeb } = webApp();
+  assert.equal(firstPath(noWeb), "web");
+  assert.equal(firstPath({ ...hallo(), web: webApp().web }), "web");
+  assert.equal(firstPath(webApp(undefined, { bridgeVersion: 2 })), "web.bridgeVersion");
+  assert.equal(firstPath({ ...webApp(), web: { bridgeVersion: 1 } }), "web");
+});
+
+test("limits web.html to 262144 UTF-8 bytes", () => {
+  const filler = (bytes: number) => `<body>${"x".repeat(bytes - 13)}</body>`;
+  assert.deepEqual(validateManifest(webApp(filler(maxWebHtmlBytes))), []);
+  assert.equal(firstPath(webApp(filler(maxWebHtmlBytes + 1))), "web.html");
+  // Two bytes per character: within the character limit, over the byte limit.
+  assert.equal(firstPath(webApp(`<body>${"ä".repeat(maxWebHtmlBytes / 2)}</body>`)), "web.html");
+});
+
+test("web.actions must be unique catalog actions of health, calendar or reminders", () => {
+  assert.equal(firstPath(webApp(undefined, { actions: ["health.logNothing"] })), "web.actions[0]");
+  assert.equal(firstPath(webApp(undefined, { actions: ["notifications.schedule"] })), "web.actions[0]");
+  assert.ok(validateManifest(webApp(undefined, { actions: ["health.logWater", "health.logWater"] })).length > 0);
+});
+
+// Size of a 256 KB web app on the wire. The change feed sends the manifest as JSON; the MCP `tools/call` result
+// wraps that JSON as the text of a content item, which escapes it a second time.
+test("measures the escaped JSON size of a 256 KB web app", () => {
+  const wire = (html: string) => {
+    const manifest = JSON.stringify(webApp(html));
+    return { manifest: manifest.length, mcp: JSON.stringify({ result: { content: [{ type: "text", text: manifest }] } }).length };
+  };
+  const limit = maxWebHtmlBytes;
+  const typical = "<body>" + 'const a = "b";\n'.repeat(Math.floor((limit - 13) / 15)) + "</body>"; // quotes and newlines
+  const worst = `<body>${'"'.repeat(limit - 13)}</body>`; // every character escapes twice
+  const sizes = { typical: wire(typical), worst: wire(worst) };
+  assert.ok(sizes.typical.manifest < 1.25 * limit && sizes.typical.mcp < 1.6 * limit, JSON.stringify(sizes));
+  assert.ok(sizes.worst.manifest < 2.1 * limit && sizes.worst.mcp < 4.1 * limit, JSON.stringify(sizes));
 });
 
 test("shared manifest fixtures", () => {
-  // Version 2 is refused as a whole until the Executor checks web apps; version 1 cases keep their meaning.
-  const notYet = [{ path: "formatVersion", message: "formatVersion 2 is not accepted yet" }];
   const dir = "../../docs/fixtures/manifests";
   const index = read(`${dir}/cases.json`);
-  for (const { file, valid } of index.cases) {
-    const manifest = read(`${dir}/${file}`);
-    const issues = validateManifest(manifest);
-    if (manifest.formatVersion === 2) assert.deepEqual(issues, notYet, file);
-    else if (valid) assert.deepEqual(issues, [], file);
-    else assert.notDeepEqual(issues, [], file);
+  for (const { file, valid, path } of index.cases) {
+    const issues = validateManifest(read(`${dir}/${file}`));
+    if (valid) assert.deepEqual(issues, [], file);
+    else assert.equal(issues[0]?.path, path, `${file}: ${JSON.stringify(issues)}`);
   }
-  for (const { name, from, html } of index.generated) {
+  for (const { name, from, html, valid, path } of index.generated) {
     const manifest = read(`${dir}/${from}`);
     const fill = html.utf8Bytes - Buffer.byteLength(html.prefix) - Buffer.byteLength(html.suffix);
     manifest.web.html = html.prefix + html.repeat.repeat(fill / Buffer.byteLength(html.repeat)) + html.suffix;
     assert.equal(Buffer.byteLength(manifest.web.html), html.utf8Bytes, name);
-    assert.deepEqual(validateManifest(manifest), notYet, name);
+    const issues = validateManifest(manifest);
+    if (valid) assert.deepEqual(issues, [], name);
+    else assert.equal(issues[0]?.path, path, name);
   }
 });
 
