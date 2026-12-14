@@ -247,8 +247,9 @@ struct MiniAppComposerSheet: View {
                 request = composer.instruction.trimmingCharacters(in: .whitespacesAndNewlines)
             }
         }
-        .interactiveDismissDisabled(composer.phase == .generating || composer.draft != nil)
-        .onDisappear { composer.cancel() }
+        // While building, swiping down sends the build to the background; a draft waits for Add or Discard.
+        .interactiveDismissDisabled(composer.phase != .generating && composer.draft != nil)
+        .onDisappear { composer.sheetClosed() }
         .sheet(isPresented: Binding { t3Instruction != nil } set: { if !$0 { t3Instruction = nil } }) {
             T3TaskSheet(executor: executor, miniApp: composer.original, launched: { dismiss() },
                         instruction: t3Instruction ?? "")
@@ -302,12 +303,23 @@ struct MiniAppComposerSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     RequestBubble(text: request)
-                    Label("\(provider.title) is building your mini-app …", systemImage: "sparkles")
+                    Label(composer.build?.state == .queued ? "Waiting for another build to finish …"
+                          : "\(provider.title) is building your mini-app …", systemImage: "sparkles")
                         .font(.subheadline)
                         .foregroundStyle(theme.primary)
-                    BuildSteps(done: 0, working: true)
-                    Button("Cancel", role: .cancel) { composer.cancel() }
-                        .buttonStyle(.bordered)
+                    BuildSteps(done: composer.build?.state == .validating ? 1 : 0, working: composer.build?.state != .queued)
+                    HStack(spacing: 10) {
+                        Button("Continue in background", systemImage: "arrow.down.right.and.arrow.up.left") {
+                            composer.continueInBackground()
+                            dismiss()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Button("Cancel", role: .cancel) { composer.cancel() }
+                            .buttonStyle(.bordered)
+                    }
+                    Text("You can close this sheet. Orbit keeps building and adds the mini-app to Apps when it is ready.")
+                        .font(.footnote)
+                        .foregroundStyle(theme.secondary)
                 }
                 .padding()
             }

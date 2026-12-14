@@ -45,7 +45,7 @@ enum OrbitDestination: Hashable {
 }
 
 /// Where `orbit://<route>` leads: `overview` (home), `drawer` (home with the drawer open), `prompt` (the prompt
-/// sheet), `apps`, `settings`, `logs`, `miniapp/<id>`, `health`, `widgets`, `widgets/<id>` (the mini-app with its widget
+/// sheet), `ask?q=<question>` (the chat with the question sent; without `q` the empty chat), `apps`, `settings`, `logs`, `miniapp/<id>`, `health`, `widgets`, `widgets/<id>` (the mini-app with its widget
 /// preview on top), `watch`, `permissions`, `ai`, `executor`. Screenshots pass the same route as `-OrbitRoute`.
 struct OrbitRoute: Equatable {
     var destination: OrbitDestination
@@ -54,12 +54,16 @@ struct OrbitRoute: Equatable {
     var drawer = false
     /// Opens the prompt sheet for a new mini-app.
     var prompt = false
+    /// Opens the chat; a non-empty question is sent right away.
+    var ask: String?
 
-    init(destination: OrbitDestination, widgetPreview: String? = nil, drawer: Bool = false, prompt: Bool = false) {
+    init(destination: OrbitDestination, widgetPreview: String? = nil, drawer: Bool = false, prompt: Bool = false,
+         ask: String? = nil) {
         self.destination = destination
         self.widgetPreview = widgetPreview
         self.drawer = drawer
         self.prompt = prompt
+        self.ask = ask
     }
 
     /// The navigation path that shows the destination: home is the root, settings pages sit on top of Settings.
@@ -78,6 +82,9 @@ struct OrbitRoute: Equatable {
         case ("overview", nil), ("home", nil): self.init(destination: .overview)
         case ("drawer", nil): self.init(destination: .overview, drawer: true)
         case ("prompt", nil): self.init(destination: .overview, prompt: true)
+        case ("ask", nil):
+            let question = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value
+            self.init(destination: .overview, ask: question ?? "")
         case ("logs", nil): self.init(destination: .logs)
         case ("apps", nil): self.init(destination: .apps)
         case ("settings", nil): self.init(destination: .settings)

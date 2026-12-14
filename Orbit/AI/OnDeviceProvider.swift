@@ -39,6 +39,14 @@ protocol OnDeviceLanguageModel: Sendable {
     func pick(instructions: String, prompt: String, choices: [String], limit: Int) async throws -> [String]
     /// Generates one draft for `schema` and returns it as JSON.
     func draft(instructions: String, prompt: String, schema: OnDeviceDraftSchema) async throws -> String
+    /// A plain text reply, for the chat.
+    func respond(instructions: String, prompt: String) async throws -> String
+}
+
+extension OnDeviceLanguageModel {
+    func respond(instructions: String, prompt: String) async throws -> String {
+        throw AIError.onDeviceUnavailable(availability)
+    }
 }
 
 /// The model to use when no Foundation Models framework is present.

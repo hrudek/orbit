@@ -38,6 +38,15 @@ struct FoundationLanguageModel: OnDeviceLanguageModel {
         }
     }
 
+    func respond(instructions: String, prompt: String) async throws -> String {
+        let session = LanguageModelSession(model: .default, instructions: instructions)
+        do {
+            return try await session.respond(to: prompt).content
+        } catch let error as LanguageModelSession.GenerationError {
+            throw Self.error(for: error)
+        }
+    }
+
     static func generationSchema(_ schema: OnDeviceDraftSchema) throws -> GenerationSchema {
         let text = DynamicGenerationSchema(type: String.self)
         let block = DynamicGenerationSchema(name: "Block", properties: [

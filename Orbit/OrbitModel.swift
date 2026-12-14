@@ -27,6 +27,8 @@ final class OrbitModel {
     let executor: ExecutorService
     /// Runs mini-app actions and keeps their on-device state.
     let actions: ActionRunner
+    /// Mini-app builds, outside any sheet's lifetime.
+    let builds = BuildQueue()
 
     @ObservationIgnored private let miniAppStore = MiniAppStore.shared
     @ObservationIgnored private let snapshotStore = SnapshotStore.shared
@@ -60,6 +62,7 @@ final class OrbitModel {
         actions.stateChanged = { _ in WidgetCenter.shared.reloadAllTimelines() }
         actions.prune(keeping: Set(miniApps.map(\.id)))
         live.requestHealth = { [weak self] in await self?.requestHealthAccess() }
+        configureBuilds()
         refreshAIStatus()
         watch.start()
         sendToWatch()
@@ -184,6 +187,31 @@ final class OrbitModel {
         return MiniAppGenerator(provider: try makeProvider(kind), prompt: try loadPrompt(), maxRepairs: kind == .appleIntelligence ? 1 : 2)
     }
 
+    /// The chat for the selected provider; demo mode answers from the demo values without a network.
+    func makeChatEngine() throws -> any ChatEngine {
+        let data = OrbitChatData(model: self)
+        if demoMode { return DemoChat.engine(data: data) }
+        let kind = try factory().resolve(aiSettings.provider).get()
+        return try factory().chatEngine(kind, model: aiSettings.model(for: kind), data: data)
+    }
+
+    /// The chat's `read_data`: reads what the keys need now (Health keys no mini-app shows yet included), then
+    /// resolves them like a mini-app. Values stay on the device unless the chat sends them to the selected provider.
+    func readChatData(_ keys: [String]) async -> (readings: [DataReading], context: DataContext) {
+        let known = keys.filter { DataCatalog.binding(for: $0) != nil }
+        if demoMode {
+            if snapshot.points[DataKey.stepsToday] == nil { publish(DataSnapshot.steps(6_843, at: .now)) }
+        } else {
+            await health.updateState()
+            await health.refresh(Set(known))
+            if known.contains(where: { $0.hasPrefix("health.steps.") }) { await steps.refresh() }
+            systemData.recompute()
+        }
+        await permissions.refresh()
+        let context = DataContext(snapshot: snapshot)
+        return (ChatData.read(keys, context: context, access: permissions.access), context)
+    }
+
     var onDeviceAvailability: OnDeviceAvailability {
         AIProviderFactory.systemModel.availability
     }
@@ -281,6 +309,19 @@ final class OrbitModel {
         lastReload = (snapshot, now)
         WidgetCenter.shared.reloadAllTimelines()
         sendToWatch()
+    }
+}
+
+/// The chat's data source on the app's model.
+struct OrbitChatData: ChatDataSource {
+    let model: OrbitModel
+
+    func read(_ keys: [String]) async -> [DataReading] {
+        await model.readChatData(keys).readings
+    }
+
+    func toolResult(_ readings: [DataReading]) async -> String {
+        ChatData.toolResult(readings, context: DataContext(snapshot: await model.snapshot))
     }
 }
 

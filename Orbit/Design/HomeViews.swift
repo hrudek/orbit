@@ -7,6 +7,8 @@ struct HomeActions {
     let newMiniApp: () -> Void
     /// Sends the prompt to the AI flow.
     let submit: () -> Void
+    /// Opens the chat with a question, which it answers from the phone's data.
+    let ask: (String) -> Void
     /// Opens Settings › Executor.
     let connectExecutor: () -> Void
     /// Long-press on a dock or arc icon.
@@ -52,14 +54,13 @@ private struct HomeChrome {
 }
 
 extension HomeActions {
-    /// A chip opens the mini-app it asks for when there is one, else prefills its instruction or starts a new mini-app.
-    @MainActor func choose(_ suggestion: PromptSuggestion, apps: [MiniAppManifest], prompt: Binding<String>,
-                           focus: () -> Void) {
+    /// A chip opens the mini-app it asks for when there is one, else asks its question in the chat or starts a new
+    /// mini-app.
+    @MainActor func choose(_ suggestion: PromptSuggestion, apps: [MiniAppManifest]) {
         if let app = suggestion.existingApp(in: apps) {
             open(.miniApp(app.id))
-        } else if let instruction = suggestion.instruction {
-            prompt.wrappedValue = instruction
-            focus()
+        } else if let question = suggestion.question {
+            ask(question)
         } else {
             newMiniApp()
         }
@@ -139,7 +140,7 @@ private struct BergseeHome: View {
     }
 
     private func choose(_ suggestion: PromptSuggestion) {
-        actions.choose(suggestion, apps: apps, prompt: $prompt) { focused = true }
+        actions.choose(suggestion, apps: apps)
     }
 }
 
@@ -323,7 +324,7 @@ private struct HorizonHome: View {
                     HStack(spacing: 8) {
                         ForEach(PromptSuggestion.horizon) { suggestion in
                             Button {
-                                actions.choose(suggestion, apps: apps, prompt: $prompt) { focused = true }
+                                actions.choose(suggestion, apps: apps)
                             } label: {
                                 Text(suggestion.title)
                                     .font(.footnote)

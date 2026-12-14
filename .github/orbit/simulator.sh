@@ -176,7 +176,8 @@ open_route() {
 }
 
 # Both designs (Settings › Design, -OrbitDesign e|f): home, the drawer, Apps, a mini-app window, Settings with the
-# design and wallpaper pickers, and the prompt. In dark mode only home and a window, to check the night wallpapers.
+# design and wallpaper pickers, the prompt, and the chat answering a question. In dark mode only home, a window and the chat, to check the night wallpapers.
+ask_route='ask?q=How%20many%20steps%20did%20I%20take%20today%3F'
 shoot_designs() {
   local udid=$1 name=$2 appearance=$3 design route routes
   routes=(overview drawer apps miniapp/steps settings prompt)
@@ -186,6 +187,10 @@ shoot_designs() {
       open_route "$udid" -OrbitDemoMiniApps "$fixtures" -OrbitDesign "$design" -OrbitRoute "$route"
       capture "$udid" "$out/$name-$design-$appearance-${route//\//-}"
     done
+    # The chat answering a question from the demo values (no network in demo mode).
+    launch "$udid" dev.rudek.orbit -OrbitDemoMiniApps "$fixtures" -OrbitDesign "$design" -OrbitRoute "$ask_route"
+    sleep "${ROUTE_SECONDS:-7}"
+    capture "$udid" "$out/$name-$design-$appearance-ask"
   done
 }
 

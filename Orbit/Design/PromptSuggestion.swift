@@ -1,11 +1,11 @@
 import Foundation
 
-/// A suggestion under the prompt. A chip with an instruction opens a matching mini-app when one exists and
-/// otherwise prefills the field; one without an instruction starts a new mini-app.
+/// A suggestion under the prompt. A chip with a question opens a matching mini-app when one exists and otherwise
+/// asks the question in the chat, which answers from the phone's data; one without a question starts a new mini-app.
 struct PromptSuggestion: Identifiable, Sendable {
     let title: String
     let symbol: String
-    var instruction: String?
+    var question: String?
     /// What counts as the mini-app this chip asks for: its usual id, words in its name, and the data it reads.
     var match: Match?
 
@@ -40,11 +40,11 @@ struct PromptSuggestion: Identifiable, Sendable {
     }
 
     static let sleep = PromptSuggestion(
-        title: "How did I sleep?", symbol: "moon.stars", instruction: "Show how I slept this week",
+        title: "How did I sleep?", symbol: "moon.stars", question: "How did I sleep last night?",
         match: Match(ids: ["sleep"], nameWords: ["sleep"], bindingPrefix: "health.sleep."))
 
     static let steps = PromptSuggestion(
-        title: "Steps today", symbol: "figure.walk", instruction: "Show my steps today with a ring toward my goal",
+        title: "Steps today", symbol: "figure.walk", question: "How many steps have I taken today?",
         match: Match(ids: ["steps"], nameWords: ["steps", "step"], bindingPrefix: "health.steps."))
 
     static let bergsee = [
