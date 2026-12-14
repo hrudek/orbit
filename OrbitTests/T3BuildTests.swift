@@ -83,8 +83,8 @@ struct T3AppBuildRequestTests {
 
     @Test func aNewProjectGetsTheTitleAndABorrowedModel() throws {
         let opus: JSONValue = ["instanceId": "claudeAgent", "model": "claude-opus-5-5"]
-        #expect(T3AppBuildRequest.createInput()["input"] == ["title": "Orbit Apps"])
-        #expect(T3AppBuildRequest.updateModelInput(projectID: "p9", model: opus)["input"]?["defaultModelSelection"] == opus)
+        #expect(T3AppBuildRequest.createInput(accountID: "acc_1")["input"] == ["title": "Orbit Apps"])
+        #expect(T3AppBuildRequest.updateModelInput(projectID: "p9", model: opus, accountID: "acc_1")["input"]?["defaultModelSelection"] == opus)
         let created = try T3AppBuildRequest.workspace(fromCreate: ["structuredContent": ["id": "p9", "defaultModelSelection": .null]], model: opus)
         #expect(created == T3Workspace(projectID: "p9", modelSelection: opus))
     }
@@ -93,13 +93,13 @@ struct T3AppBuildRequestTests {
         let opus: JSONValue = ["instanceId": "claudeAgent", "model": "claude-opus-5-5"]
         let id = UUID()
         let project = T3AppBuildRequest.launchInput(workspace: T3Workspace(projectID: "p2", modelSelection: opus), title: "t",
-                                                    message: "m", clientRequestID: id)["input"]
+                                                    message: "m", accountID: "acc_1", clientRequestID: id)["input"]
         #expect(project?["projectId"] == "p2")
         #expect(project?["workspaceStrategy"] == ["type": "root"])
         #expect(project?["modelSelection"] == opus)
         #expect(project?["scratch"] == nil)
         let scratch = T3AppBuildRequest.launchInput(workspace: T3Workspace(projectID: nil, modelSelection: opus), title: "t",
-                                                    message: "m", clientRequestID: id)["input"]
+                                                    message: "m", accountID: "acc_1", clientRequestID: id)["input"]
         #expect(scratch?["scratch"] == true)
         #expect(scratch?["projectId"] == nil)
     }

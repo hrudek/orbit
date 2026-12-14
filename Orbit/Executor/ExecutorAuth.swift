@@ -16,6 +16,8 @@ enum ExecutorError: Error, Equatable, LocalizedError {
     case unreadableResponse(String)
     case toolFailed(String)
     case approvalDeclined
+    /// The Executor grant has no T3 Code account.
+    case t3NotLinked
 
     var errorDescription: String? {
         switch self {
@@ -29,6 +31,7 @@ enum ExecutorError: Error, Equatable, LocalizedError {
         case .unreadableResponse(let detail): "Die Antwort von Executor war nicht lesbar (\(detail))."
         case .toolFailed(let message): message
         case .approvalDeclined: "Die Freigabe wurde abgelehnt."
+        case .t3NotLinked: "Executor hat kein T3-Code-Konto für Orbit. Verknüpfe T3 Code in Executor und tippe auf „Neu erkennen“."
         }
     }
 }
@@ -36,20 +39,23 @@ enum ExecutorError: Error, Equatable, LocalizedError {
 /// How Orbit signs in to Executor.
 enum ExecutorCredential: Codable, Equatable, Sendable {
     case oauth(clientID: String, tokens: ExecutorTokens)
-    /// A personal access token from the dashboard; not scoped, no refresh.
-    case personalToken(String)
+    /// A personal access token from the dashboard; not scoped, no refresh. Its MCP endpoint names the organization,
+    /// read from `whoami`; nil until then.
+    case personalToken(String, organization: String? = nil)
 
-    var mcpURL: URL {
+    /// nil for a personal token whose organization is not known yet.
+    var mcpURL: URL? {
         switch self {
         case .oauth: ExecutorConfig.mcpURL
-        case .personalToken: ExecutorConfig.personalTokenMCPURL
+        case .personalToken(_, let organization?): ExecutorConfig.personalTokenMCPURL(organization: organization)
+        case .personalToken: nil
         }
     }
 
     var accessToken: String {
         switch self {
         case .oauth(_, let tokens): tokens.accessToken
-        case .personalToken(let token): token
+        case .personalToken(let token, _): token
         }
     }
 }
@@ -164,8 +170,32 @@ actor ExecutorAuth: MCPAuthorizing {
         try store.setCredential(.oauth(clientID: pending.clientID, tokens: try ExecutorOAuth.tokens(from: data, now: now())))
     }
 
-    func usePersonalToken(_ token: String) throws {
-        try store.setCredential(.personalToken(token))
+    /// Reads the token's organization from `whoami` before storing it.
+    func usePersonalToken(_ token: String) async throws {
+        try store.setCredential(.personalToken(token, organization: try await organization(token: token)))
+    }
+
+    private func organization(token: String) async throws -> String {
+        let (data, response) = try await send(ExecutorDiscoveryParser.whoamiRequest(token: token))
+        switch response.statusCode {
+        case 200: break
+        case 401: throw ExecutorError.unauthorized
+        case 403: throw ExecutorError.forbidden
+        default: throw ExecutorError.server(response.statusCode)
+        }
+        guard let slug = (try? JSONValue.decode(data)).flatMap(ExecutorDiscoveryParser.organizationSlug(fromWhoami:)) else {
+            throw ExecutorError.unreadableResponse("whoami")
+        }
+        return slug
+    }
+
+    /// A personal token stored before Orbit read its organization gets it now.
+    private func withEndpoint(_ credential: ExecutorCredential) async throws -> (ExecutorCredential, URL) {
+        if let url = credential.mcpURL { return (credential, url) }
+        guard case .personalToken(let token, _) = credential else { throw ExecutorError.notConnected }
+        let resolved = ExecutorCredential.personalToken(token, organization: try await organization(token: token))
+        try store.setCredential(resolved)
+        return (resolved, resolved.mcpURL!)
     }
 
     /// Forgets the credential; an OAuth refresh token is revoked first when possible.
@@ -185,17 +215,19 @@ actor ExecutorAuth: MCPAuthorizing {
         if case .oauth(_, let tokens) = credential, tokens.needsRefresh(at: now()), tokens.refreshToken != nil {
             credential = try await refreshed()
         }
-        return MCPAuthorization(token: credential.accessToken, endpoint: credential.mcpURL)
+        let (resolved, endpoint) = try await withEndpoint(credential)
+        return MCPAuthorization(token: resolved.accessToken, endpoint: endpoint)
     }
 
     func authorization(afterRejecting token: String) async throws -> MCPAuthorization {
         guard let credential = credential() else { throw ExecutorError.notConnected }
         if credential.accessToken != token {
-            return MCPAuthorization(token: credential.accessToken, endpoint: credential.mcpURL)
+            let (resolved, endpoint) = try await withEndpoint(credential)
+            return MCPAuthorization(token: resolved.accessToken, endpoint: endpoint)
         }
         guard case .oauth(_, let tokens) = credential, tokens.refreshToken != nil else { throw ExecutorError.unauthorized }
         let fresh = try await refreshed()
-        return MCPAuthorization(token: fresh.accessToken, endpoint: fresh.mcpURL)
+        return MCPAuthorization(token: fresh.accessToken, endpoint: ExecutorConfig.mcpURL)
     }
 
     /// One refresh at a time; concurrent callers share it.

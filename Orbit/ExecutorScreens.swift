@@ -51,6 +51,35 @@ struct ExecutorScreen: View {
         }
     }
 
+    @ViewBuilder private var detectedSection: some View {
+        Section {
+            LabeledContent("Organisation", value: executor.discovery.organizationSlug ?? "–")
+            if executor.discovery.t3Accounts.count > 1 {
+                Picker("T3-Code-Konto", selection: Binding(
+                    get: { executor.discovery.t3AccountID ?? "" },
+                    set: { id in Task { await executor.selectT3Account(id) } })) {
+                    ForEach(executor.discovery.t3Accounts) { Text($0.label).tag($0.id) }
+                }
+            } else {
+                LabeledContent("T3-Code-Konto", value: executor.discovery.t3Account?.label ?? "Keins")
+            }
+            if executor.discovery.t3AccountID != nil {
+                LabeledContent("Projekt für Orbit", value: executor.discovery.projectsChecked
+                               ? executor.discovery.orbitProjectTitle ?? "No project" : "–")
+            }
+            Button("Neu erkennen", systemImage: "arrow.clockwise") {
+                Task { await executor.redetect() }
+            }
+            .disabled(executor.isDetecting)
+        } header: {
+            Text("Erkannt")
+        } footer: {
+            Text(executor.discovery.t3AccountID == nil
+                 ? "Executor zeigt Orbit kein T3-Code-Konto. Ohne Konto bleiben Aufgaben und Builds in T3 Code aus."
+                 : "Orbit liest diese Werte aus Executor und T3 Code. Änderungen an Orbit gehen an das T3-Code-Projekt mit dem Repository \(ExecutorConfig.repository ?? "–") oder dem Namen „Orbit“.")
+        }
+    }
+
     private var statusText: String {
         if executor.needsSignIn { return "Nicht verbunden – erneut anmelden" }
         return switch executor.connection {
@@ -122,6 +151,7 @@ struct ExecutorScreen: View {
                 Text("Diese Apps wurden auf dem iPhone und in Executor geändert. Orbit behält vorerst die Version auf dem iPhone.")
             }
         }
+        detectedSection
         Section("Aufgaben") {
             ForEach(executor.tasks) { task in
                 T3TaskRow(task: task)
@@ -236,7 +266,7 @@ struct T3TaskSheet: View {
                 } header: {
                     Text(miniApp.map { "Änderung an „\($0.name)“" } ?? "Aufgabe")
                 } footer: {
-                    Text("T3 Code startet einen Thread im Projekt Orbit. Der Agent veröffentlicht die App über Executor; nur wenn nativer Code nötig ist, öffnet er einen PR in hrudek/orbit. Neue Apps erscheinen nach dem nächsten Synchronisieren.")
+                    Text("T3 Code startet einen Thread im Projekt Orbit. Der Agent veröffentlicht die App über Executor; nur wenn nativer Code nötig ist, öffnet er einen PR in \(ExecutorConfig.repository ?? "Orbit"). Neue Apps erscheinen nach dem nächsten Synchronisieren.")
                 }
                 if sending {
                     ProgressView()
@@ -247,6 +277,9 @@ struct T3TaskSheet: View {
                         if let link = task.link {
                             Button("In T3 Code öffnen", systemImage: "arrow.up.forward.app") { openURL(link) }
                         }
+                    }
+                    if let notice = executor.scratchNotice {
+                        Label(notice, systemImage: "info.circle")
                     }
                 }
                 if let failure {

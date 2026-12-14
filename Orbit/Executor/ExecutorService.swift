@@ -49,6 +49,11 @@ final class ExecutorService {
     /// The last failed sync, publish or sign-in, shown in the Executor section.
     private(set) var lastError: String?
     private(set) var tasks: [T3Task]
+    /// Organization, T3 Code account and Orbit project, found after sign-in.
+    private(set) var discovery: ExecutorDiscovery
+    private(set) var isDetecting = false
+    /// Set once, on the first launch that went to "No project".
+    private(set) var scratchNotice: String?
     /// A paused call waiting for "Erlauben" or "Ablehnen".
     private(set) var pendingApproval: ExecutorApproval?
     /// The owner opened the browser approval page; resume only after they confirm.
@@ -65,6 +70,8 @@ final class ExecutorService {
     @ObservationIgnored private let http: any HTTPClient
     @ObservationIgnored private let taskStore: T3TaskStore
     @ObservationIgnored private let workspaceStore: T3WorkspaceStore
+    @ObservationIgnored private let discoveryStore: ExecutorDiscoveryStore
+    @ObservationIgnored private var detection: Task<Void, Never>?
     /// T3 Code failed to answer: app builds stay in Orbit until then.
     @ObservationIgnored private var t3PausedUntil: Date?
     @ObservationIgnored private let defaults: UserDefaults
@@ -85,6 +92,8 @@ final class ExecutorService {
         self.http = http
         taskStore = T3TaskStore(defaults: defaults)
         workspaceStore = T3WorkspaceStore(defaults: defaults)
+        discoveryStore = ExecutorDiscoveryStore(defaults: defaults)
+        discovery = discoveryStore.load()
         self.defaults = defaults
         connection = Self.connection(for: try? store.credential())
         let state = stateStore.load()
@@ -144,6 +153,9 @@ final class ExecutorService {
         connection = .disconnected
         needsSignIn = false
         account = nil
+        discovery = ExecutorDiscovery()
+        discoveryStore.save(nil)
+        workspaceStore.save(nil)
         lastError = nil
     }
 
@@ -152,7 +164,11 @@ final class ExecutorService {
         connection = Self.connection(for: await auth.credential())
         needsSignIn = false
         lastError = nil
+        discovery = ExecutorDiscovery()
+        discoveryStore.save(nil)
+        workspaceStore.save(nil)
         await refreshAccount()
+        await detect()
         await sync()
     }
 
@@ -160,14 +176,88 @@ final class ExecutorService {
         guard isConnected else { return }
         do {
             let authorization = try await auth.authorization()
-            var request = URLRequest(url: ExecutorConfig.whoamiURL)
-            request.setValue("Bearer \(authorization.token)", forHTTPHeaderField: "Authorization")
-            let (data, response) = try await ExecutorHTTP.send(request, with: http)
+            let (data, response) = try await ExecutorHTTP.send(ExecutorDiscoveryParser.whoamiRequest(token: authorization.token), with: http)
             guard response.statusCode == 200, let json = try? JSONValue.decode(data) else { return }
             account = ExecutorAccount(json: json)
+            if let slug = ExecutorDiscoveryParser.organizationSlug(fromWhoami: json), slug != discovery.organizationSlug {
+                discovery.organizationSlug = slug
+                discoveryStore.save(discovery)
+            }
         } catch {
             report(error)
         }
+    }
+
+    // MARK: Discovery
+
+    /// "Neu erkennen": looks up the organization, the T3 Code accounts and the Orbit project again.
+    func redetect() async {
+        discovery.projectsChecked = false
+        await refreshAccount()
+        await detect()
+    }
+
+    /// Lists the T3 Code accounts the grant can use, keeps the chosen one if it is still there, else takes the
+    /// first, then finds the Orbit project. No account: T3 Code features stay off.
+    func detect() async {
+        if let detection { return await detection.value }
+        guard isConnected else { return }
+        let task = Task { await performDetect() }
+        detection = task
+        isDetecting = true
+        await task.value
+        detection = nil
+        isDetecting = false
+    }
+
+    private func performDetect() async {
+        do {
+            let accounts = ExecutorDiscoveryParser.t3Accounts(fromSearch: try await browser.search(ExecutorDiscoveryParser.searchInput))
+            let chosen = accounts.first { $0.id == discovery.t3AccountID } ?? accounts.first
+            if chosen?.id != discovery.t3AccountID { discovery.projectsChecked = false }
+            discovery.t3Accounts = accounts
+            discovery.t3AccountID = chosen?.id
+            if chosen == nil {
+                discovery.orbitProjectID = nil
+                discovery.orbitProjectTitle = nil
+            }
+            discoveryStore.save(discovery)
+            if chosen != nil, !discovery.projectsChecked { try await detectOrbitProject() }
+        } catch {
+            report(error)
+        }
+    }
+
+    func selectT3Account(_ id: String) async {
+        guard id != discovery.t3AccountID, discovery.t3Accounts.contains(where: { $0.id == id }) else { return }
+        discovery.t3AccountID = id
+        discovery.projectsChecked = false
+        discoveryStore.save(discovery)
+        workspaceStore.save(nil)
+        do { try await detectOrbitProject() } catch { report(error) }
+    }
+
+    private func detectOrbitProject() async throws {
+        guard let accountID = discovery.t3AccountID else { return }
+        let list = try await performT3(ExecutorConfig.Tool.t3ProjectList, input: T3AppBuildRequest.listInput(accountID: accountID))
+        let project = try ExecutorDiscoveryParser.orbitProject(fromList: list, repository: ExecutorConfig.repository)
+        discovery.orbitProjectID = project?.id
+        discovery.orbitProjectTitle = project?.title
+        discovery.projectsChecked = true
+        discoveryStore.save(discovery)
+    }
+
+    /// The account and project for the next launch; detects them first when this install has none yet.
+    private func t3Target() async throws -> T3Target {
+        let accountID = try await t3AccountID()
+        if !discovery.projectsChecked { try await detectOrbitProject() }
+        return T3Target(accountID: accountID, orbitProjectID: discovery.orbitProjectID)
+    }
+
+    private func t3AccountID() async throws -> String {
+        if discovery.t3AccountID == nil { await detect() }
+        guard let id = discovery.t3AccountID else { throw ExecutorError.t3NotLinked }
+        return id
     }
 
     private func report(_ error: any Error, prefix: String? = nil) {
@@ -249,10 +339,13 @@ final class ExecutorService {
     /// Starts a T3 Code thread in the Orbit project with `message` as its first prompt.
     func launchThread(title: String, message: String) async throws -> T3Task {
         guard isConnected else { throw ExecutorError.notConnected }
+        let target = try await t3Target()
+        if target.orbitProjectID == nil, discoveryStore.takeScratchNotice() { scratchNotice = ExecutorDiscoveryParser.scratchNotice }
         let value: JSONValue
         do {
             value = try await syncer.client.perform(ExecutorConfig.Tool.t3ThreadLaunch,
-                                                    input: T3TaskRequest.launchInput(title: title, message: message, clientRequestID: UUID()),
+                                                    input: T3TaskRequest.launchInput(title: title, message: message, target: target,
+                                                                                     clientRequestID: UUID()),
                                                     approve: approver)
         } catch ExecutorError.unauthorized {
             needsSignIn = true
@@ -267,10 +360,11 @@ final class ExecutorService {
 
     /// Reads the status of every task that is not finished yet.
     func refreshTasks() async {
-        guard isConnected else { return }
+        guard isConnected, let accountID = discovery.t3AccountID else { return }
         for task in tasks where task.isActive {
             guard let value = try? await syncer.client.perform(ExecutorConfig.Tool.t3ThreadRead,
-                                                               input: T3TaskRequest.readInput(threadID: task.threadID), approve: approver),
+                                                               input: T3TaskRequest.readInput(threadID: task.threadID, accountID: accountID),
+                                                               approve: approver),
                   let updated = try? T3TaskRequest.update(task, fromRead: value),
                   let index = tasks.firstIndex(where: { $0.threadID == task.threadID }) else { continue }
             tasks[index] = updated
@@ -285,28 +379,29 @@ final class ExecutorService {
 
     // MARK: T3 Code app builds
 
-    /// Builds may go to T3 Code: Executor is connected and T3 Code did not just fail.
+    /// Builds may go to T3 Code: Executor is connected, a T3 Code account is linked and T3 Code did not just fail.
     var canBuildWithT3: Bool {
-        isConnected && (t3PausedUntil.map { $0 < .now } ?? true)
+        isConnected && discovery.t3AccountID != nil && (t3PausedUntil.map { $0 < .now } ?? true)
     }
 
     /// Finds or creates the "Orbit Apps" project once and remembers it; falls back to "No project" when T3 Code
     /// cannot create it. The notice tells the owner about the fallback, once.
     func appsWorkspace() async throws -> (T3Workspace, notice: String?) {
         if let saved = workspaceStore.load() { return (saved, nil) }
+        let accountID = try await t3AccountID()
         let (existing, model) = try T3AppBuildRequest.workspace(fromList: try await performT3(ExecutorConfig.Tool.t3ProjectList,
-                                                                                             input: T3AppBuildRequest.listInput()))
+                                                                                             input: T3AppBuildRequest.listInput(accountID: accountID)))
         if let existing {
             workspaceStore.save(existing)
             return (existing, nil)
         }
         do {
-            let value = try await performT3(ExecutorConfig.Tool.t3ProjectCreate, input: T3AppBuildRequest.createInput())
+            let value = try await performT3(ExecutorConfig.Tool.t3ProjectCreate, input: T3AppBuildRequest.createInput(accountID: accountID))
             let created = try T3AppBuildRequest.workspace(fromCreate: value, model: model)
             if let projectID = created.projectID, let model {
                 // For threads the owner starts there by hand; Orbit's launches pass the model anyway.
                 _ = try? await performT3(ExecutorConfig.Tool.t3ProjectUpdate,
-                                         input: T3AppBuildRequest.updateModelInput(projectID: projectID, model: model))
+                                         input: T3AppBuildRequest.updateModelInput(projectID: projectID, model: model, accountID: accountID))
             }
             workspaceStore.save(created)
             return (created, nil)
@@ -323,18 +418,19 @@ final class ExecutorService {
     func launchAppBuild(instruction: String, app: MiniAppManifest?, source: String) async throws -> (task: T3Task, notice: String?) {
         do {
             var (workspace, notice) = try await appsWorkspace()
+            let accountID = try await t3AccountID()
             let title = T3AppBuildRequest.title(instruction: instruction, app: app)
             let message = T3AppBuildRequest.prompt(instruction: instruction, app: app, source: source)
             let value: JSONValue
             do {
                 value = try await performT3(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
-                    workspace: workspace, title: title, message: message, clientRequestID: UUID()))
+                    workspace: workspace, title: title, message: message, accountID: accountID, clientRequestID: UUID()))
             } catch ExecutorError.toolFailed where !workspace.isScratch {
                 // The remembered project may be gone: look it up again once.
                 workspaceStore.save(nil)
                 (workspace, notice) = try await appsWorkspace()
                 value = try await performT3(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
-                    workspace: workspace, title: title, message: message, clientRequestID: UUID()))
+                    workspace: workspace, title: title, message: message, accountID: accountID, clientRequestID: UUID()))
             }
             let task = try T3TaskRequest.task(fromLaunch: value, title: title, now: .now)
             tasks.removeAll { $0.threadID == task.threadID }
@@ -349,8 +445,8 @@ final class ExecutorService {
     }
 
     func refreshAppBuild(_ task: T3Task) async throws -> T3Task {
-        let updated = try T3TaskRequest.update(task, fromRead: try await performT3(ExecutorConfig.Tool.t3ThreadRead,
-                                                                                    input: T3TaskRequest.readInput(threadID: task.threadID)))
+        let input = T3TaskRequest.readInput(threadID: task.threadID, accountID: try await t3AccountID())
+        let updated = try T3TaskRequest.update(task, fromRead: try await performT3(ExecutorConfig.Tool.t3ThreadRead, input: input))
         if let index = tasks.firstIndex(where: { $0.threadID == task.threadID }) {
             tasks[index] = updated
             taskStore.save(tasks)
@@ -359,7 +455,9 @@ final class ExecutorService {
     }
 
     func stopAppBuild(_ task: T3Task) async {
-        _ = try? await performT3(ExecutorConfig.Tool.t3ThreadInterrupt, input: T3AppBuildRequest.interruptInput(threadID: task.threadID))
+        guard let accountID = discovery.t3AccountID else { return }
+        _ = try? await performT3(ExecutorConfig.Tool.t3ThreadInterrupt,
+                                 input: T3AppBuildRequest.interruptInput(threadID: task.threadID, accountID: accountID))
     }
 
     /// The synced app a T3 Code build published with `source`.

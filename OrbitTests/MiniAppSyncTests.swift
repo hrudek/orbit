@@ -711,10 +711,13 @@ struct T3TaskTests {
 
     @Test func buildsTheLaunchRequestForTheOrbitProject() throws {
         let requestID = UUID(uuidString: "2B9C7A43-1F7B-4C40-9C7E-58F4B6E2B0D1")!
-        let input = T3TaskRequest.launchInput(instruction: "Zeig zusätzlich die Wochensumme", miniApp: steps, clientRequestID: requestID)
-        #expect(input["accountId"] == "acc_29545390-78df-45dc-bfc2-1e0b27b014a1")
+        let target = T3Target(accountID: "acc_1", orbitProjectID: "mcp:orbit")
+        let input = T3TaskRequest.launchInput(instruction: "Zeig zusätzlich die Wochensumme", miniApp: steps, target: target,
+                                              clientRequestID: requestID)
+        #expect(input["accountId"] == "acc_1")
         let launch = try #require(input["input"])
-        #expect(launch["projectId"] == "mcp:91a8cba3-f1cb-4f49-9b8b-951fa6d175e8")
+        #expect(launch["projectId"] == "mcp:orbit")
+        #expect(launch["scratch"] == nil)
         #expect(launch["title"] == "Orbit: Steps – Zeig zusätzlich die Wochensumme")
         #expect(launch["workspaceStrategy"] == ["type": "worktree", "baseRef": "origin/main", "startFromOrigin": true])
         #expect(launch["clientRequestId"] == "2b9c7a43-1f7b-4c40-9c7e-58f4b6e2b0d1")
@@ -723,7 +726,16 @@ struct T3TaskTests {
         #expect(message.contains("id `steps`"))
         #expect(message.contains("tools.orbit.miniapps.put"))
         #expect(message.contains(#"skills({ app: "orbit", name: "miniapps" })"#))
-        #expect(message.contains("PR in hrudek/orbit"))
+        #expect(message.contains("PR in"))
+    }
+
+    @Test func withoutAnOrbitProjectTheLaunchGoesToNoProject() throws {
+        let input = T3TaskRequest.launchInput(title: "t", message: "m", target: T3Target(accountID: "acc_1", orbitProjectID: nil),
+                                              clientRequestID: UUID())
+        let launch = try #require(input["input"])
+        #expect(launch["scratch"] == true)
+        #expect(launch["projectId"] == nil)
+        #expect(launch["workspaceStrategy"] == nil)
     }
 
     @Test func titlesAreShortAndANewTaskHasNoManifest() {
@@ -746,7 +758,7 @@ struct T3TaskTests {
         #expect(task.isActive)
         #expect(task.statusTitle == "Startet")
 
-        #expect(T3TaskRequest.readInput(threadID: "th-1") == ["accountId": "acc_29545390-78df-45dc-bfc2-1e0b27b014a1",
+        #expect(T3TaskRequest.readInput(threadID: "th-1", accountID: "acc_1") == ["accountId": "acc_1",
                                                                "input": ["threadId": "th-1", "limit": 1]])
         let read: JSONValue = ["structuredContent": ["thread": ["threadId": "th-1", "title": "Wasserzähler", "status": "completed"], "items": []]]
         let done = try T3TaskRequest.update(task, fromRead: read)

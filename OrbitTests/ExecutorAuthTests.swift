@@ -162,9 +162,40 @@ struct ExecutorOAuthTests {
     }
 
     @Test func aPersonalTokenUsesTheOrganizationEndpointAndCannotRefresh() async throws {
-        let auth = ExecutorAuth(store: FakeCredentialStore(.personalToken("pat")), http: ScriptedHTTP { _, _ in (500, [:], "") })
-        #expect(try await auth.authorization() == MCPAuthorization(token: "pat", endpoint: URL(string: "https://mcp.executor.sh/org/hrudek/mcp")!))
+        let auth = ExecutorAuth(store: FakeCredentialStore(.personalToken("pat", organization: "acme")), http: ScriptedHTTP { _, _ in (500, [:], "") })
+        #expect(try await auth.authorization() == MCPAuthorization(token: "pat", endpoint: URL(string: "https://mcp.executor.sh/org/acme/mcp")!))
         await #expect(throws: ExecutorError.unauthorized) { try await auth.authorization(afterRejecting: "pat") }
+    }
+
+    @Test func aPersonalTokenReadsItsOrganizationFromWhoami() async throws {
+        let store = FakeCredentialStore(nil)
+        let http = ScriptedHTTP { request, _ in
+            #expect(request.url == ExecutorConfig.whoamiURL)
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer pat")
+            return (200, [:], #"{"organization":{"id":"o1","slug":"acme","name":"Acme"},"mode":"automatic"}"#)
+        }
+        let auth = ExecutorAuth(store: store, http: http)
+        try await auth.usePersonalToken("pat")
+        #expect(try store.credential() == .personalToken("pat", organization: "acme"))
+        #expect(try await auth.authorization().endpoint == URL(string: "https://mcp.executor.sh/org/acme/mcp")!)
+        #expect(http.requests.count == 1)
+    }
+
+    @Test func aStoredPersonalTokenWithoutOrganizationLooksItUpOnce() async throws {
+        let legacy = Data(#"{"personalToken":{"_0":"pat"}}"#.utf8)
+        let store = FakeCredentialStore(try JSONDecoder().decode(ExecutorCredential.self, from: legacy))
+        let http = ScriptedHTTP { _, _ in (200, [:], #"{"organization":{"slug":"acme"}}"#) }
+        let auth = ExecutorAuth(store: store, http: http)
+        #expect(try await auth.authorization().endpoint == URL(string: "https://mcp.executor.sh/org/acme/mcp")!)
+        #expect(try await auth.authorization().endpoint == URL(string: "https://mcp.executor.sh/org/acme/mcp")!)
+        #expect(http.requests.count == 1)
+    }
+
+    @Test func aRejectedPersonalTokenIsNotStored() async throws {
+        let store = FakeCredentialStore(nil)
+        let auth = ExecutorAuth(store: store, http: ScriptedHTTP { _, _ in (401, [:], "") })
+        await #expect(throws: ExecutorError.unauthorized) { try await auth.usePersonalToken("bad") }
+        #expect(try store.credential() == nil)
     }
 
     @Test func aRevokedGrantAsksForANewSignIn() async throws {
