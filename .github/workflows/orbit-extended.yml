@@ -5,7 +5,7 @@ run-name: "Extended tests · ${{ github.event_name == 'schedule' && 'nightly' ||
 # A failure on main opens (or comments on) an issue labeled `extended-tests`; a later passing run closes it.
 on:
   push:
-    branches: [main]
+    branches: [main, t3/extended-simulator-tests]  # TEMP: branch trigger for one test run; removed before merge
   schedule:
     - cron: '17 2 * * *'
   workflow_dispatch:
