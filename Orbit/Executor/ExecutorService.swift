@@ -113,7 +113,7 @@ final class ExecutorService {
 
     /// The source a synced mini-app came from, or nil for one that only exists on this phone.
     func source(of miniAppID: String) -> String? {
-        guard let app = syncState.apps[miniAppID], app.fingerprint != nil else { return nil }
+        guard let app = syncState.apps[miniAppID], app.fingerprint != nil || app.publishAs != nil else { return nil }
         return app.source ?? "Executor"
     }
 
@@ -309,6 +309,13 @@ final class ExecutorService {
             syncState = syncer.state()
             await sync()
         }
+    }
+
+    /// Brings back a mini-app deleted on this phone and publishes it after any running sync.
+    func restore(_ manifest: MiniAppManifest, source: String?) async throws {
+        defer { syncState = syncer.state() }
+        try await syncer.restore(manifest, source: source, publish: publishMiniApps)
+        Task { await sync() }
     }
 
     /// Deletes a mini-app after any running sync; Executor deletes it too, or a tombstone keeps it from coming back.

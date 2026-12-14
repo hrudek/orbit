@@ -12,6 +12,9 @@ final class OrbitModel {
     /// Earlier versions of each mini-app; `historyRevision` makes views read them again after a change.
     private let history = MiniAppHistory.shared
     private var historyRevision = 0
+    private let deleted = DeletedMiniApps.shared
+    /// Apps deleted on this phone that can be restored, newest first; none with the id of an installed app.
+    private(set) var deletedApps: [DeletedMiniApps.Entry] = []
     /// Shortcuts that open other installed apps, on this phone (Executor does not sync them yet).
     private(set) var shortcuts: [AppShortcut] = []
     /// Mini-apps and shortcuts pinned to the dock (and F's arc) and to the sidebar, on this phone.
@@ -109,13 +112,46 @@ final class OrbitModel {
         historyRevision += 1
     }
 
+    /// Deletes the mini-app; its last version stays in the deleted apps, so it can be restored.
     func delete(id: String) async throws {
-        try await executor.delete(id: id)
+        if let manifest = manifest(id: id) {
+            try deleted.record(manifest, source: executor.source(of: id))
+        }
+        do {
+            try await executor.delete(id: id)
+        } catch {
+            if manifest(id: id) != nil { try? deleted.remove(id: id) }
+            loadDeletedApps()
+            throw error
+        }
         try? history.delete(id: id)
         historyRevision += 1
         pins.remove(.miniApp(id))
         savePins()
         miniAppsChanged()
+    }
+
+    /// Brings a deleted app back under its id, as it was when it was deleted. A T3 Code app keeps going to
+    /// T3 Code for edits. The entry stays when restoring fails.
+    func restoreDeleted(_ entry: DeletedMiniApps.Entry) async throws {
+        try await executor.restore(entry.manifest, source: entry.source)
+        try? deleted.remove(id: entry.id)
+        miniAppsChanged()
+    }
+
+    func forgetDeleted(_ entry: DeletedMiniApps.Entry) {
+        try? deleted.remove(id: entry.id)
+        loadDeletedApps()
+    }
+
+    /// Ids a new app must not take: installed apps and deleted ones that can still be restored.
+    var reservedMiniAppIDs: Set<String> {
+        Set(miniApps.map(\.id)).union(deleted.entries().map(\.id))
+    }
+
+    func loadDeletedApps() {
+        let installed = Set(miniApps.map(\.id))
+        deletedApps = deleted.entries().filter { !installed.contains($0.id) }
     }
 
     // MARK: Shortcuts
@@ -187,6 +223,7 @@ final class OrbitModel {
 
     private func miniAppsChanged() {
         miniApps = miniAppStore.all()
+        loadDeletedApps()
         // Also when a sync removed one: its grants must not pass to a later mini-app with the same id.
         actions.prune(keeping: Set(miniApps.map(\.id)))
         WidgetCenter.shared.reloadAllTimelines()

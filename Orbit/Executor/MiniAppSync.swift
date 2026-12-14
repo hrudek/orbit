@@ -44,6 +44,9 @@ struct ExecutorSyncState: Codable, Equatable, Sendable {
         /// Deleted on the phone; Executor still has to delete it. Blocks a later put from bringing it back.
         var deletedOnPhone = false
         var conflict: Conflict?
+        /// The source the next put sends instead of Orbit's own, e.g. a T3 Code app restored on the phone, so
+        /// its edits keep going to T3 Code. Dropped once the put went through.
+        var publishAs: String?
     }
 
     /// Executor changed a mini-app that was also changed or deleted on the phone.
@@ -414,10 +417,11 @@ final class MiniAppSyncer: Sendable {
                     let value = try await client.perform(ExecutorConfig.Tool.miniAppDelete, input: ["id": .string(id)], approve: approve)
                     state.apps[id] = value["deleted"]?.bool == false ? nil : .init(revision: value["revision"]?.int ?? known.revision)
                 } else if let local = files.withLock({ applier.store.manifest(id: id) }), MiniAppFingerprint.of(local) != known.fingerprint {
-                    let input: JSONValue = ["manifest": try JSONValue.decode(local.encoded()), "source": .string(ExecutorConfig.publishSource),
+                    let source = known.publishAs ?? ExecutorConfig.publishSource
+                    let input: JSONValue = ["manifest": try JSONValue.decode(local.encoded()), "source": .string(source),
                                             "baseRevision": .int(known.revision)]
                     let value = try await client.perform(ExecutorConfig.Tool.miniAppPut, input: input, approve: approve)
-                    state.apps[id] = .init(source: ExecutorConfig.publishSource, revision: value["revision"]?.int ?? known.revision,
+                    state.apps[id] = .init(source: source, revision: value["revision"]?.int ?? known.revision,
                                            fingerprint: MiniAppFingerprint.of(local))
                     report.published.append(id)
                 } else {
@@ -475,6 +479,36 @@ final class MiniAppSyncer: Sendable {
         }
     }
 
+    /// Brings back a mini-app deleted on this phone. It is written in the queue, so a sync never sees the file
+    /// without its state, and never over an installed app with its id. A deletion not yet pushed is withdrawn;
+    /// one Executor already has is answered by a put over it. A conflict stays for the person to settle. A T3
+    /// Code app keeps a T3 source, offline too, and publishes with `T3AppBuildRequest.restoreSource`.
+    func restore(_ manifest: MiniAppManifest, source: String?, publish: Bool) async throws {
+        let id = manifest.id
+        try await queue.run { [self] in
+            var state = stateStore.load()
+            try files.withLock {
+                guard applier.store.manifest(id: id) == nil else { throw MiniAppRestoreError.idTaken(id) }
+                try applier.store.save(manifest)
+            }
+            let t3 = T3AppBuildRequest.isT3Source(source)
+            var known = state.apps[id]
+            if known == nil, publish || t3 {
+                known = .init(revision: 0)
+            }
+            if var app = known {
+                app.deletedOnPhone = false
+                app.fingerprint = nil
+                if t3 {
+                    app.source = source
+                    app.publishAs = T3AppBuildRequest.restoreSource
+                }
+                state.apps[id] = app
+            }
+            try stateStore.save(state)
+        }
+    }
+
     /// Deletes a mini-app on the phone. One Executor has gets a tombstone until the deletion is pushed.
     func delete(id: String) async throws {
         try await queue.run { [self] in
@@ -526,5 +560,15 @@ final class MiniAppSyncer: Sendable {
 
     func state() -> ExecutorSyncState {
         stateStore.load()
+    }
+}
+
+enum MiniAppRestoreError: LocalizedError, Equatable {
+    case idTaken(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .idTaken: "An app with the same id is installed. Delete or rename it first."
+        }
     }
 }

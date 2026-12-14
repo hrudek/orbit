@@ -19,6 +19,9 @@ enum T3AppBuildRequest {
         "t3-code orbit-build \(buildID.uuidString.prefix(8).lowercased())"
     }
 
+    /// The source of a T3 Code app restored on the phone: still a T3 app, so its edits go to T3 Code, but no build's.
+    static let restoreSource = "t3-code orbit-restore"
+
     /// Whether an app was published by a T3 Code thread.
     static func isT3Source(_ source: String?) -> Bool {
         source?.hasPrefix("t3-code") == true
