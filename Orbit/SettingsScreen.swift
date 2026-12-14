@@ -258,22 +258,28 @@ struct SettingsPageView<Content: View>: View {
     @Environment(\.orbitSystemColumnWidth) private var columnWidth
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            content
-                .frame(maxHeight: .infinity)
+        // The trailing edge of the cards is decided here once. The safe area may or may not report the iPhone Duo's
+        // system column, so the page reserves whichever is wider, the inset or the column, never both.
+        GeometryReader { proxy in
+            let inset = proxy.safeAreaInsets.trailing
+            let column = columnWidth > 0 ? max(inset, columnWidth) : 0
+            VStack(spacing: 0) {
+                header
+                content
+                    .frame(maxHeight: .infinity)
+            }
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
+            .padding(.trailing, max(inset, column))
+            .background {
+                // The panel runs to the screen edge, under the Duo's column too, so the column sits on the panel
+                // rather than on the wallpaper; only the cards keep clear of it.
+                Color.clear
+                    .orbitSurface(.panel, in: Rectangle())
+                    .ignoresSafeArea()
+            }
         }
-        .frame(maxWidth: 680)
-        .frame(maxWidth: .infinity)
-        // The iPhone Duo's system column stays free: neither the cards nor the panel reach under it.
-        .padding(.trailing, columnWidth)
-        .ignoresSafeArea(.container, edges: columnWidth > 0 ? .trailing : [])
-        .background {
-            Color.clear
-                .orbitSurface(.panel, in: Rectangle())
-                .padding(.trailing, columnWidth)
-                .ignoresSafeArea(edges: columnWidth > 0 ? [.top, .bottom, .leading] : .all)
-        }
+        .ignoresSafeArea(.container, edges: .trailing)
     }
 
     private var header: some View {
