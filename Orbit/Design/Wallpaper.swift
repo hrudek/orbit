@@ -75,6 +75,9 @@ struct WallpaperView: View {
         ZStack {
             Color.clear
                 .overlay { image(resolved) }
+                .overlay {
+                    if resolved == .photo, photo.image != nil { photoScrim }
+                }
                 .clipped()
                 .id(resolved)
                 .transition(.opacity)
@@ -95,9 +98,22 @@ struct WallpaperView: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
-                    // Keeps the clock and the field readable on any photo.
-                    .overlay(Color.black.opacity(colorScheme == .dark ? 0.35 : 0.08))
             }
+        }
+    }
+
+    /// Keeps the clock and the field readable on any photo: a light veil behind the dark clock in light mode, a dark
+    /// one behind the white clock at night, strongest at the top where the clock sits.
+    private var photoScrim: some View {
+        let night = colorScheme == .dark
+        let tone = night ? Color.black : Color.white
+        return ZStack {
+            if night { Color.black.opacity(0.2) }
+            LinearGradient(stops: [
+                .init(color: tone.opacity(0.4), location: 0),
+                .init(color: tone.opacity(0.3), location: 0.3),
+                .init(color: tone.opacity(0), location: 0.6),
+            ], startPoint: .top, endPoint: .bottom)
         }
     }
 }
