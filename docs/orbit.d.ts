@@ -154,7 +154,7 @@ interface Orbit {
      */
     subscribe(listener: () => void): () => void;
   };
-  /** Writes run at once; delete first asks the user ("Soll diese Aktion wirklich ausgeführt werden?") and rejects with `cancelled` on no. */
+  /** Writes run at once; delete first asks the user ("Do you really want to do this?") and rejects with `cancelled` on no. */
   readonly reminders: {
     create(fields: OrbitReminderFields & { title: string }): Promise<OrbitReminder>;
     update(id: string, patch: OrbitReminderFields): Promise<OrbitReminder>;

@@ -85,7 +85,7 @@ protocol WebSystem: Sendable {
 
 /// What a destructive call asks the user before it runs.
 struct WebConfirmation: Equatable, Sendable {
-    static let question = "Soll diese Aktion wirklich ausgeführt werden?"
+    static let question = "Do you really want to do this?"
     var message: String
     var action: String
 }

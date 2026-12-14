@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings › KI-Anbieter: every provider with its status and the default marked; a provider's details (sign-in or
+/// Settings › AI Providers: every provider with its status and the default marked; a provider's details (sign-in or
 /// API key, model, connection test, default) are one level down in `AIProviderScreen`. Settings shows the same rows.
 struct AIProvidersScreen: View {
     static let onDeviceHint = "Apple Intelligence runs on this device – free and private, but meant for simple apps. Add an API key for more complex apps."
@@ -23,10 +23,10 @@ struct AIProvidersScreen: View {
             }
             Section {
             } footer: {
-                Text("Die Schlüssel liegen nur im Schlüsselbund dieses iPhones, werden nicht synchronisiert und nicht mit Widgets geteilt. Orbit schickt deine Beschreibung direkt an den Anbieter.")
+                Text("Keys stay in this iPhone’s Keychain: they are not synced and not shared with widgets. Orbit sends your request straight to the provider.")
             }
         }
-        .navigationTitle("KI-Anbieter")
+        .navigationTitle("AI Providers")
     }
 }
 
@@ -92,7 +92,7 @@ extension AIProviderKind {
     }
 }
 
-/// Settings › KI-Anbieter › one provider: sign-in or API key (Keychain only), model, connection test and
+/// Settings › AI Providers › one provider: sign-in or API key (Keychain only), model, connection test and
 /// "Make default".
 struct AIProviderScreen: View {
     let kind: AIProviderKind
@@ -109,6 +109,7 @@ struct AIProviderScreen: View {
     @State private var loadingModels = false
     @State private var modelError: String?
     @State private var isDefault = false
+    @State private var confirmingDeleteKey = false
     @Environment(\.orbitTheme) private var theme
 
     enum TestState: Equatable {
@@ -143,7 +144,13 @@ struct AIProviderScreen: View {
             defaultSection
             if masked != nil, kind != .chatgpt, kind != .appleIntelligence {
                 Section {
-                    Button("Schlüssel löschen", role: .destructive, action: deleteKey)
+                    Button("Delete API key", role: .destructive) { confirmingDeleteKey = true }
+                        .confirmationDialog("Delete the \(kind.title) API key?", isPresented: $confirmingDeleteKey,
+                                            titleVisibility: .visible) {
+                            Button("Delete API key", role: .destructive, action: deleteKey)
+                        } message: {
+                            Text("Orbit can’t use \(kind.title) until you add a key again.")
+                        }
                 }
             }
         }
@@ -194,19 +201,19 @@ struct AIProviderScreen: View {
             Text(kind == .chatgpt ? "Account" : "API key")
         } footer: {
             if kind == .chatgpt {
-                Text("Nutzt dein ChatGPT-Abo wie Codex CLI. Diese Anmeldung ist von OpenAI nicht offiziell für andere Apps gedacht und kann jederzeit aufhören zu funktionieren.")
+                Text("Uses your ChatGPT subscription, like Codex CLI. OpenAI does not officially support this sign-in for other apps, so it may stop working at any time.")
             }
         }
     }
 
     private var connectionSection: some View {
         Section("Connection") {
-            Button("Verbindung testen", systemImage: "network", action: testConnection)
+            Button("Test connection", systemImage: "network", action: testConnection)
                 .disabled(test == .running)
             switch test {
             case .idle: EmptyView()
             case .running: ProgressView()
-            case .passed: Label("Verbindung klappt", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            case .passed: Label("Connection works", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             case .failed(let reason): Label(reason, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
             }
         }
@@ -232,15 +239,15 @@ struct AIProviderScreen: View {
     }
 
     @ViewBuilder private var keyRows: some View {
-        LabeledContent("API-Schlüssel") {
-            Text(masked ?? "Nicht hinterlegt")
+        LabeledContent("API key") {
+            Text(masked ?? "Not set")
                 .foregroundStyle(masked == nil ? Color.orange : Color.secondary)
         }
-        SecureField(masked == nil ? "Schlüssel einfügen" : "Neuen Schlüssel einfügen", text: $newKey)
+        SecureField(masked == nil ? "Paste key" : "Paste new key", text: $newKey)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .onSubmit(saveKey)
-        Button(masked == nil ? "Schlüssel speichern" : "Schlüssel ersetzen", action: saveKey)
+        Button(masked == nil ? "Save key" : "Replace key", action: saveKey)
             .disabled(APIKeyMask.normalized(newKey).isEmpty)
     }
 
@@ -376,7 +383,7 @@ struct AIProviderScreen: View {
     }
 }
 
-/// "Mit ChatGPT anmelden": the device code, copied, the verification page in Safari, and polling until the code is
+/// "Sign in with ChatGPT": the device code, copied, the verification page in Safari, and polling until the code is
 /// confirmed; returning to Orbit polls at once.
 private struct ChatGPTSignInRows: View {
     enum Change { case signedIn, signedOut }
@@ -387,6 +394,7 @@ private struct ChatGPTSignInRows: View {
     @State private var phase = Phase.idle
     @State private var login: Task<Void, Never>?
     @State private var waker = ChatGPTPollWaker()
+    @State private var confirmingSignOut = false
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
@@ -404,17 +412,22 @@ private struct ChatGPTSignInRows: View {
 
     var body: some View {
         if signedIn, let account = session.stored() {
-            LabeledContent("Konto", value: account.email ?? "Angemeldet")
+            LabeledContent("Account", value: account.email ?? "Signed in")
             if let plan = account.plan {
-                LabeledContent("Abo", value: plan.capitalized)
+                LabeledContent("Plan", value: plan.capitalized)
             }
-            Button("Abmelden", role: .destructive) {
-                changed(.signedOut) { try session.signOut() }
-            }
+            Button("Sign out", role: .destructive) { confirmingSignOut = true }
+                .confirmationDialog("Sign out of ChatGPT?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+                    Button("Sign out", role: .destructive) {
+                        changed(.signedOut) { try session.signOut() }
+                    }
+                } message: {
+                    Text("Orbit can’t use ChatGPT until you sign in again.")
+                }
         } else {
             switch phase {
             case .idle, .failed:
-                Button("Mit ChatGPT anmelden", systemImage: "person.crop.circle.badge.checkmark", action: start)
+                Button("Sign in with ChatGPT", systemImage: "person.crop.circle.badge.checkmark", action: start)
                 if case .failed(let reason) = phase {
                     Label(reason, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                 }
@@ -422,7 +435,7 @@ private struct ChatGPTSignInRows: View {
                 ProgressView()
             case .waiting(let code):
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Code (kopiert) – auf der Anmeldeseite einfügen:")
+                    Text("Code (copied) – paste it on the sign-in page:")
                         .foregroundStyle(.secondary)
                     Text(code.userCode)
                         .font(.title.monospaced().weight(.semibold))
@@ -431,13 +444,13 @@ private struct ChatGPTSignInRows: View {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { waker.poke() }
                 }
-                Button("Code kopieren", systemImage: "doc.on.doc") { UIPasteboard.general.string = code.userCode }
-                Button("Anmeldeseite öffnen", systemImage: "safari") { openURL(ChatGPTAuth.verificationURL) }
+                Button("Copy code", systemImage: "doc.on.doc") { UIPasteboard.general.string = code.userCode }
+                Button("Open sign-in page", systemImage: "safari") { openURL(ChatGPTAuth.verificationURL) }
                 HStack {
                     ProgressView()
-                    Text("Warte auf Bestätigung …").foregroundStyle(.secondary)
+                    Text("Waiting for confirmation …").foregroundStyle(.secondary)
                 }
-                Button("Abbrechen", role: .cancel) {
+                Button("Cancel", role: .cancel) {
                     login?.cancel()
                     phase = .idle
                 }
@@ -486,7 +499,7 @@ private struct ChatGPTSignInRows: View {
     }
 }
 
-/// The sheet for "Neue Mini-App" and "Mit KI ändern…".
+/// The sheet for "New app" and "Edit with AI …".
 struct MiniAppComposerSheet: View {
     @Bindable var composer: MiniAppComposer
     let provider: AIProviderKind
@@ -560,25 +573,24 @@ struct MiniAppComposerSheet: View {
                     Text(composer.original == nil ? "Ask, tell, or build anything" : "What should change?")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("\(provider.title) turns this into a manifest built from Orbit’s components. Apps only show data Orbit knows and never run code.")
+                        Text(executor.isConnected
+                             ? "Simple apps are built right here by \(provider.title) from Orbit’s components. Bigger apps go to T3 Code, which builds and tests them on your server."
+                             : "\(provider.title) builds the app from Orbit’s components. Apps only show data Orbit knows.")
                         if provider == .appleIntelligence {
                             Text(AIProvidersScreen.onDeviceHint)
                         }
                     }
-                    // The footer fills the empty part of the sheet: a tap there hides the keyboard.
-                    .frame(maxWidth: .infinity, minHeight: 240, alignment: .topLeading)
-                    .contentShape(.rect)
-                    .onTapGesture { focused = false }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            // A tap on the empty part of the sheet hides the keyboard.
+            .background { Color.clear.contentShape(.rect).onTapGesture { focused = false } }
             .onAppear { focused = true }
         case .generating:
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     RequestBubble(text: request)
-                    Label(composer.build?.state == .queued ? "Waiting for another build to finish …"
-                          : "\(provider.title) is building your app …", systemImage: "sparkles")
+                    Label(generatingHeadline, systemImage: "sparkles")
                         .font(.subheadline)
                         .foregroundStyle(theme.primary)
                     if let decision = composer.build?.decision {
@@ -586,21 +598,16 @@ struct MiniAppComposerSheet: View {
                             .font(.footnote)
                             .foregroundStyle(theme.secondary)
                     }
-                    BuildSteps(done: composer.build.map(Self.stepsDone) ?? 0, working: composer.build?.state != .queued)
-                    HStack(spacing: 10) {
-                        Button("Continue in background", systemImage: "arrow.down.right.and.arrow.up.left") {
-                            composer.continueInBackground()
-                            dismiss()
-                        }
-                        .buttonStyle(.borderedProminent)
-                        Button("Cancel", role: .cancel) { composer.cancel() }
-                            .buttonStyle(.bordered)
+                    BuildSteps(state: composer.build?.state ?? .queued)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { generatingActions }
+                        VStack(alignment: .leading, spacing: OrbitSpacing.xs) { generatingActions }
                     }
                     if composer.canSwitchToT3 {
                         Button("Build with T3 Code instead", systemImage: "terminal") { composer.switchToT3() }
                             .buttonStyle(.bordered)
                     }
-                    Text("You can close this sheet. Orbit keeps building, adds the app to Apps and opens it when it is ready.")
+                    Text("You can close this sheet; the build keeps running. Follow progress on Home. Tap the finished build to open it.")
                         .font(.footnote)
                         .foregroundStyle(theme.secondary)
                 }
@@ -616,7 +623,7 @@ struct MiniAppComposerSheet: View {
                 Text(message)
             } actions: {
                 HStack {
-                    Button("OK") { composer.back() }
+                    Button("Edit request") { composer.back() }
                         .buttonStyle(.bordered)
                     Button("Retry", systemImage: "arrow.clockwise") { composer.retry() }
                         .buttonStyle(.borderedProminent)
@@ -644,12 +651,20 @@ struct MiniAppComposerSheet: View {
         }
     }
 
-    private static func stepsDone(_ build: MiniAppBuild) -> Int {
-        switch build.state {
-        case .validating: 1
-        case .dataAccess, .adding, .done: 2
-        default: 0
+    @ViewBuilder private var generatingActions: some View {
+        Button("Continue in background", systemImage: "arrow.down.right.and.arrow.up.left") {
+            composer.continueInBackground()
+            dismiss()
         }
+        .buttonStyle(.borderedProminent)
+        Button("Cancel build", role: .destructive) { composer.cancel() }
+            .buttonStyle(.bordered)
+    }
+
+    /// While queued, a retry notice (such as a connection that dropped) says more than "waiting for another build".
+    private var generatingHeadline: String {
+        guard composer.build?.state == .queued else { return "\(provider.title) is building your app …" }
+        return composer.build?.notice ?? "Waiting for another build to finish …"
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -666,8 +681,9 @@ struct MiniAppComposerSheet: View {
         }
     }
 
+    /// While building, closing the sheet keeps the build running, so the button says "Close", not "Cancel".
     @ViewBuilder private var cancelButton: some View {
-        Button("Cancel") { dismiss() }
+        Button(composer.phase == .generating ? "Close" : "Cancel") { dismiss() }
     }
 
     @ViewBuilder private var confirmButton: some View {
@@ -704,20 +720,16 @@ private struct RequestBubble: View {
     }
 }
 
-/// What building a mini-app does, step by step: the model writes the manifest, Orbit's validator checks it
-/// against the component catalog, and Orbit adds it to Apps.
-private struct BuildSteps: View {
-    /// How many steps are finished.
-    let done: Int
-    /// The model is still working on the next step.
-    let working: Bool
+/// What building a mini-app does, step by step (`BuildState.steps`, the same list the Builds sheet shows).
+struct BuildSteps: View {
+    let state: BuildState
     @Environment(\.orbitTheme) private var theme
 
-    private static let steps = ["Writing the manifest", "Checking against the component catalog", "Adding to Apps"]
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(Self.steps.enumerated()), id: \.offset) { index, step in
+        let done = (state.stepNumber ?? 0) - (state == .done ? 0 : 1)
+        let working = state.isRunning
+        VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
+            ForEach(Array(BuildState.steps.enumerated()), id: \.offset) { index, step in
                 HStack(spacing: 8) {
                     if index < done {
                         Image(systemName: "checkmark.circle.fill")
@@ -729,7 +741,7 @@ private struct BuildSteps: View {
                         Image(systemName: "circle")
                             .foregroundStyle(theme.tertiary)
                     }
-                    Text(step)
+                    Text(step.title)
                         .font(.footnote)
                         .foregroundStyle(index <= done ? theme.primary : theme.secondary)
                 }

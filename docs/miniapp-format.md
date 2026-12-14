@@ -55,7 +55,7 @@ Orbit shows the page full screen under its floating bar. The page talks to Orbit
 - `orbit.reminders.create/update/complete/delete` and `orbit.calendar.create/update/delete` write
   straight to EventKit and resolve to the saved item. Reads and writes need no grant; Orbit asks for
   Reminders or Calendar access on the first call (without it reads come back empty with
-  `access: "denied"`). A delete first shows a native "Soll diese Aktion wirklich ausgeführt werden?"
+  `access: "denied"`). A delete first shows a native "Do you really want to do this?"
   alert naming the item and rejects with `cancelled` on no. Repeating events change one occurrence.
 - `orbit.data.subscribe(listener)` (or the window's `orbit-data-changed` event) fires when reminders
   or calendars change, in the page or elsewhere.

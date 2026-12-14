@@ -277,7 +277,7 @@ final class WebBridge {
             return .reply(WebJSON.json(try await system.updateReminder(id: id, change), timeZone: timeZone))
         case .deleteReminder(let id):
             let reminder = try await system.reminder(id: id)
-            try await ask("„\(reminder.title)“ wird gelöscht.")
+            try await ask("“\(reminder.title)” will be deleted.")
             try await system.deleteReminder(id: id)
             return .reply(.object(["deleted": .bool(true), "id": .string(id)]))
         case .createEvent(let change):
@@ -286,14 +286,14 @@ final class WebBridge {
             return .reply(WebJSON.json(try await system.updateEvent(id: id, change), timeZone: timeZone))
         case .deleteEvent(let id):
             let event = try await system.event(id: id)
-            try await ask("„\(event.title)“ wird aus dem Kalender gelöscht.")
+            try await ask("“\(event.title)” will be deleted from the calendar.")
             try await system.deleteEvent(id: id)
             return .reply(.object(["deleted": .bool(true), "id": .string(id)]))
         }
     }
 
     private func ask(_ message: String) async throws {
-        guard await confirm(WebConfirmation(message: message, action: "Löschen")) else {
+        guard await confirm(WebConfirmation(message: message, action: "Delete")) else {
             throw WebBridgeError(.cancelled, "the user did not confirm")
         }
     }

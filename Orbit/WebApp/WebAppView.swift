@@ -7,22 +7,55 @@ import WebKit
 /// (localStorage, IndexedDB) in a data store per app; the main frame never leaves the page: links open in Safari.
 struct WebAppView: View {
     let app: MiniAppManifest
+    /// The page's own `orbit.close()`.
     let close: () -> Void
+    /// The error screen's Close: leaves the app, like the bar's X.
+    let exit: () -> Void
     @Environment(\.orbitTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
-    @State private var failed = false
+    @State private var phase = Phase.loading
+    /// Bumped by Retry: a new page with a fresh coordinator.
+    @State private var attempt = 0
+    @State private var showsSpinner = false
+
+    enum Phase {
+        case loading, ready, failed
+    }
 
     var body: some View {
         GeometryReader { proxy in
-            if failed {
-                ContentUnavailableView("This app can't run", systemImage: "exclamationmark.triangle",
-                                       description: Text("Orbit could not load this app's page. Close and open the app again."))
-            } else {
-                WebAppContainer(app: app, theme: webTheme(proxy.safeAreaInsets), close: close) {
-                    failed = true
+            if phase == .failed {
+                ContentUnavailableView {
+                    Label("This app can't run", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text("Orbit could not load this app's page.")
+                } actions: {
+                    Button("Retry", systemImage: "arrow.clockwise") {
+                        phase = .loading
+                        attempt += 1
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button("Close", action: exit)
+                        .buttonStyle(.bordered)
                 }
-                .ignoresSafeArea()
+            } else {
+                WebAppContainer(app: app, theme: webTheme(proxy.safeAreaInsets), close: close,
+                                ready: { phase = .ready }, failed: { phase = .failed })
+                    .id(attempt)
+                    .ignoresSafeArea()
+                    .overlay {
+                        if phase == .loading, showsSpinner {
+                            ProgressView()
+                                .accessibilityLabel("Loading \(app.name)")
+                        }
+                    }
             }
+        }
+        // A page usually appears at once; the spinner only shows when it takes longer than 300 ms.
+        .task(id: attempt) {
+            showsSpinner = false
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { showsSpinner = true }
         }
     }
 
@@ -54,6 +87,7 @@ private struct WebAppContainer: UIViewRepresentable {
     let app: MiniAppManifest
     let theme: WebAppTheme
     let close: () -> Void
+    let ready: () -> Void
     let failed: () -> Void
 
     func makeCoordinator() -> WebAppCoordinator {
@@ -63,6 +97,7 @@ private struct WebAppContainer: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let coordinator = context.coordinator
         coordinator.close = close
+        coordinator.ready = ready
         coordinator.failed = failed
         return coordinator.makeWebView(theme: theme)
     }
@@ -116,6 +151,7 @@ final class WebAppHistory {
 final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     let app: MiniAppManifest
     var close: () -> Void = {}
+    var ready: () -> Void = {}
     var failed: () -> Void = {}
     private let bridge: WebBridge
     private var changeObserver: (any NSObjectProtocol)?
@@ -200,6 +236,26 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         Self.lockZoom(webView.scrollView)
+        ready()
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
+        documentFailed(error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+        documentFailed(error)
+    }
+
+    /// The page itself did not load. Cancellations are Orbit's own policy decisions (a link opened in Safari, a
+    /// reload replacing the load) and leave the page as it is.
+    private func documentFailed(_ error: any Error) {
+        let error = error as NSError
+        let cancelled = (error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled)
+            || (error.domain == "WebKitErrorDomain" && error.code == 102) // frame load interrupted by policy change
+        guard !cancelled else { return }
+        log.error("\(app.id): page failed to load: \(error.localizedDescription)")
+        failed()
     }
 
     private func load() {
@@ -274,7 +330,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         return await withCheckedContinuation { continuation in
             let alert = UIAlertController(title: WebConfirmation.question, message: confirmation.message, preferredStyle: .alert)
             let question = PendingQuestion(alert: alert, continuation: continuation)
-            alert.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { _ in question.answer(false) })
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in question.answer(false) })
             alert.addAction(UIAlertAction(title: confirmation.action, style: .destructive) { _ in question.answer(true) })
             pendingQuestion = question
             presenter.present(alert, animated: true)

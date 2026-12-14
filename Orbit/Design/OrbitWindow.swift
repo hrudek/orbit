@@ -102,24 +102,6 @@ extension OrbitWindow where Actions == EmptyView {
     }
 }
 
-/// The capsule "✦ Edit" button windows show for a change by AI.
-struct OrbitEditButton: View {
-    let action: () -> Void
-    @Environment(\.orbitTheme) private var theme
-
-    var body: some View {
-        Button(action: action) {
-            Label("Edit", systemImage: "sparkles")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(theme.accent)
-                .padding(.horizontal, 12)
-                .frame(height: 32)
-                .background(theme.accent.opacity(0.14), in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 /// The round "More" (ellipsis) label for a window's menu.
 struct OrbitMoreLabel: View {
     @Environment(\.orbitTheme) private var theme

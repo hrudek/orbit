@@ -16,7 +16,7 @@ struct ShortcutEditor: View {
 
     let original: AppShortcut?
     let existingIDs: Set<String>
-    let save: (AppShortcut) -> Void
+    let save: (AppShortcut) throws -> Void
     let searchAppIcons: @MainActor (String) async throws -> [AppStoreIcon.App]
     @State private var name: String
     @State private var icon: String
@@ -29,6 +29,7 @@ struct ShortcutEditor: View {
     @State private var appStoreID: Int?
     @State private var findingIcon = false
     @State private var search = ""
+    @State private var saveError: String?
     @Environment(\.dismiss) private var dismiss
 
     static let colors: [MiniAppColor] = [MiniAppColor.Name.blue, .indigo, .purple, .pink, .red, .orange, .yellow, .green, .mint,
@@ -36,7 +37,7 @@ struct ShortcutEditor: View {
 
     init(original: AppShortcut?, existingIDs: Set<String>,
          searchAppIcons: @escaping @MainActor (String) async throws -> [AppStoreIcon.App] = { _ in [] },
-         save: @escaping (AppShortcut) -> Void) {
+         save: @escaping (AppShortcut) throws -> Void) {
         self.searchAppIcons = searchAppIcons
         self.original = original
         self.existingIDs = existingIDs
@@ -79,14 +80,27 @@ struct ShortcutEditor: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        guard let draft else { return }
-                        save(draft)
-                        dismiss()
-                    }
-                    .disabled(draft == nil)
+                    Button("Save", action: commit)
+                        .disabled(draft == nil)
                 }
             }
+            .alert("Couldn't save shortcut", isPresented: Binding { saveError != nil } set: { if !$0 { saveError = nil } }) {
+                Button("Retry", action: commit)
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(saveError ?? "")
+            }
+        }
+    }
+
+    /// Saves the draft and closes the sheet only when that worked; on failure the fields stay as they are.
+    private func commit() {
+        guard let draft else { return }
+        do {
+            try save(draft)
+            dismiss()
+        } catch {
+            saveError = error.localizedDescription
         }
     }
 
@@ -141,6 +155,7 @@ struct ShortcutEditor: View {
         } header: {
             Text("Opens")
         } footer: {
+            if let missing { Text(missing).foregroundStyle(.orange) }
             switch kind {
             case .link:
                 Text("An app’s URL scheme such as spotify:// or a web link. If the app isn’t installed or the link is wrong, Orbit says so when you open it.")
@@ -175,7 +190,7 @@ struct ShortcutEditor: View {
                     if AppShortcut.validIcon(new) != nil, new != original?.icon, new != picked { showsAppIcon = false }
                 }
             ScrollView(.horizontal) {
-                HStack(spacing: 10) {
+                HStack(spacing: 0) {
                     ForEach(Self.colors, id: \.self) { color in
                         Button { tint = color } label: {
                             Circle()
@@ -186,17 +201,31 @@ struct ShortcutEditor: View {
                                         Image(systemName: "checkmark")
                                             .font(.caption.weight(.bold))
                                             .foregroundStyle(.white)
+                                            .shadow(color: .black.opacity(0.45), radius: 1)
                                     }
                                 }
+                                .orbitHitTarget()
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(color.string)
+                        .accessibilityAddTraits(tint == color ? .isSelected : [])
                     }
                 }
-                .padding(.vertical, 4)
             }
             .scrollIndicators(.hidden)
         }
+    }
+
+    /// Why Save is off, once the person has typed something: one line under the fields.
+    private var missing: String? {
+        guard draft == nil, edited else { return nil }
+        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Enter a shortcut name." }
+        return kind == .link ? "Enter a link with a scheme, such as spotify:// or https://." : "Enter the name of the shortcut to run."
+    }
+
+    /// Something was typed or picked, so a hint about a missing field helps instead of nagging an empty form.
+    private var edited: Bool {
+        !(name.isEmpty && link.isEmpty && shortcutName.isEmpty) || original != nil
     }
 
     /// The shortcut as entered, or nil while the name or the target is missing or the link is not a link.
@@ -263,6 +292,8 @@ struct AppIconSearch: View {
     @State private var results: [AppStoreIcon.App]?
     @State private var failure: String?
     @State private var searching = false
+    /// The query the shown results belong to.
+    @State private var searched: String?
     @State private var running: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
 
@@ -277,12 +308,14 @@ struct AppIconSearch: View {
                 }
                 Section {
                     if searching {
-                        ProgressView()
+                        Label { Text("Searching App Store …") } icon: { ProgressView() }
+                            .foregroundStyle(.secondary)
                     } else if let failure {
                         Text(failure)
                             .foregroundStyle(.secondary)
-                    } else if results?.isEmpty == true {
-                        Text("No apps found.")
+                        Button("Retry", systemImage: "arrow.clockwise", action: run)
+                    } else if results?.isEmpty == true, let searched {
+                        Text("No apps found for “\(searched)”.")
                             .foregroundStyle(.secondary)
                     }
                     ForEach(results ?? [], id: \.trackId) { app in
@@ -319,6 +352,11 @@ struct AppIconSearch: View {
     /// Searches for the query as it is now; a newer search cancels this one, and its results never arrive late.
     private func run() {
         running?.cancel()
+        results = nil
+        failure = nil
+        searching = false
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return }
         searching = true
         running = Task {
             let outcome: Result<[AppStoreIcon.App], any Error>
@@ -332,7 +370,7 @@ struct AppIconSearch: View {
             switch outcome {
             case .success(let apps):
                 results = apps
-                failure = nil
+                searched = query
             case .failure(let error):
                 failure = error.localizedDescription
             }

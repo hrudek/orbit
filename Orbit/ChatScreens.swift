@@ -12,7 +12,12 @@ struct ChatSheet<Builder: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.orbitTheme) private var theme
     @Environment(\.orbitSystemColumn) private var hasSystemColumn
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
+    /// The end of the conversation is in view: new replies scroll in. Scrolled up to read, a "New reply" button
+    /// appears instead.
+    @State private var followsEnd = true
+    @State private var hasUnseenReply = false
     private let keyboard = KeyboardState.shared
 
     var body: some View {
@@ -35,13 +40,42 @@ struct ChatSheet<Builder: View>: View {
                     .padding()
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentSize.height - geometry.visibleRect.maxY < 80
+                } action: { _, atEnd in
+                    followsEnd = atEnd
+                    if atEnd { hasUnseenReply = false }
+                }
                 .onChange(of: session.messages.count) {
-                    if let last = session.messages.last?.id {
-                        withAnimation { proxy.scrollTo(last, anchor: .bottom) }
+                    guard let last = session.messages.last else { return }
+                    if followsEnd || last.role == .user {
+                        scroll(proxy, to: last.id)
+                    } else {
+                        hasUnseenReply = true
                     }
                 }
                 .onChange(of: session.phase) {
-                    if session.isWorking { withAnimation { proxy.scrollTo("working", anchor: .bottom) } }
+                    if session.isWorking, followsEnd {
+                        scroll(proxy, to: "working")
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if hasUnseenReply, let last = session.messages.last?.id {
+                        Button {
+                            hasUnseenReply = false
+                            scroll(proxy, to: last)
+                        } label: {
+                            Label("New reply", systemImage: "arrow.down")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(theme.primary)
+                                .padding(.horizontal, OrbitSpacing.s)
+                                .frame(height: OrbitSpacing.smallControl)
+                                .orbitSurface(.panel, in: Capsule())
+                                .orbitHitTarget()
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.bottom, OrbitSpacing.xs)
+                    }
                 }
             }
             .safeAreaInset(edge: .bottom) { inputBar }
@@ -63,6 +97,15 @@ struct ChatSheet<Builder: View>: View {
         .sheet(item: $composer) { builder($0) }
     }
 
+    /// Scrolls smoothly, or jumps with Reduce Motion.
+    private func scroll(_ proxy: ScrollViewProxy, to id: some Hashable) {
+        if reduceMotion {
+            proxy.scrollTo(id, anchor: .bottom)
+        } else {
+            withAnimation(.smooth(duration: OrbitMotion.standard)) { proxy.scrollTo(id, anchor: .bottom) }
+        }
+    }
+
     private var inputBar: some View {
         HStack(alignment: .bottom, spacing: 10) {
             TextField("Ask a follow-up", text: $session.input, axis: .vertical)
@@ -79,8 +122,9 @@ struct ChatSheet<Builder: View>: View {
                     Image(systemName: "stop.fill")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(theme.onAccent)
-                        .frame(width: 32, height: 32)
+                        .frame(width: OrbitSpacing.smallControl, height: OrbitSpacing.smallControl)
                         .background(theme.accent, in: Circle())
+                        .orbitHitTarget()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Stop")
@@ -91,17 +135,18 @@ struct ChatSheet<Builder: View>: View {
                     Image(systemName: "arrow.up")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(theme.onAccent)
-                        .frame(width: 32, height: 32)
+                        .frame(width: OrbitSpacing.smallControl, height: OrbitSpacing.smallControl)
                         .background(session.canSend ? theme.accent : theme.tertiary, in: Circle())
+                        .orbitHitTarget()
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!session.canSend)
                 .accessibilityLabel("Send")
             }
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 8)
-        .padding(.vertical, 4)
+        .padding(.leading, OrbitSpacing.m)
+        .padding(.trailing, OrbitSpacing.xxs)
         .orbitSurface(.field, radius: 24)
         .padding(.horizontal)
         .padding(.bottom, 8)
@@ -147,7 +192,7 @@ private struct ChatMessageRow: View {
                     .foregroundStyle(theme.onAccent)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
-                    .background(theme.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .background(theme.accent, in: RoundedRectangle(cornerRadius: theme.messageRadius, style: .continuous))
                     .textSelection(.enabled)
             }
         case .assistant:
@@ -165,6 +210,13 @@ private struct ChatMessageRow: View {
                         .buttonStyle(.bordered)
                 }
                 card
+                if message.failed, let question {
+                    Button("Edit question", systemImage: "pencil") { session.input = question }
+                        .font(.caption)
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(theme.accent)
+                        .accessibilityHint("Puts the question back in the field without sending it")
+                }
                 if message.canBecomeMiniApp {
                     Button("Make this an app", systemImage: "sparkles") { session.makeMiniApp(from: message) }
                         .font(.caption)
@@ -174,6 +226,12 @@ private struct ChatMessageRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// The question this answer replies to: the last message the person sent before it.
+    private var question: String? {
+        guard let index = session.messages.firstIndex(where: { $0.id == message.id }) else { return nil }
+        return session.messages[..<index].last { $0.role == .user }?.text
     }
 
     private var answer: some View {
@@ -189,20 +247,26 @@ private struct ChatMessageRow: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .orbitSurface(.row, radius: 18)
+        .orbitSurface(.row, radius: theme.messageRadius)
         .padding(.trailing, 32)
     }
 
     @ViewBuilder private var card: some View {
         switch message.card {
-        case .confirmDelete, .confirmDeleteShortcut:
-            HStack(spacing: 10) {
+        case .confirmDelete(let app):
+            CardButtons {
                 Button("Delete", role: .destructive) { session.confirmDelete(in: message) }
                     .buttonStyle(.borderedProminent)
                     .tint(.red)
-                Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
-                    .buttonStyle(.bordered)
-            }
+                    .accessibilityLabel("Delete \(app.name)")
+            } cancel: { cancel }
+        case .confirmDeleteShortcut(let shortcut):
+            CardButtons {
+                Button("Delete", role: .destructive) { session.confirmDelete(in: message) }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                    .accessibilityLabel("Delete the shortcut \(shortcut.name)")
+            } cancel: { cancel }
         case .choose(_, let apps):
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(apps) { app in
@@ -212,13 +276,11 @@ private struct ChatMessageRow: View {
                 Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
                     .buttonStyle(.borderless)
             }
-        case .confirmExecutor:
-            HStack(spacing: 10) {
-                Button("Confirm") { session.confirmExecutor(in: message) }
+        case .confirmExecutor(let confirmation):
+            CardButtons {
+                Button("Run \(confirmation.tool)") { session.confirmExecutor(in: message) }
                     .buttonStyle(.borderedProminent)
-                Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
-                    .buttonStyle(.bordered)
-            }
+            } cancel: { cancel }
         case .chooseAppIcon(_, let apps):
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(apps.enumerated()), id: \.element.trackId) { index, app in
@@ -231,22 +293,51 @@ private struct ChatMessageRow: View {
                     .buttonStyle(.borderless)
             }
         case .offerRestore:
-            HStack(spacing: 10) {
+            CardButtons {
                 Button("Restore") { session.restoreOffered(in: message) }
                     .buttonStyle(.borderedProminent)
                 Button("Build new") { session.buildOffered(in: message) }
                     .buttonStyle(.bordered)
             }
-        case .confirmFallback:
-            HStack(spacing: 10) {
-                Button("Yes, do that") { session.confirmFallback(in: message) }
+        case .confirmFallback(let shortcut, _):
+            CardButtons {
+                Button("Add shortcut “\(shortcut.name)”") { session.confirmFallback(in: message) }
                     .buttonStyle(.borderedProminent)
-                Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
-                    .buttonStyle(.bordered)
-            }
+            } cancel: { cancel }
         case nil:
             EmptyView()
         }
+    }
+
+    private var cancel: some View {
+        Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
+            .buttonStyle(.bordered)
+    }
+}
+
+/// A confirmation card's buttons: side by side, stacked when a long action name doesn't fit.
+private struct CardButtons<Primary: View, Cancel: View>: View {
+    let primary: Primary
+    let cancel: Cancel
+
+    init(@ViewBuilder primary: () -> Primary, @ViewBuilder cancel: () -> Cancel) {
+        self.primary = primary()
+        self.cancel = cancel()
+    }
+
+    var body: some View {
+        // Large bordered buttons are at least 44 pt tall, so each one is a full tap target.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { primary; cancel }
+            VStack(alignment: .leading, spacing: OrbitSpacing.xs) { primary; cancel }
+        }
+        .controlSize(.large)
+    }
+}
+
+extension CardButtons where Cancel == EmptyView {
+    init(@ViewBuilder primary: () -> Primary) {
+        self.init(primary: primary) { EmptyView() }
     }
 }
 

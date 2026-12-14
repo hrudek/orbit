@@ -271,8 +271,8 @@ struct WebAppGenerationTests {
         let system = prompt.system(format: .web, interactive: true)
         #expect(system.contains(MiniAppPrompt.webGuide))
         for text in ["orbit.data.get({source: 'reminders'})", "orbit.data.get({source: 'calendar', from, to})", "orbit.reminders.complete(id",
-                     "orbit.calendar.create(", "Soll diese Aktion wirklich ausgeführt werden?", "cancelled", "orbit.data.subscribe",
-                     "orbit.theme", "orbit.close()", "https://cdn.jsdelivr.net/npm/chart.js", "localStorage", "Safari",
+                     "orbit.calendar.create(", "Do you really want to do this?", "cancelled", "orbit.data.subscribe",
+                     "orbit.theme", "orbit.close()", "orbit.haptic(style)", "https://cdn.jsdelivr.net/npm/chart.js", "localStorage", "Safari",
                      "Plain http", "--orbit-safe-top", "orbit-theme", "permission_denied",
                      "calendar.today.count", "## Web apps", "bridgeVersion"] {
             #expect(system.contains(text), "\(text)")
