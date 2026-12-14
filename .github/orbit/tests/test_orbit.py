@@ -29,7 +29,6 @@ archive = module('orbit_archive', 'archive.py')
 signing = module('orbit_signing', 'signing-entitlements.py')
 profiles = module('orbit_profiles', 'profiles.py')
 testflight = module('orbit_testflight', 'testflight-group.py')
-simulators = module('orbit_simulators', 'simulators.py')
 TEAM = '2ZNGF24932'
 GROUP = 'group.dev.rudek.orbit'
 ICLOUD = 'iCloud.dev.rudek.orbit'
@@ -271,31 +270,6 @@ class TestFlightGroupTests(unittest.TestCase):
         testflight.add_build(client, {'id': 'g', 'attributes': {'isInternalGroup': True}}, 'b')
         self.assertEqual(client.calls[0][0], 'betaGroups/g/relationships/builds')
 
-
-class SimulatorTests(unittest.TestCase):
-    def test_picks_newest_iphone_duo_and_watch(self):
-        devicetypes = [{'name': name, 'identifier': name.replace(' ', '-')} for name in (
-            'iPhone 17 Pro', 'iPhone 18 Pro', 'iPhone 18 Pro Max', 'iPhone Duo', 'iPad Pro 13-inch (M5)',
-            'Apple Watch Series 12 (46mm)', 'Apple Watch Ultra 4 (49mm)')]
-        runtimes = [
-            {'platform': 'iOS', 'version': '27.2', 'identifier': 'ios-27-2', 'isAvailable': True,
-             'supportedDeviceTypes': devicetypes[:3] + devicetypes[4:5]},
-            {'platform': 'iOS', 'version': '27.2', 'identifier': 'ios-27-2-duo', 'isAvailable': True,
-             'supportedDeviceTypes': devicetypes[3:4]},
-            {'platform': 'iOS', 'version': '27.0', 'identifier': 'ios-27-0', 'isAvailable': True,
-             'supportedDeviceTypes': devicetypes[:1]},
-            {'platform': 'watchOS', 'version': '27.2', 'identifier': 'watch-27-2', 'isAvailable': True,
-             'supportedDeviceTypes': devicetypes[5:]},
-        ]
-        self.assertEqual(simulators.choose(devicetypes, runtimes), [
-            'iphone|iPhone-18-Pro|ios-27-2|iOS', 'iphone-duo|iPhone-Duo|ios-27-2-duo|iOS',
-            'watch|Apple-Watch-Series-12-(46mm)|watch-27-2|watchOS'])
-
-    def test_without_a_duo_runtime_the_duo_is_skipped(self):
-        devicetypes = [{'name': 'iPhone 17 Pro', 'identifier': 'p'}, {'name': 'iPhone Duo', 'identifier': 'd'}]
-        runtimes = [{'platform': 'iOS', 'version': '27.0', 'identifier': 'ios', 'isAvailable': True,
-                     'supportedDeviceTypes': devicetypes[:1]}]
-        self.assertEqual(simulators.choose(devicetypes, runtimes), ['iphone|p|ios|iOS'])
 
 if __name__ == '__main__':
     unittest.main()

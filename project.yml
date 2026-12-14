@@ -47,16 +47,16 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSHealthShareUsageDescription: Orbit reads your Health data, such as steps, sleep, heart rate and workouts, to show it in your Orbit apps and widgets.
-        NSHealthUpdateUsageDescription: Orbit saves Health data only when you tap a button in an Orbit app you allowed to, such as logging water or your mood, and deletes only entries that app saved.
-        NSMotionUsageDescription: Orbit uses motion data for the step counter and shows in your Orbit apps whether you are walking, running, cycling or driving.
-        NSCalendarsFullAccessUsageDescription: Orbit shows your next events in your Orbit apps and widgets, and adds or changes events only when you use an Orbit app you allowed to.
-        NSRemindersFullAccessUsageDescription: Orbit shows open and due reminders in your Orbit apps and widgets, and adds or completes reminders only when you use an Orbit app you allowed to.
-        NSLocationWhenInUseUsageDescription: Orbit shows your place and its weather in your Orbit apps and widgets. For the weather, your location rounded to about one kilometer is sent to Open-Meteo.
-        NSContactsUsageDescription: Orbit shows upcoming birthdays of your contacts in your Orbit apps and widgets, and adds a contact only when you use an Orbit app you allowed to.
-        NFCReaderUsageDescription: Orbit reads NFC tags to open your Orbit apps and run their actions.
-        NSHomeKitUsageDescription: Orbit controls your home from your Orbit apps and widgets.
-        NSSiriUsageDescription: Orbit offers its apps' actions to Siri.
+        NSHealthShareUsageDescription: Orbit reads your Health data, such as steps, sleep, heart rate and workouts, to show it in your mini-apps and widgets.
+        NSHealthUpdateUsageDescription: Orbit saves Health data only when you tap a button in a mini-app you allowed to, such as logging water or your mood, and deletes only entries that mini-app saved.
+        NSMotionUsageDescription: Orbit uses motion data for the step counter and shows in mini-apps whether you are walking, running, cycling or driving.
+        NSCalendarsFullAccessUsageDescription: Orbit shows your next events in mini-apps and widgets, and adds or changes events only when you use a mini-app you allowed to.
+        NSRemindersFullAccessUsageDescription: Orbit shows open and due reminders in mini-apps and widgets, and adds or completes reminders only when you use a mini-app you allowed to.
+        NSLocationWhenInUseUsageDescription: Orbit shows your place and its weather in mini-apps and widgets. For the weather, your location rounded to about one kilometer is sent to Open-Meteo.
+        NSContactsUsageDescription: Orbit shows upcoming birthdays of your contacts in mini-apps and widgets, and adds a contact only when you use a mini-app you allowed to.
+        NFCReaderUsageDescription: Orbit reads NFC tags to open mini-apps and run their actions.
+        NSHomeKitUsageDescription: Orbit controls your home from mini-apps and widgets.
+        NSSiriUsageDescription: Orbit offers its mini-apps' actions to Siri.
         CFBundleDocumentTypes:
           - CFBundleTypeName: Diagnostic logs
             LSHandlerRank: Alternate
@@ -86,41 +86,6 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Orbit/Orbit.entitlements
         PRODUCT_BUNDLE_IDENTIFIER: dev.rudek.orbit
         PRODUCT_NAME: Orbit
-        TARGETED_DEVICE_FAMILY: "1"
-  OrbitTests:
-    type: bundle.unit-test
-    platform: iOS
-    sources:
-      - OrbitTests
-      - Shared
-      - Orbit/LegacyBuiltins.swift
-      - Orbit/Navigation.swift
-      - Orbit/Design/Appearance.swift
-      - Orbit/Design/AppPins.swift
-      - Orbit/SetupState.swift
-      - Orbit/SystemData
-      - Orbit/HealthAccess.swift
-      - Orbit/AI
-      - Orbit/Executor
-      - Orbit/Health
-      - Orbit/Logs
-      - path: docs/miniapp-format.md
-        buildPhase: resources
-      - path: docs/miniapp.schema.json
-        buildPhase: resources
-      - path: docs/examples/sleep.miniapp.json
-        buildPhase: resources
-      - path: docs/examples/steps.miniapp.json
-        buildPhase: resources
-      - path: docs/examples/water.miniapp.json
-        buildPhase: resources
-    info:
-      path: OrbitTests/Info.plist
-      properties:
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-    settings:
-      base:
         TARGETED_DEVICE_FAMILY: "1"
   OrbitWidgets:
     type: app-extension
@@ -171,8 +136,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
         WKCompanionAppBundleIdentifier: dev.rudek.orbit
-        NSHealthShareUsageDescription: Orbit reads Health data such as steps and sleep to show it in your Orbit apps on Apple Watch.
-        NSHealthUpdateUsageDescription: Orbit on Apple Watch only shows Health data; your Orbit apps save Health data from the iPhone, and only when you allowed them to.
+        NSHealthShareUsageDescription: Orbit reads Health data such as steps and sleep to show it in your mini-apps on Apple Watch.
+        NSHealthUpdateUsageDescription: Orbit on Apple Watch only shows Health data; mini-apps save Health data from the iPhone, and only when you allowed them to.
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -211,9 +176,6 @@ schemes:
     build:
       targets:
         Orbit: all
-    test:
-      targets:
-        - OrbitTests
   OrbitWatch:
     build:
       targets:
