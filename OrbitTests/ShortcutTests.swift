@@ -110,6 +110,18 @@ struct ShortcutCatalogTests {
         #expect(ShortcutCatalog.entry(named: "Meine Bank") == nil)
         #expect(ShortcutCatalog.entry(for: URL(string: "spotify://album")!)?.id == "spotify")
         #expect(ShortcutCatalog.search("spo").map(\.id) == ["spotify"])
+        #expect(ShortcutCatalog.entry(named: "iOS-Files-App")?.id == "files")
+        #expect(ShortcutCatalog.entry(named: "Dateien")?.id == "files")
+        #expect(ShortcutCatalog.entry(named: "die Einstellungen-App") == nil)
+        #expect(ShortcutCatalog.entry(named: "Messenger") == nil, "Two letters off is a suggestion, not a match")
+    }
+
+    @Test func suggestsTheClosestNames() {
+        #expect(ShortcutCatalog.closest(to: "Datein") == ["Dateien"])
+        #expect(ShortcutCatalog.closest(to: "Fles") == ["Files"])
+        #expect(ShortcutCatalog.closest(to: "Erinerungn") == ["Erinnerungen"])
+        #expect(ShortcutCatalog.closest(to: "Zzyzx Planner").isEmpty)
+        #expect(ShortcutCatalog.closest(to: "Meine Bank").isEmpty)
     }
 
     @Test func entriesAreValid() {
@@ -155,6 +167,22 @@ struct ShortcutRoutingTests {
     ] as [(String, String, PinPlace?)])
     func adds(_ prompt: String, _ name: String, _ pin: PinPlace?) {
         #expect(command(prompt) == ShortcutCommand(action: .add, name: name, pin: pin))
+    }
+
+    /// Platform words, "-App", separable verb particles and the next clause stay out of the name.
+    @Test("Real phrasings name only the app", arguments: [
+        ("erstelle einen Shortcut zu der iOS-Files-App und pinne es im Dock fest", ShortcutCommand.Action.add, "Files", PinPlace?.some(.dock)),
+        ("leg mir Spotify ins Dock", .pin, "Spotify", .dock),
+        ("pinne Claude ans Dock", .pin, "Claude", .dock),
+        ("Shortcut für die Einstellungen-App", .add, "Einstellungen", nil),
+        ("add Files to my dock", .pin, "Files", .dock),
+        ("erstelle eine Verknüpfung zur Dateien-App und leg sie ins Dock", .add, "Dateien", .dock),
+        ("füge einen Shortcut zu Spotify hinzu und pinne ihn in der Seitenleiste fest", .add, "Spotify", .sidebar),
+        ("create a shortcut for the iPhone Notes app and then pin it to the sidebar", .add, "Notes", .sidebar),
+        ("pinne die Apple-Musik-App im Dock fest", .pin, "Musik", .dock),
+    ] as [(String, ShortcutCommand.Action, String, PinPlace?)])
+    func realPhrasings(_ prompt: String, _ action: ShortcutCommand.Action, _ name: String, _ pin: PinPlace?) {
+        #expect(command(prompt) == ShortcutCommand(action: action, name: name, pin: pin))
     }
 
     @Test func addWithALink() {
@@ -278,8 +306,10 @@ struct ShortcutChatTests {
 
     private let data = FakeChatData(context: DataContext(snapshot: DataSnapshot(points: [:]), locale: Locale(identifier: "en_US")))
 
-    private func session(_ engine: any ChatEngine, _ recorder: Recorder) -> ChatSession {
-        let session = ChatSession(apps: { [sleepApp] }, shortcuts: { recorder.shortcuts }, synced: { false }) { engine }
+    private func session(_ engine: any ChatEngine, _ recorder: Recorder,
+                         fast: (@MainActor () throws -> any ChatEngine)? = nil) -> ChatSession {
+        let session = ChatSession(apps: { [sleepApp] }, shortcuts: { recorder.shortcuts }, synced: { false },
+                                  makeFastEngine: fast) { engine }
         session.actions = ChatActions(
             build: { _, _ in recorder.built += 1 },
             delete: { recorder.deletedMiniApps.append($0) },
@@ -421,6 +451,12 @@ struct ShortcutChatTests {
         ("add a shortcut to the Claude app", "claude"),
         ("erstelle mir einen Shortcut zur ChatGPT-App und lege ihn auf meinen Dock", "chatgpt"),
         ("Shortcut für Chat GPT erstellen", "chatgpt"),
+        ("erstelle einen Shortcut zu der iOS-Files-App und pinne es im Dock fest", "files"),
+        ("erstelle eine Verknüpfung zur Dateien-App", "files"),
+        ("add Files to my dock", "files"),
+        ("leg mir Spotify ins Dock", "spotify"),
+        ("pinne Claude ans Dock", "claude"),
+        ("pinne die Apple-Musik-App im Dock fest", "music"),
     ])
     func wellKnownApps(_ prompt: String, _ id: String) {
         let recorder = Recorder()
@@ -453,6 +489,99 @@ struct ShortcutChatTests {
         #expect(recorder.shortcuts.map(\.target) == [.shortcut("Zzyzx Planner")])
         #expect(recorder.pins.dock == [.shortcut(recorder.shortcuts[0].id)])
         #expect(chat.messages.last?.text.contains("Kurzbefehl „Zzyzx Planner“") == true)
+    }
+
+    @Test func theExactReportedSentenceAddsFilesAndPinsIt() {
+        let recorder = Recorder()
+        let chat = session(DemoChat.engine(data: data), recorder)
+        chat.send("erstelle einen Shortcut zu der iOS-Files-App und pinne es im Dock fest")
+        #expect(recorder.shortcuts.map(\.target) == [.url("shareddocuments://")])
+        #expect(recorder.pins.dock == [.shortcut(recorder.shortcuts[0].id)])
+        #expect(chat.messages.last?.card == nil)
+    }
+
+    @Test func aNearMissSuggestsTheClosestApp() {
+        let recorder = Recorder()
+        let chat = session(DemoChat.engine(data: data), recorder)
+        chat.send("füge einen Shortcut zu Fles hinzu")
+        #expect(chat.messages.last?.text.hasPrefix("Meintest du „Files“?") == true)
+        chat.send("Files")
+        #expect(recorder.shortcuts.map(\.catalogID) == ["files"])
+    }
+
+    // MARK: The fast model reads every prompt when a provider calls tools
+
+    static let reported = "erstelle einen Shortcut zu der iOS-Files-App und pinne es im Dock fest"
+
+    struct Offline: ChatModel {
+        func respond(_ request: ChatModelRequest) async throws -> ChatModelReply { throw AIError.network("offline") }
+    }
+
+    @Test func theFastModelReadsTheFirstPromptAndTheInstantPillStays() async {
+        let recorder = Recorder()
+        let fast = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "s", name: "manage_shortcut", arguments: [
+            "action": "add", "name": "Files", "pin": "dock",
+        ])])])
+        let main = ScriptedChatModel([])
+        let chat = session(ToolChatEngine(model: main, data: data), recorder, fast: { ToolChatEngine(model: fast, data: self.data) })
+        let run = chat.send(Self.reported)
+        #expect(run != nil)
+        #expect(chat.routing, "The home screen shows Working … meanwhile")
+        await run?.value
+        #expect(!chat.routing)
+        #expect(fast.requests.count == 1)
+        #expect(fast.requests.first?.tools.contains { $0.name == "manage_shortcut" } == true)
+        #expect(main.requests.isEmpty)
+        #expect(recorder.shortcuts.map(\.target) == [.url("shareddocuments://")])
+        #expect(recorder.pins.dock == [.shortcut("files")])
+        #expect(chat.silentSuccess != nil, "A finished instant action shows only the pill")
+    }
+
+    @Test func laterTurnsUseTheMainModel() async {
+        let recorder = Recorder()
+        let fast = ScriptedChatModel([ChatModelReply(text: "Hi!")])
+        let main = ScriptedChatModel([ChatModelReply(text: "Sure.")])
+        let chat = session(ToolChatEngine(model: main, data: data), recorder, fast: { ToolChatEngine(model: fast, data: self.data) })
+        await chat.send("hello")?.value
+        #expect(chat.silentSuccess == nil, "A real answer opens the chat")
+        let next = chat.send("and pin Spotify to the dock")
+        #expect(!chat.routing)
+        await next?.value
+        #expect(fast.requests.count == 1)
+        #expect(main.requests.count == 1)
+    }
+
+    @Test func offlineTheRuleRouterStepsIn() async {
+        let recorder = Recorder()
+        let main = ScriptedChatModel([])
+        let chat = session(ToolChatEngine(model: main, data: data), recorder, fast: { ToolChatEngine(model: Offline(), data: self.data) })
+        await chat.send(Self.reported)?.value
+        #expect(recorder.shortcuts.map(\.catalogID) == ["files"])
+        #expect(recorder.pins.dock == [.shortcut("files")])
+        #expect(chat.silentSuccess != nil)
+    }
+
+    @Test func withoutAProviderTheRuleRouterDecides() {
+        struct NoKey: Error {}
+        let recorder = Recorder()
+        let chat = session(DemoChat.engine(data: data), recorder, fast: { throw NoKey() })
+        #expect(chat.send(Self.reported) == nil)
+        #expect(recorder.shortcuts.map(\.catalogID) == ["files"])
+        let onDevice = session(DemoChat.engine(data: data), Recorder(), fast: { DemoChat.engine(data: self.data) })
+        #expect(onDevice.send("pin Spotify to the dock") == nil, "A model without tools leaves it to the rules")
+    }
+
+    @Test func theFastModelHandsChangesToTheBuilder() async {
+        let recorder = Recorder()
+        let fast = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "b", name: "build_miniapp", arguments: [
+            "instruction": "Show deep sleep too", "app": "Sleep",
+        ])])])
+        let chat = session(DemoChat.engine(data: data), recorder, fast: { ToolChatEngine(model: fast, data: self.data) })
+        var changed: MiniAppRef?
+        chat.actions.build = { app, _ in changed = app }
+        await chat.send("change Sleep to show deep sleep too")?.value
+        #expect(changed == sleepApp)
+        #expect(chat.handedOff)
     }
 
     @Test func theQuestionCanBeTappedCancelledOrCorrected() {

@@ -36,6 +36,8 @@ struct ContentView: View {
     @State private var chatComposer: MiniAppComposer?
     /// A prompt command that finished at once shows this pill instead of the chat.
     @State private var instantResult: InstantResult?
+    /// The chat whose first prompt the fast model is reading: "Working …" until it settles.
+    @State private var working: ChatSession?
     /// The list of background builds.
     @State private var buildsShown = false
     @State private var buildsComposer: MiniAppComposer?
@@ -281,7 +283,12 @@ struct ContentView: View {
                                                unpinFromDock: { model.unpin($0, from: .dock) }))
                     .overlay(alignment: .top) {
                         Group {
-                            if let result = instantResult {
+                            if let session = working {
+                                WorkingPill(open: {
+                                    working = nil
+                                    chat = session
+                                })
+                            } else if let result = instantResult {
                                 InstantPill(result: result, open: {
                                     instantResult = nil
                                     chat = result.session
@@ -296,6 +303,13 @@ struct ContentView: View {
                         .frame(height: 44)
                         .animation(.smooth, value: model.builds.background.map(\.state))
                         .animation(.smooth, value: instantResult?.id)
+                        .animation(.smooth, value: working?.id)
+                        // A confirmation or a choice while the fast model works: the chat shows it.
+                        .onChange(of: working?.messages.last?.card) { _, card in
+                            guard card != nil, let session = working else { return }
+                            working = nil
+                            chat = session
+                        }
                     }
                     .padding(.leading, inset)
                     .overlay(alignment: .leading) {
@@ -625,6 +639,7 @@ struct ContentView: View {
         composer = nil
         chatComposer = nil
         chat = nil
+        working = nil
         buildsComposer = nil
         buildsShown = false
         logsShown = false
@@ -637,8 +652,9 @@ struct ContentView: View {
         path.removeAll()
     }
 
-    /// An explicit build or change request opens the builder; everything else, questions, chat and commands
-    /// such as "delete Sleep", goes to the chat.
+    /// With a provider whose models call tools, the fast model reads every prompt. Without one, an explicit build
+    /// or change request opens the builder; everything else, questions, chat and commands such as
+    /// "delete Sleep", goes to the chat.
     private func submitPrompt() {
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
@@ -646,6 +662,10 @@ struct ContentView: View {
             return
         }
         prompt = ""
+        if (try? model.makeChatEngine(fast: true))?.callsTools == true {
+            ask(text)
+            return
+        }
         switch PromptRouter.intent(of: text, apps: model.miniApps.map(MiniAppRef.init),
                                    shortcuts: model.shortcuts.map { MiniAppRef(id: $0.id, name: $0.name) }) {
         case .build:
@@ -660,7 +680,8 @@ struct ContentView: View {
     /// Opens the chat, sending `question` when there is one.
     private func ask(_ question: String) {
         let session = ChatSession(apps: { model.miniApps.map(MiniAppRef.init) }, shortcuts: { model.shortcuts },
-                                  synced: { model.executor.isConnected }) {
+                                  synced: { model.executor.isConnected },
+                                  makeFastEngine: { try model.makeChatEngine(fast: true) }) {
             try model.makeChatEngine()
         }
         let log = OrbitLog(source: .app, category: "chat")
@@ -699,8 +720,26 @@ struct ContentView: View {
             chat = session
             return
         }
-        // A command that finished at once, without anything to read, confirm or choose, shows a pill instead.
-        if session.send(question) == nil, let text = session.silentSuccess {
+        working = nil
+        if let run = session.send(question), session.routing {
+            working = session
+            Task {
+                await run.value
+                guard working === session else { return }
+                working = nil
+                settle(session)
+            }
+        } else {
+            settle(session)
+        }
+    }
+
+    /// A command that finished, without anything to read, confirm or choose, shows a pill instead of the chat. A
+    /// build went to the builder: the chat opens only under a builder that could not start.
+    private func settle(_ session: ChatSession) {
+        if session.handedOff {
+            if chatComposer != nil { chat = session }
+        } else if let text = session.silentSuccess {
             instantResult = InstantResult(session: session, text: text)
         } else {
             chat = session

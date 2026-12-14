@@ -29,8 +29,9 @@ struct ChatContext: Sendable {
 /// The answer to a question, or the model's decision that the person asked for something else.
 enum ChatOutcome: Equatable, Sendable {
     case answer(text: String, readings: [DataReading])
-    /// The person explicitly asked for a new mini-app; the instruction carries the conversation's context.
-    case build(instruction: String)
+    /// The person explicitly asked for a new mini-app, or a change to `app`; the instruction carries the
+    /// conversation's context.
+    case build(instruction: String, app: String? = nil)
     /// A proposal only: the app resolves the name and asks before it deletes anything.
     case manage(MiniAppAction, name: String)
     /// Add, edit, pin or delete a shortcut to another app; the app asks before it deletes one.
@@ -56,6 +57,12 @@ enum ChatProgress: Equatable, Sendable {
 protocol ChatEngine: Sendable {
     func respond(to question: String, context: ChatContext,
                  progress: @escaping @Sendable (ChatProgress) -> Void) async throws -> ChatOutcome
+    /// true: the model calls Orbit's tools, so it can read a request the rule router could not.
+    var callsTools: Bool { get }
+}
+
+extension ChatEngine {
+    var callsTools: Bool { false }
 }
 
 enum ChatPrompt {
@@ -75,8 +82,8 @@ enum ChatPrompt {
     - Orbit's own iPhone data has only the keys listed below: no history beyond them (for example no weather for \
     tomorrow, only today's high and low). Say what you can tell instead.
     - General questions that need no personal data: answer directly from your knowledge.
-    - Call build_miniapp only when the person explicitly asks to build, create or make an app or widget. \
-    Questions such as "how many steps today?" or "show me my sleep" are questions: answer them.
+    - Call build_miniapp only when the person explicitly asks to build, create or make an app or widget, or to \
+    change one of their apps (then set app to its name). Questions such as "how many steps today?" or "show me my sleep" are questions: answer them.
     - Apps can also log data with buttons and inputs (for example water, mood or a habit) and keep simple \
     on-device state. You cannot log or change anything from the chat: when the person wants to track or log \
     something, say an app can do it and offer to build one; build only once they ask for it.
@@ -161,6 +168,7 @@ enum ChatPrompt {
                  description: "Opens Orbit's app builder. Only when the person explicitly asks to build, create or make an app or widget.",
                  parameters: ["type": "object", "properties": [
                     "instruction": ["type": "string", "description": "What to build, self-contained, in the person's language, with details from the conversation. Say widget when they want a home or lock screen widget."],
+                    "app": ["type": "string", "description": "Only to change one of the person's existing apps: its name"],
                  ], "required": ["instruction"]]),
         ChatTool(name: "manage_miniapp",
                  description: "Proposes deleting or opening one of the person's apps. Orbit asks them to confirm a delete.",
@@ -175,6 +183,7 @@ enum ChatPrompt {
 /// Anthropic and DeepSeek: the model reads data through tools, in up to `maxRounds` rounds; with Executor
 /// connected also its apps' tools, in up to `executorRounds` rounds.
 struct ToolChatEngine: ChatEngine {
+    var callsTools: Bool { true }
     var model: any ChatModel
     var data: any ChatDataSource
     var maxRounds = 5
@@ -212,7 +221,8 @@ struct ToolChatEngine: ChatEngine {
                 switch call.name {
                 case "build_miniapp":
                     let instruction = call.arguments["instruction"]?.string ?? question
-                    return .build(instruction: instruction.isEmpty ? question : instruction)
+                    let app = call.arguments["app"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
+                    return .build(instruction: instruction.isEmpty ? question : instruction, app: app?.isEmpty == false ? app : nil)
                 case "manage_miniapp":
                     if let action = call.arguments["action"]?.string.flatMap(MiniAppAction.init(rawValue:)),
                        let name = call.arguments["name"]?.string, !name.isEmpty {
@@ -415,6 +425,7 @@ enum TwoStepChat {
 struct FallbackChatEngine: ChatEngine {
     var primary: any ChatEngine
     var fallback: any ChatEngine
+    var callsTools: Bool { primary.callsTools }
 
     func respond(to question: String, context: ChatContext,
                  progress: @escaping @Sendable (ChatProgress) -> Void) async throws -> ChatOutcome {

@@ -94,13 +94,22 @@ final class ChatSession: Identifiable {
     @ObservationIgnored private var run: UUID?
     /// Executor writes waiting for Confirm or Cancel, by the id of their card's message.
     @ObservationIgnored private var confirmations: [UUID: CheckedContinuation<Bool, Never>] = [:]
+    /// The engine with the provider's fast model for the first prompt. Set: every prompt goes to a model that calls
+    /// tools, and the rule router only steps in without one or offline.
+    @ObservationIgnored private let makeFastEngine: (@MainActor () throws -> any ChatEngine)?
+    /// The first prompt is with the fast model; the home screen shows "Working …" meanwhile.
+    private(set) var routing = false
+    /// A build or change went to the builder: the chat has nothing more to show for it.
+    private(set) var handedOff = false
 
     init(apps: @escaping @MainActor () -> [MiniAppRef], shortcuts: @escaping @MainActor () -> [AppShortcut] = { [] },
          synced: @escaping @MainActor () -> Bool = { false },
+         makeFastEngine: (@MainActor () throws -> any ChatEngine)? = nil,
          makeEngine: @escaping @MainActor () throws -> any ChatEngine) {
         self.apps = apps
         self.shortcuts = shortcuts
         self.synced = synced
+        self.makeFastEngine = makeFastEngine
         self.makeEngine = makeEngine
     }
 
@@ -126,7 +135,8 @@ final class ChatSession: Identifiable {
         send(text)
     }
 
-    /// Routes a prompt: explicit build, change, delete and open requests by rule, everything else to the model.
+    /// Routes a prompt: to a model that calls tools when there is one (the fast model first), else explicit build,
+    /// change, delete and open requests by rule and everything else to the model.
     @discardableResult
     func send(_ prompt: String) -> Task<Void, Never>? {
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -148,6 +158,23 @@ final class ChatSession: Identifiable {
                 return nil
             }
         }
+        if let engine = toolEngine() {
+            routing = messages.count == 1
+            return ask(text, engine: engine, rulesWhenOffline: true)
+        }
+        return routeByRules(text)
+    }
+
+    /// With the fast engine set: the fast engine for the first prompt, the main one after it; nil when neither
+    /// calls tools (no provider, Apple Intelligence).
+    private func toolEngine() -> (any ChatEngine)? {
+        guard let makeFastEngine else { return nil }
+        let engine = messages.count == 1 ? try? makeFastEngine() : try? makeEngine()
+        return engine?.callsTools == true ? engine : nil
+    }
+
+    /// The offline path: explicit requests by rule, the rest to the model.
+    private func routeByRules(_ text: String) -> Task<Void, Never>? {
         switch PromptRouter.intent(of: text, apps: apps(), shortcuts: shortcutRefs) {
         case .build:
             handOff(nil, text)
@@ -169,11 +196,12 @@ final class ChatSession: Identifiable {
         }
     }
 
-    /// Asks the model; its answer, or its decision to build or manage, arrives later.
-    private func ask(_ question: String) -> Task<Void, Never>? {
+    /// Asks the model; its answer, or its decision to build or manage, arrives later. `rulesWhenOffline`: without
+    /// a connection the rule router handles the prompt instead.
+    private func ask(_ question: String, engine given: (any ChatEngine)? = nil, rulesWhenOffline: Bool = false) -> Task<Void, Never>? {
         let engine: any ChatEngine
         do {
-            engine = try makeEngine()
+            engine = try given ?? makeEngine()
         } catch {
             fail(MiniAppComposer.message(for: error))
             return nil
@@ -199,6 +227,11 @@ final class ChatSession: Identifiable {
             } catch {
                 guard let self, self.run == run else { return }
                 self.done()
+                if rulesWhenOffline, case .network? = error as? AIError {
+                    self.actions.log("Chat: offline, routed by rule")
+                    _ = self.routeByRules(question)
+                    return
+                }
                 self.actions.log("Chat: answer failed")
                 self.fail(MiniAppComposer.message(for: error))
             }
@@ -242,6 +275,7 @@ final class ChatSession: Identifiable {
         task = nil
         run = nil
         phase = .idle
+        routing = false
     }
 
     private func finish(_ outcome: ChatOutcome, question: String, run: UUID) async {
@@ -255,8 +289,13 @@ final class ChatSession: Identifiable {
             actions.log("Chat: answered")
             let answer = text.isEmpty ? "I couldn’t find an answer to that." : text
             messages.append(Message(role: .assistant, text: answer, readings: readings, question: question))
-        case .build(let instruction):
-            handOff(nil, instruction)
+        case .build(let instruction, let name):
+            let target = name.map { MiniAppResolver.resolve($0, in: apps(), minimumScore: 2) }
+            if case .one(let app)? = target {
+                handOff(app, instruction)
+            } else {
+                handOff(nil, instruction)
+            }
         case .manage(let action, let name):
             // The model's proposal gets the same checks as a typed command.
             if action == .delete, let notice = PromptRouter.deleteNotice(PromptWords(name).all) {
@@ -290,6 +329,7 @@ final class ChatSession: Identifiable {
 
     private func handOff(_ app: MiniAppRef?, _ instruction: String) {
         actions.log(app == nil ? "Chat: build requested" : "Chat: change requested")
+        handedOff = true
         messages.append(Message(role: .assistant, text: app.map { "Opening the builder for “\($0.name)” …" }
                                 ?? "Opening the app builder …"))
         actions.build(app, instruction)

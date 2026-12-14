@@ -59,6 +59,7 @@ struct AIProviderRow: View {
 
 /// A provider's status in the list and on its page: green when it can run, grey when not set up, red when it is
 /// the default but cannot run.
+@MainActor
 struct AIProviderBadge {
     let text: String
     let color: Color
@@ -103,6 +104,7 @@ struct AIProviderScreen: View {
     @State private var picker: AIModelPickerState
     @State private var editingCustomID = false
     @State private var customID = ""
+    @State private var fastSelected = ""
     @State private var fetched: Date?
     @State private var loadingModels = false
     @State private var modelError: String?
@@ -127,6 +129,13 @@ struct AIProviderScreen: View {
             } else {
                 accountSection
                 Section("Model") { modelRows }
+                Section {
+                    fastModelRow
+                } header: {
+                    Text("Fast Model")
+                } footer: {
+                    Text("Reads what you type on the home screen. The chat continues with the model above.")
+                }
                 if masked != nil {
                     connectionSection
                 }
@@ -148,6 +157,7 @@ struct AIProviderScreen: View {
             fetched = cached?.fetched
             picker.selected = model.aiSettings.model(for: kind)
             customID = picker.selected
+            fastSelected = model.fastModel(for: kind)
             if masked != nil, cached == nil { refreshModels() }
         }
     }
@@ -268,6 +278,26 @@ struct AIProviderScreen: View {
         }
     }
 
+    /// The live model list, as for the main model; the default is the provider's fast tier in that list.
+    private var fastPicker: AIModelPickerState {
+        AIModelPickerState(defaultModel: kind.fastModel(in: picker.models), models: picker.models, selected: fastSelected)
+    }
+
+    private var fastModelRow: some View {
+        Picker("Fast Model", selection: Binding { fastPicker.selection } set: { selection in
+            model.aiSettings.setFastModel(fastPicker.modelID(for: selection), for: kind, fallback: kind.fastModel(in: picker.models))
+            fastSelected = model.fastModel(for: kind)
+        }) {
+            ForEach(fastPicker.options) { option in
+                Text(option.isDefault ? "\(option.title) (Default)" : option.title).tag(AIModelPickerState.Selection.model(option.id))
+            }
+            if fastPicker.selection == .custom {
+                Text(fastSelected).tag(AIModelPickerState.Selection.custom)
+            }
+        }
+        .pickerStyle(.menu)
+    }
+
     private func selectModel(_ id: String) {
         model.aiSettings.setModel(id, for: kind)
         picker.selected = model.aiSettings.model(for: kind)
@@ -280,6 +310,7 @@ struct AIProviderScreen: View {
         Task {
             do {
                 picker.models = try await model.refreshModels(kind)
+                fastSelected = model.fastModel(for: kind)
                 fetched = .now
             } catch {
                 let reason = AIModelPickerState.message(for: error)
@@ -306,6 +337,7 @@ struct AIProviderScreen: View {
     private func clearModels() {
         model.modelCache.clear(kind)
         picker.models = []
+        fastSelected = model.fastModel(for: kind)
         fetched = nil
         modelError = nil
     }
