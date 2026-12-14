@@ -344,7 +344,8 @@ struct AIProviderScreen: View {
     }
 }
 
-/// "Mit ChatGPT anmelden": the device code, a button to the verification page in Safari, polling until confirmed.
+/// "Mit ChatGPT anmelden": the device code, copied, the verification page in Safari, and polling until the code is
+/// confirmed; returning to Orbit polls at once.
 private struct ChatGPTSignInRows: View {
     enum Change { case signedIn, signedOut }
 
@@ -353,7 +354,9 @@ private struct ChatGPTSignInRows: View {
     let changed: (_ change: Change, _ apply: () throws -> Void) -> Void
     @State private var phase = Phase.idle
     @State private var login: Task<Void, Never>?
+    @State private var waker = ChatGPTPollWaker()
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     enum Phase: Equatable {
         case idle, requesting
@@ -387,11 +390,14 @@ private struct ChatGPTSignInRows: View {
                 ProgressView()
             case .waiting(let code):
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Gib diesen Code auf der Anmeldeseite ein:")
+                    Text("Code (kopiert) – auf der Anmeldeseite einfügen:")
                         .foregroundStyle(.secondary)
                     Text(code.userCode)
                         .font(.title.monospaced().weight(.semibold))
                         .textSelection(.enabled)
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { waker.poke() }
                 }
                 Button("Code kopieren", systemImage: "doc.on.doc") { UIPasteboard.general.string = code.userCode }
                 Button("Anmeldeseite öffnen", systemImage: "safari") { openURL(ChatGPTAuth.verificationURL) }
@@ -409,12 +415,15 @@ private struct ChatGPTSignInRows: View {
 
     private func start() {
         phase = .requesting
+        let waker = waker
         login = Task {
-            let flow = ChatGPTDeviceLogin()
+            let flow = ChatGPTDeviceLogin(sleep: { try await waker.sleep($0) })
+            let background = BackgroundAssertion(name: "ChatGPT-Anmeldung")
+            defer { background.end() }
             do {
                 let code = try await flow.start()
-                phase = .waiting(code)
                 UIPasteboard.general.string = code.userCode
+                phase = .waiting(code)
                 openURL(ChatGPTAuth.verificationURL)
                 let credentials = try await flow.complete(code)
                 changed(.signedIn) { try session.save(credentials) }
@@ -425,6 +434,23 @@ private struct ChatGPTSignInRows: View {
                 phase = .failed(MiniAppComposer.message(for: error))
             }
         }
+    }
+}
+
+/// Keeps a short task running after Orbit leaves the foreground; iOS ends it after about 30 seconds.
+@MainActor private final class BackgroundAssertion {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init(name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            MainActor.assumeIsolated { self?.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }
 

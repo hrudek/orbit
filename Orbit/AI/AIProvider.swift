@@ -73,12 +73,16 @@ protocol HTTPClient: Sendable {
 
 struct URLSessionHTTPClient: HTTPClient {
     var session: URLSession = .shared
+    /// true: URL errors reach the caller unchanged, so it can tell a dropped connection from a real failure.
+    var passesURLErrors = false
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         do {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw AIError.network("Keine HTTP-Antwort") }
             return (data, http)
+        } catch let error as URLError where passesURLErrors {
+            throw error
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         } catch let error as URLError {

@@ -103,11 +103,103 @@ struct ChatGPTLoginTests {
 
     @Test func loginGivesUpAfterFifteenMinutes() async throws {
         let http = FakeHTTP(Array(repeating: (403, ""), count: 200))
-        let login = ChatGPTDeviceLogin(http: http, sleep: { _ in })
+        let clock = TestClock()
+        let login = ChatGPTDeviceLogin(http: http, now: { clock.now }, sleep: { clock.advance($0) })
         await #expect(throws: ChatGPTAuthError.timedOut) {
             try await login.complete(ChatGPTDeviceCode(deviceAuthID: "d", userCode: "c", interval: 10))
         }
         #expect(http.requests.count == 90)
+    }
+
+    @Test func suspensionCountsAgainstTheDeadline() async throws {
+        let http = FakeHTTP(Array(repeating: (403, ""), count: 10))
+        let clock = TestClock()
+        let login = ChatGPTDeviceLogin(http: http, now: { clock.now }, sleep: { _ in clock.advance(20 * 60) })
+        await #expect(throws: ChatGPTAuthError.timedOut) {
+            try await login.complete(ChatGPTDeviceCode(deviceAuthID: "d", userCode: "c", interval: 5))
+        }
+        #expect(http.requests.count == 1)
+    }
+
+    @Test(arguments: [URLError.Code.networkConnectionLost, .timedOut, .notConnectedToInternet, .dataNotAllowed, .cancelled])
+    func droppedConnectionsAreRetried(_ code: URLError.Code) {
+        #expect(ChatGPTDeviceLogin.isTransient(URLError(code)))
+    }
+
+    @Test func otherErrorsAreFatal() {
+        #expect(!ChatGPTDeviceLogin.isTransient(URLError(.badURL)))
+        #expect(!ChatGPTDeviceLogin.isTransient(URLError(.userAuthenticationRequired)))
+        #expect(!ChatGPTDeviceLogin.isTransient(ChatGPTAuthError.rejected(500)))
+    }
+
+    @Test func cancellingTheLoginIsNotRetried() async {
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return ChatGPTDeviceLogin.isTransient(URLError(.cancelled))
+        }
+        #expect(await task.value == false)
+    }
+
+    @Test func aConnectionLostWhileSuspendedKeepsPolling() async throws {
+        let http = ScriptedResults([
+            .failure(URLError(.networkConnectionLost)),
+            .success((403, "")),
+            .failure(URLError(.notConnectedToInternet)),
+            .success((200, #"{"authorization_code":"code_1","code_verifier":"v"}"#)),
+            .failure(URLError(.networkConnectionLost)),
+            .success((200, try ChatGPTFixtures.tokenResponse(access: try ChatGPTFixtures.accessToken()))),
+        ])
+        let clock = TestClock()
+        let login = ChatGPTDeviceLogin(http: http, now: { clock.now }, sleep: { clock.advance($0) })
+        let credentials = try await login.complete(ChatGPTDeviceCode(deviceAuthID: "d", userCode: "c", interval: 5))
+        #expect(credentials.accountID == "acct_1")
+        #expect(http.count == 6)
+    }
+
+    @Test func aRealFailureEndsTheLoginAsANetworkError() async throws {
+        let error = URLError(.badServerResponse)
+        let http = ScriptedResults([.failure(error)])
+        let login = ChatGPTDeviceLogin(http: http, sleep: { _ in })
+        await #expect(throws: AIError.network(error.localizedDescription)) {
+            try await login.complete(ChatGPTDeviceCode(deviceAuthID: "d", userCode: "c", interval: 5))
+        }
+    }
+
+    @Test func beingOfflineAtTheStartIsANetworkError() async throws {
+        let error = URLError(.notConnectedToInternet)
+        let login = ChatGPTDeviceLogin(http: ScriptedResults([.failure(error)]), sleep: { _ in })
+        await #expect(throws: AIError.network(error.localizedDescription)) { try await login.start() }
+    }
+
+    @Test func theLastFailedExchangeIsANetworkError() async throws {
+        let lost = URLError(.networkConnectionLost)
+        let http = ScriptedResults([.success((200, #"{"authorization_code":"a","code_verifier":"v"}"#)),
+                                    .failure(lost), .failure(lost), .failure(lost)])
+        let login = ChatGPTDeviceLogin(http: http, sleep: { _ in })
+        await #expect(throws: AIError.network(lost.localizedDescription)) {
+            try await login.complete(ChatGPTDeviceCode(deviceAuthID: "d", userCode: "c", interval: 5))
+        }
+        #expect(http.count == 4)
+    }
+
+    @Test func cancellingDuringARequestIsACancellation() async throws {
+        let http = ScriptedResults([.failure(URLError(.cancelled))])
+        let login = ChatGPTDeviceLogin(http: http, sleep: { _ in })
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await login.complete(ChatGPTDeviceCode(deviceAuthID: "d", userCode: "c", interval: 5))
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+
+    @Test func pokingTheWakerEndsTheWaitAtOnce() async throws {
+        let waker = ChatGPTPollWaker()
+        let steps = SleepLog()
+        waker.poke()
+        try await waker.sleep(30) { await steps.add(1) }
+        #expect(await steps.seconds.isEmpty)
+        try await waker.sleep(3) { await steps.add(1) }
+        #expect(await steps.seconds.count == 3)
     }
 
     @Test func tokenWithoutAccountIsRejected() throws {
@@ -115,6 +207,31 @@ struct ChatGPTLoginTests {
         #expect(throws: ChatGPTAuthError.missingAccount) {
             try ChatGPTAuth.credentials(from: Data(try ChatGPTFixtures.tokenResponse(access: access).utf8), now: .now)
         }
+    }
+}
+
+final class TestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current = ChatGPTFixtures.now
+    var now: Date { lock.withLock { current } }
+    func advance(_ seconds: Int) { lock.withLock { current += TimeInterval(seconds) } }
+}
+
+/// Answers or throws in order, like a connection iOS drops while Orbit is suspended.
+final class ScriptedResults: HTTPClient, @unchecked Sendable {
+    private let lock = NSLock()
+    private var results: [Result<(Int, String), URLError>]
+    private(set) var count = 0
+
+    init(_ results: [Result<(Int, String), URLError>]) { self.results = results }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let next = lock.withLock {
+            count += 1
+            return results.isEmpty ? .success((500, "")) : results.removeFirst()
+        }
+        let (status, body) = try next.get()
+        return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
     }
 }
 
