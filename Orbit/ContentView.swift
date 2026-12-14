@@ -851,7 +851,8 @@ struct ContentView: View {
                               hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected,
                               pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
                               history: model.history(of: app.id),
-                              actions: model.actions, justBuilt: justBuilt == app.id, canGoBack: canGoBack, close: goBack,
+                              actions: model.actions, canEdit: !(app.isWebApp && model.aiProvider == .appleIntelligence),
+                              justBuilt: justBuilt == app.id, canGoBack: canGoBack, close: goBack,
                               home: goHome) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
@@ -981,7 +982,7 @@ struct ContentView: View {
 
     /// A background build failed: its sheet opens once no other sheet is up, so the problem never hides behind the pill.
     private func showNewFailure() {
-        if buildsShown { seenFailures.formUnion(model.builds.background.map(\.id)) }
+        if buildsShown { seenFailures.formUnion(model.builds.background.filter { $0.failure != nil }.map(\.id)) }
         guard !sheetShown,
               let build = model.builds.background.first(where: { $0.failure != nil && !seenFailures.contains($0.id) }) else { return }
         showFailure(of: build)
