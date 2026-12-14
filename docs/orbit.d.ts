@@ -1,5 +1,5 @@
 // window.orbit, bridgeVersion 1: what an Orbit web app (formatVersion 2) can call. See docs/miniapp-format.md#web-apps.
-// The page runs without network; data comes only through this API.
+// Orbit data comes only through this API; the page may also use the network over https (fetch, CDN scripts).
 
 /** A rejected call carries one of these codes. */
 type OrbitErrorCode = "permission_denied" | "not_found" | "invalid_params" | "rate_limited" | "unavailable";

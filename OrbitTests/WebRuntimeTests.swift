@@ -116,8 +116,9 @@ struct WebRuntimeTests {
         let page = MiniAppWeb(html: "  <!DOCTYPE html><html><head><script>1</script></head><body></body></html>")
         let prepared = WebAppDocument.prepare(page)
         #expect(prepared.hasPrefix("  <!DOCTYPE html><meta http-equiv=\"Content-Security-Policy\""))
-        #expect(prepared.contains("default-src 'none'; script-src 'unsafe-inline'"))
-        #expect(prepared.contains("connect-src 'none'"))
+        #expect(prepared.contains("connect-src 'self' https: wss:"))
+        #expect(prepared.contains("script-src 'self' https: 'unsafe-inline'"))
+        #expect(!prepared.contains("'none'"))
         #expect(prepared.contains("id=\"orbit-base\""))
         let bare = WebAppDocument.prepare(MiniAppWeb(html: "<html><body>x</body></html>", baseStyle: false))
         #expect(bare.hasPrefix("<!DOCTYPE html><meta http-equiv=\"Content-Security-Policy\""))
@@ -125,28 +126,14 @@ struct WebRuntimeTests {
         #expect(bare.contains("orbit-system"))
     }
 
-    @Test func lockdownRemovesWebRTCForGood() {
-        let script = WebAppDocument.lockdownScript
-        for name in ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "RTCSessionDescription", "RTCIceCandidate"] {
-            #expect(script.contains("\"\(name)\""), "\(name)")
-        }
-        #expect(script.contains("writable: false, configurable: false"))
-        #expect(script.contains("contentWindow"))
-        for hook in ["DOMNodeInserted", "MutationObserver", "lockFrames(child)", "\"innerHTML\"", "\"write\"", "createElementNS",
-                     "lock(win, \"open\"", "\"attachShadow\"", "\"setHTMLUnsafe\"", "[\"load\", relock, true]"] {
-            #expect(script.contains(hook), "\(hook)")
-        }
-        #expect(WebAppDocument.head.contains("x-dns-prefetch-control"))
-    }
-
-    @Test func contentRulesBlockEverythingButThePage() throws {
-        let rules = try #require(try JSONSerialization.jsonObject(with: Data(WebAppDocument.contentRules.utf8)) as? [[String: Any]])
-        let first = try #require(rules.first)
-        #expect((first["trigger"] as? [String: String])?["url-filter"] == ".*")
-        #expect((first["action"] as? [String: String])?["type"] == "block")
-        let allowed = rules.dropFirst().compactMap { ($0["trigger"] as? [String: String])?["url-filter"] }
-        #expect(allowed == ["^orbit-app:", "^data:", "^blob:", "^about:"])
-        #expect(!allowed.contains { $0.contains("http") })
+    @Test func eachAppKeepsItsOwnStorage() throws {
+        let agenda = try Self.agenda()
+        var other = agenda
+        other.id = "other"
+        let id = WebAppDocument.dataStoreID(for: agenda)
+        #expect(id == WebAppDocument.dataStoreID(for: agenda))
+        #expect(id != WebAppDocument.dataStoreID(for: other))
+        #expect(id.uuidString.dropFirst(14).first == "8")
     }
 
     @Test func bootstrapCarriesNoLiveData() throws {

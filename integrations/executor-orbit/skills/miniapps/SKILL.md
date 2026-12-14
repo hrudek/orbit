@@ -49,14 +49,15 @@ No other fields are allowed, in the manifest or in a component.
 
 ## Web apps
 
-Prefer a web app for an app's own screen: `formatVersion` 2 with `web.html`, one self-contained HTML
-document with full HTML, CSS and JS that the iOS app shows in a sandboxed web view (no network). It
+Prefer a web app for an app's own screen: `formatVersion` 2 with `web.html`, one HTML document
+with full HTML, CSS and JS that the iOS app shows in a web view. It may use the network over https. It
 talks to the phone through the `window.orbit` bridge; the API is documented in
 [`docs/orbit.d.ts`](https://github.com/hrudek/orbit/blob/main/docs/orbit.d.ts) in the Orbit repo.
 
 - `web.bridgeVersion`: `1`, required; a newer one is rejected.
 - `web.html`: hard limit 262144 UTF-8 bytes (256 KB); aim for about 64 KB. It must contain `<html` or `<body`.
-- Inline everything: no `<script src>`, `<link href>`, `<base>`, `<iframe>`, `<object>` or `<embed>`.
+- It may load libraries from a CDN (`<script src="https://cdn.jsdelivr.net/npm/chart.js">`) and `fetch` https APIs;
+  use absolute https URLs (relative ones load nothing). Each app keeps its own `localStorage`.
 - `web.actions`: optional, every action id the page runs with `orbit.actions.run`; only `health.*`,
   `calendar.*` and `reminders.*` actions from [Actions](#actions) are allowed.
 - `web.baseStyle`: optional, `false` drops Orbit's baseline stylesheet.
