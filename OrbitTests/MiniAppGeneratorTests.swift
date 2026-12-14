@@ -225,7 +225,7 @@ struct WebAppGenerationTests {
         if let actions { web["actions"] = .array(actions.map(JSONValue.string)) }
         let manifest: JSONValue = [
             "formatVersion": 2, "id": "termine", "name": "Termine", "symbol": "calendar", "tint": "blue", "version": 1,
-            "dataBindings": [], "widgets": [:], "web": .object(web),
+            "dataBindings": ["calendar.today.count"], "widgets": [:], "web": .object(web),
         ]
         return String(decoding: try! manifest.encoded(), as: UTF8.self)
     }
@@ -262,8 +262,9 @@ struct WebAppGenerationTests {
                                    schema: try AIFixtures.schema())
         let system = prompt.system(format: .web, interactive: true)
         #expect(system.contains(MiniAppPrompt.webGuide))
-        for text in ["orbit.data.get({source: 'reminders'", "orbit.theme", "orbit.close()", "<iframe>", "fetch",
-                     "safe-area-inset", "prefers-color-scheme", "## Web apps", "bridgeVersion"] {
+        for text in ["orbit.data.get({source: 'reminders'})", "orbit.data.get({source: 'calendar'})", "at most the next 3",
+                     "orbit.theme", "orbit.close()", "<iframe>", "fetch", "--orbit-safe-top", "orbit-theme", "permission_denied",
+                     "calendar.today.count", "## Web apps", "bridgeVersion"] {
             #expect(system.contains(text), "\(text)")
         }
         #expect(!system.contains("## Components") && !system.contains("| `health.logWater` |"))
@@ -277,6 +278,7 @@ struct WebAppGenerationTests {
         #expect(tool["$defs"]?["web"]?["properties"]?["actions"] == nil)
         #expect(tool["$defs"]?["node"] == nil && tool["$defs"]?["color"] != nil && tool["$defs"]?["symbolName"] != nil)
         #expect(tool["properties"]?["widgets"]?["maxProperties"] == .int(0))
+        #expect(tool["properties"]?["dataBindings"]?["items"]?["enum"] == ["calendar.today.count", "reminders.open.count"])
         let required = tool["required"]?.array ?? []
         #expect(required.contains(.string("web")) && !required.contains(.string("layout")))
         // The layout prompt is unchanged.

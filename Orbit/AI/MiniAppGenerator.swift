@@ -48,7 +48,8 @@ struct MiniAppPrompt: Sendable {
     }
 
     /// The validation schema for a generated web app: formatVersion 2 with `web` required, and without what
-    /// bridge version 1 cannot use: `layout` (the watch), `state`, `web.actions`, widgets and data keys.
+    /// bridge version 1 cannot use: `layout` (the watch), `state`, `web.actions` and widgets. dataBindings names
+    /// the sources the page reads, one key each.
     static func versionTwo(_ schema: JSONValue) -> JSONValue {
         guard case .object(var root) = schema else { return schema }
         for key in ["if", "then", "else"] { root[key] = nil }
@@ -56,7 +57,8 @@ struct MiniAppPrompt: Sendable {
         if case .object(var properties)? = root["properties"] {
             for key in ["layout", "state"] { properties[key] = nil }
             properties["formatVersion"] = .object(["const": .int(MiniAppManifest.webFormatVersion)])
-            properties["dataBindings"] = .object(["type": "array", "maxItems": 0])
+            properties["dataBindings"] = .object(["type": "array", "uniqueItems": true,
+                                                  "items": .object(["enum": .array(webSourceKeys.map(JSONValue.string))])])
             properties["widgets"] = .object(["type": "object", "maxProperties": 0])
             root["properties"] = .object(properties)
         }
@@ -76,6 +78,9 @@ struct MiniAppPrompt: Sendable {
         }
         return .object(root)
     }
+
+    /// The data key a page lists in dataBindings to read each `orbit.data.get` source.
+    static let webSourceKeys = ["calendar.today.count", "reminders.open.count"]
 
     /// The format document's "Web apps" section.
     static func webSection(of document: String) -> String {
@@ -178,7 +183,8 @@ struct MiniAppPrompt: Sendable {
         manifest as its input and write nothing else; otherwise reply with the bare json object, no Markdown.
         - The manifest must validate against the JSON Schema below: formatVersion 2, web.bridgeVersion 1, web.html. \
         Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
-        - Set "widgets": {} and "dataBindings": []: this app has no widgets, and the page reads data through window.orbit.
+        - Set "widgets": {}: this app has no widgets. dataBindings lists "calendar.today.count" when the page reads \
+        the calendar and "reminders.open.count" when it reads reminders; without it orbit.data.get rejects.
         - Write all user-visible text in German. Format dates and numbers with Intl and the locale "de-DE".
 
         \(Self.webGuide)
@@ -209,26 +215,36 @@ struct MiniAppPrompt: Sendable {
     # window.orbit (bridgeVersion 1)
 
     Orbit defines window.orbit before the page's scripts run. This is the whole API; anything else is undefined:
-    - await orbit.data.get({source: 'reminders', list?: string, includeCompleted?: boolean, limit?: number}) \
-    resolves to an array of {id, title, notes?, due?, completed, list, priority}. due is an ISO 8601 string.
-    - await orbit.data.get({source: 'calendar', from?: string, to?: string, limit?: number}) resolves to an array of \
-    {id, title, start, end, allDay, calendar, location?}. from and to are ISO 8601 dates; by default today to 7 days ahead.
-    - orbit.data.get is read-only. It rejects with an Error whose message is "no_access" when the owner has not allowed \
-    that source: show a short German hint instead of the data. An empty array means there is nothing: show a calm empty state.
-    - orbit.theme is {colorScheme: 'light' | 'dark', tint: '#RRGGBB'}: the system appearance and the app's tint.
-    - orbit.close() closes the app. Orbit already shows the app's name and a close button above the page, so add \
-    your own close control only where finishing makes sense (for example a "Fertig" button).
-    - Data cannot be written yet: no logging, no adding reminders or events, no stored state between launches.
+    - await orbit.data.get({source: 'calendar'}) resolves to {source: 'calendar', today: {count, remaining}, \
+    tomorrow: {count}, busyUntil, freeUntil, events: [{title, start, end, location, calendar, color}]}. busyUntil is \
+    when the current event ends (null when free), freeUntil when the next one starts (null when busy or nothing is \
+    planned). color is the calendar's "#RRGGBB".
+    - await orbit.data.get({source: 'reminders'}) resolves to {source: 'reminders', counts: {open, today, overdue}, \
+    items: [{title, due, list}]}.
+    - source is the only parameter. events and items hold at most the next 3, soonest first: never promise full lists \
+    or history. Show them as "Als Nächstes" and use the counts for totals.
+    - Every value may be null (no permission, nothing read yet, expired): render "–" or a calm hint, never "null". Dates \
+    are RFC 3339 strings with the device offset; pass them to new Date(). Counts are plain numbers.
+    - A rejected call has error.code "permission_denied", "not_found", "invalid_params", "rate_limited" or "unavailable": \
+    show a short German hint instead of the data, never a blank page.
+    - orbit.data.get is read-only, and nothing can be written: no logging, no adding reminders or events, no stored \
+    state between launches.
+    - orbit.theme is {dark, tint, colors: {background, surface, text, secondary, tint}, radius, fontSize, css}. The \
+    same values are CSS variables on <html>: --orbit-bg, --orbit-surface, --orbit-text, --orbit-secondary, \
+    --orbit-tint, --orbit-radius, --orbit-font-size and --orbit-safe-top/right/bottom/left. window gets an \
+    "orbit-theme" event when the theme changes (dark mode).
+    - orbit.app is {id, name, tint}. orbit.close() closes the app; Orbit already shows the app's name and a close \
+    button above the page, so add your own only where finishing makes sense.
 
-    Load the data once on start and again when the page becomes visible (visibilitychange), show a light \
-    placeholder while loading, and never let an error leave the page blank.
+    Load the data on start and again on visibilitychange, and show a light placeholder while loading.
 
     # Design
 
     - Mobile first, full screen: <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">. \
-    Pad with env(safe-area-inset-top/right/bottom/left) on top of your own spacing; the page scrolls vertically, never sideways.
-    - Light and dark: define colors as CSS variables, switch them with @media (prefers-color-scheme: dark), and use \
-    orbit.theme.tint as the accent. Use font-family: -apple-system, system-ui, and sizes from 13 to 34 px.
+    Orbit's baseline stylesheet already pads <body> by --orbit-safe-*, the space its floating bar and the system cover; \
+    keep that padding when you style body. The page scrolls vertically, never sideways.
+    - Light and dark: build on the --orbit-* colors so the page follows the theme, with var(--orbit-tint) as the \
+    accent. Use font-family: -apple-system, system-ui, and sizes from 13 to 34 px.
     - Clear hierarchy: one headline number or list first, then details. Cards with 12 to 20 px corner radius, \
     generous spacing, touch targets at least 44 px high, subtle transitions. No hover-only interactions.
     """
