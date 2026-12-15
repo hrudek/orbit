@@ -272,7 +272,9 @@ struct MiniAppScreen: View {
             if !app.widgets.families.isEmpty {
                 Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
             }
-            PinMenuItems(isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
+            if !app.isWidgetOnly {
+                PinMenuItems(isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
+            }
             if !app.actionIDs.isEmpty {
                 Button("Action Permissions", systemImage: "hand.raised") { grantsShown = true }
             }

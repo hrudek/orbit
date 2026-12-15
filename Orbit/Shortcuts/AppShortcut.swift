@@ -235,7 +235,7 @@ extension AppPins {
         let links = Dictionary(shortcuts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return ids(place).compactMap { ref in
             switch ref.kind {
-            case .miniApp: apps[ref.id].map(LauncherApp.miniApp)
+            case .miniApp: apps[ref.id].flatMap { $0.isWidgetOnly ? nil : LauncherApp.miniApp($0) }
             case .shortcut: links[ref.id].map(LauncherApp.shortcut)
             }
         }

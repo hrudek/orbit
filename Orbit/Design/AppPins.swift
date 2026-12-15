@@ -89,7 +89,14 @@ struct AppPins: Codable, Equatable, Sendable {
     /// The pinned mini-apps that exist, in pin order.
     func miniApps(_ place: PinPlace, from apps: [MiniAppManifest]) -> [MiniAppManifest] {
         let byID = Dictionary(apps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return ids(place).compactMap { $0.kind == .miniApp ? byID[$0.id] : nil }
+        return ids(place).compactMap { $0.kind == .miniApp ? byID[$0.id] : nil }.filter { !$0.isWidgetOnly }
+    }
+
+    /// Widget-only mini-apps can't be pinned: drops their pins, also ones saved before.
+    mutating func removeWidgetOnly(_ apps: [MiniAppManifest]) {
+        for app in apps where app.isWidgetOnly {
+            remove(.miniApp(app.id))
+        }
     }
 
     /// Appends the app; pinning it again changes nothing. A full dock refuses.
