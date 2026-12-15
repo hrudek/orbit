@@ -6,7 +6,6 @@
 set -euo pipefail
 : "${RUNNER_TEMP:?}"
 version=v1.3.2
-# h1 module hash of filippo.io/age@v1.3.2, as recorded by sum.golang.org.
 module_h1='h1:r6RSZLFSMm6rzKepZ7ZAYkKCu14f3/Me8c7uKYh7C8c='
 go_version=go1.27.3
 case "$(uname -s)-$(uname -m)" in

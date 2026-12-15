@@ -41,7 +41,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
-        # App builds keep running in the background as BGContinuedProcessingTask (BuildSupport.swift).
         BGTaskSchedulerPermittedIdentifiers:
           - $(PRODUCT_BUNDLE_IDENTIFIER).build.*
         UIApplicationSceneManifest:
@@ -83,7 +82,6 @@ targets:
           - CFBundleURLName: dev.rudek.orbit
             CFBundleURLSchemes:
               - orbit
-        # Apps Orbit's shortcuts can check with canOpenURL: the schemes of ShortcutCatalog, in its order (max. 50).
         LSApplicationQueriesSchemes:
           - shortcuts
           - message

@@ -1,13 +1,5 @@
-// Renders Orbit's wallpapers into the asset catalog: Orbit/Assets.xcassets/Wallpapers/.
-// Every motif comes in light and night, outer (portrait, 402 × 874 pt) and inner (iPhone Duo, 1000 × 704 pt),
-// as a JPEG at @3x. The scenes are procedural SVG from wallpapers.mjs (copied unchanged from
-// docs/design/mockups/wallpapers.mjs in the design concept, PR #4, commit bee2bfb); they use no third-party images.
-//
-//   node scripts/wallpapers/export.mjs            # all motifs
-//   ONLY=orbit node scripts/wallpapers/export.mjs # one motif
-//
-// It draws the SVG on a canvas in headless Chromium (Playwright's chrome-headless-shell, or CHROME=/path)
-// and lowers the JPEG quality until a file fits in MAX_KB.
+// Renders the wallpapers into Orbit/Assets.xcassets/Wallpapers/ with headless Chromium (CHROME=/path to override).
+// Usage: node scripts/wallpapers/export.mjs, or ONLY=<motif> for one motif.
 import { writeFileSync, mkdirSync, readdirSync, existsSync, rmSync, mkdtempSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +12,6 @@ const catalog = join(here, '..', '..', 'Orbit', 'Assets.xcassets', 'Wallpapers')
 const SCALE = 3;
 const MAX_KB = Number(process.env.MAX_KB || 600);
 
-// Same scene parameters as the design mockups.
 const displays = [
   { key: 'outer', w: 402, h: 874, bergsee: { hy: 874 * 0.6, sunX: 0.74, sunH: 0.26, ampScale: 0.55 } },
   { key: 'inner', w: 1000, h: 704, bergsee: { hy: 704 * 0.62, sunX: 0.8, sunH: 0.64 } },
@@ -73,7 +64,6 @@ for (const [motif, draw] of Object.entries(motifs)) {
   if (only && only !== motif) continue;
   for (const d of displays) {
     for (const night of [false, true]) {
-      // Asset names match OrbitWallpaper.assetName(display:night:) in Orbit/Design/Appearance.swift.
       const name = `wallpaper-${motif}-${d.key}-${night ? 'night' : 'light'}`;
       const svg = draw(d.w, d.h, night, d);
       let quality = 0.86, jpg;

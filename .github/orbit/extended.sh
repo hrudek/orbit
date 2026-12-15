@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Extended simulator tests after merges to main and nightly (orbit-extended.yml); they block nothing. Each workflow
-# step runs one phase, so a failure names its step and the later phases still run:
-#   build  creates the simulators (simulators.py) and builds Orbit once, with the Watch app and widgets embedded
-#   test   runs the Apple-only unit tests (scheme OrbitTests: HealthKit, EventKit, ... mappings)
-#   phone  home on the iPhone Duo (the newest iPhone when this Xcode has no Duo)
-#   watch  the embedded Watch app on an Apple Watch simulator, one screenshot
 # One simulator at a time: this runner can't take a boot beside a build or a second running simulator.
 set -euo pipefail
 : "${RUNNER_TEMP:?}"
@@ -30,7 +24,6 @@ step() {
 bounded() {
   perl -e 'alarm shift; exec @ARGV' "$@"
 }
-# The udid of a simulator the build phase created: phone, watch.
 udid() {
   awk -F'|' -v name="$1" '$1 == name { print $2 }' "$devices" 2>/dev/null
 }
@@ -89,7 +82,6 @@ build() {
   [[ -n "$phone" ]] || { echo '::error::No iOS simulator'; exit 1; }
   [[ "$chosen" == *iphone-duo* ]] || echo '::warning::This Xcode has no iPhone Duo; the newest iPhone stands in'
 
-  # One build for the phone's own architecture; the Orbit scheme also builds the Watch app it embeds.
   xcodebuild build -project Orbit.xcodeproj -scheme Orbit -configuration Debug \
     -destination "id=$phone" -derivedDataPath "$derived" "${unsigned[@]}" \
     > "$logs/build.log" 2>&1 \
@@ -111,8 +103,6 @@ unit_tests() {
   step 'Apple-only unit tests (HealthKitTests, PermissionMappingTests)'
 }
 
-# Home with sample data. In demo mode ScreenshotReadiness (Orbit/ContentView.swift) writes tmp/orbit-ready once
-# the route is on screen.
 phone_home() {
   local phone name bundle=dev.rudek.orbit marker pid waited
   phone=$(udid phone)

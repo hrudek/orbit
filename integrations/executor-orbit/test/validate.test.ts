@@ -173,7 +173,6 @@ test("accepts only allowed link schemes, like the app", () => {
 });
 
 test("version 1 issues match main's validator exactly", () => {
-  // Inputs and issues recorded with the validator before formatVersion 2 entered the shared schema.
   for (const { name, manifest, issues } of read("test/v1-issues.golden.json")) {
     assert.deepEqual(validateManifest(manifest), issues, name);
   }
@@ -206,7 +205,6 @@ test("limits web.html to 262144 UTF-8 bytes", () => {
   const filler = (bytes: number) => `<body>${"x".repeat(bytes - 13)}</body>`;
   assert.deepEqual(validateManifest(webApp(filler(maxWebHtmlBytes))), []);
   assert.equal(firstPath(webApp(filler(maxWebHtmlBytes + 1))), "web.html");
-  // Two bytes per character: within the character limit, over the byte limit.
   assert.equal(firstPath(webApp(`<body>${"ä".repeat(maxWebHtmlBytes / 2)}</body>`)), "web.html");
 });
 
@@ -232,8 +230,8 @@ test("measures the escaped JSON size of a 256 KB web app", () => {
     return { manifest: manifest.length, mcp: JSON.stringify({ result: { content: [{ type: "text", text: manifest }] } }).length };
   };
   const limit = maxWebHtmlBytes;
-  const typical = "<body>" + 'const a = "b";\n'.repeat(Math.floor((limit - 13) / 15)) + "</body>"; // quotes and newlines
-  const worst = `<body>${'"'.repeat(limit - 13)}</body>`; // every character escapes twice
+  const typical = "<body>" + 'const a = "b";\n'.repeat(Math.floor((limit - 13) / 15)) + "</body>";
+  const worst = `<body>${'"'.repeat(limit - 13)}</body>`;
   const sizes = { typical: wire(typical), worst: wire(worst) };
   assert.ok(sizes.typical.manifest < 1.25 * limit && sizes.typical.mcp < 1.6 * limit, JSON.stringify(sizes));
   assert.ok(sizes.worst.manifest < 2.1 * limit && sizes.worst.mcp < 4.1 * limit, JSON.stringify(sizes));

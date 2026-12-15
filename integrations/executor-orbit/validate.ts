@@ -8,11 +8,6 @@ export const utf8Bytes = (text: string): number => encoder.encode(text).length;
 
 type ManifestSchema = Schema & { $defs: Record<string, Schema & { enum?: string[] }> };
 
-/**
- * The shared schema covers formatVersion 1 and 2. Every manifest that is not formatVersion 2 validates against
- * the version 1 projection: no `web`, no if/then/else, formatVersion 1 and `layout` required, so version 1
- * issues stay exactly as they were. Same projection as MiniAppPrompt.versionOne in the iOS app.
- */
 export function versionOne(shared: unknown): ManifestSchema {
   const root = structuredClone(shared) as Record<string, any>;
   delete root.if;
@@ -44,7 +39,6 @@ const shallow = structuredClone(schema);
 shallow.$defs.node = { type: "object", required: ["type"], properties: { type: { type: "string" } } };
 const full = new Validator(schema, "2020-12", false);
 const top = new Validator(shallow, "2020-12", false);
-// formatVersion 2 is checked against the shared schema itself (components are the same definitions).
 const sharedSchema = manifestSchema as unknown as ManifestSchema;
 const sharedShallow = structuredClone(sharedSchema);
 sharedShallow.$defs.node = shallow.$defs.node;
@@ -129,7 +123,6 @@ function schemaIssues(root: Schema, errors: OutputUnit[], base: string): Issue[]
   return issues;
 }
 
-/** Template keys, or an error message, following Shared/MiniApp/TextTemplate.swift. */
 export function templateKeys(text: string): string[] | string {
   const keys: string[] = [];
   for (let index = 0; index < text.length; ) {
@@ -179,7 +172,6 @@ function paramKind(param: ParamSchema): "number" | "text" | "bool" | "choice" | 
   return type === "number" ? "number" : type === "boolean" ? "bool" : "text";
 }
 
-/** The kind a `state.<name>` or `state.<name>.count` key reads as, or undefined when it is not declared. */
 function stateKind(key: string, scope: Scope): "number" | "text" | undefined {
   const parts = key.split(".");
   if (parts[0] !== "state" || parts.length < 2 || parts.length > 3) return undefined;
@@ -206,7 +198,6 @@ function collectInputs(node: unknown, path: string, inputs: Map<string, InputKin
   }
 }
 
-/** What the schema cannot see in an invocation: inputs, data keys and state names it refers to. */
 function checkInvocation(invocation: unknown, path: string, scope: Scope, issues: Issue[]): void {
   if (typeof invocation !== "object" || invocation === null) return;
   const { action, params } = invocation as { action?: unknown; params?: unknown };
@@ -322,12 +313,10 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
 export const maxWebHtmlBytes = 262144;
 const webActionCategories = new Set(["health", "calendar", "reminders"]);
 
-/** An `<html>` or `<body>` tag outside comments; `<htmlx>` or a tag in `<!-- -->` does not count. */
 export function hasDocumentTag(html: string): boolean {
   return /<(html|body)[\s/>]/i.test(html.replace(/<!--[\s\S]*?(-->|$)/g, ""));
 }
 
-/** What the schema cannot see in `web`: size in bytes, a document shape and catalog actions. */
 function checkWeb(web: unknown, issues: Issue[]): void {
   if (typeof web !== "object" || web === null) return;
   const { html, actions } = web as { html?: unknown; actions?: unknown };
@@ -337,7 +326,6 @@ function checkWeb(web: unknown, issues: Issue[]): void {
     if (!hasDocumentTag(html)) issues.push({ path: "web.html", message: "must be an HTML document with <html> or <body>" });
   }
   if (!Array.isArray(actions)) return;
-  // The schema reports duplicates on the whole list; point at the repeated entry instead.
   for (let at = issues.length - 1; at >= 0; at--) if (issues[at].path === "web.actions" && issues[at].message.startsWith("Duplicate items")) issues.splice(at, 1);
   actions.forEach((id, index) => {
     if (typeof id !== "string") return;
@@ -349,7 +337,6 @@ function checkWeb(web: unknown, issues: Issue[]): void {
   });
 }
 
-/** Every problem with the manifest, each with a dotted path such as `layout.children[1].text`. */
 export function validateManifest(manifest: unknown): Issue[] {
   const web = typeof manifest === "object" && manifest !== null && (manifest as Record<string, unknown>).formatVersion === 2;
   const result = (web ? sharedTop : top).validate(manifest);

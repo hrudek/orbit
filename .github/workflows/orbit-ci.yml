@@ -31,7 +31,6 @@ permissions:
 jobs:
   config:
     name: Configuration
-    # Builds come from main only; a PR's simulator smoke test already compiles the app.
     if: github.ref == 'refs/heads/main'
     concurrency:
       group: orbit-ci-config-${{ github.ref }}

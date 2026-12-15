@@ -1,8 +1,6 @@
 name: Extended tests
 run-name: "Extended tests · ${{ github.event_name == 'schedule' && 'nightly' || github.ref_name }}"
 
-# Runs in the background after merges to main, nightly and by hand; no pull request or TestFlight build waits for it.
-# A failure on main opens (or comments on) an issue labeled `extended-tests`; a later passing run closes it.
 on:
   push:
     branches: [main]
@@ -14,7 +12,6 @@ permissions:
   contents: read
 
 concurrency:
-  # Only the newest commit of a branch runs.
   group: orbit-extended-${{ github.ref }}
   cancel-in-progress: true
 
@@ -67,7 +64,6 @@ jobs:
         id: build
         timeout-minutes: 8
         run: bash .github/orbit/extended.sh build
-      # The phases below each run after a good build, also when an earlier one failed.
       - name: Apple-only unit tests (HealthKitTests, PermissionMappingTests)
         # The first boot of the phone alone takes about 4.5 minutes.
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

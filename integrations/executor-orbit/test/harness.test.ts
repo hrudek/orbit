@@ -8,7 +8,6 @@ import { test } from "node:test";
 const skill = readFileSync("skills/orbit-app/SKILL.md", "utf8");
 const harness = skill.split("`harness.mjs`:\n\n```js\n")[1].split("\n```\n")[0];
 
-/** Writes the skill's harness and a fixture package as `app/` beside it, and runs it without a browser. */
 function runHarness(fixture: string) {
   const dir = mkdtempSync(join(tmpdir(), "orbit-harness-"));
   writeFileSync(join(dir, "harness.mjs"), harness);
