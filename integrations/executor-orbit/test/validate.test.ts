@@ -205,7 +205,7 @@ test("limits web.html to 262144 UTF-8 bytes", () => {
   const filler = (bytes: number) => `<body>${"x".repeat(bytes - 13)}</body>`;
   assert.deepEqual(validateManifest(webApp(filler(maxWebHtmlBytes))), []);
   assert.equal(firstPath(webApp(filler(maxWebHtmlBytes + 1))), "web.html");
-  assert.equal(firstPath(webApp(`<body>${"ä".repeat(maxWebHtmlBytes / 2)}</body>`)), "web.html");
+  assert.equal(firstPath(webApp(`<body>${"é".repeat(maxWebHtmlBytes / 2)}</body>`)), "web.html");
 });
 
 test("web.html needs a real <html> or <body> tag outside comments", () => {

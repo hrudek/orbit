@@ -13,13 +13,13 @@ enum AgentBuildPrompt {
         var parts = ["Build a web app for Orbit, the owner's iPhone app. The request, as typed on the phone:\n\n\(instruction)"]
         if let app {
             parts.append("""
-            This is an edit of the existing Orbit app „\(app.name)“, the Executor app `\(slug ?? "orbit-…")`. Read its \
+            This is an edit of the existing Orbit app “\(app.name)”, the Executor app `\(slug ?? "orbit-…")`. Read its \
             current Executor Git source first (`executor apps source \(slug ?? "<slug>")`, or \
             `tools.executor.appManagement.source`) and change that; never start from an older copy.
             """)
         } else {
             parts.append("""
-            This is a new app. Name it `Orbit · <Name>` (German name), so its slug starts with `orbit-`.
+            This is a new app. Name it `Orbit · <Name>`, so its slug starts with `orbit-`.
             """)
         }
         parts.append("""

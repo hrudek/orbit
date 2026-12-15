@@ -83,11 +83,11 @@ class ChangedPathTests(unittest.TestCase):
         self.assertTrue(any(paths.needs_simulator(path) for path in changed))
 
     def test_non_ascii_paths_come_unquoted(self):
-        (self.repo / 'Orbit/Übersicht.swift').write_text('struct Übersicht {}\n')
+        (self.repo / 'Orbit/Café.swift').write_text('struct Cafe {}\n')
         self.git('add', '.')
         self.git('commit', '-q', '-m', 'umlaut')
-        self.assertEqual(paths.changed_paths('main', self.repo), ['Orbit/Übersicht.swift'])
-        self.assertTrue(paths.needs_simulator('Orbit/Übersicht.swift'))
+        self.assertEqual(paths.changed_paths('main', self.repo), ['Orbit/Café.swift'])
+        self.assertTrue(paths.needs_simulator('Orbit/Café.swift'))
 
 
 if __name__ == '__main__':

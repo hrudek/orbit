@@ -278,82 +278,81 @@ enum ShortcutRouter {
             .replacingOccurrences(of: "ß", with: "ss")
     }
 
-    static let nouns: Set<String> = ["shortcut", "shortcuts", "verknupfung", "verknupfungen", "kurzbefehl", "kurzbefehle",
-                                     "link", "links", "verlinkung", "applink"]
-    static let addVerbs: Set<String> = ["add", "create", "make", "put", "set", "fuge", "fug", "hinzufugen", "hinzu", "erstelle",
-                                        "erstell", "erstellen", "lege", "leg", "anlegen", "mach", "mache", "machen", "setze",
-                                        "setz", "pack", "packe"]
-    static let newWords: Set<String> = ["new", "neue", "neuen", "neuer", "neues"]
-    static let pinVerbs: Set<String> = ["pin", "pinne", "pinn", "pinnen", "anpinnen", "anheften", "hefte", "heft", "fixiere"]
-    static let unpinVerbs: Set<String> = ["unpin", "abpinnen", "losheften", "abheften"]
-    static let fromWords: Set<String> = ["from", "aus", "vom", "von", "off"]
-    static let conjunctions: Set<String> = ["and", "und", "then", "dann"]
+    static let nouns: Set<String> = Set(["shortcut", "shortcuts", "link", "links", "applink"]).union(germanNouns)
+
+    static let germanNouns: Set<String> = ["verknupfung", "verknupfungen", "kurzbefehl", "kurzbefehle", "verlinkung"]
+    static let addVerbs: Set<String> = Set(["add", "create", "make", "put", "set"]).union(germanAddVerbs)
+    static let germanAddVerbs: Set<String> = ["fuge", "fug", "hinzufugen", "hinzu", "erstelle", "erstell",
+        "erstellen", "lege", "leg", "anlegen", "mach", "mache", "machen", "setze", "setz", "pack", "packe"]
+    static let newWords: Set<String> = Set(["new"]).union(germanNewWords)
+    static let germanNewWords: Set<String> = ["neue", "neuen", "neuer", "neues"]
+    static let pinVerbs: Set<String> = Set(["pin"]).union(germanPinVerbs)
+    static let germanPinVerbs: Set<String> = ["pinne", "pinn", "pinnen", "anpinnen", "anheften", "hefte",
+        "heft", "fixiere"]
+    static let unpinVerbs: Set<String> = Set(["unpin"]).union(germanUnpinVerbs)
+    static let germanUnpinVerbs: Set<String> = ["abpinnen", "losheften", "abheften"]
+    static let fromWords: Set<String> = Set(["from", "off"]).union(germanFromWords)
+    static let germanFromWords: Set<String> = ["aus", "vom", "von"]
+    static let conjunctions: Set<String> = Set(["and", "then"]).union(germanConjunctions)
+    static let germanConjunctions: Set<String> = ["und", "dann"]
     static let platformWords: Set<String> = ["ios", "ipados", "iphone", "ipad", "apple"]
-    static let particles: Set<String> = ["fest", "an", "ab", "hinzu", "rein", "hinein", "dazu", "drauf", "drin", "ein", "mit"]
+    static let particles: Set<String> = Set(["an"]).union(germanParticles)
+    static let germanParticles: Set<String> = ["fest", "ab", "hinzu", "rein", "hinein", "dazu", "drauf", "drin",
+        "ein", "mit"]
     static let stopWords: Set<String> = MiniAppResolver.fillers.union(PromptRouter.politeWords).union(addVerbs).union(newWords)
         .union(pinVerbs).union(unpinVerbs).union(fromWords).union(PromptRouter.deleteVerbs).union(PromptRouter.openVerbs)
         .union(conjunctions).union(platformWords).union(particles)
-        .union(["als", "as", "and", "und", "it", "ihn", "sie", "es", "ans", "an", "ins", "in", "im", "into", "on", "onto", "auf",
-                "zum", "zur", "fur", "of", "einer", "eines", "loschen", "entfernen", "offnen", "hinzufugen", "hinzu",
-                "homescreen", "startbildschirm", "my", "our", "unsere", "unser", "deine", "dein", "noch", "gerne",
-                "gern", "also", "auch", "too", "i", "ich", "want", "will", "mochte", "brauche", "need", "hey", "orbit",
-                "der", "die", "das", "dem", "den"])
+        .union(["as", "and", "it", "an", "in", "into", "on", "onto", "of", "homescreen", "my", "our", "also", "too", "i",
+                "want", "will", "need", "hey", "orbit"])
+        .union(germanStopWords)
+    static let germanStopWords: Set<String> = [
+        "als", "und", "ihn", "sie", "es", "ans", "ins", "im", "auf", "zum", "zur", "fur", "einer", "eines", "loschen",
+        "entfernen", "offnen", "hinzufugen", "hinzu", "startbildschirm", "unsere", "unser", "deine", "dein", "noch", "gerne",
+        "gern", "auch", "ich", "mochte", "brauche", "der", "die", "das", "dem", "den",
+    ]
 }
 
 enum ShortcutReplies {
-    static func isGerman(_ text: String) -> Bool {
-        if DemoChat.isGerman(text) { return true }
-        let words = Set(PromptWords(text).all)
-        return !words.isDisjoint(with: ["fuge", "hinzu", "hinzufugen", "verknupfung", "pinne", "ans", "seitenleiste", "zur",
-                                        "zum", "fur", "einen", "eine", "erstelle", "kurzbefehl", "entferne", "offne"])
-    }
-
-    static func added(_ shortcut: AppShortcut, pinned place: PinPlace?, german: Bool) -> String {
-        var text = german ? "„\(shortcut.name)“ ist jetzt in deinen Apps" : "Added “\(shortcut.name)” to your apps"
+    static func added(_ shortcut: AppShortcut, pinned place: PinPlace?) -> String {
+        var text = "Added “\(shortcut.name)” to your apps"
         if let place {
-            text += german ? " und \(place == .dock ? "im Dock" : "in der Seitenleiste") angeheftet" : " and pinned it to the \(place.title)"
+            text += " and pinned it to the \(place.title)"
         }
         text += "."
         if case .shortcut(let name) = shortcut.target {
-            text += " " + setup(shortcutName: name, german: german)
+            text += " " + setup(shortcutName: name)
         }
         return text
     }
 
-    static func setup(shortcutName name: String, german: Bool) -> String {
-        german
-            ? "Orbit kennt keinen Link für diese App, deshalb startet die Verknüpfung den Kurzbefehl „\(name)“. Einmalig: Leg in der Kurzbefehle-App einen Kurzbefehl „\(name)“ mit der Aktion „App öffnen“ an."
-            : "Orbit doesn’t know a link for this app, so it runs the Shortcuts-app shortcut “\(name)”. Once: in the Shortcuts app, create a shortcut named “\(name)” with the “Open App” action."
+    static func setup(shortcutName name: String) -> String {
+        "Orbit doesn’t know a link for this app, so it runs the Shortcuts-app shortcut “\(name)”. Once: in the Shortcuts app, create a shortcut named “\(name)” with the “Open App” action."
     }
 
-    static func exists(_ shortcut: AppShortcut, german: Bool) -> String {
-        german ? "„\(shortcut.name)“ ist schon in deinen Apps." : "“\(shortcut.name)” is already in your apps."
+    static func exists(_ shortcut: AppShortcut) -> String {
+        "“\(shortcut.name)” is already in your apps."
     }
 
-    static func updated(_ shortcut: AppShortcut, german: Bool) -> String {
-        german ? "„\(shortcut.name)“ geändert." : "Updated “\(shortcut.name)”."
+    static func updated(_ shortcut: AppShortcut) -> String {
+        "Updated “\(shortcut.name)”."
     }
 
-    static func confirmDelete(_ shortcut: AppShortcut, german: Bool) -> String {
-        german ? "Die Verknüpfung „\(shortcut.name)“ löschen? Die App selbst bleibt installiert."
-            : "Delete the shortcut “\(shortcut.name)”? The app itself stays installed."
+    static func confirmDelete(_ shortcut: AppShortcut) -> String {
+        "Delete the shortcut “\(shortcut.name)”? The app itself stays installed."
     }
 
-    static func pinned(_ name: String, to place: PinPlace, german: Bool) -> String {
-        german ? "„\(name)“ ist jetzt \(place == .dock ? "im Dock" : "in der Seitenleiste") angeheftet."
-            : "Pinned “\(name)” to the \(place.title)."
+    static func pinned(_ name: String, to place: PinPlace) -> String {
+        "Pinned “\(name)” to the \(place.title)."
     }
 
-    static func unpinned(_ name: String, from place: PinPlace, german: Bool) -> String {
-        german ? "„\(name)“ ist nicht mehr \(place == .dock ? "im Dock" : "in der Seitenleiste")."
-            : "Unpinned “\(name)” from the \(place.title)."
+    static func unpinned(_ name: String, from place: PinPlace) -> String {
+        "Unpinned “\(name)” from the \(place.title)."
     }
 
-    static func notFound(_ name: String, shortcuts: [AppShortcut], german: Bool) -> String {
-        var text = german ? "Ich finde keine Verknüpfung „\(name)“." : "I couldn’t find a shortcut called “\(name)”."
+    static func notFound(_ name: String, shortcuts: [AppShortcut]) -> String {
+        var text = "I couldn’t find a shortcut called “\(name)”."
         if !shortcuts.isEmpty {
-            let names = shortcuts.map(\.name).joined(separator: ", ")
-            text += german ? " Deine Verknüpfungen: \(names)." : " Your shortcuts: \(names)."
+            text += " Your shortcuts: \(shortcuts.map(\.name).joined(separator: ", "))."
         }
         return text
     }
@@ -367,52 +366,48 @@ enum ShortcutReplies {
         }
     }
 
-    static func addedPill(_ shortcut: AppShortcut, pinned place: PinPlace?, german: Bool) -> String {
-        guard let place else { return german ? "Verknüpfung „\(shortcut.name)“ erstellt" : "Shortcut “\(shortcut.name)” created" }
-        return pinPill(shortcut.name, place, on: true, german: german)
+    static func addedPill(_ shortcut: AppShortcut, pinned place: PinPlace?) -> String {
+        guard let place else { return "Shortcut “\(shortcut.name)” created" }
+        return pinPill(shortcut.name, place, on: true)
     }
 
-    static func updatedPill(_ shortcut: AppShortcut, german: Bool) -> String {
-        german ? "„\(shortcut.name)“ geändert" : "Updated “\(shortcut.name)”"
+    static func updatedPill(_ shortcut: AppShortcut) -> String {
+        "Updated “\(shortcut.name)”"
     }
 
-    static func pinPill(_ name: String, _ place: PinPlace, on: Bool, german: Bool) -> String {
-        let spot = german ? (place == .dock ? "im Dock" : "in der Seitenleiste") : "the \(place.title)"
-        if on { return german ? "„\(name)“ ist \(spot)" : "“\(name)” added to \(spot)" }
-        return german ? "„\(name)“ nicht mehr \(spot)" : "“\(name)” removed from \(spot)"
+    static func pinPill(_ name: String, _ place: PinPlace, on: Bool) -> String {
+        on ? "“\(name)” added to the \(place.title)" : "“\(name)” removed from the \(place.title)"
     }
 
-    static func openingPill(_ name: String, german: Bool) -> String {
-        german ? "Öffne „\(name)“" : "Opening “\(name)”"
+    static func openingPill(_ name: String) -> String {
+        "Opening “\(name)”"
     }
 
-    static func askFallback(_ shortcut: AppShortcut, german: Bool) -> String {
+    static func askFallback(_ shortcut: AppShortcut) -> String {
         let close = ShortcutCatalog.closest(to: shortcut.name)
-        let quoted = close.map { german ? "„\($0)“" : "“\($0)”" }.joined(separator: german ? " oder " : " or ")
         if !close.isEmpty {
-            return german
-                ? "Meintest du \(quoted)? Dann schreib mir den Namen. Sonst lege ich eine Verknüpfung an, die den Kurzbefehl „\(shortcut.name)“ aus der Kurzbefehle-App startet."
-                : "Did you mean \(quoted)? Then tell me the name. Otherwise I’ll add a shortcut that runs the Shortcuts-app shortcut “\(shortcut.name)”."
+            let quoted = close.map { "“\($0)”" }.joined(separator: " or ")
+            return "Did you mean \(quoted)? Then tell me the name. Otherwise I’ll add a shortcut that runs the Shortcuts-app shortcut “\(shortcut.name)”."
         }
-        return german
-            ? "Ich habe „\(shortcut.name)“ verstanden, aber unter den \(ShortcutCatalog.entries.count) Apps, für die Orbit einen Link kennt, keine passende gefunden. Soll ich stattdessen eine Verknüpfung anlegen, die den Kurzbefehl „\(shortcut.name)“ aus der Kurzbefehle-App startet? Oder meintest du eine andere App? Dann schreib mir ihren Namen."
-            : "I understood “\(shortcut.name)”, but none of the \(ShortcutCatalog.entries.count) apps Orbit knows a link for matches. Should I add a shortcut that runs the Shortcuts-app shortcut “\(shortcut.name)” instead? Or did you mean another app? Then tell me its name."
+        return "I understood “\(shortcut.name)”, but none of the \(ShortcutCatalog.entries.count) apps Orbit knows a link for matches. Should I add a shortcut that runs the Shortcuts-app shortcut “\(shortcut.name)” instead? Or did you mean another app? Then tell me its name."
     }
 
-    static func fallbackDeclined(german: Bool) -> String {
-        german ? "Okay, ich lege nichts an." : "Okay, nothing added."
+    static func fallbackDeclined() -> String {
+        "Okay, nothing added."
     }
 
     static func isYes(_ text: String) -> Bool {
         let words = text.split { !$0.isLetter }.map { ShortcutRouter.fold(String($0)) }
-        let yes: Set<String> = ["ja", "yes", "ok", "okay", "klar", "jep", "jo", "yep", "sure", "genau", "passt", "gerne", "gern"]
-        let filler: Set<String> = ["bitte", "please", "mach", "machs", "mache", "so", "das", "es", "do", "it", "that", "go",
-                                   "ahead", "gut", "einfach", "dann", "the", "fallback", "nimm", "den", "kurzbefehl"]
+        let yes = Set(["yes", "ok", "okay", "yep", "sure"]).union(germanYes)
+        let filler = Set(["please", "so", "do", "it", "that", "go", "ahead", "the", "fallback"]).union(germanYesFiller)
         return words.contains(where: yes.contains) && words.allSatisfy { yes.contains($0) || filler.contains($0) }
     }
 
-    static func badLink(_ link: String, german: Bool) -> String {
-        german ? "Mit „\(link)“ kann ich keine App öffnen. Ein Link sieht so aus: spotify:// oder https://…"
-            : "“\(link)” can’t open an app. A link looks like spotify:// or https://…"
+    static let germanYes: Set<String> = ["ja", "klar", "jep", "jo", "genau", "passt", "gerne", "gern"]
+    static let germanYesFiller: Set<String> = ["bitte", "mach", "machs", "mache", "das", "es", "gut", "einfach", "dann",
+                                               "nimm", "den", "kurzbefehl"]
+
+    static func badLink(_ link: String) -> String {
+        "“\(link)” can’t open an app. A link looks like spotify:// or https://…"
     }
 }

@@ -156,12 +156,12 @@ struct ExecutorChatTests {
     @Test func aWriteWaitsForConfirmationAndADeclineRunsNothing() async {
         let executor = FakeExecutor([.value(["id": "sent"])])
         let recorder = ConfirmRecorder(answer: false)
-        let call = Self.call("tools.gmail.sendMessage", ["to": "max@example.com", "body": "Bin später da"],
-                             summary: "Max eine Mail schicken: Bin später da")
+        let call = Self.call("tools.gmail.sendMessage", ["to": "max@example.com", "body": "Running late"],
+                             summary: "Email Max: Running late")
         let output = await tools(executor).run(call, confirm: recorder.confirm) { _ in }
         #expect(recorder.asked.count == 1)
         #expect(recorder.asked.first?.tool == "gmail.sendMessage")
-        #expect(recorder.asked.first?.text.contains("Max eine Mail schicken") == true)
+        #expect(recorder.asked.first?.text.contains("Email Max") == true)
         #expect(recorder.asked.first?.details.contains("max@example.com") == true)
         #expect(executor.calls.isEmpty)
         #expect(output.contains("declined"))

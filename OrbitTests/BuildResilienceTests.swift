@@ -25,7 +25,7 @@ struct TransientFailureTests {
     @Test func realFailuresAreNot() {
         for error: any Error in [
             URLError(.badURL), ExecutorError.unauthorized, ExecutorError.server(404), ExecutorError.toolFailed("No such thread"),
-            ExecutorError.toolFailed("AppNameTaken: an app named Orbit · Wasser exists."),
+            ExecutorError.toolFailed("AppNameTaken: an app named Orbit · Water exists."),
             ExecutorError.failed(ExecutorFailure(status: 502, code: "ToolCallFailed", message: "Invalid mini-app manifest")),
             ExecutorError.failed(ExecutorFailure(status: 409, code: "SourceError", message: "The app's source changed.")),
             ExecutorError.notConnected, AIError.unauthorized(.anthropic), AIError.invalidOutput(["x"]), CancellationError(),

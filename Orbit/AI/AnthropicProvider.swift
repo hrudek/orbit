@@ -67,8 +67,8 @@ struct AnthropicProvider: AIProvider {
                 "input_schema": [
                     "type": "object",
                     "properties": [
-                        "data": ["type": "string", "description": "What is missing, in German."],
-                        "reason": ["type": "string", "description": "One German sentence why the app needs it."],
+                        "data": ["type": "string", "description": "What is missing."],
+                        "reason": ["type": "string", "description": "One sentence why the app needs it."],
                         "suggestedKey": ["type": "string", "description": "A data key name that would provide it."],
                     ],
                     "required": ["data", "reason"],

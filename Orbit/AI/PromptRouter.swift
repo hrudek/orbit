@@ -38,20 +38,14 @@ enum ChatNotice: Equatable, Sendable {
     case bulkDelete
     case nothing
 
-    func text(german: Bool) -> String {
-        switch (self, german) {
-        case (.healthData, false):
+    var text: String {
+        switch self {
+        case .healthData:
             "I can’t delete Health data from the chat – Orbit only reads it. You can manage and delete it in the Health app."
-        case (.healthData, true):
-            "Health-Daten kann ich im Chat nicht löschen – Orbit liest sie nur. Verwalten und löschen kannst du sie in der Health-App."
-        case (.bulkDelete, false):
+        case .bulkDelete:
             "I can only delete one app at a time. To remove several, use the Apps screen."
-        case (.bulkDelete, true):
-            "Ich kann immer nur eine App löschen. Mehrere entfernst du im Apps-Bildschirm."
-        case (.nothing, false):
+        case .nothing:
             "Okay, nothing deleted."
-        case (.nothing, true):
-            "Okay, ich lösche nichts."
         }
     }
 }
@@ -139,26 +133,34 @@ enum PromptRouter {
         "kontakt", "kontakte", "contact", "contacts", "gmail", "github", "slack", "linear", "notion", "drive",
     ]
 
-    static let serviceEndings = ["mail", "mails", "nachricht", "nachrichten", "termin", "meeting", "datei", "ordner"]
+    static let serviceEndings = ["mail", "mails", "meeting"] + germanServiceEndings
+
+    static let germanServiceEndings: [String] = ["nachricht", "nachrichten", "termin", "datei", "ordner"]
 
     static func deleteNotice(_ words: [String]) -> ChatNotice? {
         if words.contains(where: { ["nothing", "nichts"].contains($0) }) { return .nothing }
         if words.contains(where: { word in
-            dataWords.contains(word) || dataEndings.contains { word.count > $0.count + 2 && word.hasSuffix($0) }
+            dataWords.contains(word) || germanDataEndings.contains { word.count > $0.count + 2 && word.hasSuffix($0) }
         }) { return .healthData }
         if words.contains(where: { ["all", "alle", "allen", "alles", "everything", "every"].contains($0) }) { return .bulkDelete }
         return nil
     }
 
-    static let dataWords: Set<String> = ["data", "daten", "count", "history", "verlauf", "werte", "eintrage", "entries",
-                                         "records", "samples", "messwerte"]
+    static let dataWords: Set<String> = Set(["data", "count", "history", "entries", "records", "samples"]).union(germanDataWords)
 
-    static let dataEndings: [String] = ["daten", "werte", "verlauf", "eintrage", "eintraege", "termine", "aufzeichnungen",
-                                        "aufzeichnung", "phasen", "dauer", "zahl", "historie", "protokoll", "messungen",
-                                        "statistik", "statistiken"]
+    static let germanDataWords: Set<String> = ["daten", "verlauf", "werte", "eintrage", "messwerte"]
 
-    static let negations: Set<String> = ["don", "dont", "not", "no", "never", "without", "kein", "keine", "keinen", "keiner",
-                                         "keines", "keinem", "nicht", "nie", "niemals", "ohne"]
+    static let germanDataEndings: [String] = ["daten", "werte", "verlauf", "eintrage", "eintraege", "termine",
+
+        "aufzeichnungen", "aufzeichnung", "phasen", "dauer", "zahl", "historie", "protokoll", "messungen",
+
+        "statistik", "statistiken"]
+
+    static let negations: Set<String> = Set(["don", "dont", "not", "no", "never", "without"]).union(germanNegations)
+
+    static let germanNegations: Set<String> = ["kein", "keine", "keinen", "keiner", "keines", "keinem", "nicht",
+
+        "nie", "niemals", "ohne"]
 
     static func isBuildRequest(_ words: PromptWords) -> Bool {
         let all = words.all
@@ -181,39 +183,46 @@ enum PromptRouter {
         return !(lead < words.all.count && buildVerbs.contains(words.all[lead]))
     }
 
-    static let modalWords: Set<String> = ["can", "could", "would", "kannst", "kann", "konntest", "konnen", "will", "willst"]
-    static let questionStarts: Set<String> = [
-        "how", "what", "whats", "why", "when", "where", "which", "who", "is", "are", "do", "does", "did",
-        "wie", "was", "warum", "wann", "wo", "welche", "welcher", "welches", "wer", "ist", "sind", "gibt", "hast", "habe",
-    ]
+    static let modalWords: Set<String> = Set(["can", "could", "would", "will"]).union(germanModalWords)
+
+    static let germanModalWords: Set<String> = ["kannst", "kann", "konntest", "konnen", "willst"]
+    static let questionStarts: Set<String> = Set(["how", "what", "whats", "why", "when", "where", "which", "who",
+        "is", "are", "do", "does", "did"]).union(germanQuestionStarts)
+    static let germanQuestionStarts: Set<String> = ["wie", "was", "warum", "wann", "wo", "welche", "welcher",
+        "welches", "wer", "ist", "sind", "gibt", "hast", "habe"]
 
     static func isObject(_ word: String) -> Bool {
         objects.contains(word) || (word.count > 6 && (word.hasSuffix("widget") || word.hasSuffix("miniapp")))
     }
 
-    static let objects: Set<String> = ["app", "apps", "miniapp", "miniapps", "widget", "widgets", "dashboard", "komplikation",
-                                       "complication", "tracker"]
-    static let buildVerbs: Set<String> = [
-        "build", "create", "make", "generate", "design", "add",
-        "bau", "baue", "bauen", "baust", "erstell", "erstelle", "erstellen", "erstellst", "mach", "mache", "machen", "machst",
-        "generier", "generiere", "generieren", "entwirf", "entwerfen", "anlegen", "hinzufugen",
-    ]
-    static let newObjectPhrases = [
-        "new mini app", "new miniapp", "new app", "new widget", "another mini app", "another widget",
-        "neue mini app", "neue miniapp", "neue app", "neues widget", "neuen widget", "neuer widget", "neues mini app",
-    ]
+    static let objects: Set<String> = Set(["app", "apps", "miniapp", "miniapps", "widget", "widgets", "dashboard",
 
-    static let changeVerbs: Set<String> = [
-        "change", "edit", "update", "modify", "adjust", "rename", "redesign",
-        "andere", "andern", "anderst", "bearbeite", "bearbeiten", "aktualisiere", "aktualisieren", "passe", "anpassen",
-        "benenne", "uberarbeite",
-    ]
+        "complication", "tracker"]).union(germanObjects)
 
-    static let politeWords: Set<String> = ["please", "pls", "can", "could", "would", "you", "bitte", "kannst", "konntest",
-                                           "du", "mal", "hey", "orbit", "now", "jetzt"]
-    static let deleteVerbs: Set<String> = ["delete", "remove", "trash", "uninstall", "erase",
-                                           "losch", "losche", "loschen", "loscht", "entferne", "entfernen", "entfern"]
-    static let openVerbs: Set<String> = ["open", "launch", "offne", "offnen"]
+    static let germanObjects: Set<String> = ["komplikation"]
+    static let buildVerbs: Set<String> = Set(["build", "create", "make", "generate", "design", "add"]).union(germanBuildVerbs)
+    static let germanBuildVerbs: Set<String> = ["bau", "baue", "bauen", "baust", "erstell", "erstelle", "erstellen",
+        "erstellst", "mach", "mache", "machen", "machst", "generier", "generiere", "generieren", "entwirf",
+        "entwerfen", "anlegen", "hinzufugen"]
+    static let newObjectPhrases = ["new mini app", "new miniapp", "new app", "new widget", "another mini app",
+        "another widget"] + germanNewObjectPhrases
+    static let germanNewObjectPhrases: [String] = ["neue mini app", "neue miniapp", "neue app", "neues widget",
+        "neuen widget", "neuer widget", "neues mini app"]
+
+    static let changeVerbs: Set<String> = Set(["change", "edit", "update", "modify", "adjust", "rename", "redesign"]).union(germanChangeVerbs)
+
+    static let germanChangeVerbs: Set<String> = ["andere", "andern", "anderst", "bearbeite", "bearbeiten",
+
+        "aktualisiere", "aktualisieren", "passe", "anpassen", "benenne", "uberarbeite"]
+
+    static let politeWords: Set<String> = Set(["please", "pls", "can", "could", "would", "you", "hey", "orbit", "now"]).union(germanPoliteWords)
+
+    static let germanPoliteWords: Set<String> = ["bitte", "kannst", "konntest", "du", "mal", "jetzt"]
+    static let deleteVerbs: Set<String> = Set(["delete", "remove", "trash", "uninstall", "erase"]).union(germanDeleteVerbs)
+    static let germanDeleteVerbs: Set<String> = ["losch", "losche", "loschen", "loscht", "entferne", "entfernen",
+        "entfern"]
+    static let openVerbs: Set<String> = Set(["open", "launch"]).union(germanOpenVerbs)
+    static let germanOpenVerbs: Set<String> = ["offne", "offnen"]
 
     static func managementAction(in words: PromptWords) -> (action: MiniAppAction, verbIndex: Int)? {
         let lead = words.all.prefix { politeWords.contains($0) }.count
@@ -230,8 +239,11 @@ enum PromptRouter {
         return nil
     }
 
-    static let questionWords: Set<String> = ["how", "what", "why", "when", "where", "which", "who", "wie", "was", "warum",
-                                             "wann", "wo", "welche", "welcher", "welches", "wer", "kann", "can"]
+    static let questionWords: Set<String> = Set(["how", "what", "why", "when", "where", "which", "who", "can"]).union(germanQuestionWords)
+
+    static let germanQuestionWords: Set<String> = ["wie", "was", "warum", "wann", "wo", "welche", "welcher",
+
+        "welches", "wer", "kann"]
 }
 
 struct PromptWords {
@@ -255,10 +267,6 @@ struct PromptWords {
 
     var phrase: String { " " + all.joined(separator: " ") + " " }
 
-    func containsPhrase(_ phrases: [String]) -> Bool {
-        phraseStart(phrases) != nil
-    }
-
     func phraseStart(_ phrases: [String]) -> Int? {
         phrases.compactMap { phraseIndex($0.replacingOccurrences(of: "mini app", with: "miniapp")) }.min()
     }
@@ -280,13 +288,12 @@ struct PromptWords {
 }
 
 enum MiniAppResolver {
-    static let fillers: Set<String> = [
-        "the", "a", "an", "my", "this", "that", "app", "apps", "miniapp", "miniapps", "widget", "widgets", "mini", "called",
-        "named", "please", "for", "me", "now", "again",
-        "die", "der", "das", "den", "dem", "des", "ein", "eine", "einen", "mein", "meine", "meinen", "diese", "diesen",
-        "dieses", "bitte", "mal", "mir", "namens", "jetzt", "wieder", "doch", "loschen", "entfernen", "offnen", "starten",
-        "so", "dass", "zu", "to", "with", "mit",
-    ]
+    static let fillers: Set<String> = Set(["the", "a", "an", "my", "this", "that", "app", "apps", "miniapp",
+        "miniapps", "widget", "widgets", "mini", "called", "named", "please", "for", "me", "now", "again", "so",
+        "to", "with"]).union(germanFillers)
+    static let germanFillers: Set<String> = ["die", "der", "das", "den", "dem", "des", "ein", "eine", "einen",
+        "mein", "meine", "meinen", "diese", "diesen", "dieses", "bitte", "mal", "mir", "namens", "jetzt", "wieder",
+        "doch", "loschen", "entfernen", "offnen", "starten", "dass", "zu", "mit"]
 
     static func resolve(_ query: String, in apps: [MiniAppRef], phrase: Bool = false, minimumScore: Int = 1) -> MiniAppTarget {
         let words = PromptWords(query).all.filter { !fillers.contains($0) }

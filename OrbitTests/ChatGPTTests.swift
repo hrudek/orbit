@@ -291,7 +291,7 @@ struct ChatGPTProviderTests {
     @Test func generationSendsAStatelessStreamedResponsesRequest() async throws {
         let http = FakeHTTP([(200, try ChatGPTFixtures.completed([Self.message]))])
         let reply = try await provider(http).reply(to: AIConversation(system: "SYSTEM", turns: [
-            .user("Ein Zähler"), .assistant(AIReply(text: "draft")), .repair("Fehler"),
+            .user("A counter"), .assistant(AIReply(text: "draft")), .repair("Error"),
         ]))
 
         #expect(reply.text == "{\"formatVersion\": 1}")

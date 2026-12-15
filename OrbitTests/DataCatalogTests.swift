@@ -77,10 +77,10 @@ struct DataCatalogTests {
         #expect(formats?.contains("unit") == true)
     }
 
-    @Test func noDataTextsAreGerman() throws {
+    @Test func noDataTexts() throws {
         #expect(DataCatalog.noDataText(for: .health(.sleep(.asleep))) == "Keine Schlafdaten")
         let resting = try #require(DataCatalog.healthType(id: "restingHeartRate"))
-        #expect(DataCatalog.noDataText(for: .health(.sample(resting, .latest))) == "Keine Daten für „Ruhepuls“")
+        #expect(DataCatalog.noDataText(for: .health(.sample(resting, .latest))) == "No data for “Ruhepuls”")
         #expect(DataCatalog.availableSummary.hasPrefix("Datum und Uhrzeit, Schritte, Schlaf"))
     }
 }

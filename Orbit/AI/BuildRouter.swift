@@ -35,31 +35,41 @@ enum BuildRouter {
         return BuildDecision(route: .orbit, reason: .simple, allowsHandOff: true)
     }
 
-    static let orbitPhrases = [
-        "ohne t3", "t3 code ignorieren", "t3 ignorieren", "ignoriere t3", "nicht mit t3", "nicht an t3", "kein t3",
-        "ohne opencode", "selbst bauen", "selber bauen", "baue es selbst", "bau es selbst", "baue selbst", "bau selbst",
-        "in orbit bauen", "hier bauen", "without t3", "ignore t3", "not with t3", "no t3", "without opencode",
-        "build it yourself", "build in orbit", "build it in orbit", "build it here",
-    ]
+    static let orbitPhrases = ["without t3", "ignore t3", "not with t3", "no t3", "without opencode",
+
+        "build it yourself", "build in orbit", "build it in orbit", "build it here"] + germanOrbitPhrases
+
+    static let germanOrbitPhrases: [String] = ["ohne t3", "t3 code ignorieren", "t3 ignorieren", "ignoriere t3",
+
+        "nicht mit t3", "nicht an t3", "kein t3", "ohne opencode", "selbst bauen", "selber bauen", "baue es selbst",
+
+        "bau es selbst", "baue selbst", "bau selbst", "in orbit bauen", "hier bauen"]
 
     static func asksToBuildInOrbit(_ instruction: String) -> Bool {
         let text = normalized(instruction)
         return orbitPhrases.contains { text.contains($0) }
     }
 
-    static let bigWords: Set<String> = [
-        "game", "games", "quiz", "api", "apis", "webhook", "webhooks", "oauth", "backend", "server", "database",
-        "integration", "integrations", "multiplayer", "screens", "tabs", "onboarding", "wizard", "crm",
-        "inventory", "kanban", "spiel", "spiele", "datenbank", "bildschirme", "inventar", "workflow",
-    ]
+    static let bigWords: Set<String> = Set(["game", "games", "quiz", "api", "apis", "webhook", "webhooks", "oauth",
 
-    static let bigStems = ["spiel", "schnittstell", "integrier", "anbind", "verwaltung", "buchhaltung", "mehrstufig"]
-    static let bigSuffixes = ["spiel", "spiele", "verwaltung", "schnittstelle"]
+        "backend", "server", "database", "integration", "integrations", "multiplayer", "screens", "tabs",
 
-    static let bigPhrases = [
-        "mehrere seiten", "mehrere screens", "mehrere ansichten", "mehrere bildschirme", "multiple screens",
-        "several screens", "multiple pages", "login", "anmeldung mit", "sign in with", "home assistant",
-    ]
+        "onboarding", "wizard", "crm", "inventory", "kanban", "workflow"]).union(germanBigWords)
+
+    static let germanBigWords: Set<String> = ["spiel", "spiele", "datenbank", "bildschirme", "inventar"]
+
+    static let germanBigStems: [String] = ["spiel", "schnittstell", "integrier", "anbind", "verwaltung",
+
+        "buchhaltung", "mehrstufig"]
+    static let germanBigSuffixes: [String] = ["spiel", "spiele", "verwaltung", "schnittstelle"]
+
+    static let bigPhrases = ["multiple screens", "several screens", "multiple pages", "login", "sign in with",
+
+        "home assistant"] + germanBigPhrases
+
+    static let germanBigPhrases: [String] = ["mehrere seiten", "mehrere screens", "mehrere ansichten",
+
+        "mehrere bildschirme", "anmeldung mit"]
 
     static let longRequestWords = 80
 
@@ -68,8 +78,8 @@ enum BuildRouter {
         let words = text.split(separator: " ").map(String.init)
         if let word = words.first(where: { bigWords.contains($0) }) { return word }
         if let word = words.first(where: { word in
-            bigStems.contains { word.hasPrefix($0) }
-                || (!word.hasPrefix("beispiel") && bigSuffixes.contains { word.hasSuffix($0) })
+            germanBigStems.contains { word.hasPrefix($0) }
+                || (!word.hasPrefix("beispiel") && germanBigSuffixes.contains { word.hasSuffix($0) })
         }) {
             return word
         }

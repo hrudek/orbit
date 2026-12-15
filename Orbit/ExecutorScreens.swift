@@ -230,12 +230,12 @@ private struct DraftRow: View {
     private var otherAccount: Bool { executor.isFromOtherAccount(draft) }
 
     private var badge: String {
-        if otherAccount { return "Anderes Executor-Konto" }
-        if executor.isUnbound(draft) { return "Konto unbekannt – zum Speichern tippen" }
+        if otherAccount { return "Other Executor account" }
+        if executor.isUnbound(draft) { return "Unknown account – tap to save" }
         return switch draft.blocked {
-        case .changedElsewhere?: "App wurde woanders geändert"
+        case .changedElsewhere?: "Changed elsewhere"
         case .failed?: "Failed"
-        case nil: "Nicht gespeichert – wird erneut versucht"
+        case nil: "Not saved – retrying"
         }
     }
 

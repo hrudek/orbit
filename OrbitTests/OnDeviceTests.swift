@@ -53,20 +53,11 @@ enum OnDeviceFixtures {
 }
 
 struct AIProviderSelectionTests {
-    @Test func usesThePreferredProviderWithAKey() {
+    @Test func picksTheProviderOrSaysWhyNot() {
         #expect(AIProviderSelection.resolve(preferred: .deepseek, hasKey: { $0 == .deepseek }, onDevice: .available) == .success(.deepseek))
-    }
-
-    @Test func fallsBackToAppleIntelligenceWithoutAKey() {
         #expect(AIProviderSelection.resolve(preferred: .anthropic, hasKey: { _ in false }, onDevice: .available) == .success(.appleIntelligence))
-    }
-
-    @Test func reportsTheMissingKeyWhenAppleIntelligenceIsUnavailable() {
         #expect(AIProviderSelection.resolve(preferred: .anthropic, hasKey: { _ in false }, onDevice: .deviceNotEligible)
             == .failure(.missingKey(.anthropic)))
-    }
-
-    @Test func appleIntelligenceAsDefaultReportsWhyItIsUnavailable() {
         #expect(AIProviderSelection.resolve(preferred: .appleIntelligence, hasKey: { _ in true }, onDevice: .appleIntelligenceNotEnabled)
             == .failure(.onDeviceUnavailable(.appleIntelligenceNotEnabled)))
         #expect(AIProviderSelection.resolve(preferred: .appleIntelligence, hasKey: { _ in true }, onDevice: .available)

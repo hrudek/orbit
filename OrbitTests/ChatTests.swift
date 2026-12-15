@@ -116,8 +116,7 @@ struct PromptRouterTests {
         #expect(PromptRouter.intent(of: "delete all apps", apps: apps) == .reply(.bulkDelete))
         #expect(PromptRouter.intent(of: "Lösche alle Mini-Apps", apps: apps) == .reply(.bulkDelete))
         #expect(PromptRouter.intent(of: "Lösche alle Apps", apps: apps) == .reply(.bulkDelete))
-        #expect(ChatNotice.healthData.text(german: false).contains("Health app"))
-        #expect(ChatNotice.healthData.text(german: true).contains("Health-App"))
+        #expect(ChatNotice.healthData.text.contains("Health app"))
     }
 
     @Test func deleteAcrossLanguagesNeedsAnAppWord() {
@@ -337,9 +336,6 @@ struct ChatEngineTests {
         let outcome = try await DemoChat.engine(data: data).respond(to: "How many steps did I take today?", context: ChatContext()) { _ in }
         guard case .answer(let text, _) = outcome else { Issue.record("no answer"); return }
         #expect(text == "You’ve taken 6,843 steps today, 68.4% of your 10,000 goal.")
-        let german = try await DemoChat.engine(data: data).respond(to: "Wie viele Schritte habe ich heute?", context: ChatContext()) { _ in }
-        guard case .answer(let deText, _) = german else { Issue.record("no answer"); return }
-        #expect(deText.hasPrefix("Du bist heute 6.843 Schritte") || deText.hasPrefix("Du bist heute 6,843 Schritte"))
     }
 
     @Test func deepSeekFallsBackToTwoStepsWhenToolsAreRejected() async throws {
@@ -492,7 +488,7 @@ struct ChatSessionTests {
         let data = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "d", name: "manage_miniapp", arguments: ["action": "delete", "name": "sleep data"])])])
         let chat = session(ToolChatEngine(model: data, data: self.data), recorder: recorder)
         await chat.send("I want my sleep stuff gone")?.value
-        #expect(chat.messages.last?.text == ChatNotice.healthData.text(german: false))
+        #expect(chat.messages.last?.text == ChatNotice.healthData.text)
         #expect(chat.messages.last?.card == nil)
 
         let topic = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "d", name: "manage_miniapp", arguments: ["action": "delete", "name": "Schlaf"])])])
@@ -506,7 +502,7 @@ struct ChatSessionTests {
         let recorder = Recorder()
         let chat = session(DemoChat.engine(data: data), recorder: recorder)
         chat.send("Lösche meine Schlafdaten")
-        #expect(chat.messages.last?.text == ChatNotice.healthData.text(german: true))
+        #expect(chat.messages.last?.text == ChatNotice.healthData.text)
         chat.send("remove nothing")
         #expect(chat.messages.last?.text == "Okay, nothing deleted.")
         #expect(recorder.deleted.isEmpty)

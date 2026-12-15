@@ -92,7 +92,7 @@ struct MiniAppGeneratorTests {
         let steps = try Fixtures.stepsManifest()
         let provider = FakeProvider([AIFixtures.manifestJSON])
         let manifest = try await MiniAppGenerator(provider: provider, prompt: prompt)
-            .generate(MiniAppRequest(instruction: "Größer", current: steps, target: .replace(id: steps.id, version: steps.version)))
+            .generate(MiniAppRequest(instruction: "Bigger", current: steps, target: .replace(id: steps.id, version: steps.version)))
         #expect(manifest.id == "steps")
         #expect(manifest.version == steps.version + 1)
         guard case .user(let message) = provider.conversations[0].turns[0] else {
@@ -100,7 +100,7 @@ struct MiniAppGeneratorTests {
             return
         }
         #expect(message.contains("\"id\" : \"steps\""))
-        #expect(message.hasSuffix("Größer"))
+        #expect(message.hasSuffix("Bigger"))
     }
 
     @Test func aNewMiniAppNeverReplacesAnother() {
@@ -121,11 +121,11 @@ struct MiniAppGeneratorTests {
     }
 
     @Test func missingDataEndsTheGenerationWithAnExplanation() async throws {
-        let reply = #"{"missingData": {"data": "Kalendertermine", "reason": "Die Mini-App soll den nächsten Termin zeigen.", "suggestedKey": "calendar.next.title"}}"#
+        let reply = #"{"missingData": {"data": "Calendar events", "reason": "The mini-app should show the next event.", "suggestedKey": "calendar.next.title"}}"#
         let provider = FakeProvider([reply, AIFixtures.manifestJSON])
         let generator = MiniAppGenerator(provider: provider, prompt: prompt)
-        let request = MiniAppRequest(instruction: "Mein nächster Termin", target: .new(existingIDs: []))
-        await #expect(throws: MissingData(data: "Kalendertermine", reason: "Die Mini-App soll den nächsten Termin zeigen.",
+        let request = MiniAppRequest(instruction: "My next event", target: .new(existingIDs: []))
+        await #expect(throws: MissingData(data: "Calendar events", reason: "The mini-app should show the next event.",
                                           suggestedKey: "calendar.next.title")) {
             try await generator.generate(request)
         }
@@ -133,8 +133,8 @@ struct MiniAppGeneratorTests {
     }
 
     @Test func missingDataNamesWhatIsAvailable() {
-        let missing = MissingData(data: "Kalendertermine", reason: "Für den nächsten Termin.", suggestedKey: "calendar.next.title")
-        #expect(missing.message.hasPrefix("Orbit has no data for that yet: Kalendertermine. Für den nächsten Termin."))
+        let missing = MissingData(data: "Calendar events", reason: "For the next event.", suggestedKey: "calendar.next.title")
+        #expect(missing.message.hasPrefix("Orbit has no data for that yet: Calendar events. For the next event."))
         #expect(missing.message.contains("\n\nApps can show: Datum und Uhrzeit, Schritte, Schlaf"))
         #expect(ManifestExtractor.missingData(from: #"{"missingData": {"data": " "}}"#) == nil)
         #expect(ManifestExtractor.missingData(from: AIFixtures.manifestJSON) == nil)
@@ -338,6 +338,7 @@ struct WebAppGenerationTests {
         #expect(provider.conversations.count == 2)
     }
 
+    static let tinyApp = webApp(html: tinyPage)
     static let tinyPage = page.replacingOccurrences(of: "<ul id=\"list\">", with: "<ul id=\"list\" style=\"font-size: 9px\">")
 
     @Test func sendsDesignErrorsBackWithTheValidatorIssues() async throws {
@@ -354,25 +355,14 @@ struct WebAppGenerationTests {
         #expect(feedback.contains("web.html: text at 9px is unreadable"))
     }
 
-    @Test func keepsAValidPageWhenDesignErrorsOutlastTheRepair() async throws {
-        let provider = FakeProvider([Self.webApp(html: Self.tinyPage), Self.webApp(html: Self.tinyPage), Self.webApp()])
-        let manifest = try await generator(provider)
-            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
-        #expect(manifest.web?.html == Self.tinyPage)
-        #expect(provider.conversations.count == 2)
-    }
-
-    @Test func keepsAValidPageWhenTheDesignRepairReplyIsInvalid() async throws {
-        let provider = FakeProvider([Self.webApp(html: Self.tinyPage), "Sorry, no JSON this time."])
-        let manifest = try await generator(provider)
-            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
-        #expect(manifest.web?.html == Self.tinyPage)
-        #expect(provider.conversations.count == 2)
-    }
-
-    @Test func keepsAValidPageWhenTheDesignRepairRequestFails() async throws {
-        let provider = FakeProvider([Self.webApp(html: Self.tinyPage)])
-        provider.failsAfter = 1
+    @Test(arguments: [
+        ([WebAppGenerationTests.tinyApp, WebAppGenerationTests.tinyApp, WebAppGenerationTests.webApp()], nil),
+        ([WebAppGenerationTests.tinyApp, "Sorry, no JSON this time."], nil),
+        ([WebAppGenerationTests.tinyApp], 1),
+    ] as [([String], Int?)])
+    func keepsAValidPageWhenTheDesignRepairDoesNotHelp(replies: [String], failsAfter: Int?) async throws {
+        let provider = FakeProvider(replies)
+        if let failsAfter { provider.failsAfter = failsAfter }
         let manifest = try await generator(provider)
             .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
         #expect(manifest.web?.html == Self.tinyPage)
@@ -572,14 +562,14 @@ struct MiniAppComposerTests {
     @Test func finishesWithTheSavedAppsID() async throws {
         let composer = composer(FakeProvider([AIFixtures.manifestJSON]))
         #expect(!composer.canSubmit)
-        composer.instruction = "Begrüßung"
+        composer.instruction = "Greeting"
         let task = composer.submit()
         #expect(composer.phase == .generating)
         await task?.value
         #expect(composer.phase == .finished("hello-2"))
     }
 
-    @Test func showsErrorsInGerman() async throws {
+    @Test func showsErrors() async throws {
         let composer = MiniAppComposer(original: nil, existingIDs: []) { throw AIError.missingKey(.anthropic) }
         composer.instruction = "x"
         composer.submit()
@@ -592,19 +582,19 @@ struct MiniAppComposerTests {
     @Test func missingDataShowsTheExplanationAndKeepsTheInstruction() async throws {
         let provider = FakeProvider([#"{"missingData": {"data": "Wetter", "reason": "", "suggestedKey": ""}}"#])
         let composer = composer(provider)
-        composer.instruction = "Das Wetter heute"
+        composer.instruction = "The weather today"
         await composer.submit()?.value
         #expect(composer.phase == .missingData(MissingData(data: "Wetter", reason: "", suggestedKey: nil)))
         composer.back()
         #expect(composer.phase == .prompting)
-        #expect(composer.instruction == "Das Wetter heute")
+        #expect(composer.instruction == "The weather today")
     }
 
     @Test func cancelReturnsToThePrompt() async throws {
         let provider = FakeProvider([AIFixtures.manifestJSON])
         provider.delay = .seconds(30)
         let composer = composer(provider)
-        composer.instruction = "Begrüßung"
+        composer.instruction = "Greeting"
         composer.submit()
         composer.cancel()
         #expect(composer.phase == .prompting)

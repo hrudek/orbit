@@ -169,7 +169,7 @@ struct MiniAppPrompt: Sendable {
         the data keys in the "Data keys" section of the format description: its fixed keys and \
         health.<type>.<aggregation> for the listed types and their aggregations. List every data key a layout reads in \
         dataBindings (date.now may be omitted; state.<name> keys are declared in state instead).
-        - Write all user-visible text in German. Never hard-code numbers, units or dates that should follow the device: \
+        - Write all user-visible text in English. Never hard-code numbers, units or dates that should follow the device: \
         use template formats such as {health.steps.today:number}, {health.distanceWalkingRunning.today:unit}, \
         {health.sleep.asleep:duration} or {date.now:weekday}. Values with a unit take the unit format.
         - When the request asks to log, track, count, tick off, note or remind, use interactive components with actions \
@@ -179,7 +179,7 @@ struct MiniAppPrompt: Sendable {
         - Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
         - If the request needs data no data key provides (for example calendar events, weather or location), do not \
         build a manifest. Report it instead: call the report_missing_data tool if it is available, otherwise reply with \
-        {"missingData": {"data": "<what is missing, German>", "reason": "<one German sentence why it is needed>", \
+        {"missingData": {"data": "<what is missing>", "reason": "<one sentence why it is needed>", \
         "suggestedKey": "<a data key name that would provide it>"}}. If the available keys cover the request in a \
         reasonable way, build the app.
 
@@ -206,13 +206,13 @@ struct MiniAppPrompt: Sendable {
         - The manifest must validate against the JSON Schema below: formatVersion 2, no web, no layout, no state. Use \
         only read-only components and only the data keys in the "Data keys" section of the format description. List \
         every data key a widget reads in dataBindings (date.now may be omitted).
-        - Write all user-visible text in German. Never hard-code numbers, units or dates that should follow the device: \
+        - Write all user-visible text in English. Never hard-code numbers, units or dates that should follow the device: \
         use template formats such as {health.steps.today:number} or {date.now:weekday}.
         - Include systemSmall, and systemMedium, accessoryRectangular or accessoryCircular when they fit the data.
         - Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
         - If the request needs data no data key provides, do not build a manifest. Report it instead: call the \
-        report_missing_data tool if it is available, otherwise reply with {"missingData": {"data": "<what is missing, \
-        German>", "reason": "<one German sentence why it is needed>", "suggestedKey": "<a data key name that would \
+        report_missing_data tool if it is available, otherwise reply with {"missingData": {"data": "<what is missing>", \
+        "reason": "<one sentence why it is needed>", "suggestedKey": "<a data key name that would \
         provide it>"}}.
 
         \(widgetDocument)
@@ -243,11 +243,11 @@ struct MiniAppPrompt: Sendable {
         - Set "widgets": {}: this app has no widgets. dataBindings lists "calendar.today.count" when the page reads \
         the calendar, "reminders.open.count" when it reads or writes reminders and every Health key it reads; \
         orbit.executor needs no entry.
-        - Write all user-visible text in German. Format dates and numbers with Intl or toLocale* and the device locale \
+        - Write all user-visible text in English. Format dates and numbers with Intl or toLocale* and the device locale \
         (pass undefined), never a fixed locale such as "de-DE".
         - If the request needs iPhone data the page cannot reach (location, contacts, logging to Health …), do not build a \
         manifest and do not fake the data: call the report_missing_data tool if it is available, otherwise reply with \
-        {"missingData": {"data": "<what is missing, German>", "reason": "<one German sentence why it is needed>", \
+        {"missingData": {"data": "<what is missing>", "reason": "<one sentence why it is needed>", \
         "suggestedKey": "<a data key name that would provide it>"}}.
 
         \(Self.webGuide)
@@ -279,11 +279,11 @@ struct MiniAppPrompt: Sendable {
     2. orbit.executor: the owner's connected services (mail, GitHub, notes, weather …). When a tool under \
     "Connected tools" below fits, use its path and input names. Otherwise the page finds the tool at run time with \
     search, reads its input schema with describe before the first call and builds the input from it. No fitting \
-    tool or a rejected call: a calm German hint.
+    tool or a rejected call: a calm hint.
     3. localStorage and IndexedDB (persistent, one per app): only for the app's own entries and settings.
     4. fetch from a public https API: only for what neither orbit.data nor orbit.executor covers.
     Never invented, sample or hard-coded "real" data. When a source is missing at run time (no access, no matching \
-    tool, "unavailable"), show a calm German hint, not a stand-in.
+    tool, "unavailable"), show a calm hint, not a stand-in.
 
     # window.orbit (bridgeVersion 1)
 
@@ -306,7 +306,7 @@ struct MiniAppPrompt: Sendable {
     - After a write, update the screen right away and read again; orbit.data.subscribe(load) also calls load whenever \
     reminders, calendars or Health values change (in this page, another app or iCloud).
     - Orbit asks for Reminders or Calendar access on the first call. Without it access is "denied", counts are null and \
-    the lists empty: show a calm German hint ("Erlaube Orbit den Zugriff in den Einstellungen"), never "null". Dates \
+    the lists empty: show a calm hint ("Allow Orbit access in Settings"), never "null". Dates \
     Orbit returns are RFC 3339 strings with the device offset; pass them to new Date().
     - await orbit.data.get({source: 'health', keys: ['health.steps.today', 'health.heartRate.latest']}) reads 1 to 24 \
     Health data keys on the device (offline): {source, access, values}; values[key] is {value, text, updatedAt} or \
@@ -319,7 +319,7 @@ struct MiniAppPrompt: Sendable {
     orbit.executor.describe({paths}) to their signatures, orbit.executor.call({path, input}) to the tool's value. \
     An approval asks the user (no: "cancelled"); no connection or a failed tool: "unavailable".
     - A rejected call has error.code "permission_denied", "not_found", "invalid_params", "rate_limited", "unavailable" \
-    or "cancelled": show a short German hint, never a blank page. At most 60 calls in 10 seconds.
+    or "cancelled": show a short hint, never a blank page. At most 60 calls in 10 seconds.
     - orbit.theme is {dark, tint, colors: {background, surface, text, secondary, tint}, radius, fontSize, css}, also \
     CSS variables on <html>: --orbit-bg, --orbit-surface, --orbit-text, --orbit-secondary, --orbit-tint, \
     --orbit-radius, --orbit-font-size. window gets an "orbit-theme" event when it changes (dark mode).
@@ -377,9 +377,9 @@ struct MiniAppPrompt: Sendable {
     - .orbit-empty (centered hint, an optional <strong> title), .orbit-loading (pulsing placeholder text).
 
     Reference (from the bundled Agenda app):
-    <h1 class="orbit-title">Heute</h1>
-    <h2 class="orbit-section-header">Erinnerungen</h2>
-    <div class="orbit-list" id="reminders"><p class="orbit-row orbit-loading">Lädt …</p></div>
+    <h1 class="orbit-title">Today</h1>
+    <h2 class="orbit-section-header">Reminders</h2>
+    <div class="orbit-list" id="reminders"><p class="orbit-row orbit-loading">Loading …</p></div>
     <script>
     const list = document.getElementById("reminders");
     const el = (tag, className, text) => Object.assign(document.createElement(tag), {className, textContent: text ?? ""});
@@ -396,8 +396,8 @@ struct MiniAppPrompt: Sendable {
       try {
         const data = await orbit.data.get({source: "reminders"});
         list.replaceChildren(...(data.items.length ? data.items.map(row)
-          : [el("div", "orbit-empty", data.access === "denied" ? "Erlaube Orbit den Zugriff in den Einstellungen." : "Alles erledigt.")]));
-      } catch { list.replaceChildren(el("div", "orbit-empty", "Gerade nicht erreichbar.")); }
+          : [el("div", "orbit-empty", data.access === "denied" ? "Allow Orbit access in Settings." : "All done.")]));
+      } catch { list.replaceChildren(el("div", "orbit-empty", "Not reachable right now.")); }
     }
     load(); orbit.data.subscribe(load);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
@@ -410,7 +410,7 @@ struct MiniAppPrompt: Sendable {
     - [ ] One column at 393 px, the width used when unfolded; nothing scrolls sideways, touch targets 44 px, text 13 px \
     or larger.
     - [ ] Data from orbit.data, then orbit.executor; localStorage only for the app's own entries; nothing invented.
-    - [ ] Loading, empty, denied and error states in German; dates and numbers in the device locale.
+    - [ ] Loading, empty, denied and error states in English; dates and numbers in the device locale.
     - [ ] Every action is a visible button or control; nothing depends on hover or swipe.
     """
 
@@ -434,12 +434,17 @@ struct MiniAppPrompt: Sendable {
         return .object(root)
     }
 
-    static let interactiveWords = [
-        "log", "track", "record", "add", "enter", "tap", "button", "count", "counter", "toggle", "checklist", "tick",
-        "note", "form", "input", "save", "remind", "notif", "timer", "schedule", "shortcut", "undo", "drink", "journal",
-        "eintrag", "erfass", "protokoll", "hinzufüg", "zähl", "knopf", "taste", "schalter", "abhak", "liste", "notiz",
-        "eingab", "speicher", "erinner", "benachricht", "kurzbefehl", "rückgängig", "trink", "tagebuch", "notier", "aufschreib",
-    ]
+    static let interactiveWords = ["log", "track", "record", "add", "enter", "tap", "button", "count", "counter",
+
+        "toggle", "checklist", "tick", "note", "form", "input", "save", "remind", "notif", "timer", "schedule",
+
+        "shortcut", "undo", "drink", "journal"] + germanInteractiveWords
+
+    static let germanInteractiveWords: [String] = ["eintrag", "erfass", "protokoll", "hinzufüg", "zähl", "knopf",
+
+        "taste", "schalter", "abhak", "liste", "notiz", "eingab", "speicher", "erinner", "benachricht",
+
+        "kurzbefehl", "rückgängig", "trink", "tagebuch", "notier", "aufschreib"]
 
     static func isInteractive(instruction: String, current: MiniAppManifest?) -> Bool {
         if let current, current.isInteractive || current.state?.isEmpty == false { return true }
@@ -453,12 +458,17 @@ struct MiniAppPrompt: Sendable {
         "undo", "journal", "drink", "drinks",
     ]
 
-    static let layoutStems = [
-        "widget", "sperrbildschirm", "homebildschirm", "startbildschirm", "komplikation", "eintrag", "erfass",
-        "protokollier", "zähl", "tagebuch", "notier", "aufschreib", "trinken", "trinke", "trinkt",
-    ]
+    static let layoutStems = ["widget"] + germanLayoutStems
 
-    static let appWords: Set<String> = ["anwendung", "anwendungen", "application", "programm"]
+    static let germanLayoutStems: [String] = ["sperrbildschirm", "homebildschirm", "startbildschirm",
+
+        "komplikation", "eintrag", "erfass", "protokollier", "zähl", "tagebuch", "notier", "aufschreib", "trinken",
+
+        "trinke", "trinkt"]
+
+    static let appWords: Set<String> = Set(["application"]).union(germanAppWords)
+
+    static let germanAppWords: Set<String> = ["anwendung", "anwendungen", "programm"]
 
     static func isAppWord(_ word: String) -> Bool {
         appWords.contains(word) || word.hasSuffix("app") || word.hasSuffix("apps") || word.contains("dashboard")

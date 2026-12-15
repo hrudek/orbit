@@ -73,7 +73,7 @@ enum ChatPrompt {
     delete anything yourself: Orbit asks them to confirm.
     - Orbit's Apps screen also holds shortcuts that open other apps installed on the iPhone (for example T3 Code or \
     Spotify), and they can be pinned to the Dock and the sidebar. You can add them: call manage_shortcut with action \
-    add and the app's name when the person asks for a shortcut, link or Verknüpfung to an app; it needs no \
+    add and the app's name when the person asks for a shortcut or link to an app; it needs no \
     confirmation. Set pin only when they ask for the Dock or sidebar. Orbit fills in the link for these known apps: \
     \(ShortcutCatalog.entries.map(\.name).joined(separator: ", ")). Pass url only when the person gave a link; never \
     invent a URL scheme. For any other app Orbit asks the person whether to run a shortcut of the same name in the \
@@ -323,8 +323,11 @@ struct PlannedChatEngine: ChatEngine {
 
     static func isPersonal(_ question: String) -> Bool {
         let words = Set(PromptWords(question).all)
-        return !words.isDisjoint(with: ["my", "i", "me", "mine", "mein", "meine", "meinen", "meiner", "ich", "mir", "mich"])
+        return !words.isDisjoint(with: personalWords)
     }
+
+    static let personalWords = Set(["my", "i", "me", "mine"]).union(germanPersonalWords)
+    static let germanPersonalWords: Set<String> = ["mein", "meine", "meinen", "meiner", "ich", "mir", "mich"]
 }
 
 enum DemoChat {
@@ -335,7 +338,6 @@ enum DemoChat {
     }
 
     static func answer(question: String, dataLines instructions: String) -> String {
-        let german = isGerman(question)
         let values = instructions.components(separatedBy: "\n").filter { $0.hasPrefix("- ") }.map { line in
             let parts = line.dropFirst(2).split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
             return (label: parts.first ?? "", value: parts.count > 1 ? parts[1] : "")
@@ -344,25 +346,14 @@ enum DemoChat {
         if let steps = found.first(where: { $0.label == "Steps today" }) {
             let goal = found.first { $0.label == "Step goal" }?.value
             let progress = found.first { $0.label == "Step goal progress" }?.value
-            if german {
-                return "Du bist heute \(steps.value) Schritte gegangen" + (goal.map { ", Ziel sind \($0)" } ?? "")
-                    + (progress.map { " – das sind \($0)." } ?? ".")
-            }
             return "You’ve taken \(steps.value) steps today" + (progress.map { ", \($0) of your" } ?? "")
                 + (goal.map { progress == nil ? " – your goal is \($0)." : " \($0) goal." } ?? ".")
         }
         if found.isEmpty {
-            return german ? "Dazu hat Orbit gerade keine Daten." : "Orbit has no data for that right now."
+            return "Orbit has no data for that right now."
         }
         let list = found.prefix(3).map { "\($0.label.lowercased()) \($0.value)" }.joined(separator: ", ")
-        return german ? "Laut deinem iPhone: \(list)." : "Here’s what your iPhone says: \(list)."
-    }
-
-    static func isGerman(_ text: String) -> Bool {
-        let words = Set(PromptWords(text).all)
-        return !words.isDisjoint(with: ["ich", "wie", "viele", "habe", "heute", "mein", "meine", "was", "wann", "hab", "bin",
-                                        "schritte", "geschlafen", "der", "die", "das", "ist", "losche", "loschen", "entferne",
-                                        "meine", "nichts", "alle", "bitte", "sag", "mir"])
+        return "Here’s what your iPhone says: \(list)."
     }
 }
 

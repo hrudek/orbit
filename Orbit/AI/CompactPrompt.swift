@@ -142,11 +142,15 @@ struct CompactPrompt: Sendable {
     static let genericWords: Set<String> = ["dietary", "apple", "event", "number", "count", "rate", "total", "test", "result",
                                             "time", "sports", "percentage", "average", "index", "body"]
 
-    static let stopwords: Set<String> = [
-        "eine", "einen", "einem", "einer", "eines", "meine", "meinen", "meinem", "meiner", "meines", "zeig", "zeige", "bitte",
-        "letzte", "letzten", "nacht", "heute", "gestern", "woche", "verlauf", "lange", "viele", "habe", "show", "please",
-        "last", "night", "today", "week", "with", "from", "that", "this", "what", "much", "many", "long", "ring", "widget",
-    ]
+    static let stopwords: Set<String> = Set(["show", "please", "last", "night", "today", "week", "with", "from",
+
+        "that", "this", "what", "much", "many", "long", "ring", "widget"]).union(germanStopwords)
+
+    static let germanStopwords: Set<String> = ["eine", "einen", "einem", "einer", "eines", "meine", "meinen",
+
+        "meinem", "meiner", "meines", "zeig", "zeige", "bitte", "letzte", "letzten", "nacht", "heute", "gestern",
+
+        "woche", "verlauf", "lange", "viele", "habe"]
 
     static let typeInstructions = """
     Pick the Orbit data types an app request needs: at most \(maxTypes), the most important first, none if no \
@@ -155,13 +159,13 @@ struct CompactPrompt: Sendable {
 
     static let header = """
     You design a small app that runs inside Orbit, an iOS app. Fill in every field:
-    - name: a short German name. symbol: an SF Symbol name such as figure.walk or moon.stars. \
-    tint: the accent color. summary: one short German line.
+    - name: a short name. symbol: an SF Symbol name such as figure.walk or moon.stars. \
+    tint: the accent color. summary: one short line.
     - blocks: up to \(OnDeviceDraftSchema.maxBlocks) parts, shown top to bottom. kind title: a heading (text). \
-    kind text: a German sentence (text). kind value: a label (text) and the current value of key. \
+    kind text: a sentence (text). kind value: a label (text) and the current value of key. \
     kind ring or progress: a label (text) and key as progress toward its goal.
     - key: one of the data keys below, or none for title and text.
-    Write all text in German. Never write numbers or dates into text: pick a data key instead.
+    Write all text in English. Never write numbers or dates into text: pick a data key instead.
 
     Data keys:
 

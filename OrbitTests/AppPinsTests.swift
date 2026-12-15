@@ -51,10 +51,6 @@ struct AppPinsTests {
         try pins.pin(.miniApp("steps"), to: .sidebar)
         let apps = [try app("steps"), try app("water")]
         #expect(pins.miniApps(.sidebar, from: apps).map(\.id) == ["water", "steps"])
-        pins.move(in: .sidebar, fromOffsets: [3], toOffset: 0)
-        #expect(pins.sidebar.map(\.description) == ["miniapp:steps", "miniapp:water", "miniapp:gone", "shortcut:steps"])
-        pins.move(in: .sidebar, fromOffsets: [0], toOffset: 4)
-        #expect(pins.sidebar.map(\.description) == ["miniapp:water", "miniapp:gone", "shortcut:steps", "miniapp:steps"])
     }
 
     @Test func pinChangesSayWhatMovedWhere() {

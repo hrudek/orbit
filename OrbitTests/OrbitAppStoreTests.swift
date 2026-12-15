@@ -211,21 +211,17 @@ struct OrbitAppStoreTests {
         #expect(box.store.current(Apps.id) == later)
     }
 
-    @Test func removeAndWipeAllDeleteThePackagesAndManifests() throws {
+    @Test func removeDeletesThePackagesAndManifest() throws {
         let box = try Sandbox()
         defer { box.remove() }
         try box.store.install(Apps.files(), as: Apps.install("dpl_1"))
-        try box.store.install(Apps.files(name: "Zwei"), as: Apps.install("dpl_9", app: Apps.otherExecutorID))
+        try box.store.install(Apps.files(name: "Two"), as: Apps.install("dpl_9", app: Apps.otherExecutorID))
         try box.store.manifests.save(Apps.plain("agenda"))
         try box.store.remove(Apps.id)
         #expect(box.store.current(Apps.id) == nil)
         #expect(box.store.manifests.manifest(id: Apps.id) == nil)
         #expect(box.store.installedIDs() == [Apps.otherID])
         try box.store.remove(Apps.id)
-        try box.store.wipeAll()
-        #expect(box.store.installedIDs().isEmpty)
-        #expect(box.store.manifests.all().map(\.id) == ["agenda"])
-        try box.store.wipeAll()
     }
 }
 

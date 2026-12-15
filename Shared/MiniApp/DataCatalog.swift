@@ -146,8 +146,8 @@ public enum DataCatalog {
 
     public static func noDataText(for source: DataSource) -> String {
         if let noData = sourceTitles[source.name]?.noData { return noData }
-        if case .health(.sample(let type, _)) = source { return "Keine Daten für „\(type.title)“" }
-        return "Keine Daten für „\(sourceTitles[source.name]?.title ?? source.name)“"
+        if case .health(.sample(let type, _)) = source { return "No data for “\(type.title)”" }
+        return "No data for “\(sourceTitles[source.name]?.title ?? source.name)”"
     }
 
     public static var availableSummary: String {
@@ -155,6 +155,6 @@ public enum DataCatalog {
                       "recordings", "medication", "visionPrescription", "calendar", "reminders", "contacts", "location",
                       "weather", "motion", "battery"].compactMap { sourceTitles[$0]?.title }
         return titles.joined(separator: ", ")
-            + " und \(healthTypes.count) weitere Health-Datentypen wie Herzfrequenz, Gewicht, Ernährung und Symptome"
+            + " and \(healthTypes.count) more Health data types such as heart rate, weight, nutrition and symptoms"
     }
 }

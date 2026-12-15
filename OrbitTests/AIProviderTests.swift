@@ -56,7 +56,7 @@ enum AIFixtures {
 }
 
 struct AIRequestTests {
-    let conversation = AIConversation(system: "SYSTEM", turns: [.user("Ein Wasserzähler")])
+    let conversation = AIConversation(system: "SYSTEM", turns: [.user("A water counter")])
 
     @Test func anthropicRequestUsesTheMessagesAPIWithTheSchemaAsTool() throws {
         let provider = AnthropicProvider(apiKey: "sk-ant-test", model: "claude-sonnet-5-5", schema: try AIFixtures.schema())
@@ -74,7 +74,7 @@ struct AIRequestTests {
         #expect(body["temperature"] == nil)
         #expect(body["tool_choice"] == ["type": "auto"])
         #expect(body["system"] == [["type": "text", "text": "SYSTEM", "cache_control": ["type": "ephemeral"]]])
-        #expect(body["messages"] == [["role": "user", "content": "Ein Wasserzähler"]])
+        #expect(body["messages"] == [["role": "user", "content": "A water counter"]])
         let tool = try #require(body["tools"]?.array?.first)
         #expect(tool["name"] == "save_miniapp")
         let schema = try #require(tool["input_schema"])
@@ -130,7 +130,7 @@ struct AIRequestTests {
         #expect(http.requests[1].value(forHTTPHeaderField: "Authorization") == "Bearer d")
     }
 
-    @Test func httpErrorsBecomeGermanMessages() async throws {
+    @Test func httpErrorsBecomeReadableMessages() async throws {
         let http = FakeHTTP([
             (401, #"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#),
             (429, "{}"),
@@ -166,11 +166,11 @@ struct AIResponseTests {
     @Test func anthropicMissingDataToolBecomesAMissingDataReply() throws {
         let response: JSONValue = ["stop_reason": "tool_use", "content": [
             ["type": "tool_use", "id": "toolu_2", "name": "report_missing_data",
-             "input": ["data": "Wetter", "reason": "Für die Vorhersage.", "suggestedKey": "weather.today.high"]],
+             "input": ["data": "Weather", "reason": "For the forecast.", "suggestedKey": "weather.today.high"]],
         ]]
         let reply = try AnthropicProvider.reply(from: response.encoded())
         #expect(ManifestExtractor.missingData(from: reply.text)
-            == MissingData(data: "Wetter", reason: "Für die Vorhersage.", suggestedKey: "weather.today.high"))
+            == MissingData(data: "Weather", reason: "For the forecast.", suggestedKey: "weather.today.high"))
         let body = AnthropicProvider(apiKey: "k", model: "m", schema: ["type": "object"])
             .body(for: AIConversation(system: "s", turns: [.user("u")]))
         #expect(body["tools"]?.array?.compactMap { $0["name"]?.string } == ["save_miniapp", "report_missing_data"])
@@ -178,7 +178,7 @@ struct AIResponseTests {
 
     @Test func anthropicTextReplyIsReadToo() throws {
         let response: JSONValue = ["stop_reason": "end_turn", "content": [
-            ["type": "text", "text": .string("Hier ist die Mini-App:\n```json\n\(AIFixtures.manifestJSON)\n```\nViel Spaß!")],
+            ["type": "text", "text": .string("Here is the mini-app:\n```json\n\(AIFixtures.manifestJSON)\n```\nEnjoy!")],
         ]]
         let reply = try AnthropicProvider.reply(from: response.encoded())
         #expect(reply.toolUseID == nil)
@@ -277,26 +277,24 @@ struct ServerSentEventTests {
 struct ManifestExtractorTests {
     @Test func readsJSONBetweenProseAndBracesInStrings() throws {
         let noisy = """
-        Sure! {not json} Here it is: {"formatVersion": 1, "id": "brace", "name": "Klammer } {", "symbol": "star",
+        Sure! {not json} Here it is: {"formatVersion": 1, "id": "brace", "name": "Brace } {", "symbol": "star",
         "tint": "blue", "version": 1, "layout": {"type": "text", "text": "{{literal}}"}} Hope that helps.
         """
         let manifest = try ManifestExtractor.manifest(from: noisy).get()
         #expect(manifest.id == "brace")
-        #expect(manifest.name == "Klammer } {")
+        #expect(manifest.name == "Brace } {")
     }
 
-    @Test func unwrapsAManifestKey() throws {
-        let wrapped = #"{"manifest": \#(AIFixtures.manifestJSON)}"#
-        #expect(try ManifestExtractor.manifest(from: wrapped).get().id == "hello")
-    }
-
-    @Test func prefersTheFencedBlock() throws {
-        let text = "Example {\"a\": 1}\n```json\n\(AIFixtures.manifestJSON)\n```"
+    @Test(arguments: [
+        #"{"manifest": \#(AIFixtures.manifestJSON)}"#,
+        "Example {\"a\": 1}\n```json\n\(AIFixtures.manifestJSON)\n```",
+    ])
+    func unwrapsAManifestKeyAndPrefersTheFencedBlock(text: String) throws {
         #expect(try ManifestExtractor.manifest(from: text).get().id == "hello")
     }
 
     @Test func reportsWhatIsMissing() {
-        #expect(ManifestExtractor.manifest(from: "Keine Ahnung.") == .failure(.noJSON))
+        #expect(ManifestExtractor.manifest(from: "No idea.") == .failure(.noJSON))
         let missing = ManifestExtractor.manifest(from: #"{"formatVersion": 1, "id": "x", "name": "X", "symbol": "star", "version": 1}"#)
         #expect(missing == .failure(.notAManifest("missing required field \"layout\"")))
     }

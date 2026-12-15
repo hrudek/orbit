@@ -103,9 +103,9 @@ struct ExecutorFailureTests {
     @Test func approvalPauseIsAResultNotAFailure() throws {
         let paused: JSONValue = ["structuredContent": [
             "status": "approval-required", "requestId": "req-9",
-            "elicitation": ["message": "App löschen?", "requestedSchema": [:]],
+            "elicitation": ["message": "Delete app?", "requestedSchema": [:]],
         ]]
-        let approval = ExecutorApproval(requestID: "req-9", message: "App löschen?")
+        let approval = ExecutorApproval(requestID: "req-9", message: "Delete app?")
         #expect(try ExecutorClient.toolResult(from: paused) == .approvalRequired(approval))
         let failure = ExecutorFailure.approvalRequired(approval)
         #expect(failure.kind == .approvalRequired)

@@ -156,7 +156,7 @@ final class ChatSession: Identifiable {
             manage(action, target)
             return nil
         case .reply(let notice):
-            messages.append(Message(role: .assistant, text: notice.text(german: DemoChat.isGerman(text))))
+            messages.append(Message(role: .assistant, text: notice.text))
             return nil
         case .shortcut(let command):
             manageShortcut(command, question: text)
@@ -271,7 +271,7 @@ final class ChatSession: Identifiable {
             }
         case .manage(let action, let name):
             if action == .delete, let notice = PromptRouter.deleteNotice(PromptWords(name).all) {
-                messages.append(Message(role: .assistant, text: notice.text(german: DemoChat.isGerman(question))))
+                messages.append(Message(role: .assistant, text: notice.text))
                 return
             }
             let minimum = action == .delete && !PromptRouter.namesApp(PromptWords(name).all) ? 2 : 1
@@ -384,15 +384,14 @@ final class ChatSession: Identifiable {
         }
         if case .confirmFallback = card {
             messages.append(Message(role: .assistant,
-                                    text: ShortcutReplies.fallbackDeclined(german: ShortcutReplies.isGerman(message.question ?? ""))))
+                                    text: ShortcutReplies.fallbackDeclined()))
         }
     }
 
     private func findAppIcon(_ name: String, query: String, question: String, run: UUID) async {
-        let german = ShortcutReplies.isGerman(question)
         guard let shortcut = ShortcutPlanner.find(name, in: shortcuts()) else {
             done()
-            let text = ShortcutReplies.notFound(name, shortcuts: shortcuts(), german: german)
+            let text = ShortcutReplies.notFound(name, shortcuts: shortcuts())
             return messages.append(Message(role: .assistant, text: text))
         }
         actions.log("Chat: app icon search")
@@ -408,21 +407,20 @@ final class ChatSession: Identifiable {
         if let failure { return fail(failure.localizedDescription) }
         let apps = Array(found.prefix(AppStoreIcon.searchLimit))
         guard !apps.isEmpty else {
-            return messages.append(Message(role: .assistant, text: ShortcutReplies.noIconResults(query, german: german)))
+            return messages.append(Message(role: .assistant, text: ShortcutReplies.noIconResults(query)))
         }
-        messages.append(Message(role: .assistant, text: ShortcutReplies.chooseIcon(shortcut, apps, german: german),
+        messages.append(Message(role: .assistant, text: ShortcutReplies.chooseIcon(shortcut, apps),
                                 card: .chooseAppIcon(shortcut, apps), question: question))
     }
 
     private func setAppIcon(_ name: String, choice: String, question: String) {
-        let german = ShortcutReplies.isGerman(question)
         guard var shortcut = ShortcutPlanner.find(name, in: shortcuts()) else {
-            let text = ShortcutReplies.notFound(name, shortcuts: shortcuts(), german: german)
+            let text = ShortcutReplies.notFound(name, shortcuts: shortcuts())
             return messages.append(Message(role: .assistant, text: text))
         }
         if ["none", "no", "kein", "keins", "keines"].contains(choice.lowercased()) {
             shortcut.dropAppIcon()
-            return save(shortcut, app: nil, german: german)
+            return save(shortcut, app: nil)
         }
         let open = messages.last { message in
             guard case .chooseAppIcon(let offered, _) = message.card else { return false }
@@ -430,7 +428,7 @@ final class ChatSession: Identifiable {
         }
         guard let open, case .chooseAppIcon(_, let apps) = open.card,
               let index = AppStoreIcon.index(ofLetter: choice, count: apps.count) else {
-            return messages.append(Message(role: .assistant, text: ShortcutReplies.noIconChoice(shortcut, german: german)))
+            return messages.append(Message(role: .assistant, text: ShortcutReplies.noIconChoice(shortcut)))
         }
         chooseAppIcon(apps[index], in: open)
     }
@@ -440,7 +438,7 @@ final class ChatSession: Identifiable {
               var shortcut = shortcuts().first(where: { $0.id == offered.id }), resolve(message) else { return }
         actions.log("Chat: app icon chosen")
         shortcut.useAppIcon(app.trackId)
-        save(shortcut, app: app, german: ShortcutReplies.isGerman(message.question ?? ""))
+        save(shortcut, app: app)
     }
 
     private func typedIconChoice(_ text: String) -> (Message, AppStoreIcon.App)? {
@@ -449,11 +447,11 @@ final class ChatSession: Identifiable {
         return (open, apps[index])
     }
 
-    private func save(_ shortcut: AppShortcut, app: AppStoreIcon.App?, german: Bool) {
+    private func save(_ shortcut: AppShortcut, app: AppStoreIcon.App?) {
         do {
             try actions.saveShortcut(shortcut, nil)
-            messages.append(Message(role: .assistant, text: ShortcutReplies.iconSet(shortcut, app: app, german: german),
-                                    instant: ShortcutReplies.iconSetPill(shortcut, german: german)))
+            messages.append(Message(role: .assistant, text: ShortcutReplies.iconSet(shortcut, app: app),
+                                    instant: ShortcutReplies.iconSetPill(shortcut)))
         } catch {
             fail(error.localizedDescription)
         }
@@ -464,58 +462,57 @@ final class ChatSession: Identifiable {
     }
 
     private func manageShortcut(_ command: ShortcutCommand, question: String) {
-        let german = ShortcutReplies.isGerman(question)
         let all = shortcuts()
         actions.log("Chat: shortcut \(command.action.rawValue)")
         switch ShortcutPlanner.plan(command, shortcuts: all, miniApps: apps()) {
         case .add(let shortcut, let place):
-            add(shortcut, place, german: german)
+            add(shortcut, place)
         case .unknownApp(let shortcut, let place):
-            messages.append(Message(role: .assistant, text: ShortcutReplies.askFallback(shortcut, german: german),
+            messages.append(Message(role: .assistant, text: ShortcutReplies.askFallback(shortcut),
                                     card: .confirmFallback(shortcut, place), question: question))
         case .exists(let shortcut, let place):
             guard let place else {
-                return messages.append(Message(role: .assistant, text: ShortcutReplies.exists(shortcut, german: german)))
+                return messages.append(Message(role: .assistant, text: ShortcutReplies.exists(shortcut)))
             }
-            pin(.shortcut(shortcut.id), name: shortcut.name, place, on: true, german: german)
+            pin(.shortcut(shortcut.id), name: shortcut.name, place, on: true)
         case .update(let shortcut):
             do {
                 try actions.saveShortcut(shortcut, nil)
-                messages.append(Message(role: .assistant, text: ShortcutReplies.updated(shortcut, german: german),
-                                        instant: ShortcutReplies.updatedPill(shortcut, german: german)))
+                messages.append(Message(role: .assistant, text: ShortcutReplies.updated(shortcut),
+                                        instant: ShortcutReplies.updatedPill(shortcut)))
             } catch {
                 fail(error.localizedDescription)
             }
         case .confirmDelete(let shortcut):
-            messages.append(Message(role: .assistant, text: ShortcutReplies.confirmDelete(shortcut, german: german),
+            messages.append(Message(role: .assistant, text: ShortcutReplies.confirmDelete(shortcut),
                                     card: .confirmDeleteShortcut(shortcut)))
         case .open(let shortcut):
             messages.append(Message(role: .assistant, text: "Opening “\(shortcut.name)” …",
-                                    instant: ShortcutReplies.openingPill(shortcut.name, german: german)))
+                                    instant: ShortcutReplies.openingPill(shortcut.name)))
             actions.openShortcut(shortcut)
         case .pin(let ref, let name, let place):
-            pin(ref, name: name, place, on: true, german: german)
+            pin(ref, name: name, place, on: true)
         case .unpin(let ref, let name, let place):
-            pin(ref, name: name, place, on: false, german: german)
+            pin(ref, name: name, place, on: false)
         case .notFound(let name):
-            messages.append(Message(role: .assistant, text: ShortcutReplies.notFound(name, shortcuts: all, german: german)))
+            messages.append(Message(role: .assistant, text: ShortcutReplies.notFound(name, shortcuts: all)))
         case .badLink(let link):
-            messages.append(Message(role: .assistant, text: ShortcutReplies.badLink(link, german: german)))
+            messages.append(Message(role: .assistant, text: ShortcutReplies.badLink(link)))
         }
     }
 
-    private func add(_ shortcut: AppShortcut, _ place: PinPlace?, german: Bool) {
+    private func add(_ shortcut: AppShortcut, _ place: PinPlace?) {
         do {
             try actions.saveShortcut(shortcut, nil)
         } catch {
             return fail(error.localizedDescription)
         }
-        var text = ShortcutReplies.added(shortcut, pinned: nil, german: german)
+        var text = ShortcutReplies.added(shortcut, pinned: nil)
         var pinFailed = false
         if let place {
             do {
                 try actions.setPin(.shortcut(shortcut.id), place, true)
-                text = ShortcutReplies.added(shortcut, pinned: place, german: german)
+                text = ShortcutReplies.added(shortcut, pinned: place)
             } catch {
                 text += " " + error.localizedDescription
                 pinFailed = true
@@ -523,7 +520,7 @@ final class ChatSession: Identifiable {
         }
         var needsSetup = false
         if case .shortcut = shortcut.target { needsSetup = true }
-        let instant = pinFailed || needsSetup ? nil : ShortcutReplies.addedPill(shortcut, pinned: place, german: german)
+        let instant = pinFailed || needsSetup ? nil : ShortcutReplies.addedPill(shortcut, pinned: place)
         messages.append(Message(role: .assistant, text: text, instant: instant))
     }
 
@@ -537,15 +534,15 @@ final class ChatSession: Identifiable {
         actions.log("Chat: shortcut fallback confirmed")
         var fresh = shortcut
         fresh.id = AppShortcut.makeID(name: shortcut.name, existing: Set(shortcuts().map(\.id)))
-        add(fresh, place, german: ShortcutReplies.isGerman(message.question ?? ""))
+        add(fresh, place)
     }
 
-    private func pin(_ ref: PinRef, name: String, _ place: PinPlace, on: Bool, german: Bool) {
+    private func pin(_ ref: PinRef, name: String, _ place: PinPlace, on: Bool) {
         do {
             try actions.setPin(ref, place, on)
-            messages.append(Message(role: .assistant, text: on ? ShortcutReplies.pinned(name, to: place, german: german)
-                                        : ShortcutReplies.unpinned(name, from: place, german: german),
-                                    instant: ShortcutReplies.pinPill(name, place, on: on, german: german)))
+            messages.append(Message(role: .assistant, text: on ? ShortcutReplies.pinned(name, to: place)
+                                        : ShortcutReplies.unpinned(name, from: place),
+                                    instant: ShortcutReplies.pinPill(name, place, on: on)))
         } catch {
             fail(error.localizedDescription)
         }

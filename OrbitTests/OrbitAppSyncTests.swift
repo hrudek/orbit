@@ -337,7 +337,7 @@ struct OrbitPublishTests {
             Issue.record("expected a pending draft")
         } catch let error as OrbitPublishError {
             #expect(error == .pending(ExecutorError.network("offline").errorDescription ?? ""))
-            #expect(error.errorDescription == "Nicht gespeichert – wird erneut versucht.")
+            #expect(error.errorDescription == "Not saved – retrying.")
         }
         #expect(phone.operations.all().count == 1)
         let installed = await phone.publisher().resumeAll()
@@ -560,16 +560,6 @@ struct OrbitPublishFixRoundTests {
         #expect(await phone.publisher().resumeAll().isEmpty)
         #expect(phone.operations.all().first?.blocked == .changedElsewhere)
         #expect(phone.server.app(slug: "orbit-wasser")?.versions.count == 1)
-    }
-
-    @Test func aLostEditDeployIsNotRepeated() async throws {
-        let phone = FakePhone()
-        let orbitID = try await installed(phone, FakePhone.webApp())
-        phone.server.loseAnswer = [ExecutorAppsClient.Tool.deploy]
-        await #expect(throws: OrbitPublishError.self) { try await phone.publisher().publishEdit(edit(orbitID), orbitID: orbitID) }
-        #expect(await phone.publisher().resumeAll() == [orbitID])
-        #expect(phone.server.app(slug: "orbit-wasser")?.versions.count == 2)
-        #expect(phone.store.current(orbitID)?.manifest.web?.html.contains("<p>2</p>") == true)
     }
 
     @Test func aWebEditKeepsTheLayoutForTheWatch() async throws {

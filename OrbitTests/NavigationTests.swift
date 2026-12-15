@@ -68,13 +68,4 @@ struct NavigationTests {
         #expect(OrbitRoute.draft("Baue eine Wasser-App", adding: "") == "Baue eine Wasser-App")
         #expect(OrbitRoute.draft("Wie viele Schritte?", adding: "Wie viele Schritte?") == "Wie viele Schritte?")
     }
-
-    @Test func greetingFollowsTheHour() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = Fixtures.berlin
-        #expect(Greeting.text(at: Fixtures.date("2026-12-12T07:30:00+01:00"), calendar: calendar) == "Guten Morgen")
-        #expect(Greeting.text(at: Fixtures.date("2026-12-12T14:00:00+01:00"), calendar: calendar) == "Guten Tag")
-        #expect(Greeting.text(at: Fixtures.date("2026-12-12T20:00:00+01:00"), calendar: calendar) == "Guten Abend")
-        #expect(Greeting.text(at: Fixtures.date("2026-12-12T02:00:00+01:00"), calendar: calendar) == "Hallo")
-    }
 }

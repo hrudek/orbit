@@ -63,13 +63,9 @@ private func entry(_ message: String, level: OrbitLogLevel = .info, source: Orbi
         ]
     }
 
-    @Test func defaultShowsEverythingNewestFirst() {
+    @Test func showsEverythingNewestFirstAboveTheMinimumLevel() {
         #expect(LogFilter().apply(to: entries, now: now).map(\.message) == ["noise", "sync done", "Timeline failed", "old crash"])
-    }
-
-    @Test func levelIsAMinimum() {
-        let filter = LogFilter(minimumLevel: .error)
-        #expect(filter.apply(to: entries, now: now).map(\.message) == ["Timeline failed", "old crash"])
+        #expect(LogFilter(minimumLevel: .error).apply(to: entries, now: now).map(\.message) == ["Timeline failed", "old crash"])
     }
 
     @Test func sourcesTimeRangeAndText() {

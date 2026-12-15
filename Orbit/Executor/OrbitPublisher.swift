@@ -111,10 +111,10 @@ enum OrbitPublishError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .pending: "Nicht gespeichert – wird erneut versucht."
-        case .changedElsewhere: "App wurde woanders geändert. Deine Änderung ist als Entwurf gespeichert."
+        case .pending: "Not saved – retrying."
+        case .changedElsewhere: "The app changed elsewhere. Your change is saved as a draft."
         case .needsT3: "This app has server tools or its own files; T3 Code edits it."
-        case .otherAccount: "Dieser Entwurf gehört zu einem anderen Executor-Konto."
+        case .otherAccount: "This draft belongs to another Executor account."
         case .failed(let message): message
         }
     }

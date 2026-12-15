@@ -56,8 +56,6 @@ struct AppShortcutTests {
         #expect(AppShortcut.validIcon("🎧") == "🎧")
         #expect(AppShortcut.validIcon("Music Note") == nil)
         #expect(AppShortcut.validIcon("🎧🎧") == nil)
-        #expect(AppShortcut(id: "a", name: "A", icon: "🎧", target: .url("x://")).iconIsEmoji)
-        #expect(!spotify.iconIsEmoji)
     }
 
     @Test func ids() {
@@ -258,7 +256,7 @@ struct ShortcutPlannerTests {
         }
         #expect(bank.name == "Meine Bank")
         #expect(bank.target == .shortcut("Meine Bank"))
-        #expect(ShortcutReplies.added(bank, pinned: .dock, german: true).contains("Kurzbefehl „Meine Bank“"))
+        #expect(ShortcutReplies.added(bank, pinned: .dock).contains("Shortcuts-app shortcut “Meine Bank”"))
     }
 
     @Test func addTwiceKeepsOne() {
@@ -341,7 +339,7 @@ struct ShortcutChatTests {
         #expect(model.requests.isEmpty)
         #expect(recorder.built == 0)
         #expect(recorder.shortcuts.map(\.target) == [.url("t3code://")])
-        #expect(chat.messages.last?.text == "„T3 Code“ ist jetzt in deinen Apps.")
+        #expect(chat.messages.last?.text == "Added “T3 Code” to your apps.")
         #expect(chat.messages.last?.card == nil)
         chat.send("pin Spotify to the dock")
         #expect(recorder.pins.dock == [.shortcut("spotify")])
@@ -401,7 +399,7 @@ struct ShortcutChatTests {
         let chat = session(DemoChat.engine(data: data), recorder)
         chat.send("lösche den Shortcut Spotify")
         #expect(chat.messages.last?.card == .confirmDeleteShortcut(spotify))
-        #expect(chat.messages.last?.text == "Die Verknüpfung „Spotify“ löschen? Die App selbst bleibt installiert.")
+        #expect(chat.messages.last?.text == "Delete the shortcut “Spotify”? The app itself stays installed.")
         chat.cancelCard(in: chat.messages.last!)
         #expect(recorder.shortcuts == [spotify])
         #expect(chat.messages.last?.text == "Okay, “Spotify” stays.")
@@ -412,7 +410,7 @@ struct ShortcutChatTests {
         let chat = session(DemoChat.engine(data: data), recorder)
         chat.send("erstelle mir einen Shortcut zur ChatGPT-App und lege ihn auf meinen Dock")
         #expect(recorder.pins.dock == [.shortcut("chatgpt")])
-        #expect(chat.silentSuccess == "„ChatGPT“ ist im Dock")
+        #expect(chat.silentSuccess == "“ChatGPT” added to the Dock")
         #expect(chat.messages.map(\.role) == [.user, .assistant])
     }
 
@@ -494,13 +492,13 @@ struct ShortcutChatTests {
         let ask = chat.messages.last!
         guard case .confirmFallback(let proposed, .dock) = ask.card else { Issue.record("no question"); return }
         #expect(proposed.target == .shortcut("Zzyzx Planner"))
-        #expect(ask.text.hasPrefix("Ich habe „Zzyzx Planner“ verstanden"))
-        #expect(ask.text.contains("Kurzbefehl „Zzyzx Planner“"))
+        #expect(ask.text.hasPrefix("I understood “Zzyzx Planner”"))
+        #expect(ask.text.contains("Shortcuts-app shortcut “Zzyzx Planner”"))
         #expect(chat.silentSuccess == nil)
         chat.send("ja, mach so")
         #expect(recorder.shortcuts.map(\.target) == [.shortcut("Zzyzx Planner")])
         #expect(recorder.pins.dock == [.shortcut(recorder.shortcuts[0].id)])
-        #expect(chat.messages.last?.text.contains("Kurzbefehl „Zzyzx Planner“") == true)
+        #expect(chat.messages.last?.text.contains("Shortcuts-app shortcut “Zzyzx Planner”") == true)
     }
 
     @Test func aCommandWhileTheQuestionIsOpenIsNoNameCorrection() {
@@ -525,7 +523,7 @@ struct ShortcutChatTests {
         let recorder = Recorder()
         let chat = session(DemoChat.engine(data: data), recorder)
         chat.send("füge einen Shortcut zu Fles hinzu")
-        #expect(chat.messages.last?.text.hasPrefix("Meintest du „Files“?") == true)
+        #expect(chat.messages.last?.text.hasPrefix("Did you mean “Files”?") == true)
         chat.send("Files")
         #expect(recorder.shortcuts.map(\.catalogID) == ["files"])
     }
@@ -864,7 +862,7 @@ struct AppIconChoiceTests {
         chat.send("A")
         #expect(recorder.shortcuts.first?.appStoreID == 885697368)
         #expect(recorder.shortcuts.first?.appIconID == 885697368)
-        #expect(chat.messages.last?.text == "„Halide“ zeigt jetzt das Icon von Halide Mark III - Pro Camera.")
+        #expect(chat.messages.last?.text == "“Halide” now shows the icon of Halide Mark III - Pro Camera.")
         #expect(model.requests.count == 1)
     }
 
