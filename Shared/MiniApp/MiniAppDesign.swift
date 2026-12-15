@@ -82,9 +82,10 @@ public enum MiniAppDesign {
     }
 
     static let rules: [(String, Severity, @Sendable (Page) -> String?)] = [
-        ("hover-only", .error, hoverOnly),
-        ("fixed-width", .error, fixedWidth),
-        ("tiny-text", .error, tinyText),
+        ("tiny-text", .error, { tinyText($0, counts: certainText($0)) }),
+        ("hover-only", .warning, hoverOnly),
+        ("fixed-width", .warning, fixedWidth),
+        ("tiny-text", .warning, { page in tinyText(page, counts: certainText(page)) == nil ? tinyText(page, counts: { _ in true }) : nil }),
         ("viewport", .warning, ownViewport),
         ("font-family", .warning, fontFamilies),
         ("colors", .warning, hardCodedColors),
@@ -130,8 +131,8 @@ public enum MiniAppDesign {
         for element in elements(lower, tag: "svg") {
             for tag in matches(#"<([a-z][\w-]*)([^<>]*)>"#, in: string(lower[element.start..<element.end])) {
                 targets.insert(tag[1])
-                for attribute in matches(#"\b(class|id)\s*=\s*["']([^"']*)["']"#, in: tag[2]) {
-                    for name in attribute[2].split(whereSeparator: \.isWhitespace) {
+                for attribute in matches(#"\b(class|id)\s*=\s*(?:["']([^"']*)["']|([^\s"'<>]+))"#, in: tag[2]) {
+                    for name in (attribute[2] + attribute[3]).split(whereSeparator: \.isWhitespace) {
                         targets.insert((attribute[1] == "class" ? "." : "#") + name)
                     }
                 }
@@ -211,8 +212,14 @@ public enum MiniAppDesign {
             || targetsSvg(block.selector, svgTargets)
     }
 
-    static func tinyText(_ page: Page) -> String? {
-        for block in page.blocks {
+    /// Tiny text is certain only outside html/:root (a rem base) and on a page without SVG, which may scale it.
+    static func certainText(_ page: Page) -> @Sendable (Block) -> Bool {
+        let svg = page.lower.contains("<svg") || page.code.contains("createElementNS")
+        return { block in !svg && !selectorList(block.selector).contains { $0 == "html" || $0 == ":root" } }
+    }
+
+    static func tinyText(_ page: Page, counts: (Block) -> Bool) -> String? {
+        for block in page.blocks where counts(block) {
             let hidden = block.declarations.contains { declaration in
                 declaration.property == "clip" || declaration.property == "clip-path"
                     || (declaration.property == "position" && contains("(?i)^(?:absolute|fixed)$", declaration.value))

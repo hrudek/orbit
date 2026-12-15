@@ -9,10 +9,9 @@
     },
     {
       "file": "hover-only.html",
-      "errors": [
-        "hover-only"
-      ],
+      "errors": [],
       "warnings": [
+        "hover-only",
         "hover-states"
       ],
       "note": "CSS reveals content on :hover, no :focus or :active anywhere"
@@ -43,10 +42,10 @@
     },
     {
       "file": "fixed-width.html",
-      "errors": [
+      "errors": [],
+      "warnings": [
         "fixed-width"
-      ],
-      "warnings": []
+      ]
     },
     {
       "file": "fixed-width-capped.html",
@@ -73,10 +72,11 @@
     {
       "file": "game-2048.html",
       "errors": [
-        "fixed-width",
         "tiny-text"
       ],
-      "warnings": [],
+      "warnings": [
+        "fixed-width"
+      ],
       "note": "a 480 px board and 10 px text, no scroller"
     },
     {
@@ -143,6 +143,117 @@
       "warnings": [
         "external-fetch"
       ]
+    },
+    {
+      "file": "review-bars.html",
+      "errors": [],
+      "warnings": [],
+      "note": "bar chart: SVG axis text styled by descendant selector"
+    },
+    {
+      "file": "review-createNS.html",
+      "errors": [],
+      "warnings": [
+        "tiny-text"
+      ],
+      "note": "SVG text created with createElementNS"
+    },
+    {
+      "file": "review-desktopfirst.html",
+      "errors": [],
+      "warnings": [
+        "fixed-width"
+      ],
+      "note": "desktop-first width fixed by a max-width media query"
+    },
+    {
+      "file": "review-global-cap.html",
+      "errors": [],
+      "warnings": [
+        "fixed-width"
+      ],
+      "note": "* { max-width: 100% }"
+    },
+    {
+      "file": "review-hidden-attr-toggle.html",
+      "errors": [],
+      "warnings": [
+        "hover-only",
+        "hover-states"
+      ],
+      "note": "hover reveal plus a click handler that sets style.display"
+    },
+    {
+      "file": "review-hover-compound-show.html",
+      "errors": [],
+      "warnings": [
+        "hover-only",
+        "hover-states"
+      ],
+      "note": "hover reveal plus .tip.show"
+    },
+    {
+      "file": "review-hover-jsstyle.html",
+      "errors": [],
+      "warnings": [
+        "hover-only",
+        "hover-states"
+      ],
+      "note": "hover reveal plus a click handler"
+    },
+    {
+      "file": "review-hover-none-media.html",
+      "errors": [],
+      "warnings": [
+        "hover-only",
+        "hover-states"
+      ],
+      "note": "@media (hover: none) shows the actions"
+    },
+    {
+      "file": "review-html-10px.html",
+      "errors": [],
+      "warnings": [
+        "tiny-text"
+      ],
+      "note": "rem base html { font-size: 10px }"
+    },
+    {
+      "file": "review-innerHTML-svg.html",
+      "errors": [],
+      "warnings": [],
+      "note": "SVG built with innerHTML"
+    },
+    {
+      "file": "review-keyframes.html",
+      "errors": [],
+      "warnings": [
+        "fixed-width"
+      ],
+      "note": "width inside @keyframes"
+    },
+    {
+      "file": "review-maxwidth-other-rule.html",
+      "errors": [],
+      "warnings": [
+        "fixed-width"
+      ],
+      "note": "max-width in another rule"
+    },
+    {
+      "file": "review-pointer-coarse.html",
+      "errors": [],
+      "warnings": [
+        "hover-only",
+        "hover-states"
+      ],
+      "note": "@media (pointer: coarse) shows the actions"
+    },
+    {
+      "file": "review-progress-rings.html",
+      "errors": [],
+      "warnings": [],
+      "note": "progress rings: SVG text by class"
     }
   ],
   "manifests": [
@@ -273,10 +384,9 @@
       "suffix": "</style>",
       "minUtf8Bytes": 262144,
       "maxMilliseconds": 1000,
-      "errors": [
-        "hover-only"
-      ],
+      "errors": [],
       "warnings": [
+        "hover-only",
         "hover-states"
       ]
     },
@@ -287,10 +397,10 @@
       "suffix": "</svg><style>.c1{font-size:4px}.z{font-size:4px}</style></body>",
       "minUtf8Bytes": 262144,
       "maxMilliseconds": 1000,
-      "errors": [
+      "errors": [],
+      "warnings": [
         "tiny-text"
-      ],
-      "warnings": []
+      ]
     }
   ]
 }

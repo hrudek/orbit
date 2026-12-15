@@ -51,7 +51,7 @@ test("layout apps have no design issues", () => {
 
 test("messages name what to change", () => {
   assert.deepEqual(designIssuesInPage('<body><div style="width: 800px">x</div></body>'), [{
-    severity: "error", rule: "fixed-width", path: "web.html",
+    severity: "warning", rule: "fixed-width", path: "web.html",
     message: "width: 800px is wider than the phone (430 pt); add max-width: 100% or use a percentage",
   }]);
 });

@@ -87,7 +87,7 @@ struct MiniAppDesignTests {
 
     @Test func messagesNameWhatToChange() {
         #expect(MiniAppDesign.issues(inPage: #"<body><div style="width: 800px">x</div></body>"#) == [
-            MiniAppDesign.Issue(severity: .error, rule: "fixed-width", path: "web.html",
+            MiniAppDesign.Issue(severity: .warning, rule: "fixed-width", path: "web.html",
                                 message: "width: 800px is wider than the phone (430 pt); add max-width: 100% or use a percentage"),
         ])
     }

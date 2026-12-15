@@ -224,8 +224,8 @@ function svgTargets(markup: string): Set<string> {
   for (const [start, , , end] of elements(lower, "svg")) {
     for (const [, tag, attributes] of lower.slice(start, end).matchAll(/<([a-z][\w-]*)([^<>]*)>/g)) {
       targets.add(tag);
-      for (const [, kind, names] of attributes.matchAll(/\b(class|id)\s*=\s*["']([^"']*)["']/g)) {
-        for (const name of names.split(/\s+/)) if (name) targets.add(`${kind === "class" ? "." : "#"}${name}`);
+      for (const [, kind, quoted, bare] of attributes.matchAll(/\b(class|id)\s*=\s*(?:["']([^"']*)["']|([^\s"'<>]+))/g)) {
+        for (const name of (quoted ?? bare).split(/\s+/)) if (name) targets.add(`${kind === "class" ? "." : "#"}${name}`);
       }
     }
   }
@@ -306,8 +306,14 @@ function wideWidth(page: Page): string | undefined {
 const isExempt = (block: Block, svgTargets: Set<string>) => /\bprint\b/.test(block.atRules) ||
   /sr-only|visually-hidden|screen-reader/.test(block.selector) || targetsSvg(block.selector, svgTargets);
 
-function tinyText(page: Page): string | undefined {
-  for (const block of page.blocks) {
+/** Tiny text is certain only outside html/:root (a rem base) and on a page without SVG, which may scale it. */
+function certainText(page: Page): (block: Block) => boolean {
+  const svg = asciiLower(page.markup).includes("<svg") || page.code.includes("createElementNS");
+  return (block) => !svg && !selectorList(block.selector).some((part) => part === "html" || part === ":root");
+}
+
+function tinyText(page: Page, counts: (block: Block) => boolean): string | undefined {
+  for (const block of page.blocks.filter(counts)) {
     const hidden = block.declarations.some(({ property, value }) => property === "clip" || property === "clip-path" ||
       (property === "position" && /^(?:absolute|fixed)$/i.test(value)) || (property === "opacity" && /^0(?:\.0*)?$/.test(value)));
     for (const { property, value } of block.declarations) {
@@ -400,9 +406,10 @@ function externalFetch(page: Page): string | undefined {
 
 /** Errors first, at most one issue per rule, in this order. */
 const rules: [string, Severity, (page: Page) => string | undefined][] = [
-  ["hover-only", "error", hoverOnly],
-  ["fixed-width", "error", fixedWidth],
-  ["tiny-text", "error", tinyText],
+  ["tiny-text", "error", (page) => tinyText(page, certainText(page))],
+  ["hover-only", "warning", hoverOnly],
+  ["fixed-width", "warning", fixedWidth],
+  ["tiny-text", "warning", (page) => tinyText(page, certainText(page)) ? undefined : tinyText(page, () => true)],
   ["viewport", "warning", ownViewport],
   ["font-family", "warning", fontFamilies],
   ["colors", "warning", hardCodedColors],
