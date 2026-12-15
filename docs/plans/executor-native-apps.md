@@ -49,7 +49,7 @@ ui/public/**     optional public text files (JS, CSS, JSON, SVG, …)
 - Rejected: missing `orbit.json`, `id` or `web.html` inside the manifest, `ui/index.html` without `web` or the
   reverse, object/binary entries, more than 200 files or 4 MB of public files, invalid paths.
 - Paths: relative, `/`-separated, NFC, no `.`/`..`/empty segments, no backslash, no `%`, no duplicates after
-  case folding, only under `ui/public/` for served files. Checked before anything is written.
+  case folding (NFC, lowercase, then ß→ss and ς→σ), only under `ui/public/` for served files. Checked before anything is written.
 - Offline rule: boot-critical JS/CSS must be inline or in `ui/public/`. The phone vendors `https` `<script src>`
   and `<link rel=stylesheet href>` of an in-app-AI page into `ui/public/vendor/` at publish time.
 

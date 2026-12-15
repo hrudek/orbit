@@ -46,7 +46,7 @@
           "path": {
             "type": "string",
             "minLength": 1,
-            "description": "Relative, /-separated, NFC; no empty, . or .. segment, no backslash, no %; unique when compared case-insensitively.",
+            "description": "Relative, /-separated, NFC; no empty, . or .. segment, no backslash, no %; unique after case folding: NFC, lowercase, then ß to ss and ς to σ.",
             "not": { "pattern": "(^/|\\\\|%|(^|/)\\.{0,2}(/|$))" }
           },
           "content": { "type": "string" }

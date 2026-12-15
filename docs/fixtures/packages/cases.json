@@ -1,5 +1,5 @@
 {
-  "$comment": "Orbit app packages (docs/miniapp-format.md, \"Package\"), shared by the Executor app's tests (integrations/executor-orbit/test/package.test.ts) and the phone's. Each file is the package's source as apps.source returns it: an array of { path, content }. valid: assembles and passes the manifest check. Invalid cases name a path the validator must report. publicPaths: the paths the page can request. generated: build in the test from `from`, adding the file `add` (content = repeat × count) or replacing the file `replace` (content = prefix + repeat × count + suffix); they are not stored to keep the repo small.",
+  "$comment": "Orbit app packages (docs/miniapp-format.md, \"Package\"), shared by the Executor app's tests (integrations/executor-orbit/test/package.test.ts) and the phone's. Each file is the package's source as apps.source returns it: an array of { path, content }. valid: assembles and passes the manifest check. Paths collide after case folding: NFC, lowercase, then ß → ss and ς → σ. Invalid cases name a path the validator must report. publicPaths: the paths the page can request. generated: build in the test from `from`, adding the file `add` (content = repeat × count) or replacing the file `replace` (content = prefix + repeat × count + suffix); they are not stored to keep the repo small.",
   "cases": [
     {
       "file": "web.json",
@@ -193,10 +193,27 @@
       "note": "empty path"
     },
     {
+      "file": "path-fold-distinct.json",
+      "valid": true,
+      "note": "strase and strasse stay different paths"
+    },
+    {
       "file": "path-case-duplicate.json",
       "valid": false,
       "path": "ui/public/App.js",
       "note": "same path as ui/public/app.js after case folding"
+    },
+    {
+      "file": "path-fold-sharp-s.json",
+      "valid": false,
+      "path": "ui/public/STRASSE.js",
+      "note": "Straße and STRASSE are the same after case folding (ß → ss)"
+    },
+    {
+      "file": "path-fold-sigma.json",
+      "valid": false,
+      "path": "ui/public/σ.js",
+      "note": "final ς and σ are the same after case folding"
     },
     {
       "file": "public-too-large.json",

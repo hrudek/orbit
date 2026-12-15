@@ -39,6 +39,11 @@ export function pathProblem(path: string): string | undefined {
   return undefined;
 }
 
+/** The key two paths must not share: NFC, lowercased, then ß → ss and ς → σ (a full case fold for these pairs). */
+export function foldPath(path: string): string {
+  return path.normalize("NFC").toLowerCase().replace(/ß/g, "ss").replace(/ς/g, "σ");
+}
+
 /** Checks a package's files and assembles its manifest: `orbit.json` manifest + id + `web.html` from `ui/index.html`. */
 export function assemblePackage(files: unknown, id = placeholderID): PackageResult {
   const issues: Issue[] = [];
@@ -70,9 +75,9 @@ export function assemblePackage(files: unknown, id = placeholderID): PackageResu
       issues.push({ path: at, message: `path "${path}" ${problem}` });
       return;
     }
-    const key = path.toLowerCase();
+    const key = foldPath(path);
     if (folded.has(key)) {
-      issues.push({ path, message: `duplicates "${folded.get(key)}" (paths are compared case-insensitively)` });
+      issues.push({ path, message: `duplicates "${folded.get(key)}" (paths are compared after case folding)` });
       return;
     }
     folded.set(key, path);

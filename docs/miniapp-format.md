@@ -142,7 +142,8 @@ and invalid cases.
   text content (an object entry such as `{ path, object, size }`, a base64 entry, text with U+0000);
   more than 200 files; more than 4 MB (4194304 UTF-8 bytes) under `ui/public/`; an invalid path.
 - **Paths:** relative, `/`-separated, Unicode NFC, no empty, `.` or `..` segment, no backslash, no `%`,
-  unique when compared case-insensitively. Only files under `ui/public/` are served. All checks run before
+  unique after case folding (NFC, lowercase, then `ß` → `ss` and `ς` → `σ`: `Straße.js` and
+  `STRASSE.js` collide). Only files under `ui/public/` are served. All checks run before
   anything is written.
 - **Offline rule:** the phone runs the deployed files without a network, so JS and CSS the page needs to
   start are inline or in `ui/public/`. For a page Orbit's own AI writes, the phone vendors `https`

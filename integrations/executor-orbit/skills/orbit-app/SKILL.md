@@ -71,7 +71,7 @@ ui/public/**      optional text files the page loads: JS, CSS, JSON, SVG, …
 - Files under `ui/public/` are served to the page at the same absolute path: `ui/public/app.js` is
   `/app.js`, `ui/public/data/items.json` is `/data/items.json`. Other files are never served.
 - Paths: relative, `/`-separated, Unicode NFC, no empty, `.` or `..` segment, no backslash, no `%`, unique
-  when compared case-insensitively. Every file is text: no images or other binary files (use inline SVG or
+  after case folding (NFC, lowercase, then `ß` → `ss` and `ς` → `σ`). Every file is text: no images or other binary files (use inline SVG or
   data: URLs). At most 200 files and 4 MB under `ui/public/`.
 - No build step runs on the phone: ship plain JS and CSS, not TypeScript, JSX or an unbundled framework.
 
