@@ -733,6 +733,8 @@ struct WebRuntimeTests {
         #expect(decide("https://example.com/") == .cancel)
         #expect(decide("https://example.com/", .newWindow) == .openOutside)
         #expect(decide("https://example.com/", .subframe) == .allow)
+        #expect(decide("orbit-app://agenda/", .subframe) == .cancel)
+        #expect(decide("ORBIT-APP://agenda/frame.html", .subframe) == .cancel)
         #expect(WebNavigation.decide(URL(string: "orbit-app://agenda/#x"), target: .mainFrame, kind: .link, app: "agenda", current: document,
                                      loaded: true, download: true) == .cancel)
     }

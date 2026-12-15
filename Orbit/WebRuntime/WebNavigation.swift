@@ -2,7 +2,7 @@ import Foundation
 
 /// Where a web app's page may navigate. The main frame loads Orbit's document once and never leaves it: a jump to
 /// an anchor on the page and Back inside the page's own history stay, a tapped link or a new window opens outside
-/// Orbit, anything else is cancelled. Frames inside the page load freely.
+/// Orbit, anything else is cancelled. Frames inside the page load freely, except on Orbit's own scheme.
 enum WebNavigation {
     enum Target {
         case mainFrame, subframe, newWindow
@@ -25,7 +25,7 @@ enum WebNavigation {
         if download { return .cancel }
         switch target {
         case .subframe:
-            return .allow
+            return url?.scheme?.lowercased() == WebAppDocument.scheme ? .cancel : .allow
         case .newWindow:
             return .openOutside
         case .mainFrame:

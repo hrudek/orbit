@@ -5,14 +5,14 @@ import WebKit
 /// its own non-persistent data store, a content rule list and policy that close the network, and `ProbeWebSystem`
 /// behind `window.orbit`. Runs only while Orbit is in the foreground: in the background WebKit may not run pages.
 struct WebRenderProbe: PageRendering {
-    func render(_ app: MiniAppManifest) async throws -> [RenderProbeReport] {
-        try await Self.run(app)
+    func render(_ app: MiniAppManifest, files: [String: OrbitPackage.PublicFile]) async throws -> [RenderProbeReport] {
+        try await Self.run(app, files: files)
     }
 
     @MainActor private static var rules: WKContentRuleList?
 
     @MainActor
-    private static func run(_ app: MiniAppManifest) async throws -> [RenderProbeReport] {
+    private static func run(_ app: MiniAppManifest, files: [String: OrbitPackage.PublicFile]) async throws -> [RenderProbeReport] {
         guard UIApplication.shared.applicationState == .active else {
             throw RenderProbeUnavailable(reason: "Orbit is not in the foreground")
         }
@@ -21,8 +21,8 @@ struct WebRenderProbe: PageRendering {
             throw RenderProbeUnavailable(reason: "no window to render in")
         }
         let rules = try await contentRules()
-        let phone = RenderProbePage(app: app, viewport: .phone, rules: rules)
-        let duo = RenderProbePage(app: app, viewport: .duo, rules: rules)
+        let phone = RenderProbePage(app: app, viewport: .phone, rules: rules, files: files)
+        let duo = RenderProbePage(app: app, viewport: .duo, rules: rules, files: files)
         defer {
             phone.tearDown()
             duo.tearDown()
@@ -62,13 +62,14 @@ private final class RenderProbePage: NSObject, WKNavigationDelegate, WKUIDelegat
     private var held: [CheckedContinuation<Void, Never>] = []
     private var waitsOnExecutor = false
 
-    init(app: MiniAppManifest, viewport: RenderProbeViewport, rules: WKContentRuleList) {
+    init(app: MiniAppManifest, viewport: RenderProbeViewport, rules: WKContentRuleList, files: [String: OrbitPackage.PublicFile]) {
         self.app = app
         self.viewport = viewport
         bridge = WebBridge(app: app, system: ProbeWebSystem()) { _ in false }
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        configuration.setURLSchemeHandler(NoLoadsSchemeHandler(), forURLScheme: WebAppDocument.scheme)
+        configuration.setURLSchemeHandler(PackageSchemeHandler(WebAppResources(host: app.id, deploymentID: nil, web: app.web, files: files)),
+                                         forURLScheme: WebAppDocument.scheme)
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.preferences.isFraudulentWebsiteWarningEnabled = false
         configuration.mediaTypesRequiringUserActionForPlayback = .all
