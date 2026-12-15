@@ -1017,7 +1017,7 @@ the app explains what is missing and names the available sources. The app decode
 sends the problems back for up to two repair rounds; it also asks for at least a `systemSmall`
 widget layout. The host sets `id` and `version`: a change keeps the id and counts the version up, a
 new app never replaces another. A finished build publishes and syncs the app at once, and the new app is the
-preview; an earlier version comes back through its history (Settings › Executor). API keys stay
+preview; an earlier version comes back through the mini-app's More › Versions … menu. API keys stay
 in the app's Keychain (this device only, not synced, not shared with extensions).
 
 With a key stored, "AI providers" loads the provider's model list (Anthropic `GET /v1/models`, all

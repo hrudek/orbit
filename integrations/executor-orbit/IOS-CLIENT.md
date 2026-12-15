@@ -238,7 +238,8 @@ several screens, external APIs, larger record keeping, very long requests, edits
 (or with server tools or own files), and requests the in-app model hands over with
 `{"handOff": {"reason"}}`. A request that asks to build in Orbit ("without T3", "without opencode"; German
 aliases such as "selbst bauen" work too) stays on the phone, and "Build in Orbit instead" moves a running agent
-build back. Without an available agent every build stays on the phone. Nothing else starts an agent.
+build back. Without an available agent every build stays on the phone. An edit that touches server tools or
+own public files still goes to an agent when it is published. Nothing else starts an agent.
 
 The prompt has the request, for edits the app's slug, and the full build UUID the agent writes to
 `orbit.json` `package.build`. It tells the agent to read the `orbit-app` skill and the app's current
