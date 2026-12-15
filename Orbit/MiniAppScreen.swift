@@ -10,14 +10,11 @@ struct MiniAppScreen: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot
     let healthNotice: HealthNotice?
-    /// Who published it to Executor; nil when it only exists on this phone.
-    let source: String?
-    let hasConflict: Bool
+    /// The Executor app it was installed from.
+    let slug: String?
     let canSendToT3: Bool
     /// Where the mini-app is pinned.
     let pinned: Set<PinPlace>
-    /// Earlier versions, newest first; "Restore Previous Version" lists them.
-    var history: [MiniAppHistory.Entry] = []
     /// Runs the actions of interactive components; the snapshot already holds the mini-app's state.
     let actions: ActionRunner
     /// What a web app's `orbit.executor` calls.
@@ -26,8 +23,6 @@ struct MiniAppScreen: View {
     let health: any WebHealth
     /// Edit with AI is offered: Apple Intelligence writes layouts only, so it cannot edit a web app or widget-only item.
     var canEdit = true
-    /// Executor's side of the conflict is a deletion.
-    var executorDeleted = false
     /// Just built by the AI: the bar offers "Discard", the undo for an app the person doesn't like.
     var justBuilt = false
     /// Back in the system column does something other than Home (see `SystemColumnToolbar`).
@@ -42,15 +37,11 @@ struct MiniAppScreen: View {
     @State private var grantsShown = false
 
     enum Action {
-        case showWidgets, edit, delete, sendToT3, takeExecutorVersion, requestHealth, requestHealthRecords
+        case showWidgets, edit, delete, sendToT3, showVersions, requestHealth, requestHealthRecords
         case togglePin(PinPlace)
-        case restore(MiniAppHistory.Entry)
     }
 
-    private var status: String {
-        if hasConflict { return "Conflict" }
-        return source == nil ? "Only on this iPhone" : "Synced"
-    }
+    private var status: String { "Executor" }
 
     var body: some View {
         content
@@ -99,13 +90,8 @@ struct MiniAppScreen: View {
                 if !app.widgets.families.isEmpty {
                     widgetsRow
                 }
-                if hasConflict {
-                    Label("Conflict · keeping the version on this iPhone", systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
-                        .padding()
-                } else if let source {
-                    Label("Synced with Executor · \(source)", systemImage: "arrow.triangle.2.circlepath")
+                if let slug {
+                    Label("Executor · \(slug)", systemImage: "arrow.triangle.2.circlepath")
                         .font(.footnote)
                         .foregroundStyle(theme.secondary)
                         .padding()
@@ -282,25 +268,11 @@ struct MiniAppScreen: View {
             if canEdit {
                 Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
             }
-            if !history.isEmpty {
-                Menu("Restore Previous Version", systemImage: "clock.arrow.circlepath") {
-                    ForEach(history) { entry in
-                        Button { perform(.restore(entry)) } label: {
-                            Text(entry.savedAt, format: .relative(presentation: .named))
-                            Text(entry.manifest.summary ?? entry.manifest.name)
-                        }
-                    }
-                }
-            }
+            Button("Versions …", systemImage: "clock.arrow.circlepath") { perform(.showVersions) }
             if !app.widgets.families.isEmpty {
                 Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
             }
             PinMenuItems(isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
-            if hasConflict && executorDeleted {
-                Button("Accept Executor deletion …", systemImage: "trash", role: .destructive) { perform(.takeExecutorVersion) }
-            } else if hasConflict {
-                Button("Use the Executor version", systemImage: "arrow.down.circle") { perform(.takeExecutorVersion) }
-            }
             if !app.actionIDs.isEmpty {
                 Button("Action Permissions", systemImage: "hand.raised") { grantsShown = true }
             }

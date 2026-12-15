@@ -76,6 +76,8 @@ final class MiniAppBuild: Identifiable {
     let request: MiniAppRequest
     /// The saved mini-app being changed: the base for saving, so a sync meanwhile becomes a conflict.
     let original: MiniAppManifest?
+    /// The deployment of `original` the edit started from, captured when it was queued.
+    fileprivate(set) var baseVersion: OrbitEditBase?
     /// "Sleep" for an edit, a short form of the request for a new one until the manifest names it.
     private(set) var title: String
     fileprivate(set) var state = BuildState.queued
@@ -140,6 +142,7 @@ final class MiniAppBuild: Identifiable {
 
     fileprivate func restored(_ record: BuildRecord) {
         title = record.title
+        baseVersion = record.baseVersion
         startedAt = record.startedAt
     }
 
@@ -164,8 +167,14 @@ final class BuildQueue {
     private(set) var builds: [MiniAppBuild] = []
     @ObservationIgnored var maxConcurrent = 1
 
-    /// Saves the app: store, widgets, Executor.
-    @ObservationIgnored var save: @MainActor (MiniAppManifest, MiniAppManifest?) throws -> Void = { _, _ in }
+    /// Publishes the app to Executor and installs it; returns the installed manifest (its id is Executor's). Offline it
+    /// keeps a draft and throws `OrbitPublishError.pending`.
+    /// The third argument is the deployment the edit started from.
+    @ObservationIgnored var save: @MainActor (MiniAppManifest, MiniAppManifest?, OrbitEditBase?) async throws -> MiniAppManifest = { manifest, _, _ in
+        manifest
+    }
+    /// The installed deployment of an app, captured when an edit is queued.
+    @ObservationIgnored var installedVersion: @MainActor (String) -> OrbitEditBase? = { _ in nil }
     /// The ids saved apps use now; a new app's id is checked against them when it saves, not when it was queued.
     @ObservationIgnored var takenIDs: @MainActor () -> Set<String> = { [] }
     /// The sources a mini-app reads that Orbit may not read.
@@ -211,6 +220,7 @@ final class BuildQueue {
     func enqueue(_ request: MiniAppRequest, original: MiniAppManifest?, generator: MiniAppGenerator,
                  observer: (any BuildObserver)?) -> MiniAppBuild {
         let build = MiniAppBuild(request: request, original: original, generator: generator)
+        build.baseVersion = original.flatMap { installedVersion($0.id) }
         build.observer = observer
         build.inBackground = observer == nil
         builds.append(build)
@@ -404,7 +414,7 @@ final class BuildQueue {
     private func persist() {
         store?.save(builds.filter { $0.state.isActive }.map { build in
             BuildRecord(id: build.id, instruction: build.request.instruction, original: build.original, title: build.title,
-                        route: build.route ?? .orbit, t3Task: build.t3Task, startedAt: build.startedAt)
+                        route: build.route ?? .orbit, t3Task: build.t3Task, startedAt: build.startedAt, baseVersion: build.baseVersion)
         })
     }
 
@@ -454,7 +464,13 @@ final class BuildQueue {
                 build.named(manifest)
                 log("Build: T3 Code had published the app, kept it")
             } else {
-                try save(manifest, build.original)
+                do {
+                    manifest = try await save(manifest, build.original, build.baseVersion)
+                } catch OrbitPublishError.needsT3 {
+                    throw HandOffToT3(reason: "The app has server tools or its own files.")
+                }
+                guard build.attempt == attempt, build.state == .adding else { return }
+                build.named(manifest)
             }
             build.manifest = manifest
             build.finishedAt = Date()

@@ -66,30 +66,6 @@ struct StoreTests {
         #expect(store.all().map(\.id) == ["steps"])
     }
 
-    @Test func updateDropsTheUneditedFormerBuiltinAndKeepsAnEditedOne() throws {
-        defer { try? FileManager.default.removeItem(at: directory) }
-        #expect(LegacyBuiltins.steps.name == "Schritte")
-        #expect(LegacyBuiltins.steps.version == 1)
-        #expect(LegacyBuiltins.removeUnedited(from: store).isEmpty)
-
-        try store.save(LegacyBuiltins.steps)
-        #expect(LegacyBuiltins.removeUnedited(from: store) == ["steps"])
-        #expect(store.manifest(id: "steps") == nil)
-
-        var edited = LegacyBuiltins.steps
-        edited.name = "Meine Schritte"
-        edited.version = 2
-        try store.save(edited)
-        #expect(LegacyBuiltins.removeUnedited(from: store).isEmpty)
-        #expect(store.manifest(id: "steps") == edited)
-
-        // Executor's English steps replaces nothing on a later launch.
-        let synced = try Fixtures.stepsManifest()
-        try store.save(synced)
-        #expect(LegacyBuiltins.removeUnedited(from: store).isEmpty)
-        #expect(store.manifest(id: "steps") == synced)
-    }
-
     @Test func watchPayloadRoundTripsThroughTheApplicationContext() throws {
         let now = Fixtures.date("2026-12-12T14:05:00Z")
         let payload = WatchPayload(miniApps: [try Fixtures.stepsManifest()], snapshot: DataSnapshot(points: DataSnapshot.steps(6_843, at: now)))

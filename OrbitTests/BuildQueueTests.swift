@@ -16,7 +16,10 @@ struct BuildQueueTests {
 
     func queue(_ recorder: Recorder, missing: [Permission] = []) -> BuildQueue {
         let queue = BuildQueue()
-        queue.save = { recorder.saved.append(($0, $1)) }
+        queue.save = { manifest, base, _ in
+            recorder.saved.append((manifest, base))
+            return manifest
+        }
         queue.takenIDs = { Set(recorder.saved.map(\.0.id)) }
         queue.missingAccess = { _ in missing }
         queue.finished = { recorder.finished.append($0) }

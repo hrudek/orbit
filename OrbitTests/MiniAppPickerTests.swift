@@ -36,9 +36,9 @@ struct MiniAppPickerTests {
         #expect(options.contains { $0.isPlaceholder } == false)
     }
 
-    @Test func defaultPrefersSteps() throws {
+    @Test func defaultIsTheFirstCandidateWithoutAStepsPreference() throws {
         let apps = try manifests()
-        #expect(MiniAppPicker.defaultOption([apps.sleep, apps.steps], placeholderName: placeholder).id == "steps")
+        #expect(MiniAppPicker.defaultOption([apps.sleep, apps.steps], placeholderName: placeholder).id == "sleep")
         #expect(MiniAppPicker.defaultOption([apps.noWidget, apps.sleep], placeholderName: placeholder).id == "sleep")
     }
 
@@ -52,9 +52,9 @@ struct MiniAppPickerTests {
 
     @Test func manifestForConfiguration() throws {
         let apps = try manifests()
-        let stored = [apps.sleep, apps.steps]
+        let stored = [apps.steps, apps.sleep]
         #expect(MiniAppPicker.manifest(id: nil, in: stored)?.id == "steps")
-        #expect(MiniAppPicker.manifest(id: MiniAppPicker.placeholderID, in: stored)?.id == "steps")
+        #expect(MiniAppPicker.manifest(id: MiniAppPicker.placeholderID, in: [apps.sleep, apps.steps])?.id == "sleep")
         #expect(MiniAppPicker.manifest(id: "sleep", in: stored)?.id == "sleep")
         #expect(MiniAppPicker.manifest(id: "gone", in: stored) == nil)
         #expect(MiniAppPicker.manifest(id: MiniAppPicker.placeholderID, in: []) == nil)

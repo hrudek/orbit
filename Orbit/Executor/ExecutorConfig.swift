@@ -18,17 +18,11 @@ enum ExecutorConfig {
     static let clientName = "Orbit iOS"
     static let protocolVersion = "2025-06-18"
 
-    /// Mini-apps this phone publishes carry this source.
-    static let publishSource = "Orbit iOS"
     /// This build's GitHub repository ("owner/repo"), from `ORBIT_REPOSITORY` in project.yml. T3 Code changes to
     /// Orbit itself go to the project with this repository.
     static let repository = Bundle.main.object(forInfoDictionaryKey: "OrbitRepository") as? String
 
     enum Tool {
-        static let miniAppChanges = "tools.orbit.miniapps.changes"
-        static let miniAppPut = "tools.orbit.miniapps.put"
-        static let miniAppDelete = "tools.orbit.miniapps.delete"
-        static let miniAppGet = "tools.orbit.miniapps.get"
         static let t3ThreadLaunch = #"tools["t3-code"].t3_thread_launch"#
         static let t3ThreadRead = #"tools["t3-code"].t3_thread_read"#
         static let t3ThreadInterrupt = #"tools["t3-code"].t3_thread_interrupt"#

@@ -460,8 +460,8 @@ final class ChatSession: Identifiable {
     }
 
     func confirmation(for app: MiniAppRef) -> String {
-        "Delete “\(app.name)”? This removes it from this iPhone" + (synced() ? " and Executor." : ".")
-            + " Widgets that show it become empty. You can restore it under Settings › Recently deleted."
+        "Delete “\(app.name)” permanently? This deletes the app in Executor, with all its versions, and on this iPhone."
+            + " Widgets that show it become empty."
     }
 
     /// A tap on one of several mini-apps.

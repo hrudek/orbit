@@ -104,26 +104,25 @@ struct T3AppBuildRequestTests {
         #expect(scratch?["projectId"] == nil)
     }
 
-    @Test func thePromptNamesTheSkillTheSourceAndTheAppToEdit() throws {
+    @Test func thePromptNamesTheSkillTheBuildMarkerAndTheAppToEdit() throws {
         let app = try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
-        let source = T3AppBuildRequest.source(buildID: UUID())
-        #expect(T3AppBuildRequest.isT3Source(source))
-        let prompt = T3AppBuildRequest.prompt(instruction: "Mach es blau", app: app, source: source)
+        let build = UUID()
+        let source = T3AppBuildRequest.source(buildID: build)
+        #expect(source == build.uuidString.lowercased())
+        let prompt = T3AppBuildRequest.prompt(instruction: "Mach es blau", app: app, slug: "orbit-hallo", source: source)
         #expect(prompt.contains("Mach es blau"))
-        #expect(prompt.contains(#"name: "orbit-app""#))
-        #expect(prompt.contains(#"source: "\#(source)""#))
-        #expect(prompt.contains("`hello`"))
+        #expect(prompt.contains(#"skills({ app: "orbit", name: "orbit-app" })"#))
+        #expect(prompt.contains("`package.build`"))
+        #expect(prompt.contains(#""\#(source)""#))
+        #expect(prompt.contains("orbit-hallo"))
+        #expect(prompt.contains("current Executor Git source"))
+        #expect(prompt.contains("executor apps deploy"))
+        #expect(prompt.contains("tools.executor.appManagement"))
         #expect(prompt.contains("Do not change Orbit itself"))
-        #expect(!T3AppBuildRequest.prompt(instruction: "x", app: nil, source: source).contains("existing app"))
-        #expect(!prompt.contains("This is a new app"))
-    }
-
-    @Test func aNewAppReusesEarlierCodeUnderAFreshID() {
-        let source = T3AppBuildRequest.source(buildID: UUID())
-        let prompt = T3AppBuildRequest.prompt(instruction: "Schritte-App", app: nil, source: source, reservedIDs: ["sleep", "schritte"])
-        #expect(prompt.contains("First look in `apps/`"))
-        #expect(prompt.contains("fresh id"))
-        #expect(prompt.contains("schritte, sleep."))
+        #expect(!prompt.contains("tools.orbit.miniapps"))
+        let new = T3AppBuildRequest.prompt(instruction: "x", app: nil, source: source)
+        #expect(!new.contains("existing Orbit app"))
+        #expect(new.contains("Orbit · <Name>"))
     }
 }
 
@@ -190,7 +189,10 @@ struct T3BuildQueueTests {
         queue.t3 = t3
         queue.t3PollInterval = .milliseconds(1)
         queue.finished = { record.builds.append($0) }
-        queue.save = { _, _ in record.saved += 1 }
+        queue.save = { manifest, _, _ in
+            record.saved += 1
+            return manifest
+        }
         return queue
     }
 
