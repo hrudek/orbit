@@ -379,9 +379,9 @@ struct WebRuntimeTests {
                      ":where(dialog){", ":where(dialog)::backdrop", "accent-color:var(--orbit-tint)", ":where(:focus-visible)"] {
             #expect(base.contains(rule), "\(rule)")
         }
-        let selectors = base.split(separator: "}").compactMap { $0.split(separator: "{").first }
-            .filter { !$0.hasPrefix("@") && !$0.isEmpty }
-        #expect(selectors.allSatisfy { $0.hasPrefix(":where(") }, "every base rule has zero specificity")
+        for selector in Self.selectors(base) {
+            #expect(Self.specificityOutsideWhere(selector).isEmpty, "\(selector)")
+        }
         let page = WebAppDocument.prepare(MiniAppWeb(html: "<html><body><h1>x</h1></body></html>", baseStyle: false))
         #expect(!page.contains("id=\"orbit-base\"") && !page.contains(":where(h1)"))
         #expect(WebAppDocument.prepare(MiniAppWeb(html: "<h1>x</h1>")).contains(WebAppDocument.baseStyle))
@@ -402,14 +402,93 @@ struct WebRuntimeTests {
             #expect(rule.contains(":not([class])"), "\(rule)")
         }
         #expect(!base.contains("space-between"))
+        // A page's own summary marker stays the only one: the native marker is only tinted, never replaced.
+        let summary = rules.filter { $0.contains("summary") }
+        #expect(!summary.isEmpty && summary.allSatisfy { !$0.contains("::after") && !$0.contains("display:") && !$0.contains("list-style") })
+        // `hidden` keeps hiding whatever display a default gives an element; last, so it beats base and kit rules.
+        let hidden = ":where([hidden]:not([hidden=until-found])){display:none}"
+        #expect(WebAppDocument.kitCSS.hasSuffix(hidden))
+        let prepared = WebAppDocument.prepare(MiniAppWeb(html: "<textarea hidden></textarea>"))
+        #expect(prepared.range(of: hidden)!.lowerBound > prepared.range(of: ":where(textarea){")!.lowerBound)
         // Fields are full width only as a direct child of a block container, never in a label or with a size.
         let field = rules.first { $0.contains("select,textarea){-webkit-appearance:none") } ?? ""
         #expect(!field.isEmpty && !field.contains("display:block") && !field.contains(";width:100%"))
         let fullWidth = rules.filter { $0.hasSuffix("{display:block;width:100%") }
         #expect(fullWidth.count == 1)
         #expect(fullWidth.allSatisfy { $0.contains("input:not([size],") && $0.contains("textarea:not([cols])") && !$0.contains("label") })
-        #expect(base.contains(":where(.orbit-card) :where(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){background-color:var(--orbit-bg)"))
+        // A field followed by its button (`<form><input> <button>Add</button></form>`) keeps sharing the row.
+        #expect(fullWidth.allSatisfy { $0.contains(":not(:has(+button,+input[type=submit],+input[type=button]))") })
+        #expect(base.contains(">:where(input,select,textarea)+:where(input,select,textarea){margin-top:12px}"))
+        // Only text-like fields in a card take the page background, not buttons, colors or files.
+        let card = rules.first { $0.hasPrefix(":where(.orbit-card) :where(input") } ?? ""
+        for type in ["checkbox", "radio", "range", "color", "file", "hidden", "button", "submit", "reset", "image"] {
+            #expect(card.contains("[type=\(type)]"), "\(type)")
+        }
         #expect(WebAppDocument.kitCSS.contains(":where(.orbit-card .orbit-input){background:var(--orbit-bg)}"))
+    }
+
+    /// The selectors of every style rule in `css`, also inside @media and @container, without keyframe steps.
+    static func selectors(_ css: String) -> [String] {
+        var selectors: [String] = []
+        var prelude = "", depth = 0, keyframes = -1
+        for character in css {
+            switch character {
+            case "{":
+                let head = prelude.trimmingCharacters(in: .whitespaces)
+                if head.hasPrefix("@keyframes") { keyframes = depth }
+                else if !head.hasPrefix("@"), keyframes < 0 { selectors.append(head) }
+                depth += 1
+                prelude = ""
+            case "}":
+                depth -= 1
+                if depth == keyframes { keyframes = -1 }
+                prelude = ""
+            case ";":
+                prelude = ""
+            default:
+                prelude.append(character)
+            }
+        }
+        return selectors
+    }
+
+    /// The `:where(…)` groups of a selector, with balanced parentheses.
+    static func whereGroups(_ selector: String) -> [String] {
+        var groups: [String] = []
+        var rest = Substring(selector)
+        while let start = rest.range(of: ":where(") {
+            var depth = 1, index = start.upperBound
+            while depth > 0, index < rest.endIndex {
+                if rest[index] == "(" { depth += 1 } else if rest[index] == ")" { depth -= 1 }
+                index = rest.index(after: index)
+            }
+            groups.append(String(rest[start.lowerBound..<index]))
+            rest = rest[index...]
+        }
+        return groups
+    }
+
+    /// What adds specificity outside `:where(…)`: anything left but combinators and one trailing pseudo-element.
+    static func specificityOutsideWhere(_ selector: String) -> String {
+        var rest = selector
+        for group in whereGroups(selector) { rest = rest.replacingOccurrences(of: group, with: " ") }
+        return rest.split(separator: ",").map { part -> String in
+            var part = String(part)
+            if let pseudo = part.range(of: "::", options: .backwards),
+               part[pseudo.upperBound...].allSatisfy({ $0.isLetter || $0 == "-" }) {
+                part.removeSubrange(pseudo.lowerBound...)
+            }
+            return part.filter { !" >+~".contains($0) }
+        }.joined()
+    }
+
+    @Test func zeroSpecificityCheckFindsLeaks() {
+        #expect(Self.specificityOutsideWhere(":where(input):focus-visible") == ":focus-visible")
+        #expect(Self.specificityOutsideWhere(":where(.a) .b") == ".b")
+        #expect(Self.specificityOutsideWhere(":where(.a)>:where(li+li)").isEmpty)
+        #expect(Self.specificityOutsideWhere(":where(dialog)::backdrop").isEmpty)
+        #expect(Self.specificityOutsideWhere(":where(*),:where(*)::before,:where(*)::after").isEmpty)
+        #expect(Self.selectors("@media (x){:where(a){b:c}}@keyframes k{from{o:1}to{o:0}}:where(d){e:f}") == [":where(a)", ":where(d)"])
     }
 
     @Test func kitCoversNativeControlsAndWideLayouts() {
@@ -422,11 +501,13 @@ struct WebRuntimeTests {
                      "--orbit-fill:", "--orbit-content-width:"] {
             #expect(kit.contains(name), "\(name)")
         }
-        let selectors = kit.replacingOccurrences(of: "@container (min-width:40rem){", with: "")
-            .replacingOccurrences(of: "@media (prefers-reduced-motion:reduce){", with: "")
-            .split(separator: "}").compactMap { $0.split(separator: "{").first }
-            .filter { !$0.isEmpty && !$0.hasPrefix("@keyframes") && !["from", "to"].contains($0) }
-        #expect(selectors.allSatisfy { $0.hasPrefix(":where(") }, "every kit rule has zero specificity")
+        let selectors = Self.selectors(kit)
+        #expect(selectors.count > 50)
+        for selector in selectors {
+            #expect(Self.specificityOutsideWhere(selector).isEmpty, "\(selector)")
+            #expect(!selector.contains("::") || !Self.whereGroups(selector).contains { $0.contains("::") },
+                    "a pseudo-element inside :where() drops the selector: \(selector)")
+        }
         let script = WebAppDocument.layoutScript
         #expect(script.contains("--orbit-content-width") && script.contains("\"orbit-wide\", width >= \(WebAppDocument.wideContentWidth))"))
         #expect(script.contains("\"resize\"") && script.contains("\"orbit-theme\"") && !script.contains("__ORBIT_WIDE__"))

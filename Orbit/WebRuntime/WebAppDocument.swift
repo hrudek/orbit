@@ -86,10 +86,13 @@ enum WebAppDocument {
     background-color:var(--orbit-surface);color:var(--orbit-text);font:inherit;font-size:max(16px,1em)}\
     :where(body,main,section,article,form,fieldset,.orbit-page,.orbit-stack,.orbit-card)>:where(input:not([size],\
     [type=checkbox],[type=radio],[type=color],[type=file],[type=hidden],[type=button],[type=submit],[type=reset],\
-    [type=image]),select,textarea:not([cols])){display:block;width:100%}\
-    :where(.orbit-card) :where(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){\
-    background-color:var(--orbit-bg)}\
-    :where(input,select,textarea):focus-visible{outline-offset:-2px}\
+    [type=image]),select,textarea:not([cols])):where(:not(:has(+button,+input[type=submit],+input[type=button]))){\
+    display:block;width:100%}\
+    :where(body,main,section,article,form,fieldset,.orbit-page,.orbit-card)>:where(input,select,textarea)+\
+    :where(input,select,textarea){margin-top:12px}\
+    :where(.orbit-card) :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],\
+    [type=hidden],[type=button],[type=submit],[type=reset],[type=image]),select,textarea){background-color:var(--orbit-bg)}\
+    :where(input:focus-visible,select:focus-visible,textarea:focus-visible){outline-offset:-2px}\
     :where(input,textarea)::placeholder{color:var(--orbit-secondary)}\
     :where(input)::-webkit-date-and-time-value{text-align:left}\
     :where(select){padding-right:36px;background-repeat:no-repeat;background-position:right 14px center;\
@@ -104,12 +107,9 @@ enum WebAppDocument {
     :where(progress)::-webkit-progress-value{background:var(--orbit-tint);border-radius:2px}\
     :where(details:not([class])){margin:0 0 1em;padding:0 16px;background:var(--orbit-surface);border-radius:var(--orbit-radius)}\
     :where(details:not([class])[open]){padding-bottom:12px}\
-    :where(details:not([class])>summary:not([class])){display:flex;align-items:center;gap:12px;min-height:44px;\
-    padding:11px 0;list-style:none;font-weight:500}\
-    :where(details:not([class])>summary:not([class]))::-webkit-details-marker{display:none}\
-    :where(details:not([class])>summary:not([class]))::after{content:"";flex:none;margin-left:auto;width:0.5em;height:0.5em;border:solid var(--orbit-secondary);\
-    border-width:2px 2px 0 0;transform:rotate(45deg);transition:transform .2s}\
-    :where(details:not([class])[open]>summary:not([class]))::after{transform:rotate(135deg)}\
+    :where(details:not([class])>summary:not([class])){min-height:44px;padding:11px 0;font-weight:500}\
+    :where(details:not([class])>summary:not([class]))::marker{color:var(--orbit-secondary)}\
+    :where(details:not([class])>summary:not([class]))::-webkit-details-marker{color:var(--orbit-secondary)}\
     :where(dialog){width:min(calc(100% - 32px),30rem);max-height:calc(100% - var(--orbit-safe-top,0px) - \
     var(--orbit-safe-bottom,0px) - 32px);padding:20px;border:0;border-radius:calc(var(--orbit-radius) + 6px);\
     background:var(--orbit-surface);color:var(--orbit-text);box-shadow:0 10px 40px rgba(0,0,0,.25)}\
@@ -168,12 +168,13 @@ enum WebAppDocument {
     :where(.orbit-button.secondary){background:var(--orbit-surface);color:var(--orbit-tint)}\
     :where(.orbit-button.destructive){background:var(--orbit-surface);color:var(--orbit-destructive)}\
     :where(.orbit-button:active){opacity:.6}:where(.orbit-button:disabled){opacity:.4}\
-    :where(.orbit-button,.orbit-stat,.orbit-switch,.orbit-checkbox,.orbit-card):focus-visible{\
+    :where(.orbit-button:focus-visible,.orbit-stat:focus-visible,.orbit-switch:focus-visible,\
+    .orbit-checkbox:focus-visible,.orbit-card:focus-visible){\
     outline:2px solid var(--orbit-tint);outline-offset:2px}\
-    :where(.orbit-row,.orbit-segmented>*):focus-visible{outline:2px solid var(--orbit-tint);outline-offset:-2px}\
+    :where(.orbit-row:focus-visible,.orbit-segmented>:focus-visible){outline:2px solid var(--orbit-tint);outline-offset:-2px}\
     :where(.orbit-input){display:block;width:100%;min-height:44px;padding:10px 14px;border:0;\
     border-radius:var(--orbit-radius);background:var(--orbit-surface);color:var(--orbit-text);font:inherit;font-size:max(16px,1em)}\
-    :where(.orbit-input::placeholder){color:var(--orbit-secondary)}\
+    :where(.orbit-input)::placeholder{color:var(--orbit-secondary)}\
     :where(.orbit-card .orbit-input){background:var(--orbit-bg)}\
     :where(.orbit-input:focus){outline:2px solid var(--orbit-tint);outline-offset:-2px}\
     :where(.orbit-search){-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:44px;\
@@ -181,7 +182,7 @@ enum WebAppDocument {
     background:var(--orbit-fill) no-repeat 0.85em center/1.1em;background-image:url("data:image/svg+xml,%3Csvg \
     xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='transparent' stroke='%238e8e93' stroke-width='2' \
     stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l3.5 3.5'/%3E%3C/svg%3E")}\
-    :where(.orbit-search::placeholder){color:var(--orbit-secondary)}\
+    :where(.orbit-search)::placeholder{color:var(--orbit-secondary)}\
     :where(.orbit-search)::-webkit-search-decoration{display:none}\
     :where(.orbit-search:focus){outline:2px solid var(--orbit-tint);outline-offset:-2px}\
     :where(.orbit-checkbox){-webkit-appearance:none;appearance:none;flex:none;width:24px;height:24px;margin:0;\
@@ -230,7 +231,8 @@ enum WebAppDocument {
     :where(.orbit-loading){color:var(--orbit-secondary);animation:orbit-pulse 1.2s ease-in-out infinite alternate}\
     @keyframes orbit-pulse{from{opacity:1}to{opacity:.4}}\
     @keyframes orbit-sheet-in{from{transform:translateY(100%)}}\
-    @media (prefers-reduced-motion:reduce){:where(*,*::before,*::after){transition:none;animation:none}}
+    @media (prefers-reduced-motion:reduce){:where(*),:where(*)::before,:where(*)::after{transition:none;animation:none}}\
+    :where([hidden]:not([hidden=until-found])){display:none}
     """
 
     static let kitStyle = "<style id=\"orbit-kit\">\(kitCSS)</style>"
