@@ -17,7 +17,7 @@ final class HealthAccess {
     /// medications and prescriptions were shared.
     private(set) var recordsRequested = UserDefaults.standard.bool(forKey: HealthAccess.recordsRequestedKey)
     private static let recordsRequestedKey = "health.recordsRequested"
-    /// The values read and the keys the read covered; a covered key without a value has none now.
+    /// The values read and the keys the read answered; an answered key without a value has none now.
     var publish: ([String: DataPoint], Set<String>) -> Void = { _, _ in }
 
     @ObservationIgnored private let reader = HealthReader()
@@ -55,9 +55,9 @@ final class HealthAccess {
         guard state == .requested || recordsRequested else { return }
         let sources = DataCatalog.healthSources(in: keys)
         guard !sources.isEmpty else { return }
-        let points = await reader.points(for: sources)
+        let read = await reader.read(sources)
         readKeys.formUnion(sources.keys)
-        publish(points, Set(sources.keys))
+        publish(read.points, read.answered(Set(sources.keys)))
     }
 
     /// Registers observers with hourly background delivery for the types behind `keys`, once per type.

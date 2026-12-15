@@ -267,6 +267,18 @@ struct WebRuntimeTests {
         #expect(reply["values"]?["health.heartRate.latest"]?["value"] == .double(64))
     }
 
+    @Test func aFailedHealthQueryKeepsItsValueAnEmptyOneClearsIt() {
+        let old = DataPoint(.number(1), updatedAt: Self.now)
+        var snapshot = DataSnapshot(points: ["health.bodyMass.latest": old, "health.heartRate.latest": old, "health.restingHeartRate.latest": old])
+        let keys: Set = ["health.bodyMass.latest", "health.heartRate.latest", "health.restingHeartRate.latest"]
+        let read = FakeHealthReader(failing: ["health.bodyMass.latest"], values: ["health.restingHeartRate.latest": 52]).read(keys)
+        let changed = snapshot.replace(read.answered(keys), with: read.points)
+        #expect(snapshot.points["health.bodyMass.latest"] == old)
+        #expect(snapshot.points["health.heartRate.latest"] == nil)
+        #expect(snapshot.points["health.restingHeartRate.latest"]?.value == .number(52))
+        #expect(changed == ["health.heartRate.latest", "health.restingHeartRate.latest"])
+    }
+
     @Test func healthWithoutHealthKitIsUnavailableNotAnError() async throws {
         let bridge = try Self.bridge(Self.system())
         let reply = try await Self.reply(bridge, "data.get", ["source": "health", "keys": ["health.steps.today"]]).get()
@@ -906,5 +918,20 @@ final class FakeWebHealth: WebHealth {
     func requestAccess() async {
         requests += 1
         access = .requested
+    }
+}
+
+/// HealthReader's contract without HealthKit: failing keys are reported, keys without a sample are left out.
+@MainActor
+struct FakeHealthReader {
+    var failing: Set<String>
+    var values: [String: Double]
+
+    func read(_ keys: Set<String>) -> HealthRead {
+        var points: [String: DataPoint] = [:]
+        for key in keys.subtracting(failing) {
+            if let value = values[key] { points[key] = DataPoint(.number(value), updatedAt: WebRuntimeTests.now) }
+        }
+        return HealthRead(points: points, failed: keys.intersection(failing))
     }
 }

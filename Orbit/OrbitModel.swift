@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import os
-import UIKit
 import WidgetKit
 
 @MainActor
@@ -68,7 +67,7 @@ final class OrbitModel {
         permissions = DataPermissions(readers: readers)
         actions = ActionRunner(demoMode: demoMode)
         steps.publish = { [weak self] points in self?.publish(points) }
-        health.publish = { [weak self] points, covered in self?.publish(points, replacing: covered) }
+        health.publish = { [weak self] points, answered in self?.publish(points, replacing: answered) }
         systemData.publish = { [weak self] sources in self?.publish(sources) }
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
         actions.healthWritten = { [weak self] spec, params in self?.healthWritten(spec, params) }
@@ -410,11 +409,9 @@ final class OrbitModel {
         reloadWidgetsIfNeeded(force: true)
     }
 
-    /// `replacing`: keys a Health read covered; one it left out lost its value (deleted, access revoked). While the
-    /// device is locked HealthKit fails every read, so nothing is removed then.
-    private func publish(_ points: [String: DataPoint], replacing covered: Set<String> = []) {
-        let removable = UIApplication.shared.isProtectedDataAvailable ? covered : []
-        let changed = snapshot.replace(removable, with: points)
+    /// `replacing`: keys a Health read answered; one without a value lost it (deleted, access revoked).
+    private func publish(_ points: [String: DataPoint], replacing answered: Set<String> = []) {
+        let changed = snapshot.replace(answered, with: points)
         snapshotChanged()
         // Not the step counter's read time: every read publishes again, and a page re-reads when told of a change.
         if changed.contains(where: { $0 != DataKey.stepsUpdated && WebDataSource.isHealthKey($0) }) {
