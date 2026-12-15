@@ -116,6 +116,13 @@ struct WidgetOnlyTests {
         #expect(provider.conversations[0].turns == [.user("Create a new widget:\n\(request.instruction)")])
     }
 
+    @Test func aWebAppAnsweredWithoutWebIsRepairedNotSavedAsWidget() throws {
+        let widget = try Self.fixture()
+        #expect(MiniAppGenerator.issues(in: widget, format: .web) == ["web: required; write the app as a web app in web.html"])
+        #expect(MiniAppGenerator.issues(in: try Self.fixture("v2-widget-only-no-widgets.json"), format: .web).first?.hasPrefix("web:") == true)
+        #expect(MiniAppGenerator.issues(in: widget, format: .widget).isEmpty)
+    }
+
     @Test func aWidgetRequestAnsweredWithAnAppIsRepaired() throws {
         let app = try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
         #expect(MiniAppGenerator.issues(in: app, format: .widget).first?.hasPrefix("formatVersion: must be 2") == true)

@@ -724,13 +724,16 @@ struct MiniAppGenerator: Sendable {
             case .layout: return ["formatVersion: must be 1; write the app as a layout"]
             }
         }
+        if format == .web, manifest.web == nil {
+            return ["web: required; write the app as a web app in web.html"]
+        }
         var issues = MiniAppValidator.issues(in: manifest).map(\.description)
         if format == .widget, manifest.web != nil {
             issues.append("web: a widget has no full-screen app; leave web out")
         }
         if let web = manifest.web {
             issues += webIssues(in: web)
-        } else if manifest.widgets.families.isEmpty {
+        } else if format == .layout, manifest.widgets.families.isEmpty {
             issues.append("widgets: add at least a systemSmall layout so the app can be picked in the widget")
         }
         return issues
