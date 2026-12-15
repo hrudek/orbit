@@ -94,7 +94,7 @@ struct ContentView: View {
             // The sidebar is pinned beside home only on the inner display in landscape; in portrait it is
             // the drawer, as on the outer display.
             let pinnable = wide && geometry.size.width > height
-            shell(wide: wide, pinnable: pinnable, column: column, size: geometry.size)
+            shell(wide: wide, pinnable: pinnable, column: column, size: geometry.size, top: geometry.safeAreaInsets.top)
                 .overlay(alignment: .bottom) {
                     if !path.isEmpty, let note = pinNote {
                         pinConfirmation(note, from: .bottom)
@@ -297,7 +297,7 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder private func shell(wide: Bool, pinnable inner: Bool, column: Bool, size: CGSize) -> some View {
+    @ViewBuilder private func shell(wide: Bool, pinnable inner: Bool, column: Bool, size: CGSize, top: CGFloat) -> some View {
         // The layout keeps the pinned sidebar while a mini-app is open, so nothing behind the app moves: the
         // app zooms over home and the panel. Over the app the edge swipe and menu open the drawer instead.
         let shown = inner && !sidebarCollapsed
@@ -357,12 +357,11 @@ struct ContentView: View {
                     .padding(.leading, inset)
                     .overlay(alignment: .leading) {
                         if shown && appCovering {
-                            pinnedPanel
+                            pinnedPanel(top: top)
                         }
                     }
                     .containerBackground(.clear, for: .navigation)
-                    // Inline like a mini-app's bar: an automatic (large) title mode here would resize the Duo's
-                    // system bar on the way back to Home, so the column jumped once after the transition.
+                    // Inline like a mini-app's bar, so the navigation bar keeps one height across pushes.
                     .navigationBarTitleDisplayMode(.inline)
                     .modifier(systemColumn(visible: column))
                     .environment(\.miniAppZoom, miniAppZoom)
@@ -383,7 +382,7 @@ struct ContentView: View {
                                  including: edgeSwipeEnabled(pinnable: pinnable) ? .all : .subviews)
             .accessibilityHidden(drawerOpen && !pinned)
             if (shown || pulled) && !appCovering {
-                pinnedPanel
+                pinnedPanel(top: top)
                     .offset(x: pulled ? (drawerPull ?? 0) - panelWidth : 0)
                     .transition(slide)
             }
@@ -411,7 +410,7 @@ struct ContentView: View {
     }
 
     /// Moves the pinned sidebar between the top of the window and inside home, where an open mini-app
-    /// covers it. Both sit in the same place, so the swap is instant.
+    /// covers it. Both sit in the same place (see `pinnedPanel(top:)`), so the swap is instant.
     private func setAppCovering(_ covering: Bool) {
         var transaction = Transaction()
         transaction.disablesAnimations = true
@@ -420,10 +419,15 @@ struct ContentView: View {
 
     /// The sidebar flush with the top, bottom and leading edges, frosted over the wallpaper; the rows stay inside
     /// the safe area. The keyboard slides over it instead of squeezing it.
-    private var pinnedPanel: some View {
+    /// `top` is the window's own top inset. Inside home the safe area also holds the navigation bar, which on the
+    /// iPhone Duo is visible (its items go to the system column) and would push the rows down; the panel there
+    /// moved back up after a mini-app closed. With the window's inset the rows sit in the same place in both.
+    private func pinnedPanel(top: CGFloat) -> some View {
         OrbitSidebar(content: sidebarContent, collapse: { setSidebarCollapsed(true) })
+            .safeAreaPadding(.top, top)
             .frame(width: theme.sidebarWidth)
             .frame(maxHeight: .infinity)
+            .ignoresSafeArea(.container, edges: .top)
             .background {
                 Color.clear
                     .orbitSurface(.panel, in: Rectangle())
