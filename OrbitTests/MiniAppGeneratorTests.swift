@@ -10,6 +10,8 @@ final class FakeProvider: AIProvider, @unchecked Sendable {
     var ignoresCancellation = false
     /// Thrown by the next replies, one each.
     var errors: [any Error] = []
+    /// Thrown by every reply after this many.
+    var failsAfter: Int?
 
     init(_ replies: [String]) {
         self.replies = replies
@@ -26,6 +28,7 @@ final class FakeProvider: AIProvider, @unchecked Sendable {
         let text = try lock.withLock {
             conversations.append(conversation)
             if !errors.isEmpty { throw errors.removeFirst() }
+            if let failsAfter, conversations.count > failsAfter { throw URLError(.notConnectedToInternet) }
             return replies.isEmpty ? "" : replies.removeFirst()
         }
         return AIReply(text: text)
@@ -333,6 +336,54 @@ struct WebAppGenerationTests {
             try await generator(provider).generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
         }
         #expect(provider.conversations.count == 2)
+    }
+
+    static let tinyPage = page.replacingOccurrences(of: "<ul id=\"list\">", with: "<ul id=\"list\" style=\"font-size: 9px\">")
+
+    @Test func sendsDesignErrorsBackWithTheValidatorIssues() async throws {
+        let http = Self.tinyPage.replacingOccurrences(of: "</head>", with: "<script src=\"http://cdn.example/chart.js\"></script></head>")
+        let provider = FakeProvider([Self.webApp(html: http), Self.webApp()])
+        let manifest = try await generator(provider)
+            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(manifest.web?.html == Self.page)
+        guard case .repair(let feedback)? = provider.conversations[1].turns.last else {
+            Issue.record("no repair turn")
+            return
+        }
+        #expect(feedback.contains("web.html: plain http is blocked"))
+        #expect(feedback.contains("web.html: text at 9px is unreadable"))
+    }
+
+    @Test func keepsAValidPageWhenDesignErrorsOutlastTheRepair() async throws {
+        let provider = FakeProvider([Self.webApp(html: Self.tinyPage), Self.webApp(html: Self.tinyPage), Self.webApp()])
+        let manifest = try await generator(provider)
+            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(manifest.web?.html == Self.tinyPage)
+        #expect(provider.conversations.count == 2)
+    }
+
+    @Test func keepsAValidPageWhenTheDesignRepairReplyIsInvalid() async throws {
+        let provider = FakeProvider([Self.webApp(html: Self.tinyPage), "Sorry, no JSON this time."])
+        let manifest = try await generator(provider)
+            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(manifest.web?.html == Self.tinyPage)
+        #expect(provider.conversations.count == 2)
+    }
+
+    @Test func keepsAValidPageWhenTheDesignRepairRequestFails() async throws {
+        let provider = FakeProvider([Self.webApp(html: Self.tinyPage)])
+        provider.failsAfter = 1
+        let manifest = try await generator(provider)
+            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(manifest.web?.html == Self.tinyPage)
+        #expect(provider.conversations.count == 2)
+    }
+
+    @Test func designWarningsAreNotSentBack() async throws {
+        let provider = FakeProvider([Self.webApp()])
+        _ = try await generator(provider).generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(MiniAppDesign.issues(inPage: Self.page).map(\.rule) == ["viewport"])
+        #expect(provider.conversations.count == 1)
     }
 
     @Test func aLayoutReplyIsSentBackAsAWebApp() async throws {

@@ -1,0 +1,13 @@
+<!doctype html>
+<html>
+<head>
+<style>
+  .chart { width: 600px; max-width: 100%; }
+  dialog { width: 480px; max-width: calc(100% - 2rem); }
+  .panel { width: min(600px, 100%); }
+  .card { inline-size: clamp(280px, 90vw, 640px); }
+  .label::before { content: "width: 900px; font-size: 4px"; }
+</style>
+</head>
+<body><canvas class="chart"></canvas><dialog>Details</dialog><div class="panel"></div><div class="card label"></div></body>
+</html>

@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+<head>
+<style>
+  code, .amount { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .note { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .a { color: var(--orbit-text, #111111); }
+  .b { color: var(--orbit-secondary, #8e8e93); }
+  .c { background: var(--orbit-surface, #f2f2f7); }
+  .d { border-color: var(--orbit-separator, rgba(60, 60, 67, 0.29)); }
+  .e { color: var(--orbit-tint, #007aff); }
+  .f { background: var(--orbit-background, #ffffff); }
+  .g { color: var(--accent, var(--orbit-tint, hsl(211, 100%, 50%))); }
+  .h { color: #ff3b30; }
+</style>
+</head>
+<body>
+  <p class="note">Kontostand</p><code class="amount" id="amount"></code>
+<script>
+  amount.textContent = new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR" }).format(1234.5);
+</script>
+</body>
+</html>
