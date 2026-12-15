@@ -1,4 +1,5 @@
 import base64
+import contextlib
 import importlib.util
 import io
 import json
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 HERE = Path(__file__).resolve().parents[1]
@@ -257,19 +259,41 @@ class TestFlightGroupTests(unittest.TestCase):
             subprocess.run(['openssl', 'dgst', '-sha256', '-verify', str(public), '-signature',
                             str(Path(tmp, 'sig')), str(Path(tmp, 'msg'))], check=True, capture_output=True)
 
-    def test_internal_group_with_all_builds_is_left_alone(self):
+    def test_internal_group_with_all_builds_skips_the_wait(self):
+        calls = []
+
         class Client:
-            calls = []
+            def __init__(self, *args):
+                pass
 
+            def request(self, path, method='GET', body=None):
+                calls.append(path)
+                if path.startswith('betaGroups?'):
+                    return {'data': [{'id': 'g', 'attributes': {'isInternalGroup': True,
+                                                                'hasAccessToAllBuilds': True}}]}
+                return {'data': []}
+
+        env = {'APP_CONFIG': json.dumps({'asc_app_id': '1', 'testflight_group': 'Team'}),
+               'ASC_KEY_ID': 'K', 'ASC_ISSUER_ID': 'I', 'ASC_PRIVATE_KEY_BASE64': '',
+               'MARKETING_VERSION': '1.0', 'BUILD_NUMBER': '7'}
+        with mock.patch.dict(os.environ, env), mock.patch.object(testflight, 'Client', Client), \
+                mock.patch.object(testflight, 'wait_for_build', side_effect=AssertionError('waited')), \
+                contextlib.redirect_stdout(io.StringIO()):
+            testflight.main()
+        self.assertFalse(any(path.startswith('builds') or 'relationships/builds' in path for path in calls))
+        self.assertTrue(any(path.startswith('users?') for path in calls))
+
+    def test_group_without_all_builds_gets_the_processed_build(self):
+        self.assertFalse(testflight.gets_every_build({'attributes': {'isInternalGroup': True}}))
+        calls = []
+
+        class Client:
             def request(self, *args):
-                self.calls.append(args)
+                calls.append(args)
 
-        client = Client()
-        testflight.add_build(client, {'id': 'g', 'attributes': {'isInternalGroup': True,
-                                                                'hasAccessToAllBuilds': True}}, 'b')
-        self.assertEqual(client.calls, [])
-        testflight.add_build(client, {'id': 'g', 'attributes': {'isInternalGroup': True}}, 'b')
-        self.assertEqual(client.calls[0][0], 'betaGroups/g/relationships/builds')
+        with contextlib.redirect_stdout(io.StringIO()):
+            testflight.add_build(Client(), {'id': 'g', 'attributes': {}}, 'b')
+        self.assertEqual(calls[0][0], 'betaGroups/g/relationships/builds')
 
 
 class SimulatorTests(unittest.TestCase):
