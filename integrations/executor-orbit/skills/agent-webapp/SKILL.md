@@ -83,8 +83,8 @@ what the kit lacks (a chart, a ring), with the `--orbit-*` variables.
   `.orbit-grid` (tiles), `.orbit-stack` (column, 16 px gap)
 - `.orbit-title` (large title), `.orbit-section-header` (label above a group), `.orbit-section-footer` (note below)
 - `.orbit-list` of `.orbit-row` (div, button, a or label); inside a row `.orbit-row-body` with
-  `.orbit-row-title` and `.orbit-row-detail`, `.orbit-row-accessory` at the end, `.orbit-chevron` on a row
-  that opens something
+  `.orbit-row-title` and `.orbit-row-detail`, `.orbit-row-accessory` at the end; a row that opens something
+  ends with a `span.orbit-chevron`, or has it on `.orbit-row-accessory` (never on the row itself)
 - `.orbit-card`; `.orbit-stat` with `.orbit-stat-label` and `.orbit-stat-value` (a tile in `.orbit-grid`);
   `.orbit-badge` (also `.secondary`, `.destructive`) for a count
 - `.orbit-button`, `.orbit-button.secondary`, `.orbit-button.destructive` (44 px high)
@@ -265,7 +265,7 @@ can start Chromium, opens it headless four times: the phone at 393×852 in light
 unfolded Duo at 1000×700 and 700×1000 with `--orbit-safe-right: 56px` for its system column. Each run
 saves `screenshot-<run>.png` and fails on a page error or `console.error`, an empty page, sideways
 scrolling, visible text under 13 px (SVG text is not measured) and touch targets under 44×44 px (a control
-counts with its label, so a checkbox in a `label.orbit-row` passes). `checks.js` is where your app's own
+counts with its label, so a checkbox in a `label.orbit-row` passes; links inside running text are skipped). `checks.js` is where your app's own
 checks go. Exit code 0 means passed, 1 failed, 2 not run in a browser.
 
 ```sh
@@ -480,7 +480,8 @@ try { browser = await chromium.launch(); } catch (e) {
 }
 const inspect = () => {
   const problems = [], root = document.documentElement;
-  const shown = (el) => { const s = getComputedStyle(el), r = el.getBoundingClientRect(); return s.visibility !== "hidden" && r.width > 1 && r.height > 1; };
+  const shown = (el) => { const r = el.getBoundingClientRect(); return el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.closest("details:not([open]) > :not(summary)") && r.width > 1 && r.height > 1; };
+  const inline = (el) => el.tagName === "A" && [...el.parentElement.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
   const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).join(".") : "") + ` "${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 30)}"`;
   if (root.scrollWidth > root.clientWidth + 1) problems.push(`scrolls sideways: ${root.scrollWidth} px wide in a ${root.clientWidth} px viewport`);
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -492,6 +493,7 @@ const inspect = () => {
   }
   const controls = "a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=switch],[role=tab],[onclick]";
   for (const el of document.querySelectorAll(controls)) {
+    if (inline(el)) continue;
     const areas = [el, ...(el.labels ?? []), el.closest("label")].filter((x) => x && shown(x)).map((x) => x.getBoundingClientRect());
     if (!areas.length) continue;
     const width = Math.max(...areas.map((r) => r.width)), height = Math.max(...areas.map((r) => r.height));
