@@ -121,7 +121,7 @@ export const manifestSchema = {
   },
   "$defs": {
     "web": {
-      "description": "formatVersion 2: the full-screen app as one self-contained HTML document that talks to Orbit through window.orbit. No external files.",
+      "description": "formatVersion 2: the full-screen app as one HTML document that talks to Orbit through window.orbit. Self-contained; https CDN libraries only when they clearly help.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -133,13 +133,13 @@ export const manifestSchema = {
           "const": 1
         },
         "html": {
-          "description": "At most 262144 UTF-8 bytes (aim for 64 KB); maxLength counts characters, validators also check bytes. Inline CSS and JS only.",
+          "description": "At most 262144 UTF-8 bytes (aim for 64 KB); maxLength counts characters, validators also check bytes. Inline CSS and JS, plus https CDN libraries when they clearly help.",
           "type": "string",
           "minLength": 1,
           "maxLength": 262144
         },
         "actions": {
-          "description": "Every action the page runs with orbit.actions.run: health, calendar and reminders actions only.",
+          "description": "Reserved: bridge version 1 cannot run actions, so leave it out.",
           "type": "array",
           "uniqueItems": true,
           "items": {
