@@ -123,14 +123,17 @@ enum PromptRouter {
         }
     }
 
-    static let serviceItems: Set<String> = [
-        "mail", "mails", "email", "emails", "inbox", "posteingang", "nachricht", "nachrichten", "message", "messages",
-        "draft", "drafts", "entwurf", "entwurfe", "thread", "threads", "newsletter", "anhang", "attachment", "attachments",
-        "event", "events", "termin", "termine", "meeting", "meetings", "einladung", "invite", "invitation",
-        "file", "files", "datei", "dateien", "document", "documents", "dokument", "dokumente", "ordner", "folder",
-        "issue", "issues", "ticket", "tickets", "pr", "repo", "repository", "kommentar", "comment", "comments",
-        "notiz", "notizen", "note", "notes", "aufgabe", "aufgaben", "task", "tasks", "todo", "todos",
-        "kontakt", "kontakte", "contact", "contacts", "gmail", "github", "slack", "linear", "notion", "drive",
+    static let serviceItems: Set<String> = Set([
+        "mail", "mails", "email", "emails", "inbox", "message", "messages", "draft", "drafts", "thread", "threads",
+        "newsletter", "attachment", "attachments", "event", "events", "meeting", "meetings", "invite", "invitation",
+        "file", "files", "document", "documents", "folder", "issue", "issues", "ticket", "tickets", "pr", "repo",
+        "repository", "comment", "comments", "note", "notes", "task", "tasks", "todo", "todos", "contact", "contacts",
+        "gmail", "github", "slack", "linear", "notion", "drive",
+    ]).union(germanServiceItems)
+    static let germanServiceItems: Set<String> = [
+        "posteingang", "nachricht", "nachrichten", "entwurf", "entwurfe", "anhang", "termin", "termine", "einladung",
+        "datei", "dateien", "dokument", "dokumente", "ordner", "kommentar", "notiz", "notizen", "aufgabe", "aufgaben",
+        "kontakt", "kontakte",
     ]
 
     static let serviceEndings = ["mail", "mails", "meeting"] + germanServiceEndings
@@ -355,7 +358,7 @@ enum MiniAppResolver {
 
     static func topics(_ word: String) -> [String] {
         DataTopic.all.enumerated().compactMap { index, topic in
-            topic.terms.contains { $0 == word || (word.count >= 5 && word.hasPrefix($0) && $0.count >= 5) } ? "\(index)" : nil
+            topic.allTerms.contains { $0 == word || (word.count >= 5 && word.hasPrefix($0) && $0.count >= 5) } ? "\(index)" : nil
         }
     }
 }

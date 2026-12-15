@@ -150,7 +150,7 @@ struct HealthScreen: View {
                 } header: {
                     Text("Medications & vision prescriptions")
                 } footer: {
-                    Text("iOS doesn’t include these in Turn On All; you allow them one by one. Allow new medications or prescriptions here again. Without access, apps show “Keine Medikamente freigegeben”.")
+                    Text("iOS doesn’t include these in Turn On All; you allow them one by one. Allow new medications or prescriptions here again. Without access, apps show that none are shared.")
                 }
                 Section {
                     Button("Open Settings", systemImage: "gear") {

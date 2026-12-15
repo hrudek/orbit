@@ -281,7 +281,7 @@ final class ChatSession: Identifiable {
         case .findAppIcon:
             break
         case .setAppIcon(let name, let choice):
-            setAppIcon(name, choice: choice, question: question)
+            setAppIcon(name, choice: choice)
         }
     }
 
@@ -413,7 +413,7 @@ final class ChatSession: Identifiable {
                                 card: .chooseAppIcon(shortcut, apps), question: question))
     }
 
-    private func setAppIcon(_ name: String, choice: String, question: String) {
+    private func setAppIcon(_ name: String, choice: String) {
         guard var shortcut = ShortcutPlanner.find(name, in: shortcuts()) else {
             let text = ShortcutReplies.notFound(name, shortcuts: shortcuts())
             return messages.append(Message(role: .assistant, text: text))

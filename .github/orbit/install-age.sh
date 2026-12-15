@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# If GitHub's release downloads fail (they returned HTTP 504 for hours on
-# 2026-11-08 while everything else worked), build the same pinned version from
-# the Go module proxy instead: the module zip must match the pinned h1 hash
-# (the one sum.golang.org records), and its own go.sum pins every dependency.
+# Falls back to building the pinned version from the Go module proxy when GitHub's
+# release download fails: the module zip must match the pinned h1 hash, and its
+# go.sum pins every dependency.
 set -euo pipefail
 : "${RUNNER_TEMP:?}"
 version=v1.3.2

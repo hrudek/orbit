@@ -54,6 +54,7 @@ struct AppShortcutTests {
     @Test func icons() {
         #expect(AppShortcut.validIcon("music.note") == "music.note")
         #expect(AppShortcut.validIcon("🎧") == "🎧")
+        #expect(AppShortcut.isSymbolName("music.note") && !AppShortcut.isSymbolName("🎧"))
         #expect(AppShortcut.validIcon("Music Note") == nil)
         #expect(AppShortcut.validIcon("🎧🎧") == nil)
     }
@@ -114,7 +115,7 @@ struct ShortcutCatalogTests {
         #expect(ShortcutCatalog.entry(named: "Kalender")?.id == "calendar")
         #expect(ShortcutCatalog.entry(named: "Twitter")?.id == "x")
         #expect(ShortcutCatalog.entry(named: "App Store")?.id == "app-store")
-        #expect(ShortcutCatalog.entry(named: "Meine Bank") == nil)
+        #expect(ShortcutCatalog.entry(named: "Acme Bank") == nil)
         #expect(ShortcutCatalog.entry(for: URL(string: "spotify://album")!)?.id == "spotify")
         #expect(ShortcutCatalog.search("spo").map(\.id) == ["spotify"])
         #expect(ShortcutCatalog.entry(named: "iOS-Files-App")?.id == "files")
@@ -128,7 +129,7 @@ struct ShortcutCatalogTests {
         #expect(ShortcutCatalog.closest(to: "Fles") == ["Files"])
         #expect(ShortcutCatalog.closest(to: "Erinerungn") == ["Erinnerungen"])
         #expect(ShortcutCatalog.closest(to: "Zzyzx Planner").isEmpty)
-        #expect(ShortcutCatalog.closest(to: "Meine Bank").isEmpty)
+        #expect(ShortcutCatalog.closest(to: "Acme Bank").isEmpty)
     }
 
     @Test func entriesAreValid() {
@@ -250,13 +251,13 @@ struct ShortcutPlannerTests {
         #expect(t3.target == .url("t3code://"))
         #expect(t3.id == "t3-code")
         #expect(t3.catalogID == "t3-code")
-        guard case .unknownApp(let bank, .dock) = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "meine bank", pin: .dock),
+        guard case .unknownApp(let bank, .dock) = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "acme bank", pin: .dock),
                                                                        shortcuts: [], miniApps: []) else {
             Issue.record("no proposal"); return
         }
-        #expect(bank.name == "Meine Bank")
-        #expect(bank.target == .shortcut("Meine Bank"))
-        #expect(ShortcutReplies.added(bank, pinned: .dock).contains("Shortcuts-app shortcut “Meine Bank”"))
+        #expect(bank.name == "Acme Bank")
+        #expect(bank.target == .shortcut("Acme Bank"))
+        #expect(ShortcutReplies.added(bank, pinned: .dock).contains("Shortcuts-app shortcut “Acme Bank”"))
     }
 
     @Test func addTwiceKeepsOne() {
@@ -711,7 +712,7 @@ struct AppStoreIconTests {
         own.usesOwnIcon = true
         #expect(own.appIconID == nil)
         #expect(AppShortcut(id: "w", name: "Wallet", target: .shortcut("Wallet")).appIconID == 1160481993)
-        #expect(AppShortcut(id: "m", name: "Meine Musik", target: .url("music://")).appIconID == 1108187390)
+        #expect(AppShortcut(id: "m", name: "My Music", target: .url("music://")).appIconID == 1108187390)
         let others = [("Mail", "protonmail://"), ("Calendar", "x-fantastical3://"), ("Music", "deezer://"), ("Notes", "bear://"),
                       ("Maps", "https://www.google.com/maps"), ("Overcast", "overcast://")]
         for (name, link) in others {

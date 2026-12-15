@@ -332,12 +332,12 @@ struct PlannedChatEngine: ChatEngine {
 
 enum DemoChat {
     static func engine(data: any ChatDataSource) -> PlannedChatEngine {
-        PlannedChatEngine(pickTypes: nil, answer: { instructions, prompt in
-            answer(question: prompt.components(separatedBy: "\n\n").last ?? prompt, dataLines: instructions)
+        PlannedChatEngine(pickTypes: nil, answer: { instructions, _ in
+            answer(dataLines: instructions)
         }, data: data)
     }
 
-    static func answer(question: String, dataLines instructions: String) -> String {
+    static func answer(dataLines instructions: String) -> String {
         let values = instructions.components(separatedBy: "\n").filter { $0.hasPrefix("- ") }.map { line in
             let parts = line.dropFirst(2).split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
             return (label: parts.first ?? "", value: parts.count > 1 ? parts[1] : "")

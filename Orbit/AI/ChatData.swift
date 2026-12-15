@@ -117,30 +117,34 @@ enum ChatData {
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 
-    static let systemTopics: [(terms: [String], keys: [String])] = [
-        (["calendar", "kalender", "termin", "termine", "meeting", "meetings", "event", "events", "appointment",
-          "appointments", "frei", "free", "busy", "schedule", "agenda", "besprechung"],
+    static let systemTopics: [(terms: [String], germanTerms: [String], keys: [String])] = [
+        (["calendar", "meeting", "meetings", "event", "events", "appointment", "appointments", "free", "busy", "schedule", "agenda"],
+         ["kalender", "termin", "termine", "frei", "besprechung"],
          ["calendar.today.count", "calendar.today.remaining", "calendar.tomorrow.count", "calendar.next.title",
           "calendar.next.start", "calendar.next.end", "calendar.next.location", "calendar.next2.title", "calendar.next2.start",
           "calendar.next3.title", "calendar.next3.start", "calendar.freeUntil", "calendar.busyUntil"]),
-        (["reminder", "reminders", "erinnerung", "erinnerungen", "todo", "todos", "aufgabe", "aufgaben", "tasks", "task",
-          "overdue", "uberfallig"],
+        (["reminder", "reminders", "todo", "todos", "tasks", "task", "overdue"],
+         ["erinnerung", "erinnerungen", "aufgabe", "aufgaben", "uberfallig"],
          ["reminders.open.count", "reminders.today.count", "reminders.overdue.count", "reminders.next.title",
           "reminders.next.due", "reminders.next2.title", "reminders.next2.due", "reminders.next3.title"]),
-        (["birthday", "birthdays", "geburtstag", "geburtstage"],
+        (["birthday", "birthdays"],
+         ["geburtstag", "geburtstage"],
          ["contacts.birthdays.count", "contacts.birthdays.next.name", "contacts.birthdays.next.date",
           "contacts.birthdays.next.days", "contacts.birthdays.next.age", "contacts.birthdays.next2.name",
           "contacts.birthdays.next2.date"]),
-        (["weather", "wetter", "rain", "raining", "regen", "regnet", "regnen", "snow", "schnee", "warm", "cold", "kalt", "sunny", "sonnig", "umbrella", "schirm",
-          "regenschirm", "sunrise", "sunset", "sonnenaufgang", "sonnenuntergang", "forecast", "vorhersage", "grad",
-          "degrees", "draussen", "outside"],
+        (["weather", "rain", "raining", "snow", "warm", "cold", "sunny", "umbrella", "sunrise", "sunset", "forecast", "degrees", "outside"],
+         ["wetter", "regen", "regnet", "regnen", "schnee", "kalt", "sonnig", "schirm", "regenschirm", "sonnenaufgang", "sonnenuntergang", "vorhersage", "grad", "draussen"],
          ["weather.temperature", "weather.condition", "weather.high", "weather.low", "weather.precipitation",
           "weather.sunrise", "weather.sunset", "location.place"]),
-        (["where", "wo", "location", "ort", "standort", "place", "city", "stadt"],
+        (["where", "location", "place", "city"],
+         ["wo", "ort", "standort", "stadt"],
          ["location.place", "location.name", "location.updated"]),
-        (["battery", "akku", "batterie", "charging", "ladt", "laden"],
+        (["battery", "charging"],
+         ["akku", "batterie", "ladt", "laden"],
          ["device.battery.level", "device.battery.state", "device.battery.charging"]),
-        (["driving", "fahre", "moving", "activity", "motion"], ["motion.activity", "motion.updated"]),
+        (["driving", "moving", "activity", "motion"],
+         ["fahre"],
+         ["motion.activity", "motion.updated"]),
     ]
 
     static let compactPrompt = CompactPrompt(bindings: CompactBinding.catalog, fallbackKeys: CompactBinding.fallbackKeys)
@@ -157,7 +161,7 @@ enum ChatData {
         var keys = types.isEmpty ? [] : compactPrompt.plan(for: question, types: types).bindings.map(\.key)
             .filter { $0 != DataKey.dateNow }
         let words = Set(PromptWords(question).all)
-        for topic in systemTopics where !words.isDisjoint(with: topic.terms) {
+        for topic in systemTopics where !words.isDisjoint(with: topic.terms + topic.germanTerms) {
             keys += topic.keys
         }
         var seen = Set<String>()

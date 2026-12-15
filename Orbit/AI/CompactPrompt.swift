@@ -14,8 +14,11 @@ struct CompactBinding: Hashable, Sendable {
 
 struct DataTopic: Sendable {
     var terms: [String]
+    var germanTerms: [String] = []
     var types: [String]
     var outranks: [String] = []
+
+    var allTerms: [String] { terms + germanTerms }
 }
 
 struct CompactPrompt: Sendable {
@@ -45,7 +48,7 @@ struct CompactPrompt: Sendable {
         var named: [String] = []
         let found = topics.enumerated().compactMap { index, topic -> (whole: Bool, position: Int, index: Int, topic: DataTopic)? in
             var best: (whole: Bool, position: Int)?
-            for term in topic.terms {
+            for term in topic.allTerms {
                 let hit: (whole: Bool, position: Int)?
                 if term.contains(" ") {
                     hit = phrase.range(of: " \(term) ").map { range in
@@ -192,40 +195,35 @@ extension CompactBinding {
 
 extension DataTopic {
     static let all: [DataTopic] = [
-        DataTopic(terms: ["sleep", "slept", "sleeping", "asleep", "schlaf", "schlafen", "geschlafen", "schlaft", "bedtime"],
-                  types: ["sleep"]),
-        DataTopic(terms: ["steps", "step", "schritte", "schritt", "schritten"], types: ["steps"]),
-        DataTopic(terms: ["distance", "strecke", "kilometer", "gelaufen", "gegangen", "walked", "running", "laufen"],
-                  types: ["distanceWalkingRunning"]),
-        DataTopic(terms: ["calories", "calorie", "kalorien", "kcal", "energy", "energie", "verbrannt", "burned", "burnt"],
-                  types: ["activeEnergyBurned", "basalEnergyBurned"]),
-        DataTopic(terms: ["gegessen", "esse", "isst", "eat", "eaten", "ate", "eating", "ernahrung", "nutrition", "food"],
-                  types: ["dietaryEnergyConsumed", "dietaryProtein"], outranks: ["activeEnergyBurned", "basalEnergyBurned"]),
-        DataTopic(terms: ["heart", "heart rate", "herz", "herzfrequenz", "puls", "pulse", "herzschlag"], types: ["heartRate", "restingHeartRate"]),
-        DataTopic(terms: ["ruhepuls", "resting"], types: ["restingHeartRate"]),
-        DataTopic(terms: ["hrv", "variability", "variabilitat", "herzfrequenzvariabilitat"], types: ["heartRateVariabilitySDNN"]),
-        DataTopic(terms: ["weight", "weigh", "gewicht", "wiege", "gewogen", "kilos", "abnehmen"], types: ["bodyMass"]),
-        DataTopic(terms: ["bmi", "body mass index", "korpermasseindex"], types: ["bodyMassIndex"]),
-        DataTopic(terms: ["korperfett", "body fat"], types: ["bodyFatPercentage"]),
-        DataTopic(terms: ["water", "wasser", "getrunken", "trinken", "hydration"], types: ["dietaryWater"]),
-        DataTopic(terms: ["koffein", "caffeine", "kaffee", "coffee"], types: ["dietaryCaffeine"]),
-        DataTopic(terms: ["workout", "workouts", "training", "trainings", "trainiert", "sport", "exercise"], types: ["workout"]),
-        DataTopic(terms: ["aktivitat", "activity", "ringe", "rings", "bewegen", "bewegung", "stehen"], types: ["activity"]),
-        DataTopic(terms: ["blutdruck", "blood pressure"], types: ["bloodPressureSystolic", "bloodPressureDiastolic"]),
-        DataTopic(terms: ["blutzucker", "glucose", "blood sugar"], types: ["bloodGlucose"]),
-        DataTopic(terms: ["sauerstoff", "oxygen", "spo2"], types: ["oxygenSaturation"]),
-        DataTopic(terms: ["atmung", "atemfrequenz", "respiratory", "breathing"], types: ["respiratoryRate"]),
-        DataTopic(terms: ["temperatur", "temperature", "fieber", "fever"], types: ["bodyTemperature", "appleSleepingWristTemperature"]),
-        DataTopic(terms: ["achtsamkeit", "mindful", "mindfulness", "meditation", "meditiert", "meditieren", "meditate"],
-                  types: ["mindfulSession"]),
-        DataTopic(terms: ["stimmung", "mood", "gefuhl", "gefuhle", "feeling", "feelings", "emotion"], types: ["stateOfMind"]),
-        DataTopic(terms: ["stockwerke", "etagen", "treppen", "stairs", "floors"], types: ["flightsClimbed"]),
-        DataTopic(terms: ["tageslicht", "daylight", "sonnenlicht", "sunlight"], types: ["timeInDaylight"]),
-        DataTopic(terms: ["radfahren", "fahrrad", "cycling", "bike"], types: ["distanceCycling"]),
-        DataTopic(terms: ["schwimmen", "geschwommen", "swimming", "swim", "swam"], types: ["distanceSwimming"]),
-        DataTopic(terms: ["medikament", "medikamente", "tabletten", "medication", "medications", "pills"], types: ["medications"]),
-        DataTopic(terms: ["ekg", "ecg"], types: ["ecg"]),
-        DataTopic(terms: ["menstruation", "menstrual", "periode", "zyklus"], types: ["menstrualFlow"]),
-        DataTopic(terms: ["larm", "noise", "lautstarke", "kopfhorer", "headphones"], types: ["environmentalAudioExposure", "headphoneAudioExposure"]),
+        DataTopic(terms: ["sleep", "slept", "sleeping", "asleep", "bedtime"], germanTerms: ["schlaf", "schlafen", "geschlafen", "schlaft"], types: ["sleep"]),
+        DataTopic(terms: ["steps", "step"], germanTerms: ["schritte", "schritt", "schritten"], types: ["steps"]),
+        DataTopic(terms: ["distance", "kilometer", "walked", "running"], germanTerms: ["strecke", "gelaufen", "gegangen", "laufen"], types: ["distanceWalkingRunning"]),
+        DataTopic(terms: ["calories", "calorie", "kcal", "energy", "burned", "burnt"], germanTerms: ["kalorien", "energie", "verbrannt"], types: ["activeEnergyBurned", "basalEnergyBurned"]),
+        DataTopic(terms: ["eat", "eaten", "ate", "eating", "nutrition", "food"], germanTerms: ["gegessen", "esse", "isst", "ernahrung"], types: ["dietaryEnergyConsumed", "dietaryProtein"], outranks: ["activeEnergyBurned", "basalEnergyBurned"]),
+        DataTopic(terms: ["heart", "heart rate", "pulse"], germanTerms: ["herz", "herzfrequenz", "puls", "herzschlag"], types: ["heartRate", "restingHeartRate"]),
+        DataTopic(terms: ["resting"], germanTerms: ["ruhepuls"], types: ["restingHeartRate"]),
+        DataTopic(terms: ["hrv", "variability"], germanTerms: ["variabilitat", "herzfrequenzvariabilitat"], types: ["heartRateVariabilitySDNN"]),
+        DataTopic(terms: ["weight", "weigh", "kilos"], germanTerms: ["gewicht", "wiege", "gewogen", "abnehmen"], types: ["bodyMass"]),
+        DataTopic(terms: ["bmi", "body mass index"], germanTerms: ["korpermasseindex"], types: ["bodyMassIndex"]),
+        DataTopic(terms: ["body fat"], germanTerms: ["korperfett"], types: ["bodyFatPercentage"]),
+        DataTopic(terms: ["water", "hydration"], germanTerms: ["wasser", "getrunken", "trinken"], types: ["dietaryWater"]),
+        DataTopic(terms: ["caffeine", "coffee"], germanTerms: ["koffein", "kaffee"], types: ["dietaryCaffeine"]),
+        DataTopic(terms: ["workout", "workouts", "training", "trainings", "sport", "exercise"], germanTerms: ["trainiert"], types: ["workout"]),
+        DataTopic(terms: ["activity", "rings"], germanTerms: ["aktivitat", "ringe", "bewegen", "bewegung", "stehen"], types: ["activity"]),
+        DataTopic(terms: ["blood pressure"], germanTerms: ["blutdruck"], types: ["bloodPressureSystolic", "bloodPressureDiastolic"]),
+        DataTopic(terms: ["glucose", "blood sugar"], germanTerms: ["blutzucker"], types: ["bloodGlucose"]),
+        DataTopic(terms: ["oxygen", "spo2"], germanTerms: ["sauerstoff"], types: ["oxygenSaturation"]),
+        DataTopic(terms: ["respiratory", "breathing"], germanTerms: ["atmung", "atemfrequenz"], types: ["respiratoryRate"]),
+        DataTopic(terms: ["temperature", "fever"], germanTerms: ["temperatur", "fieber"], types: ["bodyTemperature", "appleSleepingWristTemperature"]),
+        DataTopic(terms: ["mindful", "mindfulness", "meditation", "meditate"], germanTerms: ["achtsamkeit", "meditiert", "meditieren"], types: ["mindfulSession"]),
+        DataTopic(terms: ["mood", "feeling", "feelings", "emotion"], germanTerms: ["stimmung", "gefuhl", "gefuhle"], types: ["stateOfMind"]),
+        DataTopic(terms: ["stairs", "floors"], germanTerms: ["stockwerke", "etagen", "treppen"], types: ["flightsClimbed"]),
+        DataTopic(terms: ["daylight", "sunlight"], germanTerms: ["tageslicht", "sonnenlicht"], types: ["timeInDaylight"]),
+        DataTopic(terms: ["cycling", "bike"], germanTerms: ["radfahren", "fahrrad"], types: ["distanceCycling"]),
+        DataTopic(terms: ["swimming", "swim", "swam"], germanTerms: ["schwimmen", "geschwommen"], types: ["distanceSwimming"]),
+        DataTopic(terms: ["medication", "medications", "pills"], germanTerms: ["medikament", "medikamente", "tabletten"], types: ["medications"]),
+        DataTopic(terms: ["ecg"], germanTerms: ["ekg"], types: ["ecg"]),
+        DataTopic(terms: ["menstruation", "menstrual"], germanTerms: ["periode", "zyklus"], types: ["menstrualFlow"]),
+        DataTopic(terms: ["noise", "headphones"], germanTerms: ["larm", "lautstarke", "kopfhorer"], types: ["environmentalAudioExposure", "headphoneAudioExposure"]),
     ]
 }
