@@ -42,8 +42,8 @@ struct ContentView: View {
     /// The list of background builds.
     @State private var buildsShown = false
     @State private var buildsComposer: MiniAppComposer?
-    /// The status of a build T3 Code runs, from the pill.
-    @State private var t3Build: MiniAppBuild?
+    /// The status of a build a coding agent runs, from the pill.
+    @State private var agentBuild: MiniAppBuild?
     /// The app a build just opened: its bar offers "Discard".
     @State private var justBuilt: String?
     /// Failed background builds already shown or left in the Builds list, so each pops up once.
@@ -51,7 +51,6 @@ struct ContentView: View {
     @State private var deleting: MiniAppManifest?
     /// A conflicting mini-app whose Executor version waits for confirmation before it replaces, or deletes, the phone's.
     @State private var versionsApp: MiniAppManifest?
-    @State private var t3Task: T3TaskDraft?
     @State private var failure: String?
     /// Pinning to a full dock.
     @State private var pinNotice: String?
@@ -212,11 +211,8 @@ struct ContentView: View {
                 offerDataAccess = false
             }
         }
-        .sheet(item: $t3Task) { draft in
-            T3TaskSheet(executor: model.executor, miniApp: draft.miniApp, instruction: "")
-        }
-        .sheet(item: $t3Build) { build in
-            T3BuildSheet(build: build, queue: model.builds) { id in
+        .sheet(item: $agentBuild) { build in
+            AgentBuildSheet(build: build, queue: model.builds) { id in
                 model.builds.dismiss(build)
                 openBuilt(id, new: build.original == nil)
             }
@@ -469,7 +465,7 @@ struct ContentView: View {
     private func edgeSwipeEnabled(pinnable: Bool) -> Bool {
         (!pinnable || sidebarCollapsed) && !drawerOpen && (path.isEmpty || path == [.apps] || path == [.settings])
             && composer == nil && widgetPreview == nil
-            && t3Task == nil && t3Build == nil && !logsShown && !offerDataAccess
+            && agentBuild == nil && !logsShown && !offerDataAccess
     }
 
     /// Pulls the drawer, or in landscape on the inner display the pinned sidebar, out with the finger from
@@ -725,7 +721,6 @@ struct ContentView: View {
         buildsComposer = nil
         buildsShown = false
         logsShown = false
-        t3Task = nil
         shortcutEditor = nil
         deleting = nil
         versionsApp = nil
@@ -896,7 +891,7 @@ struct ContentView: View {
         case .miniApp(let id):
             if let app = model.manifest(id: id) {
                 MiniAppScreen(app: app, snapshot: model.actions.snapshot(model.snapshot, for: app), healthNotice: model.healthNotice(for: app),
-                              slug: model.executor.slug(of: app.id), canSendToT3: model.executor.isConnected,
+                              slug: model.executor.slug(of: app.id),
                               pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
                               actions: model.actions, executor: model.executor, health: model, canEdit: !((app.isWebApp || app.isWidgetOnly) && model.aiProvider == .appleIntelligence),
                               justBuilt: justBuilt == app.id, canGoBack: canGoBack, close: goBack,
@@ -905,7 +900,6 @@ struct ContentView: View {
                     case .showWidgets: widgetPreview = app
                     case .edit: compose(app)
                     case .delete: deleting = app
-                    case .sendToT3: t3Task = T3TaskDraft(miniApp: app)
                     case .showVersions: versionsApp = app
                     case .requestHealth: Task { await model.requestHealthAccess() }
                     case .requestHealthRecords: Task { await model.requestHealthRecordAccess() }
@@ -1011,8 +1005,8 @@ struct ContentView: View {
         if build.state == .done, let id = build.manifest?.id {
             model.builds.dismiss(build)
             openBuilt(id, new: build.original == nil)
-        } else if build.route == .t3 {
-            t3Build = build
+        } else if build.route == .agent {
+            agentBuild = build
         } else if build.state == .paused {
             model.builds.resume(build)
         } else if build.failure != nil {
@@ -1027,7 +1021,7 @@ struct ContentView: View {
     }
 
     private var sheetShown: Bool {
-        composer != nil || chat != nil || buildsShown || widgetPreview != nil || t3Task != nil || t3Build != nil || logsShown
+        composer != nil || chat != nil || buildsShown || widgetPreview != nil || agentBuild != nil || logsShown
             || shortcutEditor != nil || offerDataAccess
     }
 
@@ -1041,8 +1035,8 @@ struct ContentView: View {
 
     private func showFailure(of build: MiniAppBuild) {
         seenFailures.insert(build.id)
-        if build.route == .t3 {
-            t3Build = build
+        if build.route == .agent {
+            agentBuild = build
             return
         }
         composer = MiniAppComposer(failed: build, queue: model.builds, existingIDs: Set(model.miniApps.map(\.id))) {
@@ -1134,12 +1128,6 @@ enum ScreenshotReadiness {
         let marker = FileManager.default.temporaryDirectory.appending(path: "orbit-ready")
         try? Data("ready".utf8).write(to: marker, options: .atomic)
     }
-}
-
-/// A mini-app to send to T3 Code from its menu.
-struct T3TaskDraft: Identifiable {
-    let id = UUID()
-    var miniApp: MiniAppManifest?
 }
 
 struct MiniAppRow: View {

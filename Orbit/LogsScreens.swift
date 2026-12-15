@@ -13,7 +13,6 @@ struct LogsScreen: View {
     @State private var editMode = EditMode.inactive
     @State private var importing = false
     @State private var shared: SharedFile?
-    @State private var t3Export: PendingExport?
     @State private var analysisExport: PendingExport?
     @State private var clipboardHandoff: ClipboardHandoff?
     @State private var confirmClear = false
@@ -96,9 +95,6 @@ struct LogsScreen: View {
             }
             .sheet(item: $shared) { file in
                 ShareSheet(url: file.url)
-            }
-            .sheet(item: $t3Export) { pending in
-                LogsT3Sheet(executor: model.executor, export: pending.export)
             }
             .sheet(item: $analysisExport) { pending in
                 LogAnalysisSheet(model: model, export: pending.export)
@@ -229,7 +225,6 @@ struct LogsScreen: View {
                 }
             }
             Section("Send to AI") {
-                Button("T3 Code", systemImage: "terminal") { t3Export = PendingExport(export: export()) }
                 ForEach(LogHandoff.ChatApp.allCases) { app in
                     Button(app.title, systemImage: "bubble.left.and.text.bubble.right") { send(to: app) }
                 }
@@ -598,86 +593,6 @@ private struct ShareSheet: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-
-struct LogsT3Sheet: View {
-    let executor: ExecutorService
-    let export: LogExport
-    @State private var sending = false
-    @State private var task: T3Task?
-    @State private var failure: String?
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
-
-    private var rendered: LogExport.Rendered { export.render(.text, maxBytes: LogHandoff.t3Limit) }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    LabeledContent("Entries", value: rendered.included.formatted())
-                    if rendered.omitted > 0 {
-                        Text("\(rendered.omitted.formatted()) older entries are left out to keep the prompt small. The prompt says so.")
-                            .foregroundStyle(.secondary)
-                    }
-                } footer: {
-                    Text("T3 Code starts a thread in the Orbit project with these logs and asks the agent to find errors and likely causes.")
-                }
-                if !executor.isConnected {
-                    Label("Connect Executor under Settings › Executor first.", systemImage: "link")
-                        .foregroundStyle(.orange)
-                }
-                if sending {
-                    HStack(spacing: OrbitSpacing.xs) {
-                        ProgressView()
-                        Text("Sending to T3 Code…")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                if let task {
-                    Section("Started") {
-                        LabeledContent(task.title, value: task.statusTitle)
-                        if let link = task.link {
-                            Button("Open in T3 Code", systemImage: "arrow.up.forward.app") { openURL(link) }
-                        }
-                    }
-                }
-                if let failure {
-                    Label(failure, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                }
-            }
-            .navigationTitle("Send to T3 Code")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(task == nil ? "Cancel" : "Done") { dismiss() }
-                        .disabled(sending)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if task == nil {
-                        Button("Send", action: send).disabled(sending || !executor.isConnected)
-                    }
-                }
-            }
-        }
-        .interactiveDismissDisabled(sending)
-        .modifier(ExecutorApprovalAlert(executor: executor))
-    }
-
-    private func send() {
-        sending = true
-        failure = nil
-        let rendered = rendered
-        Task {
-            defer { sending = false }
-            do {
-                task = try await executor.launchThread(title: LogHandoff.t3Title(entryCount: rendered.included),
-                                                       message: LogHandoff.prompt(logs: rendered.text))
-            } catch {
-                failure = ExecutorService.message(for: error)
-            }
-        }
-    }
 }
 
 struct LogAnalysisSheet: View {

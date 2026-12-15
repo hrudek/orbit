@@ -12,7 +12,7 @@ struct AnthropicProvider: AIProvider {
     static let apiVersion = "2026-10-21"
     static let toolName = "save_miniapp"
     static let missingDataToolName = "report_missing_data"
-    static let handOffToolName = "hand_off_to_t3_code"
+    static let handOffToolName = "hand_off_to_coding_agent"
     static let maxTokens = 64_000
 
     var apiKey: String
@@ -83,7 +83,7 @@ struct AnthropicProvider: AIProvider {
         if handOff {
             tools.append([
                 "name": .string(handOffToolName),
-                "description": "Hands a request that is too big for one manifest to T3 Code. Call it instead of save_miniapp.",
+                "description": "Hands a request that is too big for one manifest to a coding agent. Call it instead of save_miniapp.",
                 "input_schema": [
                     "type": "object",
                     "properties": ["reason": ["type": "string", "description": "One short English sentence why."]],

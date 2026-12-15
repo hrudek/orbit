@@ -184,7 +184,7 @@ final class OrbitModel {
         WidgetCenter.shared.reloadAllTimelines()
         sendToWatch()
         Task { await readHealth() }
-        // A T3 Code build whose checks lost track still finishes when its app arrives.
+        // An agent build whose checks lost track still finishes when its app arrives.
         Task { await builds.checkArrivals() }
     }
 
@@ -337,8 +337,7 @@ final class OrbitModel {
         builds.becameActive()
         Task {
             await executor.syncIfStale()
-            if executor.discovery.t3AccountID == nil { await executor.detect() }
-            await executor.refreshTasks()
+            if !executor.discovery.isReady(executor.codingAgent) { await executor.detect() }
         }
         steps.startObserving()
         await steps.refresh()

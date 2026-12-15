@@ -82,7 +82,7 @@ struct WidgetOnlyTests {
 
     @Test func widgetRequestsStayInOrbit() {
         for text in ["Baue mir ein Widget", "Ein Widget mit Daten aus der API"] {
-            let decision = BuildRouter.decide(instruction: text, editing: nil, editedAppBuiltByT3: false, t3Available: true)
+            let decision = BuildRouter.decide(instruction: text, editing: nil, editedAppBuiltByAgent: false, agentAvailable: true)
             #expect(decision == BuildDecision(route: .orbit, reason: .simple), "\(text)")
         }
     }

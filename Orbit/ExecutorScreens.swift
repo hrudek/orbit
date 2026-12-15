@@ -1,7 +1,7 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Settings › Executor: sign-in, mini-app sync, publishing and the T3 Code tasks.
+/// Settings › Executor: sign-in, mini-app sync, publishing and the coding agent for complex apps.
 struct ExecutorScreen: View {
     @Bindable var executor: ExecutorService
     @State private var token = ""
@@ -27,7 +27,7 @@ struct ExecutorScreen: View {
                         .foregroundStyle(.red)
                 }
             } footer: {
-                Text("Orbit gets your apps from Executor (from its Orbit app) and starts tasks in T3 Code. The sign-in stays in this iPhone’s keychain.")
+                Text("Orbit gets your apps from Executor (from its Orbit app) and hands complex apps to a coding agent. The sign-in stays in this iPhone’s keychain.")
             }
             if executor.isConnected {
                 connectedSections
@@ -36,14 +36,8 @@ struct ExecutorScreen: View {
             }
         }
         .navigationTitle("Executor")
-        .refreshable {
-            await executor.sync()
-            await executor.refreshTasks()
-        }
-        .task {
-            await executor.refreshAccount()
-            await executor.refreshTasks()
-        }
+        .refreshable { await executor.sync() }
+        .task { await executor.refreshAccount() }
         .confirmationDialog("Disconnect from Executor?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
             Button("Disconnect", role: .destructive) { Task { await executor.disconnect() } }
             Button("Cancel", role: .cancel) {}
@@ -52,59 +46,27 @@ struct ExecutorScreen: View {
         }
     }
 
-    @ViewBuilder private var detectedSection: some View {
-        let discovery = executor.discovery
+    @ViewBuilder private var agentSections: some View {
         Section {
-            LabeledContent("Organization", value: discovery.organizationSlug ?? "–")
-            if discovery.t3Accounts.count > 1 {
-                Picker("T3 Code account", selection: Binding(
-                    get: { discovery.t3AccountID ?? "" },
-                    set: { id in Task { await executor.selectT3Account(id) } })) {
-                    ForEach(discovery.t3Accounts) { Text($0.label).tag($0.id) }
-                }
-                .disabled(executor.isDetecting)
-            } else {
-                LabeledContent("T3 Code account") {
-                    if let account = discovery.t3Account {
-                        Text(account.label)
-                    } else if executor.isDetecting {
-                        Self.checking("Checking accounts…")
-                    } else {
-                        Text(executor.accountsChecked && executor.detectionFailure == nil ? "None" : "Not checked")
-                    }
-                }
-            }
-            if discovery.t3AccountID != nil {
-                LabeledContent("Project for Orbit") {
-                    if discovery.projectsChecked {
-                        Text(discovery.orbitProjectTitle ?? "No project")
-                    } else if executor.isDetecting {
-                        Self.checking("Finding project…")
-                    } else {
-                        Text("–")
-                    }
-                }
+            LabeledContent("Organization", value: executor.discovery.organizationSlug ?? "–")
+            Picker("Complex apps go to", selection: $executor.codingAgent) {
+                ForEach(CodingAgent.allCases) { Text($0.title).tag($0) }
             }
             if let failure = executor.detectionFailure, !executor.isDetecting {
-                Label("Couldn’t check for a T3 Code account. \(failure)", systemImage: "wifi.exclamationmark")
+                Label("Couldn’t check for coding agents. \(failure)", systemImage: "wifi.exclamationmark")
                     .foregroundStyle(.secondary)
             }
-            Button(executor.detectionFailure == nil ? "Re-detect" : "Retry", systemImage: "arrow.clockwise") {
-                Task { await executor.redetect() }
-            }
-            .disabled(executor.isDetecting)
         } header: {
-            Text("Detected")
+            Text("Coding agent")
         } footer: {
-            if discovery.t3AccountID != nil {
-                Text("Orbit reads these from Executor and T3 Code. Changes to Orbit go to the T3 Code project with the repository \(ExecutorConfig.repository ?? "–") or named “Orbit”.")
-            } else if executor.accountsChecked && executor.detectionFailure == nil {
-                Text("No T3 Code account found. Without one, tasks and builds in T3 Code stay off.")
-            }
+            Text("Orbit builds simple apps itself. Complex apps go to this agent, which builds them as Executor apps without a project and publishes them; Orbit then syncs them. When the build ends, its thread or session is cleaned up.")
+        }
+        ForEach(CodingAgent.allCases) { agent in
+            CodingAgentSection(agent: agent, executor: executor)
         }
     }
 
-    private static func checking(_ text: String) -> some View {
+    fileprivate static func checking(_ text: String) -> some View {
         HStack(spacing: OrbitSpacing.xs) {
             ProgressView()
             Text(text)
@@ -142,7 +104,7 @@ struct ExecutorScreen: View {
         } header: {
             Text("Personal token")
         } footer: {
-            Text("A fallback if sign-in doesn’t work: Executor › Account settings › Tokens. A personal token has every right of your account and can’t be limited to Orbit and T3 Code.")
+            Text("A fallback if sign-in doesn’t work: Executor › Account settings › Tokens. A personal token has every right of your account and can’t be limited to Orbit and your coding agent.")
         }
     }
 
@@ -194,19 +156,7 @@ struct ExecutorScreen: View {
                 Text("Orbit publishes these on the next sync. A draft of an app that changed elsewhere waits for you.")
             }
         }
-        detectedSection
-        Section("Tasks") {
-            ForEach(executor.tasks) { task in
-                T3TaskRow(task: task)
-                    .swipeActions {
-                        Button("Remove from list", systemImage: "minus.circle", role: .destructive) { executor.removeTask(task) }
-                    }
-            }
-            if executor.tasks.isEmpty {
-                Text("No tasks yet. Send one from New app or an app’s menu to T3 Code.")
-                    .foregroundStyle(.secondary)
-            }
-        }
+        agentSections
         Section {
             Button("Disconnect", role: .destructive) { confirmDisconnect = true }
         }
@@ -390,120 +340,63 @@ struct AppVersionsSheet: View {
     }
 }
 
-private struct T3TaskRow: View {
-    let task: T3Task
-    @Environment(\.openURL) private var openURL
+/// One coding agent in Settings › Executor: its Executor account, whether builds can go there, and a live test.
+private struct CodingAgentSection: View {
+    let agent: CodingAgent
+    @Bindable var executor: ExecutorService
 
     var body: some View {
-        VStack(alignment: .leading, spacing: OrbitSpacing.xxs) {
-            Text(task.title)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(2)
-            HStack(spacing: OrbitSpacing.xs) {
-                OrbitBadge(text: task.statusTitle, color: color)
-                Text(task.createdAt, format: .relative(presentation: .named))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                if let link = task.link {
-                    Button("Open") { openURL(link) }
-                        .buttonStyle(.borderless)
-                        .orbitHitTarget()
-                        .accessibilityLabel("Open “\(task.title)” in T3 Code")
+        let discovery = executor.discovery
+        Section {
+            LabeledContent("Status") {
+                if executor.isDetecting && discovery.accountID(agent) == nil {
+                    ExecutorScreen.checking("Checking…")
+                } else {
+                    Text(status).foregroundStyle(discovery.isReady(agent) ? Color.green : Color.secondary)
                 }
             }
-            .font(.footnote)
+            if discovery.accounts(agent).count > 1 {
+                Picker("Account", selection: Binding(
+                    get: { discovery.accountID(agent) ?? "" },
+                    set: { executor.selectAccount($0, for: agent) })) {
+                    ForEach(discovery.accounts(agent)) { Text($0.label).tag($0.id) }
+                }
+            }
+            switch executor.agentChecks[agent] {
+            case .testing?:
+                ExecutorScreen.checking("Testing…")
+            case .works?:
+                Label("\(agent.title) answered.", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            case .failed(let message)?:
+                Label(message, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+            case nil:
+                EmptyView()
+            }
+            Button("Test connection", systemImage: "arrow.clockwise") {
+                Task { await executor.testAgent(agent) }
+            }
+            .disabled(executor.isDetecting || executor.agentChecks[agent] == .testing)
+        } header: {
+            Text(agent.title)
+        } footer: {
+            switch agent {
+            case .t3Code:
+                Text("Through the T3 Code app in Executor. A build runs as a thread in “No project” and is archived when it ends.")
+            case .openCode:
+                Text("Through an Executor app with the slug “opencode”, added from the OpenAPI document of your `opencode serve` server (/doc). A build runs as a session in the server’s folder and is deleted when it ends.")
+            }
         }
     }
 
-    private var color: Color {
-        switch task.tone {
-        case .active: .blue
-        case .waiting: .orange
-        case .done: .green
-        case .failed: .red
-        case .stopped: .secondary
+    private var status: String {
+        let discovery = executor.discovery
+        if discovery.isReady(agent) {
+            return "Connected (\(discovery.account(agent)?.label ?? "–"))"
         }
-    }
-}
-
-/// "Send to T3 Code": starts a thread in the Orbit project with the prompt template.
-struct T3TaskSheet: View {
-    let executor: ExecutorService
-    let miniApp: MiniAppManifest?
-    /// Called after the sheet closes with a launched task.
-    var launched: () -> Void = {}
-    @State var instruction: String
-    @State private var sending = false
-    @State private var task: T3Task?
-    @State private var failure: String?
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("For example: an app that counts my glasses of water", text: $instruction, axis: .vertical)
-                        .lineLimit(4...10)
-                        .disabled(task != nil || sending)
-                } header: {
-                    Text(miniApp.map { "Change to “\($0.name)”" } ?? "Task")
-                } footer: {
-                    Text("T3 Code starts a thread in the Orbit project. The agent publishes the app through Executor; only when native code is needed does it open a PR in \(ExecutorConfig.repository ?? "Orbit"). New apps appear after the next sync.")
-                }
-                if sending {
-                    T3SendingRow()
-                }
-                if let task {
-                    Section("Started") {
-                        LabeledContent(task.title, value: task.statusTitle)
-                        if let link = task.link {
-                            Button("Open in T3 Code", systemImage: "arrow.up.forward.app") { openURL(link) }
-                        }
-                    }
-                    if let notice = executor.scratchNotice {
-                        Label(notice, systemImage: "info.circle")
-                    }
-                }
-                if let failure {
-                    Label(failure, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                }
-            }
-            .navigationTitle("Send to T3 Code")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(task == nil ? "Cancel" : "Done") {
-                        dismiss()
-                        if task != nil { launched() }
-                    }
-                    .disabled(sending)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if task == nil {
-                        Button("Send", action: send)
-                            .disabled(sending || instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-            }
-        }
-        .interactiveDismissDisabled(sending)
-        // The app's alert cannot show over this sheet.
-        .modifier(ExecutorApprovalAlert(executor: executor))
-    }
-
-    private func send() {
-        sending = true
-        failure = nil
-        Task {
-            do {
-                task = try await executor.sendTask(instruction.trimmingCharacters(in: .whitespacesAndNewlines), miniApp: miniApp)
-            } catch {
-                failure = ExecutorService.message(for: error)
-            }
-            sending = false
-        }
+        if discovery.accountID(agent) != nil { return "Session tools missing" }
+        return executor.accountsChecked && executor.detectionFailure == nil ? "Not linked" : "Not checked"
     }
 }
 
@@ -540,15 +433,5 @@ struct ExecutorApprovalAlert: ViewModifier {
                     Text("Confirm the request in Executor in the browser, then tap “Approved, continue”.")
                 }
             }
-    }
-}
-
-private struct T3SendingRow: View {
-    var body: some View {
-        HStack(spacing: OrbitSpacing.xs) {
-            ProgressView()
-            Text("Sending to T3 Code…")
-                .foregroundStyle(.secondary)
-        }
     }
 }

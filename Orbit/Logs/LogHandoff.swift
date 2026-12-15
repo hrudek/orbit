@@ -1,14 +1,13 @@
 import Foundation
 
 /// Hands exported logs to an AI: a chat app through its prefilled-prompt link when the link stays
-/// short enough, otherwise through the clipboard; T3 Code as a new thread; the configured provider
-/// for an in-app summary. URLs follow docs/app-links.json.
+/// short enough, otherwise through the clipboard; the configured provider for an in-app summary.
+/// URLs follow docs/app-links.json.
 enum LogHandoff {
     static let promptPrefix = "Here are logs from my iPhone app Orbit. Find errors and likely causes:"
     /// Longer prefilled links risk being rejected by the web server (414) before the app opens.
     static let maxURLLength = 6000
     static let clipboardLimit = 1024 * 1024
-    static let t3Limit = 60_000
     static let analysisLimit = 100_000
 
     static func prompt(logs: String) -> String {
@@ -64,10 +63,6 @@ enum LogHandoff {
             return .open(url)
         }
         return .copyAndOpen(text, app.newChatURL)
-    }
-
-    static func t3Title(entryCount: Int) -> String {
-        "Orbit: analyze \(entryCount) log entries"
     }
 }
 

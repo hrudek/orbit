@@ -12,7 +12,6 @@ struct MiniAppScreen: View {
     let healthNotice: HealthNotice?
     /// The Executor app it was installed from.
     let slug: String?
-    let canSendToT3: Bool
     /// Where the mini-app is pinned.
     let pinned: Set<PinPlace>
     /// Runs the actions of interactive components; the snapshot already holds the mini-app's state.
@@ -37,7 +36,7 @@ struct MiniAppScreen: View {
     @State private var grantsShown = false
 
     enum Action {
-        case showWidgets, edit, delete, sendToT3, showVersions, requestHealth, requestHealthRecords
+        case showWidgets, edit, delete, showVersions, requestHealth, requestHealthRecords
         case togglePin(PinPlace)
     }
 
@@ -277,9 +276,6 @@ struct MiniAppScreen: View {
             }
             if !app.actionIDs.isEmpty {
                 Button("Action Permissions", systemImage: "hand.raised") { grantsShown = true }
-            }
-            if canSendToT3 {
-                Button("Send to T3 Code …", systemImage: "paperplane") { perform(.sendToT3) }
             }
         }
         if justBuilt {

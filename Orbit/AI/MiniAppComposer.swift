@@ -15,7 +15,7 @@ final class MiniAppComposer: Identifiable, BuildObserver {
         case failed(String)
         /// No data key provides what the request needs.
         case missingData(MissingData)
-        /// T3 Code builds it: the sheet closes and the pill shows the build.
+        /// A coding agent builds it: the sheet closes and the pill shows the build.
         case handedOff
     }
 
@@ -83,7 +83,7 @@ final class MiniAppComposer: Identifiable, BuildObserver {
         }
         phase = .generating
         let build = queue.enqueue(request, original: original, generator: generator, observer: self)
-        // Routed to T3 Code at once: it already runs behind the pill.
+        // Routed to the coding agent at once: it already runs behind the pill.
         if build.state == .handedOff {
             phase = .handedOff
         } else {
@@ -125,17 +125,6 @@ final class MiniAppComposer: Identifiable, BuildObserver {
     /// The sheet went away: a running build continues in the background.
     func sheetClosed() {
         if !continueInBackground() { cancel() }
-    }
-
-    /// "Build with T3 Code instead" while Orbit writes it.
-    var canSwitchToT3: Bool {
-        guard phase == .generating, let build else { return false }
-        return build.route == .orbit && queue.canSwitch(build)
-    }
-
-    func switchToT3() {
-        guard canSwitchToT3, let build else { return }
-        queue.switchRoute(build)
     }
 
     /// Back from an error to the prompt.

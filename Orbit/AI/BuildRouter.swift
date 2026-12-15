@@ -1,26 +1,28 @@
 import Foundation
 
-/// Where an app build runs: Orbit's own generator, or a T3 Code thread on the owner's server.
+/// Where an app build runs: Orbit's own generator, or a coding agent on the owner's server. "t3" is the stored
+/// value from before OpenCode.
 enum BuildRoute: String, Codable, Equatable, Sendable {
-    case orbit, t3
+    case orbit
+    case agent = "t3"
 }
 
 /// Where a build goes and why, for the status sheet and the logs.
 struct BuildDecision: Equatable, Sendable {
     enum Reason: Equatable, Sendable {
-        /// The request names T3 Code or asks Orbit to build it itself.
+        /// The request asks Orbit to build it itself.
         case override
-        /// T3 Code is not connected through Executor.
-        case t3Unavailable
+        /// No coding agent is connected through Executor.
+        case agentUnavailable
         /// An edit goes where the app was built.
-        case editOfT3App, editOfOrbitApp
-        /// The request asks for something bigger: the matched word.
+        case editOfAgentApp, editOfOrbitApp
+        /// The request asks for something complex: the matched word.
         case bigRequest(String)
-        /// The in-app model found it too big and handed it over.
+        /// The in-app model found it too complex and handed it over.
         case model(String)
         /// A simple app or dashboard.
         case simple
-        /// The owner switched in the status sheet.
+        /// The owner switched to Orbit in the status sheet.
         case switched
         /// Picked up again after Orbit restarted.
         case restored
@@ -28,41 +30,37 @@ struct BuildDecision: Equatable, Sendable {
 
     var route: BuildRoute
     var reason: Reason
-    /// The in-app model may still hand the request to T3 Code.
+    /// The in-app model may still hand the request to the coding agent.
     var allowsHandOff = false
 }
 
-/// Decides per request whether Orbit builds an app itself or hands it to T3 Code. Explicit phrases win, then
-/// edits stay where their app was built, then words that ask for a bigger app; the rest starts in Orbit, where
-/// the model can still hand it over.
+/// Classifies a requested app as simple, which Orbit's generator builds, or complex, which goes to the coding agent.
+/// A request to build it here wins, then edits stay where their app was built, then words that ask for a complex
+/// app; the rest starts in Orbit, where the model can still find it too complex and hand it over.
 enum BuildRouter {
-    static func decide(instruction: String, editing: MiniAppManifest?, editedAppBuiltByT3: Bool, t3Available: Bool) -> BuildDecision {
-        guard t3Available else { return BuildDecision(route: .orbit, reason: .t3Unavailable) }
-        if let route = override(in: instruction) { return BuildDecision(route: route, reason: .override) }
+    static func decide(instruction: String, editing: MiniAppManifest?, editedAppBuiltByAgent: Bool, agentAvailable: Bool) -> BuildDecision {
+        guard agentAvailable else { return BuildDecision(route: .orbit, reason: .agentUnavailable) }
+        if asksToBuildInOrbit(instruction) { return BuildDecision(route: .orbit, reason: .override) }
         if editing != nil {
-            return editedAppBuiltByT3 ? BuildDecision(route: .t3, reason: .editOfT3App)
-                                      : BuildDecision(route: .orbit, reason: .editOfOrbitApp)
+            return editedAppBuiltByAgent ? BuildDecision(route: .agent, reason: .editOfAgentApp)
+                                         : BuildDecision(route: .orbit, reason: .editOfOrbitApp)
         }
         if MiniAppPrompt.asksForWidgetOnly(instruction) { return BuildDecision(route: .orbit, reason: .simple) }
-        if let signal = bigSignal(in: instruction) { return BuildDecision(route: .t3, reason: .bigRequest(signal)) }
+        if let signal = bigSignal(in: instruction) { return BuildDecision(route: .agent, reason: .bigRequest(signal)) }
         return BuildDecision(route: .orbit, reason: .simple, allowsHandOff: true)
     }
 
-    /// Phrases that keep a build in Orbit; checked first, since they name T3 Code too.
+    /// Phrases that keep a build in Orbit.
     static let orbitPhrases = [
         "ohne t3", "t3 code ignorieren", "t3 ignorieren", "ignoriere t3", "nicht mit t3", "nicht an t3", "kein t3",
-        "selbst bauen", "selber bauen", "baue es selbst", "bau es selbst", "baue selbst", "bau selbst", "in orbit bauen",
-        "hier bauen", "without t3", "ignore t3", "not with t3", "no t3", "build it yourself", "build in orbit",
-        "build it in orbit", "build it here",
+        "ohne opencode", "selbst bauen", "selber bauen", "baue es selbst", "bau es selbst", "baue selbst", "bau selbst",
+        "in orbit bauen", "hier bauen", "without t3", "ignore t3", "not with t3", "no t3", "without opencode",
+        "build it yourself", "build in orbit", "build it in orbit", "build it here",
     ]
 
-    /// The route a request names: Orbit for the phrases above, T3 Code whenever it mentions T3 otherwise
-    /// ("an T3 Code übergeben", "mit T3 Code bauen", "use T3").
-    static func override(in instruction: String) -> BuildRoute? {
+    static func asksToBuildInOrbit(_ instruction: String) -> Bool {
         let text = normalized(instruction)
-        if orbitPhrases.contains(where: { text.contains($0) }) { return .orbit }
-        if text.split(separator: " ").contains("t3") { return .t3 }
-        return nil
+        return orbitPhrases.contains { text.contains($0) }
     }
 
     /// Whole words that ask for more than one screen of data: games, external services, multi-screen flows,
@@ -110,30 +108,30 @@ enum BuildRouter {
     }
 }
 
-/// The in-app model's answer when a request is too big for it: T3 Code builds it.
-struct HandOffToT3: Error, Equatable, Sendable {
+/// The in-app model's answer when a request is too complex for it: the coding agent builds it.
+struct HandOffToAgent: Error, Equatable, Sendable {
     var reason: String
 }
 
 /// The words the pill and the status sheets use for where a build runs.
 enum BuildStatusText {
-    static func title(for route: BuildRoute) -> String {
-        route == .t3 ? "Building with T3 Code…" : "Building in Orbit…"
+    static func title(for route: BuildRoute, agent: CodingAgent) -> String {
+        route == .agent ? "Building with \(agent.title)…" : "Building in Orbit…"
     }
 
     /// Why it builds there, one line under the title.
-    static func explanation(for decision: BuildDecision) -> String {
-        switch (decision.route, decision.reason) {
-        case (.orbit, .t3Unavailable): "Built right here in Orbit."
+    static func explanation(for decision: BuildDecision, agent: CodingAgent) -> String {
+        let name = agent.title
+        return switch (decision.route, decision.reason) {
+        case (.orbit, .agentUnavailable): "Built right here in Orbit."
         case (.orbit, .editOfOrbitApp): "Orbit made this app, so Orbit changes it."
         case (.orbit, .override), (.orbit, .switched): "Built right here in Orbit, as you asked."
         case (.orbit, .restored): "Built right here in Orbit, picked up again after Orbit restarted."
         case (.orbit, _): "Simple app — built right here in Orbit."
-        case (.t3, .editOfT3App): "T3 Code made this app, so T3 Code changes it."
-        case (.t3, .override), (.t3, .switched): "T3 Code builds and tests it on your server, as you asked."
-        case (.t3, .restored): "T3 Code builds it on your server; Orbit picked it up again after a restart."
-        case (.t3, .model(let reason)) where !reason.isEmpty: "Bigger app — T3 Code builds and tests it. \(reason)"
-        case (.t3, _): "Bigger app — T3 Code builds and tests it on your server."
+        case (.agent, .editOfAgentApp): "A coding agent made this app, so \(name) changes it."
+        case (.agent, .restored): "\(name) builds it on your server; Orbit picked it up again after a restart."
+        case (.agent, .model(let reason)) where !reason.isEmpty: "Complex app — \(name) builds and tests it. \(reason)"
+        case (.agent, _): "Complex app — \(name) builds and tests it on your server."
         }
     }
 
@@ -161,12 +159,12 @@ enum BuildStatusText {
     }
 
     static func symbol(for route: BuildRoute?) -> String {
-        route == .t3 ? "terminal" : "sparkles"
+        route == .agent ? "terminal" : "sparkles"
     }
 }
 
 extension BuildStatusText {
-    /// A T3 Code thread's status in a few words.
+    /// An agent thread's status in a few words.
     static func threadStatus(_ status: String) -> String {
         switch status {
         case "preparing", "queued", "starting": "Starting"

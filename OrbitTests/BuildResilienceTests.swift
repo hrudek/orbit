@@ -68,11 +68,11 @@ struct BuildResilienceTests {
         var active = false
     }
 
-    func queue(_ t3: FakeT3? = nil, store: MemoryBuildStore = MemoryBuildStore(), recorder: Recorder = Recorder(),
+    func queue(_ t3: FakeAgent? = nil, store: MemoryBuildStore = MemoryBuildStore(), recorder: Recorder = Recorder(),
                active: Bool = true) -> BuildQueue {
         let queue = BuildQueue()
-        queue.t3 = t3
-        queue.t3PollInterval = .milliseconds(1)
+        queue.agent = t3
+        queue.agentPollInterval = .milliseconds(1)
         queue.backoff = { _ in .milliseconds(2) }
         queue.store = store
         queue.isAppActive = { active }
@@ -106,10 +106,10 @@ struct BuildResilienceTests {
         try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
     }
 
-    // MARK: T3 Code
+    // MARK: Coding agent
 
     @Test func t3ChecksThatCannotReachT3KeepWaiting() async throws {
-        let t3 = FakeT3()
+        let t3 = FakeAgent()
         t3.refreshError = ExecutorError.network("The network connection was lost.")
         let queue = queue(t3)
         let build = queue.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(FakeProvider([])), observer: nil)
@@ -128,7 +128,7 @@ struct BuildResilienceTests {
     }
 
     @Test func t3FailsOnlyWhenTheThreadFails() async {
-        let t3 = FakeT3()
+        let t3 = FakeAgent()
         t3.status = "failed"
         let queue = queue(t3)
         let build = queue.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(FakeProvider([])), observer: nil)
@@ -137,32 +137,32 @@ struct BuildResilienceTests {
     }
 
     @Test func aDroppedLaunchIsSentAgainWithTheSameRequestID() async {
-        let t3 = FakeT3()
+        let t3 = FakeAgent()
         t3.launchErrors = [URLError(.networkConnectionLost), ExecutorError.server(503)]
         let queue = queue(t3)
         let build = queue.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(FakeProvider([])), observer: nil)
-        await wait { build.t3Task != nil }
-        #expect(build.route == .t3)
+        await wait { build.agentTask != nil }
+        #expect(build.route == .agent)
         #expect(t3.launched.count == 3)
         #expect(Set(t3.requestIDs) == [build.id])
         queue.cancel(build)
     }
 
     @Test func aRunningT3BuildIsSavedAndResumedAfterARelaunch() async throws {
-        let t3 = FakeT3()
+        let t3 = FakeAgent()
         let store = MemoryBuildStore()
         let first = queue(t3, store: store)
         let build = first.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(FakeProvider([])), observer: nil)
-        await wait { store.records.first?.t3Task != nil }
+        await wait { store.records.first?.agentTask != nil }
         let record = try #require(store.records.first)
         #expect(record.id == build.id)
-        #expect(record.route == .t3)
-        #expect(record.t3Task?.threadID == "thread-1")
+        #expect(record.route == .agent)
+        #expect(record.agentTask?.threadID == "thread-1")
         first.cancel(build)
         store.records = [record]
 
         // Orbit restarts: the build polls the same thread, no second launch.
-        let relaunched = FakeT3()
+        let relaunched = FakeAgent()
         let recorder = Recorder()
         let second = queue(relaunched, store: store, recorder: recorder)
         second.restore()
@@ -178,8 +178,16 @@ struct BuildResilienceTests {
         #expect(store.records.isEmpty)
     }
 
+    @Test func aBuildSavedBeforeOpenCodeStillLoads() throws {
+        let saved = #"{"id":"6F2C2B8E-8A70-4C47-9B54-5D2C1C0E3A11","instruction":"quiz","title":"quiz","route":"t3","startedAt":0,"t3Task":{"threadID":"th-1","title":"t","status":"running","createdAt":0}}"#
+        let record = try JSONDecoder().decode(BuildRecord.self, from: Data(saved.utf8))
+        #expect(record.route == .agent)
+        #expect(record.agentTask?.codingAgent == .t3Code)
+        #expect(String(decoding: try JSONEncoder().encode(record), as: UTF8.self).contains(#""t3Task""#))
+    }
+
     @Test func anAppArrivingThroughSyncFinishesTheBuildEvenAfterItFailed() async throws {
-        let t3 = FakeT3()
+        let t3 = FakeAgent()
         t3.status = "failed"
         let recorder = Recorder()
         let queue = queue(t3, recorder: recorder)
@@ -193,12 +201,12 @@ struct BuildResilienceTests {
     }
 
     @Test func anAppArrivingThroughSyncFinishesARunningBuild() async throws {
-        let t3 = FakeT3()
+        let t3 = FakeAgent()
         t3.refreshError = URLError(.timedOut)
         let queue = queue(t3)
-        queue.t3PollInterval = .seconds(60)
+        queue.agentPollInterval = .seconds(60)
         let build = queue.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(FakeProvider([])), observer: nil)
-        await wait { build.t3Task != nil }
+        await wait { build.agentTask != nil }
         t3.synced = try app()
         await queue.checkArrivals()
         #expect(build.state == .done)
@@ -268,7 +276,7 @@ struct BuildResilienceTests {
     @Test func aRestoredOrbitBuildWaitsPausedAndMakesItsGenerator() async throws {
         let store = MemoryBuildStore()
         store.records = [BuildRecord(id: UUID(), instruction: "A greeting", original: nil, title: "A greeting", route: .orbit,
-                                     t3Task: nil, startedAt: .now)]
+                                     agentTask: nil, startedAt: .now)]
         let queue = queue(store: store)
         queue.makeGenerator = { generator(FakeProvider([AIFixtures.manifestJSON])) }
         queue.restore()
@@ -283,8 +291,8 @@ struct BuildResilienceTests {
     @Test func theFileStoreRoundTrips() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("builds-\(UUID().uuidString).json")
         let store = BuildFileStore(url: url)
-        let record = BuildRecord(id: UUID(), instruction: "x", original: try app(), title: "Hallo", route: .t3,
-                                 t3Task: T3Task(threadID: "t", title: "t", link: nil, status: "running", createdAt: .now),
+        let record = BuildRecord(id: UUID(), instruction: "x", original: try app(), title: "Hallo", route: .agent,
+                                 agentTask: AgentTask(threadID: "t", title: "t", link: nil, status: "running", createdAt: .now),
                                  startedAt: Date(timeIntervalSince1970: 1_000))
         store.save([record])
         #expect(store.load() == [record])

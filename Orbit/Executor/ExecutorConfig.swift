@@ -18,16 +18,11 @@ enum ExecutorConfig {
     static let clientName = "Orbit iOS"
     static let protocolVersion = "2025-06-18"
 
-    /// This build's GitHub repository ("owner/repo"), from `ORBIT_REPOSITORY` in project.yml. T3 Code changes to
-    /// Orbit itself go to the project with this repository.
-    static let repository = Bundle.main.object(forInfoDictionaryKey: "OrbitRepository") as? String
-
     enum Tool {
         static let t3ThreadLaunch = #"tools["t3-code"].t3_thread_launch"#
         static let t3ThreadRead = #"tools["t3-code"].t3_thread_read"#
         static let t3ThreadInterrupt = #"tools["t3-code"].t3_thread_interrupt"#
-        static let t3ProjectList = #"tools["t3-code"].t3_project_list"#
-        static let t3ProjectCreate = #"tools["t3-code"].t3_project_create"#
-        static let t3ProjectUpdate = #"tools["t3-code"].t3_project_update"#
+        static let t3ThreadOrganize = #"tools["t3-code"].t3_thread_organize"#
+        static let t3ThreadList = #"tools["t3-code"].t3_thread_list"#
     }
 }

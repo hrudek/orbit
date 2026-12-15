@@ -545,7 +545,7 @@ struct MiniAppPrompt: Sendable {
         """
     }
 
-    /// Added to the system prompt when T3 Code is connected and the request is not routed already.
+    /// Added to the system prompt when a coding agent is connected and the request is not routed already.
     static func handOffRule(format: MiniAppFormat) -> String {
         let bigger = format == .web
             ? "new native iOS features that window.orbit does not offer, or very large apps (many record types, heavy logic)"
@@ -558,8 +558,8 @@ struct MiniAppPrompt: Sendable {
                 + "build yourself."
         return """
         # Too big for one manifest
-        A coding agent (T3 Code) on the owner's server can build bigger apps: \(bigger). If the request is one of \
-        those, or you cannot build it well as one manifest, do not write a manifest. Call the hand_off_to_t3_code tool \
+        A coding agent on the owner's server can build bigger apps: \(bigger). If the request is one of \
+        those, or you cannot build it well as one manifest, do not write a manifest. Call the hand_off_to_coding_agent tool \
         if it is available, otherwise reply with {"handOff": {"reason": "<one short English sentence why>"}}. \(yours)
         """
     }
@@ -586,15 +586,6 @@ struct MissingData: Error, Equatable, Sendable {
         var text = "Orbit has no data for that yet: \(data)."
         if !reason.isEmpty { text += " \(reason)" }
         return text + "\n\nApps can show: \(DataCatalog.availableSummary)."
-    }
-
-    /// The task "An T3 Code senden" starts with: add the binding, then the mini-app becomes possible.
-    func task(for instruction: String) -> String {
-        let key = suggestedKey.map { " (Vorschlag: `\($0)`)" } ?? ""
-        return """
-        Neue Datenbindung für Apps hinzufügen: \(data)\(key). \(reason)
-        Danach soll diese App möglich sein: \(instruction)
-        """
     }
 }
 
