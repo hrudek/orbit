@@ -97,8 +97,8 @@ https://executor.sh/api/auth/oauth2/authorize?response_type=code&client_id=<clie
 scoped connection is chosen on the consent page; the grant is bound to it whichever URL the client
 posts to later.
 
-On the consent page the owner picks **Organization** (hrudek), **Access** (the "Orbit iPhone"
-connection, see 2) and **Approvals** (see 4). The grant keeps these choices; query parameters
+On the consent page the owner picks **Organization** (hrudek), **Access** (every app, the
+default: web apps call any Executor app through `orbit.executor`; a scoped connection as in 2 limits that) and **Approvals** (see 4). The grant keeps these choices; query parameters
 added later never widen them.
 
 The code exchange is standard OAuth (not run, because it needs the owner's consent):
