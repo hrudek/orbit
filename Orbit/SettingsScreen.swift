@@ -290,7 +290,6 @@ struct SettingsPageView<Content: View>: View {
                 circleButton("xmark", label: "Close", action: close)
             }
         }
-        // Where the heading sat above the list: the row starts at the list's margins, so they come off.
         .padding(.horizontal, OrbitSpacing.l - Self.targetOverhang - OrbitList<EmptyView>.margin)
         .padding(.top, OrbitSpacing.s - Self.targetOverhang - OrbitList<EmptyView>.topMargin)
         .padding(.bottom, OrbitSpacing.xxs)

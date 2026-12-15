@@ -26,7 +26,6 @@ struct OrbitList<Content: View>: View {
                     .listRowBackground(theme.rowFill)
                     .listRowSeparatorTint(theme.primary.opacity(theme.night ? 0.1 : 0.08))
             }
-            // A list further down, in a sheet say, starts without the page's heading.
             .environment(\.orbitListHeading, nil)
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
