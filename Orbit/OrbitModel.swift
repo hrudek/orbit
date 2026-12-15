@@ -410,8 +410,14 @@ final class OrbitModel {
     }
 
     private func publish(_ points: [String: DataPoint]) {
+        // Only a new value counts (not the step counter's read time): every read publishes again, and a page re-reads
+        // when told of a change.
+        let healthChanged = points.contains { key, point in
+            key != DataKey.stepsUpdated && WebDataSource.isHealthKey(key) && snapshot.points[key]?.value != point.value
+        }
         snapshot.merge(points)
         snapshotChanged()
+        if healthChanged { NotificationCenter.default.post(name: .orbitHealthDataChanged, object: nil) }
     }
 
     private func publish(_ sources: [SystemDataKey.Source: [String: DataPoint]]) {
@@ -481,4 +487,31 @@ private final class MemoryAPIKeyStore: APIKeyStore, @unchecked Sendable {
     func key(for provider: AIProviderKind) throws -> String? { lock.withLock { keys[provider] } }
     func setKey(_ key: String, for provider: AIProviderKind) throws { lock.withLock { keys[provider] = key } }
     func deleteKey(for provider: AIProviderKind) throws { lock.withLock { keys[provider] = nil } }
+}
+
+extension Notification.Name {
+    /// Health or step values in the snapshot changed; open web apps get "orbit-data-changed".
+    static let orbitHealthDataChanged = Notification.Name("OrbitHealthDataChanged")
+}
+
+/// A web app's Health reads: the same reader, keys and permission as layouts and the chat's `read_data`.
+extension OrbitModel: WebHealth {
+    var access: HealthAccessState { demoMode ? .requested : health.state }
+
+    func read(_ keys: Set<String>) async -> DataContext {
+        if demoMode {
+            if snapshot.points[DataKey.stepsToday] == nil { publish(DataSnapshot.steps(6_843, at: .now)) }
+        } else {
+            await health.updateState()
+            await health.refresh(keys)
+            health.observe(keys)
+            if keys.contains(where: { $0.hasPrefix("health.steps.") }) { await steps.refresh() }
+        }
+        return DataContext(snapshot: snapshot)
+    }
+
+    func requestAccess() async {
+        guard !demoMode else { return }
+        await requestHealthAccess()
+    }
 }

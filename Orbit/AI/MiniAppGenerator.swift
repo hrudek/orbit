@@ -264,10 +264,11 @@ struct MiniAppPrompt: Sendable {
         - The manifest must validate against the JSON Schema below: formatVersion 2, web.bridgeVersion 1, web.html. \
         Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
         - Set "widgets": {}: this app has no widgets. dataBindings lists "calendar.today.count" when the page reads \
-        the calendar and "reminders.open.count" when it reads or writes reminders; orbit.executor needs no entry.
+        the calendar, "reminders.open.count" when it reads or writes reminders and every Health key it reads; \
+        orbit.executor needs no entry.
         - Write all user-visible text in German. Format dates and numbers with Intl or toLocale* and the device locale \
         (pass undefined), never a fixed locale such as "de-DE".
-        - If the request needs iPhone data the page cannot reach (Health, location, contacts …), do not build a \
+        - If the request needs iPhone data the page cannot reach (location, contacts, logging to Health …), do not build a \
         manifest and do not fake the data: call the report_missing_data tool if it is available, otherwise reply with \
         {"missingData": {"data": "<what is missing, German>", "reason": "<one German sentence why it is needed>", \
         "suggestedKey": "<a data key name that would provide it>"}}.
@@ -298,7 +299,7 @@ struct MiniAppPrompt: Sendable {
 
     # Where the data comes from, in this order
 
-    1. orbit.data: the owner's reminders and calendars on the iPhone.
+    1. orbit.data: the owner's reminders, calendars and Health data on the iPhone.
     2. orbit.executor: the owner's connected services (mail, GitHub, notes, weather …). When a tool under \
     "Connected tools" below fits, use its path and input names. Otherwise the page finds the tool at run time with \
     search, reads its input schema with describe before the first call and builds the input from it. No fitting \
@@ -327,10 +328,17 @@ struct MiniAppPrompt: Sendable {
     or location. orbit.reminders.delete(id) and orbit.calendar.delete(id) first ask the user natively ("Do you really \
     want to do this?") and reject with error.code "cancelled" on no: don't ask again yourself.
     - After a write, update the screen right away and read again; orbit.data.subscribe(load) also calls load whenever \
-    reminders or calendars change (in this page, another app or iCloud).
+    reminders, calendars or Health values change (in this page, another app or iCloud).
     - Orbit asks for Reminders or Calendar access on the first call. Without it access is "denied", counts are null and \
     the lists empty: show a calm German hint ("Erlaube Orbit den Zugriff in den Einstellungen"), never "null". Dates \
     Orbit returns are RFC 3339 strings with the device offset; pass them to new Date().
+    - await orbit.data.get({source: 'health', keys: ['health.steps.today', 'health.heartRate.latest']}) reads 1 to 24 \
+    Health data keys on the device (offline): {source, access, values}; values[key] is {value, text, updatedAt} or \
+    null (no data or not shared). value is in the base unit (m, kcal, kg, seconds, 0–1 for percent) or a date; text \
+    is formatted. Keys: health.steps.today/goal/progress, health.sleep.asleep/bedtime/wakeTime, \
+    health.activity.move/exercise/stand, health.<type>.today/sum7d/avg7d (activeEnergyBurned, \
+    distanceWalkingRunning, dietaryWater) or .latest/todayAvg/avg7d (heartRate, restingHeartRate, bodyMass). \
+    access "notRequested": a button calling await orbit.health.requestAccess(), then read again. Health is read-only.
     - orbit.executor.search({query: "mail"}) resolves to {items: [{path, description, …}]}, \
     orbit.executor.describe({paths}) to their signatures, orbit.executor.call({path, input}) to the tool's value. \
     An approval asks the user (no: "cancelled"); no connection or a failed tool: "unavailable".
@@ -545,7 +553,7 @@ struct MiniAppPrompt: Sendable {
         let yours = format == .web
             ? "Apps and dashboards over reminders, calendars, connected services (orbit.executor) or a public API you "
                 + "build yourself, also with several screens (list, detail, add form as pushState subpages); iPhone data "
-                + "the page cannot reach (Health …) is missing data, not a hand-off."
+                + "the page cannot reach (location, contacts …) is missing data, not a hand-off."
             : "Simple apps and dashboards that show existing data, such as steps from Health or today's events, you "
                 + "build yourself."
         return """

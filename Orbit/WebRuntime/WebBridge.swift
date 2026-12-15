@@ -29,6 +29,8 @@ struct WebBridgeError: Error, Equatable {
 enum WebBridgeCall: Equatable {
     case reminders(includeCompleted: Bool, list: String?)
     case calendar(from: Date?, to: Date?, calendar: String?)
+    case health(keys: [String])
+    case requestHealthAccess
     case createReminder(WebReminderChange)
     case updateReminder(id: String, WebReminderChange)
     case deleteReminder(id: String)
@@ -73,7 +75,13 @@ enum WebBridgeCall: Equatable {
             case .calendar:
                 try params.only(["source", "from", "to", "calendar"])
                 return .calendar(from: try params.date("from")?.date, to: try params.date("to")?.date, calendar: try params.text("calendar"))
+            case .health:
+                try params.only(["source", "keys"])
+                return .health(keys: try healthKeys(params))
             }
+        case "health.requestAccess":
+            try params.only([])
+            return .requestHealthAccess
         case "reminders.create":
             let change = try reminderChange(params)
             guard let title = change.title, !title.isEmpty else { throw WebBridgeError(.invalidParams, "reminders.create needs a title") }
@@ -125,6 +133,21 @@ enum WebBridgeCall: Equatable {
         default:
             throw WebBridgeError(.notFound, "unknown method \(method)")
         }
+    }
+
+    /// 1 to 24 data keys from docs/data-bindings.json that Health or the step counter fills, without repeats.
+    private static func healthKeys(_ params: Params) throws -> [String] {
+        guard let values = params.values["keys"]?.array, (1...WebDataSource.maxHealthKeys).contains(values.count) else {
+            throw params.fail("keys", "a list of 1 to \(WebDataSource.maxHealthKeys) Health keys")
+        }
+        var keys: [String] = []
+        for value in values {
+            guard let key = value.string, WebDataSource.isHealthKey(key) else {
+                throw params.fail("keys", "Health keys like health.steps.today (unknown: \(value.string ?? "not a string"))")
+            }
+            if !keys.contains(key) { keys.append(key) }
+        }
+        return keys
     }
 
     /// A tool path as `executor.search` returns it: `tools.gmail.readMessage` or `tools["t3-code"].t3_thread_read`.
@@ -233,10 +256,20 @@ enum WebHaptic: String, CaseIterable, Sendable {
 
 /// The data a page can read: one source at a time.
 enum WebDataSource: String, CaseIterable {
-    case calendar, reminders
+    case calendar, reminders, health
 }
 
 extension WebDataSource {
+    static let maxHealthKeys = 24
+
+    /// Keys of docs/data-bindings.json that HealthKit or the step counter fills.
+    static func isHealthKey(_ key: String) -> Bool {
+        switch DataCatalog.binding(for: key)?.source {
+        case .steps, .health: true
+        default: false
+        }
+    }
+
     /// `2026-12-14T11:00:00+01:00`: RFC 3339 with the offset, which `new Date()` reads everywhere.
     static func iso8601(_ date: Date, timeZone: TimeZone) -> String {
         let formatter = ISO8601DateFormatter()
@@ -255,6 +288,8 @@ final class WebBridge {
     var confirm: @MainActor (WebConfirmation) async -> Bool
     /// Orbit's Executor session while it is connected; nil makes `orbit.executor` reject with `unavailable`.
     var executor: @MainActor () -> WebExecutor? = { nil }
+    /// Orbit's Health reads; nil (the render probe, no HealthKit) answers every key with `access: "unavailable"`.
+    var health: @MainActor () -> (any WebHealth)? = { nil }
     var now: () -> Date = { .now }
     var calendar: Calendar
     private var limiter = WebBridgeRateLimiter()
@@ -304,6 +339,12 @@ final class WebBridge {
             return .reply(try await reminders(includeCompleted: includeCompleted, list: list))
         case .calendar(let from, let to, let name):
             return .reply(try await events(from: from, to: to, calendar: name))
+        case .health(let keys):
+            return .reply(await healthValues(keys))
+        case .requestHealthAccess:
+            guard let health = health() else { return .reply(.object(["access": .string("unavailable")])) }
+            await health.requestAccess()
+            return .reply(.object(["access": .string(Self.access(health.access))]))
         case .createReminder(let change):
             return .reply(WebJSON.json(try await system.createReminder(change), timeZone: timeZone))
         case .updateReminder(let id, let change):
@@ -396,6 +437,42 @@ final class WebBridge {
             "items": .array(sorted.prefix(Self.maxItems).map { WebJSON.json($0, timeZone: timeZone) }),
             "lists": .array(lists.map(WebJSON.json)),
         ])
+    }
+
+    /// The keys' current values, read from HealthKit on the device first (no network). A key without data, or
+    /// one iOS does not let Orbit read (HealthKit never tells which), is null.
+    private func healthValues(_ keys: [String]) async -> JSONValue {
+        guard let health = health() else {
+            return .object(["source": .string("health"), "access": .string("unavailable"),
+                            "values": .object(Dictionary(uniqueKeysWithValues: keys.map { ($0, JSONValue.null) }))])
+        }
+        let context = await health.read(Set(keys))
+        var values: [String: JSONValue] = [:]
+        for key in keys {
+            guard let value = context.value(for: key) else {
+                values[key] = .null
+                continue
+            }
+            let raw: JSONValue = switch value {
+            case .number(let number): .double(number)
+            case .text(let text): .string(text)
+            case .date(let date): .string(WebDataSource.iso8601(date, timeZone: timeZone))
+            }
+            let text = value.number != nil ? context.format(key: key, as: .unit) : context.format(value, as: nil)
+            values[key] = .object([
+                "value": raw, "text": .string(text),
+                "updatedAt": context.snapshot.points[key].map { .string(WebDataSource.iso8601($0.updatedAt, timeZone: timeZone)) } ?? .null,
+            ])
+        }
+        return .object(["source": .string("health"), "access": .string(Self.access(health.access)), "values": .object(values)])
+    }
+
+    static func access(_ state: HealthAccessState) -> String {
+        switch state {
+        case .unavailable: "unavailable"
+        case .notRequested: "notRequested"
+        case .requested: "requested"
+        }
     }
 
     /// Events overlapping `from`…`to` (default: today and the next 6 days), by start; the counts are about today.

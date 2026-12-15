@@ -296,7 +296,7 @@ struct WebAppGenerationTests {
         #expect(webHandOff.contains("orbit.executor") && webHandOff.contains("missing data") && !webHandOff.contains("external APIs"))
         #expect(layoutHandOff.contains("external APIs") && layoutHandOff.contains("steps from Health"))
         #expect(!system.contains("## Components") && !system.contains("| `health.logWater` |"))
-        #expect(system.utf8.count < 20_000)
+        #expect(system.utf8.count < 21_000)
         let tool = AnthropicProvider.inputSchema(from: prompt.schema(format: .web, interactive: true))
         for key in ["if", "then", "else"] { #expect(tool[key] == nil, "\(key)") }
         #expect(tool["properties"]?["formatVersion"] == .object(["const": .int(2)]))

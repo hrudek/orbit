@@ -9,6 +9,8 @@ struct WebAppView: View {
     let app: MiniAppManifest
     /// What `orbit.executor` calls.
     let executor: ExecutorService
+    /// What `orbit.data.get({ source: "health" })` reads.
+    let health: any WebHealth
     /// The page's own `orbit.close()`.
     let close: () -> Void
     /// The error screen's Close: leaves the app, like the bar's X.
@@ -42,7 +44,7 @@ struct WebAppView: View {
                         .buttonStyle(.bordered)
                 }
             } else {
-                WebAppContainer(app: app, executor: executor, theme: webTheme(proxy.safeAreaInsets), close: close,
+                WebAppContainer(app: app, executor: executor, health: health, theme: webTheme(proxy.safeAreaInsets), close: close,
                                 ready: { phase = .ready }, failed: { phase = .failed })
                     .id(attempt)
                     .ignoresSafeArea()
@@ -91,13 +93,14 @@ struct WebAppView: View {
 private struct WebAppContainer: UIViewRepresentable {
     let app: MiniAppManifest
     let executor: ExecutorService
+    let health: any WebHealth
     let theme: WebAppTheme
     let close: () -> Void
     let ready: () -> Void
     let failed: () -> Void
 
     func makeCoordinator() -> WebAppCoordinator {
-        WebAppCoordinator(app: app, executor: executor)
+        WebAppCoordinator(app: app, executor: executor, health: health)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -162,7 +165,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     var ready: () -> Void = {}
     var failed: () -> Void = {}
     private let bridge: WebBridge
-    private var changeObserver: (any NSObjectProtocol)?
+    private var changeObservers: [any NSObjectProtocol] = []
     private var changeTask: Task<Void, Never>?
     private var theme: WebAppTheme?
     private weak var webView: WKWebView?
@@ -173,14 +176,17 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var pendingQuestion: PendingQuestion?
     private let log = OrbitLog(source: .app, category: "webapp")
 
-    init(app: MiniAppManifest, executor: ExecutorService) {
+    init(app: MiniAppManifest, executor: ExecutorService, health: any WebHealth) {
         self.app = app
         bridge = WebBridge(app: app, system: WebEventKitSystem.shared) { _ in false }
         super.init()
         bridge.executor = { [weak executor] in executor?.webExecutor() }
+        bridge.health = { [weak health] in health }
         bridge.confirm = { [weak self] confirmation in await self?.ask(confirmation) ?? false }
-        changeObserver = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.dataChanged() }
+        changeObservers = [Notification.Name.EKEventStoreChanged, .orbitHealthDataChanged].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.dataChanged() }
+            }
         }
     }
 
@@ -300,8 +306,8 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.uiDelegate = nil
         self.webView = nil
         changeTask?.cancel()
-        if let changeObserver { NotificationCenter.default.removeObserver(changeObserver) }
-        changeObserver = nil
+        for observer in changeObservers { NotificationCenter.default.removeObserver(observer) }
+        changeObservers = []
     }
 
     // MARK: Bridge
@@ -323,7 +329,8 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    /// Reminders or calendars changed (in this page, another app or on another device): tell the page once per burst.
+    /// Reminders, calendars or Health values changed (in this page, another app or on another device): tell the page
+    /// once per burst.
     private func dataChanged() {
         changeTask?.cancel()
         changeTask = Task { [weak self] in
