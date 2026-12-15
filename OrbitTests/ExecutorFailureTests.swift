@@ -118,6 +118,22 @@ struct ExecutorFailureTests {
         #expect(failure.status == nil)
     }
 
+    @Test func bareErrorJSONIsAFailureNotAnEnvelope() throws {
+        let json = #"{"code":"SourceError","status":409,"message":"The app's source changed since it was read.","retryable":false}"#
+        let expected = ExecutorFailure(status: 409, code: "SourceError", message: "The app's source changed since it was read.", retryable: false)
+        #expect(failure(["content": [["type": "text", "text": .string(json)]]]) == expected)
+        #expect(failure(["structuredContent": try JSONValue.decode(Data(json.utf8))]) == expected)
+    }
+
+    @Test func retryableFalseIsNeverRetried() {
+        for failure in [ExecutorFailure(status: 503, code: "ServiceUnavailable", message: "Service temporarily unavailable", retryable: false),
+                        ExecutorFailure(status: 502, code: "ToolCallFailed", message: "Tool call timed out", retryable: false)] {
+            #expect(!failure.isTransient)
+            #expect(!TransientFailure.isTransient(ExecutorError.failed(failure)))
+        }
+        #expect(ExecutorFailure(status: 400, code: "Busy", message: "x", retryable: true).isTransient)
+    }
+
     @Test func unstructuredFailuresStayPlainMessages() {
         #expect(thrown(["isError": true, "content": [["type": "text", "text": "App not reachable"]]]) == .toolFailed("App not reachable"))
         #expect(thrown(["isError": true, "content": [["type": "text", "text": "Error: {not json"]]]) == .toolFailed("Error: {not json"))

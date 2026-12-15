@@ -27,7 +27,7 @@ enum OrbitPackage {
         case htmlWithoutWeb
         case webWithoutHTML
         case htmlTooLarge(Int)
-        /// A Git object without bytes, a base64 entry, or text containing NUL.
+        /// Text containing NUL.
         case binaryEntry(String)
         case tooManyFiles(Int)
         case publicFilesTooLarge(Int)
@@ -96,30 +96,27 @@ enum OrbitPackage {
 
     // MARK: Paths
 
-    /// Relative, `/`-separated, NFC, without `.`, `..` or empty segments, backslashes or `%`;
-    /// unique ignoring case. Throws for the first offending path.
+    /// Relative and ASCII: `/`-separated segments of `[A-Za-z0-9._-]`, none `.` or `..`; unique ignoring ASCII case.
+    /// Throws for the first offending path.
     static func validatePaths(_ paths: [String]) throws {
         var seen = Set<String>()
         for path in paths {
             guard isValidPath(path) else { throw Rejection.invalidPath(path) }
-            guard seen.insert(folded(path)).inserted else {
-                throw Rejection.duplicatePath(path)
-            }
+            guard seen.insert(path.lowercased()).inserted else { throw Rejection.duplicatePath(path) }
         }
     }
 
-    /// The duplicate key, the same as integrations/executor-orbit/package.ts: NFC, lowercase, ß → ss, ς → σ.
-    static func folded(_ path: String) -> String {
-        path.precomposedStringWithCanonicalMapping.lowercased()
-            .replacingOccurrences(of: "ß", with: "ss").replacingOccurrences(of: "ς", with: "σ")
-    }
-
     static func isValidPath(_ path: String) -> Bool {
-        guard !path.isEmpty, !path.contains("\\"), !path.contains("%"),
-              // String equality ignores normalization; compare the scalars.
-              path.unicodeScalars.elementsEqual(path.precomposedStringWithCanonicalMapping.unicodeScalars),
-              !path.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F }) else { return false }
-        return path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy { $0 != "" && $0 != "." && $0 != ".." }
+        path.utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false).allSatisfy { segment in
+            !segment.isEmpty && !segment.elementsEqual(".".utf8) && !segment.elementsEqual("..".utf8)
+                && segment.allSatisfy { byte in
+                    switch byte {
+                    case UInt8(ascii: "A")...UInt8(ascii: "Z"), UInt8(ascii: "a")...UInt8(ascii: "z"),
+                         UInt8(ascii: "0")...UInt8(ascii: "9"), UInt8(ascii: "."), UInt8(ascii: "_"), UInt8(ascii: "-"): true
+                    default: false
+                    }
+                }
+        }
     }
 
     /// The path a `ui/public/` file is served at, or nil for files that are not served.
@@ -131,21 +128,8 @@ enum OrbitPackage {
 
     /// Files → manifest (with `id` and `web.html`) and public map. Checks everything before returning.
     static func assemble(_ files: [ExecutorSourceFile], id: String) throws -> Assembled {
-        guard files.count <= maxFiles else { throw Rejection.tooManyFiles(files.count) }
-        try validatePaths(files.map(\.path))
-        var texts: [String: String] = [:]
-        var publicFiles: [String: PublicFile] = [:]
-        var publicBytes = 0
-        for file in files {
-            let text = try Self.text(of: file)
-            texts[file.path] = text
-            if let served = servedPath(file.path) {
-                let data = Data(text.utf8)
-                publicBytes += data.count
-                publicFiles[served] = PublicFile(data: data, mimeType: mimeType(for: file.path))
-            }
-        }
-        guard publicBytes <= maxPublicBytes else { throw Rejection.publicFilesTooLarge(publicBytes) }
+        let publicFiles = try checkFiles(files)
+        let texts = Dictionary(uniqueKeysWithValues: files.map { ($0.path, $0.content) })
 
         guard let orbitText = texts[orbitJSONPath] else { throw Rejection.missingOrbitJSON }
         let orbit: JSONValue
@@ -171,6 +155,7 @@ enum OrbitPackage {
         }
         manifest["id"] = .string(id)
 
+        // Decoding stays as lenient as MiniAppManifest's (unknown fields, colors); the server's validate is strict.
         let decoded: MiniAppManifest
         do {
             decoded = try MiniAppManifest.decode(try JSONValue.object(manifest).encoded())
@@ -181,9 +166,22 @@ enum OrbitPackage {
         return Assembled(manifest: decoded, metadata: metadata, publicFiles: publicFiles)
     }
 
-    private static func text(of file: ExecutorSourceFile) throws -> String {
-        guard case .text(_, let content) = file, !content.contains("\u{0}") else { throw Rejection.binaryEntry(file.path) }
-        return content
+    /// File count, paths, text only and public size: the checks assembly and split share. Returns the public map.
+    private static func checkFiles(_ files: [ExecutorSourceFile]) throws -> [String: PublicFile] {
+        guard files.count <= maxFiles else { throw Rejection.tooManyFiles(files.count) }
+        try validatePaths(files.map(\.path))
+        var publicFiles: [String: PublicFile] = [:]
+        var publicBytes = 0
+        for file in files {
+            guard !file.content.contains("\u{0}") else { throw Rejection.binaryEntry(file.path) }
+            if let served = servedPath(file.path) {
+                let data = Data(file.content.utf8)
+                publicBytes += data.count
+                publicFiles[served] = PublicFile(data: data, mimeType: mimeType(for: file.path))
+            }
+        }
+        guard publicBytes <= maxPublicBytes else { throw Rejection.publicFilesTooLarge(publicBytes) }
+        return publicFiles
     }
 
     private static func metadata(_ json: JSONValue?) throws -> Metadata {
@@ -204,8 +202,9 @@ enum OrbitPackage {
 
     // MARK: Split
 
-    /// Manifest + other files → the package's files. `extraFiles` keep their content; an `index.ts` or `package.json`
-    /// among them replaces the generated one, an `orbit.json` or `ui/index.html` among them is replaced.
+    /// Manifest + other files → the package's files, checked like an assembled package. An `index.ts` or `package.json`
+    /// in `extraFiles` replaces the generated one (an app with its own server tools); `orbit.json`, `ui/index.html`
+    /// or a path twice in `extraFiles` throws.
     static func split(_ manifest: MiniAppManifest, metadata: Metadata = Metadata(), packageName: String,
                       frameworkVersion: String, extraFiles: [ExecutorSourceFile] = []) throws -> [ExecutorSourceFile] {
         guard var object = try JSONValue.decode(manifest.encoded()).object else {
@@ -231,12 +230,15 @@ enum OrbitPackage {
             .text(path: orbitJSONPath, content: String(decoding: try orbit.encoded(pretty: true), as: UTF8.self) + "\n"),
         ]
         if let web = manifest.web { files.append(.text(path: htmlPath, content: web.html)) }
-        for extra in extraFiles where extra.path != orbitJSONPath && extra.path != htmlPath {
+        try validatePaths(extraFiles.map(\.path))
+        for extra in extraFiles {
+            guard extra.path.lowercased() != orbitJSONPath, extra.path.lowercased() != htmlPath else {
+                throw Rejection.duplicatePath(extra.path)
+            }
             files.removeAll { $0.path == extra.path }
             files.append(extra)
         }
-        guard files.count <= maxFiles else { throw Rejection.tooManyFiles(files.count) }
-        try validatePaths(files.map(\.path))
+        _ = try checkFiles(files)
         return files
     }
 
@@ -273,44 +275,111 @@ enum OrbitPackage {
         var downloads: [Download]
     }
 
-    /// Finds `https` `<script src>` and `<link rel=stylesheet href>` and rewrites them; downloads nothing.
+    /// Rewrites quoted `https` URLs of `<script src>` and `<link rel=stylesheet href>` tags; downloads nothing.
+    /// Comments, `<script>` bodies and unquoted URLs stay as they are. One download per URL and kind.
     static func planVendoring(html: String) -> VendoringPlan {
-        let tags = try! NSRegularExpression(pattern: #"<(script|link)\b[^>]*>"#, options: [.caseInsensitive])
-        let attributes = try! NSRegularExpression(
-            pattern: #"([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))"#)
-        let source = html as NSString
-        var replacements: [(range: NSRange, value: String)] = []
+        let bytes = Array(html.utf8)
+        var replacements: [(range: Range<Int>, value: String)] = []
         var downloads: [VendoringPlan.Download] = []
-
-        for tag in tags.matches(in: html, range: NSRange(location: 0, length: source.length)) {
-            let isScript = source.substring(with: tag.range(at: 1)).lowercased() == "script"
-            var values: [String: (value: String, range: NSRange)] = [:]
-            for attribute in attributes.matches(in: html, range: tag.range) {
-                let name = source.substring(with: attribute.range(at: 1)).lowercased()
-                guard values[name] == nil, let range = (2...4).map({ attribute.range(at: $0) }).first(where: { $0.location != NSNotFound })
-                else { continue }
-                values[name] = (source.substring(with: range), range)
+        var index = 0
+        while index < bytes.count {
+            if bytes.starts(at: index, with: "<!--") {
+                index = bytes.firstIndex(of: "-->", from: index + 4).map { $0 + 3 } ?? bytes.count
+                continue
             }
-            let urlAttribute = isScript ? "src" : "href"
-            if !isScript {
-                let rel = values["rel"]?.value.lowercased().split(whereSeparator: \.isWhitespace) ?? []
-                guard rel.contains("stylesheet") else { continue }
+            guard bytes[index] == UInt8(ascii: "<"), let tag = Tag(bytes, at: index) else {
+                index += 1
+                continue
             }
-            guard let found = values[urlAttribute] else { continue }
-            let text = found.value.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "&amp;", with: "&")
+            index = tag.end
+            let isScript = tag.name == "script"
+            if isScript {
+                index = bytes.firstIndex(of: "</script", from: index, ignoringCase: true) ?? bytes.count
+            }
+            let urlAttribute: String
+            if isScript {
+                urlAttribute = "src"
+            } else if tag.name == "link",
+                      tag.attributes["rel"]?.value.lowercased().split(whereSeparator: \.isWhitespace).contains("stylesheet") == true {
+                urlAttribute = "href"
+            } else {
+                continue
+            }
+            guard let attribute = tag.attributes[urlAttribute], attribute.quoted else { continue }
+            let text = attribute.value.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "&amp;", with: "&")
             guard let url = URL(string: text), url.scheme?.lowercased() == "https", url.host != nil else { continue }
             let name = "vendor/\(fnv1a(url.absoluteString)).\(isScript ? "js" : "css")"
-            if !downloads.contains(where: { $0.url == url }) {
+            if !downloads.contains(where: { $0.path == publicPrefix + name }) {
                 downloads.append(.init(url: url, path: publicPrefix + name))
             }
-            replacements.append((found.range, "/" + name))
+            replacements.append((attribute.range, "/" + name))
         }
 
-        let rewritten = NSMutableString(string: html)
+        var rewritten = bytes
         for replacement in replacements.reversed() {
-            rewritten.replaceCharacters(in: replacement.range, with: replacement.value)
+            rewritten.replaceSubrange(replacement.range, with: Array(replacement.value.utf8))
         }
-        return VendoringPlan(html: rewritten as String, downloads: downloads)
+        return VendoringPlan(html: String(decoding: rewritten, as: UTF8.self), downloads: downloads)
+    }
+
+    /// An HTML start tag: lowercased name, attributes (value ranges exclude the quotes), and the index after `>`.
+    private struct Tag {
+        struct Attribute {
+            var value: String
+            var range: Range<Int>
+            var quoted: Bool
+        }
+
+        var name: String
+        var attributes: [String: Attribute] = [:]
+        var end: Int
+
+        init?(_ bytes: [UInt8], at start: Int) {
+            func isSpace(_ byte: UInt8) -> Bool { byte == 0x20 || (0x09...0x0D).contains(byte) }
+            func isNameByte(_ byte: UInt8) -> Bool {
+                !isSpace(byte) && byte != UInt8(ascii: ">") && byte != UInt8(ascii: "/") && byte != UInt8(ascii: "=")
+            }
+            var index = start + 1
+            guard index < bytes.count, (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(bytes[index] | 0x20) else { return nil }
+            let nameStart = index
+            while index < bytes.count, isNameByte(bytes[index]) { index += 1 }
+            name = String(decoding: bytes[nameStart..<index], as: UTF8.self).lowercased()
+            while index < bytes.count {
+                let byte = bytes[index]
+                if isSpace(byte) || byte == UInt8(ascii: "/") {
+                    index += 1
+                } else if byte == UInt8(ascii: ">") {
+                    end = index + 1
+                    return
+                } else {
+                    let keyStart = index
+                    while index < bytes.count, isNameByte(bytes[index]) { index += 1 }
+                    let key = String(decoding: bytes[keyStart..<index], as: UTF8.self).lowercased()
+                    while index < bytes.count, isSpace(bytes[index]) { index += 1 }
+                    guard index < bytes.count, bytes[index] == UInt8(ascii: "=") else { continue }
+                    index += 1
+                    while index < bytes.count, isSpace(bytes[index]) { index += 1 }
+                    guard index < bytes.count else { break }
+                    let quote = bytes[index]
+                    let range: Range<Int>
+                    if quote == UInt8(ascii: "\"") || quote == UInt8(ascii: "'") {
+                        let valueStart = index + 1
+                        guard let close = bytes[valueStart...].firstIndex(of: quote) else { return nil }
+                        range = valueStart..<close
+                        index = close + 1
+                    } else {
+                        let valueStart = index
+                        while index < bytes.count, !isSpace(bytes[index]), bytes[index] != UInt8(ascii: ">") { index += 1 }
+                        range = valueStart..<index
+                    }
+                    if attributes[key] == nil {
+                        attributes[key] = Attribute(value: String(decoding: bytes[range], as: UTF8.self), range: range,
+                                                    quoted: quote == UInt8(ascii: "\"") || quote == UInt8(ascii: "'"))
+                    }
+                }
+            }
+            return nil
+        }
     }
 
     private static func fnv1a(_ text: String) -> String {
@@ -318,5 +387,17 @@ enum OrbitPackage {
         for byte in text.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100_0000_01b3 }
         let hex = String(hash, radix: 16)
         return String(repeating: "0", count: 16 - hex.count) + hex
+    }
+}
+
+private extension Array where Element == UInt8 {
+    func starts(at index: Int, with text: String, ignoringCase: Bool = false) -> Bool {
+        let needle = Array(text.utf8)
+        guard index + needle.count <= count else { return false }
+        return zip(self[index..<index + needle.count], needle).allSatisfy { ignoringCase ? $0 | 0x20 == $1 | 0x20 : $0 == $1 }
+    }
+
+    func firstIndex(of text: String, from start: Int, ignoringCase: Bool = false) -> Int? {
+        (start..<Swift.max(start, count)).first { starts(at: $0, with: text, ignoringCase: ignoringCase) }
     }
 }

@@ -207,9 +207,16 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
     static func toolResult(from result: JSONValue) throws -> ExecutorToolResult {
         let text = result["content"]?.array?.compactMap { $0["type"]?.string == "text" ? $0["text"]?.string : nil }.joined(separator: "\n") ?? ""
         let payload: JSONValue
-        if let structured = result["structuredContent"], structured["status"] != nil {
+        let parsed = try? JSONValue.decode(Data(text.utf8))
+        // An envelope's status is a word ("completed"); an Executor error's is its HTTP status.
+        for candidate in [result["structuredContent"], parsed] {
+            if let candidate, candidate["status"]?.int != nil, candidate["code"]?.string != nil, let failure = ExecutorFailure.parse(candidate) {
+                throw ExecutorError.failed(failure)
+            }
+        }
+        if let structured = result["structuredContent"], structured["status"]?.string != nil {
             payload = structured
-        } else if let parsed = try? JSONValue.decode(Data(text.utf8)), parsed["status"] != nil {
+        } else if let parsed, parsed["status"]?.string != nil {
             payload = parsed
         } else if result["isError"]?.bool == true {
             throw failure(text: text.isEmpty ? "Executor rejected the call." : text)

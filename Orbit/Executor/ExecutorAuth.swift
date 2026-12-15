@@ -14,6 +14,8 @@ enum ExecutorError: Error, Equatable, LocalizedError {
     case network(String)
     case server(Int)
     case unreadableResponse(String)
+    /// A source file Orbit cannot use: base64 or a Git object instead of text.
+    case unsupportedSourceEntry(String)
     case toolFailed(String)
     /// A failure Executor described as `{ status, code, reason?, message }`.
     case failed(ExecutorFailure)
@@ -31,6 +33,7 @@ enum ExecutorError: Error, Equatable, LocalizedError {
         case .network(let message): "Can’t reach Executor: \(message)"
         case .server(let status): "Executor reported an error (\(status))."
         case .unreadableResponse(let detail): "Couldn’t read Executor’s response (\(detail))."
+        case .unsupportedSourceEntry(let path): "\(path) is not a text file."
         case .toolFailed(let message): message
         case .failed(let failure): failure.message
         case .approvalDeclined: "The approval was declined."
@@ -86,7 +89,7 @@ struct ExecutorFailure: Equatable, Sendable {
     /// Retrying the unchanged call may succeed: Executor says so, or a gateway status or timeout.
     /// `ToolCallFailed` is an app's own tool throwing, which Executor reports as 502.
     var isTransient: Bool {
-        if retryable == true { return true }
+        if let retryable { return retryable }
         guard let status, code != "ToolCallFailed" else { return false }
         return status >= 500 || status == 408 || status == 429
     }

@@ -27,13 +27,13 @@ struct ExecutorAppsClientTests {
     @Test func createsWithFilesInBody() async throws {
         let executor = FakeExecutor([.value(Self.app)])
         let client = ExecutorAppsClient(client: executor, organization: "hrudek")
-        let files: [ExecutorSourceFile] = [.text(path: "index.ts", content: "x"), .data(path: "ui/public/a.txt", content: Data("hi".utf8))]
+        let files: [ExecutorSourceFile] = [.text(path: "index.ts", content: "x"), .text(path: "ui/public/a.txt", content: "hi")]
         let app = try await client.create(name: "Orbit · Wasser", files: files)
         #expect(app.id == Self.appID)
         #expect(executor.calls.first?.path == ExecutorAppsClient.Tool.create)
         #expect(executor.calls.first?.input == ["path": ["organization": "hrudek"], "body": [
             "name": "Orbit · Wasser",
-            "files": [["path": "index.ts", "content": "x"], ["path": "ui/public/a.txt", "content": "aGk=", "encoding": "base64"]],
+            "files": [["path": "index.ts", "content": "x"], ["path": "ui/public/a.txt", "content": "hi"]],
         ]])
     }
 
@@ -41,20 +41,18 @@ struct ExecutorAppsClientTests {
         let executor = FakeExecutor([
             .value(["revision": ["code": "code_1", "commit": .string(Self.commit)], "canEdit": true, "namespace": .null,
                     "gitPath": "x", "gitUrl": "https://git", "publication": .null,
-                    "files": [["path": "index.ts", "content": "x"],
-                              ["path": "ui/public/logo.png", "object": .string(String(repeating: "b", count: 40)), "size": 12]]]),
+                    "files": [["path": "index.ts", "content": "x"], ["path": "ui/public/a.js", "content": "1"]]]),
             .value(["id": "dpl_1", "code": "code_1", "owner": "usr_1", "sourceCommit": .string(Self.commit), "build": "bld_1",
-                    "createdAt": "2026-12-15T10:00:00Z", "files": [["path": "orbit.json", "content": "e30=", "encoding": "base64"]]]),
+                    "createdAt": "2026-12-15T10:00:00Z", "files": [["path": "orbit.json", "content": "{}"]]]),
         ])
         let client = ExecutorAppsClient(client: executor, organization: "hrudek")
         let working = try await client.workingSource(app: Self.appID)
         #expect(working == ExecutorWorkingSource(commit: Self.commit, files: [
-            .text(path: "index.ts", content: "x"),
-            .object(path: "ui/public/logo.png", object: String(repeating: "b", count: 40), size: 12),
+            .text(path: "index.ts", content: "x"), .text(path: "ui/public/a.js", content: "1"),
         ], canEdit: true))
         let deployed = try await client.deployedSource(app: Self.appID, version: "dpl_1")
         #expect(deployed == ExecutorDeployedSource(id: "dpl_1", sourceCommit: Self.commit,
-                                                   files: [.data(path: "orbit.json", content: Data("{}".utf8))]))
+                                                   files: [.text(path: "orbit.json", content: "{}")]))
         #expect(executor.calls.map(\.input) == [
             ["path": ["organization": "hrudek", "app": .string(Self.appID)]],
             ["path": ["organization": "hrudek", "app": .string(Self.appID)], "query": ["version": "dpl_1"]],
@@ -116,6 +114,19 @@ struct ExecutorAppsClientTests {
         } catch ExecutorError.failed(let failure) {
             #expect(failure.kind == .sourceConflict)
         }
+    }
+
+    @Test func refusesBase64ObjectAndUnknownEncodingEntries() throws {
+        #expect(throws: ExecutorError.unsupportedSourceEntry("ui/public/logo.png")) {
+            try ExecutorSourceFile(json: ["path": "ui/public/logo.png", "object": .string(String(repeating: "b", count: 40)), "size": 3])
+        }
+        #expect(throws: ExecutorError.unsupportedSourceEntry("ui/public/a.txt")) {
+            try ExecutorSourceFile(json: ["path": "ui/public/a.txt", "content": "aGk=", "encoding": "base64"])
+        }
+        #expect(throws: ExecutorError.unsupportedSourceEntry("ui/public/a.txt")) {
+            try ExecutorSourceFile(json: ["path": "ui/public/a.txt", "content": "hi", "encoding": "utf-8"])
+        }
+        #expect(try ExecutorSourceFile(json: ["path": "a.txt", "content": "hi"]) == .text(path: "a.txt", content: "hi"))
     }
 
     @Test func rejectsUnreadableResults() async {

@@ -1,41 +1,30 @@
 import Foundation
 
-/// One file of an Executor app's source: text, bytes sent as base64, or a Git blob Executor keeps.
-enum ExecutorSourceFile: Equatable, Sendable {
-    case text(path: String, content: String)
-    case data(path: String, content: Data)
-    /// A file listed without its bytes; sending it back unchanged keeps it.
-    case object(path: String, object: String, size: Int)
+/// One text file of an Executor app's source. Orbit packages are text only: a base64 or object entry, as Executor
+/// lists binary files, is refused when read.
+struct ExecutorSourceFile: Equatable, Sendable {
+    var path: String
+    var content: String
 
-    var path: String {
-        switch self {
-        case .text(let path, _), .data(let path, _), .object(let path, _, _): path
-        }
+    static func text(path: String, content: String) -> ExecutorSourceFile {
+        ExecutorSourceFile(path: path, content: content)
+    }
+
+    init(path: String, content: String) {
+        self.path = path
+        self.content = content
     }
 
     var json: JSONValue {
-        switch self {
-        case .text(let path, let content): ["path": .string(path), "content": .string(content)]
-        case .data(let path, let content):
-            ["path": .string(path), "content": .string(content.base64EncodedString()), "encoding": "base64"]
-        case .object(let path, let object, let size): ["path": .string(path), "object": .string(object), "size": .int(size)]
-        }
+        ["path": .string(path), "content": .string(content)]
     }
 
     init(json: JSONValue) throws {
         guard let path = json["path"]?.string else { throw ExecutorError.unreadableResponse("source file without path") }
-        if let object = json["object"]?.string {
-            self = .object(path: path, object: object, size: json["size"]?.int ?? 0)
-        } else if let content = json["content"]?.string {
-            if json["encoding"]?.string == "base64" {
-                guard let data = Data(base64Encoded: content) else { throw ExecutorError.unreadableResponse("base64 of \(path)") }
-                self = .data(path: path, content: data)
-            } else {
-                self = .text(path: path, content: content)
-            }
-        } else {
-            throw ExecutorError.unreadableResponse("source file \(path) without content")
+        guard let content = json["content"]?.string, json["encoding"] == nil, json["object"] == nil else {
+            throw ExecutorError.unsupportedSourceEntry(path)
         }
+        self.init(path: path, content: content)
     }
 
     static func files(_ json: JSONValue?) throws -> [ExecutorSourceFile] {
