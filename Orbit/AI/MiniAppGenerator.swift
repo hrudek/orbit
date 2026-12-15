@@ -484,33 +484,40 @@ struct MiniAppGenerator: Sendable {
                                           turns: [.user(prompt.user(instruction: request.instruction, current: request.current))],
                                           request: request, schema: prompt.schema(format: format, interactive: interactive))
         var round = 0
+        var validBeforeDesignRepair: MiniAppManifest?
         while true {
-            try Task.checkCancellation()
-            progress(.writing)
-            let reply = try await provider.reply(to: conversation)
-            try Task.checkCancellation()
-            progress(.validating)
-            conversation.turns.append(.assistant(reply))
-            if let missing = ManifestExtractor.missingData(from: reply.text) {
-                throw missing
+            do {
+                try Task.checkCancellation()
+                progress(.writing)
+                let reply = try await provider.reply(to: conversation)
+                try Task.checkCancellation()
+                progress(.validating)
+                conversation.turns.append(.assistant(reply))
+                if let missing = ManifestExtractor.missingData(from: reply.text) {
+                    throw missing
+                }
+                if request.allowsHandOff, let handOff = ManifestExtractor.handOff(from: reply.text) {
+                    throw handOff
+                }
+                let issues: [String]
+                var designErrors: [String] = []
+                switch ManifestExtractor.manifest(from: reply.text) {
+                case .success(var manifest):
+                    Self.apply(request.target, to: &manifest)
+                    issues = Self.issues(in: manifest, format: format)
+                    designErrors = Self.designErrors(in: manifest)
+                    if issues.isEmpty, designErrors.isEmpty || round >= maxRepairs { return manifest }
+                    if issues.isEmpty, validBeforeDesignRepair == nil { validBeforeDesignRepair = manifest }
+                case .failure(let failure):
+                    issues = [failure.issue]
+                }
+                guard round < maxRepairs else { throw AIError.invalidOutput(issues) }
+                round += 1
+                conversation.turns.append(.repair(prompt.repair(issues + designErrors)))
+            } catch {
+                guard let validBeforeDesignRepair, !Task.isCancelled else { throw error }
+                return validBeforeDesignRepair
             }
-            if request.allowsHandOff, let handOff = ManifestExtractor.handOff(from: reply.text) {
-                throw handOff
-            }
-            let issues: [String]
-            var designErrors: [String] = []
-            switch ManifestExtractor.manifest(from: reply.text) {
-            case .success(var manifest):
-                Self.apply(request.target, to: &manifest)
-                issues = Self.issues(in: manifest, format: format)
-                designErrors = Self.designErrors(in: manifest)
-                if issues.isEmpty, designErrors.isEmpty || round >= maxRepairs { return manifest }
-            case .failure(let failure):
-                issues = [failure.issue]
-            }
-            guard round < maxRepairs else { throw AIError.invalidOutput(issues) }
-            round += 1
-            conversation.turns.append(.repair(prompt.repair(issues + designErrors)))
         }
     }
 

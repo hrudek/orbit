@@ -10,6 +10,8 @@ final class FakeProvider: AIProvider, @unchecked Sendable {
     var ignoresCancellation = false
     /// Thrown by the next replies, one each.
     var errors: [any Error] = []
+    /// Thrown by every reply after this many.
+    var failsAfter: Int?
 
     init(_ replies: [String]) {
         self.replies = replies
@@ -26,6 +28,7 @@ final class FakeProvider: AIProvider, @unchecked Sendable {
         let text = try lock.withLock {
             conversations.append(conversation)
             if !errors.isEmpty { throw errors.removeFirst() }
+            if let failsAfter, conversations.count > failsAfter { throw URLError(.notConnectedToInternet) }
             return replies.isEmpty ? "" : replies.removeFirst()
         }
         return AIReply(text: text)
@@ -353,6 +356,23 @@ struct WebAppGenerationTests {
 
     @Test func keepsAValidPageWhenDesignErrorsOutlastTheRepair() async throws {
         let provider = FakeProvider([Self.webApp(html: Self.tinyPage), Self.webApp(html: Self.tinyPage), Self.webApp()])
+        let manifest = try await generator(provider)
+            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(manifest.web?.html == Self.tinyPage)
+        #expect(provider.conversations.count == 2)
+    }
+
+    @Test func keepsAValidPageWhenTheDesignRepairReplyIsInvalid() async throws {
+        let provider = FakeProvider([Self.webApp(html: Self.tinyPage), "Sorry, no JSON this time."])
+        let manifest = try await generator(provider)
+            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(manifest.web?.html == Self.tinyPage)
+        #expect(provider.conversations.count == 2)
+    }
+
+    @Test func keepsAValidPageWhenTheDesignRepairRequestFails() async throws {
+        let provider = FakeProvider([Self.webApp(html: Self.tinyPage)])
+        provider.failsAfter = 1
         let manifest = try await generator(provider)
             .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
         #expect(manifest.web?.html == Self.tinyPage)
