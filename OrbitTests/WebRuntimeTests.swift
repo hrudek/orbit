@@ -362,7 +362,169 @@ struct WebRuntimeTests {
                      "min-height:44px", "box-sizing:border-box", "-apple-system", "light-dark("] {
             #expect(WebAppDocument.kitCSS.contains(name), "\(name)")
         }
-        #expect(!WebAppDocument.kitCSS.contains("`") && !WebAppDocument.kitCSS.contains("${"))
+        for css in [WebAppDocument.kitCSS, WebAppDocument.baseCSS, WebAppDocument.systemStyle] {
+            #expect(!css.contains("`") && !css.contains("${") && !css.contains("\\"))
+        }
+    }
+
+    /// Plain semantic HTML looks native without classes; zero specificity, so page rules win, and pages that opt
+    /// out of the base style keep only the kit.
+    @Test func plainElementsGetNativeDefaults() {
+        let base = WebAppDocument.baseCSS
+        for rule in [":where(h1){", ":where(h2){", ">:where(ul:not([class]),ol:not([class])){", ">:where(li){min-height:44px",
+                     ":where(button){padding:10px 14px",
+                     ":where(button:active){opacity:.6}", "[type=checkbox],[type=radio],[type=range]", "select,textarea){",
+                     "::-webkit-date-and-time-value", ":where(input[type=range])", ":where(textarea){", ":where(progress)",
+                     "::-webkit-progress-value{background:var(--orbit-tint)", ":where(details:not([class])>summary:not([class]))",
+                     ":where(dialog){", ":where(dialog)::backdrop", "accent-color:var(--orbit-tint)", ":where(:focus-visible)"] {
+            #expect(base.contains(rule), "\(rule)")
+        }
+        for selector in Self.selectors(base) {
+            #expect(Self.specificityOutsideWhere(selector).isEmpty, "\(selector)")
+        }
+        let page = WebAppDocument.prepare(MiniAppWeb(html: "<html><body><h1>x</h1></body></html>", baseStyle: false))
+        #expect(!page.contains("id=\"orbit-base\"") && !page.contains(":where(h1)"))
+        #expect(WebAppDocument.prepare(MiniAppWeb(html: "<h1>x</h1>")).contains(WebAppDocument.baseStyle))
+    }
+
+    /// The defaults stay out of the way of pages that style their own elements.
+    @Test func plainDefaultsLeaveStyledElementsAlone() {
+        let base = WebAppDocument.baseCSS
+        let rules = base.split(separator: "}").map(String.init)
+        func declarations(of selector: String) -> [String] {
+            rules.filter { $0.hasPrefix(selector + "{") }.map { String($0.dropFirst(selector.count + 1)) }
+        }
+        // Size attributes on images win: only images without a height get an automatic one.
+        #expect(declarations(of: ":where(img,video)") == ["max-width:100%"])
+        #expect(declarations(of: ":where(img:not([height]),video:not([height]))") == ["height:auto"])
+        // Lists, rows and details only take the grouped look without a class of their own.
+        for rule in rules where rule.contains("ul") || rule.contains("ol)") || rule.contains("details") {
+            #expect(rule.contains(":not([class])"), "\(rule)")
+        }
+        #expect(!base.contains("space-between"))
+        // A page's own height wins: buttons, fields, textareas and sliders never get a minimum height.
+        for rule in rules where rule.hasPrefix(":where(button){") || rule.contains("select,textarea){-webkit-appearance:none")
+            || rule.hasPrefix(":where(textarea){") || rule.hasPrefix(":where(input[type=range]){") {
+            #expect(!rule.contains("min-height") && !rule.contains(";height"), "\(rule)")
+        }
+        // A page's own summary marker stays the only one: the native marker is only tinted, never replaced.
+        let summary = rules.filter { $0.contains("summary") }
+        #expect(!summary.isEmpty && summary.allSatisfy { !$0.contains("::after") && !$0.contains("display:") && !$0.contains("list-style") })
+        // `hidden` keeps hiding whatever display a default gives an element; last, so it beats base and kit rules.
+        let hidden = ":where([hidden]:not([hidden=until-found])){display:none}"
+        #expect(WebAppDocument.kitCSS.hasSuffix(hidden))
+        let prepared = WebAppDocument.prepare(MiniAppWeb(html: "<textarea hidden></textarea>"))
+        #expect(prepared.range(of: hidden)!.lowerBound > prepared.range(of: ":where(textarea){")!.lowerBound)
+        // Fields are full width only as a direct child of a block container, never in a label or with a size.
+        let field = rules.first { $0.contains("select,textarea){-webkit-appearance:none") } ?? ""
+        #expect(!field.isEmpty && !field.contains("display:block") && !field.contains(";width:100%"))
+        let fullWidth = rules.filter { $0.hasSuffix("{display:block;width:100%") }
+        #expect(fullWidth.count == 1)
+        #expect(fullWidth.allSatisfy { $0.contains("input:not([size],") && $0.contains("textarea:not([cols])") && !$0.contains("label") })
+        // A field followed by its button (`<form><input> <button>Add</button></form>`) keeps sharing the row.
+        #expect(fullWidth.allSatisfy { $0.contains(":not(:has(+button,+input[type=submit],+input[type=button]))") })
+        #expect(base.contains(">:where(input,select,textarea)+:where(input,select,textarea){margin-top:12px}"))
+        // Only text-like fields in a card take the page background, not buttons, colors or files.
+        let card = rules.first { $0.hasPrefix(":where(.orbit-card) :where(input") } ?? ""
+        for type in ["checkbox", "radio", "range", "color", "file", "hidden", "button", "submit", "reset", "image"] {
+            #expect(card.contains("[type=\(type)]"), "\(type)")
+        }
+        #expect(WebAppDocument.kitCSS.contains(":where(.orbit-card .orbit-input){background:var(--orbit-bg)}"))
+    }
+
+    /// The selectors of every style rule in `css`, also inside @media and @container, without keyframe steps.
+    static func selectors(_ css: String) -> [String] {
+        var selectors: [String] = []
+        var prelude = "", depth = 0, keyframes = -1
+        for character in css {
+            switch character {
+            case "{":
+                let head = prelude.trimmingCharacters(in: .whitespaces)
+                if head.hasPrefix("@keyframes") { keyframes = depth }
+                else if !head.hasPrefix("@"), keyframes < 0 { selectors.append(head) }
+                depth += 1
+                prelude = ""
+            case "}":
+                depth -= 1
+                if depth == keyframes { keyframes = -1 }
+                prelude = ""
+            case ";":
+                prelude = ""
+            default:
+                prelude.append(character)
+            }
+        }
+        return selectors
+    }
+
+    /// The `:where(…)` groups of a selector, with balanced parentheses.
+    static func whereGroups(_ selector: String) -> [String] {
+        var groups: [String] = []
+        var rest = Substring(selector)
+        while let start = rest.range(of: ":where(") {
+            var depth = 1, index = start.upperBound
+            while depth > 0, index < rest.endIndex {
+                if rest[index] == "(" { depth += 1 } else if rest[index] == ")" { depth -= 1 }
+                index = rest.index(after: index)
+            }
+            groups.append(String(rest[start.lowerBound..<index]))
+            rest = rest[index...]
+        }
+        return groups
+    }
+
+    /// What adds specificity outside `:where(…)`: anything left but combinators and one trailing pseudo-element.
+    static func specificityOutsideWhere(_ selector: String) -> String {
+        var rest = selector
+        for group in whereGroups(selector) { rest = rest.replacingOccurrences(of: group, with: " ") }
+        return rest.split(separator: ",").map { part -> String in
+            var part = String(part)
+            if let pseudo = part.range(of: "::", options: .backwards),
+               part[pseudo.upperBound...].allSatisfy({ $0.isLetter || $0 == "-" }) {
+                part.removeSubrange(pseudo.lowerBound...)
+            }
+            return part.filter { !" >+~".contains($0) }
+        }.joined()
+    }
+
+    @Test func zeroSpecificityCheckFindsLeaks() {
+        #expect(Self.specificityOutsideWhere(":where(input):focus-visible") == ":focus-visible")
+        #expect(Self.specificityOutsideWhere(":where(.a) .b") == ".b")
+        #expect(Self.specificityOutsideWhere(":where(.a)>:where(li+li)").isEmpty)
+        #expect(Self.specificityOutsideWhere(":where(dialog)::backdrop").isEmpty)
+        #expect(Self.specificityOutsideWhere(":where(*),:where(*)::before,:where(*)::after").isEmpty)
+        #expect(Self.selectors("@media (x){:where(a){b:c}}@keyframes k{from{o:1}to{o:0}}:where(d){e:f}") == [":where(a)", ":where(d)"])
+    }
+
+    @Test func kitCoversNativeControlsAndWideLayouts() {
+        let kit = WebAppDocument.kitCSS
+        for name in [".orbit-switch", ".orbit-switch:checked", ".orbit-segmented", ":has(input:checked)", "[aria-pressed=true]",
+                     ".orbit-search", ".orbit-chevron", ".orbit-grid", ".orbit-stat", ".orbit-stat-value", ".orbit-stat-label",
+                     ".orbit-badge", ".orbit-badge.secondary", ".orbit-section-footer", "dialog.orbit-sheet", ":focus-visible",
+                     ".orbit-segmented>:active", ".orbit-page", ".orbit-page.wide", ".orbit-columns", ".orbit-split",
+                     "container-type:inline-size", "@container (min-width:40rem)", "@media (prefers-reduced-motion:reduce)",
+                     "--orbit-fill:", "--orbit-content-width:"] {
+            #expect(kit.contains(name), "\(name)")
+        }
+        let selectors = Self.selectors(kit)
+        #expect(selectors.count > 50)
+        for selector in selectors {
+            #expect(Self.specificityOutsideWhere(selector).isEmpty, "\(selector)")
+            #expect(!selector.contains("::") || !Self.whereGroups(selector).contains { $0.contains("::") },
+                    "a pseudo-element inside :where() drops the selector: \(selector)")
+        }
+        let script = WebAppDocument.layoutScript
+        #expect(script.contains("--orbit-content-width") && script.contains("\"orbit-wide\", width >= \(WebAppDocument.wideContentWidth))"))
+        #expect(script.contains("\"resize\"") && script.contains("\"orbit-theme\"") && !script.contains("__ORBIT_WIDE__"))
+    }
+
+    /// On the iPhone Duo's inner display the page keeps clear of the system column even where the safe area
+    /// reports less; elsewhere (column width 0) the safe area alone counts.
+    @Test func rightInsetCoversTheSystemColumn() {
+        #expect(WebAppTheme.rightInset(safeArea: 0, systemColumn: 56) == 56)
+        #expect(WebAppTheme.rightInset(safeArea: 62, systemColumn: 56) == 62)
+        #expect(WebAppTheme.rightInset(safeArea: 0, systemColumn: 0) == 0)
+        #expect(WebAppTheme.rightInset(safeArea: 47, systemColumn: 0) == 47)
     }
 
     /// The agent skill's test harness injects the same kit, so a page looks there as it does in Orbit.
@@ -370,6 +532,9 @@ struct WebRuntimeTests {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let skill = try String(contentsOf: root.appending(path: "integrations/executor-orbit/skills/agent-webapp/SKILL.md"), encoding: .utf8)
         #expect(skill.contains(WebAppDocument.kitCSS))
+        #expect(skill.contains(WebAppDocument.baseStyle))
+        #expect(skill.contains(WebAppDocument.systemStyle))
+        #expect(skill.contains(WebAppDocument.layoutScript))
         #expect(skill.contains(WebAppDocument.viewport))
     }
 
@@ -531,7 +696,8 @@ struct WebRuntimeTests {
         let universal = ":where(*,*::before,*::after){box-sizing:border-box}"
         #expect(!bare.contains(universal))
         #expect(based.contains(universal))
-        #expect(WebAppDocument.kitCSS.contains(":where(.orbit-list,.orbit-row,.orbit-card,.orbit-button,.orbit-input,.orbit-checkbox){box-sizing:border-box}"))
+        #expect(WebAppDocument.kitCSS.hasPrefix(":where(.orbit-list,.orbit-row,.orbit-card,.orbit-button,.orbit-input,.orbit-checkbox,"))
+        #expect(WebAppDocument.kitCSS.contains(".orbit-page){box-sizing:border-box}"))
         #expect(!WebAppDocument.systemStyle.contains("user-select:none!important;-webkit-user-drag"))
         #expect(WebAppDocument.systemStyle.contains("img:not([draggable=true]),a:not([draggable=true]){-webkit-user-drag:none}"))
     }

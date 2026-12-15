@@ -55,45 +55,112 @@ enum WebAppDocument {
     <style id="orbit-system">\(systemStyle)</style>
     """
 
-    /// Orbit's element defaults, before the page's own CSS; zero specificity so any page rule wins.
+    /// Orbit's element defaults, before the page's own CSS; zero specificity so any page rule wins. Plain HTML
+    /// (headings, top-level lists, buttons, fields, progress, details, dialog) already looks native with them.
     /// `web.baseStyle: false` leaves them out.
-    static let baseStyle = """
-    <style id="orbit-base">:where(*,*::before,*::after){box-sizing:border-box}:where(html){background:transparent;color:var(--orbit-text);font-size:var(--orbit-font-size,17px)}\
+    static let baseCSS = """
+    :where(*,*::before,*::after){box-sizing:border-box}\
+    :where(html){background:transparent;color:var(--orbit-text);font-size:var(--orbit-font-size,17px);\
+    accent-color:var(--orbit-tint)}\
     :where(body){margin:0;padding:calc(var(--orbit-safe-top,0px) + 12px) calc(var(--orbit-safe-right,0px) + 16px) \
     calc(var(--orbit-safe-bottom,0px) + 16px) calc(var(--orbit-safe-left,0px) + 16px)}\
-    :where(a){color:var(--orbit-tint)}:where(button){font:inherit;color:var(--orbit-tint);background:var(--orbit-surface);\
-    border:0;border-radius:var(--orbit-radius);padding:10px 14px}</style>
+    :where(a){color:var(--orbit-tint)}\
+    :where(h1){font-size:2em;font-weight:700;letter-spacing:-0.02em;margin:0.1em 0 0.4em}\
+    :where(h2){font-size:1.3em;font-weight:700;letter-spacing:-0.01em;margin:1.1em 0 0.4em}\
+    :where(h3){font-size:1em;font-weight:600;margin:1em 0 0.3em}\
+    :where(img,video){max-width:100%}:where(img:not([height]),video:not([height])){height:auto}\
+    :where(hr){height:0.5px;margin:16px 0;border:0;background:var(--orbit-separator)}\
+    :where(body,main,section,article,.orbit-page)>:where(ul:not([class]),ol:not([class])){margin:0 0 1em;padding:0;overflow:hidden;\
+    background:var(--orbit-surface);border-radius:var(--orbit-radius)}\
+    :where(body,main,section,article,.orbit-page)>:where(ul:not([class])){list-style:none}\
+    :where(body,main,section,article,.orbit-page)>:where(ol:not([class])){list-style:decimal inside}\
+    :where(body,main,section,article,.orbit-page)>:where(ul:not([class]),ol:not([class]))>:where(li){min-height:44px;padding:11px 16px}\
+    :where(body,main,section,article,.orbit-page)>:where(ul:not([class]),ol:not([class]))>:where(li+li){box-shadow:inset 0 0.5px 0 var(--orbit-separator)}\
+    :where(button){padding:10px 14px;border:0;border-radius:var(--orbit-radius);font:inherit;\
+    color:var(--orbit-tint);background:var(--orbit-surface);transition:opacity .15s}\
+    :where(button:active){opacity:.6}:where(button:disabled){opacity:.4}\
+    :where(:focus-visible){outline:2px solid var(--orbit-tint);outline-offset:2px}\
+    :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],\
+    [type=submit],[type=reset],[type=image]),select,textarea){-webkit-appearance:none;appearance:none;\
+    max-width:100%;padding:10px 14px;border:0;border-radius:var(--orbit-radius);\
+    background-color:var(--orbit-surface);color:var(--orbit-text);font:inherit;font-size:max(16px,1em)}\
+    :where(body,main,section,article,form,fieldset,.orbit-page,.orbit-stack,.orbit-card)>:where(input:not([size],\
+    [type=checkbox],[type=radio],[type=color],[type=file],[type=hidden],[type=button],[type=submit],[type=reset],\
+    [type=image]),select,textarea:not([cols])):where(:not(:has(+button,+input[type=submit],+input[type=button]))){\
+    display:block;width:100%}\
+    :where(body,main,section,article,form,fieldset,.orbit-page,.orbit-card)>:where(input,select,textarea)+\
+    :where(input,select,textarea){margin-top:12px}\
+    :where(.orbit-card) :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],\
+    [type=hidden],[type=button],[type=submit],[type=reset],[type=image]),select,textarea){background-color:var(--orbit-bg)}\
+    :where(input:focus-visible,select:focus-visible,textarea:focus-visible){outline-offset:-2px}\
+    :where(input,textarea)::placeholder{color:var(--orbit-secondary)}\
+    :where(input)::-webkit-date-and-time-value{text-align:left}\
+    :where(select){padding-right:36px;background-repeat:no-repeat;background-position:right 14px center;\
+    background-size:10px 16px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
+    viewBox='0 0 10 16' fill='transparent' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' \
+    stroke-linejoin='round'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3'/%3E%3C/svg%3E")}\
+    :where(textarea){resize:vertical;line-height:1.35}\
+    :where(input[type=range]){margin:0}\
+    :where(progress){-webkit-appearance:none;appearance:none;display:block;width:100%;height:4px;border:0;\
+    border-radius:2px;overflow:hidden;background:var(--orbit-fill)}\
+    :where(progress)::-webkit-progress-bar{background:var(--orbit-fill)}\
+    :where(progress)::-webkit-progress-value{background:var(--orbit-tint);border-radius:2px}\
+    :where(details:not([class])){margin:0 0 1em;padding:0 16px;background:var(--orbit-surface);border-radius:var(--orbit-radius)}\
+    :where(details:not([class])[open]){padding-bottom:12px}\
+    :where(details:not([class])>summary:not([class])){min-height:44px;padding:11px 0;font-weight:500}\
+    :where(details:not([class])>summary:not([class]))::marker{color:var(--orbit-secondary)}\
+    :where(details:not([class])>summary:not([class]))::-webkit-details-marker{color:var(--orbit-secondary)}\
+    :where(dialog){width:min(calc(100% - 32px),30rem);max-height:calc(100% - var(--orbit-safe-top,0px) - \
+    var(--orbit-safe-bottom,0px) - 32px);padding:20px;border:0;border-radius:calc(var(--orbit-radius) + 6px);\
+    background:var(--orbit-surface);color:var(--orbit-text);box-shadow:0 10px 40px rgba(0,0,0,.25)}\
+    :where(dialog)::backdrop{background:rgba(0,0,0,.35)}
     """
 
-    /// Orbit's component kit (docs/orbit.d.ts lists the classes), always present: the reset, the system font,
-    /// fallback theme variables, safe-area helpers and list, card, button, input and checkbox styles in Orbit's
-    /// look. Zero specificity, after the base style, so the page's own rules still win.
+    static let baseStyle = "<style id=\"orbit-base\">\(baseCSS)</style>"
+
+    /// Orbit's component kit (docs/orbit.d.ts lists the classes), always present: the system font, fallback theme
+    /// variables, safe-area helpers, layout helpers that adapt to the available width, and lists, cards, buttons,
+    /// fields, switches, segmented controls, stats, badges and sheets in Orbit's look. Zero specificity, after the
+    /// base style, so the page's own rules still win. Text sizes and layout widths are in em/rem, so they follow
+    /// Dynamic Type.
     static let kitCSS = """
-    :where(.orbit-list,.orbit-row,.orbit-card,.orbit-button,.orbit-input,.orbit-checkbox){box-sizing:border-box}\
+    :where(.orbit-list,.orbit-row,.orbit-card,.orbit-button,.orbit-input,.orbit-checkbox,.orbit-switch,\
+    .orbit-segmented,.orbit-search,.orbit-stat,.orbit-page){box-sizing:border-box}\
     :where(:root){--orbit-tint:#007aff;--orbit-bg:light-dark(#f2f2f7,#000);--orbit-surface:light-dark(#fff,#1c1c1e);\
     --orbit-text:light-dark(#000,#fff);--orbit-secondary:light-dark(#6c6c70,#98989f);--orbit-radius:12px;\
     --orbit-separator:color-mix(in srgb,var(--orbit-secondary) 28%,transparent);\
-    --orbit-destructive:light-dark(#ff3b30,#ff453a);color-scheme:light dark;\
+    --orbit-fill:color-mix(in srgb,var(--orbit-secondary) 16%,transparent);\
+    --orbit-destructive:light-dark(#ff3b30,#ff453a);--orbit-content-width:100vw;color-scheme:light dark;\
     font-family:-apple-system,system-ui,"SF Pro Text","Helvetica Neue",sans-serif;line-height:1.3}\
     :where(.orbit-safe){padding:var(--orbit-safe-top,0px) var(--orbit-safe-right,0px) var(--orbit-safe-bottom,0px) \
     var(--orbit-safe-left,0px)}\
     :where(.orbit-safe-top){padding-top:var(--orbit-safe-top,0px)}\
     :where(.orbit-safe-bottom){padding-bottom:var(--orbit-safe-bottom,0px)}\
+    :where(.orbit-page){width:100%;max-width:42rem;margin-inline:auto;container-type:inline-size}\
+    :where(.orbit-page.wide){max-width:72rem}\
+    :where(.orbit-columns){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:16px;\
+    align-items:start}\
+    :where(.orbit-split){display:grid;gap:16px;align-items:start}\
+    @container (min-width:40rem){:where(.orbit-split){grid-template-columns:minmax(16rem,2fr) 3fr}}\
     :where(.orbit-stack){display:flex;flex-direction:column;gap:16px}\
     :where(.orbit-title){font-size:2em;font-weight:700;letter-spacing:-0.02em;margin:4px 0 0}\
     :where(.orbit-section-header){font-size:0.8em;font-weight:500;text-transform:uppercase;letter-spacing:0.04em;\
     color:var(--orbit-secondary);margin:20px 16px 6px}\
+    :where(.orbit-section-footer){font-size:0.8em;color:var(--orbit-secondary);margin:6px 16px 20px}\
     :where(.orbit-list){display:flex;flex-direction:column;background:var(--orbit-surface);\
     border-radius:var(--orbit-radius);overflow:hidden;margin:0;padding:0;list-style:none}\
     :where(.orbit-row){display:flex;align-items:center;gap:12px;min-height:44px;padding:11px 16px;width:100%;\
     margin:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left}\
     :where(.orbit-row+.orbit-row){box-shadow:inset 0 0.5px 0 var(--orbit-separator)}\
-    :where(button.orbit-row:active,a.orbit-row:active,label.orbit-row:active){background:var(--orbit-separator)}\
+    :where(button.orbit-row:active,a.orbit-row:active,label.orbit-row:active){background:var(--orbit-separator);opacity:1}\
     :where(a.orbit-row){text-decoration:none}\
     :where(.orbit-row-body){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}\
     :where(.orbit-row-title){overflow-wrap:anywhere}\
     :where(.orbit-row-detail){font-size:0.82em;color:var(--orbit-secondary)}\
     :where(.orbit-row-accessory){color:var(--orbit-secondary);font-size:0.9em;flex:none}\
+    :where(.orbit-chevron){flex:none;color:var(--orbit-secondary)}\
+    :where(.orbit-chevron)::after{content:"";display:inline-block;width:0.5em;height:0.5em;margin-left:0.4em;\
+    border:solid currentColor;border-width:2px 2px 0 0;opacity:.6;transform:rotate(45deg);vertical-align:0.1em}\
     :where(.orbit-card){background:var(--orbit-surface);border-radius:var(--orbit-radius);padding:16px}\
     :where(.orbit-button){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;\
     padding:0 18px;border:0;border-radius:var(--orbit-radius);font:inherit;font-weight:600;\
@@ -101,21 +168,71 @@ enum WebAppDocument {
     :where(.orbit-button.secondary){background:var(--orbit-surface);color:var(--orbit-tint)}\
     :where(.orbit-button.destructive){background:var(--orbit-surface);color:var(--orbit-destructive)}\
     :where(.orbit-button:active){opacity:.6}:where(.orbit-button:disabled){opacity:.4}\
+    :where(.orbit-button:focus-visible,.orbit-stat:focus-visible,.orbit-switch:focus-visible,\
+    .orbit-checkbox:focus-visible,.orbit-card:focus-visible){\
+    outline:2px solid var(--orbit-tint);outline-offset:2px}\
+    :where(.orbit-row:focus-visible,.orbit-segmented>:focus-visible){outline:2px solid var(--orbit-tint);outline-offset:-2px}\
     :where(.orbit-input){display:block;width:100%;min-height:44px;padding:10px 14px;border:0;\
     border-radius:var(--orbit-radius);background:var(--orbit-surface);color:var(--orbit-text);font:inherit;font-size:max(16px,1em)}\
-    :where(.orbit-input::placeholder){color:var(--orbit-secondary)}\
+    :where(.orbit-input)::placeholder{color:var(--orbit-secondary)}\
+    :where(.orbit-card .orbit-input){background:var(--orbit-bg)}\
     :where(.orbit-input:focus){outline:2px solid var(--orbit-tint);outline-offset:-2px}\
+    :where(.orbit-search){-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:44px;\
+    padding:10px 14px 10px 2.4em;border:0;border-radius:999px;color:var(--orbit-text);font:inherit;font-size:max(16px,1em);\
+    background:var(--orbit-fill) no-repeat 0.85em center/1.1em;background-image:url("data:image/svg+xml,%3Csvg \
+    xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='transparent' stroke='%238e8e93' stroke-width='2' \
+    stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l3.5 3.5'/%3E%3C/svg%3E")}\
+    :where(.orbit-search)::placeholder{color:var(--orbit-secondary)}\
+    :where(.orbit-search)::-webkit-search-decoration{display:none}\
+    :where(.orbit-search:focus){outline:2px solid var(--orbit-tint);outline-offset:-2px}\
     :where(.orbit-checkbox){-webkit-appearance:none;appearance:none;flex:none;width:24px;height:24px;margin:0;\
     border-radius:50%;border:2px solid var(--orbit-separator);background:transparent center/14px no-repeat;\
     transition:background-color .15s}\
     :where(.orbit-checkbox:checked){border-color:var(--orbit-tint);background-color:var(--orbit-tint);\
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath \
     d='M2.5 7.5l3 3 6-7' fill='transparent' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}\
+    :where(.orbit-switch){-webkit-appearance:none;appearance:none;flex:none;width:51px;height:31px;margin:0;\
+    border:0;border-radius:16px;background:light-dark(#e9e9ea,#39393d) no-repeat left center/31px 31px;\
+    background-image:radial-gradient(circle,#fff 0 12.5px,rgba(0,0,0,.14) 13px,transparent 15px);\
+    transition:background-color .2s,background-position .2s}\
+    :where(.orbit-switch:checked){background-color:light-dark(#34c759,#30d158);background-position:right center}\
+    :where(.orbit-switch:disabled){opacity:.4}\
+    :where(.orbit-segmented){display:flex;gap:2px;padding:2px;border-radius:999px;background:var(--orbit-fill)}\
+    :where(.orbit-segmented>*){position:relative;flex:1 1 0;min-width:0;display:flex;align-items:center;\
+    justify-content:center;min-height:44px;margin:0;padding:0 12px;border:0;border-radius:999px;background:transparent;\
+    color:var(--orbit-text);font:inherit;font-size:0.9em;font-weight:500;text-align:center;opacity:1;\
+    transition:background-color .2s}\
+    :where(.orbit-segmented input){position:absolute;width:0;height:0;margin:0;opacity:0;pointer-events:none}\
+    :where(.orbit-segmented>:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.selected,:has(input:checked))){\
+    background:light-dark(#fff,#636366);box-shadow:0 1px 4px rgba(0,0,0,.12);font-weight:600}\
+    :where(.orbit-segmented>:active){opacity:.6}\
+    :where(.orbit-grid){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));gap:12px}\
+    :where(.orbit-stat){display:flex;flex-direction:column;gap:4px;min-width:0;padding:14px 16px;border:0;\
+    border-radius:var(--orbit-radius);background:var(--orbit-surface);color:inherit;font:inherit;text-align:left;\
+    text-decoration:none}\
+    :where(.orbit-stat-value){font-size:1.75em;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;\
+    overflow-wrap:anywhere}\
+    :where(.orbit-stat-label){font-size:0.82em;font-weight:500;color:var(--orbit-secondary)}\
+    :where(button.orbit-stat:active,a.orbit-stat:active,button.orbit-card:active,a.orbit-card:active){opacity:.6}\
+    :where(.orbit-badge){display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:1.6em;\
+    height:1.6em;padding:0 0.5em;border-radius:999px;background:var(--orbit-tint);color:#fff;font-size:0.8em;\
+    font-weight:600;line-height:1;font-variant-numeric:tabular-nums}\
+    :where(.orbit-badge.secondary){background:var(--orbit-fill);color:var(--orbit-secondary)}\
+    :where(.orbit-badge.destructive){background:var(--orbit-destructive)}\
+    :where(dialog.orbit-sheet){width:auto;max-width:none;max-height:calc(100% - var(--orbit-safe-top,0px) - 12px);\
+    margin:auto max(var(--orbit-safe-right,0px),calc((100% - 40rem)/2)) 0 max(var(--orbit-safe-left,0px),calc((100% - 40rem)/2));\
+    padding:20px 16px calc(var(--orbit-safe-bottom,0px) + 20px);border:0;\
+    border-radius:calc(var(--orbit-radius) + 10px) calc(var(--orbit-radius) + 10px) 0 0;\
+    background:var(--orbit-surface);color:var(--orbit-text)}\
+    :where(dialog.orbit-sheet[open]){animation:orbit-sheet-in .3s cubic-bezier(.2,.8,.2,1)}\
     :where(.orbit-empty){display:flex;flex-direction:column;align-items:center;gap:6px;padding:48px 24px;\
     text-align:center;color:var(--orbit-secondary)}\
     :where(.orbit-empty strong){color:var(--orbit-text);font-size:1.1em}\
     :where(.orbit-loading){color:var(--orbit-secondary);animation:orbit-pulse 1.2s ease-in-out infinite alternate}\
-    @keyframes orbit-pulse{from{opacity:1}to{opacity:.4}}
+    @keyframes orbit-pulse{from{opacity:1}to{opacity:.4}}\
+    @keyframes orbit-sheet-in{from{transform:translateY(100%)}}\
+    @media (prefers-reduced-motion:reduce){:where(*),:where(*)::before,:where(*)::after{transition:none;animation:none}}\
+    :where([hidden]:not([hidden=until-found])){display:none}
     """
 
     static let kitStyle = "<style id=\"orbit-kit\">\(kitCSS)</style>"
@@ -139,6 +256,27 @@ enum WebAppDocument {
       for (const type of ["gesturestart", "gesturechange"]) document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
     })();
     """#.replacingOccurrences(of: "__ORBIT_VIEWPORT__", with: viewport)
+
+    /// Content at least this wide (CSS px between the safe-area insets) gets `orbit-wide` on `<html>`.
+    static let wideContentWidth = 600
+
+    /// The user script, after the bridge, that keeps `--orbit-content-width` (the width between the left and right
+    /// safe-area insets) and the `orbit-wide` class on `<html>` in step with the page on rotate, fold and theme changes.
+    static let layoutScript = #"""
+    (() => {
+      "use strict";
+      const root = document.documentElement;
+      const inset = (name) => parseFloat(getComputedStyle(root).getPropertyValue(name)) || 0;
+      const update = () => {
+        const width = Math.max(0, Math.round(root.clientWidth - inset("--orbit-safe-left") - inset("--orbit-safe-right")));
+        root.style.setProperty("--orbit-content-width", width + "px");
+        // A class set while the parser has not reached <html> would replace the page's own class attribute.
+        if (document.readyState !== "loading") root.classList.toggle("orbit-wide", width >= __ORBIT_WIDE__);
+      };
+      update();
+      for (const type of ["DOMContentLoaded", "resize", "orbit-theme"]) window.addEventListener(type, update);
+    })();
+    """#.replacingOccurrences(of: "__ORBIT_WIDE__", with: String(wideContentWidth))
 
     /// The page with Orbit's head in front of everything but the doctype. A `<meta>` before `<html>` still lands
     /// in the head, so the policy applies before the page's first tag.
@@ -288,6 +426,12 @@ struct WebAppTheme: Equatable {
     var fontSize: Double
     /// The insets the page should keep clear (status bar, Orbit's floating bar, home indicator), in points.
     var safeArea: (top: Double, right: Double, bottom: Double, left: Double)
+
+    /// The right inset a page keeps clear: on the iPhone Duo's inner display the system column, which the safe
+    /// area does not always report (in landscape it reads 0), so whichever is wider; elsewhere the safe area.
+    static func rightInset(safeArea trailing: Double, systemColumn: Double) -> Double {
+        max(trailing, systemColumn)
+    }
 
     static func == (lhs: WebAppTheme, rhs: WebAppTheme) -> Bool {
         lhs.json == rhs.json
