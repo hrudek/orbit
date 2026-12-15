@@ -54,8 +54,11 @@ struct MiniAppScreen: View {
             .safeAreaBar(edge: .top, spacing: 0) {
                 if !hasSystemColumn { bar }
             }
-            .navigationTitle(hasSystemColumn ? app.name : "")
+            // On the Duo the navigation bar only hosts the column's items: no title and no scroll edge effect, so
+            // the content runs to the top edge with no header band. Home's bar has the same inline, untitled
+            // state, so going back changes nothing in the column. Elsewhere the floating bar keeps its effect.
             .navigationBarTitleDisplayMode(.inline)
+            .scrollEdgeEffectHidden(hasSystemColumn, for: .top)
             .modifier(SystemColumnToolbar(visible: hasSystemColumn, canGoHome: true, canGoBack: canGoBack,
                                           back: close, home: home) { columnActions })
             .background { background }

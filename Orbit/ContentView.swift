@@ -361,6 +361,9 @@ struct ContentView: View {
                         }
                     }
                     .containerBackground(.clear, for: .navigation)
+                    // Inline like a mini-app's bar: an automatic (large) title mode here would resize the Duo's
+                    // system bar on the way back to Home, so the column jumped once after the transition.
+                    .navigationBarTitleDisplayMode(.inline)
                     .modifier(systemColumn(visible: column))
                     .environment(\.miniAppZoom, miniAppZoom)
                     .navigationDestination(for: OrbitDestination.self) { destination in

@@ -107,6 +107,8 @@ private struct WebAppContainer: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.close = close
         coordinator.update(theme: theme)
+        // The page scrolls in UIKit, out of reach of SwiftUI's `scrollEdgeEffectHidden`: on the Duo no header band.
+        webView.scrollView.topEdgeEffect.isHidden = context.environment.orbitSystemColumn
     }
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: WebAppCoordinator) {
