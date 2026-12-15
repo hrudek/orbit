@@ -124,8 +124,8 @@ public struct MiniAppWeb: Codable, Hashable, Sendable {
 
     public var bridgeVersion: Int
     public var html: String
-    /// Every action id the page may run with `orbit.actions.run`. Like `dataBindings` for data: the
-    /// grant sheet lists them, and anything else is refused.
+    /// Reserved: action ids a later bridge version may let the page run. Bridge version 1 has no way to
+    /// run them; validators accept only health, calendar and reminders ids.
     public var actions: [String]
     /// Orbit's baseline stylesheet before the page's own CSS; `false` leaves the page unstyled.
     public var baseStyle: Bool?

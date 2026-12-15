@@ -86,7 +86,7 @@ is a sample; Orbit installs each new version of it once.
 |---|---|---|
 | `bridgeVersion` | `1` | The `window.orbit` API version the page uses. A newer value is rejected like a newer `formatVersion`. |
 | `html` | string | One HTML document with `<html>` or `<body>`; it may load files over https. At most 262 144 UTF-8 bytes; aim for 64 KB. |
-| `actions` | action ids | Optional. Every action the page may run: only `health.*`, `calendar.*` and `reminders.*` actions. |
+| `actions` | action ids | Reserved: bridge version 1 cannot run actions; leave it out. |
 | `baseStyle` | boolean | Optional. `false` leaves out Orbit's element defaults (body padding, headings, lists, buttons, form fields, details, dialog); the native rules and the component kit stay. |
 
 Every page gets Orbit's native rules: a fixed viewport without zoom, selection only in inputs, no tap highlight or callout. It also gets the `orbit-*` component kit (lists, rows, cards, buttons, inputs, round checkboxes, switches, segmented controls, search fields, stat tiles, badges, sheets, empty states, and `orbit-page`/`orbit-split`/`orbit-columns` layouts that adapt to the unfolded iPhone Duo), listed in [`orbit.d.ts`](orbit.d.ts). `<body>` is padded by `--orbit-safe-*` (unfolded, `--orbit-safe-right` covers the Duo's system column); `<html>` gets the class `orbit-wide` from 600 px content width and `--orbit-content-width`.
