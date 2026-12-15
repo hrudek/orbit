@@ -107,8 +107,11 @@ no full-screen app. `widgets` needs at least one family; everything else (`dataB
 `symbol`, `summary`) is as in version 1, and the widget layouts are the same read-only components.
 Leave out `state`: nothing on a widget writes. Orbit lists such an item under "Widgets" on the Apps
 screen and opens it as a preview of its widget families with a hint how to add it to the Home
-Screen; the widget picker offers it like any app with widgets, the Apple Watch does not get it.
-When a request asks for a widget and not an app ("baue mir ein Widget"), the generator writes one.
+Screen; the widget picker offers it like any app with widgets, and the Apple Watch offers its
+accessory families as complications (opened in the watch app it only says so). When a request asks
+for a widget and neither an app (App, Webapp, Dashboard …) nor something to log, count or tick off
+("baue mir ein Widget"), the generator writes one; anything else gets an app with widgets. An edit
+that asks for an app turns it into one.
 A version 2 manifest with a `layout` but no `web` is invalid (`web` is reported missing).
 
 ## Components

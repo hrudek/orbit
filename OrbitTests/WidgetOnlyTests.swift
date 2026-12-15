@@ -31,10 +31,13 @@ struct WidgetOnlyTests {
         #expect(MiniAppValidator.issues(in: try Self.fixture("v2-missing-web.json")).first?.path == "web")
     }
 
-    @Test func watchDoesNotGetWidgetOnlyItems() throws {
+    @Test func watchGetsWidgetOnlyItemsForComplications() throws {
+        let widget = try Self.fixture()
         let steps = try Fixtures.stepsManifest()
-        let payload = WatchPayload(miniApps: [try Self.fixture(), steps], snapshot: DataSnapshot())
-        #expect(payload.miniApps.map(\.id) == [steps.id])
+        let payload = WatchPayload(miniApps: [widget, steps], snapshot: DataSnapshot())
+        #expect(payload.miniApps.map(\.id) == [widget.id, steps.id])
+        let restored = try #require(WatchPayload(context: try payload.context()))
+        #expect(restored.miniApps.first?.isWidgetOnly == true)
     }
 
     @Test func widgetPickerOffersWidgetOnlyItems() throws {
@@ -60,15 +63,21 @@ struct WidgetOnlyTests {
     }
 
     @Test func widgetRequestsBecomeWidgetOnly() throws {
-        for text in ["Baue mir ein Widget", "baue mir ein widget mit meinen Schritten", "Make a widget showing my sleep",
-                     "Ein Lockscreen-Widget für Schritte", "Zwei Widgets für meinen Schlaf"] {
+        for text in ["Baue mir ein Widget", "baue mir ein Widget für meine Schritte", "Make a widget showing my sleep",
+                     "Ein Lockscreen-Widget für Schritte", "Zwei Widgets für meinen Schlaf", "Ein Schrittwidget",
+                     "Ein Widget für die Apple Watch"] {
             #expect(MiniAppPrompt.format(instruction: text, current: nil) == .widget, "\(text)")
         }
-        for text in ["Eine App mit Widget für Schritte", "Schritte-App mit Widget", "an app and a widget for water",
-                     "Steps on my lock screen"] {
+        for text in ["Eine App mit Widget für Schritte", "App mit Widget", "Widget für meine App", "Schritte-App mit Widget",
+                     "an app and a widget for water", "Steps on my lock screen", "Ein Widget, mit dem ich meine Gläser Wasser zähle",
+                     "Wasser-Tracker mit Widget", "a widget to log my water intake", "Ein Widget für meine Wetterapp",
+                     "Ein Widget und eine Webapp", "Ein Widget und ein Dashboard", "Ein Widget zum Abhaken"] {
             #expect(MiniAppPrompt.format(instruction: text, current: nil) == .layout, "\(text)")
         }
-        #expect(MiniAppPrompt.format(instruction: "Mach es blau", current: try Self.fixture()) == .widget)
+        let widget = try Self.fixture()
+        #expect(MiniAppPrompt.format(instruction: "Mach es blau", current: widget) == .widget)
+        #expect(MiniAppPrompt.format(instruction: "Mach daraus eine App zum Eintragen", current: widget) == .layout)
+        #expect(MiniAppPrompt.format(instruction: "Mach daraus eine Webapp", current: widget) == .layout)
     }
 
     @Test func widgetRequestsStayInOrbit() {
@@ -104,6 +113,7 @@ struct WidgetOnlyTests {
         #expect(manifest.isWidgetOnly && manifest.widgets.families == [.systemSmall])
         #expect(provider.conversations[0].system == prompt.widgetSystem)
         #expect(provider.conversations[0].schema == prompt.widgetSchema)
+        #expect(provider.conversations[0].turns == [.user("Create a new widget:\n\(request.instruction)")])
     }
 
     @Test func aWidgetRequestAnsweredWithAnAppIsRepaired() throws {

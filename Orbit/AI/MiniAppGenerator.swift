@@ -482,20 +482,37 @@ struct MiniAppPrompt: Sendable {
         "protokollier", "zähl", "tagebuch", "notier", "aufschreib", "trinken", "trinke", "trinkt",
     ]
 
-    /// Whole words that ask for an app; a request that names one and a widget gets an app with widgets.
-    static let appWords: Set<String> = ["app", "apps", "miniapp", "anwendung", "anwendungen", "application", "programm"]
+    /// Words that ask for an app: any word ending in "app" or "apps" ("App", "Wetterapp", "Webapp"), a dashboard,
+    /// or one of these.
+    static let appWords: Set<String> = ["anwendung", "anwendungen", "application", "programm"]
 
-    /// A request for a widget and not an app ("baue mir ein Widget", "a lock screen widget for my steps"): it
-    /// becomes a widget-only item.
+    static func isAppWord(_ word: String) -> Bool {
+        appWords.contains(word) || word.hasSuffix("app") || word.hasSuffix("apps") || word.contains("dashboard")
+    }
+
+    static func asksForApp(_ instruction: String) -> Bool {
+        words(instruction).contains(where: isAppWord)
+    }
+
+    /// A widget, and neither an app nor anything to log, count or tick off (widgets cannot write): "baue mir ein
+    /// Widget", "ein Schrittwidget". Anything else stays an app with widgets.
     static func asksForWidgetOnly(_ instruction: String) -> Bool {
-        let words = instruction.lowercased().split { !$0.isLetter }.map(String.init)
-        return words.contains { $0.hasPrefix("widget") } && !words.contains { appWords.contains($0) }
+        let words = words(instruction)
+        let widget = words.contains { $0.contains("widget") }
+        return widget && !words.contains(where: isAppWord) && !isInteractive(instruction: instruction, current: nil)
+    }
+
+    private static func words(_ instruction: String) -> [String] {
+        instruction.lowercased().split { !$0.isLetter }.map(String.init)
     }
 
     /// A web app for new apps and dashboards; a layout for apps with widgets, apps that write, and edits of a layout
     /// app; only widgets when the request asks for a widget and not an app.
     static func format(instruction: String, current: MiniAppManifest?) -> MiniAppFormat {
-        if let current { return current.isWebApp ? .web : current.isWidgetOnly ? .widget : .layout }
+        if let current {
+            if current.isWidgetOnly { return asksForApp(instruction) ? .layout : .widget }
+            return current.isWebApp ? .web : .layout
+        }
         if asksForWidgetOnly(instruction) { return .widget }
         let text = instruction.lowercased()
         if text.contains("lock screen") || text.contains("home screen") || text.contains("apple watch") { return .layout }
@@ -506,9 +523,9 @@ struct MiniAppPrompt: Sendable {
         return declarative ? .layout : .web
     }
 
-    func user(instruction: String, current: MiniAppManifest?) -> String {
+    func user(instruction: String, current: MiniAppManifest?, format: MiniAppFormat = .layout) -> String {
         guard let current, let json = try? current.encoded() else {
-            return "Create a new app:\n\(instruction)"
+            return "Create a new \(format == .widget ? "widget" : "app"):\n\(instruction)"
         }
         return """
         This is the current manifest:
@@ -623,7 +640,7 @@ struct MiniAppGenerator: Sendable {
         }
         if request.allowsHandOff, format != .widget { system += "\n\n" + MiniAppPrompt.handOffRule(format: format) }
         var conversation = AIConversation(system: system,
-                                          turns: [.user(prompt.user(instruction: request.instruction, current: request.current))],
+                                          turns: [.user(prompt.user(instruction: request.instruction, current: request.current, format: format))],
                                           request: request, schema: prompt.schema(format: format, interactive: interactive))
         var round = 0
         var validBeforeDesignRepair: MiniAppManifest?
