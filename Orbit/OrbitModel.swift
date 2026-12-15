@@ -158,7 +158,7 @@ final class OrbitModel {
     // MARK: Pins
 
     func pin(_ ref: PinRef, to place: PinPlace) throws {
-        try pins.pin(ref, to: place)
+        try pins.pin(ref, to: place, miniApps: miniApps)
         savePins()
     }
 

@@ -61,10 +61,12 @@ struct PinRef: Hashable, Codable, Sendable, CustomStringConvertible {
 
 enum PinError: LocalizedError, Equatable {
     case dockFull
+    case widgetOnly
 
     var errorDescription: String? {
         switch self {
         case .dockFull: "The Dock is full. Unpin an app first; it holds \(AppPins.dockLimit)."
+        case .widgetOnly: "Widgets can't be pinned. Add them on the Home Screen or Lock Screen instead."
         }
     }
 }
@@ -92,15 +94,15 @@ struct AppPins: Codable, Equatable, Sendable {
         return ids(place).compactMap { $0.kind == .miniApp ? byID[$0.id] : nil }.filter { !$0.isWidgetOnly }
     }
 
-    /// Widget-only mini-apps can't be pinned: drops their pins, also ones saved before.
     mutating func removeWidgetOnly(_ apps: [MiniAppManifest]) {
         for app in apps where app.isWidgetOnly {
             remove(.miniApp(app.id))
         }
     }
 
-    /// Appends the app; pinning it again changes nothing. A full dock refuses.
-    mutating func pin(_ ref: PinRef, to place: PinPlace) throws(PinError) {
+    /// Appends the app; pinning it again changes nothing. A full dock and a widget-only mini-app refuse.
+    mutating func pin(_ ref: PinRef, to place: PinPlace, miniApps: [MiniAppManifest] = []) throws(PinError) {
+        if ref.kind == .miniApp, miniApps.contains(where: { $0.id == ref.id && $0.isWidgetOnly }) { throw .widgetOnly }
         guard !isPinned(ref, to: place) else { return }
         switch place {
         case .dock:
