@@ -16,11 +16,7 @@
     "content": "<!doctype html>\n<html lang=\"de\">\n<head>\n<meta charset=\"utf-8\">\n</head>\n<body>\n<main class=\"orbit-page\">\n<h1 class=\"orbit-title\">Packliste</h1>\n<div class=\"orbit-list\" id=\"list\"></div>\n</main>\n</body>\n</html>\n"
   },
   {
-    "path": "ui/public/ς.js",
-    "content": "\n"
-  },
-  {
-    "path": "ui/public/σ.js",
-    "content": "\n"
+    "path": "ui/public/a\u0007.js",
+    "content": "x\n"
   }
 ]

@@ -10,6 +10,7 @@ export const maxPackageFiles = 200;
 export const maxPublicBytes = 4 * 1024 * 1024;
 export const publicPrefix = "ui/public/";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const segmentPattern = /^[A-Za-z0-9._-]+$/;
 const packageKeys = new Set(["formatVersion", "build", "publishID"]);
 
 export type PackageResult = {
@@ -30,18 +31,12 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 export function pathProblem(path: string): string | undefined {
   if (path.length === 0) return "must not be empty";
   if (path.startsWith("/")) return "must be relative";
-  if (path.includes("\\")) return "must use / and no backslash";
-  if (path.includes("%")) return "must not contain %";
-  if (path.normalize("NFC") !== path) return "must be in Unicode NFC";
-  if (path.split("/").some((segment) => segment === "" || segment === "." || segment === "..")) {
+  const segments = path.split("/");
+  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) {
     return "must not have empty, . or .. segments";
   }
+  if (!segments.every((segment) => segmentPattern.test(segment))) return "may only use ASCII letters, digits, ., _ and - between /";
   return undefined;
-}
-
-/** The key two paths must not share: NFC, lowercased, then ß → ss and ς → σ (a full case fold for these pairs). */
-export function foldPath(path: string): string {
-  return path.normalize("NFC").toLowerCase().replace(/ß/g, "ss").replace(/ς/g, "σ");
 }
 
 /** Checks a package's files and assembles its manifest: `orbit.json` manifest + id + `web.html` from `ui/index.html`. */
@@ -75,9 +70,9 @@ export function assemblePackage(files: unknown, id = placeholderID): PackageResu
       issues.push({ path: at, message: `path "${path}" ${problem}` });
       return;
     }
-    const key = foldPath(path);
+    const key = path.toLowerCase();
     if (folded.has(key)) {
-      issues.push({ path, message: `duplicates "${folded.get(key)}" (paths are compared after case folding)` });
+      issues.push({ path, message: `duplicates "${folded.get(key)}" (paths are compared ASCII-lowercased)` });
       return;
     }
     folded.set(key, path);

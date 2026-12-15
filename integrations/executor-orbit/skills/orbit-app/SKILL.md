@@ -70,8 +70,8 @@ ui/public/**      optional text files the page loads: JS, CSS, JSON, SVG, …
   calls them as `orbit.executor.call({ path: "tools.<slug>.<tool>", … })`, which needs the network.
 - Files under `ui/public/` are served to the page at the same absolute path: `ui/public/app.js` is
   `/app.js`, `ui/public/data/items.json` is `/data/items.json`. Other files are never served.
-- Paths: relative, `/`-separated, Unicode NFC, no empty, `.` or `..` segment, no backslash, no `%`, unique
-  after case folding (NFC, lowercase, then `ß` → `ss` and `ς` → `σ`). Every file is text: no images or other binary files (use inline SVG or
+- Paths: ASCII only: `/`-separated segments of letters, digits, `.`, `_` and `-` (`[A-Za-z0-9._-]+`), no
+  leading `/`, no `.` or `..` segment, unique when compared lowercased. Every file is text: no images or other binary files (use inline SVG or
   data: URLs). At most 200 files and 4 MB under `ui/public/`.
 - No build step runs on the phone: ship plain JS and CSS, not TypeScript, JSX or an unbundled framework.
 

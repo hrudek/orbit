@@ -83,7 +83,6 @@ test("orbit-package.schema.json describes the file list", () => {
   for (const entry of cases.filter((item) => !item.generated)) {
     const listProblem = entry.path === "files" || entry.path?.startsWith("files[") ||
       ["object-entry.json", "base64-entry.json"].includes(entry.file);
-    if (entry.file === "path-not-nfc.json") continue; // NFC is beyond JSON Schema
     if (entry.valid || listProblem) assert.equal(validator.validate(read(`${dir}/${entry.file}`)).valid, entry.valid, entry.file);
   }
 });

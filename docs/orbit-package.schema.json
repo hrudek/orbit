@@ -46,8 +46,9 @@
           "path": {
             "type": "string",
             "minLength": 1,
-            "description": "Relative, /-separated, NFC; no empty, . or .. segment, no backslash, no %; unique after case folding: NFC, lowercase, then ß to ss and ς to σ.",
-            "not": { "pattern": "(^/|\\\\|%|(^|/)\\.{0,2}(/|$))" }
+            "description": "ASCII only: /-separated segments of [A-Za-z0-9._-]+, no leading /, no . or .. segment; unique when compared ASCII-lowercased.",
+            "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+            "not": { "pattern": "(^|/)\\.{1,2}(/|$)" }
           },
           "content": { "type": "string" }
         }
