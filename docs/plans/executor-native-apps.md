@@ -1,6 +1,6 @@
 # Plan: Orbit apps as Executor apps
 
-Status: r2 2026-12-15, after review by GPT-6.3 Astra (15 findings, "approve with changes"; all folded in below).
+Status: done (U1–U7 merged).
 
 ## Goal
 
@@ -141,7 +141,7 @@ tests). Simulator after merge. Reviews: GPT-6.3 Astra.
 
 ### U7 Cleanup + docs
 - Drop `miniapps.*` tools, table (migration), revision code from the `orbit` Executor app; redeploy.
-- Remove dead Swift code/tests (`tools.orbit.miniapps.`), update README, `docs/executor.md`,
+- Remove dead Swift code/tests (the old `miniapps` tool paths), update README, `docs/executor.md`,
   `integrations/executor-orbit/README.md`, `IOS-CLIENT.md`. Delete this plan's "status" line → done.
 
 ## Done means
@@ -153,6 +153,13 @@ tests). Simulator after merge. Reviews: GPT-6.3 Astra.
 - In airplane mode, synced apps open and run incl. vendored libraries and Health/Calendar/Reminders data; only
   network fetches and Executor calls fail.
 - Widgets/watch/deep links work for synced apps. Linux checks green after every merge; simulator after U6/U7.
+
+## Follow-ups
+- A new app whose deploy never landed accepts another writer's later deployment as its own
+  (`Orbit/Executor/OrbitPublisher.swift` ~342, `deploy` after `deploySent` with `kind == .create`).
+- A failed Health query inside a query group keeps the whole group's cached values
+  (`Orbit/Health/HealthReader.swift` ~393/431/446).
+- The iPhone smoke test is still open.
 
 ## Assumptions
 - Polling sync as today (launch, foreground, pull-to-refresh). App data stays on the device unless an app uses its

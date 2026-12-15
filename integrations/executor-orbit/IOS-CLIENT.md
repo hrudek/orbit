@@ -1,7 +1,7 @@
 # Calling Executor from the Orbit iOS app
 
-How Orbit reaches the `orbit` app (app sync) and the `t3-code` app (start a T3 Code thread)
-on Executor Cloud. Facts marked **verified** were observed on 2026-12-13; the rest comes from
+How Orbit reaches Executor's app management (Orbit apps), the `orbit` app (package checks) and the `t3-code` app
+(start a T3 Code thread) on Executor Cloud. Facts marked **verified** were observed on 2026-12-13; the rest comes from
 Executor's docs (<https://executor.sh/docs/mcp>, `/docs/mcp-clients`, `/docs/api-keys`,
 `/docs/mcp/scoped-connections`, `/docs/mcp/approval-modes`) and the API's OpenAPI document
 (<https://api.executor.sh/openapi.json>).
@@ -14,7 +14,8 @@ Executor's docs (<https://executor.sh/docs/mcp>, `/docs/mcp-clients`, `/docs/api
 | REST API origin | `https://api.executor.sh` |
 | Authorization server | `https://executor.sh/api/auth` |
 | Organization | `6a61000f-c2eb-4847-a334-5797c6a906c1`, slug `hrudek` |
-| `orbit` app | `app_f9bf8f54-459c-42c0-8bfb-5014618b0f41`, tool paths `tools.orbit.miniapps.*` |
+| `orbit` app | `app_f9bf8f54-459c-42c0-8bfb-5014618b0f41`, tool path `tools.orbit.validate` |
+| Orbit apps | One Executor app each, named `Orbit · <Name>`, slug `orbit-…`; tools `tools.executor.appManagement.*`, `tools.executor.apps.*` |
 | `t3-code` app | `app_107ec077-657d-41fc-bc93-8bd3c0a39dc3`, tool paths `tools["t3-code"].*` |
 | T3 Code account (input field `accountId`) | `acc_29545390-78df-45dc-bfc2-1e0b27b014a1` |
 | T3 Code project "Orbit" | `mcp:91a8cba3-f1cb-4f49-9b8b-951fa6d175e8` (`/home/hrudek/code/orbit`) |
@@ -24,7 +25,8 @@ None of these are secrets. Tokens are, and they go only into the Keychain.
 ## Recommendation
 
 Use **OAuth 2.1 with PKCE and dynamic client registration** against the MCP endpoint, the flow every
-MCP client uses, with a **scoped connection** that contains only the Orbit and T3 Code apps. Call
+MCP client uses, with access to every app: Orbit apps are managed through Executor's own tools
+(`tools.executor.*`), which a scoped connection limited to Orbit and T3 Code does not reach. Call
 tools with the MCP `call` tool. A personal access token is a quicker start for development, but it
 carries all of the owner's permissions and cannot be scoped.
 
@@ -122,6 +124,8 @@ linked T3 Code accounts (`namespaces[].accounts`, `"service: acc_… (label) | a
 
 ## 2. Limit the phone to Orbit and T3 Code
 
+Not used any more: syncing and publishing Orbit apps needs `tools.executor.*`. Kept for reference.
+
 Scoped connections do this. A scoped connection is a named policy (apps, tools, events, accounts);
 its MCP URL is `https://mcp.executor.sh/mcp?connection=<id>`. OAuth grants issued through it only
 see and call the connection's tools, and policy edits apply to existing grants. Personal access
@@ -158,61 +162,49 @@ not one MCP tool per app tool. Call app tools through `call`:
 ```json
 { "jsonrpc": "2.0", "id": 2, "method": "tools/call",
   "params": { "name": "call",
-              "arguments": { "calls": { "path": "tools.orbit.miniapps.changes", "input": { "sinceRevision": 2 } } } } }
+              "arguments": { "calls": { "path": "tools.executor.appManagement.list",
+                                        "input": { "path": { "organization": "hrudek" } } } } } }
 ```
 
-**Verified**: the result of that call (the JSON in the MCP result's content):
+The result (the JSON in the MCP result's content) wraps the tool's value:
 
 ```json
 { "status": "completed",
   "execution": { "ok": true,
-    "value": { "path": "tools.orbit.miniapps.changes", "ok": true,
-      "value": { "revision": 3,
-        "changes": [ { "id": "hallo-orbit", "name": "Hallo Orbit", "version": 1, "revision": 3,
-                       "updatedAt": "2026-12-13T00:02:33.852Z", "source": "claude-code (orbit-v0/7 setup)",
-                       "deleted": false, "manifest": { "formatVersion": 1, "id": "hallo-orbit", "…": "…" } } ] } } },
-  "toolCalls": [ { "name": "tools.orbit.miniapps.changes", "outcome": "success", "durationMs": 186 } ] }
+    "value": { "path": "tools.executor.appManagement.list", "ok": true,
+      "value": [ { "id": "app_fec556c2-…", "slug": "orbit-wasser", "name": "Orbit · Wasser", "activeVersion": "…" } ] } } }
 ```
 
 Read `execution.value.ok`; on `false` the call failed and `execution.value.error.response` has
-`code`, `status` and `message`. **Verified**: an invalid `put` fails like this:
-
-```json
-{ "ok": false, "error": { "kind": "ToolFailure", "response": { "code": "ToolCallFailed", "status": 502,
-  "message": "The app threw Error: Invalid app manifest (3 problems). Read the orbit skill \"miniapps\" for the format.\n- tint: must be one of …\n- layout.children[0].type: unknown component type \"button\"; …" } } }
-```
+`code`, `status`, `message` and sometimes `reason` (for example `AppNameTaken`, or `SourceError` with reason
+`conflict`).
 
 `calls` also takes an array of `{ path, input }`; the results keep its order.
 
-Manifests returned by `changes` may be `formatVersion` 2 web apps: `web: { bridgeVersion, html, … }` (up to
-256 KB, about 1.5× that in the MCP result) and no `layout`. Treat a manifest your build cannot render as
-skipped, not as an error for the whole sync.
-
-`changes` returns about 4 MB of changes per call (always at least one) as `{ revision, changes, hasMore }`.
-`revision` is always the cursor to pass next: the last delivered revision while `hasMore` is true, the store's
-revision on the last page. A client that ignores `hasMore` and stores `revision` stays correct and gets the
-rest on its next sync; one that pages calls again at once, saving `revision` after each page.
-
 ### Sync loop
 
-1. Load the last `revision` from the App Group (0 on first run).
-2. Call `tools.orbit.miniapps.changes` with `{ "sinceRevision": revision }`.
-3. For each change, in order: `deleted: true` removes `MiniApps/<id>.json`; otherwise write
-   `manifest` there. The server validated every manifest
-   against the same schema as `MiniAppValidator`. Keep an app that was changed or deleted on the
-   phone since the last sync instead of overwriting it (a conflict).
-4. Save the response's `revision` (the cursor) and, while `hasMore`, go back to step 2. Reload widgets if anything changed.
-5. Push the phone's changes: `tools.orbit.miniapps.put` with
-   `{ "manifest": …, "source": "Orbit iOS", "baseRevision": <revision last synced for this id, 0 if new> }`,
-   and `tools.orbit.miniapps.delete` with `{ "id": … }`.
+1. `tools.executor.appManagement.list` with `{ path: { organization } }`. Orbit apps are those whose slug starts
+   with `orbit-`; the Orbit id is the UUID part of the app id.
+2. For each one whose `activeVersion` differs from the installed deployment:
+   `tools.executor.apps.source` with `{ path: { organization, app } }` returns the deployed files, the deployment
+   `id` and `sourceCommit`. Check and assemble the package (`orbit.json`, `ui/index.html`, `ui/public/`) and
+   install it; an invalid package is skipped and the last working version stays.
+3. An installed app missing from the list is removed. Reload widgets if anything changed.
 
-With `baseRevision`, a `put` fails instead of replacing a newer version. The message starts with
-`MINIAPP_CONFLICT:`, such as `MINIAPP_CONFLICT: "wasser" is at revision 9, not baseRevision 4. …`.
-On that error, pull again: the newer version then arrives as a conflict. A deleted app accepts
-0 or its deletion revision. Without `baseRevision`, `put` replaces the app unconditionally,
-as before.
+Run it on launch, on foreground and after publishing.
 
-Run it on launch, on foreground and from a `BGAppRefreshTask`. Nothing is pushed to the phone yet.
+### Publishing and history
+
+- **New app:** `tools.executor.appManagement.create` with `{ path: { organization }, body: { name: "Orbit · <Name>", files } }`
+  (a taken name fails with `AppNameTaken`; Orbit adds ` 2`, ` 3`), then `tools.executor.appManagement.deploy`
+  with `{ path: { organization, app }, body: { files } }`.
+- **Edit:** `tools.executor.appManagement.source` (`revision.commit`), then `tools.executor.appManagement.commit`
+  with `{ body: { expected, files, message } }` (a stale `expected` fails with `SourceError` conflict), then
+  `deploy` with `{ body: { commit } }`.
+- **History:** `tools.executor.apps.versions`; a version's files from `apps.source` with `query.version`;
+  `tools.executor.apps.activate` with `{ body: { version, expectedVersion } }` rolls back (fails with
+  `AppVersionChanged` if the active version moved).
+- **Delete:** `tools.executor.apps.remove` removes the app for good.
 
 ### REST alternative (personal access token)
 
@@ -224,7 +216,7 @@ POST https://api.executor.sh/api/organizations/6a61000f-c2eb-4847-a334-5797c6a90
 Authorization: Bearer <personal access token>
 Content-Type: application/json
 
-{ "tool": "miniapps.changes", "input": { "sinceRevision": 0 } }
+{ "tool": "validate", "input": { "files": [ { "path": "orbit.json", "content": "…" } ] } }
 ```
 
 `tool` is the path inside the app. Errors are JSON with `code`, `message` and, for tool failures,
@@ -267,7 +259,7 @@ Tool `tools["t3-code"].t3_thread_launch`. Its input wraps the T3 arguments with 
     "input": { "accountId": "acc_29545390-78df-45dc-bfc2-1e0b27b014a1",
                "input": { "projectId": "mcp:91a8cba3-f1cb-4f49-9b8b-951fa6d175e8",
                           "title": "App: Wasserzähler",
-                          "message": "Baue eine Orbit-App …; lies vorher skills({ app: \"orbit\", name: \"orbit-app\" }) und veröffentliche sie mit tools.orbit.miniapps.put.",
+                          "message": "Baue eine Orbit-App …; lies vorher skills({ app: \"orbit\", name: \"orbit-app\" }) und deploye sie als Executor-App „Orbit · <Name>“.",
                           "workspaceStrategy": { "type": "worktree", "baseRef": "origin/main", "startFromOrigin": true },
                           "clientRequestId": "<uuid>" } } } } } }
 ```
@@ -292,7 +284,7 @@ Orbit's build queue routes each app build (`Orbit/AI/BuildRouter.swift`): simple
 are generated on the phone; bigger ones (games, several screens, external APIs, larger CRUD apps, or
 when the in-app model answers `{"handOff": {"reason"}}`) start a T3 Code thread. "T3 Code" in the
 request forces it, "ohne T3 Code" / "selbst bauen" forces the phone, and edits go where the app was
-built (its `source` starts with `t3-code`).
+built.
 
 1. **Workspace, once:** `t3_project_list`; use the project titled "Orbit Apps". Otherwise
    `t3_project_create` with `{ title: "Orbit Apps" }` only (T3 Code refuses other fields in this form)
@@ -301,9 +293,10 @@ built (its `source` starts with `t3-code`).
    threads run with `scratch: true` ("No project") and the owner is told once.
 2. **Launch:** `t3_thread_launch` with `projectId`, `workspaceStrategy: { type: "root" }` and an
    explicit `modelSelection` (a project's default; checked: a project without a default model works).
-   The prompt has the request, for edits the app id and manifest, and a `source` of the form
-   `t3-code orbit-build <8 hex>`. It tells the agent to read the `orbit-app` skill.
+   The prompt has the request, for edits the app's slug, and the full build UUID the agent writes to
+   `orbit.json` `package.build`. It tells the agent to read the `orbit-app` skill and the app's current
+   Executor source first.
 3. **Poll:** every 15 s, `t3_thread_read` (`limit: 1`) for the status, then a sync. The build is done
-   when an app with that `source` arrives; it failed when the thread stops twice in a row without one.
+   when a package carrying that build UUID arrives; it failed when the thread stops twice in a row without one.
 4. **Switch:** "Build in Orbit instead" calls `t3_thread_interrupt` (`{ threadId, stop: true }`) and
    generates on the phone; "Build with T3 Code instead" cancels the generation and launches.
