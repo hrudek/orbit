@@ -273,7 +273,7 @@ struct WebAppGenerationTests {
         }
         for text in [".orbit-list", ".orbit-row", ".orbit-card", ".orbit-button.destructive", ".orbit-input", ".orbit-checkbox",
                      ".orbit-section-header", ".orbit-empty", ".orbit-loading", "No website chrome", "# Before you finish, check",
-                     "- [ ] No logo header", "bundled Agenda app", "orbit.reminders.complete(item.id"] {
+                     "- [ ] No logo header", "Reference example:", "orbit.reminders.complete(item.id"] {
             #expect(system.contains(text), "\(text)")
         }
         for text in ["# Where the data comes from", "orbit.executor.search(", "orbit.executor.call(", "reads its input schema with describe",
