@@ -20,7 +20,18 @@
       "file": "v2-missing-web.json",
       "valid": false,
       "path": "web",
-      "note": "formatVersion 2 requires web"
+      "note": "formatVersion 2 with a layout requires web"
+    },
+    {
+      "file": "v2-widget-only.json",
+      "valid": true,
+      "note": "formatVersion 2 without web and layout: only widgets"
+    },
+    {
+      "file": "v2-widget-only-no-widgets.json",
+      "valid": false,
+      "path": "widgets",
+      "note": "a widget-only item needs at least one widget family"
     },
     {
       "file": "v1-with-web.json",

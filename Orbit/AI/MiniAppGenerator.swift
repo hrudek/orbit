@@ -1,11 +1,12 @@
 import Foundation
 
-/// What a generation writes: a declarative layout (formatVersion 1) or a web app (formatVersion 2).
+/// What a generation writes: a declarative layout (formatVersion 1), a web app (formatVersion 2) or only
+/// widgets (formatVersion 2 without web and layout).
 enum MiniAppFormat: Sendable, Equatable {
-    case layout, web
+    case layout, web, widget
 
     var formatVersion: Int {
-        self == .web ? MiniAppManifest.webFormatVersion : 1
+        self == .layout ? 1 : MiniAppManifest.webFormatVersion
     }
 }
 
@@ -18,12 +19,17 @@ struct MiniAppPrompt: Sendable {
     /// Version 2: the document's "Web apps" section and the schema for a web app.
     var webDocument: String
     var webSchema: JSONValue
+    /// Widget-only items: the "Widget-only items" section and the version 1 schema without `layout` and `state`.
+    var widgetDocument: String
+    var widgetSchema: JSONValue
 
     init(formatDocument: String, schema: JSONValue) {
         self.formatDocument = Self.versionOne(formatDocument)
         self.schema = Self.versionOne(schema)
         webDocument = Self.webSection(of: formatDocument)
         webSchema = Self.versionTwo(schema)
+        widgetDocument = Self.section("Widget-only items", of: formatDocument)
+        widgetSchema = Self.widgetOnly(schema)
     }
 
     /// The validation schema (docs/miniapp.schema.json) without `web`, its `if`/`then`/`else` and formatVersion 2.
@@ -79,27 +85,58 @@ struct MiniAppPrompt: Sendable {
         return .object(root)
     }
 
+    /// The schema for a widget-only item: the version 1 contract with formatVersion 2, without `layout` and `state`
+    /// (nothing on a widget writes), and at least one widget family.
+    static func widgetOnly(_ schema: JSONValue) -> JSONValue {
+        guard case .object(var root) = versionOne(schema) else { return schema }
+        root["description"] = .string("formatVersion 2 widget-only item. See the Widget-only items section of docs/miniapp-format.md.")
+        if case .object(var properties)? = root["properties"] {
+            for key in ["layout", "state"] { properties[key] = nil }
+            properties["formatVersion"] = .object(["const": .int(MiniAppManifest.webFormatVersion)])
+            if case .object(var widgets)? = properties["widgets"] {
+                widgets["minProperties"] = .int(1)
+                properties["widgets"] = .object(widgets)
+            }
+            root["properties"] = .object(properties)
+        }
+        if case .array(var required)? = root["required"] {
+            required.removeAll { $0 == .string("layout") }
+            root["required"] = .array(required)
+        }
+        return .object(root)
+    }
+
     /// The data key a page lists in dataBindings to read each `orbit.data.get` source.
     static let webSourceKeys = ["calendar.today.count", "reminders.open.count"]
 
     /// The format document's "Web apps" section.
     static func webSection(of document: String) -> String {
-        guard let start = document.range(of: "## Web apps\n"),
-              let end = document.range(of: "\n## ", range: start.upperBound..<document.endIndex) else { return "" }
-        return String(document[start.lowerBound..<end.lowerBound])
+        section("Web apps", of: document)
     }
 
-    /// The format document as version 1 describes it: no "Web apps" section and no mention of version 2.
+    /// The format document's `## <title>` section, up to the next one.
+    static func section(_ title: String, of document: String) -> String {
+        guard let range = sectionRange(title, in: document) else { return "" }
+        return String(document[range])
+    }
+
+    private static func sectionRange(_ title: String, in document: String) -> Range<String.Index>? {
+        guard let start = document.range(of: "## \(title)\n"),
+              let end = document.range(of: "\n## ", range: start.upperBound..<document.endIndex) else { return nil }
+        return start.lowerBound..<end.lowerBound
+    }
+
+    /// The format document as version 1 describes it: no "Web apps" or "Widget-only items" section and no
+    /// mention of version 2.
     static func versionOne(_ document: String) -> String {
         var text = document
-            .replacingOccurrences(of: "(formatVersion 1 and 2, revision 2.0)", with: "(formatVersion 1, revision 1.2)")
+            .replacingOccurrences(of: "(formatVersion 1 and 2, revision 2.1)", with: "(formatVersion 1, revision 1.2)")
             .replacingOccurrences(of: "; `2` is described under [Web apps](#web-apps)", with: "")
             .split(separator: "\n", omittingEmptySubsequences: false)
-            .filter { !$0.hasPrefix("- 2.0: ") }
+            .filter { !$0.hasPrefix("- 2.") }
             .joined(separator: "\n")
-        if let start = text.range(of: "## Web apps\n"),
-           let end = text.range(of: "\n## ", range: start.upperBound..<text.endIndex) {
-            text.removeSubrange(start.lowerBound..<end.lowerBound)
+        for title in ["Web apps", "Widget-only items"] {
+            if let range = sectionRange(title, in: text) { text.removeSubrange(range) }
         }
         return text
     }
@@ -119,11 +156,19 @@ struct MiniAppPrompt: Sendable {
     }
 
     func system(format: MiniAppFormat, interactive: Bool) -> String {
-        format == .web ? webSystem : system(interactive: interactive)
+        switch format {
+        case .layout: system(interactive: interactive)
+        case .web: webSystem
+        case .widget: widgetSystem
+        }
     }
 
     func schema(format: MiniAppFormat, interactive: Bool) -> JSONValue {
-        format == .web ? webSchema : schema(interactive: interactive)
+        switch format {
+        case .layout: schema(interactive: interactive)
+        case .web: webSchema
+        case .widget: widgetSchema
+        }
     }
 
     /// Without `interactive` the Actions section and the schema's per-action parameter rules shrink to a
@@ -164,6 +209,41 @@ struct MiniAppPrompt: Sendable {
         \(interactive ? formatDocument : Self.withActionList(formatDocument))
 
         # JSON Schema (docs/miniapp.schema.json)
+
+        \(schemaText)
+        """
+    }
+
+    /// The system prompt for a widget-only item: the declarative format with only the action ids, and the widget rules.
+    var widgetSystem: String {
+        let schemaText = (try? widgetSchema.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        return """
+        You design home and lock screen widgets for Orbit, a personal iOS app. The owner asked for a widget, not an \
+        app: write a widget-only manifest (formatVersion 2 without web and layout). Orbit draws its widget layouts with \
+        fixed SwiftUI components; widgets are read-only and cannot run code, fetch data or run actions.
+
+        Rules:
+        - Reply with exactly one complete manifest as JSON. If the save_miniapp tool is available, call it once with the \
+        manifest as its input and write nothing else; otherwise reply with the bare json object, no Markdown.
+        - The manifest must validate against the JSON Schema below: formatVersion 2, no web, no layout, no state. Use \
+        only read-only components and only the data keys in the "Data keys" section of the format description. List \
+        every data key a widget reads in dataBindings (date.now may be omitted).
+        - Write all user-visible text in German. Never hard-code numbers, units or dates that should follow the device: \
+        use template formats such as {health.steps.today:number} or {date.now:weekday}.
+        - Include systemSmall, and systemMedium, accessoryRectangular or accessoryCircular when they fit the data.
+        - Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
+        - If the request needs data no data key provides, do not build a manifest. Report it instead: call the \
+        report_missing_data tool if it is available, otherwise reply with {"missingData": {"data": "<what is missing, \
+        German>", "reason": "<one German sentence why it is needed>", "suggestedKey": "<a data key name that would \
+        provide it>"}}.
+
+        \(widgetDocument)
+
+        # Format description (docs/miniapp-format.md)
+
+        \(Self.withActionList(formatDocument))
+
+        # JSON Schema (docs/miniapp.schema.json, widget-only)
 
         \(schemaText)
         """
@@ -402,9 +482,21 @@ struct MiniAppPrompt: Sendable {
         "protokollier", "zähl", "tagebuch", "notier", "aufschreib", "trinken", "trinke", "trinkt",
     ]
 
-    /// A web app for new apps and dashboards; a layout for widgets, apps that write, and edits of a layout app.
+    /// Whole words that ask for an app; a request that names one and a widget gets an app with widgets.
+    static let appWords: Set<String> = ["app", "apps", "miniapp", "anwendung", "anwendungen", "application", "programm"]
+
+    /// A request for a widget and not an app ("baue mir ein Widget", "a lock screen widget for my steps"): it
+    /// becomes a widget-only item.
+    static func asksForWidgetOnly(_ instruction: String) -> Bool {
+        let words = instruction.lowercased().split { !$0.isLetter }.map(String.init)
+        return words.contains { $0.hasPrefix("widget") } && !words.contains { appWords.contains($0) }
+    }
+
+    /// A web app for new apps and dashboards; a layout for apps with widgets, apps that write, and edits of a layout
+    /// app; only widgets when the request asks for a widget and not an app.
     static func format(instruction: String, current: MiniAppManifest?) -> MiniAppFormat {
-        if let current { return current.isWebApp ? .web : .layout }
+        if let current { return current.isWebApp ? .web : current.isWidgetOnly ? .widget : .layout }
+        if asksForWidgetOnly(instruction) { return .widget }
         let text = instruction.lowercased()
         if text.contains("lock screen") || text.contains("home screen") || text.contains("apple watch") { return .layout }
         let words = text.split { !$0.isLetter }.map(String.init)
@@ -519,7 +611,7 @@ struct MiniAppGenerator: Sendable {
     }
 
     func generate(_ request: MiniAppRequest, progress: @escaping @Sendable (Step) -> Void = { _ in }) async throws -> MiniAppManifest {
-        if !webApps, request.current?.isWebApp == true { throw AIError.webAppOnDevice }
+        if !webApps, request.current.map({ $0.isWebApp || $0.isWidgetOnly }) == true { throw AIError.webAppOnDevice }
         let format = webApps ? MiniAppPrompt.format(instruction: request.instruction, current: request.current) : .layout
         let interactive = MiniAppPrompt.isInteractive(instruction: request.instruction, current: request.current)
         // A web page is large: one repair round with the validator's issues, not more.
@@ -529,7 +621,7 @@ struct MiniAppGenerator: Sendable {
             system += "\n\n" + (await ConnectedTools.section(for: request.instruction, isEdit: request.current != nil,
                                                              browser: executorTools))
         }
-        if request.allowsHandOff { system += "\n\n" + MiniAppPrompt.handOffRule(format: format) }
+        if request.allowsHandOff, format != .widget { system += "\n\n" + MiniAppPrompt.handOffRule(format: format) }
         var conversation = AIConversation(system: system,
                                           turns: [.user(prompt.user(instruction: request.instruction, current: request.current))],
                                           request: request, schema: prompt.schema(format: format, interactive: interactive))
@@ -609,11 +701,16 @@ struct MiniAppGenerator: Sendable {
 
     static func issues(in manifest: MiniAppManifest, format: MiniAppFormat) -> [String] {
         guard manifest.formatVersion == format.formatVersion else {
-            return format == .web
-                ? ["formatVersion: must be 2; write the app as a web app in web.html"]
-                : ["formatVersion: must be 1; write the app as a layout"]
+            switch format {
+            case .web: return ["formatVersion: must be 2; write the app as a web app in web.html"]
+            case .widget: return ["formatVersion: must be 2; write only widgets, without web and layout"]
+            case .layout: return ["formatVersion: must be 1; write the app as a layout"]
+            }
         }
         var issues = MiniAppValidator.issues(in: manifest).map(\.description)
+        if format == .widget, manifest.web != nil {
+            issues.append("web: a widget has no full-screen app; leave web out")
+        }
         if let web = manifest.web {
             issues += webIssues(in: web)
         } else if manifest.widgets.families.isEmpty {

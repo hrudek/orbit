@@ -1,0 +1,23 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-widget",
+  "name": "Fixture",
+  "symbol": "square.grid.2x2",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "health.steps.today"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "number",
+          "value": "health.steps.today",
+          "format": "number"
+        }
+      ]
+    }
+  }
+}

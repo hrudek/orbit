@@ -191,9 +191,11 @@ test("accepts web apps with or without layout, and the example", () => {
   assert.deepEqual(validateManifest(webApp(undefined, { actions: ["health.logWater"], baseStyle: false })), []);
 });
 
-test("formatVersion 2 requires web and a supported bridge; formatVersion 1 forbids web", () => {
+test("formatVersion 2 requires web with a layout and a supported bridge; formatVersion 1 forbids web", () => {
   const { web, ...noWeb } = webApp();
-  assert.equal(firstPath(noWeb), "web");
+  assert.equal(firstPath({ ...noWeb, layout: hallo().layout }), "web");
+  assert.equal(firstPath(noWeb), "widgets");
+  assert.deepEqual(validateManifest({ ...noWeb, dataBindings: hallo().dataBindings, widgets: { systemSmall: hallo().layout } }), []);
   assert.equal(firstPath({ ...hallo(), web: webApp().web }), "web");
   assert.equal(firstPath(webApp(undefined, { bridgeVersion: 2 })), "web.bridgeVersion");
   assert.equal(firstPath({ ...webApp(), web: { bridgeVersion: 1 } }), "web");

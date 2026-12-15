@@ -352,8 +352,9 @@ export function validateManifest(manifest: unknown): Issue[] {
   const web = typeof manifest === "object" && manifest !== null && (manifest as Record<string, unknown>).formatVersion === 2;
   const result = (web ? sharedTop : top).validate(manifest);
   let issues = result.valid ? [] : schemaIssues(web ? sharedShallow : shallow, result.errors, "");
-  if (web && (manifest as Record<string, unknown>).web === undefined) {
-    issues = [{ path: "web", message: 'missing required field "web"' }, ...issues.filter((issue) => !issue.message.startsWith("Instance does not match"))];
+  const record = manifest as Record<string, unknown>;
+  if (web && record.web === undefined && record.layout !== undefined) {
+    issues = [{ path: "web", message: 'missing required field "web" (a widget-only item has no layout)' }, ...issues.filter((issue) => !issue.message.startsWith("Instance does not match") && !issue.message.includes("dependency"))];
   }
   if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) return issues;
   const bindings = (manifest as Record<string, unknown>).dataBindings;

@@ -1,4 +1,4 @@
-# App format (formatVersion 1 and 2, revision 2.0)
+# App format (formatVersion 1 and 2, revision 2.1)
 
 An app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
 (`group.dev.rudek.orbit`, folder `MiniApps/<id>.json`) and draws them with one SwiftUI renderer in
@@ -15,7 +15,7 @@ Orbit decodes leniently so one mistake does not hide a whole app: unknown fields
 unreadable optional values (an unknown `weight`, `style`, `color`, …) are ignored, and a component
 with an unknown `type` or missing required fields draws nothing. A manifest is skipped (and logged)
 only when it is not JSON, has a newer `formatVersion`, or lacks `id`, `name`, `symbol`, `version`
-or `layout`. `MiniAppValidator` reports what the schema rejects on the decoded manifest: ids,
+or `layout` (version 1). `MiniAppValidator` reports what the schema rejects on the decoded manifest: ids,
 names, data keys and their kinds, templates, number ranges, unknown and invalid components. Option
 values the decoder ignored are only caught by the schema.
 
@@ -99,6 +99,17 @@ serves no files), so link files by absolute https URL. Shared valid and invalid 
 the design apart from validity: errors (text under 11 px) go into the generator's repair round;
 warnings (own viewport, website chrome, other fonts, hard-coded colors, hover-only UI, over-wide
 widths, fixed locale, hard-coded records, external fetch) are listed by Executor's `validate` and `put`.
+
+## Widget-only items
+
+A `formatVersion` 2 manifest without `web` and without `layout` (revision 2.1) is only widgets: it has
+no full-screen app. `widgets` needs at least one family; everything else (`dataBindings`, `tint`,
+`symbol`, `summary`) is as in version 1, and the widget layouts are the same read-only components.
+Leave out `state`: nothing on a widget writes. Orbit lists such an item under "Widgets" on the Apps
+screen and opens it as a preview of its widget families with a hint how to add it to the Home
+Screen; the widget picker offers it like any app with widgets, the Apple Watch does not get it.
+When a request asks for a widget and not an app ("baue mir ein Widget"), the generator writes one.
+A version 2 manifest with a `layout` but no `web` is invalid (`web` is reported missing).
 
 ## Components
 
@@ -940,6 +951,7 @@ Long value lists:
 (new data keys, formats, optional fields) raise the revision in the title instead and keep
 `formatVersion`. An older app shows a key it does not know as `–` and an unknown format as `plain`.
 
+- 2.1: widget-only items: `formatVersion` 2 without `web` and `layout` (see [Widget-only items](#widget-only-items)).
 - 2.0: `formatVersion` 2 for web apps (see [Web apps](#web-apps)); older apps skip such manifests.
 - 1.2: actions, interactive components (`button`, `quickLog`, `stepper`, `toggle`, `field`, `form`)
   and `state`. Older apps skip these components and show `state.*` keys as `–`.

@@ -38,7 +38,7 @@ is checked against the schema entry for its `type`, so an error names the compon
 
 The schema covers formatVersion 1 and 2. A `formatVersion` 2 manifest (a web app) is checked against it as is:
 `web: { bridgeVersion: 1, html, actions?, baseStyle? }` is required, `layout` is optional, `widgets` stays
-required. `html` is at most 262144 UTF-8 bytes (counted in bytes), and needs an `<html>` or `<body>` tag outside comments. The page may load
+required. Without `web` and `layout` it is a widget-only item, which needs at least one widget family. `html` is at most 262144 UTF-8 bytes (counted in bytes), and needs an `<html>` or `<body>` tag outside comments. The page may load
 scripts, styles and data over https (Orbit allows the network). `web.actions` may only name catalog `health.*`, `calendar.*` and
 `reminders.*` actions. Every other manifest is checked against the version 1 part of the schema
 (`versionOne`), so version 1 issues stay as before (`test/v1-issues.golden.json`); version 1 may not carry
