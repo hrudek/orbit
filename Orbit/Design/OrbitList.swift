@@ -2,30 +2,51 @@ import SwiftUI
 
 /// A grouped list in the theme: inset cards with rounded corners and a margin to the window edge, a translucent
 /// row fill on the window's frosted glass and faint separators. Settings and its pages use it in place of `List` and
-/// `Form`.
+/// `Form`. A page heading set with `orbitListHeading` comes first and scrolls with the rows.
 struct OrbitList<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.orbitTheme) private var theme
+    @Environment(\.orbitListHeading) private var heading
 
     var body: some View {
         // The list sits beside a side safe area such as the iPhone Duo's system column rather than under it: a
         // list reaching under it lays its rows out to the screen edge but clips their fill at the safe area.
         GeometryReader { proxy in
             List {
+                if let heading {
+                    Section {
+                        heading
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
+                    .listSectionSpacing(0)
+                }
                 Group { content }
                     .listRowBackground(theme.rowFill)
                     .listRowSeparatorTint(theme.primary.opacity(theme.night ? 0.1 : 0.08))
             }
+            // A list further down, in a sheet say, starts without the page's heading.
+            .environment(\.orbitListHeading, nil)
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .contentMargins(.horizontal, 16, for: .scrollContent)
-            .contentMargins(.top, 4, for: .scrollContent)
+            .contentMargins(.horizontal, Self.margin, for: .scrollContent)
+            .contentMargins(.top, Self.topMargin, for: .scrollContent)
             .tint(theme.accent)
             .padding(.leading, proxy.safeAreaInsets.leading)
             .padding(.trailing, proxy.safeAreaInsets.trailing)
         }
         .ignoresSafeArea(.container, edges: .horizontal)
     }
+
+    /// The gap between the cards and the list's edges.
+    static var margin: CGFloat { 16 }
+    static var topMargin: CGFloat { 4 }
+}
+
+extension EnvironmentValues {
+    /// The heading of the page around an `OrbitList`, shown as its first row so it scrolls away with the content.
+    @Entry var orbitListHeading: AnyView?
 }
 
 /// A settings row: a tinted symbol tile, the title with an optional detail line, and trailing content such as a

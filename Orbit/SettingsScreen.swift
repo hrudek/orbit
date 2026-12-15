@@ -229,7 +229,8 @@ struct SettingsScreen: View {
 }
 
 /// Settings and the pages on top of it: a column of comfortable width in the content area next to the sidebar, on
-/// the panel surface. Back and Close show only where no system column offers them.
+/// the panel surface. The heading is the first row of the page's `OrbitList`, so it scrolls with the content like the
+/// Apps heading rather than staying on top. Back and Close show only where no system column offers them.
 struct SettingsPageView<Content: View>: View {
     let title: String
     var subtitle: String?
@@ -246,21 +247,21 @@ struct SettingsPageView<Content: View>: View {
         GeometryReader { proxy in
             let inset = proxy.safeAreaInsets.trailing
             let column = columnWidth > 0 ? max(inset, columnWidth) : 0
-            VStack(spacing: 0) {
-                header
-                content
-                    .frame(maxHeight: .infinity)
-            }
-            .frame(maxWidth: 680)
-            .frame(maxWidth: .infinity)
-            .padding(.trailing, max(inset, column))
-            .background {
-                // The panel runs to the screen edge, under the Duo's column too, so the column sits on the panel
-                // rather than on the wallpaper; only the cards keep clear of it.
-                Color.clear
-                    .orbitSurface(.panel, in: Rectangle())
-                    .ignoresSafeArea()
-            }
+            content
+                .environment(\.orbitListHeading, AnyView(header))
+                // On the Duo the navigation bar only hosts the column's items: no header band as rows pass under it.
+                .scrollEdgeEffectHidden(hasSystemColumn, for: .top)
+                .frame(maxHeight: .infinity)
+                .frame(maxWidth: 680)
+                .frame(maxWidth: .infinity)
+                .padding(.trailing, max(inset, column))
+                .background {
+                    // The panel runs to the screen edge, under the Duo's column too, so the column sits on the panel
+                    // rather than on the wallpaper; only the cards keep clear of it.
+                    Color.clear
+                        .orbitSurface(.panel, in: Rectangle())
+                        .ignoresSafeArea()
+                }
         }
         .ignoresSafeArea(.container, edges: .trailing)
     }
@@ -289,8 +290,9 @@ struct SettingsPageView<Content: View>: View {
                 circleButton("xmark", label: "Close", action: close)
             }
         }
-        .padding(.horizontal, OrbitSpacing.l - Self.targetOverhang)
-        .padding(.top, OrbitSpacing.s - Self.targetOverhang)
+        // Where the heading sat above the list: the row starts at the list's margins, so they come off.
+        .padding(.horizontal, OrbitSpacing.l - Self.targetOverhang - OrbitList<EmptyView>.margin)
+        .padding(.top, OrbitSpacing.s - Self.targetOverhang - OrbitList<EmptyView>.topMargin)
         .padding(.bottom, OrbitSpacing.xxs)
     }
 
