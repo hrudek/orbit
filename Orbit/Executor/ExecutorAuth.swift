@@ -43,9 +43,8 @@ enum ExecutorError: Error, Equatable, LocalizedError {
 }
 
 extension ExecutorError {
-    /// Executor said `retryable: false`: the call must not be sent again, in any form.
-    var forbidsRetry: Bool {
-        if case .failed(let failure) = self { failure.retryable == false } else { false }
+    var failure: ExecutorFailure? {
+        if case .failed(let failure) = self { failure } else { nil }
     }
 
     /// The message of a failed tool call, structured or not.
