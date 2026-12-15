@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Best effort: put the uploaded build into the TestFlight group and the team's users into that group.
+"""Best effort: put the team's users into the TestFlight group and the uploaded build into that group.
+
+An internal group with access to all builds gets the build without help, so the script then skips the wait for
+App Store Connect processing.
 
 Logs are public: print IDs and counts only, never emails, names or tokens.
 """
@@ -93,10 +96,11 @@ def find_group(client, app_id, name):
     return groups[0]
 
 
+def gets_every_build(group):
+    return bool(group['attributes'].get('isInternalGroup') and group['attributes'].get('hasAccessToAllBuilds'))
+
+
 def add_build(client, group, build_id):
-    if group['attributes'].get('isInternalGroup') and group['attributes'].get('hasAccessToAllBuilds'):
-        print('Group gets every build automatically')
-        return
     client.request(f'betaGroups/{group["id"]}/relationships/builds', 'POST',
                    {'data': [{'type': 'builds', 'id': build_id}]})
     print('Added the build to the group')
@@ -133,11 +137,14 @@ def main():
         key_path.touch(mode=0o600)
         key_path.write_bytes(base64.b64decode(os.environ['ASC_PRIVATE_KEY_BASE64'], validate=True))
         client = Client(key_id, issuer, key_path)
+        group = find_group(client, config['asc_app_id'], config['testflight_group'])
+        add_team_testers(client, config['asc_app_id'], group['id'])
+        if gets_every_build(group):
+            print('Group gets every build automatically; not waiting for processing')
+            return
         build_id = wait_for_build(client, config['asc_app_id'], os.environ['MARKETING_VERSION'],
                                   os.environ['BUILD_NUMBER'], int(os.getenv('PROCESSING_TIMEOUT', '1800')))
-        group = find_group(client, config['asc_app_id'], config['testflight_group'])
         add_build(client, group, build_id)
-        add_team_testers(client, config['asc_app_id'], group['id'])
 
 
 if __name__ == '__main__':
