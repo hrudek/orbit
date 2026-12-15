@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Orbit curated app links",
-  "description": "Hints for Verknüpfungen: how to open other apps. See docs/app-links.md.",
+  "description": "Hints for shortcuts: how to open other apps. See docs/app-links.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["formatVersion", "updatedAt", "apps"],

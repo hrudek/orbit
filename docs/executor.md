@@ -1,6 +1,6 @@
 # Executor
 
-Orbit connects to [Executor](https://executor.sh) under **Einrichtung › Executor** (`orbit://executor`).
+Orbit connects to [Executor](https://executor.sh) under **Settings › Executor** (`orbit://executor`).
 Every Orbit app is its own Executor app (`Orbit · <Name>`, slug `orbit-…`); Executor's `orbit` app checks their
 packages with `orbit.validate`, and a coding agent app (`t3-code` or `opencode`) builds complex apps.
 The client contract (endpoints, ids, responses) is `integrations/executor-orbit/IOS-CLIENT.md`.
@@ -13,7 +13,7 @@ The code lives in `Orbit/Executor/` (logic, unit-tested) and `Orbit/ExecutorScre
   (redirect `dev.rudek.orbit:/oauth/executor`), and opens the consent page in
   `ASWebAuthenticationSession`. On the consent page, allow every app: chat and web apps
   (`orbit.executor.*`) reach all of the owner's Executor apps. A scoped connection limits them to its apps. Access tokens are refreshed before
-  they expire and after a 401. "Trennen" revokes the refresh token.
+  they expire and after a 401. "Disconnect" revokes the refresh token.
 - **Personal access token** (fallback). Orbit reads its organization from `/mcp/whoami`; it then goes to
   `https://mcp.executor.sh/org/<organization>/mcp` and carries all of the owner's permissions; it cannot be scoped.
 
@@ -26,10 +26,10 @@ after first unlock, never synced, not shared with the widgets), like the AI keys
 `notifications/initialized`, then the `Mcp-Session-Id` and `MCP-Protocol-Version` headers on every request.
 Replies can be JSON or SSE. A 404 starts a new session, and a 401 refreshes the token once.
 App tools are reached through Executor's `call` tool. A paused call (`approval-required`) shows an
-alert ("Erlauben", "Im Browser freigeben", "Ablehnen"). With browser approval, Orbit opens the page and
-resumes only after the owner taps „Freigegeben, fortsetzen“. Orbit continues with `resume` and never
+alert ("Allow", "Approve in browser", "Decline"). With browser approval, Orbit opens the page and
+resumes only after the owner taps "Approved, continue". Orbit continues with `resume` and never
 repeats the original call. If the refresh token is rejected (`invalid_grant`), Executor shows
-„Nicht verbunden – erneut anmelden“.
+"Not connected – sign in again".
 
 ## Apps in Executor
 
@@ -68,5 +68,4 @@ an agent built, to the coding agent picked under "Complex apps go to": T3 Code o
 its Executor app. Each agent has a section with its status, account and "Test connection" (one cheap read).
 A T3 Code build is a thread without a project (`scratch: true`) and is archived when the build ends; an OpenCode
 build is a session in the OpenCode server's folder and is deleted when the build ends. The agent deploys the app
-as an Executor app; the build id in `orbit.json` marks the build done when the next sync brings it. Orbit itself
-is not developed from the phone. Details: `integrations/executor-orbit/IOS-CLIENT.md` § 5.
+as an Executor app; the build id in `orbit.json` marks the build done when the next sync brings it. Details: `integrations/executor-orbit/IOS-CLIENT.md` § 5.

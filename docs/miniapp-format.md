@@ -28,7 +28,7 @@ values the decoder ignored are only caught by the schema.
 | `name` | string | Shown in the list, the title bar and the widget picker. |
 | `symbol` | string | SF Symbol name, e.g. `figure.walk`. |
 | `tint` | color | Accent color, see [Colors](#colors). |
-| `version` | integer ≥ 1 | Content version. A bundled app replaces a stored one only when its version is higher. |
+| `version` | integer ≥ 1 | Content version; every change counts it up. |
 | `summary` | string | Optional, one line under the name. |
 | `dataBindings` | data keys | Every key the layouts read (see [Data keys](#data-keys)). |
 | `state` | object | Optional values the app keeps on the device (see [State](#state)). |
@@ -82,7 +82,7 @@ JS errors reach Orbit's log as name and position only. AI generation writes vers
 dashboards, version 1 for widgets, Health logging, counters and edits of version 1 apps; Apple
 Intelligence writes only version 1 and cannot edit a web app (Edit with AI is hidden for them).
 [`examples/agenda.miniapp.json`](examples/agenda.miniapp.json)
-is a sample; Orbit installs each new version of it once.
+is a sample.
 
 | Field | Type | |
 |---|---|---|
@@ -94,13 +94,13 @@ is a sample; Orbit installs each new version of it once.
 Every page gets Orbit's native rules: a fixed viewport without zoom, selection only in inputs, no tap highlight or callout. It also gets the `orbit-*` component kit (lists, rows, cards, buttons, inputs, round checkboxes, switches, segmented controls, search fields, stat tiles, badges, sheets, empty states, and `orbit-page`/`orbit-split`/`orbit-columns` layouts that adapt to the unfolded iPhone Duo), listed in [`orbit.d.ts`](orbit.d.ts). `<body>` is padded by `--orbit-safe-*` (unfolded, `--orbit-safe-right` covers the Duo's system column); `<html>` gets the class `orbit-wide` from 600 px content width and `--orbit-content-width`.
 
 `MiniAppValidator` rejects pages over the limit and documents without `<html>`/`<body>`, and
-actions outside the list above or listed twice. Relative URLs load nothing (the page's origin
-serves no files), so link files by absolute https URL. Shared valid and invalid manifests live in [`fixtures/manifests`](fixtures/manifests):
+actions outside the list above or listed twice. A page Orbit's AI writes has no files of its own, so link
+files by absolute https URL (an agent's package can serve files from `ui/public/`, see [Package](#package)). Shared valid and invalid manifests live in [`fixtures/manifests`](fixtures/manifests):
 `cases.json` names the path each invalid one must report and describes the generated size cases.
 `MiniAppDesign` (and Executor's `design.ts`; same rules, [`fixtures/design`](fixtures/design)) checks
 the design apart from validity: errors (text under 11 px) go into the generator's repair round;
 warnings (own viewport, website chrome, other fonts, hard-coded colors, hover-only UI, over-wide
-widths, fixed locale, hard-coded records, external fetch) are listed by Executor's `validate` and `put`.
+widths, fixed locale, hard-coded records, external fetch) are listed by Executor's `validate`.
 
 ## Widget-only items
 
@@ -137,7 +137,7 @@ and invalid cases.
   `widgets` included). The phone's id is the UUID part of the Executor app id (`app_fec556c2-…` →
   `fec556c2-…`): stable across renames, never reused. Executor's `validate({ files })` assembles with a
   placeholder id.
-- `package.formatVersion` is `1`; `build` (the full T3 build UUID) and `publishID` (Orbit's publish
+- `package.formatVersion` is `1`; `build` (a coding agent build's UUID) and `publishID` (Orbit's publish
   operation) are optional UUIDs; no other fields.
 - **Rejected:** no `orbit.json`, or one that is not `{ package, manifest }`; `id` or `web.html` inside the
   manifest; `ui/index.html` without `web` or the reverse; an entry that is not `{ path, content }` with
@@ -228,6 +228,11 @@ can show them. They are not synced to Executor or other devices.
 at midnight, for counters such as "glasses today". `state.*` keys work in templates and operands
 like data keys but are not listed in `dataBindings`; they must be declared in `state`. Change them
 with a `stepper` or `toggle` bound to `state`, or with the `state.*` actions.
+
+### Colors
+
+`tint`, `primary`, `secondary`, `tertiary`, `red`, `orange`, `yellow`, `green`, `mint`, `teal`,
+`cyan`, `blue`, `indigo`, `purple`, `pink`, `brown`, `gray`, `white`, `black`, or `#RRGGBB`.
 
 ## Templates
 
@@ -843,15 +848,15 @@ HealthKit reports new samples for them; widgets read them from HealthKit directl
 asked for access. The app reloads widgets when a value changed and 15 minutes passed, the step goal
 was reached, or the app goes to the background.
 
-Health access: Einrichtung › Health › "Alle Health-Daten freigeben" in the app asks iOS for read access to every
-type above at once; iOS shows its own sheet, where the owner turns the types on ("Alle aktivieren").
+Health access: Settings › Health › "Allow all Health data" in the app asks iOS for read access to every
+type above at once; iOS shows its own sheet, where the owner turns the types on ("Turn On All").
 The app cannot grant itself access, and iOS never tells an app whether reading was denied: a denied
 type reads like a type without data. An app that reads Health data shows a hint while access was
 not asked for yet, and when one of its Health sources has no data at all.
 
 Medications and vision prescriptions are not part of that sheet: iOS shares them one by one.
-Einrichtung › Health › "Medikamente & Sehhilfen freigeben" shows a sheet per type where the owner
-picks what Orbit may read. Until then, and for anything not picked, their keys are missing, and a
+Settings › Health › "Allow medications & vision prescriptions" shows a sheet per type where the owner
+picks what Orbit may read. Until then, and for anything not picked, their keys are missing, and an
 app that reads them offers that step ("Keine Medikamente freigegeben"), from the first launch on.
 
 ## Actions
@@ -998,11 +1003,11 @@ Long value lists:
   `duration` and `unit` formats.
 - 1.0: steps and `date.now`.
 
-## KI-Erstellung
+## AI generation
 
-Orbit can create and change apps from a description ("Neue App", "Mit KI ändern …"), using
-Anthropic (Messages API, the schema as the input schema of a `save_miniapp` tool) or DeepSeek (chat
-completions in JSON mode). The system prompt is this document and the JSON Schema, bundled with the
+Orbit can create and change apps from a description ("New app", "Edit with AI …"), using
+Anthropic (Messages API, the schema as the input schema of a `save_miniapp` tool), DeepSeek (chat
+completions in JSON mode) or ChatGPT (signed in with the subscription; the reply text is the manifest). The system prompt is this document and the JSON Schema, bundled with the
 app (the schema compact, without line breaks). A request that does not ask to log, track, count, note or
 remind, for an app without actions or state, gets only the list of action ids instead of the
 generated Actions section and the per-action parameter rules, which keeps it about as small as
@@ -1014,7 +1019,7 @@ widget layout. The host sets `id` and `version`: a change keeps the id and count
 new app never replaces another. Nothing is saved until the preview is confirmed. API keys stay
 in the app's Keychain (this device only, not synced, not shared with extensions).
 
-With a key stored, "KI-Anbieter" loads the provider's model list (Anthropic `GET /v1/models`, all
+With a key stored, "AI providers" loads the provider's model list (Anthropic `GET /v1/models`, all
 pages, newest first; DeepSeek `GET /models` without embedding models), marks the default and keeps
 "Custom Model ID …" for any other id. The list is cached per provider and reloads on a new key or
 "Refresh Models"; offline the cached list stays.
