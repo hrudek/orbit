@@ -68,22 +68,27 @@ enum WebAppDocument {
     :where(h1){font-size:2em;font-weight:700;letter-spacing:-0.02em;margin:0.1em 0 0.4em}\
     :where(h2){font-size:1.3em;font-weight:700;letter-spacing:-0.01em;margin:1.1em 0 0.4em}\
     :where(h3){font-size:1em;font-weight:600;margin:1em 0 0.3em}\
-    :where(img,video){max-width:100%;height:auto}\
+    :where(img,video){max-width:100%}:where(img:not([height]),video:not([height])){height:auto}\
     :where(hr){height:0.5px;margin:16px 0;border:0;background:var(--orbit-separator)}\
-    :where(body,main,section,article,.orbit-page)>:where(ul,ol){margin:0 0 1em;padding:0;overflow:hidden;\
+    :where(body,main,section,article,.orbit-page)>:where(ul:not([class]),ol:not([class])){margin:0 0 1em;padding:0;overflow:hidden;\
     background:var(--orbit-surface);border-radius:var(--orbit-radius)}\
-    :where(body,main,section,article,.orbit-page)>:where(ul){list-style:none}\
-    :where(body,main,section,article,.orbit-page)>:where(ol){list-style:decimal inside}\
-    :where(body,main,section,article,.orbit-page)>:where(ul,ol)>:where(li){min-height:44px;padding:11px 16px}\
-    :where(body,main,section,article,.orbit-page)>:where(ul,ol)>:where(li+li){box-shadow:inset 0 0.5px 0 var(--orbit-separator)}\
+    :where(body,main,section,article,.orbit-page)>:where(ul:not([class])){list-style:none}\
+    :where(body,main,section,article,.orbit-page)>:where(ol:not([class])){list-style:decimal inside}\
+    :where(body,main,section,article,.orbit-page)>:where(ul:not([class]),ol:not([class]))>:where(li){min-height:44px;padding:11px 16px}\
+    :where(body,main,section,article,.orbit-page)>:where(ul:not([class]),ol:not([class]))>:where(li+li){box-shadow:inset 0 0.5px 0 var(--orbit-separator)}\
     :where(button){min-height:44px;padding:10px 14px;border:0;border-radius:var(--orbit-radius);font:inherit;\
     color:var(--orbit-tint);background:var(--orbit-surface);transition:opacity .15s}\
     :where(button:active){opacity:.6}:where(button:disabled){opacity:.4}\
     :where(:focus-visible){outline:2px solid var(--orbit-tint);outline-offset:2px}\
     :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],\
-    [type=submit],[type=reset],[type=image]),select,textarea){-webkit-appearance:none;appearance:none;display:block;\
-    width:100%;min-height:44px;padding:10px 14px;border:0;border-radius:var(--orbit-radius);\
+    [type=submit],[type=reset],[type=image]),select,textarea){-webkit-appearance:none;appearance:none;\
+    max-width:100%;min-height:44px;padding:10px 14px;border:0;border-radius:var(--orbit-radius);\
     background-color:var(--orbit-surface);color:var(--orbit-text);font:inherit;font-size:max(16px,1em)}\
+    :where(body,main,section,article,form,fieldset,.orbit-page,.orbit-stack,.orbit-card)>:where(input:not([size],\
+    [type=checkbox],[type=radio],[type=color],[type=file],[type=hidden],[type=button],[type=submit],[type=reset],\
+    [type=image]),select,textarea:not([cols])){display:block;width:100%}\
+    :where(.orbit-card) :where(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){\
+    background-color:var(--orbit-bg)}\
     :where(input,select,textarea):focus-visible{outline-offset:-2px}\
     :where(input,textarea)::placeholder{color:var(--orbit-secondary)}\
     :where(input)::-webkit-date-and-time-value{text-align:left}\
@@ -92,19 +97,19 @@ enum WebAppDocument {
     viewBox='0 0 10 16' fill='transparent' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' \
     stroke-linejoin='round'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3'/%3E%3C/svg%3E")}\
     :where(textarea){min-height:6.5em;resize:vertical;line-height:1.35}\
-    :where(input[type=range]){display:block;width:100%;min-height:44px;margin:0}\
+    :where(input[type=range]){min-height:44px;margin:0}\
     :where(progress){-webkit-appearance:none;appearance:none;display:block;width:100%;height:4px;border:0;\
     border-radius:2px;overflow:hidden;background:var(--orbit-fill)}\
     :where(progress)::-webkit-progress-bar{background:var(--orbit-fill)}\
     :where(progress)::-webkit-progress-value{background:var(--orbit-tint);border-radius:2px}\
-    :where(details){margin:0 0 1em;padding:0 16px;background:var(--orbit-surface);border-radius:var(--orbit-radius)}\
-    :where(details[open]){padding-bottom:12px}\
-    :where(details>summary){display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;\
+    :where(details:not([class])){margin:0 0 1em;padding:0 16px;background:var(--orbit-surface);border-radius:var(--orbit-radius)}\
+    :where(details:not([class])[open]){padding-bottom:12px}\
+    :where(details:not([class])>summary:not([class])){display:flex;align-items:center;gap:12px;min-height:44px;\
     padding:11px 0;list-style:none;font-weight:500}\
-    :where(details>summary)::-webkit-details-marker{display:none}\
-    :where(details>summary)::after{content:"";flex:none;width:0.5em;height:0.5em;border:solid var(--orbit-secondary);\
+    :where(details:not([class])>summary:not([class]))::-webkit-details-marker{display:none}\
+    :where(details:not([class])>summary:not([class]))::after{content:"";flex:none;margin-left:auto;width:0.5em;height:0.5em;border:solid var(--orbit-secondary);\
     border-width:2px 2px 0 0;transform:rotate(45deg);transition:transform .2s}\
-    :where(details[open]>summary)::after{transform:rotate(135deg)}\
+    :where(details:not([class])[open]>summary:not([class]))::after{transform:rotate(135deg)}\
     :where(dialog){width:min(calc(100% - 32px),30rem);max-height:calc(100% - var(--orbit-safe-top,0px) - \
     var(--orbit-safe-bottom,0px) - 32px);padding:20px;border:0;border-radius:calc(var(--orbit-radius) + 6px);\
     background:var(--orbit-surface);color:var(--orbit-text);box-shadow:0 10px 40px rgba(0,0,0,.25)}\
@@ -169,6 +174,7 @@ enum WebAppDocument {
     :where(.orbit-input){display:block;width:100%;min-height:44px;padding:10px 14px;border:0;\
     border-radius:var(--orbit-radius);background:var(--orbit-surface);color:var(--orbit-text);font:inherit;font-size:max(16px,1em)}\
     :where(.orbit-input::placeholder){color:var(--orbit-secondary)}\
+    :where(.orbit-card .orbit-input){background:var(--orbit-bg)}\
     :where(.orbit-input:focus){outline:2px solid var(--orbit-tint);outline-offset:-2px}\
     :where(.orbit-search){-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:44px;\
     padding:10px 14px 10px 2.4em;border:0;border-radius:999px;color:var(--orbit-text);font:inherit;font-size:max(16px,1em);\
@@ -425,7 +431,7 @@ struct WebAppTheme: Equatable {
         max(trailing, systemColumn)
     }
 
-    static func ==(lhs: WebAppTheme, rhs: WebAppTheme) -> Bool {
+    static func == (lhs: WebAppTheme, rhs: WebAppTheme) -> Bool {
         lhs.json == rhs.json
     }
 

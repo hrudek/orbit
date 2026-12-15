@@ -371,10 +371,11 @@ struct WebRuntimeTests {
     /// out of the base style keep only the kit.
     @Test func plainElementsGetNativeDefaults() {
         let base = WebAppDocument.baseCSS
-        for rule in [":where(h1){", ":where(h2){", ">:where(ul,ol){", ">:where(li){min-height:44px", ":where(button){min-height:44px",
+        for rule in [":where(h1){", ":where(h2){", ">:where(ul:not([class]),ol:not([class])){", ">:where(li){min-height:44px",
+                     ":where(button){min-height:44px",
                      ":where(button:active){opacity:.6}", "[type=checkbox],[type=radio],[type=range]", "select,textarea){",
                      "::-webkit-date-and-time-value", ":where(input[type=range])", ":where(textarea){", ":where(progress)",
-                     "::-webkit-progress-value{background:var(--orbit-tint)", ":where(details>summary)", ":where(details[open]>summary)",
+                     "::-webkit-progress-value{background:var(--orbit-tint)", ":where(details:not([class])>summary:not([class]))",
                      ":where(dialog){", ":where(dialog)::backdrop", "accent-color:var(--orbit-tint)", ":where(:focus-visible)"] {
             #expect(base.contains(rule), "\(rule)")
         }
@@ -384,6 +385,31 @@ struct WebRuntimeTests {
         let page = WebAppDocument.prepare(MiniAppWeb(html: "<html><body><h1>x</h1></body></html>", baseStyle: false))
         #expect(!page.contains("id=\"orbit-base\"") && !page.contains(":where(h1)"))
         #expect(WebAppDocument.prepare(MiniAppWeb(html: "<h1>x</h1>")).contains(WebAppDocument.baseStyle))
+    }
+
+    /// The defaults stay out of the way of pages that style their own elements.
+    @Test func plainDefaultsLeaveStyledElementsAlone() {
+        let base = WebAppDocument.baseCSS
+        let rules = base.split(separator: "}").map(String.init)
+        func declarations(of selector: String) -> [String] {
+            rules.filter { $0.hasPrefix(selector + "{") }.map { String($0.dropFirst(selector.count + 1)) }
+        }
+        // Size attributes on images win: only images without a height get an automatic one.
+        #expect(declarations(of: ":where(img,video)") == ["max-width:100%"])
+        #expect(declarations(of: ":where(img:not([height]),video:not([height]))") == ["height:auto"])
+        // Lists, rows and details only take the grouped look without a class of their own.
+        for rule in rules where rule.contains("ul") || rule.contains("ol)") || rule.contains("details") {
+            #expect(rule.contains(":not([class])"), "\(rule)")
+        }
+        #expect(!base.contains("space-between"))
+        // Fields are full width only as a direct child of a block container, never in a label or with a size.
+        let field = rules.first { $0.contains("select,textarea){-webkit-appearance:none") } ?? ""
+        #expect(!field.isEmpty && !field.contains("display:block") && !field.contains(";width:100%"))
+        let fullWidth = rules.filter { $0.hasSuffix("{display:block;width:100%") }
+        #expect(fullWidth.count == 1)
+        #expect(fullWidth.allSatisfy { $0.contains("input:not([size],") && $0.contains("textarea:not([cols])") && !$0.contains("label") })
+        #expect(base.contains(":where(.orbit-card) :where(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){background-color:var(--orbit-bg)"))
+        #expect(WebAppDocument.kitCSS.contains(":where(.orbit-card .orbit-input){background:var(--orbit-bg)}"))
     }
 
     @Test func kitCoversNativeControlsAndWideLayouts() {
