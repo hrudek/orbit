@@ -32,6 +32,21 @@ enum ExecutorChatError: Error, Equatable {
     case timedOut
 }
 
+/// `operation`'s value, or `ExecutorChatError.timedOut` after `timeout`. Cancelling the caller cancels it.
+func withExecutorTimeout<T: Sendable>(_ timeout: Duration,
+                                      _ operation: @escaping @Sendable () async throws -> T) async throws -> T {
+    try await withThrowingTaskGroup(of: T.self) { group in
+        group.addTask { try await operation() }
+        group.addTask {
+            try await Task.sleep(for: timeout)
+            throw ExecutorChatError.timedOut
+        }
+        defer { group.cancelAll() }
+        guard let first = try await group.next() else { throw ExecutorChatError.timedOut }
+        return first
+    }
+}
+
 /// The chat's Executor tools: a thin proxy of Executor's own `search`, `describe` and `call`, so the model reaches
 /// every installed app (Gmail, calendars, GitHub …) without Orbit knowing any of them.
 /// Reads run at once; writes and anything unclear wait for the person's confirmation in Orbit first. Executor's own
@@ -140,17 +155,7 @@ struct ExecutorChatTools: Sendable {
     }
 
     private func timed<T: Sendable>(_ operation: @escaping @Sendable () async throws -> T) async throws -> T {
-        let timeout = timeout
-        return try await withThrowingTaskGroup(of: T.self) { group in
-            group.addTask { try await operation() }
-            group.addTask {
-                try await Task.sleep(for: timeout)
-                throw ExecutorChatError.timedOut
-            }
-            defer { group.cancelAll() }
-            guard let first = try await group.next() else { throw ExecutorChatError.timedOut }
-            return first
-        }
+        try await withExecutorTimeout(timeout, operation)
     }
 
     /// The result as a tool result: marked as data from the app, cut to `maxResultCharacters`.

@@ -219,8 +219,8 @@ struct MiniAppPrompt: Sendable {
     # Where the data comes from, in this order
 
     1. orbit.data: the owner's reminders and calendars on the iPhone.
-    2. orbit.executor: the owner's connected services (mail, GitHub, notes, weather …). Use the paths and input \
-    names under "Connected tools" below. For anything not listed there, the page finds the tool at run time with \
+    2. orbit.executor: the owner's connected services (mail, GitHub, notes, weather …). When a tool under \
+    "Connected tools" below fits, use its path and input names. Otherwise the page finds the tool at run time with \
     search, reads its input schema with describe before the first call and builds the input from it. No fitting \
     tool or a rejected call: a calm German hint.
     3. localStorage and IndexedDB (persistent, one per app): only for the app's own entries and settings.
@@ -523,7 +523,8 @@ struct MiniAppGenerator: Sendable {
         let maxRepairs = format == .web ? min(maxRepairs, 1) : maxRepairs
         var system = prompt.system(format: format, interactive: interactive)
         if format == .web {
-            system += "\n\n" + (await ConnectedTools.section(for: request.instruction, browser: executorTools))
+            system += "\n\n" + (await ConnectedTools.section(for: request.instruction, isEdit: request.current != nil,
+                                                             browser: executorTools))
         }
         if request.allowsHandOff { system += "\n\n" + MiniAppPrompt.handOffRule(format: format) }
         var conversation = AIConversation(system: system,
