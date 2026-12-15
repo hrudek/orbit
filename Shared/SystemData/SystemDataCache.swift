@@ -64,6 +64,16 @@ public struct SystemDataCacheStore: Sendable {
 }
 
 extension DataSnapshot {
+    /// A fresh read of `keys`: their new values replace the old ones and a key the read left out goes away.
+    /// Returns the keys whose value changed, appeared or went away.
+    @discardableResult
+    public mutating func replace(_ keys: Set<String>, with newPoints: [String: DataPoint]) -> Set<String> {
+        let changed = keys.union(newPoints.keys).filter { points[$0]?.value != newPoints[$0]?.value }
+        for key in keys where newPoints[key] == nil { points[key] = nil }
+        merge(newPoints)
+        return changed
+    }
+
     /// Replaces every key of the given sources: keys a source no longer reports read as missing.
     public mutating func replace(_ sources: [SystemDataKey.Source: [String: DataPoint]]) {
         for source in sources.keys {

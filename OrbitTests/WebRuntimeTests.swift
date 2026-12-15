@@ -246,6 +246,27 @@ struct WebRuntimeTests {
         #expect(asked["access"] == "requested")
     }
 
+    @Test func aHealthValueGoneFromTheLatestReadIsNullNotStale() async throws {
+        var snapshot = DataSnapshot(points: [
+            "health.steps.today": DataPoint(.number(6_843), updatedAt: Self.now),
+            "health.bodyMass.latest": DataPoint(.number(72.5), updatedAt: Self.now),
+            "health.heartRate.latest": DataPoint(.number(64), updatedAt: Self.now),
+        ])
+        let covered: Set = ["health.bodyMass.latest", "health.heartRate.latest"]
+        let changed = snapshot.replace(covered, with: ["health.heartRate.latest": DataPoint(.number(64), updatedAt: Self.now)])
+        #expect(changed == ["health.bodyMass.latest"])
+        #expect(snapshot.points["health.steps.today"] != nil)
+        #expect(snapshot.replace(covered, with: ["health.heartRate.latest": DataPoint(.number(64), updatedAt: Self.now)]).isEmpty)
+
+        let bridge = try Self.bridge(Self.system())
+        let health = FakeWebHealth()
+        health.points = snapshot.points
+        bridge.health = { health }
+        let reply = try await Self.reply(bridge, "data.get", ["source": "health", "keys": ["health.bodyMass.latest", "health.heartRate.latest"]]).get()
+        #expect(reply["values"]?["health.bodyMass.latest"] == .null)
+        #expect(reply["values"]?["health.heartRate.latest"]?["value"] == .double(64))
+    }
+
     @Test func healthWithoutHealthKitIsUnavailableNotAnError() async throws {
         let bridge = try Self.bridge(Self.system())
         let reply = try await Self.reply(bridge, "data.get", ["source": "health", "keys": ["health.steps.today"]]).get()

@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import os
+import UIKit
 import WidgetKit
 
 @MainActor
@@ -67,7 +68,7 @@ final class OrbitModel {
         permissions = DataPermissions(readers: readers)
         actions = ActionRunner(demoMode: demoMode)
         steps.publish = { [weak self] points in self?.publish(points) }
-        health.publish = { [weak self] points in self?.publish(points) }
+        health.publish = { [weak self] points, covered in self?.publish(points, replacing: covered) }
         systemData.publish = { [weak self] sources in self?.publish(sources) }
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
         actions.healthWritten = { [weak self] spec, params in self?.healthWritten(spec, params) }
@@ -409,15 +410,16 @@ final class OrbitModel {
         reloadWidgetsIfNeeded(force: true)
     }
 
-    private func publish(_ points: [String: DataPoint]) {
-        // Only a new value counts (not the step counter's read time): every read publishes again, and a page re-reads
-        // when told of a change.
-        let healthChanged = points.contains { key, point in
-            key != DataKey.stepsUpdated && WebDataSource.isHealthKey(key) && snapshot.points[key]?.value != point.value
-        }
-        snapshot.merge(points)
+    /// `replacing`: keys a Health read covered; one it left out lost its value (deleted, access revoked). While the
+    /// device is locked HealthKit fails every read, so nothing is removed then.
+    private func publish(_ points: [String: DataPoint], replacing covered: Set<String> = []) {
+        let removable = UIApplication.shared.isProtectedDataAvailable ? covered : []
+        let changed = snapshot.replace(removable, with: points)
         snapshotChanged()
-        if healthChanged { NotificationCenter.default.post(name: .orbitHealthDataChanged, object: nil) }
+        // Not the step counter's read time: every read publishes again, and a page re-reads when told of a change.
+        if changed.contains(where: { $0 != DataKey.stepsUpdated && WebDataSource.isHealthKey($0) }) {
+            NotificationCenter.default.post(name: .orbitHealthDataChanged, object: nil)
+        }
     }
 
     private func publish(_ sources: [SystemDataKey.Source: [String: DataPoint]]) {
