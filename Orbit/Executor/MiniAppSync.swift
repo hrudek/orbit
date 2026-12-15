@@ -393,7 +393,7 @@ final class MiniAppSyncer: Sendable {
         do {
             let value = try await client.perform(ExecutorConfig.Tool.miniAppGet, input: ["id": .string(id)], approve: approve)
             return .init(revision: value["revision"]?.int ?? 0, source: value["source"]?.string, manifest: value["manifest"])
-        } catch ExecutorError.toolFailed(let message) where Self.isMissing(message) {
+        } catch let error as ExecutorError where error.toolMessage.map(Self.isMissing) == true {
             return .init(revision: 0, manifest: nil)
         }
     }
@@ -433,7 +433,7 @@ final class MiniAppSyncer: Sendable {
                 let value = try await client.perform(ExecutorConfig.Tool.miniAppGet, input: ["id": .string(id)], approve: approve)
                 changes.append(.init(id: id, revision: value["revision"]?.int ?? revision, deleted: false,
                                      source: value["source"]?.string, manifest: value["manifest"]))
-            } catch ExecutorError.toolFailed(let message) where Self.isMissing(message) {
+            } catch let error as ExecutorError where error.toolMessage.map(Self.isMissing) == true {
             } catch ExecutorError.unauthorized {
                 throw ExecutorError.unauthorized
             } catch {
@@ -491,7 +491,7 @@ final class MiniAppSyncer: Sendable {
                     continue
                 }
                 try stateStore.save(state)
-            } catch ExecutorError.toolFailed(let message) where message.contains(Self.conflictCode) {
+            } catch let error as ExecutorError where error.toolMessage?.contains(Self.conflictCode) == true {
                 rejected.append(id)
             } catch {
                 report.failed.append(.init(id: id, reason: ExecutorService.message(for: error)))

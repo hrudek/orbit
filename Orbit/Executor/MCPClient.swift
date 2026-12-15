@@ -212,7 +212,7 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
         } else if let parsed = try? JSONValue.decode(Data(text.utf8)), parsed["status"] != nil {
             payload = parsed
         } else if result["isError"]?.bool == true {
-            throw ExecutorError.toolFailed(text.isEmpty ? "Executor rejected the call." : text)
+            throw failure(text: text.isEmpty ? "Executor rejected the call." : text)
         } else {
             throw ExecutorError.unreadableResponse("unknown result")
         }
@@ -220,11 +220,11 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
         switch payload["status"]?.string {
         case "completed":
             guard let execution = payload["execution"] else { throw ExecutorError.unreadableResponse("without execution") }
-            guard execution["ok"]?.bool != false else { throw ExecutorError.toolFailed(errorMessage(execution["error"])) }
+            guard execution["ok"]?.bool != false else { throw failure(execution["error"]) }
             let outcome = execution["value"] ?? .null
             // `call` wraps each tool's result as {path, ok, value | error}.
             if outcome["path"] != nil, let ok = outcome["ok"]?.bool {
-                guard ok else { throw ExecutorError.toolFailed(errorMessage(outcome["error"])) }
+                guard ok else { throw failure(outcome["error"]) }
                 return .value(outcome["value"] ?? .null)
             }
             return .value(outcome)
@@ -235,8 +235,17 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
                 message: payload["elicitation"]?["message"]?.string ?? payload["message"]?.string ?? "Executor asks for approval.",
                 approvalURL: (payload["approvalUrl"] ?? payload["elicitation"]?["url"])?.string.flatMap(URL.init(string:))))
         default:
-            throw ExecutorError.toolFailed(errorMessage(payload["error"]))
+            throw failure(payload["error"])
         }
+    }
+
+    /// A structured failure when the error carries `{code, status, message}`, else its message as before.
+    static func failure(_ error: JSONValue?) -> ExecutorError {
+        ExecutorFailure.parse(error).map(ExecutorError.failed) ?? .toolFailed(errorMessage(error))
+    }
+
+    static func failure(text: String) -> ExecutorError {
+        ExecutorFailure.parse(text: text).map(ExecutorError.failed) ?? .toolFailed(text)
     }
 
     private static func errorMessage(_ error: JSONValue?) -> String {
@@ -248,7 +257,7 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
         let text = result["content"]?.array?.compactMap { $0["type"]?.string == "text" ? $0["text"]?.string : nil }
             .joined(separator: "\n") ?? ""
         if result["isError"]?.bool == true {
-            throw ExecutorError.toolFailed(text.isEmpty ? "Executor rejected the request." : text)
+            throw failure(text: text.isEmpty ? "Executor rejected the request." : text)
         }
         if let structured = result["structuredContent"] { return structured }
         return (try? JSONValue.decode(Data(text.utf8))) ?? .string(text)
