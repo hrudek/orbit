@@ -466,7 +466,8 @@ final class ExecutorService {
                 value = try await performT3(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
                     workspace: workspace, title: title, message: message, accountID: accountID, clientRequestID: requestID))
             } catch let error as ExecutorError where !workspace.isScratch && !TransientFailure.isTransient(error) {
-                guard case .toolFailed = error else { throw error }
+                // Executor marks every failure retryable false; a lookup is no repeat, but an outage gets none.
+                guard error.toolMessage != nil, (error.failure?.status ?? 0) < 500 else { throw error }
                 // The remembered project may be gone: look it up again once.
                 workspaceStore.save(nil)
                 (workspace, notice) = try await appsWorkspace()

@@ -26,8 +26,9 @@ enum TransientFailure {
             switch error {
             case .network: return true
             case .server(let status): return status >= 500 || status == 408 || status == 429
-            case .toolFailed(let message):
-                let lower = message.lowercased()
+            case .failed(let failure) where failure.retryable != nil || failure.isTransient: return failure.isTransient
+            case .toolFailed, .failed:
+                let lower = (error.toolMessage ?? "").lowercased()
                 return toolHints.contains { lower.contains($0) }
                     || lower.split { !$0.isLetter && !$0.isNumber }.contains(where: toolStatuses.contains)
             default: return false

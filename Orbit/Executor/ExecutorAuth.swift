@@ -14,7 +14,11 @@ enum ExecutorError: Error, Equatable, LocalizedError {
     case network(String)
     case server(Int)
     case unreadableResponse(String)
+    /// A source file Orbit cannot use: base64 or a Git object instead of text.
+    case unsupportedSourceEntry(String)
     case toolFailed(String)
+    /// A failure Executor described as `{ status, code, reason?, message }`.
+    case failed(ExecutorFailure)
     case approvalDeclined
     /// The Executor grant has no T3 Code account.
     case t3NotLinked
@@ -29,10 +33,106 @@ enum ExecutorError: Error, Equatable, LocalizedError {
         case .network(let message): "Can’t reach Executor: \(message)"
         case .server(let status): "Executor reported an error (\(status))."
         case .unreadableResponse(let detail): "Couldn’t read Executor’s response (\(detail))."
+        case .unsupportedSourceEntry(let path): "\(path) is not a text file."
         case .toolFailed(let message): message
+        case .failed(let failure): failure.message
         case .approvalDeclined: "The approval was declined."
         case .t3NotLinked: "Executor has no T3 Code account for Orbit. Link T3 Code in Executor, then tap Re-detect."
         }
+    }
+}
+
+extension ExecutorError {
+    var failure: ExecutorFailure? {
+        if case .failed(let failure) = self { failure } else { nil }
+    }
+
+    /// The message of a failed tool call, structured or not.
+    var toolMessage: String? {
+        switch self {
+        case .toolFailed(let message): message
+        case .failed(let failure): failure.message
+        default: nil
+        }
+    }
+}
+
+/// A structured Executor error, as its MCP envelopes carry it: `{"code", "status", "message", "reason"?, "retryable"?}`
+/// in an error's `response`, or as JSON after "Error: " in its text.
+struct ExecutorFailure: Equatable, Sendable {
+    /// nil when Executor gave no HTTP status, e.g. for a paused call.
+    var status: Int?
+    var code: String
+    var reason: String?
+    var message: String
+    var retryable: Bool?
+    /// The paused call, for `code == "ApprovalRequired"`.
+    var approval: ExecutorApproval?
+
+    enum Kind: Equatable, Sendable {
+        case nameTaken, sourceConflict, source, versionChanged, approvalRequired, transient, other
+    }
+
+    static let approvalCode = "ApprovalRequired"
+
+    static func approvalRequired(_ approval: ExecutorApproval) -> ExecutorFailure {
+        ExecutorFailure(code: approvalCode, message: approval.message, approval: approval)
+    }
+
+    var kind: Kind {
+        switch code {
+        case "AppNameTaken": return .nameTaken
+        // Executor answers a stale `expected` with 409; the reason, when present, says conflict.
+        case "SourceError": return reason == "conflict" || (reason == nil && status == 409) ? .sourceConflict : .source
+        case "AppVersionChanged": return .versionChanged
+        case Self.approvalCode: return .approvalRequired
+        default: return isTransient ? .transient : .other
+        }
+    }
+
+    /// Retrying the unchanged call may succeed: Executor says so, or a gateway status or timeout.
+    /// `ToolCallFailed` is an app's own tool throwing, which Executor reports as 502.
+    var isTransient: Bool {
+        if let retryable { return retryable }
+        guard let status, code != "ToolCallFailed" else { return false }
+        return status >= 500 || status == 408 || status == 429
+    }
+
+    /// Reads a tool error: `{kind, message, response: {code, status, message, …}}`, or text carrying such JSON.
+    static func parse(_ error: JSONValue?) -> ExecutorFailure? {
+        guard let error else { return nil }
+        if let response = error["response"], let failure = fields(response, fallbackMessage: error["message"]?.string) {
+            return failure
+        }
+        if let failure = fields(error, fallbackMessage: nil), error["status"] != nil { return failure }
+        return (error["message"]?.string ?? error.string).flatMap(parse(text:))
+    }
+
+    /// Reads `Error: {"code":…,"status":…,"message":…}`, bare JSON, or `Code (HTTP 409): message. Recovery: …`.
+    static func parse(text: String) -> ExecutorFailure? {
+        var rest = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        while rest.hasPrefix("Error:") { rest = rest.dropFirst("Error:".count).drop(while: \.isWhitespace) }
+        if rest.hasPrefix("{"), let json = try? JSONValue.decode(Data(rest.utf8)) {
+            return fields(json, fallbackMessage: nil)
+        }
+        return headline(String(rest))
+    }
+
+    private static func fields(_ json: JSONValue, fallbackMessage: String?) -> ExecutorFailure? {
+        guard let code = json["code"]?.string, !code.isEmpty else { return nil }
+        return ExecutorFailure(status: json["status"]?.int, code: code, reason: json["reason"]?.string,
+                               message: json["message"]?.string ?? fallbackMessage ?? code, retryable: json["retryable"]?.bool)
+    }
+
+    /// `OrganizationForbidden (HTTP 403): Your role does not allow this. Recovery: …`
+    private static func headline(_ text: String) -> ExecutorFailure? {
+        guard let open = text.range(of: " (HTTP "), let close = text.range(of: "): ", range: open.upperBound..<text.endIndex),
+              let status = Int(text[open.upperBound..<close.lowerBound]) else { return nil }
+        let code = String(text[..<open.lowerBound])
+        guard !code.isEmpty, code.allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
+        var message = String(text[close.upperBound...])
+        if let recovery = message.range(of: " Recovery: ") { message = String(message[..<recovery.lowerBound]) }
+        return ExecutorFailure(status: status, code: code, message: message)
     }
 }
 

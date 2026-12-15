@@ -12,6 +12,9 @@ struct TransientFailureTests {
             ExecutorError.network("lost"), ExecutorError.server(502), ExecutorError.server(429),
             ExecutorError.toolFailed("Tool call timed out after 60s"), ExecutorError.toolFailed("Service temporarily unavailable"),
             ExecutorError.toolFailed("Upstream answered 503"),
+            ExecutorError.failed(ExecutorFailure(status: 503, code: "ServiceUnavailable", message: "Try again")),
+            ExecutorError.failed(ExecutorFailure(status: 400, code: "Busy", message: "x", retryable: true)),
+            ExecutorError.failed(ExecutorFailure(status: 502, code: "ToolCallFailed", message: "Tool call timed out")),
             AIError.network("x"), AIError.server(.anthropic, 500), AIError.overloaded(.anthropic),
             NSError(domain: NSPOSIXErrorDomain, code: 53),
         ] {
@@ -23,6 +26,8 @@ struct TransientFailureTests {
         for error: any Error in [
             URLError(.badURL), ExecutorError.unauthorized, ExecutorError.server(404), ExecutorError.toolFailed("No such thread"),
             ExecutorError.toolFailed(#"MINIAPP_CONFLICT: "wasser" is at revision 1503, not baseRevision 502x."#),
+            ExecutorError.failed(ExecutorFailure(status: 502, code: "ToolCallFailed", message: "Invalid mini-app manifest")),
+            ExecutorError.failed(ExecutorFailure(status: 409, code: "SourceError", message: "The app's source changed.")),
             ExecutorError.notConnected, AIError.unauthorized(.anthropic), AIError.invalidOutput(["x"]), CancellationError(),
         ] {
             #expect(!TransientFailure.isTransient(error), "\(error)")

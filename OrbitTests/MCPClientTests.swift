@@ -168,7 +168,9 @@ struct ExecutorClientTests {
             "path": "tools.orbit.miniapps.put", "ok": false,
             "error": ["kind": "ToolFailure", "response": ["code": "ToolCallFailed", "status": 502, "message": "Invalid mini-app manifest"]],
         ]]]]
-        #expect(throws: ExecutorError.toolFailed("Invalid mini-app manifest")) { try ExecutorClient.toolResult(from: failed) }
+        #expect(throws: ExecutorError.failed(ExecutorFailure(status: 502, code: "ToolCallFailed", message: "Invalid mini-app manifest"))) {
+            try ExecutorClient.toolResult(from: failed)
+        }
 
         let paused: JSONValue = ["structuredContent": [
             "status": "approval-required", "requestId": "req-1",
@@ -204,9 +206,11 @@ struct ExecutorClientTests {
                                    "message": "The app threw Error: MINIAPP_CONFLICT: \"wasser\" is at revision 7, not baseRevision 3."]],
         ]]]
         let text = String(decoding: try rejected.encoded(), as: UTF8.self)
-        #expect(throws: ExecutorError.toolFailed("The app threw Error: MINIAPP_CONFLICT: \"wasser\" is at revision 7, not baseRevision 3.")) {
+        let message = "The app threw Error: MINIAPP_CONFLICT: \"wasser\" is at revision 7, not baseRevision 3."
+        #expect(throws: ExecutorError.failed(ExecutorFailure(status: 502, code: "ToolCallFailed", message: message))) {
             try ExecutorClient.toolResult(from: ["content": [["type": "text", "text": .string(text)]]])
         }
+        #expect(ExecutorError.failed(ExecutorFailure(status: 502, code: "ToolCallFailed", message: message)).toolMessage == message)
     }
 
     @Test func t3ToolErrorsBecomeMessages() throws {
