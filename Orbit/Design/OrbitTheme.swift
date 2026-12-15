@@ -166,9 +166,27 @@ struct OrbitAppIcon: View {
     var size: CGFloat = 44
     /// The App Store app's or website's icon that shows instead, once downloaded.
     var artwork: Artwork?
+    var badge: ShortcutBadge?
+    var badgeSize: CGFloat = 20
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
+        icon.overlay(alignment: .bottomTrailing) {
+            if let badge {
+                Image(systemName: badge.symbol)
+                    .font(.system(size: badgeSize / 2 + 1, weight: .semibold))
+                    .foregroundStyle(theme.onAccent)
+                    .frame(width: badgeSize, height: badgeSize)
+                    .background(theme.accent, in: Circle())
+                    .overlay(Circle().stroke(theme.onAccent, lineWidth: 1))
+                    .offset(x: 2, y: 2)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    @ViewBuilder private var icon: some View {
         let shape = RoundedRectangle(cornerRadius: min(theme.appIconRadius * size / 52, size / 2), style: .continuous)
         if let artwork, let icon = AppIconCache.shared.icon(artwork) {
             if icon.onTile {

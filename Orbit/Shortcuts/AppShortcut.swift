@@ -145,6 +145,33 @@ extension AppShortcut.Target: Codable {
     }
 }
 
+enum ShortcutBadge: Sendable {
+    case appleShortcut, link
+
+    var symbol: String {
+        switch self {
+        case .appleShortcut: "square.stack.3d.up.fill"
+        case .link: "arrow.up.forward"
+        }
+    }
+
+    var spokenKind: String {
+        switch self {
+        case .appleShortcut: "Apple Shortcut"
+        case .link: "app shortcut"
+        }
+    }
+}
+
+extension AppShortcut.Target {
+    var badge: ShortcutBadge {
+        switch self {
+        case .url: .link
+        case .shortcut: .appleShortcut
+        }
+    }
+}
+
 /// One item on the launcher: a mini-app or a shortcut. The Apps grid, the dock, the arc and the sidebar show these.
 enum LauncherApp: Identifiable, Hashable, Sendable {
     case miniApp(MiniAppManifest)
@@ -178,6 +205,16 @@ enum LauncherApp: Identifiable, Hashable, Sendable {
     var artwork: Artwork? {
         if case .shortcut(let shortcut) = self { return shortcut.artwork }
         return nil
+    }
+
+    var badge: ShortcutBadge? {
+        if case .shortcut(let shortcut) = self { return shortcut.target.badge }
+        return nil
+    }
+
+    var accessibilityName: String {
+        guard let badge else { return name }
+        return "\(name), \(badge.spokenKind)"
     }
 
     var tint: MiniAppColor {

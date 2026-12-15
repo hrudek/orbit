@@ -169,7 +169,8 @@ struct ShortcutEditor: View {
         Section("Look") {
             HStack(spacing: 12) {
                 OrbitAppIcon(symbol: AppShortcut.validIcon(icon) ?? AppShortcut.defaultIcon, tint: tint.color(tint: .accentColor),
-                             size: 44, artwork: draft?.artwork)
+                             size: 44, artwork: draft?.artwork,
+                             badge: kind == .link ? ShortcutBadge.link : .appleShortcut, badgeSize: 16)
                 TextField("Name", text: $name)
             }
             if let knownArtwork {

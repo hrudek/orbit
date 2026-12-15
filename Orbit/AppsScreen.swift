@@ -81,8 +81,9 @@ struct AppsScreen: View {
 
     private func appTile(_ app: LauncherApp) -> some View {
         tile(app.name, action: { launch(app) }) {
-            OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 56, artwork: app.artwork)
+            OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 56, artwork: app.artwork, badge: app.badge)
         }
+        .accessibilityLabel(app.accessibilityName)
         .contextMenu {
             if case .shortcut(let shortcut) = app {
                 Button("Edit Shortcut", systemImage: "pencil") { editShortcut(shortcut) }
