@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+<head>
+<style>
+  .board { width: 480px; height: 480px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .tile { border-radius: 6px; background: var(--orbit-surface); }
+  .count { font-size: 10px; color: var(--orbit-secondary); }
+</style>
+</head>
+<body>
+  <div class="board" id="board"></div>
+  <p class="count" id="count">0 Züge</p>
+<script>
+  board.addEventListener("click", () => orbit.haptic("light"));
+</script>
+</body>
+</html>

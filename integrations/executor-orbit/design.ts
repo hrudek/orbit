@@ -22,8 +22,9 @@ const systemFamilies = new Set([
 ]);
 
 type Declaration = { property: string; value: string };
-type Block = { selector: string; conditional: boolean; declarations: Declaration[] };
-type Page = { markup: string; blocks: Block[]; selectors: string; code: string };
+/** atRules: the preludes of the enclosing at-rules, such as "@media (hover: hover)", one per line. */
+type Block = { selector: string; atRules: string; declarations: Declaration[] };
+type Page = { markup: string; blocks: Block[]; selectors: string; code: string; svgTargets: Set<string> };
 
 /** Lowercases A-Z only, so offsets stay the same as in the original text. */
 const asciiLower = (text: string) => text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
@@ -119,8 +120,8 @@ function cssBlocks(html: string): Block[] {
       start = index + 1;
     } else if (char === "{") {
       const selector = asciiLower(css.slice(start, index).trim());
-      const conditional = (open[open.length - 1]?.conditional ?? false) || /^@(?:media|container)\b/.test(selector);
-      open.push({ selector, conditional, declarations: [] });
+      const atRules = (open[open.length - 1]?.atRules ?? "") + (selector.startsWith("@") ? `${selector}\n` : "");
+      open.push({ selector, atRules, declarations: [] });
       start = index + 1;
     } else if (char === "}") {
       declare(css.slice(start, index));
@@ -210,48 +211,110 @@ function fontShorthand(value: string): { size: RegExpMatchArray; families: strin
 
 const declarations = (page: Page) => page.blocks.flatMap((block) => block.declarations.map((declaration) => ({ block, ...declaration })));
 
-function hoverOnly(page: Page): string | undefined {
-  if (/:(?:focus|active)/.test(page.selectors)) return undefined;
-  const reveal = page.blocks.find((block) => block.selector.includes(":hover") && block.declarations.some(({ property, value }) =>
-    (property === "display" && !/^none$/i.test(value)) || (property === "visibility" && /^visible$/i.test(value))));
-  if (!reveal) return undefined;
-  return `"${reveal.selector}" shows content only on hover, which a phone never has; also show it on :focus-within or with a tap`;
+const conditional = (block: Block) => /@(?:media|container)\b/.test(block.atRules);
+const hoverMedia = /\(\s*(?:any-)?hover\s*:\s*hover\s*\)|\(\s*(?:any-)?pointer\s*:\s*fine\s*\)/;
+const selectorList = (selector: string) => selector.split(",").map((part) => part.trim()).filter(Boolean);
+const lastCompound = (selector: string) => selector.split(/[\s>+~]+/).filter(Boolean).pop() ?? "";
+const classes = (selector: string) => [...selector.matchAll(/\.([\w-]+)/g)].map((match) => match[1]);
+
+/** Classes (".x"), ids ("#x") and tag names of the elements inside each <svg>, which scale with its viewBox. */
+function svgTargets(markup: string): Set<string> {
+  const lower = asciiLower(markup);
+  const targets = new Set(["svg", "text", "tspan"]);
+  for (const [start, , , end] of elements(lower, "svg")) {
+    for (const [, tag, attributes] of lower.slice(start, end).matchAll(/<([a-z][\w-]*)([^<>]*)>/g)) {
+      targets.add(tag);
+      for (const [, kind, names] of attributes.matchAll(/\b(class|id)\s*=\s*["']([^"']*)["']/g)) {
+        for (const name of names.split(/\s+/)) if (name) targets.add(`${kind === "class" ? "." : "#"}${name}`);
+      }
+    }
+  }
+  return targets;
 }
 
-function fixedWidth(page: Page): string | undefined {
-  for (const block of page.blocks) {
-    const capped = block.declarations.some(({ property }) => property === "max-width" || property === "max-inline-size");
-    if (block.conditional || capped) continue;
-    for (const { property, value } of block.declarations) {
-      const size = pxValue.exec(value);
-      if ((property === "width" || property === "inline-size") && size && px(size[1], size[2]) > phoneWidth) {
-        return `${property}: ${value} is wider than the phone (${phoneWidth} pt); add max-width: 100% or use a percentage`;
-      }
+function targetsSvg(selector: string, targets: Set<string>): boolean {
+  const names = [
+    ...[...selector.matchAll(/([.#][\w-]+)/g)].map((match) => match[1]),
+    ...[...selector.matchAll(/(?:^|[\s>+~,(])([a-z][\w-]*)/g)].map((match) => match[1]),
+  ];
+  return names.some((name) => targets.has(name));
+}
+
+const reveals = (block: Block) => block.declarations.some(({ property, value }) =>
+  (property === "display" && !/^none$/i.test(value)) || (property === "visibility" && /^visible$/i.test(value)));
+
+function hoverOnly(page: Page): string | undefined {
+  if (/:(?:focus|active)/.test(page.selectors)) return undefined;
+  const revealing = page.blocks.filter(reveals);
+  const otherReveals = new Map<string, { state: boolean; classes: Set<string> }>();
+  for (const selector of revealing.flatMap((block) => selectorList(block.selector))) {
+    if (selector.includes(":hover")) continue;
+    const target = lastCompound(selector);
+    const known = otherReveals.get(target) ?? { state: false, classes: new Set<string>() };
+    known.state ||= /:(?:focus|active|checked|target)|\[/.test(selector);
+    for (const name of classes(selector)) known.classes.add(name);
+    otherReveals.set(target, known);
+  }
+  for (const block of revealing) {
+    if (hoverMedia.test(block.atRules)) continue;
+    for (const selector of selectorList(block.selector).filter((part) => part.includes(":hover"))) {
+      const base = selector.split(":hover").join("");
+      const other = otherReveals.get(lastCompound(base));
+      const baseClasses = new Set(classes(base));
+      if (other && (other.state || [...other.classes].some((name) => !baseClasses.has(name)))) continue;
+      return `"${selector}" shows content only on hover, which a phone never has; also show it on :focus-within or with a tap`;
     }
   }
   return undefined;
 }
 
-function wideMinWidth(page: Page): string | undefined {
+/** The first width over the phone's that no max-width in the same rule caps. */
+function wideFixedWidth(page: Page): string | undefined {
+  for (const block of page.blocks) {
+    const capped = block.declarations.some(({ property }) => property === "max-width" || property === "max-inline-size");
+    if (conditional(block) || capped) continue;
+    for (const { property, value } of block.declarations) {
+      const size = pxValue.exec(value);
+      if ((property === "width" || property === "inline-size") && size && px(size[1], size[2]) > phoneWidth) return `${property}: ${value}`;
+    }
+  }
+  return undefined;
+}
+
+const hasScroller = (page: Page) => declarations(page).some(({ property, value }) =>
+  (property === "overflow" || property === "overflow-x" || property === "overflow-inline") && /\b(?:auto|scroll|hidden)\b/i.test(value));
+
+function fixedWidth(page: Page): string | undefined {
+  const width = wideFixedWidth(page);
+  if (!width || hasScroller(page)) return undefined;
+  return `${width} is wider than the phone (${phoneWidth} pt); add max-width: 100% or use a percentage`;
+}
+
+function wideWidth(page: Page): string | undefined {
+  const width = hasScroller(page) ? wideFixedWidth(page) : undefined;
+  if (width) return `${width} is wider than the phone (${phoneWidth} pt); fine inside a horizontal scroller, otherwise add max-width: 100%`;
   for (const { block, property, value } of declarations(page)) {
     const size = pxValue.exec(value);
-    if (!block.conditional && (property === "min-width" || property === "min-inline-size") && size && px(size[1], size[2]) > phoneWidth) {
+    if (!conditional(block) && (property === "min-width" || property === "min-inline-size") && size && px(size[1], size[2]) > phoneWidth) {
       return `${property}: ${value} is wider than the phone (${phoneWidth} pt); fine inside a horizontal scroller, otherwise drop it`;
     }
   }
   return undefined;
 }
 
+/** Print styles, visually hidden text and SVG text, which scales with its viewBox. */
+const isExempt = (block: Block, svgTargets: Set<string>) => /\bprint\b/.test(block.atRules) ||
+  /sr-only|visually-hidden|screen-reader/.test(block.selector) || targetsSvg(block.selector, svgTargets);
+
 function tinyText(page: Page): string | undefined {
   for (const block of page.blocks) {
-    if (/(?:^|[\s>+~,(])(?:svg|text|tspan)(?![-\w])|sr-only|visually-hidden|screen-reader/.test(block.selector)) continue;
     const hidden = block.declarations.some(({ property, value }) => property === "clip" || property === "clip-path" ||
       (property === "position" && /^(?:absolute|fixed)$/i.test(value)) || (property === "opacity" && /^0(?:\.0*)?$/.test(value)));
     for (const { property, value } of block.declarations) {
       const size = property === "font-size" ? pxValue.exec(value) : property === "font" ? fontShorthand(value)?.size : undefined;
       if (!size || !/^p[xt]$/i.test(size[2])) continue;
       const pixels = px(size[1], size[2]);
-      if (pixels > 0 && pixels < minTextPx && !(hidden && pixels <= hiddenTextPx)) {
+      if (pixels > 0 && pixels < minTextPx && !(hidden && pixels <= hiddenTextPx) && !isExempt(block, page.svgTargets)) {
         return `text at ${size[1]}${size[2]} is unreadable on the phone; use at least ${minTextPx} px, better the inherited size`;
       }
     }
@@ -346,7 +409,7 @@ const rules: [string, Severity, (page: Page) => string | undefined][] = [
   ["website-chrome", "warning", websiteChrome],
   ["hover-states", "warning", hoverStates],
   ["hover-events", "warning", hoverEvents],
-  ["min-width", "warning", wideMinWidth],
+  ["wide-width", "warning", wideWidth],
   ["locale", "warning", fixedLocale],
   ["sample-data", "warning", sampleData],
   ["external-fetch", "warning", externalFetch],
@@ -360,6 +423,7 @@ export function designIssuesInPage(html: string): DesignIssue[] {
     blocks,
     selectors: blocks.map((block) => block.selector).join("\n"),
     code: withoutScriptComments(bodies(markup, "script").join("\n")),
+    svgTargets: svgTargets(markup),
   };
   return rules.flatMap(([rule, severity, check]) => {
     const message = check(page);

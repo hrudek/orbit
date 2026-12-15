@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+<head>
+<style>
+  .tip { display: none; }
+  .info:hover .tip, .info.open .tip { display: block; }
+  @media (hover: hover) { .row:hover .actions { display: flex; } }
+</style>
+</head>
+<body>
+  <div class="info orbit-row" id="info">Schlaf<span class="tip">7 h 20 min</span></div>
+  <div class="row orbit-row">Eintrag<span class="actions" style="display: none">Löschen</span></div>
+<script>
+  info.addEventListener("click", () => info.classList.toggle("open"));
+</script>
+</body>
+</html>

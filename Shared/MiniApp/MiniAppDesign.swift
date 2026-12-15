@@ -39,8 +39,17 @@ public enum MiniAppDesign {
 
     struct Block {
         var selector: String
+        /// The preludes of the enclosing at-rules, such as "@media (hover: hover)", one per line.
+        var atRules: String
         var conditional: Bool
         var declarations: [Declaration] = []
+
+        var reveals: Bool {
+            declarations.contains { declaration in
+                (declaration.property == "display" && declaration.value.lowercased() != "none")
+                    || (declaration.property == "visibility" && declaration.value.lowercased() == "visible")
+            }
+        }
     }
 
     struct Page {
@@ -49,10 +58,8 @@ public enum MiniAppDesign {
         var blocks: [Block]
         var selectors: String
         var code: String
-
-        var declarations: [(block: Block, property: String, value: String)] {
-            blocks.flatMap { block in block.declarations.map { (block, $0.property, $0.value) } }
-        }
+        var svgTargets: Set<String>
+        var declarations: [(block: Block, property: String, value: String)]
     }
 
     /// Design issues of a web app's page; none for a layout app.
@@ -66,7 +73,9 @@ public enum MiniAppDesign {
         let blocks = cssBlocks(withoutElements(markup, tag: "svg"))
         let page = Page(markup: string(markup[...]), lower: string(asciiLower(markup)[...]), blocks: blocks,
                         selectors: blocks.map(\.selector).joined(separator: "\n"),
-                        code: string(withoutScriptComments(Array(bodies(markup, tag: "script").joined(separator: [10])))[...]))
+                        code: string(withoutScriptComments(Array(bodies(markup, tag: "script").joined(separator: [10])))[...]),
+                        svgTargets: svgTargets(markup),
+                        declarations: blocks.flatMap { block in block.declarations.map { (block, $0.property, $0.value) } })
         return rules.compactMap { rule, severity, check in
             check(page).map { Issue(severity: severity, rule: rule, path: "web.html", message: $0) }
         }
@@ -82,7 +91,7 @@ public enum MiniAppDesign {
         ("website-chrome", .warning, websiteChrome),
         ("hover-states", .warning, hoverStates),
         ("hover-events", .warning, hoverEvents),
-        ("min-width", .warning, wideMinWidth),
+        ("wide-width", .warning, wideWidth),
         ("locale", .warning, fixedLocale),
         ("sample-data", .warning, sampleData),
         ("external-fetch", .warning, externalFetch),
@@ -92,32 +101,101 @@ public enum MiniAppDesign {
     static let pxValue = "(?i)^\(number)(px|pt)$"
     static let sizeToken = "(?i)^\(number)(px|pt|em|rem|%|vw|vh)(?:/\\S*)?$"
 
-    static func hoverOnly(_ page: Page) -> String? {
-        guard !contains(":(?:focus|active)", page.selectors) else { return nil }
-        let reveal = page.blocks.first { block in
-            block.selector.contains(":hover") && block.declarations.contains { declaration in
-                (declaration.property == "display" && !contains("(?i)^none$", declaration.value))
-                    || (declaration.property == "visibility" && contains("(?i)^visible$", declaration.value))
-            }
+    static let hoverMedia = #"\(\s*(?:any-)?hover\s*:\s*hover\s*\)|\(\s*(?:any-)?pointer\s*:\s*fine\s*\)"#
+
+    /// An `@media` or `@container` prelude.
+    static func isConditional(_ prelude: String) -> Bool {
+        ["@media", "@container"].contains { name in
+            prelude.hasPrefix(name) && prelude.dropFirst(name.count).first.map { !$0.isLetter && !$0.isNumber && $0 != "_" } != false
         }
-        guard let reveal else { return nil }
-        return "\"\(reveal.selector)\" shows content only on hover, which a phone never has; also show it on :focus-within or with a tap"
     }
 
-    static func fixedWidth(_ page: Page) -> String? {
+    static func selectorList(_ selector: String) -> [String] {
+        selector.split(separator: ",", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+
+    static func lastCompound(_ selector: String) -> String {
+        selector.split(whereSeparator: { $0.isWhitespace || $0 == ">" || $0 == "+" || $0 == "~" }).last.map(String.init) ?? ""
+    }
+
+    static func classes(_ selector: String) -> [String] {
+        matches(#"\.([\w-]+)"#, in: selector).map { $0[1] }
+    }
+
+    /// Classes (".x"), ids ("#x") and tag names of the elements inside each <svg>, which scale with its viewBox.
+    static func svgTargets(_ markup: Text) -> Set<String> {
+        let lower = asciiLower(markup)
+        var targets: Set<String> = ["svg", "text", "tspan"]
+        for element in elements(lower, tag: "svg") {
+            for tag in matches(#"<([a-z][\w-]*)([^<>]*)>"#, in: string(lower[element.start..<element.end])) {
+                targets.insert(tag[1])
+                for attribute in matches(#"\b(class|id)\s*=\s*["']([^"']*)["']"#, in: tag[2]) {
+                    for name in attribute[2].split(whereSeparator: \.isWhitespace) {
+                        targets.insert((attribute[1] == "class" ? "." : "#") + name)
+                    }
+                }
+            }
+        }
+        return targets
+    }
+
+    static func targetsSvg(_ selector: String, _ targets: Set<String>) -> Bool {
+        let names = matches(#"([.#][\w-]+)"#, in: selector).map { $0[1] }
+            + matches(#"(?:^|[\s>+~,(])([a-z][\w-]*)"#, in: selector).map { $0[1] }
+        return names.contains(where: targets.contains)
+    }
+
+    static func hoverOnly(_ page: Page) -> String? {
+        guard !contains(":(?:focus|active)", page.selectors) else { return nil }
+        let revealing = page.blocks.filter(\.reveals)
+        var otherReveals: [String: (state: Bool, classes: Set<String>)] = [:]
+        for selector in revealing.flatMap({ selectorList($0.selector) }) where !selector.contains(":hover") {
+            var known = otherReveals[lastCompound(selector), default: (false, [])]
+            known.state = known.state || contains(#":(?:focus|active|checked|target)|\["#, selector)
+            known.classes.formUnion(classes(selector))
+            otherReveals[lastCompound(selector)] = known
+        }
+        for block in revealing where !contains(hoverMedia, block.atRules) {
+            for selector in selectorList(block.selector) where selector.contains(":hover") {
+                let base = selector.replacingOccurrences(of: ":hover", with: "")
+                let baseClasses = Set(classes(base))
+                if let other = otherReveals[lastCompound(base)], other.state || !other.classes.isSubset(of: baseClasses) { continue }
+                return "\"\(selector)\" shows content only on hover, which a phone never has; also show it on :focus-within or with a tap"
+            }
+        }
+        return nil
+    }
+
+    /// The first width over the phone's that no max-width in the same rule caps.
+    static func wideFixedWidth(_ page: Page) -> String? {
         for block in page.blocks {
             let capped = block.declarations.contains { $0.property == "max-width" || $0.property == "max-inline-size" }
             if block.conditional || capped { continue }
             for declaration in block.declarations where declaration.property == "width" || declaration.property == "inline-size" {
                 if let size = matches(pxValue, in: declaration.value).first, px(size[1], size[2]) > phoneWidth {
-                    return "\(declaration.property): \(declaration.value) is wider than the phone (\(Int(phoneWidth)) pt); add max-width: 100% or use a percentage"
+                    return "\(declaration.property): \(declaration.value)"
                 }
             }
         }
         return nil
     }
 
-    static func wideMinWidth(_ page: Page) -> String? {
+    static func hasScroller(_ page: Page) -> Bool {
+        page.declarations.contains { _, property, value in
+            ["overflow", "overflow-x", "overflow-inline"].contains(property) && contains(#"(?i)\b(?:auto|scroll|hidden)\b"#, value)
+        }
+    }
+
+    static func fixedWidth(_ page: Page) -> String? {
+        guard let width = wideFixedWidth(page), !hasScroller(page) else { return nil }
+        return "\(width) is wider than the phone (\(Int(phoneWidth)) pt); add max-width: 100% or use a percentage"
+    }
+
+    static func wideWidth(_ page: Page) -> String? {
+        if hasScroller(page), let width = wideFixedWidth(page) {
+            return "\(width) is wider than the phone (\(Int(phoneWidth)) pt); fine inside a horizontal scroller, otherwise add max-width: 100%"
+        }
         for (block, property, value) in page.declarations
         where !block.conditional && (property == "min-width" || property == "min-inline-size") {
             if let size = matches(pxValue, in: value).first, px(size[1], size[2]) > phoneWidth {
@@ -127,9 +205,14 @@ public enum MiniAppDesign {
         return nil
     }
 
+    /// Print styles, visually hidden text and SVG text, which scales with its viewBox.
+    static func isExempt(_ block: Block, _ svgTargets: Set<String>) -> Bool {
+        contains(#"\bprint\b"#, block.atRules) || contains("sr-only|visually-hidden|screen-reader", block.selector)
+            || targetsSvg(block.selector, svgTargets)
+    }
+
     static func tinyText(_ page: Page) -> String? {
         for block in page.blocks {
-            if contains(#"(?:^|[\s>+~,(])(?:svg|text|tspan)(?![-\w])|sr-only|visually-hidden|screen-reader"#, block.selector) { continue }
             let hidden = block.declarations.contains { declaration in
                 declaration.property == "clip" || declaration.property == "clip-path"
                     || (declaration.property == "position" && contains("(?i)^(?:absolute|fixed)$", declaration.value))
@@ -143,7 +226,7 @@ public enum MiniAppDesign {
                 }
                 guard let size, contains("(?i)^p[xt]$", size[2]) else { continue }
                 let pixels = px(size[1], size[2])
-                if pixels > 0, pixels < minTextPx, !(hidden && pixels <= hiddenTextPx) {
+                if pixels > 0, pixels < minTextPx, !(hidden && pixels <= hiddenTextPx), !isExempt(block, page.svgTargets) {
                     return "text at \(size[1])\(size[2]) is unreadable on the phone; use at least \(Int(minTextPx)) px, better the inherited size"
                 }
             }
@@ -158,6 +241,7 @@ public enum MiniAppDesign {
 
     static func fontFamilies(_ page: Page) -> String? {
         var foreign: [String] = []
+        var seen: Set<String> = []
         for (_, property, value) in page.declarations {
             let stack: String? = switch property {
             case "font-family": value
@@ -168,7 +252,7 @@ public enum MiniAppDesign {
             for family in stack.split(separator: ",", omittingEmptySubsequences: false) {
                 let name = replacing(#"^["']|["']$"#, in: family.trimmingCharacters(in: .whitespacesAndNewlines), with: "")
                     .trimmingCharacters(in: .whitespacesAndNewlines)
-                if !name.isEmpty, !systemFamilies.contains(name.lowercased()), !foreign.contains(name) { foreign.append(name) }
+                if !name.isEmpty, !systemFamilies.contains(name.lowercased()), seen.insert(name).inserted { foreign.append(name) }
             }
         }
         guard !foreign.isEmpty else { return nil }
@@ -378,8 +462,9 @@ public enum MiniAppDesign {
                 start = index + 1
             } else if parens == 0, char == unit("{") {
                 let selector = asciiLower(string(css[start..<index]).trimmingCharacters(in: .whitespacesAndNewlines))
-                let conditional = (open.last?.conditional ?? false) || contains(#"^@(?:media|container)\b"#, selector)
-                open.append(Block(selector: selector, conditional: conditional))
+                let atRules = (open.last?.atRules ?? "") + (selector.hasPrefix("@") ? selector + "\n" : "")
+                open.append(Block(selector: selector, atRules: atRules,
+                                  conditional: (open.last?.conditional ?? false) || isConditional(selector)))
                 start = index + 1
             } else if parens == 0, char == unit("}") {
                 declare(css[start..<index])

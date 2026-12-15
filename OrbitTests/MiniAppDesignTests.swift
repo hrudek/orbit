@@ -23,11 +23,18 @@ struct MiniAppDesignTests {
 
         var testDescription: String { name }
 
-        /// prefix + repeat × n + suffix with the smallest n that reaches minUtf8Bytes.
+        /// prefix + repeat × n + suffix with the smallest n that reaches minUtf8Bytes, {i} replaced by the repeat's index.
         var page: String {
-            let fill = minUtf8Bytes - prefix.utf8.count - suffix.utf8.count
-            let count = (fill + `repeat`.utf8.count - 1) / `repeat`.utf8.count
-            return prefix + String(repeating: `repeat`, count: count) + suffix
+            var page = prefix
+            var bytes = prefix.utf8.count + suffix.utf8.count
+            var index = 0
+            while bytes < minUtf8Bytes {
+                let part = `repeat`.replacingOccurrences(of: "{i}", with: String(index))
+                page += part
+                bytes += part.utf8.count
+                index += 1
+            }
+            return page + suffix
         }
     }
 

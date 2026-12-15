@@ -31,8 +31,12 @@ test("shared design fixtures: the examples have no errors", () => {
 
 test("shared design fixtures: large adversarial pages are checked in linear time", () => {
   for (const { name, prefix, repeat, suffix, minUtf8Bytes, maxMilliseconds, errors, warnings } of index.generated) {
-    const fill = minUtf8Bytes - Buffer.byteLength(prefix) - Buffer.byteLength(suffix);
-    const page = prefix + repeat.repeat(Math.ceil(fill / Buffer.byteLength(repeat))) + suffix;
+    const parts = [prefix];
+    for (let i = 0, bytes = Buffer.byteLength(prefix + suffix); bytes < minUtf8Bytes; i++) {
+      parts.push(repeat.replaceAll("{i}", String(i)));
+      bytes += Buffer.byteLength(parts[parts.length - 1]);
+    }
+    const page = parts.join("") + suffix;
     const started = performance.now();
     const issues = designIssuesInPage(page);
     const elapsed = performance.now() - started;

@@ -1,5 +1,5 @@
 {
-  "$comment": "Design check of a web app's page, shared by the Swift tests (OrbitTests/MiniAppDesignTests.swift) and the Executor app's tests (integrations/executor-orbit/test/design.test.ts). Each page is web.html of docs/fixtures/manifests/v2-web-minimal.json, which must stay valid: design issues never make a manifest invalid. errors and warnings list the rules that fire, in the order the check reports them. manifests are whole examples, by path from the repository root. generated: pages of prefix + repeat × n + suffix with the smallest n that reaches minUtf8Bytes, that must be checked in under maxMilliseconds (the check is linear in the page size).",
+  "$comment": "Design check of a web app's page, shared by the Swift tests (OrbitTests/MiniAppDesignTests.swift) and the Executor app's tests (integrations/executor-orbit/test/design.test.ts). Each page is web.html of docs/fixtures/manifests/v2-web-minimal.json, which must stay valid: design issues never make a manifest invalid. errors and warnings list the rules that fire, in the order the check reports them. manifests are whole examples, by path from the repository root. generated: pages of prefix + repeat × n + suffix with the smallest n that reaches minUtf8Bytes, {i} in repeat replaced by the repeat's index from 0, that must be checked in under maxMilliseconds (the check is linear in the page size).",
   "pages": [
     {
       "file": "native.html",
@@ -34,6 +34,14 @@
       "note": "chart tooltip on mouseenter; click in a comment or string does not count"
     },
     {
+      "file": "hover-toggle.html",
+      "errors": [],
+      "warnings": [
+        "hover-states"
+      ],
+      "note": "also revealed by a class toggled on click; a hover rule inside @media (hover: hover)"
+    },
+    {
       "file": "fixed-width.html",
       "errors": [
         "fixed-width"
@@ -50,9 +58,26 @@
       "file": "min-width.html",
       "errors": [],
       "warnings": [
-        "min-width"
+        "wide-width"
       ],
       "note": "a wide table in a horizontal scroller"
+    },
+    {
+      "file": "scrollers.html",
+      "errors": [],
+      "warnings": [
+        "wide-width"
+      ],
+      "note": "wide tracks, tables, timelines and carousels in overflow-x: auto / overflow: hidden"
+    },
+    {
+      "file": "game-2048.html",
+      "errors": [
+        "fixed-width",
+        "tiny-text"
+      ],
+      "warnings": [],
+      "note": "a 480 px board and 10 px text, no scroller"
     },
     {
       "file": "tiny-text.html",
@@ -74,6 +99,12 @@
       "errors": [],
       "warnings": [],
       "note": "SVG text scales with the viewBox; visually hidden text"
+    },
+    {
+      "file": "svg-class-text.html",
+      "errors": [],
+      "warnings": [],
+      "note": "SVG text styled by class, id and tag from the head stylesheet; @media print"
     },
     {
       "file": "website.html",
@@ -221,6 +252,44 @@
       "minUtf8Bytes": 262144,
       "maxMilliseconds": 1000,
       "errors": [],
+      "warnings": []
+    },
+    {
+      "name": "many font names",
+      "prefix": "<style>.a{font-family:",
+      "repeat": "f{i}, ",
+      "suffix": "x}</style>",
+      "minUtf8Bytes": 262144,
+      "maxMilliseconds": 1000,
+      "errors": [],
+      "warnings": [
+        "font-family"
+      ]
+    },
+    {
+      "name": "many hover rules and targets",
+      "prefix": "<style>",
+      "repeat": ".a{i}:hover .t{i}{display:block}.b{i} .t{i}{color:red}",
+      "suffix": "</style>",
+      "minUtf8Bytes": 262144,
+      "maxMilliseconds": 1000,
+      "errors": [
+        "hover-only"
+      ],
+      "warnings": [
+        "hover-states"
+      ]
+    },
+    {
+      "name": "many svg classes",
+      "prefix": "<body><svg>",
+      "repeat": "<text class=\"c{i}\">x</text>",
+      "suffix": "</svg><style>.c1{font-size:4px}.z{font-size:4px}</style></body>",
+      "minUtf8Bytes": 262144,
+      "maxMilliseconds": 1000,
+      "errors": [
+        "tiny-text"
+      ],
       "warnings": []
     }
   ]
