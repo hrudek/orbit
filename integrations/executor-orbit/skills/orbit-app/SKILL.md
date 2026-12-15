@@ -376,7 +376,11 @@ the machine). `NOT TESTED` is not a pass: if no headless browser can run, at lea
 Look at the screenshots. Test the flows the request asks for in `checks.js` (tap through screens, add
 and remove items, check a game's rules); the mock records every write in `window.__orbitMock.writes`.
 The fifth run, `phone-offline`, blocks every request outside `http://orbit.test/` the way airplane mode
-does: the page must still start and show a calm hint where online data would be.
+does: the page must still start and show a calm hint where online data would be. A request for a package
+file that does not exist fails every run.
+
+A package without `web` (a formatVersion 1 layout or a widget-only item) has no page: the harness checks
+`orbit.json`, prints `NO PAGE` and exits 0 without a browser. Check such a package with `tools.orbit.validate`.
 
 `harness.mjs`:
 
@@ -398,6 +402,12 @@ const html = existsSync(pagePath) ? readFileSync(pagePath, "utf8") : "";
 const problems = [];
 if (orbitFile.package?.formatVersion !== 1) problems.push("orbit.json: package.formatVersion must be 1");
 if ("id" in manifest || "html" in (manifest.web ?? {})) problems.push("orbit.json: the manifest has no id and no web.html");
+if (manifest.web === undefined) {
+  if (existsSync(pagePath)) problems.push("ui/index.html without manifest.web: add web or remove the page");
+  if (problems.length) { console.error("FAIL\n- " + problems.join("\n- ")); process.exit(1); }
+  console.log("NO PAGE: a package without manifest.web (formatVersion 1 or widget-only) has nothing to render; check it with tools.orbit.validate.");
+  process.exit(0);
+}
 if (manifest.formatVersion !== 2) problems.push("formatVersion must be 2");
 if (manifest.web?.bridgeVersion !== 1) problems.push("web.bridgeVersion must be 1");
 if (!/<html|<body/i.test(html)) problems.push("ui/index.html must contain <html or <body");
@@ -633,8 +643,12 @@ for (const run of runs) {
   const tab = await context.newPage();
   const errors = [];
   tab.on("pageerror", (e) => errors.push("page error: " + e.message));
+  tab.on("response", (r) => {
+    const url = new URL(r.url());
+    if (url.origin === origin && r.status() >= 400) errors.push(`missing package file: ${url.pathname} (${r.status()})`);
+  });
   tab.on("console", (m) => {
-    // Offline, the browser logs each blocked request; the page's own handling is what counts.
+    // Offline, the browser logs each blocked network request; a missing package file fails through "response" above.
     if (m.type() === "error" && !(run.offline && m.text().startsWith("Failed to load resource"))) errors.push("console.error: " + m.text());
   });
   await tab.goto(origin + `/?dark=${run.dark ? 1 : 0}&duo=${run.duo ? 1 : 0}`);
@@ -1472,10 +1486,11 @@ Not available:
 ## Tasks that say `tools.orbit.miniapps.put`
 
 Until Orbit syncs Executor apps, some Orbit tasks still ask you to publish with `tools.orbit.miniapps.put`.
-Follow the task: build and test the package as above in `apps/<app-id>/app/`, with everything inline in
-`ui/index.html` (no `ui/public/` files), then assemble the manifest: `orbit.json`'s `manifest` plus the
-`id` the task gives (for a new app a short unused id, `^[a-z0-9][a-z0-9-]{0,63}$`;
-`tools.orbit.miniapps.list({})` shows the taken ones) plus `web.html` = the text of `ui/index.html`.
+Follow the task: build and test the package as above in `apps/<app-id>/app/`; a web page keeps everything
+inline in `ui/index.html` (no `ui/public/` files). Then assemble the manifest: `orbit.json`'s `manifest`
+plus the `id` the task gives (for a new app a short unused id, `^[a-z0-9][a-z0-9-]{0,63}$`;
+`tools.orbit.miniapps.list({})` shows the taken ones) plus, only for a web app, `web.html` = the text of
+`ui/index.html`. A layout or widget-only app has no page and no `web`.
 Check it with `tools.orbit.miniapps.validate({ manifest })`, then:
 
 - **New app:** `tools.orbit.miniapps.put({ manifest, source, baseRevision: 0 })`. `MINIAPP_CONFLICT`
