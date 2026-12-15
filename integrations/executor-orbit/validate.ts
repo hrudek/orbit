@@ -1,8 +1,10 @@
 import { Validator, type OutputUnit, type Schema } from "@cfworker/json-schema";
-import { utf8Bytes } from "./revision.js";
 import { manifestSchema } from "./schema.js";
 
 export type Issue = { path: string; message: string };
+
+const encoder = new TextEncoder();
+export const utf8Bytes = (text: string): number => encoder.encode(text).length;
 
 type ManifestSchema = Schema & { $defs: Record<string, Schema & { enum?: string[] }> };
 
