@@ -142,7 +142,7 @@ final class FakeAgent: AgentAppBuilding {
 
     func arrived(source: String) -> MiniAppManifest? { synced }
 
-    func end(_ task: AgentTask, stop: Bool, reason: String?) async {
+    func end(_ task: AgentTask, stop: Bool, reason: String?) {
         if stop {
             stopped.append(task.threadID)
             stopReasons.append(reason)
@@ -250,10 +250,8 @@ struct AgentBuildQueueTests {
         let build = queue.enqueue(request("a quiz"), original: nil, generator: generator(FakeProvider([])), observer: nil)
         await wait { build.agentTask != nil }
         queue.cancel(build)
-        await wait { !t3.stopped.isEmpty }
         #expect(t3.stopped == ["thread-1"])
         #expect(t3.stopReasons == [nil])
-        await wait { !t3.cleanedUp.isEmpty }
         #expect(t3.cleanedUp == ["thread-1"])
     }
 

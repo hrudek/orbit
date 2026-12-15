@@ -39,7 +39,7 @@ struct AgentAccount: Codable, Equatable, Hashable, Identifiable, Sendable {
 
 /// A T3 Code thread or an OpenCode session that builds an app. `status` uses T3 Code's words: OpenCode's busy
 /// session reads as "running", an idle one as "idle".
-struct AgentTask: Codable, Equatable, Identifiable, Sendable {
+struct AgentTask: Codable, Equatable, Sendable {
     var threadID: String
     var title: String
     var link: URL?
@@ -50,7 +50,6 @@ struct AgentTask: Codable, Equatable, Identifiable, Sendable {
     /// The Executor account it was launched with; later calls and the cleanup use it.
     var accountID: String?
 
-    var id: String { threadID }
     var codingAgent: CodingAgent { agent ?? .t3Code }
 
     /// The status of an OpenCode session that has no prompt yet.

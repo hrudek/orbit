@@ -192,7 +192,6 @@ struct BuildResilienceTests {
         #expect(record.agentTask?.status == AgentTask.created)
         #expect(record.agentTask?.accountID == "acc_a")
 
-        // Orbit restarts while the prompt waits for approval: the saved session gets the prompt, no second one.
         let relaunched = FakeAgent()
         relaunched.twoSteps = true
         let second = queue(relaunched, store: MemoryBuildStore())

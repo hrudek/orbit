@@ -105,57 +105,85 @@ struct ExecutorDiscoveryTests {
         #expect(launch.input["input"]?["projectId"] == nil)
         #expect(launch.input["input"]?["message"]?.string?.contains(#"skills({ app: "orbit", name: "orbit-app" })"#) == true)
         #expect(task.codingAgent == .t3Code)
-        // Another account chosen meanwhile: the cleanup still uses the one the thread was launched with.
         service.selectAccount("acc_b", for: .t3Code)
-        await service.endAppBuild(task, stop: false, reason: nil)
+        service.endAppBuild(task, stop: false, reason: nil)
+        await service.retryCleanups()
         let archive = try #require(client.executor.calls.last)
         #expect(archive.path == ExecutorConfig.Tool.t3ThreadOrganize)
         #expect(archive.input == ["accountId": "acc_a", "input": ["threadId": "th-1", "action": "archive"]])
         #expect(AgentCleanupStore(defaults: defaults).load().isEmpty)
     }
 
-    @MainActor @Test func aCleanupThatFailsIsKeptAndRetried() async throws {
+    @MainActor @Test func aCleanupIsSavedAtOnceAndKeptUntilEveryStepWentThrough() async throws {
         let launched: JSONValue = ["structuredContent": ["threadId": "th-1", "status": "queued"]]
         let done: ExecutorToolResult = .value(["structuredContent": [:]])
-        let client = FakeExecutorBrowser([.value(launched), done, done, done], search: Self.search(accounts: "service: acc_a (devbox)"))
+        let client = FakeExecutorBrowser([.value(launched), done, done], search: Self.search(accounts: "service: acc_a (devbox)"))
         let defaults = UserDefaults(suiteName: "discovery-\(UUID())")!
         let service = Self.service(client, defaults: defaults)
         await service.detect()
         let task = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: UUID())
-        client.executor.failures[ExecutorConfig.Tool.t3ThreadOrganize] = .network("offline")
-        await service.endAppBuild(task, stop: true, reason: nil)
         let pending = AgentCleanupStore(defaults: defaults)
-        #expect(pending.load() == [AgentCleanup(task: task, stop: true, reason: nil)])
-        client.executor.failures[ExecutorConfig.Tool.t3ThreadOrganize] = nil
+
+        client.executor.failures[ExecutorConfig.Tool.t3ThreadInterrupt] = .network("offline")
+        service.endAppBuild(task, stop: true, reason: nil)
+        #expect(pending.load().map(\.stop) == [true])
+        await service.retryCleanups()
+        #expect(pending.load().map(\.stop) == [true])
+        #expect(!client.executor.calls.contains { $0.path == ExecutorConfig.Tool.t3ThreadOrganize })
+
+        client.executor.failures[ExecutorConfig.Tool.t3ThreadInterrupt] = nil
+        client.executor.failures[ExecutorConfig.Tool.t3ThreadOrganize] = .failed(ExecutorFailure(status: 404, code: "NotFound",
+                                                                                                     message: "No such account", retryable: false))
+        await service.retryCleanups()
+        #expect(pending.load().map(\.stop) == [false])
+
+        client.executor.failures[ExecutorConfig.Tool.t3ThreadOrganize] = .toolFailed(#"{"code":"thread_not_found"}"#)
         await service.retryCleanups()
         #expect(pending.load().isEmpty)
-        #expect(client.executor.calls.suffix(2).map(\.path) == [ExecutorConfig.Tool.t3ThreadInterrupt, ExecutorConfig.Tool.t3ThreadOrganize])
+    }
+
+    @MainActor @Test func aCleanupWhileDisconnectedWaitsForTheNextSignIn() async throws {
+        let launched: JSONValue = ["structuredContent": ["threadId": "th-1", "status": "queued"]]
+        let client = FakeExecutorBrowser([.value(launched)], search: Self.search(accounts: "service: acc_a (devbox)"))
+        let defaults = UserDefaults(suiteName: "discovery-\(UUID())")!
+        let service = Self.service(client, defaults: defaults)
+        await service.detect()
+        let task = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: UUID())
+        await service.disconnect()
+        service.endAppBuild(task, stop: true, reason: nil)
+        await service.retryCleanups()
+        #expect(AgentCleanupStore(defaults: defaults).load().map(\.task) == [task])
     }
 
     @MainActor @Test func anOpenCodeBuildCreatesThenPromptsASessionThatIsDeletedAfterwards() async throws {
-        // OpenCode 2.5.1 answers: `{data: Session}`, the queued message, `{data: {id: {type: "running"}}}`, 204.
-        let client = FakeExecutorBrowser([.value(["data": ["id": "ses_1", "title": "t"]]), .value(["data": ["id": "msg_1"]]),
-                                          .value(["data": ["ses_1": ["type": "running"]]]), .value(.null)],
+        let build = UUID(uuidString: "6F2C2B8E-8A70-4C47-9B54-5D2C1C0E3A11")!
+        let session = "ses_6f2c2b8e8a704c479b545d2c1c0e3a11"
+        let client = FakeExecutorBrowser([.value(["data": ["id": .string(session), "title": "t"]]), .value(["data": ["id": .string(session)]]),
+                                          .value(["data": ["id": "msg_1"]]), .value(["data": [session: ["type": "running"]]]), .value(.null)],
                                          search: Self.search(accounts: "service: acc_a (devbox)", openCode: "service: acc_o (server)",
                                                              openCodeTools: Self.openCodeTools))
         let service = Self.service(client)
         service.codingAgent = .openCode
         await service.detect()
         #expect(service.canBuildWithAgent)
-        let created = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: UUID())
-        #expect(created == AgentTask(threadID: "ses_1", title: "Orbit app: a quiz", link: nil, status: AgentTask.created,
+        let created = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: build)
+        #expect(created == AgentTask(threadID: session, title: "Orbit app: a quiz", link: nil, status: AgentTask.created,
                                      createdAt: created.createdAt, agent: .openCode, accountID: "acc_o"))
+        _ = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: build)
+        #expect(client.executor.calls.map { $0.input["input"]?["body"]?["id"] } == [.string(session), .string(session)])
         var task = try await service.startAppBuild(created, instruction: "a quiz", app: nil, source: "b1")
-        let prompt = client.executor.calls[1]
+        let prompt = client.executor.calls[2]
         #expect(prompt.path == "tools.opencode.session.prompt")
         #expect(prompt.input["accountId"] == "acc_o")
-        #expect(prompt.input["input"]?["path"] == ["sessionID": "ses_1"])
+        #expect(prompt.input["input"]?["path"] == ["sessionID": .string(session)])
+        #expect(prompt.input["input"]?["body"]?["id"] == "msg_6f2c2b8e8a704c479b545d2c1c0e3a11")
         #expect(prompt.input["input"]?["body"]?["text"]?.string?.contains("orbit-app") == true)
         task = try await service.refreshAppBuild(task)
         #expect(task.status == "running")
-        await service.endAppBuild(task, stop: false, reason: nil)
+        service.endAppBuild(task, stop: false, reason: nil)
+        await service.retryCleanups()
         #expect(client.executor.calls.last?.path == "tools.opencode.session.remove")
-        #expect(client.executor.calls.last?.input["input"] == ["path": ["sessionID": "ses_1"]])
+        #expect(client.executor.calls.last?.input["input"] == ["path": ["sessionID": .string(session)]])
     }
 
     @MainActor @Test func buildsGoOnlyToTheChosenAgentWhenItIsLinked() async throws {
@@ -164,7 +192,6 @@ struct ExecutorDiscoveryTests {
         await service.detect()
         #expect(service.canBuildWithAgent)
         service.codingAgent = .openCode
-        // An OpenCode app without session tools takes no builds.
         #expect(!service.canBuildWithAgent)
         await #expect(throws: ExecutorError.agentNotLinked(.openCode)) {
             _ = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "", requestID: UUID())

@@ -271,8 +271,10 @@ Executor source first, and to deploy the app as an Executor app.
 3. **Stop:** "Build in Orbit instead" and cancel call `t3_thread_interrupt` (`{ threadId, stop: true }`).
 4. **Clean up:** when the build ends (published, failed, timed out, cancelled or switched),
    `t3_thread_organize` with `{ threadId, action: "archive" }`. T3 Code offers no thread delete. The cleanup
-   is saved first (`AgentCleanups` in app defaults) and retried after sign-in and whenever Orbit becomes
-   active, until it went through or the thread is gone (404).
+   (interrupt if the build was stopped, then archive) is saved to app defaults (`AgentCleanups`) before the
+   build's state changes, and retried after sign-in and whenever Orbit becomes active. It stays until both
+   steps went through or the thread is gone (`thread_not_found`; **verified** 2026-12-15); an interrupt the
+   agent refuses counts as done, one that did not reach it does not. Entries older than a week are dropped.
 5. **Test connection:** `t3_thread_list` with `{ limit: 1, allProjects: true }` (outside a thread it needs a
    project or `allProjects`; **verified** 2026-12-15).
 
@@ -284,15 +286,17 @@ UI (**verified** 2026-12-15). Orbit finds the session tools by operation name, 2
 `session.remove` or `session.delete`; `session.interrupt` or `session.abort`. The path parameter is
 `sessionID` (`id` in older servers). 2.x answers are wrapped in `{ data }`.
 
-1. **Launch:** session create with `{ body: { title } }` (`{ data: { id } }`). The build saves the session
-   id at once, then sends the prompt: `{ path: { sessionID }, body: { text } }` (1.x:
-   `{ parts: [{ type: "text", text }] }`). After a restart between the two, the saved session gets the
-   prompt; no second one is created. A session cannot be project-less: it runs in the server's working
-   directory. A lost create answer may still leave a second session (no idempotency key).
+1. **Launch:** session create with `{ body: { id, title } }` (`{ data: { id } }`), then the prompt
+   `{ path: { sessionID }, body: { id, text } }`. Both ids come from the build id, which the build record
+   holds before the first call: `ses_<build uuid hex>` and `msg_<build uuid hex>`. OpenCode 2.5.1 answers a
+   repeated create or prompt with the same session or message (**verified** 2026-12-15), so a replay after
+   a lost answer or a restart duplicates nothing. 1.x servers pick their own ids and take
+   `{ parts: [{ type: "text", text }] }`. A session cannot be project-less: it runs in the server's
+   working directory.
 2. **Poll:** `session.active` lists working sessions (`{ data: { [sessionID]: { type: "running" } } }`;
    1.x `session.status` with `busy` / `retry`); a session that is not listed is idle.
 3. **Stop:** session interrupt. **Clean up:** session remove when the build ends, saved and retried as for
-   T3 Code.
+   T3 Code; a missing session (`SessionNotFoundError`) counts as gone.
 4. **Test connection:** `session.active`.
 
 The build is done when a package carrying the build UUID arrives; it fails when the agent reports a

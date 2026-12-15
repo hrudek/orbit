@@ -402,7 +402,7 @@ struct AgentBuildSheet: View {
                 .buttonStyle(.borderedProminent)
             }
             if case .failed = build.state {
-                Button("Retry with \(build.agentName)", systemImage: "arrow.clockwise") { queue.retry(build) }
+                Button("Retry with \((queue.agent?.agent ?? build.codingAgent ?? .t3Code).title)", systemImage: "arrow.clockwise") { queue.retry(build) }
                     .buttonStyle(.borderedProminent)
             }
             if queue.canSwitch(build) {

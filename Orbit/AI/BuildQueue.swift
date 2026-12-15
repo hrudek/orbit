@@ -385,7 +385,7 @@ final class BuildQueue {
 
     private func stopThread(of build: MiniAppBuild, reason: String?) {
         guard let task = build.agentTask, let agent else { return }
-        Task { await agent.end(task, stop: true, reason: reason) }
+        agent.end(task, stop: true, reason: reason)
     }
 
     private func decide(_ build: MiniAppBuild) -> BuildDecision {
@@ -583,7 +583,7 @@ final class BuildQueue {
                     try await agent.create(build.request, source: source, requestID: build.id)
                 }
                 guard build.attempt == attempt else {
-                    await agent.end(created, stop: true, reason: build.route == .orbit ? AgentBuildPrompt.switchedToOrbitReason : nil)
+                    agent.end(created, stop: true, reason: build.route == .orbit ? AgentBuildPrompt.switchedToOrbitReason : nil)
                     return
                 }
                 build.agentTask = created
@@ -755,7 +755,7 @@ final class BuildQueue {
     /// The build ended: the T3 Code thread is archived, the OpenCode session deleted.
     private func cleanUpAgent(of build: MiniAppBuild) {
         guard let task = build.agentTask, let agent else { return }
-        Task { await agent.end(task, stop: false, reason: nil) }
+        agent.end(task, stop: false, reason: nil)
     }
 
     private func fallBackToOrbit(_ build: MiniAppBuild, attempt: Int, notice: String) {

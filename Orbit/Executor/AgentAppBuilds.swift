@@ -145,15 +145,29 @@ enum OpenCodeRequest {
                              promptParts: promptType.contains("parts"))
     }
 
-    static func createInput(title: String, accountID: String) -> JSONValue {
-        T3AppBuildRequest.wrap(["body": ["title": .string(title)]], accountID: accountID)
+    /// OpenCode 2.x takes the session and message ids from the client and answers a repeated create or prompt
+    /// with the same session or message. Both derive from the build id, which the build record holds before the
+    /// first call.
+    static func sessionID(buildID: UUID) -> String {
+        "ses_" + buildID.uuidString.lowercased().filter { $0 != "-" }
+    }
+
+    static func messageID(sessionID: String) -> String {
+        "msg_" + sessionID.dropFirst("ses_".count)
+    }
+
+    /// 1.x servers pick their own ids.
+    static func createInput(title: String, buildID: UUID, tools: OpenCodeTools, accountID: String) -> JSONValue {
+        var body: [String: JSONValue] = ["title": .string(title)]
+        if !tools.promptParts { body["id"] = .string(sessionID(buildID: buildID)) }
+        return T3AppBuildRequest.wrap(["body": .object(body)], accountID: accountID)
     }
 
     static func promptInput(sessionID: String, message: String, tools: OpenCodeTools, accountID: String) -> JSONValue {
-        T3AppBuildRequest.wrap([
-            "path": .object([tools.sessionKey: .string(sessionID)]),
-            "body": tools.promptParts ? ["parts": [["type": "text", "text": .string(message)]]] : ["text": .string(message)],
-        ], accountID: accountID)
+        let body: JSONValue = tools.promptParts
+            ? ["parts": [["type": "text", "text": .string(message)]]]
+            : ["id": .string(messageID(sessionID: sessionID)), "text": .string(message)]
+        return T3AppBuildRequest.wrap(["path": .object([tools.sessionKey: .string(sessionID)]), "body": body], accountID: accountID)
     }
 
     static func sessionInput(sessionID: String, tools: OpenCodeTools, accountID: String) -> JSONValue {
@@ -213,8 +227,8 @@ protocol AgentAppBuilding: AnyObject {
     /// The app published with `source`, if an earlier sync brought it; no network.
     func arrived(source: String) -> MiniAppManifest?
     /// The build is over: stops the work if `stop` (`reason` goes to a T3 Code thread), then archives the thread or
-    /// deletes the session. Saved first and retried until it went through, so it survives being offline.
-    func end(_ task: AgentTask, stop: Bool, reason: String?) async
+    /// deletes the session. Saved before it returns and retried until it went through, so it survives being offline.
+    func end(_ task: AgentTask, stop: Bool, reason: String?)
 }
 
 /// `AgentAppBuilding` over the Executor connection; `manifest` reads a synced app from the phone's store.
@@ -257,7 +271,7 @@ final class ExecutorAgentAppBuilds: AgentAppBuilding {
         executor.appID(builtBy: source).flatMap(manifest)
     }
 
-    func end(_ task: AgentTask, stop: Bool, reason: String?) async {
-        await executor.endAppBuild(task, stop: stop, reason: reason)
+    func end(_ task: AgentTask, stop: Bool, reason: String?) {
+        executor.endAppBuild(task, stop: stop, reason: reason)
     }
 }
