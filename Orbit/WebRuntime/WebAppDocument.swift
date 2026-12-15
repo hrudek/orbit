@@ -76,13 +76,13 @@ enum WebAppDocument {
     :where(body,main,section,article,.orbit-page)>:where(ol:not([class])){list-style:decimal inside}\
     :where(body,main,section,article,.orbit-page)>:where(ul:not([class]),ol:not([class]))>:where(li){min-height:44px;padding:11px 16px}\
     :where(body,main,section,article,.orbit-page)>:where(ul:not([class]),ol:not([class]))>:where(li+li){box-shadow:inset 0 0.5px 0 var(--orbit-separator)}\
-    :where(button){padding:10px 14px;border:0;border-radius:var(--orbit-radius);font:inherit;\
+    :where(button){padding:11px 14px;border:0;border-radius:var(--orbit-radius);font:inherit;\
     color:var(--orbit-tint);background:var(--orbit-surface);transition:opacity .15s}\
     :where(button:active){opacity:.6}:where(button:disabled){opacity:.4}\
     :where(:focus-visible){outline:2px solid var(--orbit-tint);outline-offset:2px}\
     :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=hidden],[type=button],\
     [type=submit],[type=reset],[type=image]),select,textarea){-webkit-appearance:none;appearance:none;\
-    max-width:100%;padding:10px 14px;border:0;border-radius:var(--orbit-radius);\
+    max-width:100%;padding:11px 14px;border:0;border-radius:var(--orbit-radius);\
     background-color:var(--orbit-surface);color:var(--orbit-text);font:inherit;font-size:max(16px,1em)}\
     :where(body,main,section,article,form,fieldset,.orbit-page,.orbit-stack,.orbit-card)>:where(input:not([size],\
     [type=checkbox],[type=radio],[type=color],[type=file],[type=hidden],[type=button],[type=submit],[type=reset],\
@@ -144,7 +144,7 @@ enum WebAppDocument {
     @container (min-width:40rem){:where(.orbit-split){grid-template-columns:minmax(16rem,2fr) 3fr}}\
     :where(.orbit-stack){display:flex;flex-direction:column;gap:16px}\
     :where(.orbit-title){font-size:2em;font-weight:700;letter-spacing:-0.02em;margin:4px 0 0}\
-    :where(.orbit-section-header){font-size:0.8em;font-weight:500;text-transform:uppercase;letter-spacing:0.04em;\
+    :where(.orbit-section-header){font-size:max(13px,0.8em);font-weight:500;text-transform:uppercase;letter-spacing:0.04em;\
     color:var(--orbit-secondary);margin:20px 16px 6px}\
     :where(.orbit-section-footer){font-size:0.8em;color:var(--orbit-secondary);margin:6px 16px 20px}\
     :where(.orbit-list){display:flex;flex-direction:column;background:var(--orbit-surface);\
@@ -215,7 +215,7 @@ enum WebAppDocument {
     :where(.orbit-stat-label){font-size:0.82em;font-weight:500;color:var(--orbit-secondary)}\
     :where(button.orbit-stat:active,a.orbit-stat:active,button.orbit-card:active,a.orbit-card:active){opacity:.6}\
     :where(.orbit-badge){display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:1.6em;\
-    height:1.6em;padding:0 0.5em;border-radius:999px;background:var(--orbit-tint);color:#fff;font-size:0.8em;\
+    height:1.6em;padding:0 0.5em;border-radius:999px;background:var(--orbit-tint);color:#fff;font-size:max(13px,0.8em);\
     font-weight:600;line-height:1;font-variant-numeric:tabular-nums}\
     :where(.orbit-badge.secondary){background:var(--orbit-fill);color:var(--orbit-secondary)}\
     :where(.orbit-badge.destructive){background:var(--orbit-destructive)}\

@@ -372,7 +372,7 @@ struct WebRuntimeTests {
     @Test func plainElementsGetNativeDefaults() {
         let base = WebAppDocument.baseCSS
         for rule in [":where(h1){", ":where(h2){", ">:where(ul:not([class]),ol:not([class])){", ">:where(li){min-height:44px",
-                     ":where(button){padding:10px 14px",
+                     ":where(button){padding:11px 14px",
                      ":where(button:active){opacity:.6}", "[type=checkbox],[type=radio],[type=range]", "select,textarea){",
                      "::-webkit-date-and-time-value", ":where(input[type=range])", ":where(textarea){", ":where(progress)",
                      "::-webkit-progress-value{background:var(--orbit-tint)", ":where(details:not([class])>summary:not([class]))",
@@ -404,8 +404,15 @@ struct WebRuntimeTests {
         #expect(!base.contains("space-between"))
         // A page's own height wins: buttons, fields, textareas and sliders never get a minimum height.
         for rule in rules where rule.hasPrefix(":where(button){") || rule.contains("select,textarea){-webkit-appearance:none")
-            || rule.hasPrefix(":where(textarea){") || rule.hasPrefix(":where(input[type=range]){") {
+            || rule.hasPrefix(":where(select){") || rule.hasPrefix(":where(textarea){")
+            || rule.hasPrefix(":where(input[type=range]){") {
             #expect(!rule.contains("min-height") && !rule.contains(";height"), "\(rule)")
+        }
+        // Their padding alone makes a 44 pt target: 17 px text at the kit's 1.3 line height plus both paddings.
+        #expect(WebAppDocument.kitCSS.contains("line-height:1.3}"))
+        for rule in rules where rule.hasPrefix(":where(button){") || rule.contains("select,textarea){-webkit-appearance:none") {
+            let padding = rule.components(separatedBy: "padding:").dropFirst().first?.prefix { $0.isNumber } ?? ""
+            #expect(17 * 1.3 + 2 * (Double(padding) ?? 0) >= 44, "\(rule)")
         }
         // A page's own summary marker stays the only one: the native marker is only tinted, never replaced.
         let summary = rules.filter { $0.contains("summary") }
