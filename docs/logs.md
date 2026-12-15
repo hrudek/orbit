@@ -36,7 +36,6 @@ Orbit declares `.ips`, `.crash`, `public.log`, gzip and tar documents (`CFBundle
 
 All hand-offs start with: "Here are logs from my iPhone app Orbit. Find errors and likely causes:".
 
-- **T3 Code**: launches a thread in the Orbit project through Executor (`t3_thread_launch`, the same integration as "An T3 Code senden"). The logs are capped at 60 KB, and the header notes any truncation. Needs Executor to be connected.
 - **Claude / ChatGPT**: opens `https://claude.ai/new?q=…` or `https://chatgpt.com/?q=…` (see `docs/app-links.json`). This is used only while the encoded URL stays at or under 6,000 characters. Longer URLs risk an HTTP 414 before the app opens. Past that limit, Orbit copies the full prompt to the clipboard, says so, and opens `https://claude.ai/new` or `https://chatgpt.com/#native` for you to paste.
 - **Other apps (OpenCode, Codex, …)**: copies the text to the clipboard and opens the share sheet with the exported `.txt` file.
 - **Summarize in Orbit**: sends up to 100 KB to the configured provider (Anthropic or DeepSeek, with the key from Setup › AI providers) and shows a short list of errors and likely causes. On devices with Apple Intelligence, an on-device option uses the Foundation Models framework, with the newest 12 KB of logs.

@@ -25,17 +25,16 @@ Mini-Apps lassen sich in der App per Beschreibung erstellen und ändern („New 
 
 ## Executor
 
-Unter „Executor“ verbindet sich Orbit mit [Executor](https://executor.sh) (OAuth mit PKCE, ersatzweise ein persönliches Token; beides nur im Schlüsselbund). Orbit synchronisiert beim Öffnen, per Pull-to-Refresh und mit „Sync now“: `appManagement.list` findet die `orbit-`-Apps, `apps.source` lädt die aktive Version, die dann offline läuft. Was die KI in der App baut oder ändert, veröffentlicht Orbit als Executor-App (`appManagement.create`, `commit`, `deploy`); wurde die App anderswo geändert, bleibt die Änderung ein Entwurf. Der Verlauf sind Executors Versionen (`apps.versions`, Zurückrollen mit `apps.activate`); Löschen entfernt die Executor-App. „Send to T3 Code“ startet einen T3-Code-Thread im Projekt Orbit; die Threads stehen unter „Tasks“. Details: [`docs/executor.md`](docs/executor.md).
+Unter „Executor“ verbindet sich Orbit mit [Executor](https://executor.sh) (OAuth mit PKCE, ersatzweise ein persönliches Token; beides nur im Schlüsselbund). Orbit synchronisiert beim Öffnen, per Pull-to-Refresh und mit „Sync now“: `appManagement.list` findet die `orbit-`-Apps, `apps.source` lädt die aktive Version, die dann offline läuft. Was die KI in der App baut oder ändert, veröffentlicht Orbit als Executor-App (`appManagement.create`, `commit`, `deploy`); wurde die App anderswo geändert, bleibt die Änderung ein Entwurf. Der Verlauf sind Executors Versionen (`apps.versions`, Zurückrollen mit `apps.activate`); Löschen entfernt die Executor-App. Complex apps go to the coding agent chosen in Settings › Executor (T3 Code or OpenCode), which builds them as Executor apps without a project; Orbit syncs them and cleans up the thread or session. Details: [`docs/executor.md`](docs/executor.md).
 
 ## Orbit forken
 
 Von Hand anpassen (Signierung und CI):
 
 - Bundle-IDs und Team: `bundleIdPrefix`, `DEVELOPMENT_TEAM` und die `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml`, App Group und iCloud-Container in `Shared/OrbitShared.swift` und den `*.entitlements`, dazu `.github/orbit/app.json` (Bundle-IDs, App Group, Team, App-Store-Connect-App, TestFlight-Gruppe).
-- `ORBIT_REPOSITORY` in `project.yml` auf das eigene `owner/repo`: Dort öffnet T3 Code PRs mit nativen Änderungen.
 - CI: Repo-Variable `APPLE_TEAM_ID`, Secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_BASE64` (App-Store-Connect-API-Schlüssel), `IOS_CERTIFICATE_P12_BASE64`, `IOS_CERTIFICATE_PASSWORD`, `IOS_PROFILES_ZIP_BASE64`, `IOS_WATCH_PROFILES_ZIP_BASE64`.
 
-Automatisch nach der Anmeldung bei Executor (Settings › Executor › „Detected“, mit „Re-detect“): die Organisation (aus `whoami`, für die URL eines persönlichen Tokens), das T3-Code-Konto (aus Executors `search`; bei mehreren das erste, wählbar) und das T3-Code-Projekt für Änderungen an Orbit (Repository aus `ORBIT_REPOSITORY`, sonst der Titel „Orbit“, sonst „No project“ mit einmaligem Hinweis). Ohne T3-Code-Konto bleiben Aufgaben und Builds in T3 Code aus.
+Detected automatically after signing in to Executor (Settings › Executor, with "Test connection" per agent): the organization (from `whoami`, for a personal token's URL) and the T3 Code and OpenCode accounts (from Executor's `search`; the first one, selectable). Without an account of the chosen agent, every app builds in Orbit.
 
 ## Entwicklung
 
