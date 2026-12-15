@@ -7,6 +7,7 @@ publish an app with `tools.orbit.miniapps.put`; the phone pulls it with
 
 | Tool | Kind | |
 |---|---|---|
+| `validate({ files })` | query | `{ valid, issues, designIssues, publicPaths }` for an Orbit app package (files `{ path, content }`), assembled with a placeholder id; stores nothing. |
 | `miniapps.list({})` | query | `{ revision, miniapps: [{ id, name, version, revision, updatedAt, source }] }` |
 | `miniapps.get({ id })` | query | One app with `manifest`. Unknown id fails. |
 | `miniapps.validate({ manifest })` | query | `{ valid, issues: [{ path, message }] }`; stores nothing. |
@@ -20,11 +21,13 @@ store holds as normal apps (`docs/examples/`).
 The revision is one counter for the whole store. The phone keeps the last `revision` it saw and
 calls `changes` with it; `sinceRevision: 0` returns every stored app and every deletion.
 
-Agents learn the format from the packaged skill
-[`skills/miniapps/SKILL.md`](skills/miniapps/SKILL.md), read with
-`skills({ app: "orbit", name: "miniapps" })`. Coding agents that build bigger web apps for Orbit (T3 Code
-threads Orbit starts) also read [`skills/agent-webapp/SKILL.md`](skills/agent-webapp/SKILL.md): a test
-harness with a mock `window.orbit`, publishing and reporting. How the iOS app calls these tools is in
+Agents learn to build Orbit apps from the packaged skill
+[`skills/orbit-app/SKILL.md`](skills/orbit-app/SKILL.md), read with
+`skills({ app: "orbit", name: "orbit-app" })`: an Orbit app is its own Executor app named
+`Orbit · <Name>` with `orbit.json` and `ui/index.html` (the package section of `docs/miniapp-format.md`),
+the format, the `window.orbit` bridge, design rules for the iPhone and the unfolded Duo, a test harness
+with a mock bridge, deploying and reporting. `validate({ files })` checks such a package as the phone
+assembles it, with the design lint ([`package.ts`](package.ts)). How the iOS app calls these tools is in
 [IOS-CLIENT.md](IOS-CLIENT.md).
 
 ## Validation

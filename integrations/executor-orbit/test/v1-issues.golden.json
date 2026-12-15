@@ -1294,7 +1294,7 @@
     "issues": [
       {
         "path": "dataBindings[0]",
-        "message": "unknown data key \"health.nope.today\"; see \"Data keys\" in the miniapps skill"
+        "message": "unknown data key \"health.nope.today\"; see \"Data keys\" in the orbit-app skill"
       },
       {
         "path": "layout.children[3].text",

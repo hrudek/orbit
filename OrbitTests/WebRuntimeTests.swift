@@ -537,7 +537,7 @@ struct WebRuntimeTests {
     /// The agent skill's test harness injects the same kit, so a page looks there as it does in Orbit.
     @Test func agentHarnessUsesTheSameKit() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let skill = try String(contentsOf: root.appending(path: "integrations/executor-orbit/skills/agent-webapp/SKILL.md"), encoding: .utf8)
+        let skill = try String(contentsOf: root.appending(path: "integrations/executor-orbit/skills/orbit-app/SKILL.md"), encoding: .utf8)
         #expect(skill.contains(WebAppDocument.kitCSS))
         #expect(skill.contains(WebAppDocument.baseStyle))
         #expect(skill.contains(WebAppDocument.systemStyle))

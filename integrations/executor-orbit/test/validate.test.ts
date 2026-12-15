@@ -47,7 +47,7 @@ test("explains unknown and non-numeric Health keys", () => {
   manifest.layout.children.push({ type: "number", value: "health.workout.last.type" });
   const messages = validateManifest(manifest).map((issue) => `${issue.path}: ${issue.message}`);
   assert.deepEqual(messages, [
-    'dataBindings[0]: unknown data key "health.heartRate.today"; see "Data keys" in the miniapps skill',
+    'dataBindings[0]: unknown data key "health.heartRate.today"; see "Data keys" in the orbit-app skill',
     'layout.children[3].text: "health.steps.today" is missing from dataBindings',
     'layout.children[4].value: "health.workout.last.type" is not a number',
   ]);
@@ -97,10 +97,11 @@ test("parses templates like TextTemplate.swift", () => {
   assert.match(templateKeys("{ }") as string, /empty/);
 });
 
-test("the skill's example is examples/hallo-orbit.json", () => {
-  const skill = readFileSync("skills/miniapps/SKILL.md", "utf8");
-  const example = JSON.parse(skill.match(/```json\n([\s\S]*?)```/)![1]);
-  assert.deepEqual(example, hallo());
+test("the skill's example is examples/hallo-orbit.json as orbit.json", () => {
+  const skill = readFileSync("skills/orbit-app/SKILL.md", "utf8");
+  const example = JSON.parse(skill.match(/## Example\n[\s\S]*?```json\n([\s\S]*?)```/)![1]);
+  assert.deepEqual(example.package, { formatVersion: 1 });
+  assert.deepEqual({ ...example.manifest, id: "hallo-orbit" }, hallo());
 });
 
 test("accepts the water example with actions, a form and state", () => {

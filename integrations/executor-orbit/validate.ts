@@ -53,7 +53,7 @@ const definitionValidator = (name: string) =>
 const dataKeyValidator = definitionValidator("dataKey");
 const numericKeyValidator = definitionValidator("numericKey");
 const isDataKey = (key: unknown) => dataKeyValidator.validate(key).valid;
-const unknownKey = (key: string) => `unknown data key "${key}"; see "Data keys" in the miniapps skill`;
+const unknownKey = (key: string) => `unknown data key "${key}"; see "Data keys" in the orbit-app skill`;
 const byDefinition = new Map(
   [...new Set(definitionByType.values())].map((name) => {
     const root = { $id: shallow.$id, $defs: shallow.$defs, $ref: `#/$defs/${name}` } as Schema;

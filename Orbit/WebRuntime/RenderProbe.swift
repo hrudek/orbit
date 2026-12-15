@@ -154,7 +154,7 @@ enum RenderProbe {
     })();
     """#
 
-    /// The agent harness's `inspect()` (integrations/executor-orbit/skills/agent-webapp/SKILL.md), character for
+    /// The agent harness's `inspect()` (integrations/executor-orbit/skills/orbit-app/SKILL.md), character for
     /// character, so a page meets the same rules there and here.
     static let inspect = #"""
     () => {

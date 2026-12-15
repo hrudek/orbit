@@ -61,8 +61,8 @@ enum T3AppBuildRequest {
         }
         parts.append("""
         How to work:
-        1. Read the guide through Executor: `skills({ app: "orbit", name: "agent-webapp" })`, and for the format \
-        `skills({ app: "orbit", name: "miniapps" })`.
+        1. Read the guide through Executor: `skills({ app: "orbit", name: "orbit-app" })`, and publish as its section \
+        "Tasks that say `tools.orbit.miniapps.put`" describes.
         2. Work in `apps/<app-id>/` in this workspace and commit there. There is no remote; do not push.
         3. Test with the guide's harness (mock `window.orbit`, sample data only) in a headless browser if one runs \
         here; otherwise at least `tools.orbit.miniapps.validate`.

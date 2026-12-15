@@ -110,7 +110,7 @@ struct T3AppBuildRequestTests {
         #expect(T3AppBuildRequest.isT3Source(source))
         let prompt = T3AppBuildRequest.prompt(instruction: "Mach es blau", app: app, source: source)
         #expect(prompt.contains("Mach es blau"))
-        #expect(prompt.contains(#"name: "agent-webapp""#))
+        #expect(prompt.contains(#"name: "orbit-app""#))
         #expect(prompt.contains(#"source: "\#(source)""#))
         #expect(prompt.contains("`hello`"))
         #expect(prompt.contains("Do not change Orbit itself"))
