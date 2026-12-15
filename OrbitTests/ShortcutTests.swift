@@ -28,6 +28,15 @@ struct AppShortcutTests {
         #expect(apps.last?.destination == .miniApp(steps.id))
     }
 
+    @Test func shortcutsCarryABadgeByTarget() throws {
+        let halide = AppShortcut(id: "h", name: "Halide", target: .shortcut("Halide"))
+        #expect(LauncherApp.shortcut(spotify).badge == .link)
+        #expect(LauncherApp.shortcut(halide).badge == .appleShortcut)
+        #expect(LauncherApp.miniApp(try Fixtures.stepsManifest()).badge == nil)
+        #expect(LauncherApp.shortcut(spotify).accessibilityName == "Spotify, app shortcut")
+        #expect(LauncherApp.shortcut(halide).accessibilityName == "Halide, Apple Shortcut")
+    }
+
     @Test func urls() {
         #expect(spotify.url?.absoluteString == "spotify://")
         #expect(AppShortcut.link("spotify:")?.absoluteString == "spotify://")

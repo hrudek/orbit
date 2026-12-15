@@ -229,20 +229,21 @@ private struct OrbitDock: View {
     var body: some View {
         // A full dock is about 390 pt wide with its margins; narrow phones get smaller icons instead of clipping.
         ViewThatFits(in: .horizontal) {
-            dock(icon: 52, spacing: OrbitSpacing.s, inset: 10)
-            dock(icon: OrbitSpacing.minTarget, spacing: OrbitSpacing.xs, inset: OrbitSpacing.xs)
+            dock(icon: 52, badge: 18, spacing: OrbitSpacing.s, inset: 10)
+            dock(icon: OrbitSpacing.minTarget, badge: 16, spacing: OrbitSpacing.xs, inset: OrbitSpacing.xs)
         }
     }
 
-    private func dock(icon: CGFloat, spacing: CGFloat, inset: CGFloat) -> some View {
+    private func dock(icon: CGFloat, badge: CGFloat, spacing: CGFloat, inset: CGFloat) -> some View {
         HStack(spacing: spacing) {
             ForEach(apps) { app in
                 Button { open(app) } label: {
-                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: icon, artwork: app.artwork)
+                    OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: icon, artwork: app.artwork,
+                                 badge: app.badge, badgeSize: badge)
                         .miniAppZoomSource(app.destination)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(app.name)
+                .accessibilityLabel(app.accessibilityName)
                 .unpinMenu(from: .dock) { unpin(app.ref) }
             }
             if !apps.isEmpty {

@@ -92,7 +92,8 @@ struct OrbitSidebar: View {
             ForEach(content.pinned) { app in
                 Button { content.launch(app) } label: {
                     HStack(spacing: 10) {
-                        OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 24, artwork: app.artwork)
+                        OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 24, artwork: app.artwork,
+                                     badge: app.badge, badgeSize: 12)
                         Text(app.name)
                             .font(.subheadline)
                             .lineLimit(1)
@@ -101,6 +102,7 @@ struct OrbitSidebar: View {
                     .rowChrome(selected: app.destination != nil && content.current == app.destination)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(app.accessibilityName)
                 .accessibilityAddTraits(app.destination != nil && content.current == app.destination ? .isSelected : [])
                 .unpinMenu(from: .sidebar) { content.unpin(app.ref) }
             }
