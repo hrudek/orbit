@@ -389,6 +389,92 @@ struct WebAppGenerationTests {
         #expect(provider.conversations.count == 2)
     }
 
+    static let throwing = RenderProbeReport(viewport: RenderProbeViewport.phone.label, errors: ["TypeError: x is undefined (line 3)"])
+
+    func probing(_ provider: FakeProvider, _ probe: FakeRenderProbe) -> MiniAppGenerator {
+        var generator = generator(provider)
+        generator.renderProbe = probe
+        return generator
+    }
+
+    @Test func renderFailuresGoIntoTheRepairRound() async throws {
+        let broken = Self.page.replacingOccurrences(of: "calendar.events", with: "calendar.missing")
+        let provider = FakeProvider([Self.webApp(html: broken), Self.webApp()])
+        let probe = FakeRenderProbe([.reports([Self.throwing])])
+        let manifest = try await probing(provider, probe)
+            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(manifest.web?.html == Self.page)
+        #expect(probe.renders == 1)
+        guard case .repair(let feedback)? = provider.conversations[1].turns.last else {
+            Issue.record("no repair turn")
+            return
+        }
+        #expect(feedback.contains("the page throws TypeError: x is undefined (line 3)"))
+    }
+
+    @Test func renderFailuresShareTheRepairWithDesignErrors() async throws {
+        let provider = FakeProvider([Self.webApp(html: Self.tinyPage), Self.webApp()])
+        let probe = FakeRenderProbe([.reports([Self.throwing])])
+        _ = try await probing(provider, probe).generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(provider.conversations.count == 2)
+        guard case .repair(let feedback)? = provider.conversations[1].turns.last else {
+            Issue.record("no repair turn")
+            return
+        }
+        #expect(feedback.contains("web.html: text at 9px is unreadable"))
+        #expect(feedback.contains("the page throws TypeError"))
+    }
+
+    @Test func keepsTheFirstPageWhenTheRenderRepairReplyIsInvalid() async throws {
+        let provider = FakeProvider([Self.webApp(), "Sorry, no JSON this time."])
+        let probe = FakeRenderProbe([.reports([Self.throwing])])
+        let manifest = try await probing(provider, probe)
+            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(manifest.web?.html == Self.page)
+        #expect(provider.conversations.count == 2)
+    }
+
+    @Test func renderWarningsAndInconclusiveProbesSaveRightAway() async throws {
+        let warning = RenderProbeReport(viewport: RenderProbeViewport.phone.label, problems: ["touch target 20×20 px (at least 44×44): button"])
+        for behavior: FakeRenderProbe.Behavior in [.reports([warning]), .unavailable] {
+            let provider = FakeProvider([Self.webApp()])
+            let probe = FakeRenderProbe([behavior])
+            let manifest = try await probing(provider, probe)
+                .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+            #expect(manifest.web?.html == Self.page)
+            #expect(provider.conversations.count == 1)
+            #expect(probe.renders == 1)
+        }
+    }
+
+    @Test func aProbeThatTimesOutDoesNotHoldUpThePage() async throws {
+        let provider = FakeProvider([Self.webApp()])
+        var generator = probing(provider, FakeRenderProbe([.hangs]))
+        generator.renderProbeTimeout = .milliseconds(50)
+        let manifest = try await generator.generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(manifest.web?.html == Self.page)
+        #expect(provider.conversations.count == 1)
+    }
+
+    @Test func cancellingTheBuildCancelsTheProbe() async throws {
+        let provider = FakeProvider([Self.webApp()])
+        let probe = FakeRenderProbe([.hangs])
+        let generator = probing(provider, probe)
+        let task = Task { try await generator.generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: []))) }
+        while probe.renders == 0 { await Task.yield() }
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+
+    @Test func layoutsAreNotRendered() async throws {
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        let probe = FakeRenderProbe([.reports([Self.throwing])])
+        var generator = probing(provider, probe)
+        generator.webApps = false
+        _ = try await generator.generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))
+        #expect(probe.renders == 0)
+    }
+
     @Test func designWarningsAreNotSentBack() async throws {
         let provider = FakeProvider([Self.webApp()])
         _ = try await generator(provider).generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))

@@ -279,9 +279,9 @@ enum WebAppDocument {
     """#.replacingOccurrences(of: "__ORBIT_WIDE__", with: String(wideContentWidth))
 
     /// The page with Orbit's head in front of everything but the doctype. A `<meta>` before `<html>` still lands
-    /// in the head, so the policy applies before the page's first tag.
-    static func prepare(_ web: MiniAppWeb) -> String {
-        let inserted = head + (web.baseStyle == false ? "" : baseStyle) + kitStyle
+    /// in the head, so the policy applies before the page's first tag. `extraHead` goes in front of Orbit's head.
+    static func prepare(_ web: MiniAppWeb, extraHead: String = "") -> String {
+        let inserted = extraHead + head + (web.baseStyle == false ? "" : baseStyle) + kitStyle
         let html = web.html
         let trimmed = html.drop { $0.isWhitespace }
         if trimmed.prefix(9).lowercased() == "<!doctype", let end = trimmed.firstIndex(of: ">") {
