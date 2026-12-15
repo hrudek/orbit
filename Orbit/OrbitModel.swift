@@ -67,7 +67,7 @@ final class OrbitModel {
         permissions = DataPermissions(readers: readers)
         actions = ActionRunner(demoMode: demoMode)
         steps.publish = { [weak self] points in self?.publish(points) }
-        health.publish = { [weak self] points in self?.publish(points) }
+        health.publish = { [weak self] points, answered in self?.publish(points, replacing: answered) }
         systemData.publish = { [weak self] sources in self?.publish(sources) }
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
         actions.healthWritten = { [weak self] spec, params in self?.healthWritten(spec, params) }
@@ -409,9 +409,14 @@ final class OrbitModel {
         reloadWidgetsIfNeeded(force: true)
     }
 
-    private func publish(_ points: [String: DataPoint]) {
-        snapshot.merge(points)
+    /// `replacing`: keys a Health read answered; one without a value lost it (deleted, access revoked).
+    private func publish(_ points: [String: DataPoint], replacing answered: Set<String> = []) {
+        let changed = snapshot.replace(answered, with: points)
         snapshotChanged()
+        // Not the step counter's read time: every read publishes again, and a page re-reads when told of a change.
+        if changed.contains(where: { $0 != DataKey.stepsUpdated && WebDataSource.isHealthKey($0) }) {
+            NotificationCenter.default.post(name: .orbitHealthDataChanged, object: nil)
+        }
     }
 
     private func publish(_ sources: [SystemDataKey.Source: [String: DataPoint]]) {
@@ -481,4 +486,31 @@ private final class MemoryAPIKeyStore: APIKeyStore, @unchecked Sendable {
     func key(for provider: AIProviderKind) throws -> String? { lock.withLock { keys[provider] } }
     func setKey(_ key: String, for provider: AIProviderKind) throws { lock.withLock { keys[provider] = key } }
     func deleteKey(for provider: AIProviderKind) throws { lock.withLock { keys[provider] = nil } }
+}
+
+extension Notification.Name {
+    /// Health or step values in the snapshot changed; open web apps get "orbit-data-changed".
+    static let orbitHealthDataChanged = Notification.Name("OrbitHealthDataChanged")
+}
+
+/// A web app's Health reads: the same reader, keys and permission as layouts and the chat's `read_data`.
+extension OrbitModel: WebHealth {
+    var access: HealthAccessState { demoMode ? .requested : health.state }
+
+    func read(_ keys: Set<String>) async -> DataContext {
+        if demoMode {
+            if snapshot.points[DataKey.stepsToday] == nil { publish(DataSnapshot.steps(6_843, at: .now)) }
+        } else {
+            await health.updateState()
+            await health.refresh(keys)
+            health.observe(keys)
+            if keys.contains(where: { $0.hasPrefix("health.steps.") }) { await steps.refresh() }
+        }
+        return DataContext(snapshot: snapshot)
+    }
+
+    func requestAccess() async {
+        guard !demoMode else { return }
+        await requestHealthAccess()
+    }
 }

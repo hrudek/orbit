@@ -51,8 +51,10 @@ Orbit shows the page full screen under its floating bar. The page talks to Orbit
 `window.orbit` (bridgeVersion 1, typed in [`orbit.d.ts`](orbit.d.ts)):
 - `orbit.data.get({source: 'reminders'})` returns the open reminders (optionally completed ones too, or
   one list), `orbit.data.get({source: 'calendar', from, to})` the events in a range (default: today and
-  the next 6 days), each with `id`, counts and the lists or calendars. `orbit.data.subscribe(listener)`
-  (or the window's `orbit-data-changed` event) fires when they change, in the page or elsewhere.
+  the next 6 days), each with `id`, counts and the lists or calendars.
+  `orbit.data.get({source: 'health', keys})` reads Health [data keys](#data-keys) on the device;
+  `orbit.health.requestAccess()` asks for access. `orbit.data.subscribe(listener)`
+  (or the window's `orbit-data-changed` event) fires when any of them change, in the page or elsewhere.
 - `orbit.reminders.create/update/complete/delete` and `orbit.calendar.create/update/delete` write to
   EventKit and resolve to the saved item. Orbit asks for access on the first call (without it reads are
   empty with `access: "denied"`); a delete first asks natively and rejects with `cancelled` on no.
@@ -64,7 +66,7 @@ Orbit shows the page full screen under its floating bar. The page talks to Orbit
   Executor tools through Orbit's connection; `call` resolves to the tool's plain value. An approval
   pause asks the user natively (no: `cancelled`); no connection or a failed tool: `unavailable`.
 
-Data comes first from `orbit.data` (the iPhone's reminders and calendars), then `orbit.executor`
+Data comes first from `orbit.data` (the iPhone's reminders, calendars and Health), then `orbit.executor`
 (connected services, found with `search` and `describe`, never guessed), `localStorage`/IndexedDB only
 for the app's own entries, and a public https API only for what neither covers. Never invented, sample
 or hard-coded "real" data: a missing source gets a calm hint, missing iPhone data is reported as

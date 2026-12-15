@@ -372,7 +372,7 @@ enum WebAppDocument {
         data: Object.freeze({
           get(query) {
             if (!object(query) || typeof query.source !== "string") {
-              return invalid("orbit.data.get takes {source: 'calendar' | 'reminders', …}");
+              return invalid("orbit.data.get takes {source: 'calendar' | 'reminders' | 'health', …}");
             }
             return call("data.get", query);
           },
@@ -391,6 +391,9 @@ enum WebAppDocument {
           },
         }),
         calendar,
+        health: Object.freeze({
+          requestAccess() { return call("health.requestAccess", {}); },
+        }),
         executor: Object.freeze({
           call(request) {
             return object(request) && typeof request.path === "string" ? call("executor.call", request)

@@ -22,6 +22,8 @@ struct MiniAppScreen: View {
     let actions: ActionRunner
     /// What a web app's `orbit.executor` calls.
     let executor: ExecutorService
+    /// What a web app's `orbit.data.get({ source: "health" })` reads.
+    let health: any WebHealth
     /// Edit with AI is offered: Apple Intelligence writes layouts only, so it cannot edit a web app or widget-only item.
     var canEdit = true
     /// Executor's side of the conflict is a deletion.
@@ -75,7 +77,7 @@ struct MiniAppScreen: View {
     @ViewBuilder
     private var content: some View {
         if app.isWebApp {
-            WebAppView(app: app, executor: executor, close: closeApp, exit: home)
+            WebAppView(app: app, executor: executor, health: health, close: closeApp, exit: home)
         } else if app.isWidgetOnly {
             widgetOnlyContent
         } else {

@@ -63,7 +63,33 @@ public struct SystemDataCacheStore: Sendable {
     }
 }
 
+/// One Health read: the values found and the keys whose query failed (locked device, HealthKit error).
+public struct HealthRead: Sendable {
+    public var points: [String: DataPoint]
+    public var failed: Set<String>
+
+    public init(points: [String: DataPoint], failed: Set<String> = []) {
+        self.points = points
+        self.failed = failed
+    }
+
+    /// The keys of `keys` this read answered: a failed query says nothing about whether data exists.
+    public func answered(_ keys: Set<String>) -> Set<String> {
+        keys.subtracting(failed)
+    }
+}
+
 extension DataSnapshot {
+    /// A fresh read of `keys`: their new values replace the old ones and a key the read left out goes away.
+    /// Returns the keys whose value changed, appeared or went away.
+    @discardableResult
+    public mutating func replace(_ keys: Set<String>, with newPoints: [String: DataPoint]) -> Set<String> {
+        let changed = keys.union(newPoints.keys).filter { points[$0]?.value != newPoints[$0]?.value }
+        for key in keys where newPoints[key] == nil { points[key] = nil }
+        merge(newPoints)
+        return changed
+    }
+
     /// Replaces every key of the given sources: keys a source no longer reports read as missing.
     public mutating func replace(_ sources: [SystemDataKey.Source: [String: DataPoint]]) {
         for source in sources.keys {

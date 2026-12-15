@@ -212,8 +212,8 @@ In this order:
 4. `fetch` from a public https API: only for what neither `orbit.data` nor `orbit.executor` covers.
 
 Never ship invented, sample or hard-coded "real" data (made-up names, dates, amounts) in the page; sample
-data lives only in the harness mock. If the app needs a source none of these has (Health, location,
-contacts, a service that is not connected), do not fake it: build what works, show a calm hint where the
+data lives only in the harness mock. If the app needs a source none of these has (location, contacts,
+logging to Health, a service that is not connected), do not fake it: build what works, show a calm hint where the
 data would be, and name the missing source in your report (Orbit's "An T3 Code senden" path).
 
 ### iPhone and the unfolded iPhone Duo
@@ -315,7 +315,15 @@ await orbit.data.get({ source: "reminders", includeCompleted?, list? })
 // → { source, access, counts: { open, today, overdue },
 //     items: [{ id, title, notes, due, dueHasTime, priority, list, color, completed, completedAt }],
 //     lists: [{ title, color, default }] }
-const unsubscribe = orbit.data.subscribe(() => reload())   // reminders or calendars changed
+await orbit.data.get({ source: "health", keys: ["health.steps.today", "health.sleep.asleep"] })   // 1–24 keys
+// → { source, access: "requested" | "notRequested" | "unavailable",
+//     values: { [key]: { value, text, updatedAt } | null } }   (null: no data or not shared)
+// Keys are Orbit's data keys (docs/data-bindings.json): health.steps.today/goal/progress, health.sleep.*,
+// health.activity.*, health.workout.*, health.<type>.<aggregation> (health.heartRate.latest,
+// health.bodyMass.latest, health.activeEnergyBurned.today …). value is in the base unit (m, kcal, kg,
+// seconds for durations, 0–1 for percentages) or an RFC 3339 date; text is formatted for display.
+await orbit.health.requestAccess()   // → { access }; iOS's Health sheet. Call it from a button on "notRequested".
+const unsubscribe = orbit.data.subscribe(() => reload())   // reminders, calendars or Health values changed
 
 await orbit.reminders.create({ title, notes?, due?, list?, priority? })
 await orbit.reminders.update(id, patch)       // null clears notes or due
@@ -346,8 +354,10 @@ access denied, counts are `null` and lists empty: show a friendly empty state, n
 In the harness, `window.__orbitMock.executor[path] = value` answers `orbit.executor.call` for that path;
 other paths reject with `unavailable`.
 
-There is no bridge for Health, contacts, location or notifications in web apps yet. An app that needs
-them is an Orbit change: say so in your report.
+Health is read-only: logging to Health stays a native action of layout apps. There is no bridge for
+contacts, location or notifications in web apps yet. An app that needs them is an Orbit change: say so
+in your report. In the harness, `window.__orbitMock.health[key] = value` sets a Health value (a number,
+or an RFC 3339 string for a date); `setAccess("health", "notRequested")` tests the request button.
 
 ## 4. Test with the harness
 
@@ -450,7 +460,8 @@ const mock = `
     { id: "r3", title: "Pflanzen gießen", notes: null, due: null, dueHasTime: null, priority: 0, list: "Erinnerungen", color: "#ff9500", completed: false, completedAt: null },
     { id: "r4", title: "Paket abholen", notes: null, due: iso(day(-2)), dueHasTime: false, priority: 0, list: "Erinnerungen", color: "#ff9500", completed: true, completedAt: iso(day(-1, 10)) },
   ];
-  const state = { access: { calendar: "granted", reminders: "granted" }, confirmDeletes: true, writes: [], closed: false, executor: {} };
+  const health = { "health.steps.today": 6843, "health.steps.goal": 10000, "health.steps.progress": 0.6843, "health.sleep.asleep": 26520, "health.heartRate.latest": 64, "health.restingHeartRate.latest": 56, "health.activeEnergyBurned.today": 412, "health.bodyMass.latest": 72.5 };
+  const state = { access: { calendar: "granted", reminders: "granted", health: "requested" }, confirmDeletes: true, writes: [], closed: false, executor: {} };
   const listeners = new Set();
   const changed = () => setTimeout(() => { listeners.forEach((l) => l()); window.dispatchEvent(new Event("orbit-data-changed")); }, 0);
   const fail = (code, message) => { const e = new Error(message); e.code = code; return Promise.reject(e); };
@@ -481,7 +492,15 @@ const mock = `
         today: open.filter((r) => r.due && within(r.due, startOfToday, endOfToday)).length,
         overdue: open.filter((r) => r.due && new Date(r.due) < (r.dueHasTime ? new Date() : startOfToday)).length }, items, lists }));
     }
-    return fail("invalid_params", "source must be calendar or reminders");
+    if (query.source === "health") {
+      const keys = query.keys;
+      if (!Array.isArray(keys) || keys.length < 1 || keys.length > 24 || keys.some((k) => typeof k !== "string" || !k.startsWith("health."))) return fail("invalid_params", "data.get: keys must be a list of 1 to 24 Health keys");
+      const text = (v) => (typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: 1 }) : new Date(v).toLocaleString());
+      const read = state.access.health === "requested";
+      return Promise.resolve({ source: "health", access: state.access.health, values: Object.fromEntries(keys.map((k) => [k,
+        read && k in health ? { value: health[k], text: text(health[k]), updatedAt: iso(new Date()) } : null])) });
+    }
+    return fail("invalid_params", "source must be calendar, reminders or health");
   };
   const confirmDelete = () => (state.confirmDeletes ? Promise.resolve() : fail("cancelled", "The user said no."));
   const record = (kind, payload) => state.writes.push({ kind, ...clone(payload) });
@@ -549,11 +568,12 @@ const mock = `
     search: () => Promise.resolve({ items: Object.keys(state.executor).map((path) => ({ path })) }),
     describe: ({ paths = [] } = {}) => Promise.resolve({ items: paths.map((path) => ({ path })) }),
   };
-  window.__orbitMock = { state, events, reminders, executor: state.executor, writes: state.writes, setAccess: (source, value) => { state.access[source] = value; changed(); } };
+  const healthApi = { requestAccess() { if (state.access.health === "notRequested") { state.access.health = "requested"; changed(); } return Promise.resolve({ access: state.access.health }); } };
+  window.__orbitMock = { state, events, reminders, health, executor: state.executor, writes: state.writes, setAccess: (source, value) => { state.access[source] = value; changed(); } };
   Object.defineProperty(window, "orbit", { value: Object.freeze({
     bridgeVersion: 1, app: { id: "test", name: ${JSON.stringify(manifest.name ?? "Test")}, tint: colors.tint },
     theme, data: { get, subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); } },
-    reminders: remindersApi, calendar: calendarApi, executor: executorApi, haptic() {}, close() { state.closed = true; },
+    reminders: remindersApi, calendar: calendarApi, health: healthApi, executor: executorApi, haptic() {}, close() { state.closed = true; },
   }) });
 })();`;
 // Orbit injects these into every page (Orbit/WebRuntime/WebAppDocument.swift); keep them in step.

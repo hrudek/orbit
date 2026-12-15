@@ -177,6 +177,11 @@ struct WebRuntimeTests {
         #expect(WebBridgeCall.parse(Self.message(["method": "data.get", "params": ["source": "reminders", "includeCompleted": true]]), timeZone: zone)
             == .success(.reminders(includeCompleted: true, list: nil)))
         #expect(WebBridgeCall.parse(Self.message(["method": "close", "params": [:]]), timeZone: zone) == .success(.close))
+        #expect(WebBridgeCall.parse(Self.message(["method": "data.get", "params": [
+            "source": "health", "keys": ["health.steps.today", "health.sleep.asleep", "health.heartRate.latest", "health.steps.today"],
+        ]]), timeZone: zone) == .success(.health(keys: ["health.steps.today", "health.sleep.asleep", "health.heartRate.latest"])))
+        #expect(WebBridgeCall.parse(Self.message(["method": "health.requestAccess", "params": [:]]), timeZone: zone)
+            == .success(.requestHealthAccess))
         #expect(WebBridgeCall.parse(Self.message(["method": "reminders.update", "params": ["id": "a", "patch": ["completed": true, "due": NSNull()]]]),
                                     timeZone: zone) == .success(.updateReminder(id: "a", WebReminderChange(due: .clear, completed: true))))
         let day = WebDue(date: Fixtures.date("2026-12-14T23:00:00Z"), hasTime: false)
@@ -188,6 +193,12 @@ struct WebRuntimeTests {
         let failures: [(Any?, WebBridgeError.Code)] = [
             (["method": "data.get"], .invalidParams),
             (Self.message(["method": "data.get", "params": ["source": "health"]]), .invalidParams),
+            (Self.message(["method": "data.get", "params": ["source": "health", "keys": []]]), .invalidParams),
+            (Self.message(["method": "data.get", "params": ["source": "health", "keys": ["calendar.today.count"]]]), .invalidParams),
+            (Self.message(["method": "data.get", "params": ["source": "health", "keys": ["health.steps.tomorrow"]]]), .invalidParams),
+            (Self.message(["method": "data.get", "params": ["source": "health", "keys": Array(repeating: "health.steps.today", count: 25)]]),
+             .invalidParams),
+            (Self.message(["method": "health.requestAccess", "params": ["types": ["steps"]]]), .invalidParams),
             (Self.message(["method": "data.get", "params": ["source": "calendar", "range": "year"]]), .invalidParams),
             (Self.message(["method": "data.get", "params": ["source": "calendar", "from": "tomorrow"]]), .invalidParams),
             (Self.message(["method": "data.get"]), .invalidParams),
@@ -209,6 +220,71 @@ struct WebRuntimeTests {
             }
             #expect(error.code == code)
         }
+    }
+
+    @Test func healthReadsOrbitsValuesAndAsksThroughOrbit() async throws {
+        let bridge = try Self.bridge(Self.system())
+        let health = FakeWebHealth()
+        health.points = [
+            "health.steps.today": DataPoint(.number(6_843), updatedAt: Self.now),
+            "health.sleep.bedtime": DataPoint(.date(Fixtures.date("2026-12-13T22:30:00Z")), updatedAt: Self.now),
+        ]
+        bridge.health = { health }
+        let keys = ["health.steps.today", "health.sleep.bedtime", "health.bodyMass.latest"]
+        let reply = try await Self.reply(bridge, "data.get", ["source": "health", "keys": keys]).get()
+        #expect(health.reads == [Set(keys)])
+        #expect(reply["access"] == "notRequested")
+        let values = try #require(reply["values"]?.object)
+        #expect(values["health.steps.today"]?["value"] == .double(6_843))
+        #expect(values["health.steps.today"]?["updatedAt"] == "2026-12-14T10:00:00+01:00")
+        #expect(values["health.steps.today"]?["text"]?.string?.isEmpty == false)
+        #expect(values["health.sleep.bedtime"]?["value"] == "2026-12-13T23:30:00+01:00")
+        #expect(values["health.bodyMass.latest"] == .null)
+
+        let asked = try await Self.reply(bridge, "health.requestAccess", [:]).get()
+        #expect(health.requests == 1)
+        #expect(asked["access"] == "requested")
+    }
+
+    @Test func aHealthValueGoneFromTheLatestReadIsNullNotStale() async throws {
+        var snapshot = DataSnapshot(points: [
+            "health.steps.today": DataPoint(.number(6_843), updatedAt: Self.now),
+            "health.bodyMass.latest": DataPoint(.number(72.5), updatedAt: Self.now),
+            "health.heartRate.latest": DataPoint(.number(64), updatedAt: Self.now),
+        ])
+        let covered: Set = ["health.bodyMass.latest", "health.heartRate.latest"]
+        let changed = snapshot.replace(covered, with: ["health.heartRate.latest": DataPoint(.number(64), updatedAt: Self.now)])
+        #expect(changed == ["health.bodyMass.latest"])
+        #expect(snapshot.points["health.steps.today"] != nil)
+        #expect(snapshot.replace(covered, with: ["health.heartRate.latest": DataPoint(.number(64), updatedAt: Self.now)]).isEmpty)
+
+        let bridge = try Self.bridge(Self.system())
+        let health = FakeWebHealth()
+        health.points = snapshot.points
+        bridge.health = { health }
+        let reply = try await Self.reply(bridge, "data.get", ["source": "health", "keys": ["health.bodyMass.latest", "health.heartRate.latest"]]).get()
+        #expect(reply["values"]?["health.bodyMass.latest"] == .null)
+        #expect(reply["values"]?["health.heartRate.latest"]?["value"] == .double(64))
+    }
+
+    @Test func aFailedHealthQueryKeepsItsValueAnEmptyOneClearsIt() {
+        let old = DataPoint(.number(1), updatedAt: Self.now)
+        var snapshot = DataSnapshot(points: ["health.bodyMass.latest": old, "health.heartRate.latest": old, "health.restingHeartRate.latest": old])
+        let keys: Set = ["health.bodyMass.latest", "health.heartRate.latest", "health.restingHeartRate.latest"]
+        let read = FakeHealthReader(failing: ["health.bodyMass.latest"], values: ["health.restingHeartRate.latest": 52]).read(keys)
+        let changed = snapshot.replace(read.answered(keys), with: read.points)
+        #expect(snapshot.points["health.bodyMass.latest"] == old)
+        #expect(snapshot.points["health.heartRate.latest"] == nil)
+        #expect(snapshot.points["health.restingHeartRate.latest"]?.value == .number(52))
+        #expect(changed == ["health.heartRate.latest", "health.restingHeartRate.latest"])
+    }
+
+    @Test func healthWithoutHealthKitIsUnavailableNotAnError() async throws {
+        let bridge = try Self.bridge(Self.system())
+        let reply = try await Self.reply(bridge, "data.get", ["source": "health", "keys": ["health.steps.today"]]).get()
+        #expect(reply["access"] == "unavailable")
+        #expect(reply["values"]?["health.steps.today"] == .null)
+        #expect(try await Self.reply(bridge, "health.requestAccess", [:]).get()["access"] == "unavailable")
     }
 
     @Test func remindersComeWhole() async throws {
@@ -823,5 +899,39 @@ final class Asked: @unchecked Sendable {
 
     func append(_ approval: ExecutorApproval) {
         lock.withLock { asked.append(approval) }
+    }
+}
+
+@MainActor
+final class FakeWebHealth: WebHealth {
+    var access = HealthAccessState.notRequested
+    var points: [String: DataPoint] = [:]
+    var reads: [Set<String>] = []
+    var requests = 0
+
+    func read(_ keys: Set<String>) async -> DataContext {
+        reads.append(keys)
+        return DataContext(snapshot: DataSnapshot(points: points), date: WebRuntimeTests.now, locale: Locale(identifier: "en_US"),
+                           timeZone: WebRuntimeTests.berlin.timeZone)
+    }
+
+    func requestAccess() async {
+        requests += 1
+        access = .requested
+    }
+}
+
+/// HealthReader's contract without HealthKit: failing keys are reported, keys without a sample are left out.
+@MainActor
+struct FakeHealthReader {
+    var failing: Set<String>
+    var values: [String: Double]
+
+    func read(_ keys: Set<String>) -> HealthRead {
+        var points: [String: DataPoint] = [:]
+        for key in keys.subtracting(failing) {
+            if let value = values[key] { points[key] = DataPoint(.number(value), updatedAt: WebRuntimeTests.now) }
+        }
+        return HealthRead(points: points, failed: keys.intersection(failing))
     }
 }

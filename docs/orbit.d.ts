@@ -1,6 +1,6 @@
 // window.orbit, bridgeVersion 1: what an Orbit web app (formatVersion 2) can call. See docs/miniapp-format.md#web-apps.
 // Orbit data comes only through this API; the page may also use the network over https (fetch, CDN scripts).
-// Data, in this order: orbit.data (the iPhone's reminders and calendars), orbit.executor (connected services),
+// Data, in this order: orbit.data (the iPhone's reminders, calendars and Health), orbit.executor (connected services),
 // localStorage/IndexedDB only for the app's own entries, a public https API only for what neither covers.
 // Never invented or hard-coded "real" data. Dates and numbers in the device locale: Intl/toLocale* with undefined.
 
@@ -98,6 +98,37 @@ interface OrbitReminders {
   lists: OrbitList[];
 }
 
+/**
+ * An Orbit data key that Health or the step counter fills (docs/data-bindings.json): "health.steps.today",
+ * "health.sleep.asleep", "health.activity.move", "health.workout.last.type", or "health.<type>.<aggregation>" such
+ * as "health.heartRate.latest", "health.bodyMass.latest", "health.activeEnergyBurned.today".
+ */
+type OrbitHealthKey = `health.${string}`;
+
+/** One key's current value. */
+interface OrbitHealthValue {
+  /** In the key's base unit (count, kcal, m, kg, mL, bpm; a fraction 0–1 for percentages; seconds for durations); text and dates (RFC 3339) as strings. */
+  value: number | string;
+  /** Formatted for display in the device locale: "6.843", "4,2 km", "7 Std., 32 Min.". */
+  text: string;
+  updatedAt: OrbitDate | null;
+}
+
+/**
+ * `orbit.data.get({ source: "health", keys })`: 1 to 24 keys, read from HealthKit on the device (works offline).
+ * An unknown key rejects with `invalid_params`.
+ */
+interface OrbitHealth {
+  source: "health";
+  /**
+   * "notRequested": call `orbit.health.requestAccess()` (from a button). "requested": Orbit asked; HealthKit never
+   * says what was shared. "unavailable": no Health on this device.
+   */
+  access: "requested" | "notRequested" | "unavailable";
+  /** Every requested key; null when there is no data or it was not shared. */
+  values: Record<OrbitHealthKey, OrbitHealthValue | null>;
+}
+
 /** New reminder or patch. In a patch, a missing field stays; null clears notes or due. */
 interface OrbitReminderFields {
   title?: string;
@@ -157,8 +188,9 @@ interface Orbit {
   readonly data: {
     get(query: { source: "calendar"; from?: OrbitDate; to?: OrbitDate; calendar?: string }): Promise<OrbitCalendar>;
     get(query: { source: "reminders"; includeCompleted?: boolean; list?: string }): Promise<OrbitReminders>;
+    get(query: { source: "health"; keys: OrbitHealthKey[] }): Promise<OrbitHealth>;
     /**
-     * Calls `listener` when reminders or calendars change (this page's writes, other apps, sync); returns an
+     * Calls `listener` when reminders, calendars or Health values change (this page's writes, other apps, sync); returns an
      * unsubscribe function. Same as listening for the window's "orbit-data-changed" event.
      */
     subscribe(listener: () => void): () => void;
@@ -175,6 +207,11 @@ interface Orbit {
     create(fields: OrbitEventFields & { title: string; start: OrbitDate }): Promise<OrbitEvent>;
     update(id: string, patch: OrbitEventFields): Promise<OrbitEvent>;
     delete(id: string): Promise<{ deleted: true; id: string }>;
+  };
+  /** Read-only: logging to Health stays a native action of layout apps. */
+  readonly health: {
+    /** Orbit's Health request: iOS shows its sheet once per new type. Resolves to the access afterwards. */
+    requestAccess(): Promise<{ access: OrbitHealth["access"] }>;
   };
   /**
    * Executor's app tools (Gmail, GitHub, notes …) through Orbit's Executor connection. Paths look like

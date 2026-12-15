@@ -83,6 +83,16 @@ protocol WebSystem: Sendable {
     func deleteEvent(id: String) async throws
 }
 
+/// Health for `orbit.data.get({ source: "health", keys })`: the keys, providers and permission layouts use.
+@MainActor
+protocol WebHealth: AnyObject {
+    var access: HealthAccessState { get }
+    /// Reads `keys` from HealthKit on the device now, watches them for changes, and returns Orbit's values.
+    func read(_ keys: Set<String>) async -> DataContext
+    /// Orbit's Health request: iOS shows its sheet once per new type.
+    func requestAccess() async
+}
+
 /// What a destructive call asks the user before it runs.
 struct WebConfirmation: Equatable, Sendable {
     static let question = "Do you really want to do this?"

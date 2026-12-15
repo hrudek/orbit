@@ -113,6 +113,28 @@ final class HealthReader: @unchecked Sendable {
     /// The values of these keys at `now`. A key without data is left out; a key whose query fails
     /// (the device is locked, access is denied) too.
     func points(for sources: [String: HealthSource], now: Date = .now, calendar: Calendar = .autoupdatingCurrent) async -> [String: DataPoint] {
+        await read(sources, now: now, calendar: calendar).points
+    }
+
+    /// The values of these keys at `now`, and the keys whose query failed (locked device, HealthKit error): those
+    /// say nothing about whether data exists. Characteristics never count as read, their errors are not reported.
+    func read(_ sources: [String: HealthSource], now: Date = .now, calendar: Calendar = .autoupdatingCurrent) async -> HealthRead {
+        let failures = FailedReads()
+        let points = await Self.$failures.withValue(failures) { await values(for: sources, now: now, calendar: calendar) }
+        let failed = Set(sources.filter { key, source in
+            failures.keys.contains(key) || failures.families.contains(source.name) || source.name == "characteristic"
+        }.keys)
+        return HealthRead(points: points, failed: failed)
+    }
+
+    @TaskLocal private static var failures: FailedReads?
+
+    private static func failed(key: String? = nil, family: String? = nil) {
+        if let key { failures?.keys.insert(key) }
+        if let family { failures?.families.insert(family) }
+    }
+
+    private func values(for sources: [String: HealthSource], now: Date, calendar: Calendar) async -> [String: DataPoint] {
         let windows = HealthWindows(now: now, calendar: calendar)
         var points: [String: DataPoint] = [:]
         var samples: [HealthType: [(String, HealthAggregation)]] = [:]
@@ -154,6 +176,7 @@ final class HealthReader: @unchecked Sendable {
                 case (.quantity(let cumulative, let unit), let quantityType as HKQuantityType):
                     guard (quantityType.aggregationStyle == .cumulative) == cumulative else {
                         Logger.orbit.error("\(type.identifier) aggregates differently than docs/data-bindings.json says")
+                        keys.forEach { Self.failed(key: $0.0) }
                         return [:]
                     }
                     value = try await quantity(quantityType, aggregation, unit: HKUnit(from: unit), windows: windows)
@@ -166,6 +189,7 @@ final class HealthReader: @unchecked Sendable {
                 value = nil
             } catch {
                 Logger.orbit.error("Reading \(key) failed: \(error.localizedDescription)")
+                Self.failed(key: key)
                 continue
             }
             if let value { points[key] = windows.point(value, for: aggregation) }
@@ -247,6 +271,7 @@ final class HealthReader: @unchecked Sendable {
             return HealthAggregates.sleep(samples, windows: windows)
         } catch {
             Logger.orbit.error("Reading sleep failed: \(error.localizedDescription)")
+            Self.failed(family: "sleep")
             return [:]
         }
     }
@@ -291,6 +316,7 @@ final class HealthReader: @unchecked Sendable {
             return points
         } catch {
             Logger.orbit.error("Reading workouts failed: \(error.localizedDescription)")
+            Self.failed(family: "workout")
             return [:]
         }
     }
@@ -314,6 +340,7 @@ final class HealthReader: @unchecked Sendable {
             return HealthAggregates.activity(rings, windows: windows)
         } catch {
             Logger.orbit.error("Reading Activity rings failed: \(error.localizedDescription)")
+            Self.failed(family: "activity")
             return [:]
         }
     }
@@ -337,6 +364,7 @@ final class HealthReader: @unchecked Sendable {
             return HealthAggregates.stateOfMind(latest: latest.map(entry), week: week.map(entry), windows: windows)
         } catch {
             Logger.orbit.error("Reading state of mind failed: \(error.localizedDescription)")
+            Self.failed(family: "stateOfMind")
             return [:]
         }
     }
@@ -362,6 +390,7 @@ final class HealthReader: @unchecked Sendable {
                 }
             } catch {
                 Logger.orbit.error("Reading \(type.identifier) failed: \(error.localizedDescription)")
+                Self.failed(family: "assessment")
             }
         }
         return points
@@ -399,6 +428,7 @@ final class HealthReader: @unchecked Sendable {
             set(.count7d, .number(Double(week.count)), expiresAt: windows.tomorrowStart)
         } catch {
             Logger.orbit.error("Reading ECGs failed: \(error.localizedDescription)")
+            Self.failed(family: "ecg")
         }
         return points
     }
@@ -413,6 +443,7 @@ final class HealthReader: @unchecked Sendable {
                 }
             } catch {
                 Logger.orbit.error("Reading \(type.identifier) failed: \(error.localizedDescription)")
+                Self.failed(family: "recordings")
             }
         }
         return points
@@ -438,6 +469,7 @@ final class HealthReader: @unchecked Sendable {
             return HealthAggregates.medications(active: medications.filter { !$0.isArchived }.map(name), doses: recent, windows: windows)
         } catch {
             Logger.orbit.error("Reading medications failed: \(error.localizedDescription)")
+            Self.failed(family: "medication")
             return [:]
         }
     }
@@ -454,6 +486,7 @@ final class HealthReader: @unchecked Sendable {
             set(.latestExpires, prescription.expirationDate.map(DataValue.date))
         } catch {
             Logger.orbit.error("Reading vision prescriptions failed: \(error.localizedDescription)")
+            Self.failed(family: "visionPrescription")
         }
         return points
     }
@@ -476,4 +509,10 @@ final class HealthReader: @unchecked Sendable {
         set(.activityMoveMode, text(.activityMoveMode, (try? store.activityMoveMode())?.activityMoveMode.rawValue))
         return points
     }
+}
+
+/// The keys and families whose query failed during one `HealthReader.read`.
+private final class FailedReads: @unchecked Sendable {
+    var keys: Set<String> = []
+    var families: Set<String> = []
 }
