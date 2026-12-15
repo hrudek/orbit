@@ -39,10 +39,12 @@ ui/public/**     optional public text files (JS, CSS, JSON, SVG, …)
   and `<link rel=stylesheet href>` of an in-app-AI page into `ui/public/vendor/` at publish time.
 
 ### Installation on the phone
-- One immutable package file per deployment: `Application Support/OrbitApps/<orbitID>/<deploymentID>.pkg`
-  (manifest + map of validated public path → bytes + MIME). Staged, validated, then the manifest is written to
-  `MiniAppStore` (App Group, for widgets/watch) and the install record is switched; crash-safe; the previous
-  package is kept until the new one is live. Open views stay pinned to their deployment until reload.
+- One immutable package file per deployment and content: `Application Support/OrbitApps/<orbitID>/<deploymentID>-<hash>.pkg`
+  (manifest + map of validated public path → bytes + MIME). `current.json` in the same folder names the live one
+  and is the source of truth. An install validates the files, writes the package (temp file, then rename),
+  switches `current.json`, then writes the manifest to `MiniAppStore` (App Group, for widgets/watch) and drops
+  packages no record names. A crash before the switch keeps the previous version live; after it, `reconcile()`
+  rewrites the manifest from the package. Open views stay pinned to their deployment until reload.
 - Failed download / invalid package / disk error keeps the last working version; transient errors retry next sync.
 
 ### Runtime

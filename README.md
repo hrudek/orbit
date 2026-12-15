@@ -3,7 +3,8 @@
 Orbit is a personal OS in one iOS app: a home screen with a dock and a sidebar, mini-apps, widgets and an
 Apple Watch app. Orbit ships no mini-apps of its own. Each mini-app is an Executor app (`Orbit · <Name>`)
 that Orbit's AI or a coding agent builds and that the phone syncs from [Executor](https://executor.sh) and
-runs offline. Complex apps go to a coding agent (T3 Code or OpenCode, chosen in Settings › Executor).
+runs offline. Complex apps go to a coding agent (T3 Code or OpenCode, chosen in Settings › Executor); without
+an available agent, Orbit builds them itself.
 Mini-apps and shortcuts can be pinned to the dock and sidebar (shortcut icons carry a badge for their kind);
 widget-only items can't be pinned.
 
@@ -29,8 +30,9 @@ container in `Shared/OrbitShared.swift` and the `*.entitlements` files, and `.gi
 ## Test
 
 The code without Apple frameworks (`Shared/`, `Orbit/AI`, `Orbit/Executor` and more) and the tests in
-`OrbitTests/` build on Linux with the open Swift toolchain through `Package.swift`; `project.yml` has no
-test target.
+`OrbitTests/` build on Linux with the open Swift toolchain through `Package.swift`. The Xcode target
+`OrbitTests` in `project.yml` holds only the tests that need Apple frameworks; CI runs them in the extended
+simulator tests.
 
 ```sh
 .github/orbit/linux-test.sh   # swift build and swift test in the swift:6.4.3 Docker image, as in CI

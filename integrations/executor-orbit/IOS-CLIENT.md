@@ -236,8 +236,9 @@ Orbit's build queue classifies each app build (`Orbit/AI/BuildRouter.swift`). Si
 are generated on the phone. Complex ones go to the coding agent chosen in Settings › Executor: games,
 several screens, external APIs, larger record keeping, very long requests, edits of apps an agent built
 (or with server tools or own files), and requests the in-app model hands over with
-`{"handOff": {"reason"}}`. Asking to build it in Orbit ("selbst bauen", "without T3", …) keeps a build on
-the phone. Nothing else starts an agent.
+`{"handOff": {"reason"}}`. A request that asks to build in Orbit ("without T3", "without opencode"; German
+aliases such as "selbst bauen" work too) stays on the phone, and "Build in Orbit instead" moves a running agent
+build back. Without an available agent every build stays on the phone. Nothing else starts an agent.
 
 The prompt has the request, for edits the app's slug, and the full build UUID the agent writes to
 `orbit.json` `package.build`. It tells the agent to read the `orbit-app` skill and the app's current

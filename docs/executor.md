@@ -68,4 +68,4 @@ an agent built, to the coding agent picked under "Complex apps go to": T3 Code o
 its Executor app. Each agent has a section with its status, account and "Test connection" (one cheap read).
 A T3 Code build is a thread without a project (`scratch: true`) and is archived when the build ends; an OpenCode
 build is a session in the OpenCode server's folder and is deleted when the build ends. The agent deploys the app
-as an Executor app; the build id in `orbit.json` marks the build done when the next sync brings it. Details: `integrations/executor-orbit/IOS-CLIENT.md` § 5.
+as an Executor app; the build id in `orbit.json` marks the build done when the next sync brings it. Details: `integrations/executor-orbit/IOS-CLIENT.md` § 4.
