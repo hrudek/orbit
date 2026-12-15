@@ -335,6 +335,37 @@ struct WebAppGenerationTests {
         #expect(provider.conversations.count == 2)
     }
 
+    static let tinyPage = page.replacingOccurrences(of: "<ul id=\"list\">", with: "<ul id=\"list\" style=\"font-size: 9px\">")
+
+    @Test func sendsDesignErrorsBackWithTheValidatorIssues() async throws {
+        let http = Self.tinyPage.replacingOccurrences(of: "</head>", with: "<script src=\"http://cdn.example/chart.js\"></script></head>")
+        let provider = FakeProvider([Self.webApp(html: http), Self.webApp()])
+        let manifest = try await generator(provider)
+            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(manifest.web?.html == Self.page)
+        guard case .repair(let feedback)? = provider.conversations[1].turns.last else {
+            Issue.record("no repair turn")
+            return
+        }
+        #expect(feedback.contains("web.html: plain http is blocked"))
+        #expect(feedback.contains("web.html: text at 9px is unreadable"))
+    }
+
+    @Test func keepsAValidPageWhenDesignErrorsOutlastTheRepair() async throws {
+        let provider = FakeProvider([Self.webApp(html: Self.tinyPage), Self.webApp(html: Self.tinyPage), Self.webApp()])
+        let manifest = try await generator(provider)
+            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(manifest.web?.html == Self.tinyPage)
+        #expect(provider.conversations.count == 2)
+    }
+
+    @Test func designWarningsAreNotSentBack() async throws {
+        let provider = FakeProvider([Self.webApp()])
+        _ = try await generator(provider).generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        #expect(MiniAppDesign.issues(inPage: Self.page).map(\.rule) == ["viewport"])
+        #expect(provider.conversations.count == 1)
+    }
+
     @Test func aLayoutReplyIsSentBackAsAWebApp() async throws {
         let provider = FakeProvider([AIFixtures.manifestJSON, Self.webApp()])
         let manifest = try await generator(provider).generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))

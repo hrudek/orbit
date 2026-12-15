@@ -498,17 +498,19 @@ struct MiniAppGenerator: Sendable {
                 throw handOff
             }
             let issues: [String]
+            var designErrors: [String] = []
             switch ManifestExtractor.manifest(from: reply.text) {
             case .success(var manifest):
                 Self.apply(request.target, to: &manifest)
                 issues = Self.issues(in: manifest, format: format)
-                if issues.isEmpty { return manifest }
+                designErrors = Self.designErrors(in: manifest)
+                if issues.isEmpty, designErrors.isEmpty || round >= maxRepairs { return manifest }
             case .failure(let failure):
                 issues = [failure.issue]
             }
             guard round < maxRepairs else { throw AIError.invalidOutput(issues) }
             round += 1
-            conversation.turns.append(.repair(prompt.repair(issues)))
+            conversation.turns.append(.repair(prompt.repair(issues + designErrors)))
         }
     }
 
@@ -541,6 +543,10 @@ struct MiniAppGenerator: Sendable {
             issues.append("widgets: add at least a systemSmall layout so the app can be picked in the widget")
         }
         return issues
+    }
+
+    static func designErrors(in manifest: MiniAppManifest) -> [String] {
+        MiniAppDesign.issues(in: manifest).filter { $0.severity == .error }.map(\.description)
     }
 
     static func webIssues(in web: MiniAppWeb) -> [String] {
