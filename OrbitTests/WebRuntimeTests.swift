@@ -362,7 +362,57 @@ struct WebRuntimeTests {
                      "min-height:44px", "box-sizing:border-box", "-apple-system", "light-dark("] {
             #expect(WebAppDocument.kitCSS.contains(name), "\(name)")
         }
-        #expect(!WebAppDocument.kitCSS.contains("`") && !WebAppDocument.kitCSS.contains("${"))
+        for css in [WebAppDocument.kitCSS, WebAppDocument.baseCSS, WebAppDocument.systemStyle] {
+            #expect(!css.contains("`") && !css.contains("${") && !css.contains("\\"))
+        }
+    }
+
+    /// Plain semantic HTML looks native without classes; zero specificity, so page rules win, and pages that opt
+    /// out of the base style keep only the kit.
+    @Test func plainElementsGetNativeDefaults() {
+        let base = WebAppDocument.baseCSS
+        for rule in [":where(h1){", ":where(h2){", ">:where(ul,ol){", ">:where(li){min-height:44px", ":where(button){min-height:44px",
+                     ":where(button:active){opacity:.6}", "[type=checkbox],[type=radio],[type=range]", "select,textarea){",
+                     "::-webkit-date-and-time-value", ":where(input[type=range])", ":where(textarea){", ":where(progress)",
+                     "::-webkit-progress-value{background:var(--orbit-tint)", ":where(details>summary)", ":where(details[open]>summary)",
+                     ":where(dialog){", ":where(dialog)::backdrop", "accent-color:var(--orbit-tint)", ":where(:focus-visible)"] {
+            #expect(base.contains(rule), "\(rule)")
+        }
+        let selectors = base.split(separator: "}").compactMap { $0.split(separator: "{").first }
+            .filter { !$0.hasPrefix("@") && !$0.isEmpty }
+        #expect(selectors.allSatisfy { $0.hasPrefix(":where(") }, "every base rule has zero specificity")
+        let page = WebAppDocument.prepare(MiniAppWeb(html: "<html><body><h1>x</h1></body></html>", baseStyle: false))
+        #expect(!page.contains("id=\"orbit-base\"") && !page.contains(":where(h1)"))
+        #expect(WebAppDocument.prepare(MiniAppWeb(html: "<h1>x</h1>")).contains(WebAppDocument.baseStyle))
+    }
+
+    @Test func kitCoversNativeControlsAndWideLayouts() {
+        let kit = WebAppDocument.kitCSS
+        for name in [".orbit-switch", ".orbit-switch:checked", ".orbit-segmented", ":has(input:checked)", "[aria-pressed=true]",
+                     ".orbit-search", ".orbit-chevron", ".orbit-grid", ".orbit-stat", ".orbit-stat-value", ".orbit-stat-label",
+                     ".orbit-badge", ".orbit-badge.secondary", ".orbit-section-footer", "dialog.orbit-sheet", ":focus-visible",
+                     ".orbit-segmented>:active", ".orbit-page", ".orbit-page.wide", ".orbit-columns", ".orbit-split",
+                     "container-type:inline-size", "@container (min-width:40rem)", "@media (prefers-reduced-motion:reduce)",
+                     "--orbit-fill:", "--orbit-content-width:"] {
+            #expect(kit.contains(name), "\(name)")
+        }
+        let selectors = kit.replacingOccurrences(of: "@container (min-width:40rem){", with: "")
+            .replacingOccurrences(of: "@media (prefers-reduced-motion:reduce){", with: "")
+            .split(separator: "}").compactMap { $0.split(separator: "{").first }
+            .filter { !$0.isEmpty && !$0.hasPrefix("@keyframes") && !["from", "to"].contains($0) }
+        #expect(selectors.allSatisfy { $0.hasPrefix(":where(") }, "every kit rule has zero specificity")
+        let script = WebAppDocument.layoutScript
+        #expect(script.contains("--orbit-content-width") && script.contains("\"orbit-wide\", width >= \(WebAppDocument.wideContentWidth))"))
+        #expect(script.contains("\"resize\"") && script.contains("\"orbit-theme\"") && !script.contains("__ORBIT_WIDE__"))
+    }
+
+    /// On the iPhone Duo's inner display the page keeps clear of the system column even where the safe area
+    /// reports less; elsewhere (column width 0) the safe area alone counts.
+    @Test func rightInsetCoversTheSystemColumn() {
+        #expect(WebAppTheme.rightInset(safeArea: 0, systemColumn: 56) == 56)
+        #expect(WebAppTheme.rightInset(safeArea: 62, systemColumn: 56) == 62)
+        #expect(WebAppTheme.rightInset(safeArea: 0, systemColumn: 0) == 0)
+        #expect(WebAppTheme.rightInset(safeArea: 47, systemColumn: 0) == 47)
     }
 
     /// The agent skill's test harness injects the same kit, so a page looks there as it does in Orbit.
@@ -370,6 +420,9 @@ struct WebRuntimeTests {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let skill = try String(contentsOf: root.appending(path: "integrations/executor-orbit/skills/agent-webapp/SKILL.md"), encoding: .utf8)
         #expect(skill.contains(WebAppDocument.kitCSS))
+        #expect(skill.contains(WebAppDocument.baseStyle))
+        #expect(skill.contains(WebAppDocument.systemStyle))
+        #expect(skill.contains(WebAppDocument.layoutScript))
         #expect(skill.contains(WebAppDocument.viewport))
     }
 
@@ -531,7 +584,8 @@ struct WebRuntimeTests {
         let universal = ":where(*,*::before,*::after){box-sizing:border-box}"
         #expect(!bare.contains(universal))
         #expect(based.contains(universal))
-        #expect(WebAppDocument.kitCSS.contains(":where(.orbit-list,.orbit-row,.orbit-card,.orbit-button,.orbit-input,.orbit-checkbox){box-sizing:border-box}"))
+        #expect(WebAppDocument.kitCSS.hasPrefix(":where(.orbit-list,.orbit-row,.orbit-card,.orbit-button,.orbit-input,.orbit-checkbox,"))
+        #expect(WebAppDocument.kitCSS.contains(".orbit-page){box-sizing:border-box}"))
         #expect(!WebAppDocument.systemStyle.contains("user-select:none!important;-webkit-user-drag"))
         #expect(WebAppDocument.systemStyle.contains("img:not([draggable=true]),a:not([draggable=true]){-webkit-user-drag:none}"))
     }

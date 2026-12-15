@@ -15,6 +15,7 @@ struct WebAppView: View {
     let exit: () -> Void
     @Environment(\.orbitTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.orbitSystemColumnWidth) private var systemColumnWidth
     @State private var phase = Phase.loading
     /// Bumped by Retry: a new page with a fresh coordinator.
     @State private var attempt = 0
@@ -73,7 +74,9 @@ struct WebAppView: View {
             secondary: Self.css(theme.secondary, traits),
             radius: Double(theme.panelRadius - 6),
             fontSize: Double(UIFont.preferredFont(forTextStyle: .body).pointSize),
-            safeArea: (Double(insets.top), Double(insets.trailing), Double(insets.bottom), Double(insets.leading))
+            safeArea: (Double(insets.top),
+                       WebAppTheme.rightInset(safeArea: Double(insets.trailing), systemColumn: Double(systemColumnWidth)),
+                       Double(insets.bottom), Double(insets.leading))
         )
     }
 
@@ -200,6 +203,8 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         controller.addUserScript(WKUserScript(source: WebAppDocument.nativeScript,
                                               injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         controller.addUserScript(WKUserScript(source: WebAppDocument.bootstrapScript(app: app, theme: theme),
+                                              injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        controller.addUserScript(WKUserScript(source: WebAppDocument.layoutScript,
                                               injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
         controller.addScriptMessageHandler(WeakReplyHandler(self), contentWorld: .page, name: "orbit")
         controller.add(WeakHandler(self), contentWorld: .page, name: "orbitLog")
