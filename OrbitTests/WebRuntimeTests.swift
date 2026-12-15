@@ -372,7 +372,7 @@ struct WebRuntimeTests {
     @Test func plainElementsGetNativeDefaults() {
         let base = WebAppDocument.baseCSS
         for rule in [":where(h1){", ":where(h2){", ">:where(ul:not([class]),ol:not([class])){", ">:where(li){min-height:44px",
-                     ":where(button){min-height:44px",
+                     ":where(button){padding:10px 14px",
                      ":where(button:active){opacity:.6}", "[type=checkbox],[type=radio],[type=range]", "select,textarea){",
                      "::-webkit-date-and-time-value", ":where(input[type=range])", ":where(textarea){", ":where(progress)",
                      "::-webkit-progress-value{background:var(--orbit-tint)", ":where(details:not([class])>summary:not([class]))",
@@ -402,6 +402,10 @@ struct WebRuntimeTests {
             #expect(rule.contains(":not([class])"), "\(rule)")
         }
         #expect(!base.contains("space-between"))
+        // A page's own height wins: buttons and text fields get padding, never a minimum height.
+        for rule in rules where rule.hasPrefix(":where(button){") || rule.contains("select,textarea){-webkit-appearance:none") {
+            #expect(!rule.contains("min-height") && !rule.contains(";height"), "\(rule)")
+        }
         // A page's own summary marker stays the only one: the native marker is only tinted, never replaced.
         let summary = rules.filter { $0.contains("summary") }
         #expect(!summary.isEmpty && summary.allSatisfy { !$0.contains("::after") && !$0.contains("display:") && !$0.contains("list-style") })
