@@ -6,8 +6,6 @@ import Foundation
 public enum MiniAppPicker {
     /// The placeholder's id. Not a valid mini-app id (see `MiniAppValidator.isValidID`), so it never names one.
     public static let placeholderID = "_orbit.no-mini-apps"
-    /// The mini-app a new widget shows when the person has not picked one.
-    public static let preferredDefaultID = "steps"
 
     public struct Option: Equatable, Sendable {
         public let id: String
@@ -51,14 +49,13 @@ public enum MiniAppPicker {
         }
     }
 
-    /// The preselected entry: Steps when it is there, else the first candidate, else the placeholder.
+    /// The preselected entry: the first candidate, else the placeholder.
     public static func defaultOption(_ manifests: [MiniAppManifest], placeholderName: String) -> Option {
         defaultManifest(manifests).map(Option.init) ?? placeholder(named: placeholderName)
     }
 
     public static func defaultManifest(_ manifests: [MiniAppManifest]) -> MiniAppManifest? {
-        let all = candidates(manifests)
-        return all.first { $0.id == preferredDefaultID } ?? all.first
+        candidates(manifests).first
     }
 
     /// The mini-app a widget configured with `id` shows. No choice yet, or the placeholder, means the
