@@ -466,7 +466,7 @@ final class ExecutorService {
                 value = try await performT3(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
                     workspace: workspace, title: title, message: message, accountID: accountID, clientRequestID: requestID))
             } catch let error as ExecutorError where !workspace.isScratch && !TransientFailure.isTransient(error) {
-                guard error.toolMessage != nil else { throw error }
+                guard error.toolMessage != nil, !error.forbidsRetry else { throw error }
                 // The remembered project may be gone: look it up again once.
                 workspaceStore.save(nil)
                 (workspace, notice) = try await appsWorkspace()

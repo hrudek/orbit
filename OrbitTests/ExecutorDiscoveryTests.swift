@@ -170,6 +170,20 @@ struct ExecutorDiscoveryTests {
         #expect(service.canBuildWithT3)
     }
 
+    @MainActor @Test func aNonRetryableLaunchFailureIsNotSentAgain() async throws {
+        let created: JSONValue = ["structuredContent": ["id": "p-apps", "title": "Orbit Apps"]]
+        let client = FakeExecutorBrowser([.value(Self.list([])), .value(Self.list([])), .value(created), .value(Self.list([]))],
+                                         search: Self.search(accounts: "service: acc_a (devbox)"))
+        let unavailable = ExecutorError.failed(ExecutorFailure(status: 503, code: "ServiceUnavailable", message: "Down", retryable: false))
+        client.executor.failures[ExecutorConfig.Tool.t3ThreadLaunch] = unavailable
+        let service = Self.service(client)
+        await service.detect()
+        await #expect(throws: unavailable) {
+            _ = try await service.launchAppBuild(instruction: "a quiz", app: nil, source: "", requestID: UUID())
+        }
+        #expect(client.executor.calls.filter { $0.path == ExecutorConfig.Tool.t3ThreadLaunch }.count == 1)
+    }
+
     @MainActor @Test func twoFirstBuildsCreateOneAppsProject() async throws {
         let created: JSONValue = ["structuredContent": ["id": "p-apps", "title": "Orbit Apps"]]
         let client = FakeExecutorBrowser([.value(Self.list([])), .value(Self.list([])), .value(created)],

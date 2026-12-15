@@ -293,8 +293,8 @@ enum OrbitPackage {
             }
             index = tag.end
             let isScript = tag.name == "script"
-            if isScript {
-                index = bytes.firstIndex(of: "</script", from: index, ignoringCase: true) ?? bytes.count
+            if rawTextElements.contains(tag.name) {
+                index = bytes.closingTag(tag.name, from: index) ?? bytes.count
             }
             let urlAttribute: String
             if isScript {
@@ -321,6 +321,9 @@ enum OrbitPackage {
         }
         return VendoringPlan(html: String(decoding: rewritten, as: UTF8.self), downloads: downloads)
     }
+
+    /// Elements whose body is text, not markup: nothing inside them is rewritten.
+    private static let rawTextElements: Set<String> = ["script", "style", "textarea", "title", "noscript"]
 
     /// An HTML start tag: lowercased name, attributes (value ranges exclude the quotes), and the index after `>`.
     private struct Tag {
@@ -395,6 +398,19 @@ private extension Array where Element == UInt8 {
         let needle = Array(text.utf8)
         guard index + needle.count <= count else { return false }
         return zip(self[index..<index + needle.count], needle).allSatisfy { ignoringCase ? $0 | 0x20 == $1 | 0x20 : $0 == $1 }
+    }
+
+    /// The index of `</name` followed by `>`, whitespace, `/` or the end, ignoring case.
+    func closingTag(_ name: String, from start: Int) -> Int? {
+        var index = start
+        while let found = firstIndex(of: "</" + name, from: index, ignoringCase: true) {
+            let after = found + 2 + name.utf8.count
+            if after == count || [UInt8(ascii: ">"), UInt8(ascii: "/"), 0x20, 0x09, 0x0A, 0x0C, 0x0D].contains(self[after]) {
+                return found
+            }
+            index = found + 1
+        }
+        return nil
     }
 
     func firstIndex(of text: String, from start: Int, ignoringCase: Bool = false) -> Int? {

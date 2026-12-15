@@ -266,6 +266,20 @@ struct OrbitPackageVendoringTests {
         #expect(plan == OrbitPackage.VendoringPlan(html: html, downloads: []))
     }
 
+    @Test func aScriptEndsOnlyAtItsClosingTag() {
+        let html = #"<script>const a = "</scripture> <script src='https://e.test/in.js'>"</script >"#
+            + #"<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>"#
+        let plan = OrbitPackage.planVendoring(html: html)
+        #expect(plan.downloads.map(\.url) == [chart])
+        #expect(plan.html.contains("https://e.test/in.js"))
+    }
+
+    @Test(arguments: ["textarea", "title", "style", "noscript"])
+    func rawTextBodiesStayAsTheyAre(_ element: String) {
+        let html = #"<\#(element)><script src="https://e.test/a.js"></script><link rel="stylesheet" href="https://e.test/a.css"></\#(element)>"#
+        #expect(OrbitPackage.planVendoring(html: html) == OrbitPackage.VendoringPlan(html: html, downloads: []))
+    }
+
     @Test func aQuotedGreaterThanStaysInsideTheTag() {
         let html = #"<script data-note="a > b" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>"#
         let plan = OrbitPackage.planVendoring(html: html)
