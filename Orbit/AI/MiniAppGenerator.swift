@@ -174,8 +174,9 @@ struct MiniAppPrompt: Sendable {
         let schemaText = (try? webSchema.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         return """
         You design apps that run inside Orbit, a personal iOS app. Each app is a JSON manifest. This one is a web app \
-        (formatVersion 2): its full-screen app is one HTML document in web.html, which Orbit shows in a web view. \
-        The page gets the owner's reminders and calendar only through window.orbit. Build something personal, polished and useful at a glance, like a well-made iOS app.
+        (formatVersion 2): its full-screen app is one HTML document in web.html, which Orbit shows in a web view on an \
+        iPhone or the unfolded iPhone Duo. The page reaches the owner's data only through window.orbit. Build something \
+        personal, polished and useful at a glance, like a well-made iOS app.
 
         Rules:
         - Reply with exactly one complete manifest as JSON. If the save_miniapp tool is available, call it once with the \
@@ -183,8 +184,13 @@ struct MiniAppPrompt: Sendable {
         - The manifest must validate against the JSON Schema below: formatVersion 2, web.bridgeVersion 1, web.html. \
         Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
         - Set "widgets": {}: this app has no widgets. dataBindings lists "calendar.today.count" when the page reads \
-        the calendar and "reminders.open.count" when it reads or writes reminders.
-        - Write all user-visible text in German. Format dates and numbers with Intl and the locale "de-DE".
+        the calendar and "reminders.open.count" when it reads or writes reminders; orbit.executor needs no entry.
+        - Write all user-visible text in German. Format dates and numbers with Intl or toLocale* and the device locale \
+        (pass undefined), never a fixed locale such as "de-DE".
+        - If the request needs iPhone data the page cannot reach (Health, location, contacts …), do not build a \
+        manifest and do not fake the data: call the report_missing_data tool if it is available, otherwise reply with \
+        {"missingData": {"data": "<what is missing, German>", "reason": "<one German sentence why it is needed>", \
+        "suggestedKey": "<a data key name that would provide it>"}}.
 
         \(Self.webGuide)
 
@@ -203,15 +209,23 @@ struct MiniAppPrompt: Sendable {
     # The page (web.html)
 
     - One complete document: <!doctype html><html lang="de"><head>…</head><body>…</body></html>.
-    - Self-contained by default so the page loads fast: CSS in <style>, JavaScript in <script>, icons as inline SVG.
-    - The page may use the network over https. When a well-known library clearly makes the app better, above all for \
-    charts, load it from a CDN by absolute https URL, for example \
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>; web fonts and fetch to https APIs work too. Plain \
-    http is blocked, and relative URLs load nothing.
-    - Each app has its own persistent localStorage and IndexedDB: use them to keep the app's own settings and entries.
-    - Links (<a href> and window.open) open in Safari; the page itself never navigates away.
-    - For subpages use history.pushState and render on popstate: Orbit's Back then steps back inside the page.
-    - Keep web.html small: aim for 64 KB at most (most apps need 10 to 30 KB); the hard limit is 262144 UTF-8 bytes.
+    - Self-contained: CSS in <style>, JavaScript in <script>, icons as inline SVG. Load a well-known library (above \
+    all for charts) from a CDN by absolute https URL, e.g. <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>. \
+    Plain http is blocked, and relative URLs load nothing.
+    - Links open in Safari. Subpages (a detail, an add form) use history.pushState and render on popstate, so \
+    Orbit's Back steps back inside the page.
+    - Aim for 64 KB at most (most apps need 10 to 30 KB); the hard limit is 262144 UTF-8 bytes.
+
+    # Where the data comes from, in this order
+
+    1. orbit.data: the owner's reminders and calendars on the iPhone.
+    2. orbit.executor: the owner's connected services (mail, GitHub, notes, weather …). Which are connected is \
+    unknown here, so the page finds tools at run time with search, reads their inputs with describe, then calls; \
+    never guess a path or an input name.
+    3. localStorage and IndexedDB (persistent, one per app): only for the app's own entries and settings.
+    4. fetch from a public https API: only for what neither orbit.data nor orbit.executor covers.
+    Never invented, sample or hard-coded "real" data. When a source is missing at run time (no access, no matching \
+    tool, "unavailable"), show a calm German hint, not a stand-in.
 
     # window.orbit (bridgeVersion 1)
 
@@ -236,47 +250,67 @@ struct MiniAppPrompt: Sendable {
     - Orbit asks for Reminders or Calendar access on the first call. Without it access is "denied", counts are null and \
     the lists empty: show a calm German hint ("Erlaube Orbit den Zugriff in den Einstellungen"), never "null". Dates \
     Orbit returns are RFC 3339 strings with the device offset; pass them to new Date().
+    - orbit.executor.search({query: "mail"}) resolves to {items: [{path, description, …}]}, \
+    orbit.executor.describe({paths}) to their signatures, orbit.executor.call({path, input}) to the tool's value. \
+    An approval asks the user (no: "cancelled"); no connection or a failed tool: "unavailable".
     - A rejected call has error.code "permission_denied", "not_found", "invalid_params", "rate_limited", "unavailable" \
     or "cancelled": show a short German hint, never a blank page. At most 60 calls in 10 seconds.
-    - Health, shortcuts and notifications are not reachable from the page; keep the app's own entries in localStorage.
-    - orbit.theme is {dark, tint, colors: {background, surface, text, secondary, tint}, radius, fontSize, css}. The \
-    same values are CSS variables on <html>: --orbit-bg, --orbit-surface, --orbit-text, --orbit-secondary, \
-    --orbit-tint, --orbit-radius, --orbit-font-size and --orbit-safe-top/right/bottom/left. window gets an \
-    "orbit-theme" event when the theme changes (dark mode).
+    - orbit.theme is {dark, tint, colors: {background, surface, text, secondary, tint}, radius, fontSize, css}, also \
+    CSS variables on <html>: --orbit-bg, --orbit-surface, --orbit-text, --orbit-secondary, --orbit-tint, \
+    --orbit-radius, --orbit-font-size. window gets an "orbit-theme" event when it changes (dark mode).
     - orbit.haptic(style) plays haptic feedback: "light", "medium", "heavy", "selection", "success" (default), \
-    "warning" or "error". Use it sparingly, for a completed tap or a finished action, not on every touch.
+    "warning" or "error", sparingly: for a finished action, not every touch.
     - orbit.app is {id, name, tint}. orbit.close() closes the app; Orbit already shows the app's name and a close \
     button above the page, so add your own only where finishing makes sense.
 
-    Load the data on start and again on visibilitychange, and show a light placeholder while loading.
+    Load the data on start and again on visibilitychange.
 
     # Design: an iOS app, not a website
 
-    Orbit enforces the native basics on every page: a fixed viewport (no pinch or double-tap zoom), no text \
-    selection outside inputs, no tap highlight or long-press callout. Don't fight them and don't add your own viewport.
-    - Mobile first, one column, full screen. Orbit's baseline stylesheet pads <body> by --orbit-safe-*, the space its \
-    floating bar and the system cover; keep that padding when you style body. The page scrolls vertically, never sideways.
-    - No website chrome: no header with a logo, no nav bar, no footer, no "Willkommen bei …", no hero banner. Orbit \
-    already shows the app's name; start with the content (a headline number, today's list).
-    - Native patterns: grouped lists of rows, a section header above each group, actions as visible buttons (no swipe \
-    gestures, no hover-only UI, no right-click menus), a form or a sheet-like subpage for adding.
-    - Light and dark: build on the --orbit-* colors, var(--orbit-tint) as the accent. Text 13 px or larger \
-    (body 17 px), touch targets at least 44 px high, subtle transitions.
-    - Real data through window.orbit: show a loading state first (.orbit-loading), an empty state when there is \
-    nothing (.orbit-empty), and a calm hint on errors or missing access. Never placeholder or invented data.
+    Orbit fixes the viewport (no zoom, don't add your own), selection and tap highlight. Plain semantic HTML already \
+    looks native (headings, top-level ul/ol, button, input incl. date and range, select, textarea, progress, details, \
+    dialog): write that plus the kit below, and page CSS only for what the kit lacks (a chart, a ring), with the \
+    --orbit-* variables.
+    - No website chrome (logo header, nav bar, footer, "Willkommen bei …", hero): Orbit shows the app's name; start \
+    with the content (a headline number, today's list).
+    - Native patterns: grouped lists under section headers, actions as visible buttons (no swipe, hover-only UI or \
+    right-click menus), a sheet or a subpage for adding and details.
+    - Light and dark from the --orbit-* colors, var(--orbit-tint) as the accent. Text 13 px or larger (body 17 px), \
+    touch targets at least 44 px.
+    - A loading state first (.orbit-loading), an empty state when there is nothing (.orbit-empty), a calm hint on \
+    errors or missing access.
+
+    # Layout: iPhone and the unfolded iPhone Duo
+
+    The same page runs on the phone (393 px wide) and unfolded on the Duo (about 1000×700 or 700×1000) with a system \
+    column on the right. Orbit pads <body> by --orbit-safe-top/right/bottom/left, which cover its floating bar and that \
+    column: keep that padding when you style body, and use .orbit-safe-* on fixed or full-bleed parts. Nothing scrolls \
+    sideways. One column on the phone; unfolded, use the width, not a stretched phone column. <html> gets the class \
+    orbit-wide from 600 px content width and --orbit-content-width; prefer the kit's layouts to own breakpoints.
+    - List/detail: <main class="orbit-page wide"><div class="orbit-split"><section>list</section><section \
+    id="detail">…</section></div></main>. Side by side when wide; on the phone a row opens the detail as a pushState subpage.
+    - Dashboard: <main class="orbit-page wide"><div class="orbit-grid"><div class="orbit-stat"><span \
+    class="orbit-stat-label">Offen</span><span class="orbit-stat-value">4</span></div>…</div>, groups in .orbit-columns.
+    - Form: in a <dialog class="orbit-sheet"> (showModal()) or a subpage: an .orbit-list of label.orbit-row fields \
+    with .orbit-input, the save .orbit-button last. No position: fixed bottom bar, the keyboard covers it; a sticky \
+    action uses position: sticky; bottom: 0 in the scrolling content.
 
     # Component kit (always loaded, use these classes instead of inventing styles)
 
-    - .orbit-title (large title), .orbit-section-header (small caps label above a group), .orbit-stack (column, 16 px gap).
+    - Layout: .orbit-page (readable, centered), .orbit-page.wide, .orbit-split, .orbit-columns, .orbit-grid, .orbit-stack.
+    - .orbit-title (large title), .orbit-section-header (small caps label above a group), .orbit-section-footer (note below).
     - .orbit-list holds .orbit-row items (div, button, a or label), separated like iOS. Inside a row: \
-    .orbit-row-body with .orbit-row-title and .orbit-row-detail, and .orbit-row-accessory at the end.
-    - .orbit-card (surface, rounded, padded) for a stat or a group that is not a list.
+    .orbit-row-body with .orbit-row-title and .orbit-row-detail, and .orbit-row-accessory at the end; \
+    .orbit-chevron for a row that opens something.
+    - .orbit-card (surface, rounded, padded); .orbit-stat with .orbit-stat-label and .orbit-stat-value, a tile in \
+    .orbit-grid; .orbit-badge (also .secondary, .destructive) for a count.
     - .orbit-button (tint, primary), .orbit-button.secondary, .orbit-button.destructive; 44 px high.
-    - .orbit-input on input, select and textarea; .orbit-checkbox on <input type="checkbox">: a round iOS \
-    checkmark. Put it in a label.orbit-row so the whole row is the touch target.
+    - .orbit-input on input, select and textarea; .orbit-search on <input type="search">.
+    - On <input type="checkbox">: .orbit-checkbox (round iOS checkmark) or .orbit-switch (iOS switch). Put it in a \
+    label.orbit-row so the whole row is the touch target.
+    - .orbit-segmented: buttons (the selected one aria-pressed="true") or labels with radios.
+    - <dialog class="orbit-sheet">, opened with showModal(): a bottom sheet.
     - .orbit-empty (centered hint, an optional <strong> title), .orbit-loading (pulsing placeholder text).
-    - .orbit-safe, .orbit-safe-top, .orbit-safe-bottom: safe-area padding for fixed or full-bleed elements.
-    Add page CSS only for what the kit lacks (a chart, a progress ring), using the --orbit-* variables.
 
     Reference (from the bundled Agenda app):
     <h1 class="orbit-title">Heute</h1>
@@ -284,15 +318,12 @@ struct MiniAppPrompt: Sendable {
     <div class="orbit-list" id="reminders"><p class="orbit-row orbit-loading">Lädt …</p></div>
     <script>
     const list = document.getElementById("reminders");
+    const el = (tag, className, text) => Object.assign(document.createElement(tag), {className, textContent: text ?? ""});
     function row(item) {
-      const label = document.createElement("label");
-      label.className = "orbit-row";
-      const box = Object.assign(document.createElement("input"), {type: "checkbox", className: "orbit-checkbox"});
-      const body = document.createElement("span");
-      body.className = "orbit-row-body";
-      body.append(Object.assign(document.createElement("span"), {className: "orbit-row-title", textContent: item.title}));
-      if (item.due) body.append(Object.assign(document.createElement("span"), {className: "orbit-row-detail",
-        textContent: new Date(item.due).toLocaleString("de-DE", {weekday: "short", hour: "2-digit", minute: "2-digit"})}));
+      const label = el("label", "orbit-row"), body = el("span", "orbit-row-body");
+      const box = Object.assign(el("input", "orbit-checkbox"), {type: "checkbox"});
+      body.append(el("span", "orbit-row-title", item.title));
+      if (item.due) body.append(el("span", "orbit-row-detail", new Date(item.due).toLocaleString(undefined, {weekday: "short", hour: "2-digit", minute: "2-digit"})));
       box.addEventListener("change", () => orbit.reminders.complete(item.id, box.checked).catch(() => { box.checked = !box.checked; }));
       label.append(box, body);
       return label;
@@ -300,9 +331,9 @@ struct MiniAppPrompt: Sendable {
     async function load() {
       try {
         const data = await orbit.data.get({source: "reminders"});
-        list.replaceChildren(...(data.items.length ? data.items.map(row) : [Object.assign(document.createElement("div"),
-          {className: "orbit-empty", textContent: data.access === "denied" ? "Erlaube Orbit den Zugriff in den Einstellungen." : "Alles erledigt."})]));
-      } catch (error) { list.replaceChildren(Object.assign(document.createElement("div"), {className: "orbit-empty", textContent: "Gerade nicht erreichbar."})); }
+        list.replaceChildren(...(data.items.length ? data.items.map(row)
+          : [el("div", "orbit-empty", data.access === "denied" ? "Erlaube Orbit den Zugriff in den Einstellungen." : "Alles erledigt.")]));
+      } catch { list.replaceChildren(el("div", "orbit-empty", "Gerade nicht erreichbar.")); }
     }
     load(); orbit.data.subscribe(load);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
@@ -311,11 +342,12 @@ struct MiniAppPrompt: Sendable {
     # Before you finish, check
 
     - [ ] No logo header, footer, welcome text or viewport tag of your own; content starts at the top.
-    - [ ] Kit classes for lists, rows, cards, buttons, inputs and checkboxes; page CSS only for the rest.
-    - [ ] One column at 375 px width, nothing scrolls sideways, touch targets 44 px, text 13 px or larger.
-    - [ ] Loading, empty, denied and error states, all in German; real data from window.orbit, nothing invented.
-    - [ ] Every action is a visible button or checkbox; nothing depends on hover or swipe.
-    - [ ] Colors only from --orbit-* (works in light and dark).
+    - [ ] Semantic HTML and kit classes; page CSS only for the rest, colors only from --orbit-*.
+    - [ ] One column at 393 px, the width used when unfolded; nothing scrolls sideways, touch targets 44 px, text 13 px \
+    or larger.
+    - [ ] Data from orbit.data, then orbit.executor; localStorage only for the app's own entries; nothing invented.
+    - [ ] Loading, empty, denied and error states in German; dates and numbers in the device locale.
+    - [ ] Every action is a visible button or control; nothing depends on hover or swipe.
     """
 
     static let actionsBegin = "<!-- actions:begin -->\n"

@@ -49,23 +49,26 @@ manifest with a newer `web.bridgeVersion` is skipped like a newer `formatVersion
 
 Orbit shows the page full screen under its floating bar. The page talks to Orbit only through
 `window.orbit` (bridgeVersion 1, typed in [`orbit.d.ts`](orbit.d.ts)):
-- `orbit.data.get({source: 'reminders'})` returns every open reminder (optionally completed ones too,
-  or one list) with its `id`, and `orbit.data.get({source: 'calendar', from, to})` every event in a
-  range (default: today and the next 6 days), plus today's counts and the lists and calendars.
-- `orbit.reminders.create/update/complete/delete` and `orbit.calendar.create/update/delete` write
-  straight to EventKit and resolve to the saved item. Reads and writes need no grant; Orbit asks for
-  Reminders or Calendar access on the first call (without it reads come back empty with
-  `access: "denied"`). A delete first shows a native "Do you really want to do this?"
-  alert naming the item and rejects with `cancelled` on no. Repeating events change one occurrence.
-- `orbit.data.subscribe(listener)` (or the window's `orbit-data-changed` event) fires when reminders
-  or calendars change, in the page or elsewhere.
+- `orbit.data.get({source: 'reminders'})` returns the open reminders (optionally completed ones too, or
+  one list), `orbit.data.get({source: 'calendar', from, to})` the events in a range (default: today and
+  the next 6 days), each with `id`, counts and the lists or calendars. `orbit.data.subscribe(listener)`
+  (or the window's `orbit-data-changed` event) fires when they change, in the page or elsewhere.
+- `orbit.reminders.create/update/complete/delete` and `orbit.calendar.create/update/delete` write to
+  EventKit and resolve to the saved item. Orbit asks for access on the first call (without it reads are
+  empty with `access: "denied"`); a delete first asks natively and rejects with `cancelled` on no.
+  Repeating events change one occurrence.
 - `orbit.theme` plus CSS variables (`--orbit-tint`, `--orbit-bg`, `--orbit-surface`, `--orbit-text`,
   `--orbit-secondary`, `--orbit-radius`, `--orbit-font-size`, `--orbit-safe-*`), `orbit.haptic(style)`
   (the styles of the `system.haptic` action) and `orbit.close()`.
-- `orbit.executor.call({path, input})` runs one Executor tool through Orbit's Executor connection and
-  resolves to its plain value; `orbit.executor.search(query)` and `orbit.executor.describe({paths})`
-  find tools and read their signatures. An approval pause asks the user natively (decline: `cancelled`);
-  without a connection, or when the tool fails, the call rejects with `unavailable` and Executor's message.
+- `orbit.executor.search(query)`, `describe({paths})` and `call({path, input})` find, describe and run
+  Executor tools through Orbit's connection; `call` resolves to the tool's plain value. An approval
+  pause asks the user natively (no: `cancelled`); no connection or a failed tool: `unavailable`.
+
+Data comes first from `orbit.data` (the iPhone's reminders and calendars), then `orbit.executor`
+(connected services, found with `search` and `describe`, never guessed), `localStorage`/IndexedDB only
+for the app's own entries, and a public https API only for what neither covers. Never invented, sample
+or hard-coded "real" data: a missing source gets a calm hint, missing iPhone data is reported as
+missing data. Page text is German; dates and numbers use the device locale (`undefined` in `Intl`).
 
 The page may use the network over https: scripts, styles, fonts, images and data from
 anywhere (CDN libraries such as Chart.js, web APIs via `fetch`), plus inline code, `data:` and `blob:`
@@ -73,10 +76,9 @@ anywhere (CDN libraries such as Chart.js, web APIs via `fetch`), plus inline cod
 app keeps its own `localStorage`, IndexedDB and cookies across launches. The page itself never
 navigates away: a tapped link or `window.open` opens in Safari (or the app the URL belongs to); a link
 to an anchor on the page jumps there, and Orbit's Back steps back through anchors and `history.pushState`.
-JS errors reach Orbit's log as name and position only. AI generation writes version 2 for new apps
-and dashboards (also ones that tick off reminders or add events), and version 1 for widgets, apps
-that log to Health or count, and edits of version 1 apps. Apple Intelligence always writes version 1
-and cannot edit a web app: Edit with AI is hidden for web apps while it is the provider.
+JS errors reach Orbit's log as name and position only. AI generation writes version 2 for new apps and
+dashboards, version 1 for widgets, Health logging, counters and edits of version 1 apps; Apple
+Intelligence writes only version 1 and cannot edit a web app (Edit with AI is hidden for them).
 [`examples/agenda.miniapp.json`](examples/agenda.miniapp.json)
 is a sample; Orbit installs each new version of it once.
 
@@ -87,12 +89,16 @@ is a sample; Orbit installs each new version of it once.
 | `actions` | action ids | Optional. Every action the page may run: only `health.*`, `calendar.*` and `reminders.*` actions. |
 | `baseStyle` | boolean | Optional. `false` leaves out Orbit's element defaults (body padding, headings, lists, buttons, form fields, details, dialog); the native rules and the component kit stay. |
 
-Every page gets Orbit's native rules: a fixed viewport without zoom, selection only in inputs, no tap highlight or callout. It also gets the `orbit-*` component kit (lists, rows, cards, buttons, inputs, round checkboxes, switches, segmented controls, search fields, stat tiles, badges, sheets, empty states, and `orbit-page`/`orbit-split`/`orbit-columns` layouts that adapt to the unfolded iPhone Duo), listed in [`orbit.d.ts`](orbit.d.ts).
+Every page gets Orbit's native rules: a fixed viewport without zoom, selection only in inputs, no tap highlight or callout. It also gets the `orbit-*` component kit (lists, rows, cards, buttons, inputs, round checkboxes, switches, segmented controls, search fields, stat tiles, badges, sheets, empty states, and `orbit-page`/`orbit-split`/`orbit-columns` layouts that adapt to the unfolded iPhone Duo), listed in [`orbit.d.ts`](orbit.d.ts). `<body>` is padded by `--orbit-safe-*` (unfolded, `--orbit-safe-right` covers the Duo's system column); `<html>` gets the class `orbit-wide` from 600 px content width and `--orbit-content-width`.
 
 `MiniAppValidator` rejects pages over the limit and documents without `<html>`/`<body>`, and
 actions outside the list above or listed twice. Relative URLs load nothing (the page's origin
 serves no files), so link files by absolute https URL. Shared valid and invalid manifests live in [`fixtures/manifests`](fixtures/manifests):
 `cases.json` names the path each invalid one must report and describes the generated size cases.
+`MiniAppDesign` (and Executor's `design.ts`; same rules, [`fixtures/design`](fixtures/design)) checks
+the design apart from validity: errors (text under 11 px) go into the generator's repair round;
+warnings (own viewport, website chrome, other fonts, hard-coded colors, hover-only UI, over-wide
+widths, fixed locale, hard-coded records, external fetch) are listed by Executor's `validate` and `put`.
 
 ## Components
 

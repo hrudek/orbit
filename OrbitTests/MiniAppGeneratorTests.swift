@@ -285,6 +285,13 @@ struct WebAppGenerationTests {
                      "- [ ] No logo header", "bundled Agenda app", "orbit.reminders.complete(item.id"] {
             #expect(system.contains(text), "\(text)")
         }
+        for text in ["# Where the data comes from", "orbit.executor.search(", "orbit.executor.call(", "never guess a path",
+                     "Never invented, sample", "report_missing_data", "toLocaleString(undefined", ".orbit-split", ".orbit-grid",
+                     ".orbit-switch", ".orbit-segmented", "orbit-sheet", "orbit-wide", "history.pushState", "position: sticky",
+                     "go into the generator's repair round"] {
+            #expect(system.contains(text), "\(text)")
+        }
+        #expect(!system.contains(#"toLocaleString("de-DE""#) && !system.contains(#"the locale "de-DE""#))
         #expect(!system.contains("## Components") && !system.contains("| `health.logWater` |"))
         #expect(system.utf8.count < 20_000)
         let tool = AnthropicProvider.inputSchema(from: prompt.schema(format: .web, interactive: true))
