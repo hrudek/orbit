@@ -5,7 +5,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const include = ["index.ts", "validate.ts", "revision.ts", "schema.ts", "README.md", "migrations", "skills"];
+const include = ["index.ts", "design.ts", "validate.ts", "revision.ts", "schema.ts", "README.md", "migrations", "skills"];
 const walk = (path) =>
   readdirSync(path, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory() ? walk(join(path, entry.name)) : [join(path, entry.name)],
