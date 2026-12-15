@@ -1,13 +1,14 @@
 /**
  * Design check for a web app's page: how native it will look on the phone. Separate from validity: a manifest
  * with design errors still validates, stores and syncs. Same rules as MiniAppDesign.swift in the iOS app; both
- * run the shared fixtures in docs/fixtures/design.
+ * run the shared fixtures in docs/fixtures/design. Every pass is linear in the page size.
  */
 export type Severity = "error" | "warning";
 export type DesignIssue = { severity: Severity; rule: string; path: string; message: string };
 
 const phoneWidth = 430;
 const minTextPx = 11;
+const hiddenTextPx = 2;
 const manyColors = 6;
 const manyRecords = 5;
 
@@ -20,90 +21,257 @@ const systemFamilies = new Set([
   "menlo", "monaco", "consolas", "courier", "courier new", "liberation mono",
 ]);
 
-const all = (text: string, pattern: RegExp) => [...text.matchAll(pattern)];
-const blocks = (html: string, tag: string) =>
-  all(html, new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}\\s*>`, "gi")).map((match) => match[1]);
+type Declaration = { property: string; value: string };
+type Block = { selector: string; conditional: boolean; declarations: Declaration[] };
+type Page = { markup: string; blocks: Block[]; selectors: string; code: string };
 
-/** Index just past the bracket that closes the one at `start`, skipping quoted strings; text.length if unclosed. */
-function closing(text: string, start: number): number {
-  let depth = 0;
-  for (let index = start; index < text.length; index++) {
-    const char = text[index];
-    if (char === '"' || char === "'" || char === "`") {
-      for (index++; index < text.length && text[index] !== char; index++) if (text[index] === "\\") index++;
-    } else if (char === "(" || char === "[" || char === "{") depth++;
-    else if (char === ")" || char === "]" || char === "}") {
-      depth--;
-      if (depth === 0) return index + 1;
-    }
+/** Lowercases A-Z only, so offsets stay the same as in the original text. */
+const asciiLower = (text: string) => text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+const number = String.raw`(\d+(?:\.\d+)?|\.\d+)`;
+const pxValue = new RegExp(`^${number}(px|pt)$`, "i");
+const sizeToken = new RegExp(`^${number}(px|pt|em|rem|%|vw|vh)(?:/\\S*)?$`, "i");
+const px = (value: string, unit: string) => Number(value) * (unit.toLowerCase() === "pt" ? 4 / 3 : 1);
+
+/** Index just past the quoted string that starts at `start`; the end if it is unclosed. */
+function stringEnd(text: string, start: number): number {
+  for (let index = start + 1; index < text.length; index++) {
+    if (text[index] === "\\") index++;
+    else if (text[index] === text[start]) return index + 1;
   }
   return text.length;
 }
 
-/** The text without each match of `opener` (not global, ending in a bracket) and the bracketed part it opens. */
-function removeBracketed(text: string, opener: RegExp): string {
-  let rest = text;
-  for (let match = opener.exec(rest); match; match = opener.exec(rest)) {
-    const bracket = match.index + match[0].length - 1;
-    rest = rest.slice(0, match.index) + rest.slice(closing(rest, bracket));
+/** The text without each part from `open` to `close`; an unclosed one runs to the end. */
+function withoutDelimited(text: string, open: string, close: string): string {
+  const parts: string[] = [];
+  let from = 0;
+  for (let start = text.indexOf(open); start >= 0; start = text.indexOf(open, from)) {
+    parts.push(text.slice(from, start));
+    const end = text.indexOf(close, start + open.length);
+    if (end < 0) return parts.join("");
+    from = end + close.length;
   }
-  return rest;
+  parts.push(text.slice(from));
+  return parts.join("");
 }
 
-/** Style sheets and style attributes as CSS, without comments; attributes become `{...}` blocks. */
-function css(html: string): string {
-  const attributes = all(html, /\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi).map((match) => `{${match[1] ?? match[2]}}`);
-  return [...blocks(html, "style"), ...attributes].join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+/** Each `<tag …>…</tag>` as [start, bodyStart, bodyEnd, end]; stops at the first one that is not closed. */
+function elements(lower: string, tag: string): [number, number, number, number][] {
+  const found: [number, number, number, number][] = [];
+  let from = 0;
+  for (let open = lower.indexOf(`<${tag}`, from); open >= 0; open = lower.indexOf(`<${tag}`, from)) {
+    from = open + 1;
+    const next = lower[open + tag.length + 1];
+    if (next !== undefined && !/[\s/>]/.test(next)) continue;
+    const bodyStart = lower.indexOf(">", open);
+    if (bodyStart < 0) break;
+    const close = lower.indexOf(`</${tag}`, bodyStart);
+    if (close < 0) break;
+    const end = lower.indexOf(">", close);
+    found.push([open, bodyStart + 1, close, end < 0 ? lower.length : end + 1]);
+    from = end < 0 ? lower.length : end + 1;
+  }
+  return found;
 }
 
-const px = (value: string, unit: string) => Number(value) * (unit.toLowerCase() === "pt" ? 4 / 3 : 1);
-
-function hoverOnly(page: string): string | undefined {
-  if (!/mouse(over|enter)/.test(page) || /click|pointer|touch/.test(page)) return undefined;
-  return "reacts to mouseover/mouseenter but not to taps; a phone has no hover, handle click instead";
+function bodies(html: string, tag: string): string[] {
+  return elements(asciiLower(html), tag).map(([, start, end]) => html.slice(start, end));
 }
 
-function fixedWidth(style: string): string | undefined {
-  const unconditional = removeBracketed(style, /@(?:media|container)\b[^{]*\{/i);
-  for (const match of all(unconditional, /(?<![-\w])((?:min-)?width)\s*:\s*(\d+(?:\.\d+)?)(px|pt)\b/gi)) {
-    if (px(match[2], match[3]) > phoneWidth) {
-      return `${match[1]}: ${match[2]}${match[3]} is wider than the phone (${phoneWidth} pt); use max-width or a percentage`;
+function withoutElements(html: string, tag: string): string {
+  const parts: string[] = [];
+  let from = 0;
+  for (const [start, , , end] of elements(asciiLower(html), tag)) {
+    parts.push(html.slice(from, start));
+    from = end;
+  }
+  parts.push(html.slice(from));
+  return parts.join("");
+}
+
+/** Style sheets and style attributes as rule blocks; an attribute is a block with an empty selector. */
+function cssBlocks(html: string): Block[] {
+  const attributes = [...html.matchAll(/\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((match) => `{${match[1] ?? match[2]}}`);
+  const css = withoutDelimited([...bodies(html, "style"), ...attributes].join("\n"), "/*", "*/");
+  const blocks: Block[] = [];
+  const open: Block[] = [];
+  const declare = (text: string) => {
+    const colon = text.indexOf(":");
+    if (open.length === 0 || colon < 0) return;
+    let value = text.slice(colon + 1).trim();
+    if (asciiLower(value).endsWith("!important")) value = value.slice(0, -"!important".length).trim();
+    open[open.length - 1].declarations.push({ property: text.slice(0, colon).trim().toLowerCase(), value });
+  };
+  let start = 0;
+  let parens = 0;
+  for (let index = 0; index < css.length; index++) {
+    const char = css[index];
+    if (char === '"' || char === "'") {
+      index = stringEnd(css, index) - 1;
+    } else if (char === "(") {
+      parens++;
+    } else if (char === ")") {
+      parens = Math.max(0, parens - 1);
+    } else if (parens > 0) {
+      continue;
+    } else if (char === ";") {
+      declare(css.slice(start, index));
+      start = index + 1;
+    } else if (char === "{") {
+      const selector = asciiLower(css.slice(start, index).trim());
+      const conditional = (open[open.length - 1]?.conditional ?? false) || /^@(?:media|container)\b/.test(selector);
+      open.push({ selector, conditional, declarations: [] });
+      start = index + 1;
+    } else if (char === "}") {
+      declare(css.slice(start, index));
+      const block = open.pop();
+      if (block) blocks.push(block);
+      start = index + 1;
+    }
+  }
+  return blocks.concat(open.reverse());
+}
+
+/** Script text without `//` and block comments; strings stay. */
+function withoutScriptComments(script: string): string {
+  const parts: string[] = [];
+  let from = 0;
+  for (let index = 0; index < script.length; index++) {
+    const char = script[index];
+    if (char === '"' || char === "'" || char === "`") {
+      index = stringEnd(script, index) - 1;
+    } else if (char === "/" && (script[index + 1] === "/" || script[index + 1] === "*")) {
+      parts.push(script.slice(from, index));
+      const line = script[index + 1] === "/";
+      const close = script.indexOf(line ? "\n" : "*/", index + 2);
+      from = close < 0 ? script.length : line ? close : close + 2;
+      index = from - 1;
+    }
+  }
+  parts.push(script.slice(from));
+  return parts.join("");
+}
+
+/** The text without each `var(…)`, fallbacks included. */
+function withoutVar(text: string): string {
+  const lower = asciiLower(text);
+  const parts: string[] = [];
+  let from = 0;
+  for (let at = lower.indexOf("var(", from); at >= 0; at = lower.indexOf("var(", from)) {
+    parts.push(text.slice(from, at));
+    let depth = 0;
+    let index = at + 3;
+    for (; index < text.length; index++) {
+      const char = text[index];
+      if (char === '"' || char === "'") index = stringEnd(text, index) - 1;
+      else if (char === "(") depth++;
+      else if (char === ")" && --depth === 0) break;
+    }
+    from = Math.min(text.length, index + 1);
+  }
+  parts.push(text.slice(from));
+  return parts.join("");
+}
+
+/** The most `{` items directly inside one `[…]` literal. */
+function mostRecords(code: string): number {
+  const stack: { char: string; records: number }[] = [];
+  let most = 0;
+  for (let index = 0; index < code.length; index++) {
+    const char = code[index];
+    if (char === '"' || char === "'" || char === "`") {
+      index = stringEnd(code, index) - 1;
+    } else if (char === "(" || char === "[" || char === "{") {
+      const top = stack[stack.length - 1];
+      if (char === "{" && top?.char === "[") top.records++;
+      stack.push({ char, records: 0 });
+    } else if (char === ")" || char === "]" || char === "}") {
+      const closed = stack.pop();
+      if (closed?.char === "[") most = Math.max(most, closed.records);
+    }
+  }
+  return most;
+}
+
+/** The size and families of a `font` shorthand, nothing for a system keyword such as -apple-system-body. */
+function fontShorthand(value: string): { size: RegExpMatchArray; families: string } | undefined {
+  const tokens = value.split(/\s+/).filter(Boolean);
+  for (let index = 0; index < tokens.length; index++) {
+    const size = sizeToken.exec(tokens[index]);
+    if (!size) continue;
+    let families = index + 1;
+    if (tokens[index].endsWith("/")) families += 1;
+    else if (tokens[families] === "/") families += 2;
+    else if (tokens[families]?.startsWith("/")) families += 1;
+    return { size, families: tokens.slice(families).join(" ") };
+  }
+  return undefined;
+}
+
+const declarations = (page: Page) => page.blocks.flatMap((block) => block.declarations.map((declaration) => ({ block, ...declaration })));
+
+function hoverOnly(page: Page): string | undefined {
+  if (/:(?:focus|active)/.test(page.selectors)) return undefined;
+  const reveal = page.blocks.find((block) => block.selector.includes(":hover") && block.declarations.some(({ property, value }) =>
+    (property === "display" && !/^none$/i.test(value)) || (property === "visibility" && /^visible$/i.test(value))));
+  if (!reveal) return undefined;
+  return `"${reveal.selector}" shows content only on hover, which a phone never has; also show it on :focus-within or with a tap`;
+}
+
+function fixedWidth(page: Page): string | undefined {
+  for (const block of page.blocks) {
+    const capped = block.declarations.some(({ property }) => property === "max-width" || property === "max-inline-size");
+    if (block.conditional || capped) continue;
+    for (const { property, value } of block.declarations) {
+      const size = pxValue.exec(value);
+      if ((property === "width" || property === "inline-size") && size && px(size[1], size[2]) > phoneWidth) {
+        return `${property}: ${value} is wider than the phone (${phoneWidth} pt); add max-width: 100% or use a percentage`;
+      }
     }
   }
   return undefined;
 }
 
-function tinyText(style: string): string | undefined {
-  const sizes = [
-    ...all(style, /(?<![-\w])font-size\s*:\s*(\d*\.?\d+)(px|pt)\b/gi),
-    ...all(style, /(?<![-\w])font\s*:[^;{}]*?(?<![\w.])(\d*\.?\d+)(px|pt)\b/gi),
-  ];
-  for (const match of sizes) {
-    const size = px(match[1], match[2]);
-    if (size > 0 && size < minTextPx) {
-      return `text at ${match[1]}${match[2]} is unreadable on the phone; use at least ${minTextPx} px, better the inherited size`;
+function wideMinWidth(page: Page): string | undefined {
+  for (const { block, property, value } of declarations(page)) {
+    const size = pxValue.exec(value);
+    if (!block.conditional && (property === "min-width" || property === "min-inline-size") && size && px(size[1], size[2]) > phoneWidth) {
+      return `${property}: ${value} is wider than the phone (${phoneWidth} pt); fine inside a horizontal scroller, otherwise drop it`;
     }
   }
   return undefined;
 }
 
-function ownViewport(page: string): string | undefined {
-  if (!/<meta\b[^>]*name\s*=\s*["']?viewport/.test(page)) return undefined;
+function tinyText(page: Page): string | undefined {
+  for (const block of page.blocks) {
+    if (/(?:^|[\s>+~,(])(?:svg|text|tspan)(?![-\w])|sr-only|visually-hidden|screen-reader/.test(block.selector)) continue;
+    const hidden = block.declarations.some(({ property, value }) => property === "clip" || property === "clip-path" ||
+      (property === "position" && /^(?:absolute|fixed)$/i.test(value)) || (property === "opacity" && /^0(?:\.0*)?$/.test(value)));
+    for (const { property, value } of block.declarations) {
+      const size = property === "font-size" ? pxValue.exec(value) : property === "font" ? fontShorthand(value)?.size : undefined;
+      if (!size || !/^p[xt]$/i.test(size[2])) continue;
+      const pixels = px(size[1], size[2]);
+      if (pixels > 0 && pixels < minTextPx && !(hidden && pixels <= hiddenTextPx)) {
+        return `text at ${size[1]}${size[2]} is unreadable on the phone; use at least ${minTextPx} px, better the inherited size`;
+      }
+    }
+  }
+  return undefined;
+}
+
+function ownViewport(page: Page): string | undefined {
+  if (!/<meta\b[^<>]*name\s*=\s*["']?viewport/i.test(page.markup)) return undefined;
   return "Orbit sets the viewport and replaces this <meta name=\"viewport\">; leave it out";
 }
 
-function fontFamilies(style: string): string | undefined {
-  const stacks = [
-    ...all(style, /(?<![-\w])font-family\s*:\s*([^;{}]*)/gi).map((match) => match[1]),
-    ...all(style, /(?<![-\w])font\s*:[^;{}]*?(?<![\w.])\d*\.?\d+(?:px|pt|em|rem|%|vw|vh)(?:\s*\/\s*[^\s;{}]+)?\s+([^;{}]*)/gi)
-      .map((match) => match[1]),
-  ];
+function fontFamilies(page: Page): string | undefined {
   const foreign = new Set<string>();
-  for (const stack of stacks) {
-    if (stack.includes("var(")) continue;
+  for (const { property, value } of declarations(page)) {
+    const stack = property === "font-family" ? value : property === "font" ? fontShorthand(value)?.families : undefined;
+    if (stack === undefined || /var\(/i.test(stack)) continue;
     for (const family of stack.split(",")) {
-      const name = family.replace(/!important/i, "").trim().replace(/^["']|["']$/g, "").trim().toLowerCase();
-      if (name && !systemFamilies.has(name)) foreign.add(name);
+      const name = family.trim().replace(/^["']|["']$/g, "").trim();
+      if (name && !systemFamilies.has(name.toLowerCase())) foreign.add(name);
     }
   }
   if (foreign.size === 0) return undefined;
@@ -111,11 +279,10 @@ function fontFamilies(style: string): string | undefined {
   return `font-family ${names} is not the system font; inherit Orbit's font (-apple-system / system-ui)`;
 }
 
-function hardCodedColors(style: string): string | undefined {
+function hardCodedColors(page: Page): string | undefined {
   const colors = new Set<string>();
-  for (const [, body] of all(style, /\{([^{}]*)\}/g)) {
-    const declarations = removeBracketed(body, /var\(/i);
-    for (const [color] of all(declarations, /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|(?:rgb|hsl)a?\([^)]*\)/gi)) {
+  for (const { value } of declarations(page)) {
+    for (const [color] of withoutVar(value).matchAll(/#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|(?:rgb|hsl)a?\([^()]*\)/gi)) {
       colors.add(color.toLowerCase().replace(/\s+/g, ""));
     }
   }
@@ -123,71 +290,78 @@ function hardCodedColors(style: string): string | undefined {
   return `${colors.size} hard-coded colors; use var(--orbit-text), var(--orbit-secondary), var(--orbit-tint) and the other theme colors so light and dark mode work`;
 }
 
-function websiteChrome(page: string): string | undefined {
+function websiteChrome(page: Page): string | undefined {
+  const lower = asciiLower(page.markup);
   const parts: string[] = [];
-  if (blocks(page, "header").some((header) => /<img\b|<svg\b|logo/.test(header))) parts.push("a logo header");
-  if (/<nav\b/.test(page)) parts.push("<nav>");
-  if (/<footer\b/.test(page)) parts.push("<footer>");
+  if (bodies(lower, "header").some((header) => /<img\b|<svg\b|logo/.test(header))) parts.push("a logo header");
+  if (/<nav\b/.test(lower)) parts.push("<nav>");
+  if (/<footer\b/.test(lower)) parts.push("<footer>");
   if (parts.length === 0) return undefined;
   return `website chrome (${parts.join(", ")}); an app screen starts with its content, Orbit shows the title and navigation`;
 }
 
-function hoverStates(style: string): string | undefined {
-  if (!/:hover\b/i.test(style) || /:active\b/i.test(style)) return undefined;
+function hoverStates(page: Page): string | undefined {
+  if (!page.selectors.includes(":hover") || page.selectors.includes(":active")) return undefined;
   return ":hover without :active; a tap never hovers, give buttons and rows a pressed state with :active";
 }
 
-function fixedLocale(script: string): string | undefined {
-  const match = /(?:toLocale(?:Date|Time)?String|Intl\.\w+)\s*\(\s*(["'`])([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*)\1/.exec(script);
+function hoverEvents(page: Page): string | undefined {
+  const lower = asciiLower(page.markup);
+  const hover = /addEventListener\(\s*["'`]mouse(?:over|enter)["'`]|\.onmouse(?:over|enter)\s*=/.test(page.code) ||
+    /\sonmouse(?:over|enter)\s*=/.test(lower);
+  const tap = /addEventListener\(\s*["'`](?:click|pointer\w*|touch\w*)["'`]|\.on(?:click|pointer\w+|touch\w+)\s*=|\.on\(\s*["'`]click|\.click\(/.test(page.code) ||
+    /\son(?:click|pointer\w+|touch\w+)\s*=/.test(lower);
+  if (!hover || tap) return undefined;
+  return "listens to mouseover/mouseenter but not to taps; a phone has no hover, also handle click";
+}
+
+function fixedLocale(page: Page): string | undefined {
+  const match = /(?:toLocale(?:Date|Time)?String|Intl\.\w+)\s*\(\s*(["'`])([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*)\1/.exec(page.code);
   if (!match) return undefined;
   return `formats with the fixed locale "${match[2]}"; pass undefined so dates and numbers follow the device region`;
 }
 
-function sampleData(script: string): string | undefined {
-  if (/orbit\s*\.\s*(?:data|executor)\b/.test(script)) return undefined;
-  for (const match of all(script, /\[\s*\{/g)) {
-    const array = script.slice(match.index, closing(script, match.index!));
-    let records = 0;
-    for (let index = 1; index < array.length; index = closing(array, index)) {
-      while (index < array.length && /[\s,]/.test(array[index])) index++;
-      if (array[index] !== "{") break;
-      records++;
-    }
-    const recordLike = /\b(?:name|title|date|amount|price|time|start|end|due|total|category)\b["']?\s*:|\d{4}-\d{2}-\d{2}/.test(array);
-    if (records >= manyRecords && recordLike) {
-      return `${records} hard-coded records and no orbit.data or orbit.executor call; real data comes from orbit.data (iOS sources) or orbit.executor (connected services)`;
-    }
-  }
-  return undefined;
+function sampleData(page: Page): string | undefined {
+  if (/orbit\s*\.\s*(?:data|executor)\b/.test(page.code)) return undefined;
+  const records = mostRecords(page.code);
+  const recordLike = /\b(?:name|title|date|amount|price|time|start|end|due|total|category)["']?\s*:|\d{4}-\d{2}-\d{2}/.test(page.code);
+  if (records < manyRecords || !recordLike) return undefined;
+  return `${records} hard-coded records and no orbit.data or orbit.executor call; real data comes from orbit.data (iOS sources) or orbit.executor (connected services)`;
 }
 
-function externalFetch(script: string): string | undefined {
-  const match = /\bfetch\s*\(\s*["'`](https:\/\/[^/"'`$]+)/.exec(script);
+function externalFetch(page: Page): string | undefined {
+  const match = /\bfetch\s*\(\s*["'`](https:\/\/[^/"'`$]+)/.exec(page.code);
   if (!match) return undefined;
   return `fetches ${match[1]}; for data prefer orbit.data (iOS sources) or orbit.executor (connected services)`;
 }
 
 /** Errors first, at most one issue per rule, in this order. */
-const rules: { rule: string; severity: Severity; check: (page: Page) => string | undefined }[] = [
-  { rule: "hover-only", severity: "error", check: (page) => hoverOnly(page.lower) },
-  { rule: "fixed-width", severity: "error", check: (page) => fixedWidth(page.style) },
-  { rule: "tiny-text", severity: "error", check: (page) => tinyText(page.style) },
-  { rule: "viewport", severity: "warning", check: (page) => ownViewport(page.lower) },
-  { rule: "font-family", severity: "warning", check: (page) => fontFamilies(page.style) },
-  { rule: "colors", severity: "warning", check: (page) => hardCodedColors(page.style) },
-  { rule: "website-chrome", severity: "warning", check: (page) => websiteChrome(page.lower) },
-  { rule: "hover-states", severity: "warning", check: (page) => hoverStates(page.style) },
-  { rule: "locale", severity: "warning", check: (page) => fixedLocale(page.script) },
-  { rule: "sample-data", severity: "warning", check: (page) => sampleData(page.script) },
-  { rule: "external-fetch", severity: "warning", check: (page) => externalFetch(page.script) },
+const rules: [string, Severity, (page: Page) => string | undefined][] = [
+  ["hover-only", "error", hoverOnly],
+  ["fixed-width", "error", fixedWidth],
+  ["tiny-text", "error", tinyText],
+  ["viewport", "warning", ownViewport],
+  ["font-family", "warning", fontFamilies],
+  ["colors", "warning", hardCodedColors],
+  ["website-chrome", "warning", websiteChrome],
+  ["hover-states", "warning", hoverStates],
+  ["hover-events", "warning", hoverEvents],
+  ["min-width", "warning", wideMinWidth],
+  ["locale", "warning", fixedLocale],
+  ["sample-data", "warning", sampleData],
+  ["external-fetch", "warning", externalFetch],
 ];
 
-type Page = { lower: string; style: string; script: string };
-
 export function designIssuesInPage(html: string): DesignIssue[] {
-  const markup = html.replace(/<!--[\s\S]*?-->/g, "");
-  const page: Page = { lower: markup.toLowerCase(), style: css(markup), script: blocks(markup, "script").join("\n") };
-  return rules.flatMap(({ rule, severity, check }) => {
+  const markup = withoutDelimited(html, "<!--", "-->");
+  const blocks = cssBlocks(withoutElements(markup, "svg"));
+  const page: Page = {
+    markup,
+    blocks,
+    selectors: blocks.map((block) => block.selector).join("\n"),
+    code: withoutScriptComments(bodies(markup, "script").join("\n")),
+  };
+  return rules.flatMap(([rule, severity, check]) => {
     const message = check(page);
     return message ? [{ severity, rule, path: "web.html", message }] : [];
   });

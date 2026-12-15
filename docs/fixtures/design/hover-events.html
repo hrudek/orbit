@@ -1,0 +1,13 @@
+<!doctype html>
+<html>
+<body>
+  <canvas id="chart"></canvas>
+  <div id="tip" hidden>Mehr Infos</div>
+<script>
+  // a tooltip: click would be better ("click" in this comment and string does not count)
+  const hint = "Click a bar";
+  chart.addEventListener("mouseenter", () => { tip.hidden = false; });
+  chart.addEventListener("mouseleave", () => { tip.hidden = true; });
+</script>
+</body>
+</html>

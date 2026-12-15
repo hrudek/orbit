@@ -11,9 +11,30 @@ struct MiniAppDesignTests {
         var testDescription: String { file }
     }
 
+    struct Generated: Decodable, Sendable, CustomTestStringConvertible {
+        var name: String
+        var prefix: String
+        var `repeat`: String
+        var suffix: String
+        var minUtf8Bytes: Int
+        var maxMilliseconds: Int
+        var errors: [String]
+        var warnings: [String]
+
+        var testDescription: String { name }
+
+        /// prefix + repeat × n + suffix with the smallest n that reaches minUtf8Bytes.
+        var page: String {
+            let fill = minUtf8Bytes - prefix.utf8.count - suffix.utf8.count
+            let count = (fill + `repeat`.utf8.count - 1) / `repeat`.utf8.count
+            return prefix + String(repeating: `repeat`, count: count) + suffix
+        }
+    }
+
     struct Index: Decodable {
         var pages: [Expectation]
         var manifests: [Expectation]
+        var generated: [Generated]
     }
 
     static func index() throws -> Index {
@@ -43,6 +64,16 @@ struct MiniAppDesignTests {
         #expect(Self.rules(issues, .warning) == expected.warnings)
     }
 
+    @Test(arguments: try index().generated)
+    func largeAdversarialPage(_ expected: Generated) {
+        let page = expected.page
+        var issues: [MiniAppDesign.Issue] = []
+        let elapsed = ContinuousClock().measure { issues = MiniAppDesign.issues(inPage: page) }
+        #expect(elapsed < .milliseconds(expected.maxMilliseconds), "\(elapsed)")
+        #expect(Self.rules(issues, .error) == expected.errors)
+        #expect(Self.rules(issues, .warning) == expected.warnings)
+    }
+
     @Test func layoutAppsHaveNoDesignIssues() throws {
         #expect(MiniAppDesign.issues(in: try Fixtures.stepsManifest()) == [])
     }
@@ -50,7 +81,7 @@ struct MiniAppDesignTests {
     @Test func messagesNameWhatToChange() {
         #expect(MiniAppDesign.issues(inPage: #"<body><div style="width: 800px">x</div></body>"#) == [
             MiniAppDesign.Issue(severity: .error, rule: "fixed-width", path: "web.html",
-                                message: "width: 800px is wider than the phone (430 pt); use max-width or a percentage"),
+                                message: "width: 800px is wider than the phone (430 pt); add max-width: 100% or use a percentage"),
         ])
     }
 }
