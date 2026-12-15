@@ -303,7 +303,7 @@ final class OrbitModel {
         let kind = try factory().resolve(aiSettings.provider).get()
         let onDevice = kind == .appleIntelligence
         return MiniAppGenerator(provider: try makeProvider(kind), prompt: try loadPrompt(), maxRepairs: onDevice ? 1 : 2,
-                                webApps: !onDevice, executorTools: executor.toolSearch())
+                                webApps: !onDevice, executorTools: executor.toolSearch(), renderProbe: WebRenderProbe())
     }
 
     /// The chat for the selected provider; demo mode answers from the demo values without a network. `fast`: the

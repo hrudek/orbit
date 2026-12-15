@@ -509,6 +509,9 @@ struct MiniAppGenerator: Sendable {
     var webApps = false
     /// Executor's search while Orbit is connected: a web app's prompt lists the tools that match the request.
     var executorTools: (any ExecutorBrowsing)?
+    /// Renders a valid web page once before it is saved; what clearly breaks goes into the repair round.
+    var renderProbe: (any PageRendering)?
+    var renderProbeTimeout = RenderProbe.timeout
 
     /// Where a generation is: the model writes, Orbit checks the result.
     enum Step: Sendable, Equatable {
@@ -553,6 +556,9 @@ struct MiniAppGenerator: Sendable {
                     Self.apply(request.target, to: &manifest)
                     issues = Self.issues(in: manifest, format: format)
                     designErrors = Self.designErrors(in: manifest)
+                    if issues.isEmpty, round < maxRepairs, format == .web {
+                        designErrors += try await renderFailures(manifest)
+                    }
                     if issues.isEmpty, designErrors.isEmpty || round >= maxRepairs { return manifest }
                     if issues.isEmpty, validBeforeDesignRepair == nil { validBeforeDesignRepair = manifest }
                 case .failure(let failure):
@@ -565,6 +571,22 @@ struct MiniAppGenerator: Sendable {
                 guard let validBeforeDesignRepair, !Task.isCancelled else { throw error }
                 return validBeforeDesignRepair
             }
+        }
+    }
+
+    /// The probe's failures; an unavailable or timed-out probe only logs, it never holds up the page.
+    private func renderFailures(_ manifest: MiniAppManifest) async throws -> [String] {
+        guard let renderProbe else { return [] }
+        let log = OrbitLog(source: .app, category: "builds")
+        do {
+            let reports = try await RenderProbe.withTimeout(renderProbeTimeout) { try await renderProbe.render(manifest) }
+            let result = RenderProbeResult(reports)
+            log.info("\(manifest.id): \(result.logLine)")
+            return result.failures
+        } catch {
+            try Task.checkCancellation()
+            log.info("\(manifest.id): Render probe inconclusive: \((error as? RenderProbeUnavailable)?.reason ?? "\(error)")")
+            return []
         }
     }
 

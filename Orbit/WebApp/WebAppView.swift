@@ -449,7 +449,7 @@ private final class PendingQuestion {
 
 /// The page's origin serves nothing.
 @MainActor
-private final class NoLoadsSchemeHandler: NSObject, WKURLSchemeHandler {
+final class NoLoadsSchemeHandler: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         task.didFailWithError(URLError(.resourceUnavailable))
     }
