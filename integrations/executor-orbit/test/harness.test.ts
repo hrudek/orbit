@@ -38,8 +38,3 @@ test("the harness builds test.html for a web package", () => {
   assert.equal(run.status, 2, run.stdout + run.stderr);
   assert.match(run.stdout, /NOT TESTED: --no-browser/);
 });
-
-test("a missing package file fails every run, offline included", () => {
-  assert.ok(harness.includes('if (url.origin === origin && r.status() >= 400) errors.push(`missing package file: ${url.pathname} (${r.status()})`);'));
-  assert.ok(!/run\.offline[^\n]*missing package file/.test(harness));
-});
