@@ -132,7 +132,10 @@ interface OrbitTheme {
   fontSize: number;
   /**
    * Every CSS variable Orbit sets on <html>, including --orbit-safe-top/right/bottom/left: the space Orbit's
-   * floating bar and the system keep covered. The baseline stylesheet pads <body> by them.
+   * floating bar and the system keep covered (on the iPhone Duo's unfolded display --orbit-safe-right includes its
+   * system column). The baseline stylesheet pads <body> by them. Orbit also keeps --orbit-content-width (the width
+   * between the left and right insets, in px) on <html>, and the class `orbit-wide` when that is 600 px or more
+   * (unfolded Duo, landscape); both update on rotate and fold.
    */
   css: Record<string, string>;
 }
@@ -205,19 +208,42 @@ interface WindowEventMap {
  * Orbit's look, light and dark. All rules have zero specificity, so the page's own CSS wins. Use them instead of
  * inventing styles.
  *
- * - `orbit-title`: large title. `orbit-section-header`: small uppercase label above a group. `orbit-stack`: column, 16 px gap.
+ * Layout, by the width actually available (not the device):
+ * - `orbit-page`: a readable column (42rem), centered on wide screens; `orbit-page wide` for dashboards and
+ *   list/detail (72rem). It is a size container for `orbit-split`.
+ * - `orbit-split`: list and detail side by side once its `orbit-page` is 40rem wide, stacked below that.
+ * - `orbit-columns`: as many columns of at least 17rem as fit. `orbit-grid`: tiles of at least 9.5rem.
+ * - `orbit-stack`: column, 16 px gap.
+ *
+ * Content:
+ * - `orbit-title`: large title. `orbit-section-header`: small uppercase label above a group.
+ *   `orbit-section-footer`: small note below a group.
  * - `orbit-list`: a grouped list (surface, rounded). Its children are `orbit-row` (div, button, a or label; 44 px high,
  *   iOS separators, pressed state on button, a and label). Inside a row: `orbit-row-body` holding `orbit-row-title`
- *   and `orbit-row-detail`, then `orbit-row-accessory` at the end.
+ *   and `orbit-row-detail`, then `orbit-row-accessory` at the end. `orbit-chevron` (alone or on the accessory) adds
+ *   the disclosure chevron of a row that opens something.
  * - `orbit-card`: a surface with radius and padding.
- * - `orbit-button` (primary, tint), `orbit-button secondary`, `orbit-button destructive`: 44 px high.
- * - `orbit-input`: input, select or textarea (at least 16 px text, so iOS does not zoom on focus).
- * - `orbit-checkbox`: on `<input type="checkbox">`, a round iOS checkmark; put it in a `label.orbit-row`.
+ * - `orbit-stat` (div, button or a) in an `orbit-grid`: a tile with `orbit-stat-label` and `orbit-stat-value`.
+ * - `orbit-badge` (tint), `orbit-badge secondary`, `orbit-badge destructive`: a count or short label in a capsule.
  * - `orbit-empty`: a centered hint with an optional `<strong>` title. `orbit-loading`: pulsing placeholder text.
+ *
+ * Controls (44 px touch targets, pressed and focus-visible states):
+ * - `orbit-button` (primary, tint), `orbit-button secondary`, `orbit-button destructive`.
+ * - `orbit-input`: input, select or textarea (at least 16 px text, so iOS does not zoom on focus).
+ *   `orbit-search`: on `<input type="search">`, a capsule search field with a magnifier.
+ * - `orbit-checkbox`: on `<input type="checkbox">`, a round iOS checkmark; put it in a `label.orbit-row`.
+ * - `orbit-switch`: on `<input type="checkbox">`, an iOS switch; put it at the end of a `label.orbit-row`.
+ * - `orbit-segmented`: a segmented control. Its children are buttons (selected with `aria-pressed="true"`,
+ *   `aria-selected="true"` or class `selected`) or labels holding a radio input (selected when checked).
+ * - `orbit-sheet`: on `<dialog>`, opened with `showModal()`, a bottom sheet clear of the safe area.
  * - `orbit-safe`, `orbit-safe-top`, `orbit-safe-bottom`: padding by the safe area, for fixed or full-bleed parts.
  *
+ * Unless `web.baseStyle` is false, plain elements look native too: headings, top-level `ul`/`ol` as grouped lists,
+ * buttons, text, date, select and range fields, textarea, progress, `details` with a chevron, `dialog`, a tinted
+ * `accent-color` and a focus ring.
+ *
  * Also always on: `box-sizing: border-box` on the kit's classes (on every element unless `web.baseStyle` is false), the system font, fallbacks for the `--orbit-*` variables plus
- * `--orbit-separator` and `--orbit-destructive`. And Orbit's native rules, which a page cannot turn off: the viewport
+ * `--orbit-separator`, `--orbit-fill` and `--orbit-destructive`, and no motion when the system asks to reduce it. And Orbit's native rules, which a page cannot turn off: the viewport
  * `width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover` (a page's own
  * viewport is overwritten), no pinch or double-tap zoom, no text size adjust, tap highlight, long-press callout or
  * link preview, images and links not draggable (unless `draggable="true"`), and text selection only in inputs,
@@ -227,4 +253,6 @@ type OrbitKitClass =
   | "orbit-title" | "orbit-section-header" | "orbit-stack" | "orbit-list" | "orbit-row" | "orbit-row-body"
   | "orbit-row-title" | "orbit-row-detail" | "orbit-row-accessory" | "orbit-card" | "orbit-button" | "secondary"
   | "destructive" | "orbit-input" | "orbit-checkbox" | "orbit-empty" | "orbit-loading" | "orbit-safe"
-  | "orbit-safe-top" | "orbit-safe-bottom";
+  | "orbit-safe-top" | "orbit-safe-bottom" | "orbit-page" | "wide" | "orbit-split" | "orbit-columns" | "orbit-grid"
+  | "orbit-stat" | "orbit-stat-label" | "orbit-stat-value" | "orbit-badge" | "orbit-section-footer" | "orbit-chevron"
+  | "orbit-search" | "orbit-switch" | "orbit-segmented" | "selected" | "orbit-sheet";
