@@ -3,7 +3,6 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// A paused tool call waiting for the owner's decision.
 struct ExecutorApproval: Equatable, Identifiable, Sendable {
     enum Decision: String, Sendable {
         case accept, decline, cancel
@@ -11,7 +10,6 @@ struct ExecutorApproval: Equatable, Identifiable, Sendable {
 
     var requestID: String
     var message: String
-    /// Browser approval mode: the owner approves here, signed in to Executor, then Orbit resumes.
     var approvalURL: URL?
 
     var id: String { requestID }
@@ -22,14 +20,12 @@ enum ExecutorToolResult: Equatable, Sendable {
     case approvalRequired(ExecutorApproval)
 }
 
-/// Calls app tools through Executor's `call` tool and continues paused calls with `resume`.
 protocol ExecutorToolCalling: Sendable {
     func call(_ path: String, input: JSONValue) async throws -> ExecutorToolResult
     func resume(_ approval: ExecutorApproval, decision: ExecutorApproval.Decision) async throws -> ExecutorToolResult
 }
 
 extension ExecutorToolCalling {
-    /// Calls a tool and, while it pauses, asks `approve` and resumes; never repeats the call itself.
     func perform(_ path: String, input: JSONValue,
                  approve: @Sendable (ExecutorApproval) async -> ExecutorApproval.Decision) async throws -> JSONValue {
         var result = try await call(path, input: input)
@@ -44,8 +40,6 @@ extension ExecutorToolCalling {
     }
 }
 
-/// One MCP session over the Streamable HTTP transport (2025-06-18): a POST per JSON-RPC message,
-/// replies as JSON or as an SSE stream, `Mcp-Session-Id` from `initialize` on every later request.
 actor MCPSession {
     private let auth: any MCPAuthorizing
     private let http: any HTTPClient
@@ -59,7 +53,6 @@ actor MCPSession {
         self.clientVersion = clientVersion
     }
 
-    /// Sends a request and returns its `result`. An expired session (404) starts over once.
     func request(_ method: String, params: JSONValue) async throws -> JSONValue {
         let authorization = try await auth.authorization()
         do {
@@ -88,7 +81,6 @@ actor MCPSession {
         _ = try await send("notifications/initialized", params: nil, authorization: authorization)
     }
 
-    /// Posts one message; a 401 gets one retry with a refreshed token.
     private func send(_ method: String, params: JSONValue?, authorization: MCPAuthorization) async throws -> JSONValue? {
         let isNotification = method.hasPrefix("notifications/")
         let id = nextID
@@ -133,7 +125,6 @@ private enum MCPSessionExpired: Error {
     case expired
 }
 
-/// Building and reading Streamable HTTP messages.
 enum MCPMessages {
     static func request(endpoint: URL, token: String, sessionID: String?, isInitialize: Bool, body: Data) -> URLRequest {
         var request = URLRequest(url: endpoint)
@@ -152,7 +143,6 @@ enum MCPMessages {
         return request
     }
 
-    /// The `result` of the response with this id, from a JSON body or from the SSE stream's events.
     static func result(for id: Int, data: Data, response: HTTPURLResponse) throws -> JSONValue {
         let messages: [JSONValue]
         if ServerSentEvents.isEventStream(response) {
@@ -172,7 +162,6 @@ enum MCPMessages {
     }
 }
 
-/// Executor's `call`, `resume`, `search` and `describe` tools on top of an MCP session.
 struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
     var session: MCPSession
 
@@ -202,13 +191,10 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
         ["name": "call", "arguments": ["calls": ["path": .string(path), "input": input]]]
     }
 
-    /// Reads the MCP tool result of `call` or `resume`: `completed` with the tool's value or error,
-    /// or a pause waiting for approval.
     static func toolResult(from result: JSONValue) throws -> ExecutorToolResult {
         let text = result["content"]?.array?.compactMap { $0["type"]?.string == "text" ? $0["text"]?.string : nil }.joined(separator: "\n") ?? ""
         let payload: JSONValue
         let parsed = try? JSONValue.decode(Data(text.utf8))
-        // An envelope's status is a word ("completed"); an Executor error's is its HTTP status.
         for candidate in [result["structuredContent"], parsed] {
             if let candidate, candidate["status"]?.int != nil, candidate["code"]?.string != nil, let failure = ExecutorFailure.parse(candidate) {
                 throw ExecutorError.failed(failure)
@@ -229,7 +215,6 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
             guard let execution = payload["execution"] else { throw ExecutorError.unreadableResponse("without execution") }
             guard execution["ok"]?.bool != false else { throw failure(execution["error"]) }
             let outcome = execution["value"] ?? .null
-            // `call` wraps each tool's result as {path, ok, value | error}.
             if outcome["path"] != nil, let ok = outcome["ok"]?.bool {
                 guard ok else { throw failure(outcome["error"]) }
                 return .value(outcome["value"] ?? .null)
@@ -246,7 +231,6 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
         }
     }
 
-    /// A structured failure when the error carries `{code, status, message}`, else its message as before.
     static func failure(_ error: JSONValue?) -> ExecutorError {
         ExecutorFailure.parse(error).map(ExecutorError.failed) ?? .toolFailed(errorMessage(error))
     }
@@ -259,7 +243,6 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
         error?["response"]?["message"]?.string ?? error?["message"]?.string ?? error?.string ?? "The call in Executor failed."
     }
 
-    /// The value of a plain MCP tool result (`search`, `describe`): `structuredContent`, else the text as JSON or text.
     static func plainResult(_ result: JSONValue) throws -> JSONValue {
         let text = result["content"]?.array?.compactMap { $0["type"]?.string == "text" ? $0["text"]?.string : nil }
             .joined(separator: "\n") ?? ""
@@ -270,7 +253,6 @@ struct ExecutorClient: ExecutorToolCalling, ExecutorBrowsing {
         return (try? JSONValue.decode(Data(text.utf8))) ?? .string(text)
     }
 
-    /// A T3 Code tool answers like an MCP tool: `structuredContent`, or `isError` with text content.
     static func mcpToolValue(_ value: JSONValue) throws -> JSONValue {
         if value["isError"]?.bool == true {
             let text = value["content"]?.array?.compactMap { $0["text"]?.string }.joined(separator: "\n")

@@ -1,7 +1,6 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Settings › Executor: sign-in, mini-app sync, publishing and the coding agent for complex apps.
 struct ExecutorScreen: View {
     @Bindable var executor: ExecutorService
     @State private var token = ""
@@ -162,7 +161,6 @@ struct ExecutorScreen: View {
         }
     }
 
-    /// One line of counts, e.g. "2 updated · 1 saved to Executor".
     static func summary(of report: OrbitSyncReport) -> String {
         var parts: [String] = []
         if !report.installed.isEmpty { parts.append("\(report.installed.count) updated") }
@@ -171,7 +169,6 @@ struct ExecutorScreen: View {
         return parts.isEmpty ? "Everything up to date" : parts.joined(separator: " · ")
     }
 
-    /// Failures and skipped packages, one line each.
     private func issueLines(in report: OrbitSyncReport) -> [String] {
         report.failed.map { "“\($0.name)” not updated, retried on the next sync: \($0.reason)" }
             + report.skipped.map { "“\($0.name)” skipped, the last working version stays: \($0.reason)" }
@@ -233,12 +230,12 @@ private struct DraftRow: View {
     private var otherAccount: Bool { executor.isFromOtherAccount(draft) }
 
     private var badge: String {
-        if otherAccount { return "Anderes Executor-Konto" }
-        if executor.isUnbound(draft) { return "Konto unbekannt – zum Speichern tippen" }
+        if otherAccount { return "Other Executor account" }
+        if executor.isUnbound(draft) { return "Unknown account – tap to save" }
         return switch draft.blocked {
-        case .changedElsewhere?: "App wurde woanders geändert"
+        case .changedElsewhere?: "Changed elsewhere"
         case .failed?: "Failed"
-        case nil: "Nicht gespeichert – wird erneut versucht"
+        case nil: "Not saved – retrying"
         }
     }
 
@@ -256,7 +253,6 @@ private struct DraftRow: View {
     }
 }
 
-/// An app's versions in Executor; tapping one makes it the active version again. Online only.
 struct AppVersionsSheet: View {
     let app: MiniAppManifest
     let executor: ExecutorService
@@ -340,7 +336,6 @@ struct AppVersionsSheet: View {
     }
 }
 
-/// One coding agent in Settings › Executor: its Executor account, whether builds can go there, and a live test.
 private struct CodingAgentSection: View {
     let agent: CodingAgent
     @Bindable var executor: ExecutorService
@@ -400,9 +395,7 @@ private struct CodingAgentSection: View {
     }
 }
 
-/// Shows a paused Executor call and answers it. Browser approval takes two steps: open the page, then
-/// continue only after the owner says they approved there. Only the buttons answer: SwiftUI dismisses an
-/// alert before its button action runs, so answering in the binding's setter would cancel every choice.
+// SwiftUI dismisses an alert before its button action runs, so only the buttons answer, never the binding's setter.
 struct ExecutorApprovalAlert: ViewModifier {
     let executor: ExecutorService
     @Environment(\.openURL) private var openURL

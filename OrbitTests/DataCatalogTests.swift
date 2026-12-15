@@ -77,10 +77,10 @@ struct DataCatalogTests {
         #expect(formats?.contains("unit") == true)
     }
 
-    @Test func noDataTextsAreGerman() throws {
+    @Test func noDataTexts() throws {
         #expect(DataCatalog.noDataText(for: .health(.sleep(.asleep))) == "Keine Schlafdaten")
         let resting = try #require(DataCatalog.healthType(id: "restingHeartRate"))
-        #expect(DataCatalog.noDataText(for: .health(.sample(resting, .latest))) == "Keine Daten für „Ruhepuls“")
+        #expect(DataCatalog.noDataText(for: .health(.sample(resting, .latest))) == "No data for “Ruhepuls”")
         #expect(DataCatalog.availableSummary.hasPrefix("Datum und Uhrzeit, Schritte, Schlaf"))
     }
 }
@@ -109,7 +109,6 @@ struct UnitFormatterTests {
         "health.underwaterDepth.latest": .number(12.5),
     ]
 
-    /// Rendered text with narrow and no-break spaces as plain spaces: ICU versions differ in which they use.
     func render(_ locale: String, _ template: String) -> String {
         TextTemplate.render(template, in: context(locale, sample))
             .replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{00A0}", with: " ")

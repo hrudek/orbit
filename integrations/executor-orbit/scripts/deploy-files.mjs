@@ -1,5 +1,3 @@
-// Prints the app's deployable files as JSON [{ path, content }] for Executor's appManagement
-// commit or deploy. Leaves out tests, scripts and dev dependencies.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";

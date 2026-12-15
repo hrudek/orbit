@@ -3,8 +3,6 @@ import Foundation
 import os
 #endif
 
-/// Mini-app manifests as JSON files (`<id>.json`) in the App Group, so the app, its widgets and
-/// later generators share them.
 public struct MiniAppStore: Sendable {
     public let directory: URL
 
@@ -16,7 +14,6 @@ public struct MiniAppStore: Sendable {
         MiniAppStore(directory: OrbitShared.containerURL.appending(path: "MiniApps", directoryHint: .isDirectory))
     }
 
-    /// All readable manifests, sorted by name. Files that do not decode are logged and skipped.
     public func all() -> [MiniAppManifest] {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         return files
@@ -53,7 +50,6 @@ public struct MiniAppStore: Sendable {
         try FileManager.default.removeItem(at: url(for: id))
     }
 
-    /// Makes the store hold exactly these manifests; the watch app mirrors the phone's mini-apps this way.
     public func replaceAll(with manifests: [MiniAppManifest]) throws {
         let kept = Set(manifests.map(\.id))
         for stale in all().map(\.id) where !kept.contains(stale) {
@@ -64,8 +60,6 @@ public struct MiniAppStore: Sendable {
         }
     }
 
-    /// Screenshots only (`-OrbitDemoData YES -OrbitDemoMiniApps <folder>`): fills the store from a folder of
-    /// fixture manifests such as `docs/examples`. Orbit itself ships no mini-apps.
     public func installDemoMiniApps(defaults: UserDefaults = .standard) {
         guard let folder = defaults.string(forKey: "OrbitDemoMiniApps") else { return }
         try? replaceAll(with: MiniAppStore(directory: URL(filePath: folder, directoryHint: .isDirectory)).all())
@@ -76,7 +70,6 @@ public struct MiniAppStore: Sendable {
     }
 }
 
-/// The latest provider values, as one JSON file in the App Group.
 public struct SnapshotStore: Sendable {
     public let url: URL
 

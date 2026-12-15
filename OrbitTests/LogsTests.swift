@@ -26,7 +26,6 @@ private func entry(_ message: String, level: OrbitLogLevel = .info, source: Orbi
 
     @Test func writersWithSeparateLocksDoNotCorruptTheFile() throws {
         let url = temporaryURL("log.jsonl")
-        // Two instances stand in for the app and an extension: they share only the file lock.
         let writers = [OrbitLogBuffer(url: url, maxBytes: 64 * 1024), OrbitLogBuffer(url: url, maxBytes: 64 * 1024)]
         DispatchQueue.concurrentPerform(iterations: 8) { worker in
             for index in 0..<150 {
@@ -64,13 +63,9 @@ private func entry(_ message: String, level: OrbitLogLevel = .info, source: Orbi
         ]
     }
 
-    @Test func defaultShowsEverythingNewestFirst() {
+    @Test func showsEverythingNewestFirstAboveTheMinimumLevel() {
         #expect(LogFilter().apply(to: entries, now: now).map(\.message) == ["noise", "sync done", "Timeline failed", "old crash"])
-    }
-
-    @Test func levelIsAMinimum() {
-        let filter = LogFilter(minimumLevel: .error)
-        #expect(filter.apply(to: entries, now: now).map(\.message) == ["Timeline failed", "old crash"])
+        #expect(LogFilter(minimumLevel: .error).apply(to: entries, now: now).map(\.message) == ["Timeline failed", "old crash"])
     }
 
     @Test func sourcesTimeRangeAndText() {
@@ -217,7 +212,6 @@ private func entry(_ message: String, level: OrbitLogLevel = .info, source: Orbi
         #expect(scanner.texts.map(\.path) == ["sysdiagnose/logs/a.log", longName, "sysdiagnose/big.txt"])
         #expect(scanner.texts[0].text == "first log\n")
         #expect(scanner.texts[1].data.count == 900 && !scanner.texts[1].truncated)
-        // 1500 total: 10 + 900 leave 590 for the last file.
         #expect(scanner.texts[2].data.count == 590 && scanner.texts[2].truncated)
     }
 
@@ -360,7 +354,6 @@ private func entry(_ message: String, level: OrbitLogLevel = .info, source: Orbi
 
     @Test(arguments: LogHandoff.ChatApp.allCases)
     func decisionFollowsTheEncodedLength(app: LogHandoff.ChatApp) throws {
-        // Spaces triple when encoded, so the decision must use the encoded URL, not the text length.
         let overhead = try #require(app.prefilledURL(prompt: LogHandoff.prompt(logs: ""))).absoluteString.count
         let fits = String(repeating: "a", count: LogHandoff.maxURLLength - overhead)
         let tooLong = String(repeating: " ", count: (LogHandoff.maxURLLength - overhead) / 3 + 1)

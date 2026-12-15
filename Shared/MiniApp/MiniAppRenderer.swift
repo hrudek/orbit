@@ -1,9 +1,7 @@
 #if canImport(SwiftUI)
 import SwiftUI
 
-/// Renders a mini-app component tree. The same view draws the app screen and every widget family,
-/// so it only uses views WidgetKit can archive (no scroll views). Interactive components run only
-/// where the app sets `miniAppActions`; elsewhere they draw disabled.
+// Widgets use this view too, so it only uses views WidgetKit can archive (no scroll views).
 public struct MiniAppView: View {
     let node: MiniAppNode
     let context: DataContext
@@ -23,7 +21,6 @@ public struct MiniAppView: View {
     }
 }
 
-/// Inline widgets show one line: the first symbol and all text of the layout.
 public struct MiniAppInlineView: View {
     let node: MiniAppNode
     let context: DataContext
@@ -53,7 +50,6 @@ public struct MiniAppInlineView: View {
     }
 }
 
-/// A mini-app's widget for one family, as the widget extension and the app's preview draw it.
 public struct MiniAppWidgetContent: View {
     let manifest: MiniAppManifest
     let family: MiniAppWidgetFamily
@@ -88,7 +84,6 @@ public struct MiniAppWidgetContent: View {
     }
 }
 
-/// The home screen widget background: the system background washed with the mini-app's tint.
 public struct MiniAppWidgetBackground: View {
     let tint: Color
 
@@ -151,7 +146,6 @@ private struct NodeView: View {
             .modifier(NodeModifiers(node: node, tint: tint))
     }
 
-    /// Rings and progress bars draw in the node's color, else the tint.
     private var accent: Color {
         node.color?.color(tint: tint) ?? tint
     }
@@ -224,7 +218,6 @@ private struct NodeView: View {
 
     private func children(_ stack: MiniAppNode.Stack) -> some View {
         ForEach(stack.children.indices, id: \.self) { index in
-            // AnyView breaks the recursion in NodeView's opaque body type.
             AnyView(NodeView(node: stack.children[index], context: context))
         }
     }
@@ -248,7 +241,6 @@ private struct NodeModifiers: ViewModifier {
 }
 
 extension View {
-    /// A ring's `size` is fixed on the phone; the watch screen is narrower than most rings, so there it is a maximum.
     @ViewBuilder fileprivate func ringSize(_ size: CGFloat?) -> some View {
         #if os(watchOS)
         frame(maxWidth: size, maxHeight: size)
@@ -299,15 +291,11 @@ private struct GaugeView: View {
     }
 }
 
-// MARK: - Environment and mappings
-
 extension EnvironmentValues {
-    /// The mini-app's tint, for `"color": "tint"`.
     @Entry var miniAppTint: Color = .accentColor
 }
 
 extension View {
-    /// Sets the mini-app tint both as SwiftUI tint and for `"color": "tint"`.
     public func miniAppTint(_ color: Color) -> some View {
         environment(\.miniAppTint, color).tint(color)
     }

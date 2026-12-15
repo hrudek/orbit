@@ -3,15 +3,12 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// One event of a `text/event-stream` body.
 struct ServerSentEvent: Equatable, Sendable {
     var event: String?
     var data: String
 }
 
 enum ServerSentEvents {
-    /// Parses a complete stream: `event:` and `data:` fields, events end at a blank line, comments
-    /// (`:`) and other fields are skipped. A last event without a closing blank line still counts.
     static func parse(_ text: String) -> [ServerSentEvent] {
         var events: [ServerSentEvent] = []
         var event: String?

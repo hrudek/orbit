@@ -1,8 +1,6 @@
 import EventKit
 import Foundation
 
-/// Reminders and calendar for web apps, straight from EventKit. Asks for full access the first time a page
-/// needs it. Repeating events change one occurrence at a time. EKEventStore is thread-safe.
 final class WebEventKitSystem: WebSystem, @unchecked Sendable {
     static let shared = WebEventKitSystem()
 
@@ -57,8 +55,6 @@ final class WebEventKitSystem: WebSystem, @unchecked Sendable {
             throw WebBridgeError(.unavailable, "saving failed")
         }
     }
-
-    // MARK: Reminders
 
     func reminders(includeCompleted: Bool, list: String?) async throws -> [WebReminder] {
         try await access(.reminder)
@@ -149,8 +145,6 @@ final class WebEventKitSystem: WebSystem, @unchecked Sendable {
             completed: reminder.isCompleted, completedAt: reminder.completionDate)
     }
 
-    // MARK: Calendar
-
     func events(from: Date, to: Date, calendar: String?) async throws -> [WebEvent] {
         try await access(.event)
         let predicate = store.predicateForEvents(withStart: from, end: to, calendars: try calendars(.event, named: calendar))
@@ -162,8 +156,6 @@ final class WebEventKitSystem: WebSystem, @unchecked Sendable {
         return lists(.event)
     }
 
-    /// The occurrence a `WebEventID` names. A stale id of a repeating event is not found, so a write never hits
-    /// another occurrence; a single event is still found after it moved.
     private func find(event id: String) throws -> EKEvent {
         guard let parsed = WebEventID.parse(id) else { throw WebBridgeError(.notFound, "no event with that id") }
         let identifier = parsed.identifier, start = parsed.start

@@ -1,8 +1,5 @@
 import Foundation
 
-/// Formats a stored value (meters, seconds, kilograms, …) for its display in the locale's
-/// measurement system. Numbers and durations use the locale's formats; unit symbols are the
-/// international ones (km, mi, kg, lb, °C, °F).
 struct UnitFormatter {
     var locale: Locale
 

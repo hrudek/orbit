@@ -1,33 +1,19 @@
 import SwiftUI
 import UIKit
 
-/// A mini-app full screen, like an app of its own: its content edge to edge and, floating over it, a small bar with
-/// Back (when there is somewhere to go back to), its name, Edit (AI), More and Close, which returns to Home. On the
-/// iPhone Duo there is no bar: Edit, More and Discard sit in the system bar (a column on the inner display, a top bar
-/// on the cover display) before Home, which closes the app. The content slot (`renderer`) holds whatever draws the
-/// app.
 struct MiniAppScreen: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot
     let healthNotice: HealthNotice?
-    /// The Executor app it was installed from.
     let slug: String?
-    /// Where the mini-app is pinned.
     let pinned: Set<PinPlace>
-    /// Runs the actions of interactive components; the snapshot already holds the mini-app's state.
     let actions: ActionRunner
-    /// What a web app's `orbit.executor` calls.
     let executor: ExecutorService
-    /// What a web app's `orbit.data.get({ source: "health" })` reads.
     let health: any WebHealth
-    /// Edit with AI is offered: Apple Intelligence writes layouts only, so it cannot edit a web app or widget-only item.
     var canEdit = true
-    /// Just built by the AI: the bar offers "Discard", the undo for an app the person doesn't like.
     var justBuilt = false
-    /// Back in the system column does something other than Home (see `SystemColumnToolbar`).
     var canGoBack = false
     let close: () -> Void
-    /// Leaves the app, back to where it was opened from: the page's `orbit.close()`.
     let closeApp: () -> Void
     let home: () -> Void
     let perform: (Action) -> Void
@@ -44,13 +30,9 @@ struct MiniAppScreen: View {
 
     var body: some View {
         content
-            // The bar goes empty rather than away, so the content, a web view included, keeps its identity.
             .safeAreaBar(edge: .top, spacing: 0) {
                 if !hasSystemColumn { bar }
             }
-            // On the Duo the navigation bar only hosts the column's items: no title and no scroll edge effect, so
-            // the content runs to the top edge with no header band. Home's bar has the same inline, untitled
-            // state, so going back changes nothing in the column. Elsewhere the floating bar keeps its effect.
             .navigationBarTitleDisplayMode(.inline)
             .scrollEdgeEffectHidden(hasSystemColumn, for: .top)
             .modifier(SystemColumnToolbar(visible: hasSystemColumn, canGoHome: true, canGoBack: canGoBack,
@@ -62,8 +44,6 @@ struct MiniAppScreen: View {
             }
     }
 
-    /// A web app's page fills the screen and scrolls itself; a layout scrolls with the notices and rows below it;
-    /// a widget-only item shows its widgets and how to add one.
     @ViewBuilder
     private var content: some View {
         if app.isWebApp {
@@ -122,15 +102,11 @@ struct MiniAppScreen: View {
         }
     }
 
-    /// The content slot of a layout app: the layout renderer.
     private func renderer(date: Date) -> some View {
         MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: date), tint: app.tintColor)
             .environment(\.miniAppActions, actions.handler(for: app) { [snapshot = self.snapshot] in DataContext(snapshot: snapshot) })
     }
 
-    /// The name small on the left; Edit, More and Close on small floating surfaces on the right. No header block:
-    /// content scrolls under the bar, and its scroll edge effect keeps the name readable. Close always leaves the
-    /// app; stepping back (inside a web app or to the window it came from) is the separate Back chevron.
     private var bar: some View {
         HStack(spacing: OrbitSpacing.xs) {
             if canGoBack {
@@ -194,7 +170,6 @@ struct MiniAppScreen: View {
         }
     }
 
-    /// A round 32 pt control on the floating bar with a 44 pt tap area.
     private func barButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
@@ -208,7 +183,6 @@ struct MiniAppScreen: View {
         .accessibilityLabel(title)
     }
 
-    /// Edge to edge behind the content and the bars: the window surface with a wash of the app's color at the top.
     private var background: some View {
         ZStack(alignment: .top) {
             Rectangle().fill(.regularMaterial)
@@ -247,8 +221,6 @@ struct MiniAppScreen: View {
         .padding(.horizontal)
     }
 
-    /// The bar's actions as symbol-only system bar items, in order: Edit with AI when the app can be edited, More,
-    /// Discard while just built; Home follows.
     @ViewBuilder private var columnActions: some View {
         if canEdit {
             Button("Edit with AI", systemImage: "sparkles") { perform(.edit) }
@@ -287,13 +259,10 @@ struct MiniAppScreen: View {
 }
 
 extension EnvironmentValues {
-    /// The namespace launcher icons inside the navigation stack register in, so a mini-app zooms out of its icon
-    /// and back into it. Nil elsewhere; there the app zooms from the middle of the screen.
     @Entry var miniAppZoom: Namespace.ID?
 }
 
 extension View {
-    /// Makes this launcher icon the one `destination` zooms out of when it opens and back into when it closes.
     func miniAppZoomSource(_ destination: OrbitDestination?) -> some View {
         modifier(MiniAppZoomSource(destination: destination))
     }
@@ -331,7 +300,6 @@ struct WidgetGallery: View {
     }
 }
 
-/// Every widget family the app has, each drawn at its Home Screen or Lock Screen size under its name.
 private struct WidgetPreviews: View {
     let app: MiniAppManifest
     let context: DataContext
@@ -398,7 +366,6 @@ private extension MiniAppWidgetFamily {
     }
 }
 
-/// Asks for Health access, or says which Health data is missing.
 private struct HealthNoticeView: View {
     let notice: HealthNotice
     let requestAccess: () -> Void
@@ -438,7 +405,6 @@ private struct HealthNoticeView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// Sources without data that the Health settings switch on.
     @ViewBuilder
     private func settingsHint(_ texts: [String]) -> some View {
         Label(texts.joined(separator: ", ") + " – allow in Health?", systemImage: "exclamationmark.triangle")

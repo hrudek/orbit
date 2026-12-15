@@ -47,7 +47,6 @@ struct WatchHome: View {
         }
         .task {
             model.start()
-            // Screenshots open a mini-app with `-OrbitMiniApp <id>`.
             if let id = UserDefaults.standard.string(forKey: "OrbitMiniApp") {
                 path = [id]
             }
@@ -65,7 +64,6 @@ struct WatchHome: View {
     }
 }
 
-/// A mini-app's main layout, drawn by the same renderer as on the phone; a widget-only item has none.
 struct WatchMiniAppScreen: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The grant sheet, the confirmation for destructive actions and the result banner of a mini-app screen.
 struct MiniAppActionPrompts: ViewModifier {
     @Bindable var runner: ActionRunner
 
@@ -49,7 +48,6 @@ struct MiniAppActionPrompts: ViewModifier {
     }
 }
 
-/// "Water wants to: log water to Health …", with Allow and Don't Allow.
 struct ActionGrantSheet: View {
     let request: ActionRunner.GrantRequest
     let answer: (Bool) -> Void
@@ -108,7 +106,6 @@ struct ActionGrantSheet: View {
     }
 }
 
-/// The actions a mini-app may run, with Revoke per category: its More menu and Settings › Data Access.
 struct MiniAppGrantsList: View {
     let appID: String
     let appName: String
@@ -173,7 +170,6 @@ struct MiniAppGrantsSheet: View {
     }
 }
 
-/// Settings › Data Access: every mini-app that holds a grant.
 struct MiniAppGrantsSection: View {
     let apps: [MiniAppManifest]
     let runner: ActionRunner

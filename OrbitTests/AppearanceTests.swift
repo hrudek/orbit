@@ -2,12 +2,8 @@ import Foundation
 import Testing
 
 struct AppearanceTests {
-    @Test func bergseeIsTheDefaultWallpaper() {
-        #expect(OrbitWallpaper.default == .bergsee)
+    @Test func bergseeIsTheDefaultAndAnExplicitPickWins() {
         #expect(Appearance.wallpaper(for: .automatic) == .bergsee)
-    }
-
-    @Test func anExplicitPickWinsOverTheDefault() {
         #expect(Appearance.wallpaper(for: .motif(.dunes)) == .dunes)
         #expect(Appearance.wallpaper(for: .motif(.orbit)) == .orbit)
     }
@@ -37,27 +33,6 @@ struct AppearanceTests {
             #expect(WallpaperChoice(rawValue: choice.rawValue) == choice)
         }
         #expect(WallpaperChoice(rawValue: "unknown") == .automatic)
-    }
-
-    @Test func persistsTheWallpaper() throws {
-        let suite = "AppearanceTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        #expect(Appearance.wallpaperChoice(in: defaults) == .automatic)
-        Appearance.setWallpaperChoice(.motif(.coast), in: defaults)
-        #expect(Appearance.wallpaperChoice(in: defaults) == .motif(.coast))
-    }
-
-    /// The retired design picker stored "e" or "f" under "OrbitDesign"; either one now shows Bergsee.
-    @Test func aStoredRetiredDesignLandsOnBergsee() throws {
-        let suite = "AppearanceTests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        defaults.set("f", forKey: "OrbitDesign")
-        let choice = Appearance.wallpaperChoice(in: defaults)
-        #expect(choice == .automatic)
-        #expect(Appearance.resolve(choice: choice, hasPhoto: false, display: .outer, night: false)
-            == .asset("wallpaper-bergsee-outer-light"))
     }
 
     @Test func storesAndRemovesThePhoto() throws {

@@ -23,7 +23,6 @@ struct OrbitApp: App {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        // HealthKit background delivery needs the observer registered at every launch.
         OrbitModel.shared.launched()
         MetricKitCollector.shared.start()
         return true

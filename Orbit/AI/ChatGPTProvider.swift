@@ -3,11 +3,6 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// The ChatGPT subscription through Codex's backend (`chatgpt.com/backend-api/codex/responses`): the Responses API,
-/// stateless (`store: false`) and streamed, with the account id header Codex sends. Orbit identifies itself the way
-/// Pi does (badlogic/pi-mono `packages/ai/src/api/openai-codex-responses.ts`): its own `originator` and `User-Agent`,
-/// `session-id` for prompt-cache affinity, and the system prompt as a leading developer item rather than top-level
-/// `instructions`. Generation reads the reply text as the manifest, like DeepSeek; the chat uses function calling.
 struct ChatGPTProvider: AIProvider {
     static let baseURL = URL(string: "https://chatgpt.com/backend-api/codex")!
     static let originator = "orbit"
@@ -16,9 +11,7 @@ struct ChatGPTProvider: AIProvider {
         let os = ProcessInfo.processInfo.operatingSystemVersion
         return "orbit/\(version) (iOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion))"
     }
-    /// The models endpoint only lists models a Codex client of at least this version may use.
     static let clientVersion = "0.177.0"
-    /// The models Codex lists when the models endpoint cannot be read.
     static let fallbackModels = [
         AIModelInfo(id: "gpt-6.3-astra", displayName: "GPT-6.3-Astra"),
         AIModelInfo(id: "gpt-6.2-sol", displayName: "GPT-6.2-Sol"),
@@ -30,7 +23,6 @@ struct ChatGPTProvider: AIProvider {
     var session: ChatGPTSession
     var model: String
     var http: any HTTPClient = URLSessionHTTPClient()
-    /// One per provider, so the rounds of one chat answer or one generation share the prompt cache.
     var sessionID = UUID().uuidString.lowercased()
 
     func reply(to conversation: AIConversation) async throws -> AIReply {
@@ -86,7 +78,6 @@ struct ChatGPTProvider: AIProvider {
         return request
     }
 
-    /// Sends with the current login; one 401 refreshes the tokens and retries.
     func send(_ make: (ChatGPTCredentials) throws -> URLRequest) async throws -> Data {
         var credentials = try await session.credentials()
         var (data, response) = try await http.send(make(credentials))
@@ -107,7 +98,6 @@ struct ChatGPTProvider: AIProvider {
         return try ChatGPTOutput(stream: String(decoding: data, as: UTF8.self))
     }
 
-    /// ChatGPT answers `{"error": {"code"|"type", "message", "resets_at"}}` or `{"detail": "…"}`.
     static func error(status: Int, body: Data) -> AIError {
         let json = try? JSONValue.decode(body)
         let error = json?["error"]
@@ -123,12 +113,9 @@ struct ChatGPTProvider: AIProvider {
     }
 }
 
-/// What one streamed response produced: the finished output items in order.
 struct ChatGPTOutput: Equatable {
     var items: [JSONValue]
 
-    /// Reads `response.output_item.done` events; `response.completed` supplies the items when none arrived.
-    /// A failed or cut-off response throws.
     init(stream text: String) throws {
         var items: [JSONValue] = []
         var final: JSONValue?
@@ -186,11 +173,6 @@ struct ChatGPTOutput: Equatable {
     }
 }
 
-// MARK: Chat
-
-/// Function calling in the Responses API: `function_call` items answered by `function_call_output` items.
-/// The reply's output items (reasoning included, encrypted) go back unchanged, without their ids, which a
-/// stateless request cannot reference.
 extension ChatGPTProvider: ChatModel {
     func respond(_ request: ChatModelRequest) async throws -> ChatModelReply {
         let output = try await stream(chatBody(for: request), timeout: 120)
@@ -237,10 +219,7 @@ extension ChatGPTProvider: ChatModel {
     }
 }
 
-// MARK: Models
-
 extension ChatGPTProvider: AIModelListing {
-    /// `GET /models?client_version=…`: the models this account's plan may use, in Codex's order.
     func models() async throws -> [AIModelInfo] {
         let data: Data
         do {
@@ -256,7 +235,6 @@ extension ChatGPTProvider: AIModelListing {
         return try await send { try request(url, credentials: $0, body: nil) }
     }
 
-    /// Listed models only (`visibility: "list"`), by `priority`.
     static func models(from data: Data) throws -> [AIModelInfo] {
         guard let entries = (try? JSONValue.decode(data))?["models"]?.array else { throw AIError.unreadableResponse(.chatgpt) }
         return entries.filter { ($0["visibility"]?.string ?? "list") == "list" }

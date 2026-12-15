@@ -1,11 +1,3 @@
-// Writes the data key registry from docs/data-bindings.json, the one source of mini-app data keys:
-// Shared/MiniApp/DataBindings.generated.swift, Orbit/Health/HealthKitNames.generated.swift, the data
-// key definitions in docs/miniapp.schema.json
-// and the "Data keys" sections of docs/miniapp-format.md and the Executor app's orbit-app skill.
-// It also writes the action registry from docs/actions.json, the one source of mini-app actions:
-// Shared/MiniApp/Actions.generated.swift, the invocation definition in docs/miniapp.schema.json and
-// the "Actions" sections of the same two documents.
-// `node scripts/generate-bindings.mjs --check` fails when one of them is out of date.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -40,7 +32,6 @@ for (const { keys } of source.sources) {
     if ((binding.display === "symbol") !== Boolean(binding.symbol)) fail(`${binding.key}: a symbol goes with display "symbol" only`);
   }
 }
-// The second segment of every fixed health key, so no type id shadows one.
 const seenTypes = new Set(fixedSegments());
 for (const type of allTypes) {
   if (seenTypes.has(type.id)) fail(`duplicate type id ${type.id}`);
@@ -57,15 +48,11 @@ for (const type of quantityTypes) {
 }
 
 const upperFirst = (text) => text[0].toUpperCase() + text.slice(1);
-// `identifier` names the SDK constant when it is not the id's; `rawValue` is its value when that differs.
 const identifier = (type, prefix) => type.rawValue ?? type.identifier ?? `${prefix}${upperFirst(type.id)}`;
 const aggregationClass = (type) => type.aggregation ?? "category";
 const suffixes = (name) => source.aggregations[name];
 const allSuffixes = [...new Set(Object.values(source.aggregations).flatMap((list) => list.map((entry) => entry.suffix)))];
 const sourceOf = (name) => source.sources.find((entry) => entry.source === name);
-
-
-// MARK: Actions
 
 const actionSource = JSON.parse(readFileSync(path("docs/actions.json"), "utf8"));
 const failAction = (message) => {
@@ -76,7 +63,6 @@ const paramTypes = ["number", "text", "bool", "choice", "state"];
 const stateKinds = ["number", "text", "flag", "list"];
 const categoryIDs = actionSource.categories.map((category) => category.id);
 const actionNameTables = new Set();
-// Symptoms rated by HKCategoryValueSeverity: the group's types without a value table of their own.
 const symptomIDs = source.categories.filter((group) => group.values === "HKCategoryValueSeverity")
   .flatMap((group) => group.types.filter((type) => !type.values).map((type) => type.id));
 if (symptomIDs.length === 0) failAction("no symptom types in docs/data-bindings.json");
@@ -123,13 +109,10 @@ const actions = actionSource.actions.map((action) => {
 const urlSchemes = actionSource.urlSchemes;
 if (!urlSchemes?.length || !urlSchemes.every((scheme) => /^[a-z][a-z0-9+.-]*$/.test(scheme))) failAction("urlSchemes must be lowercase schemes");
 if (urlSchemes.includes("shortcuts")) failAction("shortcuts: links go through system.runShortcut only");
-// The literal links the schema accepts; the app checks links from inputs and data the same way.
 const urlPattern = `^(${urlSchemes.join("|")}):`;
 for (const entry of actionSource.unsupported) {
   if (seenActions.has(entry.id)) failAction(`${entry.id} is both supported and unsupported`);
 }
-
-// MARK: Swift
 
 const swiftString = (text) => JSON.stringify(text);
 const swiftOptional = (value, render = swiftString) => (value === undefined ? "nil" : render(value));
@@ -216,10 +199,7 @@ ${allTypes.map(swiftType).join("\n")}
 }
 `;
 
-// MARK: HealthKit names
-
 const names = Object.entries(source.healthKitNames).filter(([name]) => !name.startsWith("$"));
-// HKGAD7Assessment.Risk → gad7AssessmentRisk, HKStateOfMind.Kind → stateOfMindKind.
 const lowerFirst = (text) => text.replace(/^[A-Z0-9]+(?=[A-Z][a-z])|^[A-Z]/, (head) => head.toLowerCase());
 const namesProperty = (type) => lowerFirst(type.replace(/^HK/, "").replace(/\./g, ""));
 const healthKitNames = `// Generated from docs/data-bindings.json by scripts/generate-bindings.mjs. Do not edit.
@@ -245,8 +225,6 @@ ${Object.entries(Object.groupBy(categoryTypes.filter((type) => type.values), (ty
     }
 }
 `;
-
-// MARK: Schema
 
 const fixedKeys = source.sources.flatMap((entry) => entry.keys);
 const regex = (list) => list.join("|");
@@ -282,8 +260,6 @@ const renderedDefinitions = Object.entries(keyDefinitions)
   .join("");
 const schema = schemaText.slice(0, definitionsStart) + renderedDefinitions + schemaText.slice(definitionsEnd);
 JSON.parse(schema);
-
-// MARK: Markdown
 
 const code = (text) => `\`${text}\``;
 const cell = (text) => text.replace(/\|/g, "\\|");
@@ -367,9 +343,6 @@ function withKeySection(relative) {
 }
 const skillPath = "integrations/executor-orbit/skills/orbit-app/SKILL.md";
 
-
-// MARK: Action outputs
-
 const swiftValue = (value) => typeof value === "boolean" ? `.bool(${value})` : typeof value === "number" ? `.number(${value})` : `.text(${swiftString(value)})`;
 function swiftParam(param) {
   const parts = [`name: ${swiftString(param.name)}`, `type: .${param.type}`];
@@ -425,8 +398,6 @@ ${actionSource.unsupported.map((entry) => `        UnsupportedAction(id: ${swift
 `;
 
 const ref = (name) => ({ $ref: `#/$defs/${name}` });
-// Ranges and choices only: the parameter summaries are in the Actions section of the format document,
-// which the AI prompt carries too.
 function paramSchema(param) {
   switch (param.type) {
     case "number": return { anyOf: [{ type: "number", minimum: param.min, maximum: param.max }, ref("paramRef")] };
@@ -457,7 +428,6 @@ const invocationHead = {
   required: ["action"],
   properties: { action: { enum: actions.map((action) => action.id) }, params: { type: "object" } },
 };
-// One line per action keeps the file readable and the diff small.
 const renderedInvocation = JSON.stringify(invocationHead, null, 2).replace(/\n}$/, ",\n").replace(/\n/g, "\n    ") +
   `  "allOf": [\n${invocationBranches.map((branch) => `        ${JSON.stringify(branch)}`).join(",\n")}\n      ]\n    }`;
 const invocationStart = schema.indexOf('    "invocation": {');
@@ -511,8 +481,6 @@ function withActionSection(text, relative) {
   if (start < 0 || stop < start) fail(`${relative}: actions markers not found`);
   return text.slice(0, start + begin.length) + actionsMarkdown + text.slice(stop);
 }
-
-// MARK: Write or check
 
 const outputs = [
   ["Shared/MiniApp/DataBindings.generated.swift", swift],

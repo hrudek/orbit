@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// The small pill on home while builds run in the background: "Sleep · building" with a sparkle (Orbit) or a
-/// terminal (coding agent), "Sleep is ready", "Sleep · failed". The name comes first and truncates; tapping opens the
-/// finished app, the failure or the running build's status; with several, the Builds list.
 struct BuildPill: View {
     let queue: BuildQueue
     let open: () -> Void
@@ -22,7 +19,6 @@ struct BuildPill: View {
         }
     }
 
-    /// A running build first, then a waiting or paused one, then a failed one, then a finished one.
     private var featured: MiniAppBuild? {
         let builds = queue.background
         return builds.first { $0.state.isRunning || ($0.state == .handedOff && !$0.waitsForAnswer) }
@@ -48,11 +44,8 @@ struct BuildPill: View {
     }
 }
 
-/// The island at the top of home: one short line in a capsule, for running builds and for instant results such as
-/// "Shortcut created".
 struct OrbitIsland<Icon: View>: View {
     let text: String
-    /// After the text, never truncated: the text gives way.
     var detail: String?
     var badge: String?
     @ViewBuilder let icon: Icon
@@ -84,8 +77,6 @@ struct OrbitIsland<Icon: View>: View {
     }
 }
 
-/// A command from the prompt field that finished at once: a checkmark and one line instead of the chat. It goes
-/// away by itself; a tap opens the chat with the exchange.
 struct InstantResult: Identifiable {
     let id = UUID()
     let session: ChatSession
@@ -117,7 +108,6 @@ struct InstantPill: View {
     }
 }
 
-/// The fast model reads a typed prompt: a tap shows the chat while it works.
 struct WorkingPill: View {
     let open: () -> Void
 
@@ -133,11 +123,8 @@ struct WorkingPill: View {
     }
 }
 
-/// Every background build with its steps: reopen or cancel a running one, open a finished mini-app, retry a failed one.
-/// A reopened build's sheet opens on top of the list.
 struct BuildsSheet<Builder: View>: View {
     let queue: BuildQueue
-    /// The sheet for a running build, watching it again.
     let makeComposer: (MiniAppBuild) -> MiniAppComposer
     @Binding var composer: MiniAppComposer?
     let openMiniApp: (String) -> Void
@@ -301,7 +288,6 @@ private struct BuildRow: View {
     }
 }
 
-/// The status of a build a coding agent runs: where and why, the thread, and "Build in Orbit instead".
 struct AgentBuildSheet: View {
     let build: MiniAppBuild
     let queue: BuildQueue
@@ -370,7 +356,6 @@ struct AgentBuildSheet: View {
         .presentationBackground {
             Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
         }
-        // Switched to Orbit: the build left this sheet.
         .onChange(of: build.route) { _, route in
             if route != .agent { dismiss() }
         }
@@ -422,6 +407,5 @@ struct AgentBuildSheet: View {
 }
 
 private extension MiniAppBuild {
-    /// The agent stopped to ask the person something: nothing runs until they answer.
     var waitsForAnswer: Bool { state == .handedOff && agentTask?.status == "waiting" }
 }

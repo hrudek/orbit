@@ -4,7 +4,6 @@ import FoundationNetworking
 #endif
 import Testing
 
-/// Answers each request with the handler's status, headers and body; no network.
 final class ScriptedHTTP: HTTPClient, @unchecked Sendable {
     typealias Reply = (status: Int, headers: [String: String], body: String)
     private let lock = NSLock()

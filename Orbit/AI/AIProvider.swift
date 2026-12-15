@@ -6,14 +6,11 @@ import FoundationNetworking
 enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
     case anthropic
     case deepseek
-    /// The person's ChatGPT subscription, signed in like Codex CLI: no API key, tokens in the Keychain.
     case chatgpt
-    /// Apple's on-device model (Foundation Models): no key, no model choice.
     case appleIntelligence
 
     var id: Self { self }
 
-    /// The providers that need an API key and offer a model list.
     static let remote: [AIProviderKind] = [.anthropic, .deepseek]
 
     var title: String {
@@ -34,8 +31,6 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The model that reads prompts typed on the home screen: the provider's fast tier. ChatGPT names its small
-    /// models differently per release, so its pick comes from the live list (`fastModel(in:)`).
     var defaultFastModel: String {
         switch self {
         case .anthropic: "claude-haiku-5-5"
@@ -43,7 +38,6 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The fast default for this list: ChatGPT's nano, else mini, else fast model; the fixed default otherwise.
     func fastModel(in models: [AIModelInfo]) -> String {
         guard self == .chatgpt else { return defaultFastModel }
         for tier in ["nano", "mini", "fast", "flash"] {
@@ -53,35 +47,27 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// One turn of a generation conversation, independent of the provider's wire format.
 enum AITurn: Hashable, Sendable {
     case user(String)
     case assistant(AIReply)
-    /// What was wrong with the previous reply; answers its tool call when there was one.
     case repair(String)
 }
 
 struct AIReply: Hashable, Sendable {
-    /// The manifest candidate: the tool input as JSON, or the reply text.
     var text: String
-    /// Anthropic: the reply's content blocks, sent back unchanged in a repair round.
     var content: JSONValue?
-    /// Anthropic: the id of the `save_miniapp` call, answered by the next repair turn.
     var toolUseID: String?
 }
 
 struct AIConversation: Sendable {
     var system: String
     var turns: [AITurn]
-    /// What the conversation generates; Apple Intelligence builds its own short prompt from it.
     var request: MiniAppRequest?
-    /// The manifest schema for this request (Anthropic's tool input schema); nil uses the provider's own.
     var schema: JSONValue?
 }
 
 protocol AIProvider: Sendable {
     func reply(to conversation: AIConversation) async throws -> AIReply
-    /// A cheap authenticated request that fails like a generation would with a bad key.
     func testConnection() async throws
 }
 
@@ -91,7 +77,6 @@ protocol HTTPClient: Sendable {
 
 struct URLSessionHTTPClient: HTTPClient {
     var session: URLSession = .shared
-    /// true: URL errors reach the caller unchanged, so it can tell a dropped connection from a real failure.
     var passesURLErrors = false
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
@@ -115,7 +100,6 @@ enum AIError: Error, Equatable, LocalizedError {
     case forbidden(AIProviderKind)
     case insufficientBalance(AIProviderKind)
     case rateLimited(AIProviderKind)
-    /// The ChatGPT plan's usage limit; `resetsAt` when ChatGPT says.
     case usageLimit(resetsAt: Date?)
     case overloaded(AIProviderKind)
     case badRequest(AIProviderKind, String)
@@ -191,7 +175,6 @@ enum AIError: Error, Equatable, LocalizedError {
         }
     }
 
-    /// Maps an unsuccessful HTTP status; `body` supplies the provider's message for 400 and 422.
     static func from(status: Int, body: Data, provider: AIProviderKind) -> AIError {
         switch status {
         case 401: .unauthorized(provider)
@@ -204,7 +187,6 @@ enum AIError: Error, Equatable, LocalizedError {
         }
     }
 
-    /// Both providers answer `{"error": {"message": …}}`.
     private static func errorMessage(in body: Data) -> String? {
         (try? JSONValue.decode(body))?["error"]?["message"]?.string
     }

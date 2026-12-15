@@ -4,7 +4,6 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The photo the user picked as wallpaper, loaded once and kept in memory while Orbit runs.
 @MainActor
 @Observable
 final class WallpaperPhoto {
@@ -18,8 +17,6 @@ final class WallpaperPhoto {
         image = store.load().flatMap(UIImage.init(data:))
     }
 
-    /// Saves a picked photo, scaled down to at most 3000 pixels on its long side. ImageIO decodes straight to that
-    /// size off the main actor, so a 48 MP HEIC neither spikes memory nor stalls the UI.
     func set(_ data: Data) async throws {
         let store = store
         let jpeg = try await Task.detached(priority: .userInitiated) {
@@ -39,7 +36,6 @@ final class WallpaperPhoto {
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                   kCGImageSourceCreateThumbnailFromImageAlways: true,
-                  // Applies the photo's orientation.
                   kCGImageSourceCreateThumbnailWithTransform: true,
                   kCGImageSourceThumbnailMaxPixelSize: longSide,
                   kCGImageSourceShouldCacheImmediately: true,
@@ -61,8 +57,6 @@ enum WallpaperPhotoError: LocalizedError {
     var errorDescription: String? { "Orbit could not read this photo." }
 }
 
-/// The wallpaper behind home and every window. It follows the system appearance (light or night) and
-/// crossfades when the pick or the appearance changes.
 struct WallpaperView: View {
     let choice: WallpaperChoice
     let display: WallpaperDisplay
@@ -102,8 +96,6 @@ struct WallpaperView: View {
         }
     }
 
-    /// Keeps the clock readable on any photo: a light veil at the top behind the dark clock in light mode, a dark one
-    /// behind the white clock at night, fading out by the middle of the screen.
     private var photoScrim: some View {
         let night = colorScheme == .dark
         let tone = night ? Color.black : Color.white
@@ -118,7 +110,6 @@ struct WallpaperView: View {
     }
 }
 
-/// A wallpaper thumbnail for the picker in Settings.
 struct WallpaperThumbnail: View {
     let title: String
     let selected: Bool

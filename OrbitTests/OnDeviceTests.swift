@@ -1,12 +1,10 @@
 import Foundation
 import Testing
 
-/// Answers with scripted type picks and drafts and records what it was asked.
 final class FakeOnDeviceModel: OnDeviceLanguageModel, @unchecked Sendable {
     private let lock = NSLock()
     let availability: OnDeviceAvailability
     private var drafts: [String]
-    /// nil: picking fails.
     private let picks: [String]?
     private(set) var calls: [(instructions: String, prompt: String, schema: OnDeviceDraftSchema)] = []
     private(set) var pickCalls: [(prompt: String, choices: [String])] = []
@@ -55,20 +53,11 @@ enum OnDeviceFixtures {
 }
 
 struct AIProviderSelectionTests {
-    @Test func usesThePreferredProviderWithAKey() {
+    @Test func picksTheProviderOrSaysWhyNot() {
         #expect(AIProviderSelection.resolve(preferred: .deepseek, hasKey: { $0 == .deepseek }, onDevice: .available) == .success(.deepseek))
-    }
-
-    @Test func fallsBackToAppleIntelligenceWithoutAKey() {
         #expect(AIProviderSelection.resolve(preferred: .anthropic, hasKey: { _ in false }, onDevice: .available) == .success(.appleIntelligence))
-    }
-
-    @Test func reportsTheMissingKeyWhenAppleIntelligenceIsUnavailable() {
         #expect(AIProviderSelection.resolve(preferred: .anthropic, hasKey: { _ in false }, onDevice: .deviceNotEligible)
             == .failure(.missingKey(.anthropic)))
-    }
-
-    @Test func appleIntelligenceAsDefaultReportsWhyItIsUnavailable() {
         #expect(AIProviderSelection.resolve(preferred: .appleIntelligence, hasKey: { _ in true }, onDevice: .appleIntelligenceNotEnabled)
             == .failure(.onDeviceUnavailable(.appleIntelligenceNotEnabled)))
         #expect(AIProviderSelection.resolve(preferred: .appleIntelligence, hasKey: { _ in true }, onDevice: .available)

@@ -1,8 +1,5 @@
 import Foundation
 
-/// An `.ips` diagnostic report as iOS writes it under Analytics Data: one line of JSON metadata,
-/// then the report body, which is JSON for crashes (bug type 309) and jetsam events and plain text
-/// or several JSON lines for others. Only the parts needed for a readable summary are read.
 struct IPSReport: Sendable {
     static let maxFrames = 20
     static let maxBodyPreview = 4000
@@ -18,7 +15,6 @@ struct IPSReport: Sendable {
     var exception: String?
     var termination: String?
     var crashedThread: CrashedThread?
-    /// The body when it is not a crash report, shortened to `maxBodyPreview` characters.
     var bodyPreview: String?
 
     struct CrashedThread: Sendable, Equatable {
@@ -39,7 +35,6 @@ struct IPSReport: Sendable {
         }
     }
 
-    /// Real reports are well under a megabyte; anything far larger is not read into memory.
     static let maxFileBytes = 16 * 1024 * 1024
 
     init(url: URL) throws {
@@ -96,7 +91,6 @@ struct IPSReport: Sendable {
         [appName, kind].compactMap { $0 }.joined(separator: " – ")
     }
 
-    /// A readable summary for the detail view, exports and AI hand-off.
     var summary: String {
         var lines = ["\(kind) report"]
         func add(_ label: String, _ value: String?) {
@@ -175,7 +169,6 @@ struct IPSReport: Sendable {
         return CrashedThread(index: index, name: thread["name"]?.string ?? thread["queue"]?.string, frames: frames)
     }
 
-    /// `2026-12-12 10:15:30.00 +0100`, the format iOS writes into both header and body.
     static func date(from string: String) -> Date? {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

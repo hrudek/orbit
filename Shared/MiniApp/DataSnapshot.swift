@@ -1,6 +1,5 @@
 import Foundation
 
-/// Data keys the app's own code refers to. Every key a manifest may use is in `DataCatalog`.
 public enum DataKey {
     public static let stepsToday = "health.steps.today"
     public static let stepsGoal = "health.steps.goal"
@@ -49,13 +48,10 @@ public enum DataValue: Codable, Hashable, Sendable {
     }
 }
 
-/// The latest value of one provider key.
 public struct DataPoint: Codable, Hashable, Sendable {
     public var value: DataValue
     public var updatedAt: Date
-    /// After this the value no longer holds (e.g. today's steps at midnight).
     public var expiresAt: Date?
-    /// What the key reads after `expiresAt` (today's steps: 0); without it the value reads as missing.
     public var expiredValue: DataValue?
 
     public init(_ value: DataValue, updatedAt: Date, expiresAt: Date? = nil, expiredValue: DataValue? = nil) {
@@ -66,7 +62,6 @@ public struct DataPoint: Codable, Hashable, Sendable {
     }
 }
 
-/// What the app last knew about every provider key. Stored in the App Group so widgets can read it.
 public struct DataSnapshot: Codable, Hashable, Sendable {
     public var points: [String: DataPoint]
 
@@ -74,7 +69,6 @@ public struct DataSnapshot: Codable, Hashable, Sendable {
         self.points = points
     }
 
-    /// Step values for a day; the provider writes these, previews and screenshots use them as samples.
     public static func steps(_ steps: Double, goal: Double = DataKey.defaultStepGoal, at date: Date,
                              calendar: Calendar = .current) -> [String: DataPoint] {
         let dayStart = calendar.startOfDay(for: date)
@@ -93,7 +87,6 @@ public struct DataSnapshot: Codable, Hashable, Sendable {
     }
 }
 
-/// Resolves bindings against a snapshot at a given moment (a widget entry's date, or now in the app).
 public struct DataContext: Sendable {
     public var snapshot: DataSnapshot
     public var date: Date
@@ -126,7 +119,6 @@ public struct DataContext: Sendable {
         }
     }
 
-    /// `value / goal` clamped to 0...1; 0 when either is missing or the goal is not positive.
     public func fraction(value: MiniAppOperand, goal: MiniAppOperand) -> Double {
         guard let value = number(value), let goal = number(goal), goal > 0 else { return 0 }
         return min(max(value / goal, 0), 1)
@@ -139,7 +131,6 @@ public struct DataContext: Sendable {
         }
     }
 
-    /// The value of `key` in `format`; `unit` uses the key's display from `DataCatalog`.
     public func format(key: String, as format: MiniAppValueFormat?) -> String {
         guard let value = value(for: key) else { return TextTemplate.missing }
         let binding = format == .unit ? DataCatalog.binding(for: key) : nil

@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 
-/// Tool calls and `search` in one fake, as the real client offers both.
 final class FakeExecutorBrowser: ExecutorToolCalling, ExecutorBrowsing, @unchecked Sendable {
     let executor: FakeExecutor
     let browser = FakeBrowser()
@@ -21,7 +20,6 @@ final class FakeExecutorBrowser: ExecutorToolCalling, ExecutorBrowsing, @uncheck
 
 @Suite("Executor discovery")
 struct ExecutorDiscoveryTests {
-    /// The shape of Executor's `search`; one answer serves both agents' searches.
     static func search(accounts: String?, openCode: String? = nil, openCodeTools: [String] = []) -> JSONValue {
         var namespaces: [JSONValue] = []
         if let accounts { namespaces.append(["path": #"tools["t3-code"]"#, "app": "T3 Code", "accounts": .string(accounts)]) }
@@ -33,7 +31,6 @@ struct ExecutorDiscoveryTests {
         return ["items": .array(items), "namespaces": .array(namespaces), "next": .null]
     }
 
-    /// OpenCode 2.5.1's operation ids, from its `/openapi.json`.
     static let openCodeTools = ["session.create", "session.prompt", "session.active", "session.remove", "session.interrupt",
                                 "session.message.list", "experimental.push.session.remove"]
 

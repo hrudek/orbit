@@ -1,16 +1,12 @@
 import Foundation
 
-/// Where Orbit reaches Executor (integrations/executor-orbit/IOS-CLIENT.md). None of these are secrets.
 enum ExecutorConfig {
-    /// MCP endpoint for OAuth grants; the grant decides which apps are reachable.
     static let mcpURL = URL(string: "https://mcp.executor.sh/mcp")!
-    /// MCP endpoint for a personal access token, which is refused at `/mcp`.
     static func personalTokenMCPURL(organization: String) -> URL {
         URL(string: "https://mcp.executor.sh/org/\(organization)/mcp")!
     }
     static let whoamiURL = URL(string: "https://mcp.executor.sh/mcp/whoami")!
     static let authorizationServerMetadataURL = URL(string: "https://mcp.executor.sh/.well-known/oauth-authorization-server")!
-    /// The `resource` of authorization and token requests.
     static let resource = "https://mcp.executor.sh/mcp"
     static let callbackScheme = "dev.rudek.orbit"
     static let redirectURI = "dev.rudek.orbit:/oauth/executor"

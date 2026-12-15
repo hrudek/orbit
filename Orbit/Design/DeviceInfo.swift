@@ -1,11 +1,8 @@
 import Foundation
 
-/// The iPhone Orbit runs on, for the sidebar footer and Settings › This iPhone: the marketing name from the hardware
-/// identifier (`utsname.machine`; in the simulator the simulated model), or the identifier itself where the table
-/// doesn't know it. `UIDevice.name` needs an entitlement and says only "iPhone".
+// `UIDevice.name` needs an entitlement and otherwise says only "iPhone", so the name comes from `utsname.machine`.
 struct DeviceInfo {
     let identifier: String
-    /// The marketing name: "iPhone Duo" when the system bar says so, else the simulator's or the table's name.
     let name: String?
     let isDuo: Bool
 
@@ -24,12 +21,10 @@ struct DeviceInfo {
         systemColumn ? "Duo layout · system bar" : "Standard layout · header"
     }
 
-    /// The hardware identifier; in the simulator the simulated model's.
     static var hardwareIdentifier: String {
         ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machine()
     }
 
-    /// Hardware identifiers of the iPhone Duo.
     static let duoIdentifiers: Set<String> = ["iPhone19,4"]
 
     private static func machine() -> String {

@@ -10,12 +10,9 @@ final class OrbitModel {
     static let shared = OrbitModel()
 
     private(set) var miniApps: [MiniAppManifest] = []
-    /// Shortcuts that open other installed apps, on this phone (Executor does not sync them yet).
     private(set) var shortcuts: [AppShortcut] = []
-    /// Mini-apps and shortcuts pinned to the dock and to the sidebar, on this phone.
     private(set) var pins = AppPins()
     private(set) var snapshot: DataSnapshot
-    /// Screenshots and demos: sample data, no permission prompts (launch argument `-OrbitDemoData YES`).
     let demoMode: Bool
     let steps = StepCounter()
     let health = HealthAccess()
@@ -25,12 +22,9 @@ final class OrbitModel {
     let apiKeys: any APIKeyStore
     let aiSettings = AISettings()
     let modelCache: AIModelCache
-    /// Who generates: the default provider, Apple Intelligence without a key, nil when neither can.
     private(set) var aiProvider: AIProviderKind?
     let executor: ExecutorService
-    /// Runs mini-app actions and keeps their on-device state.
     let actions: ActionRunner
-    /// Mini-app builds, outside any sheet's lifetime.
     let builds = BuildQueue()
 
     @ObservationIgnored private let miniAppStore = MiniAppStore.shared
@@ -79,7 +73,6 @@ final class OrbitModel {
         if wiped { Task { await removeWebsiteData(keeping: miniApps) } }
     }
 
-    /// Drops the website data stores of web apps that are not installed (any more).
     private func removeWebsiteData(keeping apps: [MiniAppManifest]) async {
         let keep = Set(apps.map(WebAppDocument.dataStoreID(for:)))
         for id in await WKWebsiteDataStore.allDataStoreIdentifiers where !keep.contains(id) {
@@ -87,16 +80,10 @@ final class OrbitModel {
         }
     }
 
-    // MARK: Mini-apps
-
-    /// Publishes a generated or edited app to Executor and installs it; returns the installed manifest.
-    /// `base` is the installed app an edit started from, `baseVersion` its deployment then. Offline the publish waits
-    /// as a draft.
     func publish(_ manifest: MiniAppManifest, base: MiniAppManifest?, baseVersion: OrbitEditBase?) async throws -> MiniAppManifest {
         try await executor.publish(manifest, base: base, baseVersion: baseVersion)
     }
 
-    /// Deletes the app in Executor for good, then on this phone. Needs a connection.
     func delete(id: String) async throws {
         try await executor.delete(id: id)
         pins.remove(.miniApp(id))
@@ -105,19 +92,14 @@ final class OrbitModel {
         Task { await removeWebsiteData(keeping: miniApps) }
     }
 
-    /// Ids a new app must not take.
     var reservedMiniAppIDs: Set<String> {
         Set(miniApps.map(\.id))
     }
 
-    // MARK: Shortcuts
-
-    /// Every app for the Apps grid: mini-apps and shortcuts, by name.
     var launcherApps: [LauncherApp] {
         LauncherApp.all(miniApps: miniApps, shortcuts: shortcuts)
     }
 
-    /// The apps pinned to the dock or the sidebar that exist, in pin order.
     func pinnedApps(_ place: PinPlace) -> [LauncherApp] {
         pins.apps(place, miniApps: miniApps, shortcuts: shortcuts)
     }
@@ -126,7 +108,6 @@ final class OrbitModel {
         shortcuts.first { $0.id == id }
     }
 
-    /// Adds or changes a shortcut; `pin` also pins it there (a full dock throws after saving).
     func saveShortcut(_ shortcut: AppShortcut, pin place: PinPlace? = nil) throws {
         try shortcutStore.save(shortcut)
         shortcuts = shortcutStore.all()
@@ -136,13 +117,11 @@ final class OrbitModel {
         }
     }
 
-    /// Fetches the App Store icons of catalog apps in the background; screenshots and demos show the symbols.
     private func loadAppIcons() {
         guard !demoMode else { return }
         AppIconCache.shared.load(shortcuts)
     }
 
-    /// The App Store's apps for what the person typed or asked for; none in the demo, which stays offline.
     func searchAppIcons(_ query: String) async throws -> [AppStoreIcon.App] {
         guard !demoMode else { return [] }
         return try await AppIconCache.shared.search(query)
@@ -155,8 +134,6 @@ final class OrbitModel {
         savePins()
     }
 
-    // MARK: Pins
-
     func pin(_ ref: PinRef, to place: PinPlace) throws {
         try pins.pin(ref, to: place, miniApps: miniApps)
         savePins()
@@ -167,11 +144,6 @@ final class OrbitModel {
         savePins()
     }
 
-    func movePins(in place: PinPlace, fromOffsets source: IndexSet, toOffset destination: Int) {
-        pins.move(in: place, fromOffsets: source, toOffset: destination)
-        savePins()
-    }
-
     private func savePins() {
         guard !demoMode else { return }
         AppPinStore().save(pins)
@@ -179,35 +151,27 @@ final class OrbitModel {
 
     private func miniAppsChanged() {
         miniApps = miniAppStore.all()
-        // Also when a sync removed one: its grants must not pass to a later mini-app with the same id.
         actions.prune(keeping: Set(miniApps.map(\.id)))
         WidgetCenter.shared.reloadAllTimelines()
         sendToWatch()
         Task { await readHealth() }
-        // An agent build whose checks lost track still finishes when its app arrives.
         Task { await builds.checkArrivals() }
     }
 
-    /// The watch app renders the same mini-apps and shows the phone's values for keys it cannot read itself.
     private func sendToWatch() {
         watch.send(WatchPayload(miniApps: miniApps, snapshot: snapshot))
     }
 
-    // MARK: Health
-
-    /// Every key the stored mini-apps read.
     private var boundKeys: Set<String> {
         Set(miniApps.flatMap(\.dataBindings))
     }
 
-    /// "Alle Health-Daten freigeben".
     func requestHealthAccess() async {
         await health.requestAccess(thenRead: boundKeys)
         health.observe(boundKeys)
         await steps.refresh()
     }
 
-    /// "Medikamente & Sehhilfen freigeben".
     func requestHealthRecordAccess() async {
         await health.requestRecordAccess(thenRead: boundKeys)
         health.observe(boundKeys)
@@ -220,8 +184,6 @@ final class OrbitModel {
                                    context: DataContext(snapshot: snapshot))
     }
 
-    /// After a Health action: read the keys again. In demo mode nothing was saved, so today's total
-    /// of the logged type goes up in the snapshot instead.
     private func healthWritten(_ spec: ActionSpec, _ params: [String: ActionValue]) {
         guard demoMode else {
             Task { await health.refresh(boundKeys) }
@@ -240,8 +202,6 @@ final class OrbitModel {
         await health.refresh(boundKeys)
     }
 
-    // MARK: AI
-
     @ObservationIgnored private var prompt: MiniAppPrompt?
 
     func refreshAIStatus() {
@@ -252,7 +212,6 @@ final class OrbitModel {
         try factory().provider(kind, model: aiSettings.model(for: kind))
     }
 
-    /// Apple Intelligence gets one repair round: each round is a full generation on the device. It writes layouts only.
     func makeGenerator() throws -> MiniAppGenerator {
         let kind = try factory().resolve(aiSettings.provider).get()
         let onDevice = kind == .appleIntelligence
@@ -260,8 +219,6 @@ final class OrbitModel {
                                 webApps: !onDevice, executorTools: executor.toolSearch(), renderProbe: WebRenderProbe())
     }
 
-    /// The chat for the selected provider; demo mode answers from the demo values without a network. `fast`: the
-    /// provider's fast model, for prompts typed on the home screen.
     func makeChatEngine(fast: Bool = false) throws -> any ChatEngine {
         let data = OrbitChatData(model: self)
         if demoMode { return DemoChat.engine(data: data) }
@@ -274,8 +231,6 @@ final class OrbitModel {
         aiSettings.fastModel(for: kind, fallback: kind.fastModel(in: modelCache.entry(for: kind)?.models ?? []))
     }
 
-    /// The chat's `read_data`: reads what the keys need now (Health keys no mini-app shows yet included), then
-    /// resolves them like a mini-app. Values stay on the device unless the chat sends them to the selected provider.
     func readChatData(_ keys: [String]) async -> (readings: [DataReading], context: DataContext) {
         let known = keys.filter { DataCatalog.binding(for: $0) != nil }
         if demoMode {
@@ -295,7 +250,6 @@ final class OrbitModel {
         AIProviderFactory.systemModel.availability
     }
 
-    /// Fetches the provider's models and caches them; demo mode answers with sample models.
     func refreshModels(_ kind: AIProviderKind) async throws -> [AIModelInfo] {
         let models = demoMode ? DemoAI.models : try await factory().modelListing(kind).models()
         modelCache.store(models, for: kind)
@@ -317,7 +271,6 @@ final class OrbitModel {
         miniApps.first { $0.id == id }
     }
 
-    /// Called at every launch, also when HealthKit wakes the app in the background.
     func launched() {
         guard !demoMode else { return }
         steps.startObserving()
@@ -327,7 +280,6 @@ final class OrbitModel {
     func becameActive() async {
         if demoMode {
             publish(DataSnapshot.steps(6_843, at: .now))
-            // The Water example's ring.
             if snapshot.points["health.dietaryWater.today"] == nil {
                 publish(["health.dietaryWater.today": DataPoint(.number(1_250), updatedAt: .now)])
             }
@@ -349,7 +301,6 @@ final class OrbitModel {
         systemData.startLiveUpdates()
     }
 
-    /// After a permission dialog: read the sources that became available.
     func dataAccessChanged() async {
         guard !demoMode else { return }
         await readHealth()
@@ -363,11 +314,9 @@ final class OrbitModel {
         reloadWidgetsIfNeeded(force: true)
     }
 
-    /// `replacing`: keys a Health read answered; one without a value lost it (deleted, access revoked).
     private func publish(_ points: [String: DataPoint], replacing answered: Set<String> = []) {
         let changed = snapshot.replace(answered, with: points)
         snapshotChanged()
-        // Not the step counter's read time: every read publishes again, and a page re-reads when told of a change.
         if changed.contains(where: { $0 != DataKey.stepsUpdated && WebDataSource.isHealthKey($0) }) {
             NotificationCenter.default.post(name: .orbitHealthDataChanged, object: nil)
         }
@@ -398,7 +347,6 @@ final class OrbitModel {
     }
 }
 
-/// The chat's data source on the app's model.
 struct OrbitChatData: ChatDataSource {
     let model: OrbitModel
 
@@ -411,7 +359,6 @@ struct OrbitChatData: ChatDataSource {
     }
 }
 
-/// Screenshots of "KI-Anbieter" with a model list: an Anthropic key and sample models kept in memory.
 private enum DemoAI {
     static let keys: any APIKeyStore = {
         let store = MemoryAPIKeyStore()
@@ -443,11 +390,9 @@ private final class MemoryAPIKeyStore: APIKeyStore, @unchecked Sendable {
 }
 
 extension Notification.Name {
-    /// Health or step values in the snapshot changed; open web apps get "orbit-data-changed".
     static let orbitHealthDataChanged = Notification.Name("OrbitHealthDataChanged")
 }
 
-/// A web app's Health reads: the same reader, keys and permission as layouts and the chat's `read_data`.
 extension OrbitModel: WebHealth {
     var access: HealthAccessState { demoMode ? .requested : health.state }
 

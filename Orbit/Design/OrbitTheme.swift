@@ -1,18 +1,12 @@
 import SwiftUI
 
-/// One style layer: every screen reads its colors, surfaces, radii and clock type from here. Values follow
-/// docs/design/tokens.json from the design concept in PR #4 (closed; commit bee2bfb).
 struct OrbitTheme: Equatable {
     var night: Bool
 
-    // MARK: Colors
-
     var accent: Color { night ? Color(hex: 0xB9A6FF) : Color(hex: 0x6A4DF0) }
 
-    /// Text and symbols on an accent fill.
     var onAccent: Color { night ? Color(hex: 0x1D1934) : .white }
 
-    /// Green, only for steps and the "active" state.
     var ok: Color { night ? Color(hex: 0x5BE39A) : Color(hex: 0x1FA463) }
 
     var primary: Color { night ? Color(hex: 0xF3F1FF) : Color(hex: 0x1D1934) }
@@ -20,26 +14,19 @@ struct OrbitTheme: Equatable {
     var secondary: Color { primary.opacity(night ? 0.72 : 0.62) }
     var tertiary: Color { primary.opacity(0.42) }
 
-    /// Glass tint of panels such as the sidebar, dock and chips.
     var panelFill: Color { night ? Color(hex: 0x141838, opacity: 0.52) : Color.white.opacity(0.62) }
 
-    /// The prompt field: the brightest surface on home.
     var fieldFill: Color { night ? Color(hex: 0x1E2248, opacity: 0.68) : Color.white.opacity(0.82) }
 
-    /// App windows are nearly opaque so they stand apart from the system around them.
     var windowFill: Color { night ? Color(hex: 0x171B3F, opacity: 0.9) : Color(hex: 0xF8F6FF, opacity: 0.92) }
 
-    /// A row or card inside a window.
     var rowFill: Color { night ? Color.white.opacity(0.07) : Color.white.opacity(0.75) }
 
     var edge: Color { night ? Color.white.opacity(0.14) : Color.white.opacity(0.75) }
 
     var shadow: Color { night ? Color(hex: 0x000014, opacity: 0.35) : Color(hex: 0x463278, opacity: 0.16) }
 
-    /// Dims home behind the drawer.
     var scrim: Color { Color.black.opacity(night ? 0.45 : 0.22) }
-
-    // MARK: Shape
 
     var fieldRadius: CGFloat { 16 }
     var panelRadius: CGFloat { 20 }
@@ -49,9 +36,6 @@ struct OrbitTheme: Equatable {
     var appIconRadius: CGFloat { 14 }
     var sidebarWidth: CGFloat { 236 }
 
-    // MARK: Type
-
-    /// A bold, tight clock.
     func clockFont(_ size: CGFloat) -> Font {
         .system(size: size, weight: .bold)
     }
@@ -76,7 +60,6 @@ enum OrbitSurfaceKind {
     case panel, field, window, row
 }
 
-/// Frosted glass with the theme's edge and shadow.
 private struct OrbitSurface<S: InsettableShape>: ViewModifier {
     let kind: OrbitSurfaceKind
     let shape: S
@@ -116,7 +99,6 @@ extension View {
     }
 }
 
-/// The Orbit mark: the app icon itself (light and dark variants), with the icon's rounded corners.
 struct OrbitLogo: View {
     var size: CGFloat = 22
 
@@ -130,8 +112,6 @@ struct OrbitLogo: View {
     }
 }
 
-/// The round menu button (☰) that opens the drawer or brings back the collapsed sidebar, with a dot when a status
-/// needs attention.
 struct OrbitButton: View {
     let needsAttention: Bool
     let action: () -> Void
@@ -158,13 +138,10 @@ struct OrbitButton: View {
     }
 }
 
-/// A mini-app's icon: a rounded square.
 struct OrbitAppIcon: View {
-    /// An SF Symbol name, or an emoji (shortcuts may use one).
     let symbol: String
     let tint: Color
     var size: CGFloat = 44
-    /// The App Store app's or website's icon that shows instead, once downloaded.
     var artwork: Artwork?
     var badge: ShortcutBadge?
     var badgeSize: CGFloat = 20
@@ -235,7 +212,6 @@ extension AppShortcut {
     }
 }
 
-/// A launcher-style icon that is not a mini-app (Apps, New, Settings): the theme's surface with a symbol.
 struct OrbitSystemIcon: View {
     let symbol: String
     var size: CGFloat = 44
@@ -258,7 +234,6 @@ struct OrbitSystemIcon: View {
     }
 }
 
-/// A small colored dot and text, as status lines show them.
 struct StatusDot: View {
     let text: String
     let color: Color

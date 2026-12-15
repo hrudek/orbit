@@ -3,21 +3,15 @@ import HealthKit
 import Observation
 import os
 
-/// Health access for mini-apps: one request for every type, reading the keys the stored mini-apps
-/// use, and observers that wake the app when their data changes.
 @MainActor
 @Observable
 final class HealthAccess {
     typealias State = HealthAccessState
 
     private(set) var state: State = HealthReader.isAvailable ? .notRequested : .unavailable
-    /// Keys read at least once since launch; only these can be reported as having no data.
     private(set) var readKeys: Set<String> = []
-    /// Whether "Medikamente & Sehhilfen freigeben" was tapped on this device. iOS never tells which
-    /// medications and prescriptions were shared.
     private(set) var recordsRequested = UserDefaults.standard.bool(forKey: HealthAccess.recordsRequestedKey)
     private static let recordsRequestedKey = "health.recordsRequested"
-    /// The values read and the keys the read answered; an answered key without a value has none now.
     var publish: ([String: DataPoint], Set<String>) -> Void = { _, _ in }
 
     @ObservationIgnored private let reader = HealthReader()
@@ -29,7 +23,6 @@ final class HealthAccess {
         state = await reader.authorizationRequested() ? .requested : .notRequested
     }
 
-    /// "Alle Health-Daten freigeben": iOS shows its own sheet once per new type.
     func requestAccess(thenRead keys: Set<String>) async {
         guard state != .unavailable else { return }
         do {
@@ -41,7 +34,6 @@ final class HealthAccess {
         await refresh(keys)
     }
 
-    /// "Medikamente & Sehhilfen freigeben": iOS shows a sheet per type where the owner picks what to share.
     func requestRecordAccess(thenRead keys: Set<String>) async {
         guard state != .unavailable else { return }
         await reader.requestPerObjectAuthorization()
@@ -50,7 +42,6 @@ final class HealthAccess {
         await refresh(keys)
     }
 
-    /// Reads `keys`. Before the Health step only medications and prescriptions can have data.
     func refresh(_ keys: Set<String>) async {
         guard state == .requested || recordsRequested else { return }
         let sources = DataCatalog.healthSources(in: keys)
@@ -60,7 +51,6 @@ final class HealthAccess {
         publish(read.points, read.answered(Set(sources.keys)))
     }
 
-    /// Registers observers with hourly background delivery for the types behind `keys`, once per type.
     func observe(_ keys: Set<String>) {
         guard state == .requested || recordsRequested else { return }
         observedKeys.formUnion(keys)
@@ -90,7 +80,6 @@ final class HealthAccess {
     }
 }
 
-/// HealthKit's observer completion handler is not marked Sendable but may be called from any thread.
 private struct ObserverDone: @unchecked Sendable {
     let call: () -> Void
 

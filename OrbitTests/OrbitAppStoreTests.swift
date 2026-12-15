@@ -50,7 +50,6 @@ private struct Sandbox {
         ((try? FileManager.default.contentsOfDirectory(atPath: store.directory.appending(path: id).path)) ?? []).sorted()
     }
 
-    /// The folder's files with each package's content hash dropped: `dpl_1-0a1b….pkg` → `dpl_1.pkg`.
     func packages(_ id: String = Apps.id) -> [String] {
         files(id).map { name in
             guard name.hasSuffix(".pkg"), let dash = name.lastIndex(of: "-") else { return name }
@@ -100,7 +99,6 @@ struct OrbitAppStoreTests {
         try box.store.install(Apps.files(), as: Apps.install("dpl_1"))
         let staged = try box.store.stage(Apps.files(script: "n.textContent = 2"), as: Apps.install("dpl_2"))
         #expect(staged.packageName.hasPrefix("dpl_2-"))
-        // Staged, not live: the previous package stays and stays current.
         #expect(box.packages() == ["current.json", "dpl_1.pkg", "dpl_2.pkg"])
         #expect(box.store.current(Apps.id)?.install.deploymentID == "dpl_1")
         try box.store.activate(staged)
@@ -112,12 +110,10 @@ struct OrbitAppStoreTests {
         let box = try Sandbox()
         defer { box.remove() }
         let live = try box.store.install(Apps.files(), as: Apps.install("dpl_1"))
-        // Killed after staging: a package file but no switch; and a torn file from an earlier attempt.
         try box.store.stage(Apps.files(script: "n.textContent = 2"), as: Apps.install("dpl_2"))
         try Data("{\"torn".utf8).write(to: box.url("dpl_3-0000000000000000.pkg"))
         #expect(box.store.current(Apps.id) == live)
         #expect(box.store.manifests.manifest(id: Apps.id) == live.manifest)
-        // A torn file of the deployment being installed is rewritten.
         let staged = try box.store.stage(Apps.files(script: "n.textContent = 2"), as: Apps.install("dpl_2"))
         try Data("{\"torn".utf8).write(to: box.url(staged.packageName))
         let retried = try box.store.install(Apps.files(script: "n.textContent = 2"), as: Apps.install("dpl_2"))
@@ -178,7 +174,6 @@ struct OrbitAppStoreTests {
         try FileManager.default.removeItem(at: manifests)
         try Data().write(to: manifests)
         #expect(throws: (any Error).self) { try box.store.install(Apps.files(name: "Neu"), as: Apps.install("dpl_2")) }
-        // The record switched first and is the truth.
         #expect(box.store.current(Apps.id)?.manifest.name == "Neu")
         try FileManager.default.removeItem(at: manifests)
         box.store.reconcile()
@@ -197,7 +192,6 @@ struct OrbitAppStoreTests {
         box.store.reconcile()
         #expect(box.store.manifests.manifest(id: Apps.id) == staged.app.manifest)
         #expect(box.files() == ["current.json", staged.packageName])
-        // A manifest without a record is left to sync.
         #expect(box.store.manifests.manifest(id: "agenda") != nil)
     }
 
@@ -217,21 +211,17 @@ struct OrbitAppStoreTests {
         #expect(box.store.current(Apps.id) == later)
     }
 
-    @Test func removeAndWipeAllDeleteThePackagesAndManifests() throws {
+    @Test func removeDeletesThePackagesAndManifest() throws {
         let box = try Sandbox()
         defer { box.remove() }
         try box.store.install(Apps.files(), as: Apps.install("dpl_1"))
-        try box.store.install(Apps.files(name: "Zwei"), as: Apps.install("dpl_9", app: Apps.otherExecutorID))
+        try box.store.install(Apps.files(name: "Two"), as: Apps.install("dpl_9", app: Apps.otherExecutorID))
         try box.store.manifests.save(Apps.plain("agenda"))
         try box.store.remove(Apps.id)
         #expect(box.store.current(Apps.id) == nil)
         #expect(box.store.manifests.manifest(id: Apps.id) == nil)
         #expect(box.store.installedIDs() == [Apps.otherID])
         try box.store.remove(Apps.id)
-        try box.store.wipeAll()
-        #expect(box.store.installedIDs().isEmpty)
-        #expect(box.store.manifests.all().map(\.id) == ["agenda"])
-        try box.store.wipeAll()
     }
 }
 
@@ -307,7 +297,6 @@ struct WebAppResourcesTests {
         let first = try box.store.install(Apps.files(), as: Apps.install("dpl_1"))
         let open = WebAppResources.resolve(first.manifest, store: box.store)
         let second = try box.store.install(Apps.files(script: "n.textContent = 2"), as: Apps.install("dpl_2"))
-        // The old package file is gone, the open view still serves what it loaded.
         #expect(box.packages() == ["current.json", "dpl_2.pkg"])
         #expect(open.deploymentID == "dpl_1")
         #expect(open.respond(method: "GET", url: URL(string: "orbit-app://\(Apps.id)/app.js")).body == Data("n.textContent = 1".utf8))

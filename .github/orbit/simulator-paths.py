@@ -15,7 +15,6 @@ SIMULATOR_FILES = {
     '.github/orbit/simulator.sh',
     '.github/orbit/simulator-paths.py',
 }
-# Only the extended tests build these: the Apple-only unit tests (the OrbitTests scheme) and the extended job.
 EXTENDED_FILES = {
     'OrbitTests/HealthKitTests.swift',
     'OrbitTests/PermissionMappingTests.swift',
@@ -40,7 +39,6 @@ def project_paths(project_yml):
 def needs_simulator(path, project=frozenset()):
     if path in project:
         return True
-    # OrbitTests only runs on Linux (Package.swift).
     if path.endswith('.md') or path in LINUX_ONLY or path.startswith('OrbitTests/'):
         return False
     top, _, rest = path.partition('/')

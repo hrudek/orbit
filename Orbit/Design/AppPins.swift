@@ -1,6 +1,5 @@
 import Foundation
 
-/// Where a mini-app can be pinned: the dock on home, or the sidebar and drawer.
 enum PinPlace: String, Codable, CaseIterable, Sendable {
     case dock
     case sidebar
@@ -12,13 +11,11 @@ enum PinPlace: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// The short note after a pin change.
     func confirmation(_ name: String, pinned: Bool) -> String {
         pinned ? "Pinned “\(name)” to \(title)" : "Unpinned “\(name)” from \(title)"
     }
 }
 
-/// What a pin points at: a mini-app or a shortcut to another app. Saved as `miniapp:<id>` or `shortcut:<id>`.
 struct PinRef: Hashable, Codable, Sendable, CustomStringConvertible {
     enum Kind: String, Sendable {
         case miniApp = "miniapp"
@@ -71,10 +68,7 @@ enum PinError: LocalizedError, Equatable {
     }
 }
 
-/// Two ordered lists of apps (mini-apps and shortcuts), one per place, in pin order. Nothing is pinned on its
-/// own; a pin whose app is missing (deleted elsewhere, not synced yet) stays but isn't shown.
 struct AppPins: Codable, Equatable, Sendable {
-    /// What the dock fits.
     static let dockLimit = 4
 
     var dock: [PinRef] = []
@@ -88,7 +82,6 @@ struct AppPins: Codable, Equatable, Sendable {
         ids(place).contains(ref)
     }
 
-    /// The pinned mini-apps that exist, in pin order.
     func miniApps(_ place: PinPlace, from apps: [MiniAppManifest]) -> [MiniAppManifest] {
         let byID = Dictionary(apps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return ids(place).compactMap { $0.kind == .miniApp ? byID[$0.id] : nil }.filter { !$0.isWidgetOnly }
@@ -100,7 +93,6 @@ struct AppPins: Codable, Equatable, Sendable {
         }
     }
 
-    /// Appends the app; pinning it again changes nothing. A full dock and a widget-only mini-app refuse.
     mutating func pin(_ ref: PinRef, to place: PinPlace, miniApps: [MiniAppManifest] = []) throws(PinError) {
         if ref.kind == .miniApp, miniApps.contains(where: { $0.id == ref.id && $0.isWidgetOnly }) { throw .widgetOnly }
         guard !isPinned(ref, to: place) else { return }
@@ -120,29 +112,13 @@ struct AppPins: Codable, Equatable, Sendable {
         }
     }
 
-    /// A deleted app leaves both places.
     mutating func remove(_ ref: PinRef) {
         for place in PinPlace.allCases {
             unpin(ref, from: place)
         }
     }
-
-    mutating func move(in place: PinPlace, fromOffsets source: IndexSet, toOffset destination: Int) {
-        var ids = ids(place)
-        let moving = source.sorted().map { ids[$0] }
-        let before = source.filter { $0 < destination }.count
-        for index in source.sorted(by: >) {
-            ids.remove(at: index)
-        }
-        ids.insert(contentsOf: moving, at: destination - before)
-        switch place {
-        case .dock: dock = ids
-        case .sidebar: sidebar = ids
-        }
-    }
 }
 
-/// Keeps the pins in UserDefaults (this phone only, like the wallpaper).
 struct AppPinStore {
     static let key = "OrbitPins"
     let defaults: UserDefaults
@@ -151,13 +127,11 @@ struct AppPinStore {
         self.defaults = defaults
     }
 
-    /// The saved pins. The first run with pins keeps home as it was: the mini-apps the dock showed (the first
-    /// ones) become dock pins, and the sidebar starts empty.
     func load(migrating apps: [MiniAppManifest]) -> AppPins {
         if let data = defaults.data(forKey: Self.key), let pins = try? JSONDecoder().decode(AppPins.self, from: data) {
             return pins
         }
-        let pins = AppPins(dock: apps.prefix(AppPins.dockLimit).map { .miniApp($0.id) })
+        let pins = AppPins(dock: apps.filter { !$0.isWidgetOnly }.prefix(AppPins.dockLimit).map { .miniApp($0.id) })
         save(pins)
         return pins
     }
@@ -168,6 +142,5 @@ struct AppPinStore {
         }
     }
 
-    /// Screenshots and demos: Steps on the dock, Sleep in the sidebar.
     static let demo = AppPins(dock: [.miniApp("steps")], sidebar: [.miniApp("sleep")])
 }

@@ -1,6 +1,5 @@
 import Foundation
 
-/// Screenshots and demos (`-OrbitDemoData YES`): every source reads as allowed, nothing asks iOS.
 @MainActor
 final class DemoSystemDataReaders: SystemDataReading {
     func access(_ source: Permission) async -> DataAccess { source == .health ? .requested : .granted }

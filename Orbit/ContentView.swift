@@ -2,76 +2,47 @@ import SwiftUI
 
 struct ContentView: View {
     let model: OrbitModel
-    /// Home is the root; mini-apps open on top full screen, Apps, Settings and settings pages as windows.
     @State private var path: [OrbitDestination] = []
     @State private var drawerOpen = false
-    /// How far the edge swipe has pulled the drawer, or the pinnable sidebar, out while the finger is down.
     @State private var drawerPull: CGFloat?
-    /// A finger is dragging on home. Resets when the drag ends or is cancelled, which `onEnded` doesn't report.
     @GestureState private var homeDragging = false
-    /// The display turned or folded during the edge swipe: it stays cancelled until the finger lifts.
     @State private var swipeCancelled = false
-    /// The pull is sliding back out; a second slide-back would end it early.
     @State private var pullSettling = false
-    /// How far the finger pushes the open drawer back in, while it is down.
     @State private var drawerPush: CGFloat?
-    /// A finger is pushing the open drawer. Resets when the drag ends or is cancelled, which `onEnded` doesn't report.
     @GestureState private var drawerPushing = false
-    /// A mini-app is open or still zooming back into its icon: the pinned sidebar is drawn inside home then,
-    /// so the app covers it instead of the sidebar moving away.
     @State private var appCovering = false
-    /// Mini-app screens on screen, counted by `onAppear` and `onDisappear`.
     @State private var appScreens = 0
-    /// The sidebar can be pinned beside home: the inner display in landscape.
     @State private var sidebarPinnable = false
     @State private var prompt = ""
     @AppStorage(Appearance.wallpaperKey) private var wallpaper = WallpaperChoice.automatic
-    /// The inner display's sidebar is hidden in landscape; home takes the full width.
     @AppStorage("OrbitSidebarCollapsed") private var sidebarCollapsed = false
     @State private var widgetPreview: MiniAppManifest?
     @State private var composer: MiniAppComposer?
-    /// The chat behind the prompt field, and the builder it opens on top of itself.
     @State private var chat: ChatSession?
     @State private var chatComposer: MiniAppComposer?
-    /// A prompt command that finished at once shows this pill instead of the chat.
     @State private var instantResult: InstantResult?
-    /// A prompt that only asked to delete something: its confirmation shows as a small dialog, not the chat.
     @State private var confirmingDelete: ChatSession?
-    /// The chat whose first prompt the fast model is reading: "Working …" until it settles.
     @State private var working: ChatSession?
-    /// The list of background builds.
     @State private var buildsShown = false
     @State private var buildsComposer: MiniAppComposer?
-    /// The status of a build a coding agent runs, from the pill.
     @State private var agentBuild: MiniAppBuild?
-    /// The app a build just opened: its bar offers "Discard".
     @State private var justBuilt: String?
-    /// Failed background builds already shown or left in the Builds list, so each pops up once.
     @State private var seenFailures: Set<UUID> = []
     @State private var deleting: MiniAppManifest?
-    /// A conflicting mini-app whose Executor version waits for confirmation before it replaces, or deletes, the phone's.
     @State private var versionsApp: MiniAppManifest?
     @State private var failure: String?
-    /// Pinning to a full dock.
     @State private var pinNotice: String?
-    /// The short note after a pin change.
     @State private var pinNote: PinNote?
-    /// The add or edit sheet for a shortcut to another app.
     @State private var shortcutEditor: ShortcutEditorRequest?
     @State private var deletingShortcut: AppShortcut?
-    /// A shortcut whose app didn't open.
     @State private var launchNotice: String?
     @Environment(\.openURL) private var openURL
     @State private var offerDataAccess = false
-    /// Logs open as a sheet: the screen brings its own navigation, toolbar and search.
     @State private var logsShown = false
-    /// Whether the iPhone Duo's system bar hosts the toolbar items, handed to sheets through the environment.
     @State private var hasSystemColumn = false
-    /// The width of the Duo's system column at the trailing edge of the inner display, 0 elsewhere.
     @State private var systemColumnWidth: CGFloat = 0
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Launcher icons on home are where mini-apps zoom out of.
     @Namespace private var miniAppZoom
 
     private var theme: OrbitTheme {
@@ -80,18 +51,10 @@ struct ContentView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            // The inner (unfolded) display is big in both orientations (about 700 × 1000 pt); the outer display
-            // and a phone, also in landscape, are not.
-            // The keyboard counts as a bottom safe-area inset, so the height is measured with it: an open keyboard
-            // must not turn the inner display narrow and close the sidebar.
             let height = geometry.size.height + geometry.safeAreaInsets.bottom
             let wide = min(geometry.size.width, height) >= 560 && geometry.size.width >= 600
-            // The iPhone Duo's system column is a trailing inset in portrait, which other iPhones don't have.
             let innerColumn = wide || (geometry.safeAreaInsets.trailing > 20 && geometry.size.height > geometry.size.width)
-            // On the Duo the system bar hosts the toolbar items on every display, as a top bar on the cover display.
             let column = innerColumn || SystemBar.isDuo
-            // The sidebar is pinned beside home only on the inner display in landscape; in portrait it is
-            // the drawer, as on the outer display.
             let pinnable = wide && geometry.size.width > height
             shell(wide: wide, pinnable: pinnable, column: column, size: geometry.size, top: geometry.safeAreaInsets.top)
                 .overlay(alignment: .bottom) {
@@ -103,8 +66,6 @@ struct ContentView: View {
                 .animation(.smooth, value: pinNote?.id)
                 .sensoryFeedback(.selection, trigger: pinNote?.id) { _, new in new != nil }
                 .onChange(of: column, initial: true) { _, visible in hasSystemColumn = visible }
-                // On the inner display the column sits at the trailing edge; the safe area does not always report
-                // it (in landscape it reads 0), so the Duo reserves at least the column's own width.
                 .onChange(of: columnWidth(geometry, inner: innerColumn), initial: true) { _, width in
                     systemColumnWidth = width
                 }
@@ -127,7 +88,6 @@ struct ContentView: View {
                     }
                 }
                 .onChange(of: drawerPushing) { _, pushing in
-                    // A normal release has already settled in `onEnded`; this catches a cancelled push.
                     guard !pushing, drawerPush != nil else { return }
                     Task { @MainActor in
                         guard !drawerPushing, drawerPush != nil else { return }
@@ -167,7 +127,6 @@ struct ContentView: View {
                     openBuilt(id, new: composer.original == nil)
                 }
             }
-            // Executor's approval pauses from the chat's tool calls show on top of the chat.
             .modifier(ExecutorApprovalAlert(executor: model.executor))
             .environment(\.orbitTheme, theme)
             .environment(\.orbitSystemColumn, hasSystemColumn)
@@ -288,12 +247,9 @@ struct ContentView: View {
     }
 
     @ViewBuilder private func shell(wide: Bool, pinnable inner: Bool, column: Bool, size: CGSize, top: CGFloat) -> some View {
-        // The layout keeps the pinned sidebar while a mini-app is open, so nothing behind the app moves: the
-        // app zooms over home and the panel. Over the app the edge swipe and menu open the drawer instead.
         let shown = inner && !sidebarCollapsed
         let pinnable = inner && !miniAppOpen
         let pinned = pinnable && !sidebarCollapsed
-        // The edge swipe pulls the pinned sidebar itself out; on release it stays pinned or slides back.
         let pulled = pinnable && drawerPull != nil
         let panelWidth = theme.sidebarWidth
         let inset = shown ? panelWidth : 0
@@ -332,12 +288,10 @@ struct ContentView: View {
                         }
                         .frame(maxWidth: 260)
                         .frame(minHeight: 44)
-                        // The menu button sits in the top-leading corner; the pill stays centered between equal margins.
                         .padding(.horizontal, shown ? 0 : 72)
                         .animation(.smooth, value: model.builds.background.map(\.state))
                         .animation(.smooth, value: instantResult?.id)
                         .animation(.smooth, value: working?.id)
-                        // A confirmation or a choice while the fast model works: the chat shows it.
                         .onChange(of: working?.messages.last?.card) { _, card in
                             guard card != nil, let session = working else { return }
                             working = nil
@@ -351,7 +305,6 @@ struct ContentView: View {
                         }
                     }
                     .containerBackground(.clear, for: .navigation)
-                    // Inline like a mini-app's bar, so the navigation bar keeps one height across pushes.
                     .navigationBarTitleDisplayMode(.inline)
                     .modifier(systemColumn(visible: column))
                     .environment(\.miniAppZoom, miniAppZoom)
@@ -388,30 +341,20 @@ struct ContentView: View {
             if pinned && drawerOpen { setDrawer(false) }
         }
         .onChange(of: miniAppOpen) { _, open in
-            // The zoom out of the icon starts over the panel where it is; it moves back on top only once the app
-            // has zoomed back in, from `onDisappear` of the app.
             if open {
                 setAppCovering(true)
             } else if appScreens == 0 {
-                // The app never got on screen, so no `onDisappear` will move the panel back.
                 setAppCovering(false)
             }
         }
     }
 
-    /// Moves the pinned sidebar between the top of the window and inside home, where an open mini-app
-    /// covers it. Both sit in the same place (see `pinnedPanel(top:)`), so the swap is instant.
     private func setAppCovering(_ covering: Bool) {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { appCovering = covering }
     }
 
-    /// The sidebar flush with the top, bottom and leading edges, frosted over the wallpaper, with a line only on
-    /// its trailing edge; the rows stay inside the safe area. The keyboard slides over it instead of squeezing it.
-    /// `top` is the window's own top inset. Inside home the safe area also holds the navigation bar, which on the
-    /// iPhone Duo is visible (its items go to the system column) and would push the rows down; the panel there
-    /// moved back up after a mini-app closed. With the window's inset the rows sit in the same place in both.
     private func pinnedPanel(top: CGFloat) -> some View {
         OrbitSidebar(content: sidebarContent, collapse: { setSidebarCollapsed(true) })
             .safeAreaPadding(.top, top)
@@ -434,15 +377,10 @@ struct ContentView: View {
             .ignoresSafeArea(.keyboard)
     }
 
-    /// A mini-app is on screen, full screen over home and the sidebar.
     private var miniAppOpen: Bool {
         path.last?.coversSidebar ?? false
     }
 
-    /// A thin strip along the left edge over a full-screen mini-app: its swipe pulls the drawer out. It takes the
-    /// touches there, so the app's own content, a web view included, never sees the swipe and keeps all of its
-    /// gestures everywhere else. Kept narrow, since taps on it never reach the app. VoiceOver offers it as the
-    /// menu button.
     private func appEdge(width: CGFloat) -> some View {
         Color.clear
             .frame(width: OrbitSpacing.s)
@@ -460,16 +398,12 @@ struct ContentView: View {
         min(320, size.width * 0.84)
     }
 
-    /// The swipe from the left edge works on home, Apps and the Settings list only: not in a pushed window, where the
-    /// system swipes back, not under a sheet, and in landscape on the inner display only while the sidebar is collapsed.
     private func edgeSwipeEnabled(pinnable: Bool) -> Bool {
         (!pinnable || sidebarCollapsed) && !drawerOpen && (path.isEmpty || path == [.apps] || path == [.settings])
             && composer == nil && widgetPreview == nil
             && agentBuild == nil && !logsShown && !offerDataAccess
     }
 
-    /// Pulls the drawer, or in landscape on the inner display the pinned sidebar, out with the finger from
-    /// the left edge; it opens past 40 % or on a quick flick, else slides back.
     private func edgeSwipe(width: CGFloat, pinnable: Bool) -> some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .updating($homeDragging) { _, dragging, _ in dragging = true }
@@ -498,29 +432,23 @@ struct ContentView: View {
             }
     }
 
-    /// The display turned or folded: a swipe in progress stops until the finger lifts.
     private func cancelSwipe() {
         drawerPull = nil
         drawerPush = nil
         swipeCancelled = homeDragging
     }
 
-    /// Slides a pulled drawer or sidebar back out: the swipe stopped short, or the drag was cancelled.
     private func settleBackIfPulled() {
         guard drawerPull != nil, !pullSettling else { return }
         pullSettling = true
         withAnimation(motion) {
             drawerPull = 0
         } completion: {
-            // A new swipe that began while sliding back keeps its pull.
             if !homeDragging { drawerPull = nil }
             pullSettling = false
         }
     }
 
-    /// `pulled` is how far the edge swipe has pulled the drawer out, while the finger is down. Scrim and drawer
-    /// carry a z-index: a view leaving a ZStack otherwise drops behind its siblings and seems to vanish instead of
-    /// sliding out.
     @ViewBuilder private func drawer(width: CGFloat, pulled: CGFloat?) -> some View {
         if drawerOpen || pulled != nil {
             let push = drawerPush ?? 0
@@ -546,8 +474,6 @@ struct ContentView: View {
         }
     }
 
-    /// Pushes the open drawer back in with the finger: it follows to the left and on release closes past 40 % or
-    /// on a quick flick, else slides back open.
     private func drawerPushGesture(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 8)
             .updating($drawerPushing) { _, pushing, _ in pushing = true }
@@ -567,8 +493,6 @@ struct ContentView: View {
             }
     }
 
-    /// The trailing width the Duo's system column takes: on the inner display at least the column itself, elsewhere
-    /// nothing (on the cover display the system bar is a top bar).
     private func columnWidth(_ geometry: GeometryProxy, inner: Bool) -> CGFloat {
         guard inner else { return 0 }
         let inset = geometry.safeAreaInsets.trailing
@@ -594,7 +518,6 @@ struct ContentView: View {
                        unpin: { unpin($0, from: .sidebar) })
     }
 
-    /// The dot on the menu button: Executor needs a new sign-in or the AI flow has no provider.
     private var needsAttention: Bool {
         model.executor.needsSignIn || model.aiProvider == nil
     }
@@ -617,8 +540,6 @@ struct ContentView: View {
         notePin(ref, place, pinned: false)
     }
 
-    /// Home shows it in the status pill's place; windows and mini-apps at the bottom, clear of their header and the
-    /// Duo's top system bar.
     private func pinConfirmation(_ note: PinNote, from edge: Edge) -> some View {
         PinConfirmation(note: note, edge: edge) {
             if pinNote?.id == note.id { pinNote = nil }
@@ -630,7 +551,6 @@ struct ContentView: View {
         pinNote = PinNote(text: place.confirmation(name, pinned: pinned), pinned: pinned)
     }
 
-    /// A mini-app opens full screen; a shortcut opens its app, or says why it couldn't.
     private func launch(_ app: LauncherApp) {
         switch app {
         case .miniApp(let manifest):
@@ -652,7 +572,6 @@ struct ContentView: View {
         }
     }
 
-    /// The menu button: the drawer, or in landscape on the inner display the collapsed sidebar.
     private func openOrbit(pinnable: Bool) {
         if pinnable && sidebarCollapsed {
             setSidebarCollapsed(false)
@@ -667,7 +586,6 @@ struct ContentView: View {
         }
     }
 
-    /// Drawer and sidebar movement; a short fade with Reduce Motion.
     private var motion: Animation {
         OrbitMotion.animation(reduceMotion: reduceMotion)
     }
@@ -691,7 +609,6 @@ struct ContentView: View {
         }
     }
 
-    /// Back only when it differs from Home: a step back inside a web app, or a pop that leaves a window open.
     private var canGoBack: Bool {
         webAppWithHistory != nil || path.count >= 2
     }
@@ -709,8 +626,6 @@ struct ContentView: View {
         }
     }
 
-    /// Back to home from anywhere: closes a full-screen mini-app and every window, the sheets, dialogs, the
-    /// drawer and the keyboard. Only the data-access onboarding stays, so it still gets its answer.
     private func goHome() {
         KeyboardState.dismiss()
         widgetPreview = nil
@@ -730,11 +645,7 @@ struct ContentView: View {
         path.removeAll()
     }
 
-    /// With a provider whose models call tools, the fast model reads every prompt. Without one, an explicit build
-    /// or change request opens the builder; everything else, questions, chat and commands such as
-    /// "delete Sleep", goes to the chat.
     private func submitPrompt() {
-        // One prompt at a time: the next draft stays in the field until the working one settles.
         guard working == nil else { return }
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
@@ -757,7 +668,6 @@ struct ContentView: View {
         }
     }
 
-    /// Opens the chat, sending `question` when there is one.
     private func ask(_ question: String) {
         let session = ChatSession(apps: { model.miniApps.map(MiniAppRef.init) }, shortcuts: { model.shortcuts },
                                   synced: { model.executor.isConnected },
@@ -814,8 +724,6 @@ struct ContentView: View {
         }
     }
 
-    /// A command that finished, without anything to read, confirm or choose, shows a pill instead of the chat. A
-    /// build went to the builder: the chat opens only under a builder that could not start.
     private func settle(_ session: ChatSession) {
         if session.handedOff {
             if chatComposer != nil { chat = session }
@@ -826,7 +734,6 @@ struct ContentView: View {
         }
     }
 
-    /// Opens the chat, or only the small delete dialog when deleting is all the prompt asked for.
     private func show(_ session: ChatSession) {
         if session.deleteConfirmation != nil {
             confirmingDelete = session
@@ -835,7 +742,6 @@ struct ContentView: View {
         }
     }
 
-    /// Delete in the small dialog: the result shows as the pill, a failure in the chat.
     private func confirmDelete(_ session: ChatSession) {
         guard let message = session.deleteConfirmation else { return }
         let run = session.confirmDelete(in: message)
@@ -972,8 +878,6 @@ struct ContentView: View {
         }
     }
 
-    /// Opens the prompt sheet: empty for a new mini-app, with the manifest for an edit, or already sending
-    /// an instruction from the home field or the Apps search.
     private func compose(_ original: MiniAppManifest?, instruction: String? = nil) {
         if original == nil, let instruction {
             composer = startNewBuild(instruction)
@@ -982,20 +886,17 @@ struct ContentView: View {
         }
     }
 
-    /// Builds a new app behind the home pill, without a sheet. Returns the composer with the error when it could not start.
     private func startNewBuild(_ instruction: String) -> MiniAppComposer? {
         let composer = makeComposer(nil, instruction: nil)
         composer.instruction = instruction
         return composer.submitInBackground() ? nil : composer
     }
 
-    /// A build saved the app: open it full screen, a new one with "Discard" in its bar.
     private func openBuilt(_ id: String, new: Bool) {
         justBuilt = new ? id : nil
         navigate(.miniApp(id))
     }
 
-    /// One background build: open the finished app, show why it failed, or watch it build. Several: the list.
     private func openBuildPill() {
         let builds = model.builds.background
         guard builds.count == 1, let build = builds.first else {
@@ -1025,7 +926,6 @@ struct ContentView: View {
             || shortcutEditor != nil || offerDataAccess
     }
 
-    /// A background build failed: its sheet opens once no other sheet is up, so the problem never hides behind the pill.
     private func showNewFailure() {
         if buildsShown { seenFailures.formUnion(model.builds.background.filter { $0.failure != nil }.map(\.id)) }
         guard !sheetShown,
@@ -1079,7 +979,6 @@ struct ContentView: View {
         }
     }
 
-    /// The one delete path, for the mini-app menu and the chat: Executor and this iPhone.
     private func deleteMiniApp(id: String) async throws {
         try await model.delete(id: id)
         path.removeAll { $0 == .miniApp(id) }
@@ -1119,9 +1018,7 @@ struct ContentView: View {
     }
 }
 
-/// Tells the simulator script (`.github/orbit/simulator.sh`) that a demo launch has opened its route, so it can
-/// screenshot without a fixed wait: `tmp/orbit-ready` in the app's data container, written once the
-/// push, drawer or sheet animation is over.
+// .github/orbit/simulator.sh waits for `tmp/orbit-ready` in the data container before it takes a screenshot.
 enum ScreenshotReadiness {
     static func signal() async {
         try? await Task.sleep(for: .seconds(1.2))
@@ -1163,8 +1060,6 @@ extension Bundle {
     }
 }
 
-/// A prompt that only asked to delete an app or a shortcut: its confirmation as a small alert instead of the chat.
-/// The question ("Delete “Sleep”?") is the title, the rest of the confirmation the message.
 private struct DeleteConfirmationAlert: ViewModifier {
     @Binding var session: ChatSession?
     let confirm: (ChatSession) -> Void

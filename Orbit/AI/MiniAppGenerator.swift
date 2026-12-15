@@ -1,7 +1,5 @@
 import Foundation
 
-/// What a generation writes: a declarative layout (formatVersion 1), a web app (formatVersion 2) or only
-/// widgets (formatVersion 2 without web and layout).
 enum MiniAppFormat: Sendable, Equatable {
     case layout, web, widget
 
@@ -10,16 +8,11 @@ enum MiniAppFormat: Sendable, Equatable {
     }
 }
 
-/// The prompts. The format description and the schema are the app's bundled copies of
-/// `docs/miniapp-format.md` and `docs/miniapp.schema.json`, so the docs stay the only source.
 struct MiniAppPrompt: Sendable {
-    /// Version 1 only: the document without its "Web apps" section, the schema without `web`.
     var formatDocument: String
     var schema: JSONValue
-    /// Version 2: the document's "Web apps" section and the schema for a web app.
     var webDocument: String
     var webSchema: JSONValue
-    /// Widget-only items: the "Widget-only items" section and the version 1 schema without `layout` and `state`.
     var widgetDocument: String
     var widgetSchema: JSONValue
 
@@ -32,7 +25,6 @@ struct MiniAppPrompt: Sendable {
         widgetSchema = Self.widgetOnly(schema)
     }
 
-    /// The validation schema (docs/miniapp.schema.json) without `web`, its `if`/`then`/`else` and formatVersion 2.
     static func versionOne(_ schema: JSONValue) -> JSONValue {
         guard case .object(var root) = schema else { return schema }
         for key in ["if", "then", "else"] { root[key] = nil }
@@ -53,9 +45,6 @@ struct MiniAppPrompt: Sendable {
         return .object(root)
     }
 
-    /// The validation schema for a generated web app: formatVersion 2 with `web` required, and without what
-    /// bridge version 1 cannot use: `layout` (the watch), `state`, `web.actions` and widgets. dataBindings names
-    /// the sources the page reads, one key each.
     static func versionTwo(_ schema: JSONValue) -> JSONValue {
         guard case .object(var root) = schema else { return schema }
         for key in ["if", "then", "else"] { root[key] = nil }
@@ -85,8 +74,6 @@ struct MiniAppPrompt: Sendable {
         return .object(root)
     }
 
-    /// The schema for a widget-only item: the version 1 contract with formatVersion 2, without `layout` and `state`
-    /// (nothing on a widget writes), and at least one widget family.
     static func widgetOnly(_ schema: JSONValue) -> JSONValue {
         guard case .object(var root) = versionOne(schema) else { return schema }
         root["description"] = .string("formatVersion 2 widget-only item. See the Widget-only items section of docs/miniapp-format.md.")
@@ -106,15 +93,12 @@ struct MiniAppPrompt: Sendable {
         return .object(root)
     }
 
-    /// The data key a page lists in dataBindings to read each `orbit.data.get` source.
     static let webSourceKeys = ["calendar.today.count", "reminders.open.count"]
 
-    /// The format document's "Web apps" section.
     static func webSection(of document: String) -> String {
         section("Web apps", of: document)
     }
 
-    /// The format document's `## <title>` section, up to the next one.
     static func section(_ title: String, of document: String) -> String {
         guard let range = sectionRange(title, in: document) else { return "" }
         return String(document[range])
@@ -126,8 +110,6 @@ struct MiniAppPrompt: Sendable {
         return start.lowerBound..<end.lowerBound
     }
 
-    /// The format document as version 1 describes it: no "Web apps", "Widget-only items" or "Package" section
-    /// and no mention of version 2.
     static func versionOne(_ document: String) -> String {
         var text = document
             .replacingOccurrences(of: "(formatVersion 1 and 2, revision 2.1)", with: "(formatVersion 1, revision 1.2)")
@@ -150,7 +132,6 @@ struct MiniAppPrompt: Sendable {
                              schema: try JSONValue.decode(Data(contentsOf: schemaURL)))
     }
 
-    /// The full system prompt: everything, including every action's parameters.
     var system: String {
         system(interactive: true)
     }
@@ -171,8 +152,6 @@ struct MiniAppPrompt: Sendable {
         }
     }
 
-    /// Without `interactive` the Actions section and the schema's per-action parameter rules shrink to a
-    /// list of action ids, which keeps requests that only show data about half as large.
     func system(interactive: Bool) -> String {
         let schemaText = (try? schema(interactive: interactive).encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         return """
@@ -190,7 +169,7 @@ struct MiniAppPrompt: Sendable {
         the data keys in the "Data keys" section of the format description: its fixed keys and \
         health.<type>.<aggregation> for the listed types and their aggregations. List every data key a layout reads in \
         dataBindings (date.now may be omitted; state.<name> keys are declared in state instead).
-        - Write all user-visible text in German. Never hard-code numbers, units or dates that should follow the device: \
+        - Write all user-visible text in English. Never hard-code numbers, units or dates that should follow the device: \
         use template formats such as {health.steps.today:number}, {health.distanceWalkingRunning.today:unit}, \
         {health.sleep.asleep:duration} or {date.now:weekday}. Values with a unit take the unit format.
         - When the request asks to log, track, count, tick off, note or remind, use interactive components with actions \
@@ -200,7 +179,7 @@ struct MiniAppPrompt: Sendable {
         - Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
         - If the request needs data no data key provides (for example calendar events, weather or location), do not \
         build a manifest. Report it instead: call the report_missing_data tool if it is available, otherwise reply with \
-        {"missingData": {"data": "<what is missing, German>", "reason": "<one German sentence why it is needed>", \
+        {"missingData": {"data": "<what is missing>", "reason": "<one sentence why it is needed>", \
         "suggestedKey": "<a data key name that would provide it>"}}. If the available keys cover the request in a \
         reasonable way, build the app.
 
@@ -214,7 +193,6 @@ struct MiniAppPrompt: Sendable {
         """
     }
 
-    /// The system prompt for a widget-only item: the declarative format with only the action ids, and the widget rules.
     var widgetSystem: String {
         let schemaText = (try? widgetSchema.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         return """
@@ -228,13 +206,13 @@ struct MiniAppPrompt: Sendable {
         - The manifest must validate against the JSON Schema below: formatVersion 2, no web, no layout, no state. Use \
         only read-only components and only the data keys in the "Data keys" section of the format description. List \
         every data key a widget reads in dataBindings (date.now may be omitted).
-        - Write all user-visible text in German. Never hard-code numbers, units or dates that should follow the device: \
+        - Write all user-visible text in English. Never hard-code numbers, units or dates that should follow the device: \
         use template formats such as {health.steps.today:number} or {date.now:weekday}.
         - Include systemSmall, and systemMedium, accessoryRectangular or accessoryCircular when they fit the data.
         - Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
         - If the request needs data no data key provides, do not build a manifest. Report it instead: call the \
-        report_missing_data tool if it is available, otherwise reply with {"missingData": {"data": "<what is missing, \
-        German>", "reason": "<one German sentence why it is needed>", "suggestedKey": "<a data key name that would \
+        report_missing_data tool if it is available, otherwise reply with {"missingData": {"data": "<what is missing>", \
+        "reason": "<one sentence why it is needed>", "suggestedKey": "<a data key name that would \
         provide it>"}}.
 
         \(widgetDocument)
@@ -249,7 +227,6 @@ struct MiniAppPrompt: Sendable {
         """
     }
 
-    /// The system prompt for a web app: the rules, the page and the bridge, the "Web apps" section and the schema.
     var webSystem: String {
         let schemaText = (try? webSchema.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         return """
@@ -266,11 +243,11 @@ struct MiniAppPrompt: Sendable {
         - Set "widgets": {}: this app has no widgets. dataBindings lists "calendar.today.count" when the page reads \
         the calendar, "reminders.open.count" when it reads or writes reminders and every Health key it reads; \
         orbit.executor needs no entry.
-        - Write all user-visible text in German. Format dates and numbers with Intl or toLocale* and the device locale \
+        - Write all user-visible text in English. Format dates and numbers with Intl or toLocale* and the device locale \
         (pass undefined), never a fixed locale such as "de-DE".
         - If the request needs iPhone data the page cannot reach (location, contacts, logging to Health …), do not build a \
         manifest and do not fake the data: call the report_missing_data tool if it is available, otherwise reply with \
-        {"missingData": {"data": "<what is missing, German>", "reason": "<one German sentence why it is needed>", \
+        {"missingData": {"data": "<what is missing>", "reason": "<one sentence why it is needed>", \
         "suggestedKey": "<a data key name that would provide it>"}}.
 
         \(Self.webGuide)
@@ -285,7 +262,6 @@ struct MiniAppPrompt: Sendable {
         """
     }
 
-    /// How a page is built and what `window.orbit` offers. One constant so it stays easy to align with the bridge.
     static let webGuide = """
     # The page (web.html)
 
@@ -303,11 +279,11 @@ struct MiniAppPrompt: Sendable {
     2. orbit.executor: the owner's connected services (mail, GitHub, notes, weather …). When a tool under \
     "Connected tools" below fits, use its path and input names. Otherwise the page finds the tool at run time with \
     search, reads its input schema with describe before the first call and builds the input from it. No fitting \
-    tool or a rejected call: a calm German hint.
+    tool or a rejected call: a calm hint.
     3. localStorage and IndexedDB (persistent, one per app): only for the app's own entries and settings.
     4. fetch from a public https API: only for what neither orbit.data nor orbit.executor covers.
     Never invented, sample or hard-coded "real" data. When a source is missing at run time (no access, no matching \
-    tool, "unavailable"), show a calm German hint, not a stand-in.
+    tool, "unavailable"), show a calm hint, not a stand-in.
 
     # window.orbit (bridgeVersion 1)
 
@@ -330,7 +306,7 @@ struct MiniAppPrompt: Sendable {
     - After a write, update the screen right away and read again; orbit.data.subscribe(load) also calls load whenever \
     reminders, calendars or Health values change (in this page, another app or iCloud).
     - Orbit asks for Reminders or Calendar access on the first call. Without it access is "denied", counts are null and \
-    the lists empty: show a calm German hint ("Erlaube Orbit den Zugriff in den Einstellungen"), never "null". Dates \
+    the lists empty: show a calm hint ("Allow Orbit access in Settings"), never "null". Dates \
     Orbit returns are RFC 3339 strings with the device offset; pass them to new Date().
     - await orbit.data.get({source: 'health', keys: ['health.steps.today', 'health.heartRate.latest']}) reads 1 to 24 \
     Health data keys on the device (offline): {source, access, values}; values[key] is {value, text, updatedAt} or \
@@ -343,7 +319,7 @@ struct MiniAppPrompt: Sendable {
     orbit.executor.describe({paths}) to their signatures, orbit.executor.call({path, input}) to the tool's value. \
     An approval asks the user (no: "cancelled"); no connection or a failed tool: "unavailable".
     - A rejected call has error.code "permission_denied", "not_found", "invalid_params", "rate_limited", "unavailable" \
-    or "cancelled": show a short German hint, never a blank page. At most 60 calls in 10 seconds.
+    or "cancelled": show a short hint, never a blank page. At most 60 calls in 10 seconds.
     - orbit.theme is {dark, tint, colors: {background, surface, text, secondary, tint}, radius, fontSize, css}, also \
     CSS variables on <html>: --orbit-bg, --orbit-surface, --orbit-text, --orbit-secondary, --orbit-tint, \
     --orbit-radius, --orbit-font-size. window gets an "orbit-theme" event when it changes (dark mode).
@@ -400,10 +376,10 @@ struct MiniAppPrompt: Sendable {
     - <dialog class="orbit-sheet">, opened with showModal(): a bottom sheet.
     - .orbit-empty (centered hint, an optional <strong> title), .orbit-loading (pulsing placeholder text).
 
-    Reference (from the bundled Agenda app):
-    <h1 class="orbit-title">Heute</h1>
-    <h2 class="orbit-section-header">Erinnerungen</h2>
-    <div class="orbit-list" id="reminders"><p class="orbit-row orbit-loading">Lädt …</p></div>
+    Reference example:
+    <h1 class="orbit-title">Today</h1>
+    <h2 class="orbit-section-header">Reminders</h2>
+    <div class="orbit-list" id="reminders"><p class="orbit-row orbit-loading">Loading …</p></div>
     <script>
     const list = document.getElementById("reminders");
     const el = (tag, className, text) => Object.assign(document.createElement(tag), {className, textContent: text ?? ""});
@@ -420,8 +396,8 @@ struct MiniAppPrompt: Sendable {
       try {
         const data = await orbit.data.get({source: "reminders"});
         list.replaceChildren(...(data.items.length ? data.items.map(row)
-          : [el("div", "orbit-empty", data.access === "denied" ? "Erlaube Orbit den Zugriff in den Einstellungen." : "Alles erledigt.")]));
-      } catch { list.replaceChildren(el("div", "orbit-empty", "Gerade nicht erreichbar.")); }
+          : [el("div", "orbit-empty", data.access === "denied" ? "Allow Orbit access in Settings." : "All done.")]));
+      } catch { list.replaceChildren(el("div", "orbit-empty", "Not reachable right now.")); }
     }
     load(); orbit.data.subscribe(load);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
@@ -434,14 +410,13 @@ struct MiniAppPrompt: Sendable {
     - [ ] One column at 393 px, the width used when unfolded; nothing scrolls sideways, touch targets 44 px, text 13 px \
     or larger.
     - [ ] Data from orbit.data, then orbit.executor; localStorage only for the app's own entries; nothing invented.
-    - [ ] Loading, empty, denied and error states in German; dates and numbers in the device locale.
+    - [ ] Loading, empty, denied and error states in English; dates and numbers in the device locale.
     - [ ] Every action is a visible button or control; nothing depends on hover or swipe.
     """
 
     static let actionsBegin = "<!-- actions:begin -->\n"
     static let actionsEnd = "\n<!-- actions:end -->"
 
-    /// The format document with the generated Actions section replaced by the action ids.
     static func withActionList(_ document: String) -> String {
         guard let begin = document.range(of: actionsBegin), let end = document.range(of: actionsEnd),
               begin.upperBound <= end.lowerBound else { return document }
@@ -450,7 +425,6 @@ struct MiniAppPrompt: Sendable {
         return document.replacingCharacters(in: begin.upperBound..<end.lowerBound, with: list)
     }
 
-    /// Without `interactive` the invocation keeps only the list of action ids, not each action's parameter rules.
     func schema(interactive: Bool) -> JSONValue {
         guard !interactive, case .object(var root) = schema, case .object(var defs)? = root["$defs"],
               case .object(var invocation)? = defs["invocation"] else { return schema }
@@ -460,39 +434,41 @@ struct MiniAppPrompt: Sendable {
         return .object(root)
     }
 
-    /// Words that ask for a mini-app that writes, in English and German (lowercase word prefixes).
-    static let interactiveWords = [
-        "log", "track", "record", "add", "enter", "tap", "button", "count", "counter", "toggle", "checklist", "tick",
-        "note", "form", "input", "save", "remind", "notif", "timer", "schedule", "shortcut", "undo", "drink", "journal",
-        "eintrag", "erfass", "protokoll", "hinzufüg", "zähl", "knopf", "taste", "schalter", "abhak", "liste", "notiz",
-        "eingab", "speicher", "erinner", "benachricht", "kurzbefehl", "rückgängig", "trink", "tagebuch", "notier", "aufschreib",
-    ]
+    static let interactiveWords = ["log", "track", "record", "add", "enter", "tap", "button", "count", "counter",
 
-    /// Whether a request needs the full action reference: the mini-app being changed already has actions or
-    /// state, or the instruction asks for something it would write.
+        "toggle", "checklist", "tick", "note", "form", "input", "save", "remind", "notif", "timer", "schedule",
+
+        "shortcut", "undo", "drink", "journal"] + germanInteractiveWords
+
+    static let germanInteractiveWords: [String] = ["eintrag", "erfass", "protokoll", "hinzufüg", "zähl", "knopf",
+
+        "taste", "schalter", "abhak", "liste", "notiz", "eingab", "speicher", "erinner", "benachricht",
+
+        "kurzbefehl", "rückgängig", "trink", "tagebuch", "notier", "aufschreib"]
+
     static func isInteractive(instruction: String, current: MiniAppManifest?) -> Bool {
         if let current, current.isInteractive || current.state?.isEmpty == false { return true }
         let words = instruction.lowercased().split { !$0.isLetter }
         return words.contains { word in interactiveWords.contains { word.hasPrefix($0) } }
     }
 
-    /// Whole words that ask for a widget, the watch, or an app that logs to Health or keeps counts for widgets: only
-    /// declarative layouts reach widgets and the watch. Ticking off reminders is a web app (the bridge writes them).
     static let layoutWords: Set<String> = [
         "widget", "widgets", "lockscreen", "homescreen", "watch", "complication", "complications",
         "log", "logs", "logging", "track", "tracker", "tracking", "record", "count", "counter", "counting",
         "undo", "journal", "drink", "drinks",
     ]
 
-    /// German stems, matched as word prefixes because German inflects them.
-    static let layoutStems = [
-        "widget", "sperrbildschirm", "homebildschirm", "startbildschirm", "komplikation", "eintrag", "erfass",
-        "protokollier", "zähl", "tagebuch", "notier", "aufschreib", "trinken", "trinke", "trinkt",
-    ]
+    static let layoutStems = ["widget"] + germanLayoutStems
 
-    /// Words that ask for an app: any word ending in "app" or "apps" ("App", "Wetterapp", "Webapp"), a dashboard,
-    /// or one of these.
-    static let appWords: Set<String> = ["anwendung", "anwendungen", "application", "programm"]
+    static let germanLayoutStems: [String] = ["sperrbildschirm", "homebildschirm", "startbildschirm",
+
+        "komplikation", "eintrag", "erfass", "protokollier", "zähl", "tagebuch", "notier", "aufschreib", "trinken",
+
+        "trinke", "trinkt"]
+
+    static let appWords: Set<String> = Set(["application"]).union(germanAppWords)
+
+    static let germanAppWords: Set<String> = ["anwendung", "anwendungen", "programm"]
 
     static func isAppWord(_ word: String) -> Bool {
         appWords.contains(word) || word.hasSuffix("app") || word.hasSuffix("apps") || word.contains("dashboard")
@@ -502,8 +478,6 @@ struct MiniAppPrompt: Sendable {
         words(instruction).contains(where: isAppWord)
     }
 
-    /// A widget, and neither an app nor anything to log, count or tick off (widgets cannot write): "baue mir ein
-    /// Widget", "ein Schrittwidget". Anything else stays an app with widgets.
     static func asksForWidgetOnly(_ instruction: String) -> Bool {
         let words = words(instruction)
         let widget = words.contains { $0.contains("widget") }
@@ -514,8 +488,6 @@ struct MiniAppPrompt: Sendable {
         instruction.lowercased().split { !$0.isLetter }.map(String.init)
     }
 
-    /// A web app for new apps and dashboards; a layout for apps with widgets, apps that write, and edits of a layout
-    /// app; only widgets when the request asks for a widget and not an app.
     static func format(instruction: String, current: MiniAppManifest?) -> MiniAppFormat {
         if let current {
             if current.isWidgetOnly { return asksForApp(instruction) ? .layout : .widget }
@@ -545,7 +517,6 @@ struct MiniAppPrompt: Sendable {
         """
     }
 
-    /// Added to the system prompt when a coding agent is connected and the request is not routed already.
     static func handOffRule(format: MiniAppFormat) -> String {
         let bigger = format == .web
             ? "new native iOS features that window.orbit does not offer, or very large apps (many record types, heavy logic)"
@@ -573,15 +544,11 @@ struct MiniAppPrompt: Sendable {
     }
 }
 
-/// The model's answer when no data key provides what a request needs.
 struct MissingData: Error, Equatable, Sendable {
-    /// What is missing, in German.
     var data: String
     var reason: String
-    /// A key that would provide it, as the model proposes it.
     var suggestedKey: String?
 
-    /// Explanation with what mini-apps can show instead.
     var message: String {
         var text = "Orbit has no data for that yet: \(data)."
         if !reason.isEmpty { text += " \(reason)" }
@@ -589,39 +556,27 @@ struct MissingData: Error, Equatable, Sendable {
     }
 }
 
-/// What to generate and where the result goes.
 struct MiniAppRequest: Sendable {
     enum Target: Sendable, Equatable {
-        /// A new mini-app; its id must not collide with these (the build queue checks again when it saves).
         case new(existingIDs: Set<String>)
-        /// Replaces the mini-app with this id; the result gets the next version.
         case replace(id: String, version: Int)
     }
 
     var instruction: String
-    /// The manifest to change: the saved one, or the draft being refined.
     var current: MiniAppManifest?
     var target: Target
-    /// The model may answer that T3 Code should build it instead (see `BuildRouter`).
     var allowsHandOff = false
 }
 
-/// Asks the provider for a manifest, decodes it leniently, validates it and sends the problems back
-/// for up to `maxRepairs` more rounds.
 struct MiniAppGenerator: Sendable {
     var provider: any AIProvider
     var prompt: MiniAppPrompt
     var maxRepairs = 2
-    /// Whether new apps and dashboards become web apps. Apple Intelligence writes layouts only: it builds its own
-    /// short prompt for version 1.
     var webApps = false
-    /// Executor's search while Orbit is connected: a web app's prompt lists the tools that match the request.
     var executorTools: (any ExecutorBrowsing)?
-    /// Renders a valid web page once before it is saved; what clearly breaks goes into the repair round.
     var renderProbe: (any PageRendering)?
     var renderProbeTimeout = RenderProbe.timeout
 
-    /// Where a generation is: the model writes, Orbit checks the result.
     enum Step: Sendable, Equatable {
         case writing, validating
     }
@@ -630,7 +585,6 @@ struct MiniAppGenerator: Sendable {
         if !webApps, request.current.map({ $0.isWebApp || $0.isWidgetOnly }) == true { throw AIError.webAppOnDevice }
         let format = webApps ? MiniAppPrompt.format(instruction: request.instruction, current: request.current) : .layout
         let interactive = MiniAppPrompt.isInteractive(instruction: request.instruction, current: request.current)
-        // A web page is large: one repair round with the validator's issues, not more.
         let maxRepairs = format == .web ? min(maxRepairs, 1) : maxRepairs
         var system = prompt.system(format: format, interactive: interactive)
         if format == .web {
@@ -682,7 +636,6 @@ struct MiniAppGenerator: Sendable {
         }
     }
 
-    /// The probe's failures; an unavailable or timed-out probe only logs, it never holds up the page.
     private func renderFailures(_ manifest: MiniAppManifest) async throws -> [String] {
         guard let renderProbe else { return [] }
         let log = OrbitLog(source: .app, category: "builds")
@@ -699,7 +652,6 @@ struct MiniAppGenerator: Sendable {
         }
     }
 
-    /// The host decides the id and version: an edit keeps its id, a new mini-app never overwrites another.
     static func apply(_ target: MiniAppRequest.Target, to manifest: inout MiniAppManifest) {
         switch target {
         case .replace(let id, let version):

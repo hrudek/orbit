@@ -7,7 +7,6 @@ import Testing
 enum ChatGPTFixtures {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    /// An unsigned JWT with these claims; the app only reads the payload.
     static func jwt(_ claims: JSONValue) throws -> String {
         let payload = try claims.encoded().base64EncodedString()
             .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
@@ -217,7 +216,6 @@ final class TestClock: @unchecked Sendable {
     func advance(_ seconds: Int) { lock.withLock { current += TimeInterval(seconds) } }
 }
 
-/// Answers or throws in order, like a connection iOS drops while Orbit is suspended.
 final class ScriptedResults: HTTPClient, @unchecked Sendable {
     private let lock = NSLock()
     private var results: [Result<(Int, String), URLError>]
@@ -293,7 +291,7 @@ struct ChatGPTProviderTests {
     @Test func generationSendsAStatelessStreamedResponsesRequest() async throws {
         let http = FakeHTTP([(200, try ChatGPTFixtures.completed([Self.message]))])
         let reply = try await provider(http).reply(to: AIConversation(system: "SYSTEM", turns: [
-            .user("Ein Zähler"), .assistant(AIReply(text: "draft")), .repair("Fehler"),
+            .user("A counter"), .assistant(AIReply(text: "draft")), .repair("Error"),
         ]))
 
         #expect(reply.text == "{\"formatVersion\": 1}")

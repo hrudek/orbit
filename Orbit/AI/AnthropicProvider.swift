@@ -3,10 +3,6 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Claude via the Messages API. The manifest schema is the input schema of a `save_miniapp` tool,
-/// `report_missing_data` answers a request no data key covers; current Claude models reject forced
-/// tool choice, so the prompt asks for a call and a text reply is still read as a manifest. The reply streams, so a large `max_tokens` (thinking counts
-/// against it) cannot run into an idle timeout; the stream is read whole and assembled.
 struct AnthropicProvider: AIProvider {
     static let baseURL = URL(string: "https://api.anthropic.com/v1")!
     static let apiVersion = "2026-10-21"
@@ -17,7 +13,6 @@ struct AnthropicProvider: AIProvider {
 
     var apiKey: String
     var model: String
-    /// The manifest JSON Schema, used as the tool's input schema.
     var schema: JSONValue
     var http: any HTTPClient = URLSessionHTTPClient()
 
@@ -72,8 +67,8 @@ struct AnthropicProvider: AIProvider {
                 "input_schema": [
                     "type": "object",
                     "properties": [
-                        "data": ["type": "string", "description": "What is missing, in German."],
-                        "reason": ["type": "string", "description": "One German sentence why the app needs it."],
+                        "data": ["type": "string", "description": "What is missing."],
+                        "reason": ["type": "string", "description": "One sentence why the app needs it."],
                         "suggestedKey": ["type": "string", "description": "A data key name that would provide it."],
                     ],
                     "required": ["data", "reason"],
@@ -99,7 +94,6 @@ struct AnthropicProvider: AIProvider {
         request.setValue(Self.apiVersion, forHTTPHeaderField: "anthropic-version")
     }
 
-    /// The schema's own `$schema` and `$id` are document metadata, not part of a tool's input schema.
     static func inputSchema(from schema: JSONValue) -> JSONValue {
         guard case .object(var object) = schema else { return schema }
         object["$schema"] = nil
@@ -161,8 +155,6 @@ struct AnthropicProvider: AIProvider {
         return AIReply(text: text, content: .array(content))
     }
 
-    /// Rebuilds the message (`content`, `stop_reason`) from its stream events, so a repair round can
-    /// send the content blocks back unchanged.
     static func message(fromStream data: Data) throws -> JSONValue {
         var blocks: [Int: [String: JSONValue]] = [:]
         var toolInput: [Int: String] = [:]

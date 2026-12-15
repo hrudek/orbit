@@ -1,8 +1,5 @@
 import Foundation
 
-/// Design check of a web app's page: how native it will look on the phone. Separate from validity: a manifest
-/// with design errors still validates, saves and syncs. Same rules as integrations/executor-orbit/design.ts;
-/// both run the shared fixtures in docs/fixtures/design. Every pass is linear in the page size.
 public enum MiniAppDesign {
     public enum Severity: String, Sendable {
         case error, warning
@@ -39,7 +36,6 @@ public enum MiniAppDesign {
 
     struct Block {
         var selector: String
-        /// The preludes of the enclosing at-rules, such as "@media (hover: hover)", one per line.
         var atRules: String
         var conditional: Bool
         var declarations: [Declaration] = []
@@ -62,12 +58,10 @@ public enum MiniAppDesign {
         var declarations: [(block: Block, property: String, value: String)]
     }
 
-    /// Design issues of a web app's page; none for a layout app.
     public static func issues(in manifest: MiniAppManifest) -> [Issue] {
         manifest.web.map { issues(inPage: $0.html) } ?? []
     }
 
-    /// Errors first, at most one issue per rule, in the order of `rules`.
     public static func issues(inPage html: String) -> [Issue] {
         let markup = withoutDelimited(Array(html.utf16), open: "<!--", close: "-->")
         let blocks = cssBlocks(withoutElements(markup, tag: "svg"))
@@ -104,7 +98,6 @@ public enum MiniAppDesign {
 
     static let hoverMedia = #"\(\s*(?:any-)?hover\s*:\s*hover\s*\)|\(\s*(?:any-)?pointer\s*:\s*fine\s*\)"#
 
-    /// An `@media` or `@container` prelude.
     static func isConditional(_ prelude: String) -> Bool {
         ["@media", "@container"].contains { name in
             prelude.hasPrefix(name) && prelude.dropFirst(name.count).first.map { !$0.isLetter && !$0.isNumber && $0 != "_" } != false
@@ -124,7 +117,6 @@ public enum MiniAppDesign {
         matches(#"\.([\w-]+)"#, in: selector).map { $0[1] }
     }
 
-    /// Classes (".x"), ids ("#x") and tag names of the elements inside each <svg>, which scale with its viewBox.
     static func svgTargets(_ markup: Text) -> Set<String> {
         let lower = asciiLower(markup)
         var targets: Set<String> = ["svg", "text", "tspan"]
@@ -168,7 +160,6 @@ public enum MiniAppDesign {
         return nil
     }
 
-    /// The first width over the phone's that no max-width in the same rule caps.
     static func wideFixedWidth(_ page: Page) -> String? {
         for block in page.blocks {
             let capped = block.declarations.contains { $0.property == "max-width" || $0.property == "max-inline-size" }
@@ -206,13 +197,11 @@ public enum MiniAppDesign {
         return nil
     }
 
-    /// Print styles, visually hidden text and SVG text, which scales with its viewBox.
     static func isExempt(_ block: Block, _ svgTargets: Set<String>) -> Bool {
         contains(#"\bprint\b"#, block.atRules) || contains("sr-only|visually-hidden|screen-reader", block.selector)
             || targetsSvg(block.selector, svgTargets)
     }
 
-    /// Tiny text is certain only in a top-level rule outside html/:root (a rem base), on a page without SVG, which may scale it.
     static func certainText(_ page: Page) -> @Sendable (Block) -> Bool {
         let svg = page.lower.contains("<svg") || page.code.contains("createElementNS")
         return { block in !svg && block.atRules.isEmpty && !selectorList(block.selector).contains { $0 == "html" || $0 == ":root" } }
@@ -324,7 +313,6 @@ public enum MiniAppDesign {
         return "fetches \(match[1]); for data prefer orbit.data (iOS sources) or orbit.executor (connected services)"
     }
 
-    /// The size (match groups) and families of a `font` shorthand, nil for a system keyword such as -apple-system-body.
     static func fontShorthand(_ value: String) -> (size: [String], families: String)? {
         let tokens = value.split(whereSeparator: \.isWhitespace).map(String.init)
         for (index, token) in tokens.enumerated() {
@@ -356,7 +344,6 @@ public enum MiniAppDesign {
         String(decoding: text, as: UTF16.self)
     }
 
-    /// Lowercases A-Z only, so offsets stay the same as in the original text.
     static func asciiLower(_ text: String) -> String {
         String(decoding: asciiLower(Array(text.utf16)), as: UTF16.self)
     }
@@ -380,7 +367,6 @@ public enum MiniAppDesign {
         char == unit("\"") || char == unit("'") || (backtick && char == unit("`"))
     }
 
-    /// Index just past the quoted string that starts at `start`; the end if it is unclosed.
     static func stringEnd(_ text: Text, from start: Int) -> Int {
         var index = start + 1
         while index < text.count {
@@ -394,7 +380,6 @@ public enum MiniAppDesign {
         return text.count
     }
 
-    /// The text without each part from `open` to `close`; an unclosed one runs to the end.
     static func withoutDelimited(_ text: Text, open: String, close: String) -> Text {
         var result: Text = []
         var from = 0
@@ -406,7 +391,6 @@ public enum MiniAppDesign {
         return result + text[from...]
     }
 
-    /// Each `<tag …>…</tag>` as (start, bodyStart, bodyEnd, end); stops at the first one that is not closed.
     static func elements(_ lower: Text, tag: String) -> [(start: Int, bodyStart: Int, bodyEnd: Int, end: Int)] {
         var found: [(Int, Int, Int, Int)] = []
         var from = 0
@@ -437,7 +421,6 @@ public enum MiniAppDesign {
         return result + html[from...]
     }
 
-    /// Each <style> body; one with a media attribute other than all or screen is wrapped in that @media rule.
     static func styleSheets(_ html: Text) -> [Text] {
         let lower = asciiLower(html)
         return elements(lower, tag: "style").map { element in
@@ -448,7 +431,6 @@ public enum MiniAppDesign {
         }
     }
 
-    /// Style sheets and style attributes as rule blocks; an attribute is a block with an empty selector.
     static func cssBlocks(_ html: Text) -> [Block] {
         let attributes = matches(#"(?i)\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')"#, in: string(html[...]))
             .map { Array("{\($0[1].isEmpty ? $0[2] : $0[1])}".utf16) }
@@ -494,7 +476,6 @@ public enum MiniAppDesign {
         return blocks + open.reversed()
     }
 
-    /// Script text without `//` and block comments; strings stay.
     static func withoutScriptComments(_ script: Text) -> Text {
         var result: Text = []
         var from = 0
@@ -515,7 +496,6 @@ public enum MiniAppDesign {
         return result + script[from...]
     }
 
-    /// The text without each `var(…)`, fallbacks included.
     static func withoutVar(_ value: String) -> String {
         let text = Array(value.utf16)
         let lower = Array(asciiLower(value).utf16)
@@ -542,7 +522,6 @@ public enum MiniAppDesign {
         return string((result + text[from...])[...])
     }
 
-    /// The most `{` items directly inside one `[…]` literal.
     static func mostRecords(_ code: Text) -> Int {
         var stack: [(char: UInt16, records: Int)] = []
         var most = 0
@@ -576,14 +555,12 @@ public enum MiniAppDesign {
         }
     }
 
-    /// Compiled once per pattern: the rules match many short values.
     static let regex = Expressions()
 
     static func contains(_ pattern: String, _ text: String) -> Bool {
         regex(pattern).firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)) != nil
     }
 
-    /// Each match's groups, `""` for a group that did not take part.
     static func matches(_ pattern: String, in text: String) -> [[String]] {
         let string = text as NSString
         let expression = regex(pattern)

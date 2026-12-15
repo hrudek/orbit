@@ -1,5 +1,3 @@
-// Writes schema.ts from docs/miniapp.schema.json, the one source of the manifest contract.
-// `node scripts/sync-schema.mjs --check` fails when schema.ts is out of date.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 

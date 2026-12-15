@@ -4,7 +4,6 @@ import FoundationNetworking
 #endif
 import Observation
 
-/// What `/mcp/whoami` says about the grant; the fields are read leniently.
 struct ExecutorAccount: Equatable, Sendable {
     var organization: String?
     var approvalMode: String?
@@ -27,8 +26,6 @@ struct ExecutorAccount: Equatable, Sendable {
     }
 }
 
-/// Orbit's connection to Executor for the views: sign-in state, mini-app sync, publishing,
-/// coding agent builds and approval pauses.
 @MainActor
 @Observable
 final class ExecutorService {
@@ -37,40 +34,29 @@ final class ExecutorService {
     }
 
     private(set) var connection: Connection
-    /// The refresh token or personal token was rejected: "Not connected – sign in again".
     private(set) var needsSignIn = false
     private(set) var account: ExecutorAccount?
     private var runningSyncs = 0
     var isSyncing: Bool { runningSyncs > 0 }
     private(set) var lastSync: Date?
     private(set) var lastReport: OrbitSyncReport?
-    /// Publishes from this phone that are not in Executor yet: offline, or blocked by a change elsewhere.
     private(set) var drafts: [OrbitPublishOperation] = []
-    /// The Executor organization of the last sync; drafts of another one are only shown, never published.
     private(set) var organization: String? {
         didSet { defaults.set(organization, forKey: Self.organizationKey) }
     }
-    /// The last failed sync, publish or sign-in, shown in the Executor section.
     private(set) var lastError: String?
-    /// Organization and coding agent accounts, found after sign-in.
     private(set) var discovery: ExecutorDiscovery
-    /// The agent complex apps go to.
     var codingAgent: CodingAgent {
         didSet {
             agentStore.save(codingAgent)
             agentPausedUntil = nil
         }
     }
-    /// The last "Test connection" per agent.
     private(set) var agentChecks: [CodingAgent: AgentCheck] = [:]
     private(set) var isDetecting = false
-    /// A detection finished since launch, so "no account" is an answer rather than "not looked yet".
     private(set) var accountsChecked = false
-    /// Why the last detection failed while no account is known, for Settings › Executor; nil after a success.
     private(set) var detectionFailure: String?
-    /// A paused call waiting for "Erlauben" or "Ablehnen".
     private(set) var pendingApproval: ExecutorApproval?
-    /// The owner opened the browser approval page; resume only after they confirm.
     private(set) var approvalOpenedInBrowser = false
 
     @ObservationIgnored private let auth: ExecutorAuth
@@ -79,7 +65,6 @@ final class ExecutorService {
     @ObservationIgnored private let appStore: OrbitAppStore
     @ObservationIgnored private let traits: OrbitAppTraitsStore
     @ObservationIgnored private let operations: OrbitPublishStore
-    /// Rebuilt on sign-in, so a new account reads its own organization.
     @ObservationIgnored private var appSyncer: OrbitAppSyncer!
     @ObservationIgnored private var publisher: OrbitPublisher!
     @ObservationIgnored private let browser: any ExecutorBrowsing
@@ -89,12 +74,9 @@ final class ExecutorService {
     @ObservationIgnored private var cleanupRun: Task<Void, Never>?
     @ObservationIgnored private let discoveryStore: ExecutorDiscoveryStore
     @ObservationIgnored private var detection: Task<Void, Never>?
-    /// Why the last detection failed (e.g. offline), so a launch says that rather than "no account".
     @ObservationIgnored private var detectionError: (any Error)?
-    /// The coding agent failed to answer: app builds stay in Orbit until then.
     @ObservationIgnored private var agentPausedUntil: Date?
     @ObservationIgnored private let defaults: UserDefaults
-    /// Called after a sync, publish, rollback or delete changed the installed apps.
     @ObservationIgnored var miniAppsChanged: @MainActor () -> Void = {}
     @ObservationIgnored private var approvalContinuation: CheckedContinuation<ExecutorApproval.Decision, Never>?
 
@@ -129,7 +111,6 @@ final class ExecutorService {
     private static let lastSyncKey = "ExecutorLastAppSync"
     private static let organizationKey = "ExecutorAppsOrganization"
 
-    /// One apps client per account: it remembers the organization.
     private func makeAppClients() {
         let apps = ExecutorAppsClient(client: ApprovingToolCaller(base: client, approve: approver))
         let log = OrbitLog(source: .app, category: "executor")
@@ -145,19 +126,14 @@ final class ExecutorService {
         }
     }
 
-    /// The installed app built by a coding agent, or one whose edits need one (server tools, own files).
     func needsAgent(_ orbitID: String) -> Bool {
         traits.load()[orbitID]?.needsT3 == true || appStore.current(orbitID)?.metadata.build != nil
     }
 
-    /// The Executor app slug of an installed app.
     func slug(of orbitID: String) -> String? {
         appStore.current(orbitID)?.install.slug
     }
 
-    // MARK: Connection
-
-    /// OAuth: `authenticate` shows the browser sheet and returns the redirect URL.
     func signIn(authenticate: (URL) async throws -> URL) async {
         #if canImport(CryptoKit)
         do {
@@ -225,10 +201,6 @@ final class ExecutorService {
         }
     }
 
-    // MARK: Discovery
-
-    /// Lists each coding agent's accounts the grant can use, keeping the chosen one if it is still there, and
-    /// OpenCode's session tools. An agent without an account takes no builds.
     func detect() async {
         if let detection { return await detection.value }
         guard isConnected else { return }
@@ -269,7 +241,6 @@ final class ExecutorService {
         agentChecks[agent] = nil
     }
 
-    /// "Test connection": detects again, then makes one cheap read through the agent's app.
     func testAgent(_ agent: CodingAgent) async {
         agentChecks[agent] = .testing
         await detect()
@@ -290,7 +261,6 @@ final class ExecutorService {
         }
     }
 
-    /// The account for the next call; detects first when this install has none yet.
     private func agentAccountID(_ agent: CodingAgent) async throws -> String {
         if !discovery.isReady(agent) { await detect() }
         guard discovery.isReady(agent), let id = discovery.accountID(agent) else {
@@ -312,9 +282,6 @@ final class ExecutorService {
         OrbitLog(source: .app, category: "executor").error(String(describing: error))
     }
 
-    // MARK: Apps
-
-    /// Installs what changed in Executor, removes what is gone there, then resumes the publishes still waiting.
     func sync() async {
         guard isConnected else { return }
         runningSyncs += 1
@@ -335,15 +302,11 @@ final class ExecutorService {
         drafts = operations.all()
     }
 
-    /// On launch and foreground: at most once a minute.
     func syncIfStale() async {
         if let lastSync, Date.now.timeIntervalSince(lastSync) < 60 { return }
         await sync()
     }
 
-    /// Publishes a new app (`base` nil) or an edit of the installed `base` and returns the installed manifest.
-    /// Offline it keeps a draft and throws `OrbitPublishError.pending`; the next sync publishes it.
-    /// `baseVersion` is the deployment the edit started from; a newer one in Executor makes it a conflict.
     func publish(_ manifest: MiniAppManifest, base: MiniAppManifest?, baseVersion: OrbitEditBase? = nil) async throws -> MiniAppManifest {
         defer { drafts = operations.all() }
         guard isConnected else {
@@ -365,12 +328,10 @@ final class ExecutorService {
         miniAppsChanged()
     }
 
-    /// Saved without knowing the organization: published only by "Speichern", which binds it to the current one.
     func isUnbound(_ draft: OrbitPublishOperation) -> Bool {
         draft.organization == nil
     }
 
-    /// Saved while signed in to another organization: shown with Discard only.
     func isFromOtherAccount(_ draft: OrbitPublishOperation) -> Bool {
         guard let mine = organization, let theirs = draft.organization else { return false }
         return mine != theirs
@@ -381,7 +342,6 @@ final class ExecutorService {
         drafts = operations.all()
     }
 
-    /// Deletes the app in Executor for good, then on this phone. Online only.
     func delete(id: String) async throws {
         guard isConnected else { throw ExecutorError.notConnected }
         do {
@@ -393,15 +353,12 @@ final class ExecutorService {
         miniAppsChanged()
     }
 
-    /// The app's versions in Executor, newest first. Online only.
     func versions(of id: String) async throws -> [ExecutorAppVersion] {
         guard isConnected else { throw ExecutorError.notConnected }
         guard let installed = appStore.current(id) else { return [] }
         return try await appSyncer.apps.versions(app: installed.install.executorAppID)
     }
 
-    /// The deployment the phone runs.
-    /// The installed deployment and its source commit, the base of an edit queued now.
     func editBase(of id: String) -> OrbitEditBase? {
         appStore.current(id).map { OrbitEditBase(deployment: $0.install.deploymentID, sourceCommit: $0.install.sourceCommit) }
     }
@@ -410,7 +367,6 @@ final class ExecutorService {
         appStore.current(id)?.install.deploymentID
     }
 
-    /// Makes an earlier version active again if the installed one still is, then installs it.
     func rollback(_ id: String, to version: String) async throws {
         guard isConnected else { throw ExecutorError.notConnected }
         guard let installed = appStore.current(id) else { return }
@@ -421,21 +377,14 @@ final class ExecutorService {
         miniAppsChanged()
     }
 
-    /// The installed app a coding agent build published, by the full build UUID in `orbit.json`'s `package.build`.
     func appID(builtBy build: String) -> String? {
         appStore.installedIDs().first { appStore.current($0)?.metadata.build?.lowercased() == build.lowercased() }
     }
 
-    // MARK: Coding agent app builds
-
-    /// Builds may go to the chosen agent: Executor is connected, the agent is linked (or still being looked up, as
-    /// after a fresh sign-in) and it did not just fail.
     var canBuildWithAgent: Bool {
         isConnected && (discovery.isReady(codingAgent) || isDetecting) && (agentPausedUntil.map { $0 < .now } ?? true)
     }
 
-    /// Creates a project-less T3 Code thread, which starts with the prompt, or an OpenCode session, which
-    /// `startAppBuild` prompts once the build saved it.
     func createAppBuild(instruction: String, app: MiniAppManifest?, source: String, requestID: UUID) async throws -> AgentTask {
         let agent = codingAgent
         return try await pausingAgentOnFailure {
@@ -456,7 +405,6 @@ final class ExecutorService {
         }
     }
 
-    /// Prompts a `created` OpenCode session; anything else is already running.
     func startAppBuild(_ task: AgentTask, instruction: String, app: MiniAppManifest?, source: String) async throws -> AgentTask {
         guard task.status == AgentTask.created else { return task }
         return try await pausingAgentOnFailure {
@@ -475,7 +423,6 @@ final class ExecutorService {
         AgentBuildPrompt.prompt(instruction: instruction, app: app, slug: app.flatMap { slug(of: $0.id) }, source: source)
     }
 
-    /// A failure that is not a dropped connection keeps builds in Orbit for a while.
     private func pausingAgentOnFailure(_ work: () async throws -> AgentTask) async throws -> AgentTask {
         do {
             let task = try await work()
@@ -487,7 +434,6 @@ final class ExecutorService {
         }
     }
 
-    /// The account the task was launched with; tasks saved before it was recorded use the current one.
     private func accountID(of task: AgentTask) async throws -> String {
         if let id = task.accountID { return id }
         return try await agentAccountID(task.codingAgent)
@@ -505,7 +451,6 @@ final class ExecutorService {
         }
     }
 
-    /// Saves the cleanup of a build that ended before it returns, then tries it; `retryCleanups` sends what is left.
     func endAppBuild(_ task: AgentTask, stop: Bool, reason: String?) {
         var pending = cleanupStore.load().filter { $0.task.threadID != task.threadID }
         pending.append(AgentCleanup(task: task, stop: stop, reason: reason))
@@ -513,9 +458,6 @@ final class ExecutorService {
         Task { await retryCleanups() }
     }
 
-    /// Stops and archives or deletes what ended builds left, while connected. A cleanup stays saved until every
-    /// step went through or its thread or session is gone. One run at a time; a run
-    /// also takes the cleanups saved while it ran.
     func retryCleanups() async {
         if let cleanupRun { return await cleanupRun.value }
         guard isConnected else { return }
@@ -536,8 +478,6 @@ final class ExecutorService {
         }
     }
 
-    /// What is left of the cleanup: nil when done, the archive or delete alone once the stop went through. A refused
-    /// stop counts as done only when the agent then reports the thread or session as no longer running.
     private func perform(_ cleanup: AgentCleanup) async -> AgentCleanup? {
         let task = cleanup.task
         var cleanup = cleanup
@@ -581,8 +521,6 @@ final class ExecutorService {
         }
     }
 
-    /// The thread or session itself no longer exists (T3 Code `thread_not_found`, OpenCode `SessionNotFoundError`);
-    /// other 404s, such as an unknown account or tool, are not that.
     nonisolated static func isGone(_ error: any Error) -> Bool {
         let text = message(for: error)
         return text.contains("thread_not_found") || text.contains("SessionNotFoundError")
@@ -598,27 +536,19 @@ final class ExecutorService {
         }
     }
 
-    // MARK: Chat
-
-    /// The chat's Executor tools while Orbit is connected; nil otherwise, so the chat offers none.
-    /// The token stays inside the MCP session: the chat only sees tool paths and results.
     func chatTools() -> ExecutorChatTools? {
         guard isConnected else { return nil }
         return ExecutorChatTools(caller: client, browser: browser, approve: approver)
     }
 
-    /// Executor's search for a web app's prompt while Orbit is connected; it never calls a tool.
     func toolSearch() -> (any ExecutorBrowsing)? {
         isConnected ? browser : nil
     }
 
-    /// A web app's `orbit.executor` while Orbit is connected; its approval pauses show the same alert as the chat's.
     func webExecutor() -> WebExecutor? {
         guard isConnected else { return nil }
         return WebExecutor(caller: client, browser: browser, approve: approver)
     }
-
-    // MARK: Approvals
 
     private var approver: @Sendable (ExecutorApproval) async -> ExecutorApproval.Decision {
         { [weak self] approval in await self?.ask(approval) ?? .cancel }
@@ -647,14 +577,12 @@ final class ExecutorService {
     }
 }
 
-/// A thread or session an ended build left: stop it if `stop`, then archive or delete it.
 struct AgentCleanup: Codable, Equatable, Sendable {
     var task: AgentTask
     var stop: Bool
     var reason: String?
 }
 
-/// The cleanups not done yet, in app defaults (no secrets).
 struct AgentCleanupStore {
     var defaults: UserDefaults = .standard
     private static let key = "AgentCleanups"
@@ -668,7 +596,6 @@ struct AgentCleanupStore {
     }
 }
 
-/// The result of "Test connection" for one coding agent.
 enum AgentCheck: Equatable, Sendable {
     case testing, works
     case failed(String)

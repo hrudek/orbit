@@ -1,20 +1,13 @@
 import SwiftUI
 
-/// The launcher: a grid of every app, mini-apps and shortcuts that open other installed apps (long-press pins one
-/// to the dock or the sidebar; a shortcut also edits or deletes there), and below it a Widgets grid of widget-only
-/// items when there are any. The "New" tile builds a mini-app; its long-press adds a shortcut. Settings is in the
-/// sidebar and drawer. The field at the bottom finds an app in both grids; with no match it offers to build one.
-/// It fills the area next to the pinned sidebar, or the whole display when unpinned.
 struct AppsScreen: View {
     let apps: [LauncherApp]
     let close: () -> Void
-    /// A mini-app's window, or the app a shortcut opens.
     let launch: (LauncherApp) -> Void
     let newMiniApp: () -> Void
     let ask: (String) -> Void
     let isPinned: (PinRef, PinPlace) -> Bool
     let togglePin: (PinRef, PinPlace) -> Void
-    /// Opens the shortcut sheet: a new shortcut (nil) or this one.
     let editShortcut: (AppShortcut?) -> Void
     let deleteShortcut: (AppShortcut) -> Void
     @State private var query = ""
@@ -106,7 +99,6 @@ struct AppsScreen: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    /// The screen's heading; Close only where no system column offers Home.
     private var header: some View {
         HStack(spacing: 10) {
             Text("Apps")
@@ -153,13 +145,11 @@ struct AppsScreen: View {
         .orbitSurface(.field, radius: theme.fieldRadius)
     }
 
-    /// The trimmed search text, nil while the field is empty.
     private var searched: String? {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return query.isEmpty ? nil : query
     }
 
-    /// Return opens the one match; building stays an explicit choice in `noMatch`.
     private func submit() {
         guard searched != nil else { return }
         if let app = matches.first, matches.count == 1 {

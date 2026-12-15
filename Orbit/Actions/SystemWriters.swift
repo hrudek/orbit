@@ -3,9 +3,6 @@ import EventKit
 import Foundation
 import UserNotifications
 
-/// Calendar and reminder actions. Changing and deleting only ever touches items the same mini-app
-/// created (found through the journal); completing works on any reminder by title, as the owner asked.
-/// EKEventStore is thread-safe.
 final class EventKitWriter: @unchecked Sendable {
     private let store = EKEventStore()
 
@@ -127,7 +124,6 @@ final class EventKitWriter: @unchecked Sendable {
         return (entry, event)
     }
 
-    /// The reminder list with that title; the default list when no name is given (or, with `fallback`, none matches).
     private func list(named name: String?, fallback: Bool = true) throws -> EKCalendar {
         let lists = store.calendars(for: .reminder)
         if let name, let match = lists.first(where: { $0.title.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) {
@@ -138,7 +134,6 @@ final class EventKitWriter: @unchecked Sendable {
         return list
     }
 
-    /// Fetches reminders, lets `body` change up to `limit` of them and saves; returns how many changed.
     private func change(_ predicate: NSPredicate, limit: Int, _ body: @escaping @Sendable (EKReminder) -> Bool) async throws -> Int {
         let result: Result<Int, ActionFailure> = await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { [self] reminders in
@@ -166,7 +161,6 @@ final class EventKitWriter: @unchecked Sendable {
     }
 }
 
-/// `contacts.create`.
 final class ContactsWriter: @unchecked Sendable {
     private let store = CNContactStore()
 
@@ -195,7 +189,6 @@ final class ContactsWriter: @unchecked Sendable {
     }
 }
 
-/// `notifications.*`: local notifications named per mini-app, so one mini-app never cancels another's.
 final class NotificationWriter: Sendable {
     static func identifier(app: String, name: String) -> String {
         "orbit.miniapp.\(app).\(name)"

@@ -1,8 +1,5 @@
 import Foundation
 
-/// An Orbit app as an Executor app's source (docs/plans/executor-native-apps.md, "Package"):
-/// `orbit.json` carries the manifest without `id` and `web.html`, `ui/index.html` the page,
-/// `ui/public/**` the files the page loads, `index.ts` and `package.json` the Executor app around it.
 enum OrbitPackage {
     static let slugPrefix = "orbit-"
     static let formatVersion = 1
@@ -20,14 +17,12 @@ enum OrbitPackage {
         case unreadableOrbitJSON(String)
         case unsupportedFormatVersion(Int)
         case unknownField(String)
-        /// `package.build` or `package.publishID` is not a full UUID.
         case notAUUID(String)
         case manifestHasID
         case manifestHasHTML
         case htmlWithoutWeb
         case webWithoutHTML
         case htmlTooLarge(Int)
-        /// Text containing NUL.
         case binaryEntry(String)
         case tooManyFiles(Int)
         case publicFilesTooLarge(Int)
@@ -59,12 +54,9 @@ enum OrbitPackage {
         }
     }
 
-    /// `orbit.json`'s `package` object.
     struct Metadata: Equatable, Sendable {
         var formatVersion = OrbitPackage.formatVersion
-        /// The full T3 build UUID of the build that made it.
         var build: String?
-        /// Lets a publish find the app it created when the create response was lost.
         var publishID: String?
     }
 
@@ -76,17 +68,13 @@ enum OrbitPackage {
     struct Assembled: Equatable, Sendable {
         var manifest: MiniAppManifest
         var metadata: Metadata
-        /// Served path (`/app.js` for `ui/public/app.js`) → bytes and type.
         var publicFiles: [String: PublicFile]
     }
-
-    // MARK: Identity
 
     static func isOrbitSlug(_ slug: String) -> Bool {
         slug.hasPrefix(slugPrefix)
     }
 
-    /// `app_fec556c2-…` → `fec556c2-…`, lowercased; nil for anything else.
     static func orbitID(executorAppID: String) -> String? {
         guard executorAppID.hasPrefix("app_") else { return nil }
         let uuid = String(executorAppID.dropFirst(4)).lowercased()
@@ -94,10 +82,6 @@ enum OrbitPackage {
         return uuid
     }
 
-    // MARK: Paths
-
-    /// Relative and ASCII: `/`-separated segments of `[A-Za-z0-9._-]`, none `.` or `..`; unique ignoring ASCII case.
-    /// Throws for the first offending path.
     static func validatePaths(_ paths: [String]) throws {
         var seen = Set<String>()
         for path in paths {
@@ -119,14 +103,10 @@ enum OrbitPackage {
         }
     }
 
-    /// The path a `ui/public/` file is served at, or nil for files that are not served.
     static func servedPath(_ path: String) -> String? {
         path.hasPrefix(publicPrefix) ? "/" + path.dropFirst(publicPrefix.count) : nil
     }
 
-    // MARK: Assembly
-
-    /// Files → manifest (with `id` and `web.html`) and public map. Checks everything before returning.
     static func assemble(_ files: [ExecutorSourceFile], id: String) throws -> Assembled {
         let publicFiles = try checkFiles(files)
         let texts = Dictionary(uniqueKeysWithValues: files.map { ($0.path, $0.content) })
@@ -155,7 +135,6 @@ enum OrbitPackage {
         }
         manifest["id"] = .string(id)
 
-        // Decoding stays as lenient as MiniAppManifest's (unknown fields, colors); the server's validate is strict.
         let decoded: MiniAppManifest
         do {
             decoded = try MiniAppManifest.decode(try JSONValue.object(manifest).encoded())
@@ -166,7 +145,6 @@ enum OrbitPackage {
         return Assembled(manifest: decoded, metadata: metadata, publicFiles: publicFiles)
     }
 
-    /// File count, paths, text only and public size: the checks assembly and split share. Returns the public map.
     private static func checkFiles(_ files: [ExecutorSourceFile]) throws -> [String: PublicFile] {
         guard files.count <= maxFiles else { throw Rejection.tooManyFiles(files.count) }
         try validatePaths(files.map(\.path))
@@ -199,12 +177,6 @@ enum OrbitPackage {
         return Metadata(formatVersion: version, build: try uuid("build"), publishID: try uuid("publishID"))
     }
 
-
-    // MARK: Split
-
-    /// Manifest + other files → the package's files, checked like an assembled package. An `index.ts` or `package.json`
-    /// in `extraFiles` replaces the generated one (an app with its own server tools); `orbit.json`, `ui/index.html`
-    /// or a path twice in `extraFiles` throws.
     static func split(_ manifest: MiniAppManifest, metadata: Metadata = Metadata(), packageName: String,
                       frameworkVersion: String, extraFiles: [ExecutorSourceFile] = []) throws -> [ExecutorSourceFile] {
         guard var object = try JSONValue.decode(manifest.encoded()).object else {
@@ -242,8 +214,6 @@ enum OrbitPackage {
         return files
     }
 
-    // MARK: MIME types
-
     static func mimeType(for path: String) -> String {
         let ext = path.split(separator: "/").last.flatMap { name in name.contains(".") ? name.split(separator: ".").last : nil }
         switch ext.map({ $0.lowercased() }) {
@@ -260,23 +230,16 @@ enum OrbitPackage {
         }
     }
 
-    // MARK: Vendoring
-
-    /// External libraries of a page to download into `ui/public/vendor/` so it boots offline.
     struct VendoringPlan: Equatable, Sendable {
         struct Download: Equatable, Sendable {
             var url: URL
-            /// The package path, `ui/public/vendor/<hash>.<ext>`.
             var path: String
         }
 
-        /// The page with each planned URL replaced by `/vendor/<hash>.<ext>`.
         var html: String
         var downloads: [Download]
     }
 
-    /// Rewrites quoted `https` URLs of `<script src>` and `<link rel=stylesheet href>` tags; downloads nothing.
-    /// Comments, `<script>` bodies and unquoted URLs stay as they are. One download per URL and kind.
     static func planVendoring(html: String) -> VendoringPlan {
         let bytes = Array(html.utf8)
         var replacements: [(range: Range<Int>, value: String)] = []
@@ -322,10 +285,8 @@ enum OrbitPackage {
         return VendoringPlan(html: String(decoding: rewritten, as: UTF8.self), downloads: downloads)
     }
 
-    /// Elements whose body is text, not markup: nothing inside them is rewritten.
     private static let rawTextElements: Set<String> = ["script", "style", "textarea", "title", "noscript"]
 
-    /// An HTML start tag: lowercased name, attributes (value ranges exclude the quotes), and the index after `>`.
     private struct Tag {
         struct Attribute {
             var value: String
@@ -400,7 +361,6 @@ private extension Array where Element == UInt8 {
         return zip(self[index..<index + needle.count], needle).allSatisfy { ignoringCase ? $0 | 0x20 == $1 | 0x20 : $0 == $1 }
     }
 
-    /// The index of `</name` followed by `>`, whitespace, `/` or the end, ignoring case.
     func closingTag(_ name: String, from start: Int) -> Int? {
         var index = start
         while let found = firstIndex(of: "</" + name, from: index, ignoringCase: true) {

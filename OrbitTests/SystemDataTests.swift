@@ -45,7 +45,6 @@ struct CalendarDataTests {
         let before = values([party], at: "2026-12-12T20:00:00Z")
         #expect(before["calendar.today.count"] == .number(1))
         #expect(before["calendar.tomorrow.count"] == .number(1))
-        // 00:30 in Berlin: the party is running, it belongs to the new today.
         let after = values([party], at: "2026-12-12T23:30:00Z")
         #expect(after["calendar.next.title"] == .text("Feier"))
         #expect(after["calendar.today.count"] == .number(1))
@@ -96,7 +95,6 @@ struct ReminderDataTests {
         let values = points.mapValues(\.value)
         #expect(values["reminders.open.count"] == .number(6))
         #expect(values["reminders.today.count"] == .number(4))
-        // A date without a time is overdue only after its day.
         #expect(values["reminders.overdue.count"] == .number(2))
         #expect(values["reminders.next.title"] == .text("Gestern"))
         #expect(values["reminders.next2.title"] == .text("Heute ohne Zeit"))
@@ -133,7 +131,6 @@ struct BirthdayDataTests {
     }
 
     @Test func todayCountsAndUsesTheLocalDay() {
-        // 23:30 UTC on 19 December is already 20 December in Berlin.
         let result = upcoming([Birthday(name: "Heute", month: 12, day: 20, year: 2000)], at: "2026-12-19T23:30:00Z")
         #expect(result.first?.days == 0)
         #expect(result.first?.age == 26)
@@ -262,7 +259,6 @@ struct DeviceDataTests {
 }
 
 struct SystemRegistryTests {
-    /// Every key a provider writes is in the registry, under its source and with the kind it holds.
     @Test func providerKeysAreRegistered() throws {
         let now = Date(timeIntervalSince1970: 1_765_534_000)
         let calendar = Calendar(identifier: .gregorian)

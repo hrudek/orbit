@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Smoke test on one iPhone simulator: the app (with the embedded Watch app and both widget extensions) builds,
-# launches without crashing and renders home with sample data; one screenshot. Device testing goes through TestFlight.
 set -euo pipefail
 : "${RUNNER_TEMP:?}"
 here=$(cd "$(dirname "$0")" && pwd)
@@ -16,7 +14,6 @@ stop_simulators() {
   xcrun simctl shutdown all >/dev/null 2>&1 || true
   pkill -KILL -x xcodebuild 2>/dev/null || true
 }
-# The watchdog's TERM trap ends its sleep too, so nothing outlives the script.
 ( trap 'kill "$sleeper" 2>/dev/null; exit 0' TERM
   sleep "${WATCHDOG_SECONDS:-1080}" >/dev/null 2>&1 &
   sleeper=$!
@@ -26,7 +23,6 @@ stop_simulators() {
   pkill -TERM -P "$script_pid" 2>/dev/null
   kill -TERM "$script_pid" 2>/dev/null ) &
 watchdog=$!
-# Runs under set -e: every command here must succeed, or the script fails after a good run.
 finish() {
   local status=$?
   kill "$watchdog" 2>/dev/null || true
@@ -35,7 +31,6 @@ finish() {
 }
 trap finish EXIT
 
-# Notes a step with the time since the previous one, in the job summary and the log.
 mark=$SECONDS
 step() {
   local took=$((SECONDS - mark))
@@ -64,8 +59,6 @@ type=$(jq -r --arg runtime "$runtime" '.runtimes[] | select(.identifier == $runt
 udid=$(xcrun simctl create 'Orbit iPhone' "${type%%|*}" "$runtime")
 echo "- Simulator: ${type#*|}, $runtime" >> "$summary"
 
-# One build for the simulator's own architecture. The Orbit scheme also builds the Watch app it embeds and the
-# widget extensions of both. No index store: nothing reads it here.
 xcodebuild build -project Orbit.xcodeproj -scheme Orbit -configuration Debug \
   -destination "id=$udid" -derivedDataPath "$derived" \
   COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
@@ -95,12 +88,9 @@ xcrun simctl status_bar "$udid" override --time 9:41 >/dev/null 2>&1 || true
 bounded 300 xcrun simctl install "$udid" "$ios_app"
 step 'Booted and installed'
 
-# Sample data (-OrbitDemoData), so no permission prompt covers the app, and the example mini-apps. In demo mode
-# ScreenshotReadiness (Orbit/ContentView.swift) writes tmp/orbit-ready once home is on screen.
 bundle=dev.rudek.orbit
 marker="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/orbit-ready"
 rm -f "$marker"
-# simctl prints `<bundle>: <pid>`; simulator apps run as processes of the host.
 pid=$(bounded 120 xcrun simctl launch "$udid" "$bundle" \
   -OrbitDemoData YES -OrbitDemoMiniApps "$PWD/docs/examples" -OrbitRoute overview)
 pid=${pid##*: }

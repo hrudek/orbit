@@ -4,7 +4,7 @@ import Testing
 private let sleep = MiniAppRef(id: "sleep", name: "Sleep")
 private let steps = MiniAppRef(id: "steps", name: "Schritte")
 private let apps = [sleep, steps]
-private let schlaf = MiniAppRef(id: "schlaf", name: "Schlaf")
+private let germanNamedSleep = MiniAppRef(id: "schlaf", name: "Schlaf")
 
 @Suite("Prompt routing")
 struct PromptRouterTests {
@@ -25,19 +25,16 @@ struct PromptRouterTests {
         "What apps do I have?",
         "how do I delete an app?",
         "Wie kann ich eine App löschen?",
-        // Negated build requests.
         "don't build an app, just tell me how many steps I have",
         "Bau keine App, sag mir nur wie viele Schritte ich habe",
         "Ich will keine neue App",
         "No widget please, just the number",
-        // Questions about building.
         "what apps can you build?",
         "Which widgets can you make?",
         "Gibt es eine App für Wasser?",
         "Can you build apps?",
         "Is it possible to make a widget for sleep?",
         "Welche Apps kannst du bauen?",
-        // Negated commands.
         "don't delete Sleep",
         "Lösche nicht die Schritte-App",
     ])
@@ -72,16 +69,14 @@ struct PromptRouterTests {
     @Test func changesNameAnExistingMiniApp() {
         #expect(PromptRouter.intent(of: "Change Sleep to show deep sleep", apps: apps) == .change(sleep))
         #expect(PromptRouter.intent(of: "Ändere Schritte: zeig einen Balken", apps: apps) == .change(steps))
-        // No such mini-app: a question for the model.
         #expect(PromptRouter.intent(of: "Change the weather", apps: apps) == .answer)
     }
 
     @Test func changesAcrossLanguages() {
-        // Across languages only when the request names an app.
-        #expect(PromptRouter.intent(of: "change the Sleep app to show deep sleep", apps: [schlaf, steps]) == .change(schlaf))
+        #expect(PromptRouter.intent(of: "change the Sleep app to show deep sleep", apps: [germanNamedSleep, steps]) == .change(germanNamedSleep))
         #expect(PromptRouter.intent(of: "Ändere die Schlaf-App: zeig den Tiefschlaf", apps: apps) == .change(sleep))
-        #expect(PromptRouter.intent(of: "change Sleep to show deep sleep", apps: [schlaf, steps]) == .answer)
-        #expect(PromptRouter.intent(of: "change Steps to show a bar", apps: [schlaf, steps]) == .change(steps))
+        #expect(PromptRouter.intent(of: "change Sleep to show deep sleep", apps: [germanNamedSleep, steps]) == .answer)
+        #expect(PromptRouter.intent(of: "change Steps to show a bar", apps: [germanNamedSleep, steps]) == .change(steps))
     }
 
     @Test("Deleting data is not deleting a mini-app", arguments: [
@@ -99,7 +94,7 @@ struct PromptRouterTests {
     ])
     func compoundDataWordsAreAnswered(_ prompt: String) {
         let kalender = MiniAppRef(id: "kalender", name: "Kalender")
-        #expect(PromptRouter.intent(of: prompt, apps: [schlaf, steps, kalender]) == .reply(.healthData), "\(prompt)")
+        #expect(PromptRouter.intent(of: prompt, apps: [germanNamedSleep, steps, kalender]) == .reply(.healthData), "\(prompt)")
     }
 
     @Test func deleteNamesTheAppWithOrWithoutMini() {
@@ -111,8 +106,8 @@ struct PromptRouterTests {
 
     @Test func inflectionsStillFindTheApp() {
         let kalender = MiniAppRef(id: "kalender", name: "Kalender")
-        #expect(PromptRouter.intent(of: "Lösche die Schlaf-App", apps: [schlaf, steps, kalender]) == .manage(.delete, .one(schlaf)))
-        #expect(PromptRouter.intent(of: "Lösche den Kalender", apps: [schlaf, steps, kalender]) == .manage(.delete, .one(kalender)))
+        #expect(PromptRouter.intent(of: "Lösche die Schlaf-App", apps: [germanNamedSleep, steps, kalender]) == .manage(.delete, .one(germanNamedSleep)))
+        #expect(PromptRouter.intent(of: "Lösche den Kalender", apps: [germanNamedSleep, steps, kalender]) == .manage(.delete, .one(kalender)))
     }
 
     @Test func deleteNothingOrEverything() {
@@ -121,25 +116,20 @@ struct PromptRouterTests {
         #expect(PromptRouter.intent(of: "delete all apps", apps: apps) == .reply(.bulkDelete))
         #expect(PromptRouter.intent(of: "Lösche alle Mini-Apps", apps: apps) == .reply(.bulkDelete))
         #expect(PromptRouter.intent(of: "Lösche alle Apps", apps: apps) == .reply(.bulkDelete))
-        #expect(ChatNotice.healthData.text(german: false).contains("Health app"))
-        #expect(ChatNotice.healthData.text(german: true).contains("Health-App"))
+        #expect(ChatNotice.healthData.text.contains("Health app"))
     }
 
     @Test func deleteAcrossLanguagesNeedsAnAppWord() {
-        // Naming an app: the same topic in the other language finds it, in both directions.
         #expect(PromptRouter.intent(of: "Lösche die Schlaf-App", apps: apps) == .manage(.delete, .one(sleep)))
-        #expect(PromptRouter.intent(of: "delete the sleep app", apps: [schlaf, steps]) == .manage(.delete, .one(schlaf)))
+        #expect(PromptRouter.intent(of: "delete the sleep app", apps: [germanNamedSleep, steps]) == .manage(.delete, .one(germanNamedSleep)))
         let counter = MiniAppRef(id: "schrittzahler", name: "Schrittzähler")
         #expect(PromptRouter.intent(of: "remove the Steps widget", apps: [sleep, counter]) == .manage(.delete, .one(counter)))
         #expect(PromptRouter.intent(of: "Entferne das Schritte-Widget", apps: [sleep, MiniAppRef(id: "step-count", name: "Steps")])
                 == .manage(.delete, .one(MiniAppRef(id: "step-count", name: "Steps"))))
-        // A bare topic needs the name or id.
         #expect(PromptRouter.intent(of: "lösche Schlaf", apps: apps) == .manage(.delete, .none("schlaf")))
-        #expect(PromptRouter.intent(of: "delete sleep", apps: [schlaf, steps]) == .manage(.delete, .none("sleep")))
-        // Data words are still refused.
+        #expect(PromptRouter.intent(of: "delete sleep", apps: [germanNamedSleep, steps]) == .manage(.delete, .none("sleep")))
         #expect(PromptRouter.intent(of: "Lösche meine Schlafdaten-App", apps: apps) == .reply(.healthData))
-        #expect(PromptRouter.intent(of: "delete the sleep data app", apps: [schlaf]) == .reply(.healthData))
-        // Opening may go by topic.
+        #expect(PromptRouter.intent(of: "delete the sleep data app", apps: [germanNamedSleep]) == .reply(.healthData))
         #expect(PromptRouter.intent(of: "Öffne Schlaf", apps: apps) == .manage(.open, .one(sleep)))
     }
 
@@ -148,14 +138,14 @@ struct PromptRouterTests {
         ("Delete Sleep", sleep),
         ("remove Steps", steps),
         ("Please remove the steps widget", steps),
-        ("Lösche die Schlaf-App", schlaf),
+        ("Lösche die Schlaf-App", germanNamedSleep),
         ("Bitte lösche Schritte", steps),
-        ("Kannst du die Schlaf-App löschen?", schlaf),
+        ("Kannst du die Schlaf-App löschen?", germanNamedSleep),
         ("Entferne Schritte", steps),
         ("get rid of the sleep app", sleep),
     ])
     func deletes(_ prompt: String, _ app: MiniAppRef) {
-        #expect(PromptRouter.intent(of: prompt, apps: apps + [schlaf]) == .manage(.delete, .one(app)))
+        #expect(PromptRouter.intent(of: prompt, apps: apps + [germanNamedSleep]) == .manage(.delete, .one(app)))
     }
 
     @Test func opens() {
@@ -187,7 +177,6 @@ struct MiniAppResolverTests {
     }
 
     @Test func fuzzy() {
-        // A typo, a prefix, and the same topic in the other language.
         #expect(MiniAppResolver.resolve("Schrite", in: apps) == .one(steps))
         #expect(MiniAppResolver.resolve("Slep", in: [sleep, MiniAppRef(id: "water", name: "Wasser")]) == .none("Slep"))
         #expect(MiniAppResolver.resolve("Schlaf", in: apps) == .one(sleep))
@@ -212,7 +201,6 @@ struct MiniAppResolverTests {
         let score = MiniAppRef(id: "sleep-score", name: "Sleep score")
         #expect(MiniAppResolver.resolve("sleep", in: [week, score, steps]) == .several([week, score]))
         #expect(MiniAppResolver.resolve("Schlaf", in: [week, score, steps]) == .several([week, score]))
-        // The exact name wins over partial matches.
         #expect(MiniAppResolver.resolve("sleep", in: [week, score, sleep]) == .one(sleep))
         #expect(MiniAppResolver.resolve("sleep score", in: [week, score]) == .one(score))
     }
@@ -269,7 +257,6 @@ struct ChatDataTests {
     }
 }
 
-/// Reads from a fixed snapshot.
 struct FakeChatData: ChatDataSource {
     var context: DataContext
     var access: [Permission: DataAccess] = [:]
@@ -278,7 +265,6 @@ struct FakeChatData: ChatDataSource {
     func toolResult(_ readings: [DataReading]) async -> String { ChatData.toolResult(readings, context: context) }
 }
 
-/// Answers with scripted replies and records the requests.
 final class ScriptedChatModel: ChatModel, @unchecked Sendable {
     private let lock = NSLock()
     private var replies: [ChatModelReply]
@@ -312,7 +298,6 @@ struct ChatEngineTests {
         guard case .toolOutputs(let outputs) = model.requests[1].items.last else { Issue.record("no tool output"); return }
         #expect(outputs[0].callID == "t1")
         #expect(outputs[0].content.contains("6,843"))
-        // The first request hints the keys.
         guard case .user(let first) = model.requests[0].items.last else { Issue.record("no user turn"); return }
         #expect(first.contains("health.steps.today"))
     }
@@ -352,8 +337,8 @@ struct ChatEngineTests {
         guard case .answer(let text, _) = outcome else { Issue.record("no answer"); return }
         #expect(text == "You’ve taken 6,843 steps today, 68.4% of your 10,000 goal.")
         let german = try await DemoChat.engine(data: data).respond(to: "Wie viele Schritte habe ich heute?", context: ChatContext()) { _ in }
-        guard case .answer(let deText, _) = german else { Issue.record("no answer"); return }
-        #expect(deText.hasPrefix("Du bist heute 6.843 Schritte") || deText.hasPrefix("Du bist heute 6,843 Schritte"))
+        guard case .answer(let germanText, _) = german else { Issue.record("no answer"); return }
+        #expect(germanText == text)
     }
 
     @Test func deepSeekFallsBackToTwoStepsWhenToolsAreRejected() async throws {
@@ -475,13 +460,11 @@ struct ChatSessionTests {
         let card = chat.messages.last!
         #expect(card.card == .confirmDelete(sleep))
         #expect(card.text.contains("Executor"))
-        // Deleting is all the prompt asked for: home shows the small dialog instead of the chat.
         #expect(chat.deleteConfirmation?.id == card.id)
         await chat.confirmDelete(in: card)?.value
         #expect(chat.deleteConfirmation == nil)
         #expect(recorder.deleted == [sleep])
         #expect(chat.messages.last?.text == "“Sleep” deleted.")
-        // The card is gone: a second tap does nothing.
         #expect(chat.confirmDelete(in: card) == nil)
     }
 
@@ -508,7 +491,7 @@ struct ChatSessionTests {
         let data = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "d", name: "manage_miniapp", arguments: ["action": "delete", "name": "sleep data"])])])
         let chat = session(ToolChatEngine(model: data, data: self.data), recorder: recorder)
         await chat.send("I want my sleep stuff gone")?.value
-        #expect(chat.messages.last?.text == ChatNotice.healthData.text(german: false))
+        #expect(chat.messages.last?.text == ChatNotice.healthData.text)
         #expect(chat.messages.last?.card == nil)
 
         let topic = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "d", name: "manage_miniapp", arguments: ["action": "delete", "name": "Schlaf"])])])
@@ -522,7 +505,7 @@ struct ChatSessionTests {
         let recorder = Recorder()
         let chat = session(DemoChat.engine(data: data), recorder: recorder)
         chat.send("Lösche meine Schlafdaten")
-        #expect(chat.messages.last?.text == ChatNotice.healthData.text(german: true))
+        #expect(chat.messages.last?.text == ChatNotice.healthData.text)
         chat.send("remove nothing")
         #expect(chat.messages.last?.text == "Okay, nothing deleted.")
         #expect(recorder.deleted.isEmpty)
@@ -539,7 +522,6 @@ struct ChatSessionTests {
         #expect(chat.deleteConfirmation == nil)
         chat.choose(score, in: card)
         #expect(chat.messages.last?.card == .confirmDelete(score))
-        // The choice already happened in the chat: the confirmation stays there.
         #expect(chat.deleteConfirmation == nil)
         #expect(recorder.deleted.isEmpty)
     }

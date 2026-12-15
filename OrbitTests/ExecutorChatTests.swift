@@ -1,14 +1,11 @@
 import Foundation
 import Testing
 
-/// A fake Executor `search` and `describe`.
 final class FakeBrowser: ExecutorBrowsing, @unchecked Sendable {
     private let lock = NSLock()
     private(set) var searches: [JSONValue] = []
     var result: JSONValue = ["items": [["path": "tools.gmail.readMessage", "input": "{ messageId: string }"]]]
-    /// Thrown by `search` instead of answering.
     var error: ExecutorError?
-    /// Runs before every search, e.g. to hold it at a `Gate`.
     var beforeSearch: (@Sendable () async -> Void)?
 
     func search(_ input: JSONValue) async throws -> JSONValue {
@@ -25,7 +22,6 @@ final class FakeBrowser: ExecutorBrowsing, @unchecked Sendable {
     }
 }
 
-/// Records what the chat asked to confirm and answers with `answer`.
 final class ConfirmRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private(set) var asked: [ChatConfirmation] = []
@@ -59,8 +55,6 @@ struct ExecutorChatTests {
         return ChatToolCall(id: "c", name: ExecutorChatTools.call, arguments: .object(arguments))
     }
 
-    // MARK: Routing
-
     @Test(arguments: [
         "Was steht in meinen neuen Mails?",
         "summarize my unread emails",
@@ -86,8 +80,6 @@ struct ExecutorChatTests {
         #expect(PromptRouter.intent(of: "delete the Mail app", apps: [mail]) == .manage(.delete, .one(mail)))
         #expect(PromptRouter.intent(of: "build me a widget for my unread mails", apps: [mail]) == .build)
     }
-
-    // MARK: Exposure
 
     @Test func executorToolsOnlyWhenConnected() async throws {
         let disconnected = ScriptedChatModel([ChatModelReply(text: "Connect Executor in Settings.")])
@@ -139,8 +131,6 @@ struct ExecutorChatTests {
         #expect(steps.all.contains(.searchingExecutor))
     }
 
-    // MARK: Writes
-
     @Test(arguments: [
         ("tools.gmail.readMessage", true), ("tools.gmail.api.users.gmailUsersMessagesList", true),
         ("tools.gmail.api.users.gmailUsersMessagesGet", true), ("tools.calendar.list_events", true),
@@ -166,12 +156,12 @@ struct ExecutorChatTests {
     @Test func aWriteWaitsForConfirmationAndADeclineRunsNothing() async {
         let executor = FakeExecutor([.value(["id": "sent"])])
         let recorder = ConfirmRecorder(answer: false)
-        let call = Self.call("tools.gmail.sendMessage", ["to": "max@example.com", "body": "Bin später da"],
-                             summary: "Max eine Mail schicken: Bin später da")
+        let call = Self.call("tools.gmail.sendMessage", ["to": "max@example.com", "body": "Running late"],
+                             summary: "Email Max: Running late")
         let output = await tools(executor).run(call, confirm: recorder.confirm) { _ in }
         #expect(recorder.asked.count == 1)
         #expect(recorder.asked.first?.tool == "gmail.sendMessage")
-        #expect(recorder.asked.first?.text.contains("Max eine Mail schicken") == true)
+        #expect(recorder.asked.first?.text.contains("Email Max") == true)
         #expect(recorder.asked.first?.details.contains("max@example.com") == true)
         #expect(executor.calls.isEmpty)
         #expect(output.contains("declined"))
@@ -195,8 +185,6 @@ struct ExecutorChatTests {
         #expect(executor.calls.isEmpty)
         #expect(output.contains("declined"))
     }
-
-    // MARK: Executor approval
 
     @Test func anApprovalPauseIsResumedNotRetried() async {
         let approval = ExecutorApproval(requestID: "req-1", message: "Send mail?", approvalURL: nil)
@@ -224,8 +212,6 @@ struct ExecutorChatTests {
         #expect(executor.resumed.map(\.1) == [.decline])
         #expect(output.contains("declined the approval"))
     }
-
-    // MARK: Limits
 
     @Test func largeResultsAreTruncated() async {
         let big = JSONValue.array((0..<2_000).map { .string("message number \($0) with some text") })
@@ -268,8 +254,6 @@ struct ExecutorChatTests {
         #expect(model.requests.last?.allowTools == false)
     }
 
-    // MARK: Apple Intelligence
-
     @Test func onDeviceSaysWhatWouldReachExecutor() {
         let connected = PlannedChatEngine.prompt(question: "Neue Mails?", readings: [], context: ChatContext(), limit: 6_000,
                                                  servicesNote: PlannedChatEngine.servicesNote(executorConnected: true)).0
@@ -279,7 +263,6 @@ struct ExecutorChatTests {
     }
 }
 
-/// Collects progress steps from any thread.
 final class Steps: @unchecked Sendable {
     private let lock = NSLock()
     private var steps: [ChatProgress] = []
@@ -287,7 +270,6 @@ final class Steps: @unchecked Sendable {
     func add(_ step: ChatProgress) { lock.withLock { steps.append(step) } }
 }
 
-/// Asks to confirm one Executor write, then answers with the decision.
 struct ConfirmingEngine: ChatEngine {
     func respond(to question: String, context: ChatContext,
                  progress: @escaping @Sendable (ChatProgress) -> Void) async throws -> ChatOutcome {

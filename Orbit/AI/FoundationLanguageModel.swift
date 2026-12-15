@@ -2,8 +2,6 @@
 import Foundation
 import FoundationModels
 
-/// `SystemLanguageModel.default` with guided generation: the reply always has the draft's shape,
-/// with keys and colors from fixed lists.
 struct FoundationLanguageModel: OnDeviceLanguageModel {
     var availability: OnDeviceAvailability {
         switch SystemLanguageModel.default.availability {
@@ -51,14 +49,14 @@ struct FoundationLanguageModel: OnDeviceLanguageModel {
         let text = DynamicGenerationSchema(type: String.self)
         let block = DynamicGenerationSchema(name: "Block", properties: [
             .init(name: "kind", schema: DynamicGenerationSchema(name: "Kind", anyOf: OnDeviceDraftSchema.blockKinds)),
-            .init(name: "text", description: "German heading, label or sentence", schema: text),
+            .init(name: "text", description: "Heading, label or sentence", schema: text),
             .init(name: "key", schema: DynamicGenerationSchema(name: "Key", anyOf: [OnDeviceDraftSchema.noKey] + schema.keys)),
         ])
         let draft = DynamicGenerationSchema(name: "MiniApp", properties: [
-            .init(name: "name", description: "Short German name", schema: text),
+            .init(name: "name", description: "Short name", schema: text),
             .init(name: "symbol", description: "SF Symbol name", schema: text),
             .init(name: "tint", schema: DynamicGenerationSchema(name: "Tint", anyOf: schema.colors)),
-            .init(name: "summary", description: "One short German line", schema: text),
+            .init(name: "summary", description: "One short line", schema: text),
             .init(name: "blocks", schema: DynamicGenerationSchema(arrayOf: block, minimumElements: schema.minBlocks,
                                                                   maximumElements: OnDeviceDraftSchema.maxBlocks)),
         ])

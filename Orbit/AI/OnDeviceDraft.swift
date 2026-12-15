@@ -1,8 +1,5 @@
 import Foundation
 
-/// Turns the on-device model's simplified draft (`OnDeviceDraftSchema`) into a manifest: the blocks
-/// stacked in the app, the first value as the widget. Unknown kinds and keys are dropped; the
-/// validator reports whatever is still wrong.
 enum OnDeviceDraft {
     static let colors = ["blue", "green", "orange", "red", "purple", "pink", "teal", "indigo", "yellow", "mint"]
 
@@ -40,8 +37,6 @@ enum OnDeviceDraft {
         return .object(manifest)
     }
 
-    /// An edit: the draft's name, symbol, tint and summary, and its blocks for data or text the
-    /// manifest does not show yet, appended to the layout. Widgets and existing parts stay.
     static func apply(_ draft: JSONValue, to original: JSONValue, bindings: [String: CompactBinding]) -> JSONValue {
         guard case .object(var manifest) = original else { return original }
         for field in ["name", "symbol", "summary"] {
@@ -76,14 +71,12 @@ enum OnDeviceDraft {
         }
     }
 
-    /// `existing`, then the keys the blocks read, each once.
     static func keys(of blocks: [Block], after existing: [String]) -> [String] {
         var keys = existing
         for key in blocks.compactMap(\.key) + blocks.compactMap(\.goalKey) where !keys.contains(key) { keys.append(key) }
         return keys
     }
 
-    /// A valid id from the name: "Schritte heute" → "schritte-heute".
     static func id(for name: String) -> String {
         let folded = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "de_DE"))
             .replacingOccurrences(of: "ß", with: "ss")
@@ -99,7 +92,6 @@ enum OnDeviceDraft {
 
         var key: String? { binding?.key }
 
-        /// Rings and bars run to the key's goal (`….goal` or `…Goal`); a fraction such as `….progress` runs to 1.
         var goalKey: String? {
             guard kind == "ring" || kind == "progress", let key, binding?.kind == .number else { return nil }
             let prefix = key.split(separator: ".").dropLast().joined(separator: ".")
@@ -111,7 +103,6 @@ enum OnDeviceDraft {
             return binding?.display == .percent ? 1 : nil
         }
 
-        /// The value as text: `{key:unit}` for numbers with a unit, `{key:date}` for dates.
         var placeholder: String {
             guard let binding else { return "" }
             switch binding.kind {

@@ -11,21 +11,6 @@ struct SetupStatus {
     }
 }
 
-struct SetupRow: View {
-    let area: SetupArea
-    let status: SetupStatus
-
-    var body: some View {
-        HStack {
-            Label(area.title, systemImage: area.symbol)
-            Spacer()
-            Text(status.text)
-                .font(.footnote)
-                .foregroundStyle(status.color)
-        }
-    }
-}
-
 struct WidgetsScreen: View {
     let apps: [MiniAppManifest]
     let showPreview: (MiniAppManifest) -> Void
@@ -165,7 +150,7 @@ struct HealthScreen: View {
                 } header: {
                     Text("Medications & vision prescriptions")
                 } footer: {
-                    Text("iOS doesn’t include these in Turn On All; you allow them one by one. Allow new medications or prescriptions here again. Without access, apps show “Keine Medikamente freigegeben”.")
+                    Text("iOS doesn’t include these in Turn On All; you allow them one by one. Allow new medications or prescriptions here again. Without access, apps show that none are shared.")
                 }
                 Section {
                     Button("Open Settings", systemImage: "gear") {

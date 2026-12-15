@@ -2,7 +2,6 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// The one widget kind on iPhone and Apple Watch: shows the mini-app picked in its configuration.
 struct MiniAppWidget: Widget {
     static let kind = "MiniApp"
 
@@ -24,8 +23,6 @@ struct MiniAppWidget: Widget {
     ]
     #endif
 }
-
-// MARK: - Configuration
 
 struct SelectMiniAppIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource { "Choose App" }
@@ -60,9 +57,6 @@ struct MiniAppEntity: AppEntity {
     }
 }
 
-/// Runs in the widget extension (on the watch: the complication's) when the person edits the widget. It only
-/// reads the App Group store, never throws and never returns an empty list: before the first sync it offers
-/// one entry that says what to do.
 struct MiniAppQuery: EntityQuery {
     func entities(for identifiers: [MiniAppEntity.ID]) async throws -> [MiniAppEntity] {
         MiniAppPicker.options(for: identifiers, in: MiniAppCatalog.load(), placeholderName: MiniAppCatalog.placeholderName)
@@ -97,8 +91,6 @@ enum MiniAppCatalog {
         MiniAppPicker.manifest(id: configuration.miniApp?.id, in: load())
     }
 }
-
-// MARK: - Timeline
 
 struct MiniAppEntry: TimelineEntry {
     let date: Date
@@ -142,16 +134,13 @@ struct MiniAppProvider: AppIntentTimelineProvider {
     }
 
     #if os(watchOS)
-    /// None on purpose. Since watchOS 26 an empty list is what makes a complication configurable: the face
-    /// editor and the Smart Stack then offer the mini-app picker (`MiniAppQuery`). With recommendations the
-    /// widget counts as preconfigured, and tapping its mini-app option on the watch loaded and did nothing.
+    // Since watchOS 26 only an empty list makes a complication configurable; with recommendations, picking a
+    // mini-app on the watch does nothing.
     func recommendations() -> [AppIntentRecommendation<SelectMiniAppIntent>] {
         []
     }
     #endif
 }
-
-// MARK: - View
 
 struct MiniAppWidgetView: View {
     let entry: MiniAppEntry
@@ -171,7 +160,6 @@ struct MiniAppWidgetView: View {
     }
 }
 
-/// The configured mini-app is gone from this device, or nothing has synced yet.
 private struct MissingMiniApp: View {
     let family: WidgetFamily
 

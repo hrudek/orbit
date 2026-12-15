@@ -1,6 +1,5 @@
 import Foundation
 
-/// A due date: with a time, or a whole day (then `date` is the start of that day).
 struct WebDue: Equatable, Sendable {
     var date: Date
     var hasTime: Bool
@@ -11,7 +10,6 @@ struct WebReminder: Equatable, Sendable {
     var title: String
     var notes: String?
     var due: WebDue?
-    /// 0 none, 1 high … 9 low (EventKit's scale).
     var priority: Int
     var list: String
     var color: String?
@@ -20,7 +18,6 @@ struct WebReminder: Equatable, Sendable {
 }
 
 struct WebEvent: Equatable, Sendable {
-    /// The occurrence: one id per occurrence of a repeating event.
     var id: String
     var title: String
     var start: Date
@@ -33,19 +30,16 @@ struct WebEvent: Equatable, Sendable {
     var recurring: Bool
 }
 
-/// A reminder list or a calendar.
 struct WebList: Equatable, Sendable {
     var title: String
     var color: String?
     var isDefault: Bool
 }
 
-/// One field of a change: left alone, cleared (`null`) or set.
 enum WebField<Value: Equatable & Sendable>: Equatable, Sendable {
     case keep, clear, set(Value)
 }
 
-/// A new reminder or a patch: nil fields stay as they are (a new reminder gets defaults).
 struct WebReminderChange: Equatable, Sendable {
     var title: String?
     var notes: WebField<String> = .keep
@@ -65,8 +59,6 @@ struct WebEventChange: Equatable, Sendable {
     var calendar: String?
 }
 
-/// Reminders and calendar for web apps, live. Implementations ask for access when it was never asked for and
-/// throw `WebBridgeError` (`permission_denied`, `not_found`, `invalid_params`, `unavailable`).
 protocol WebSystem: Sendable {
     func reminders(includeCompleted: Bool, list: String?) async throws -> [WebReminder]
     func reminderLists() async throws -> [WebList]
@@ -83,24 +75,18 @@ protocol WebSystem: Sendable {
     func deleteEvent(id: String) async throws
 }
 
-/// Health for `orbit.data.get({ source: "health", keys })`: the keys, providers and permission layouts use.
 @MainActor
 protocol WebHealth: AnyObject {
     var access: HealthAccessState { get }
-    /// Reads `keys` from HealthKit on the device now, watches them for changes, and returns Orbit's values.
     func read(_ keys: Set<String>) async -> DataContext
-    /// Orbit's Health request: iOS shows its sheet once per new type.
     func requestAccess() async
 }
 
-/// What a destructive call asks the user before it runs.
 struct WebConfirmation: Equatable, Sendable {
     static let question = "Do you really want to do this?"
     var message: String
     var action: String
 }
-
-// MARK: JSON
 
 enum WebJSON {
     static func json(_ reminder: WebReminder, timeZone: TimeZone) -> JSONValue {
@@ -130,7 +116,6 @@ enum WebJSON {
     }
 }
 
-/// Dates a page sends: RFC 3339 with or without fractional seconds (`toISOString()`), or `YYYY-MM-DD` for a day.
 enum WebDate {
     static func parse(_ text: String, timeZone: TimeZone) -> WebDue? {
         if text.count == 10, let day = day(text, timeZone: timeZone) { return WebDue(date: day, hasTime: false) }
@@ -153,7 +138,6 @@ enum WebDate {
     }
 }
 
-/// An event's id as pages see it, `<eventIdentifier>|<start in Unix seconds>`: one per occurrence of a repeating event.
 enum WebEventID {
     static func make(identifier: String, start: Date) -> String {
         "\(identifier)|\(Int(start.timeIntervalSince1970))"

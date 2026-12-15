@@ -3,7 +3,6 @@ import Foundation
 import Security
 #endif
 
-/// Where API keys live. The app uses the Keychain; tests use a fake.
 protocol APIKeyStore: Sendable {
     func key(for provider: AIProviderKind) throws -> String?
     func setKey(_ key: String, for provider: AIProviderKind) throws
@@ -11,7 +10,6 @@ protocol APIKeyStore: Sendable {
 }
 
 extension APIKeyStore {
-    /// "hinterlegt · …abcd", or nil without a key.
     func maskedKey(for provider: AIProviderKind) -> String? {
         guard let key = try? key(for: provider), !key.isEmpty else { return nil }
         return APIKeyMask.text(for: key)
@@ -23,7 +21,6 @@ enum APIKeyMask {
         key.count >= 8 ? "hinterlegt · …\(key.suffix(4))" : "hinterlegt"
     }
 
-    /// Pasted keys often carry a trailing newline or spaces.
     static func normalized(_ key: String) -> String {
         key.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -36,8 +33,6 @@ struct KeychainError: Error, LocalizedError, Equatable {
 }
 
 #if canImport(Security)
-/// Generic passwords in the app's own Keychain: readable after the first unlock, never synced,
-/// not shared with the App Group or the extensions.
 struct Keychain: Sendable {
     var service: String
 
@@ -98,7 +93,6 @@ struct KeychainAPIKeyStore: APIKeyStore {
 }
 #endif
 
-/// The chosen provider and models. Not secret, so plain app defaults (not the App Group).
 struct AISettings {
     var defaults: UserDefaults = .standard
 
@@ -121,7 +115,6 @@ struct AISettings {
         }
     }
 
-    /// The model for prompts typed on the home screen; `fallback` (the provider's fast default) when none is stored.
     func fastModel(for provider: AIProviderKind, fallback: String) -> String {
         let stored = defaults.string(forKey: "AIFastModel.\(provider.rawValue)")?.trimmingCharacters(in: .whitespaces) ?? ""
         return stored.isEmpty ? fallback : stored
@@ -137,7 +130,6 @@ struct AISettings {
     }
 }
 
-/// Builds the provider for the current settings and key.
 struct AIProviderFactory: Sendable {
     var keys: any APIKeyStore
     var schema: JSONValue
@@ -157,7 +149,6 @@ struct AIProviderFactory: Sendable {
         kind != .appleIntelligence && keys.maskedKey(for: kind) != nil
     }
 
-    /// The provider that generates for `preferred`: itself, or Apple Intelligence without a key.
     func resolve(_ preferred: AIProviderKind) -> Result<AIProviderKind, AIError> {
         AIProviderSelection.resolve(preferred: preferred, hasKey: hasKey, onDevice: onDevice.availability)
     }
@@ -171,7 +162,6 @@ struct AIProviderFactory: Sendable {
         }
     }
 
-    /// The model list for a provider with a stored key.
     func modelListing(_ kind: AIProviderKind) throws -> any AIModelListing {
         guard let listing = try provider(kind, model: kind.defaultModel) as? any AIModelListing else { throw AIError.missingKey(kind) }
         return listing

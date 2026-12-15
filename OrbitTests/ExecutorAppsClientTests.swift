@@ -4,8 +4,8 @@ import Testing
 struct ExecutorAppsClientTests {
     static let appID = "app_fec556c2-2b1d-4a8e-9a43-3f0c2d7e5b11"
     static let app: JSONValue = [
-        "id": .string(appID), "slug": "orbit-wasser", "code": "code_1", "repository": "code_1", "owner": "usr_1",
-        "name": "Orbit · Wasser", "activeVersion": "dpl_2", "activeDeployment": "dpl_2", "copiedFrom": .null,
+        "id": .string(appID), "slug": "orbit-water", "code": "code_1", "repository": "code_1", "owner": "usr_1",
+        "name": "Orbit · Water", "activeVersion": "dpl_2", "activeDeployment": "dpl_2", "copiedFrom": .null,
         "requirements": ["accounts": [:]], "createdAt": "2026-12-15T10:00:00Z",
     ]
     static let commit = String(repeating: "a", count: 40)
@@ -17,7 +17,7 @@ struct ExecutorAppsClientTests {
             .value(["version": "0.0.1-beta.153"]),
         ])
         let client = ExecutorAppsClient(client: executor)
-        #expect(try await client.list() == [ExecutorApp(id: Self.appID, slug: "orbit-wasser", name: "Orbit · Wasser", activeVersion: "dpl_2")])
+        #expect(try await client.list() == [ExecutorApp(id: Self.appID, slug: "orbit-water", name: "Orbit · Water", activeVersion: "dpl_2")])
         #expect(try await client.frameworkRelease() == "0.0.1-beta.153")
         #expect(executor.calls.map(\.path) == [ExecutorAppsClient.Tool.context, ExecutorAppsClient.Tool.list,
                                               ExecutorAppsClient.Tool.frameworkRelease])
@@ -28,11 +28,11 @@ struct ExecutorAppsClientTests {
         let executor = FakeExecutor([.value(Self.app)])
         let client = ExecutorAppsClient(client: executor, organization: "hrudek")
         let files: [ExecutorSourceFile] = [.text(path: "index.ts", content: "x"), .text(path: "ui/public/a.txt", content: "hi")]
-        let app = try await client.create(name: "Orbit · Wasser", files: files)
+        let app = try await client.create(name: "Orbit · Water", files: files)
         #expect(app.id == Self.appID)
         #expect(executor.calls.first?.path == ExecutorAppsClient.Tool.create)
         #expect(executor.calls.first?.input == ["path": ["organization": "hrudek"], "body": [
-            "name": "Orbit · Wasser",
+            "name": "Orbit · Water",
             "files": [["path": "index.ts", "content": "x"], ["path": "ui/public/a.txt", "content": "hi"]],
         ]])
     }
@@ -97,7 +97,7 @@ struct ExecutorAppsClientTests {
     }
 
     @Test func passesStructuredFailuresAndPausesThrough() async throws {
-        let executor = FakeExecutor([.approvalRequired(ExecutorApproval(requestID: "req-1", message: "App löschen?"))])
+        let executor = FakeExecutor([.approvalRequired(ExecutorApproval(requestID: "req-1", message: "Delete app?"))])
         executor.failures[ExecutorAppsClient.Tool.commit] = .failed(ExecutorFailure(
             status: 409, code: "SourceError", message: "The app's source changed since it was read."))
         let client = ExecutorAppsClient(client: executor, organization: "hrudek")

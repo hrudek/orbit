@@ -3,21 +3,17 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// A model a provider offers for this key.
 struct AIModelInfo: Codable, Hashable, Sendable, Identifiable {
     var id: String
     var displayName: String
     var createdAt: Date?
 }
 
-/// Providers whose key can list the models it may use.
 protocol AIModelListing: Sendable {
-    /// Newest first.
     func models() async throws -> [AIModelInfo]
 }
 
 extension AnthropicProvider: AIModelListing {
-    /// `GET /v1/models`, newest first, paged with `after_id` while `has_more` is set.
     func models() async throws -> [AIModelInfo] {
         var models: [AIModelInfo] = []
         var after: String?
@@ -50,7 +46,6 @@ extension AnthropicProvider: AIModelListing {
 }
 
 extension DeepSeekProvider: AIModelListing {
-    /// `GET /models` (OpenAI-compatible): ids only, no dates or names, so the API's order stays.
     func models() async throws -> [AIModelInfo] {
         var request = URLRequest(url: Self.baseURL.appending(path: "models"))
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
@@ -59,7 +54,6 @@ extension DeepSeekProvider: AIModelListing {
         return try Self.models(from: data)
     }
 
-    /// Chat models only: embedding models cannot write a manifest.
     static func models(from data: Data) throws -> [AIModelInfo] {
         guard let response = try? JSONValue.decode(data), let entries = response["data"]?.array else {
             throw AIError.unreadableResponse(.deepseek)
@@ -73,7 +67,6 @@ extension DeepSeekProvider: AIModelListing {
 }
 
 extension AIModelInfo {
-    /// Dated models newest first; undated ones keep their order after them.
     static func newestFirst(_ models: [AIModelInfo]) -> [AIModelInfo] {
         var seen = Set<String>()
         let unique = models.filter { seen.insert($0.id).inserted }
@@ -95,7 +88,6 @@ extension AIModelInfo {
     }
 }
 
-/// The last model list per provider, so the picker works offline and opens without a request.
 struct AIModelCache {
     struct Entry: Codable, Equatable {
         var models: [AIModelInfo]
@@ -120,8 +112,6 @@ struct AIModelCache {
     private func key(_ provider: AIProviderKind) -> String { "AIModels.\(provider.rawValue)" }
 }
 
-/// What the model picker shows: the provider's models, the default marked, and "Eigene Modell-ID …"
-/// for an id the list does not contain.
 struct AIModelPickerState: Equatable {
     enum Selection: Hashable {
         case model(String)
@@ -136,11 +126,8 @@ struct AIModelPickerState: Equatable {
 
     var defaultModel: String
     var models: [AIModelInfo]
-    /// The stored model id; the default when nothing is stored.
     var selected: String
 
-    /// The listed models; the default stays selectable even when the list lacks it (an empty or
-    /// failed list, a key without access to it).
     var options: [Option] {
         var options = models.map { Option(id: $0.id, title: $0.displayName, isDefault: $0.id == defaultModel) }
         if !options.contains(where: \.isDefault) {
@@ -153,7 +140,6 @@ struct AIModelPickerState: Equatable {
         options.contains { $0.id == selected } ? .model(selected) : .custom
     }
 
-    /// Why the list could not load, in English.
     static func message(for error: any Error) -> String {
         switch error as? AIError {
         case .missingKey(.chatgpt)?: "Sign in with ChatGPT to load its models."
@@ -173,7 +159,6 @@ struct AIModelPickerState: Equatable {
         }
     }
 
-    /// The id to store for a picked option; `.custom` keeps the current id for the text field.
     func modelID(for selection: Selection) -> String {
         switch selection {
         case .model(let id): id

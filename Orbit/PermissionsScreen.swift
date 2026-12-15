@@ -1,11 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// Setup › Data Access: one row per source and "Allow All".
 struct PermissionsScreen: View {
     let permissions: DataPermissions
     let changed: () async -> Void
-    /// Mini-apps and the runner that holds their action grants, revocable here.
     var miniApps: [MiniAppManifest] = []
     var actions: ActionRunner?
 
@@ -38,7 +36,6 @@ struct PermissionsScreen: View {
     }
 }
 
-/// Offered once at first launch; "Later" leaves everything as it is.
 struct PermissionsOnboarding: View {
     let permissions: DataPermissions
     let changed: () async -> Void
@@ -168,7 +165,6 @@ extension DataAccess {
 }
 
 extension DataPermissions {
-    /// The row in Setup: how many sources Orbit can read.
     var status: SetupStatus {
         guard !access.isEmpty else { return SetupStatus("Checking", .secondary) }
         let available = Permission.allCases.filter { access[$0] != .unavailable }

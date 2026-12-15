@@ -2,12 +2,8 @@
 import Observation
 import SwiftUI
 
-/// How interactive components reach the app. Only the app's mini-app screen sets it; widgets, the watch
-/// and previews draw the components disabled.
 public struct MiniAppActionHandler: Sendable {
-    /// Runs the actions with the current inputs; true when all succeeded.
     public var run: @MainActor @Sendable (_ actions: [MiniAppInvocation], _ inputs: [String: ActionValue]) async -> Bool
-    /// A stepper or toggle bound to `state` changed it.
     public var setState: @MainActor @Sendable (_ name: String, _ value: StateValue) -> Void
 
     public init(run: @escaping @MainActor @Sendable ([MiniAppInvocation], [String: ActionValue]) async -> Bool,
@@ -17,7 +13,6 @@ public struct MiniAppActionHandler: Sendable {
     }
 }
 
-/// The values of a layout's fields, steppers and toggles that have a `name`.
 @MainActor
 @Observable
 public final class MiniAppInputs {
@@ -35,7 +30,6 @@ struct ActionButtonView: View {
     let symbol: String?
     let style: MiniAppButtonStyle
     let actions: [MiniAppInvocation]
-    /// Inputs cleared after the actions succeed (a form's fields).
     var clears: [String] = []
     @Environment(\.miniAppActions) private var handler
     @Environment(MiniAppInputs.self) private var inputs
@@ -141,7 +135,6 @@ struct StepperNodeView: View {
         }
         .disabled(handler == nil)
         .task {
-            // A named stepper starts at its lower bound, so an action reads what it shows.
             if let name = stepper.name, inputs.values[name] == nil { inputs.values[name] = .number(value) }
         }
     }
@@ -197,7 +190,6 @@ struct FieldNodeView: View {
 }
 
 extension MiniAppNode {
-    /// Names of the inputs in this subtree, for a form to clear.
     var inputNames: [String] {
         allNodes.compactMap { node in
             switch node.content {

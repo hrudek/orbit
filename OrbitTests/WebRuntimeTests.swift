@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 
-/// Reminders and events in memory, as EventKit would hand them over.
 actor FakeWebSystem: WebSystem {
     var reminders: [WebReminder]
     var events: [WebEvent]
@@ -106,7 +105,6 @@ final class Clock: @unchecked Sendable {
     var now = Fixtures.date("2026-12-14T09:00:00Z")
 }
 
-/// What a page's delete calls asked, and the answer to give.
 @MainActor
 final class Answers {
     var questions: [WebConfirmation] = []
@@ -443,8 +441,6 @@ struct WebRuntimeTests {
         }
     }
 
-    /// Plain semantic HTML looks native without classes; zero specificity, so page rules win, and pages that opt
-    /// out of the base style keep only the kit.
     @Test func plainElementsGetNativeDefaults() {
         let base = WebAppDocument.baseCSS
         for rule in [":where(h1){", ":where(h2){", ">:where(ul:not([class]),ol:not([class])){", ">:where(li){min-height:44px",
@@ -463,51 +459,41 @@ struct WebRuntimeTests {
         #expect(WebAppDocument.prepare(MiniAppWeb(html: "<h1>x</h1>")).contains(WebAppDocument.baseStyle))
     }
 
-    /// The defaults stay out of the way of pages that style their own elements.
     @Test func plainDefaultsLeaveStyledElementsAlone() {
         let base = WebAppDocument.baseCSS
         let rules = base.split(separator: "}").map(String.init)
         func declarations(of selector: String) -> [String] {
             rules.filter { $0.hasPrefix(selector + "{") }.map { String($0.dropFirst(selector.count + 1)) }
         }
-        // Size attributes on images win: only images without a height get an automatic one.
         #expect(declarations(of: ":where(img,video)") == ["max-width:100%"])
         #expect(declarations(of: ":where(img:not([height]),video:not([height]))") == ["height:auto"])
-        // Lists, rows and details only take the grouped look without a class of their own.
         for rule in rules where rule.contains("ul") || rule.contains("ol)") || rule.contains("details") {
             #expect(rule.contains(":not([class])"), "\(rule)")
         }
         #expect(!base.contains("space-between"))
-        // A page's own height wins: buttons, fields, textareas and sliders never get a minimum height.
         for rule in rules where rule.hasPrefix(":where(button){") || rule.contains("select,textarea){-webkit-appearance:none")
             || rule.hasPrefix(":where(select){") || rule.hasPrefix(":where(textarea){")
             || rule.hasPrefix(":where(input[type=range]){") {
             #expect(!rule.contains("min-height") && !rule.contains(";height"), "\(rule)")
         }
-        // Their padding alone makes a 44 pt target: 17 px text at the kit's 1.3 line height plus both paddings.
         #expect(WebAppDocument.kitCSS.contains("line-height:1.3}"))
         for rule in rules where rule.hasPrefix(":where(button){") || rule.contains("select,textarea){-webkit-appearance:none") {
             let padding = rule.components(separatedBy: "padding:").dropFirst().first?.prefix { $0.isNumber } ?? ""
             #expect(17 * 1.3 + 2 * (Double(padding) ?? 0) >= 44, "\(rule)")
         }
-        // A page's own summary marker stays the only one: the native marker is only tinted, never replaced.
         let summary = rules.filter { $0.contains("summary") }
         #expect(!summary.isEmpty && summary.allSatisfy { !$0.contains("::after") && !$0.contains("display:") && !$0.contains("list-style") })
-        // `hidden` keeps hiding whatever display a default gives an element; last, so it beats base and kit rules.
         let hidden = ":where([hidden]:not([hidden=until-found])){display:none}"
         #expect(WebAppDocument.kitCSS.hasSuffix(hidden))
         let prepared = WebAppDocument.prepare(MiniAppWeb(html: "<textarea hidden></textarea>"))
         #expect(prepared.range(of: hidden)!.lowerBound > prepared.range(of: ":where(textarea){")!.lowerBound)
-        // Fields are full width only as a direct child of a block container, never in a label or with a size.
         let field = rules.first { $0.contains("select,textarea){-webkit-appearance:none") } ?? ""
         #expect(!field.isEmpty && !field.contains("display:block") && !field.contains(";width:100%"))
         let fullWidth = rules.filter { $0.hasSuffix("{display:block;width:100%") }
         #expect(fullWidth.count == 1)
         #expect(fullWidth.allSatisfy { $0.contains("input:not([size],") && $0.contains("textarea:not([cols])") && !$0.contains("label") })
-        // A field followed by its button (`<form><input> <button>Add</button></form>`) keeps sharing the row.
         #expect(fullWidth.allSatisfy { $0.contains(":not(:has(+button,+input[type=submit],+input[type=button]))") })
         #expect(base.contains(">:where(input,select,textarea)+:where(input,select,textarea){margin-top:12px}"))
-        // Only text-like fields in a card take the page background, not buttons, colors or files.
         let card = rules.first { $0.hasPrefix(":where(.orbit-card) :where(input") } ?? ""
         for type in ["checkbox", "radio", "range", "color", "file", "hidden", "button", "submit", "reset", "image"] {
             #expect(card.contains("[type=\(type)]"), "\(type)")
@@ -515,7 +501,6 @@ struct WebRuntimeTests {
         #expect(WebAppDocument.kitCSS.contains(":where(.orbit-card .orbit-input){background:var(--orbit-bg)}"))
     }
 
-    /// The selectors of every style rule in `css`, also inside @media and @container, without keyframe steps.
     static func selectors(_ css: String) -> [String] {
         var selectors: [String] = []
         var prelude = "", depth = 0, keyframes = -1
@@ -540,7 +525,6 @@ struct WebRuntimeTests {
         return selectors
     }
 
-    /// The `:where(…)` groups of a selector, with balanced parentheses.
     static func whereGroups(_ selector: String) -> [String] {
         var groups: [String] = []
         var rest = Substring(selector)
@@ -556,7 +540,6 @@ struct WebRuntimeTests {
         return groups
     }
 
-    /// What adds specificity outside `:where(…)`: anything left but combinators and one trailing pseudo-element.
     static func specificityOutsideWhere(_ selector: String) -> String {
         var rest = selector
         for group in whereGroups(selector) { rest = rest.replacingOccurrences(of: group, with: " ") }
@@ -601,8 +584,6 @@ struct WebRuntimeTests {
         #expect(script.contains("\"resize\"") && script.contains("\"orbit-theme\"") && !script.contains("__ORBIT_WIDE__"))
     }
 
-    /// On the iPhone Duo's inner display the page keeps clear of the system column even where the safe area
-    /// reports less; elsewhere (column width 0) the safe area alone counts.
     @Test func rightInsetCoversTheSystemColumn() {
         #expect(WebAppTheme.rightInset(safeArea: 0, systemColumn: 56) == 56)
         #expect(WebAppTheme.rightInset(safeArea: 62, systemColumn: 56) == 62)
@@ -610,7 +591,6 @@ struct WebRuntimeTests {
         #expect(WebAppTheme.rightInset(safeArea: 47, systemColumn: 0) == 47)
     }
 
-    /// The agent skill's test harness injects the same kit, so a page looks there as it does in Orbit.
     @Test func agentHarnessUsesTheSameKit() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let skill = try String(contentsOf: root.appending(path: "integrations/executor-orbit/skills/orbit-app/SKILL.md"), encoding: .utf8)
@@ -746,8 +726,6 @@ struct WebRuntimeTests {
         #expect(WebAppDocument.systemStyle.contains("img:not([draggable=true]),a:not([draggable=true]){-webkit-user-drag:none}"))
     }
 
-    // MARK: Executor
-
     static func executor(_ results: [ExecutorToolResult], decision: ExecutorApproval.Decision = .accept)
         -> (FakeExecutor, FakeBrowser, WebExecutor, Asked) {
         let caller = FakeExecutor(results), browser = FakeBrowser(), asked = Asked()
@@ -835,7 +813,6 @@ struct WebRuntimeTests {
         #expect(asked.approvals == [approval])
         #expect(caller.resumed.map(\.1) == [.accept])
 
-        // Executor may answer a decline with a failed or empty result: the page always sees `cancelled`.
         let (declinedCaller, _, declined, _) = Self.executor([.approvalRequired(approval), .value(.null)], decision: .decline)
         bridge.executor = { declined }
         guard case .failure(let error) = await Self.reply(bridge, "executor.call", ["path": "tools.gmail.send"]) else {
@@ -874,7 +851,6 @@ struct WebRuntimeTests {
     }
 }
 
-/// The approvals a page's Executor calls asked for.
 final class Asked: @unchecked Sendable {
     private let lock = NSLock()
     private var asked: [ExecutorApproval] = []
@@ -905,7 +881,6 @@ final class FakeWebHealth: WebHealth {
     }
 }
 
-/// HealthReader's contract without HealthKit: failing keys are reported, keys without a sample are left out.
 @MainActor
 struct FakeHealthReader {
     var failing: Set<String>

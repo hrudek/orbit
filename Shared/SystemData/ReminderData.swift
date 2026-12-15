@@ -1,9 +1,7 @@
 import Foundation
 
-/// An open (not completed) reminder.
 public struct ReminderItem: Codable, Hashable, Sendable {
     public var title: String
-    /// For a reminder without a time, the start of its day.
     public var due: Date?
     public var dueHasTime: Bool
     public var list: String
@@ -15,7 +13,6 @@ public struct ReminderItem: Codable, Hashable, Sendable {
         self.list = list
     }
 
-    /// When the reminder becomes overdue: its time, or the end of its day.
     func overdueAt(calendar: Calendar) -> Date? {
         guard let due else { return nil }
         if dueHasTime { return due }
@@ -24,7 +21,6 @@ public struct ReminderItem: Codable, Hashable, Sendable {
 }
 
 public enum ReminderData {
-    /// The `reminders.*` keys at `date`; they expire when the next reminder becomes overdue, or at midnight.
     public static func points(_ reminders: [ReminderItem], at date: Date, calendar: Calendar) -> [String: DataPoint] {
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date.addingTimeInterval(86_400)
         let overdueTimes = reminders.compactMap { $0.overdueAt(calendar: calendar) }

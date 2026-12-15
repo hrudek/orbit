@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Reports the extended tests on main in one issue labeled `extended-tests`: a failure opens it, or comments on the
-# open one, with the run and the failing steps; a later passing run closes it. Needs GH_TOKEN (issues: write,
-# actions: read), GH_REPO, RUN_ID, RUN_URL, SHA and RESULT (the extended job's result).
+# GH_TOKEN needs issues: write and actions: read.
 set -euo pipefail
 : "${GH_REPO:?}" "${RUN_ID:?}" "${RUN_URL:?}" "${SHA:?}" "${RESULT:?}"
 label=extended-tests
@@ -15,7 +13,6 @@ if [[ "$RESULT" == success ]]; then
   exit 0
 fi
 
-# Each failed job with its failed steps, e.g. `Extended simulator tests › Apple-only unit tests`.
 failed=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --jq '
   [.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out")
    | "- \(.name) › \([.steps[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name]

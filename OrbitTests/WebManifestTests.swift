@@ -22,7 +22,6 @@ struct WebManifestTests {
         var valid: Bool
         var path: String?
 
-        /// The `from` manifest with a page of exactly `utf8Bytes` bytes.
         func manifest() throws -> MiniAppManifest {
             var manifest = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/\(from)")))
             let fill = html.utf8Bytes - html.prefix.utf8.count - html.suffix.utf8.count
@@ -44,7 +43,6 @@ struct WebManifestTests {
         try index().cases
     }
 
-    /// The issue paths a manifest reports, or `[path]` of the field that made decoding fail.
     static func problems(_ data: Data) -> [String] {
         do {
             return MiniAppValidator.issues(in: try MiniAppManifest.decode(data)).map(\.path)

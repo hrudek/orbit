@@ -1,9 +1,6 @@
-// An Orbit app package: the source files of an Executor app whose slug starts with `orbit-`.
-// docs/miniapp-format.md ("Package") is the contract; docs/fixtures/packages/ are the shared cases.
 import { designIssues, type DesignIssue } from "./design.js";
 import { utf8Bytes, validateManifest, type Issue } from "./validate.js";
 
-/** The id `validate` assembles with; the phone uses the UUID of the Executor app id instead. */
 export const placeholderID = "orbit-package";
 export const maxPackageFiles = 200;
 export const maxPublicBytes = 4 * 1024 * 1024;
@@ -14,19 +11,15 @@ const packageKeys = new Set(["formatVersion", "build", "publishID"]);
 
 export type PackageResult = {
   valid: boolean;
-  /** Paths are file paths (`orbit.json`, `ui/index.html`, `ui/public/app.js`), `files[<n>]`, or `manifest.<path>`. */
   issues: Issue[];
   designIssues: DesignIssue[];
-  /** The assembled manifest (with the placeholder id), when the package could be assembled. */
   manifest?: Record<string, unknown>;
-  /** Paths served from `ui/public/`, as the page requests them (`/app.js`). */
   publicPaths: string[];
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Why a path is not a valid package path, or undefined when it is. */
 export function pathProblem(path: string): string | undefined {
   if (path.length === 0) return "must not be empty";
   if (path.startsWith("/")) return "must be relative";
@@ -38,7 +31,6 @@ export function pathProblem(path: string): string | undefined {
   return undefined;
 }
 
-/** Checks a package's files and assembles its manifest: `orbit.json` manifest + id + `web.html` from `ui/index.html`. */
 export function assemblePackage(files: unknown, id = placeholderID): PackageResult {
   const issues: Issue[] = [];
   const result = (manifest?: Record<string, unknown>, publicPaths: string[] = []): PackageResult => ({

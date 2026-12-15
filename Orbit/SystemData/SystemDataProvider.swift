@@ -3,32 +3,22 @@ import Foundation
 import os
 #endif
 
-/// The system frameworks behind the non-Health data keys. The live implementation wraps EventKit,
-/// Contacts, CoreLocation, CoreMotion and UIDevice; tests use a fake.
 @MainActor
 protocol SystemDataReading: AnyObject {
     func access(_ source: Permission) async -> DataAccess
-    /// Shows the iOS dialog for the source when iOS still allows one.
     func request(_ source: Permission) async
     func events(in interval: DateInterval) async -> [CalendarEvent]
     func openReminders() async -> [ReminderItem]
     func birthdays() async -> [Birthday]
-    /// The current coordinates (no names yet), nil when unknown.
     func currentLocation() async -> Place?
-    /// The place with its town and a short address filled in, where the geocoder knows them.
     func geocode(_ place: Place) async -> Place
     func battery() -> BatteryStatus
-    /// Calls `update` with each detected activity while the app is open.
     func startMotionUpdates(_ update: @escaping @MainActor (MotionActivity) -> Void)
     func stopMotionUpdates()
 }
 
-/// Reads calendar, reminders, contacts, location and weather when the app becomes active, keeps the
-/// raw data, and publishes the keys of every source: again every minute while the app is open, so
-/// "next event" and "overdue" follow the clock.
 @MainActor
 final class SystemDataProvider {
-    /// Replaces all keys of each given source in the snapshot.
     var publish: ([SystemDataKey.Source: [String: DataPoint]]) -> Void = { _ in }
 
     let readers: any SystemDataReading
@@ -43,10 +33,8 @@ final class SystemDataProvider {
     private var ticker: Task<Void, Never>?
     private var lastRefresh: Date?
 
-    /// A known place is geocoded again after moving this far or after `placeLifetime`.
     static let placeDistance: Double = 500
     static let placeLifetime: TimeInterval = 60 * 60
-    /// While the app is open, calendar, reminders and location are read again this often.
     static let refreshInterval: TimeInterval = 5 * 60
 
     init(readers: any SystemDataReading, weather: WeatherClient = WeatherClient(), cacheStore: SystemDataCacheStore = .shared,
@@ -98,7 +86,6 @@ final class SystemDataProvider {
         }
     }
 
-    /// Computes the keys at the current time from what was last read; publishes only what changed.
     func recompute() {
         let now = clock()
         var sources = cache.points(at: now, timeZone: calendar.timeZone)
@@ -114,7 +101,6 @@ final class SystemDataProvider {
         publish(changed)
     }
 
-    /// Motion updates and the minute ticker, while the app is in the foreground.
     func startLiveUpdates() {
         readers.startMotionUpdates { [weak self] activity in
             guard let self else { return }
@@ -143,7 +129,6 @@ final class SystemDataProvider {
         ticker = nil
     }
 
-    /// Values and expiry, not `updatedAt`: recomputing every minute must not count as a change.
     private static func sameValues(_ old: [String: DataPoint]?, _ new: [String: DataPoint]) -> Bool {
         guard let old, old.count == new.count else { return false }
         return new.allSatisfy { key, point in

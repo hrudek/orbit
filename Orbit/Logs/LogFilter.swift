@@ -41,12 +41,10 @@ struct LogFilter: Equatable, Sendable {
             .contains { $0.localizedStandardContains(query) }
     }
 
-    /// The matching entries, newest first.
     func apply(to entries: [OrbitLogEntry], now: Date) -> [OrbitLogEntry] {
         entries.filter { matches($0, now: now) }.sorted { $0.date > $1.date }
     }
 
-    /// One line for export headers, e.g. "level ≥ Error; sources: Orbit app, Widgets; last 24 hours; text "sync"".
     var summary: String {
         var parts: [String] = []
         if minimumLevel != .debug { parts.append("level ≥ \(minimumLevel.title)") }
@@ -61,8 +59,6 @@ struct LogFilter: Equatable, Sendable {
 }
 
 enum LogMerge {
-    /// Entries written through `OrbitLog` also reach the unified log; the copy read back from
-    /// OSLogStore is dropped when the buffer holds the same message within a second.
     static func merge(buffer: [OrbitLogEntry], osLog: [OrbitLogEntry]) -> [OrbitLogEntry] {
         let written = Set(buffer.map { key($0.message, $0.date) })
         return buffer + osLog.filter { entry in

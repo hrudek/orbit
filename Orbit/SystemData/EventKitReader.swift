@@ -1,7 +1,6 @@
 import CoreGraphics
 import EventKit
 
-/// Calendar and reminder reads for the app and the widgets. EKEventStore is thread-safe.
 final class EventKitReader: @unchecked Sendable {
     let store = EKEventStore()
 

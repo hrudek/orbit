@@ -1,8 +1,6 @@
 import PhotosUI
 import SwiftUI
 
-/// Settings: one column of groups next to the sidebar. The status of each connection (each opens its page on top),
-/// the wallpaper, the AI providers (each opens its page), and diagnostics.
 struct SettingsScreen: View {
     @Binding var wallpaper: WallpaperChoice
     let model: OrbitModel
@@ -61,8 +59,6 @@ struct SettingsScreen: View {
         }
     }
 
-    /// The iPhone Orbit detected and the layout it chose; "Reset detection" forgets a Duo column seen before, for
-    /// example one restored from another iPhone's backup.
     private var thisIPhone: some View {
         Section {
             LabeledContent("Model", value: device.title)
@@ -168,9 +164,6 @@ struct SettingsScreen: View {
     }
 }
 
-/// Settings and the pages on top of it: a column of comfortable width in the content area next to the sidebar, on
-/// the panel surface. The heading is the first row of the page's `OrbitList`, so it scrolls with the content like the
-/// Apps heading rather than staying on top. Back and Close show only where no system column offers them.
 struct SettingsPageView<Content: View>: View {
     let title: String
     var subtitle: String?
@@ -182,22 +175,17 @@ struct SettingsPageView<Content: View>: View {
     @Environment(\.orbitSystemColumnWidth) private var columnWidth
 
     var body: some View {
-        // The trailing edge of the cards is decided here once. The safe area may or may not report the iPhone Duo's
-        // system column, so the page reserves whichever is wider, the inset or the column, never both.
         GeometryReader { proxy in
             let inset = proxy.safeAreaInsets.trailing
             let column = columnWidth > 0 ? max(inset, columnWidth) : 0
             content
                 .environment(\.orbitListHeading, AnyView(header))
-                // On the Duo the navigation bar only hosts the column's items: no header band as rows pass under it.
                 .scrollEdgeEffectHidden(hasSystemColumn, for: .top)
                 .frame(maxHeight: .infinity)
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
                 .padding(.trailing, max(inset, column))
                 .background {
-                    // The panel runs to the screen edge, under the Duo's column too, so the column sits on the panel
-                    // rather than on the wallpaper; only the cards keep clear of it.
                     Color.clear
                         .orbitSurface(.panel, in: Rectangle())
                         .ignoresSafeArea()
@@ -235,7 +223,6 @@ struct SettingsPageView<Content: View>: View {
         .padding(.bottom, OrbitSpacing.xxs)
     }
 
-    /// How far a 44 pt target reaches past its visible circle on each side.
     private static var targetOverhang: CGFloat { (OrbitSpacing.minTarget - OrbitSpacing.smallControl) / 2 }
 
     private func circleButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {

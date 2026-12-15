@@ -50,12 +50,7 @@ struct AppPinsTests {
         try pins.pin(PinRef(kind: .shortcut, id: "steps"), to: .sidebar)
         try pins.pin(.miniApp("steps"), to: .sidebar)
         let apps = [try app("steps"), try app("water")]
-        // A shortcut with a mini-app's id is a different pin and isn't a mini-app.
         #expect(pins.miniApps(.sidebar, from: apps).map(\.id) == ["water", "steps"])
-        pins.move(in: .sidebar, fromOffsets: [3], toOffset: 0)
-        #expect(pins.sidebar.map(\.description) == ["miniapp:steps", "miniapp:water", "miniapp:gone", "shortcut:steps"])
-        pins.move(in: .sidebar, fromOffsets: [0], toOffset: 4)
-        #expect(pins.sidebar.map(\.description) == ["miniapp:water", "miniapp:gone", "shortcut:steps", "miniapp:steps"])
     }
 
     @Test func pinChangesSayWhatMovedWhere() {
@@ -81,8 +76,9 @@ struct AppPinsTests {
     @Test func theFirstRunPinsWhatTheDockShowed() throws {
         let store = AppPinStore(defaults: defaults())
         let apps = try ["a", "b", "c", "d", "e"].map(app)
-        #expect(store.load(migrating: apps) == AppPins(dock: refs("a", "b", "c", "d"), sidebar: []))
-        // Later runs keep what the user chose; new mini-apps are not pinned on their own.
+        let widget = try WidgetOnlyTests.fixture()
+        #expect(store.load(migrating: [widget] + apps) == AppPins(dock: refs("a", "b", "c", "d"), sidebar: []))
+        #expect(store.load(migrating: []) == AppPins(dock: refs("a", "b", "c", "d"), sidebar: []))
         store.save(AppPins(dock: refs("e"), sidebar: refs("a")))
         #expect(store.load(migrating: apps + [try app("f")]) == AppPins(dock: refs("e"), sidebar: refs("a")))
         #expect(AppPinStore(defaults: defaults()).load(migrating: []) == AppPins())

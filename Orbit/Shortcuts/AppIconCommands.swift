@@ -1,7 +1,5 @@
 import Foundation
 
-/// The chat's tools for a shortcut's App Store icon. Orbit never picks one: `find_app_icon` shows the results as a
-/// card, and only the person's tap or reply chooses.
 enum AppIconTools {
     static let find = ChatTool(
         name: "find_app_icon",
@@ -23,31 +21,27 @@ enum AppIconTools {
 }
 
 extension ShortcutReplies {
-    static func chooseIcon(_ shortcut: AppShortcut, _ apps: [AppStoreIcon.App], german: Bool) -> String {
+    static func chooseIcon(_ shortcut: AppShortcut, _ apps: [AppStoreIcon.App]) -> String {
         let list = apps.enumerated().map { index, app in
             "\(AppStoreIcon.letter(index)): \(app.name)" + (app.developer.map { " (\($0))" } ?? "")
         }.joined(separator: "\n")
-        return (german ? "Welches App-Icon für „\(shortcut.name)“? Tippe eins an oder antworte mit dem Buchstaben."
-                    : "Which app icon for “\(shortcut.name)”? Tap one or reply with its letter.") + "\n" + list
+        return "Which app icon for “\(shortcut.name)”? Tap one or reply with its letter.\n" + list
     }
 
-    static func noIconResults(_ query: String, german: Bool) -> String {
-        german ? "Im App Store habe ich nichts zu „\(query)“ gefunden." : "I found nothing for “\(query)” in the App Store."
+    static func noIconResults(_ query: String) -> String {
+        "I found nothing for “\(query)” in the App Store."
     }
 
-    static func iconSet(_ shortcut: AppShortcut, app: AppStoreIcon.App?, german: Bool) -> String {
-        guard let app else {
-            return german ? "„\(shortcut.name)“ zeigt wieder sein Symbol." : "“\(shortcut.name)” shows its symbol again."
-        }
-        return german ? "„\(shortcut.name)“ zeigt jetzt das Icon von \(app.name)." : "“\(shortcut.name)” now shows the icon of \(app.name)."
+    static func iconSet(_ shortcut: AppShortcut, app: AppStoreIcon.App?) -> String {
+        guard let app else { return "“\(shortcut.name)” shows its symbol again." }
+        return "“\(shortcut.name)” now shows the icon of \(app.name)."
     }
 
-    static func iconSetPill(_ shortcut: AppShortcut, german: Bool) -> String {
-        german ? "Icon von „\(shortcut.name)“ gesetzt" : "Icon of “\(shortcut.name)” set"
+    static func iconSetPill(_ shortcut: AppShortcut) -> String {
+        "Icon of “\(shortcut.name)” set"
     }
 
-    static func noIconChoice(_ shortcut: AppShortcut, german: Bool) -> String {
-        german ? "Such zuerst nach dem Icon für „\(shortcut.name)“, dann wähle eins aus."
-            : "Search for an icon for “\(shortcut.name)” first, then pick one."
+    static func noIconChoice(_ shortcut: AppShortcut) -> String {
+        "Search for an icon for “\(shortcut.name)” first, then pick one."
     }
 }

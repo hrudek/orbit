@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 
-/// Swift-side package fixtures; docs/fixtures/packages (U1) will hold the shared set.
 private enum Packages {
     static let id = "fec556c2-2b1d-4a8e-9a43-3f0c2d7e5b11"
     static let build = "3f0c9a52-7d1e-4b8a-9c2f-1e5d6a7b8c9d"
@@ -113,7 +112,6 @@ struct OrbitPackageAssemblyTests {
         #expect(orbit["manifest"]?["web"]?["html"] == nil)
         #expect(html == Packages.html)
 
-        // Server tools: the app's own index.ts and package.json are kept.
         let tools = try OrbitPackage.split(manifest, packageName: "orbit-wasser", frameworkVersion: "1",
                                            extraFiles: [.text(path: "index.ts", content: "tools"), .text(path: "package.json", content: "{}")])
         #expect(tools.first { $0.path == "index.ts" } == .text(path: "index.ts", content: "tools"))
@@ -140,8 +138,6 @@ struct OrbitPackageAssemblyTests {
         #expect(split((0..<197).map { .text(path: "ui/public/f\($0).js", content: "") }) == .tooManyFiles(201))
         #expect(split([.text(path: "ui/public/../x", content: "")]) == .invalidPath("ui/public/../x"))
     }
-
-    // MARK: Rejections
 
     private func rejection(_ files: [ExecutorSourceFile]) -> OrbitPackage.Rejection? {
         do {

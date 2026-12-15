@@ -1,11 +1,8 @@
 import Foundation
 import HealthKit
 
-/// Saves what Health actions request, and deletes only samples the same mini-app saved. Asks iOS for
-/// write access per type the first time an action needs it. Runs off the main actor; HKHealthStore is thread-safe.
 final class HealthWriter: @unchecked Sendable {
     private let store = HKHealthStore()
-    /// Every sample Orbit saves carries the mini-app's id.
     static let miniAppKey = "OrbitMiniApp"
 
     func perform(_ spec: ActionSpec, _ params: [String: ActionValue], app: MiniAppManifest, journal: ActionJournal) async throws -> String {
@@ -104,7 +101,6 @@ final class HealthWriter: @unchecked Sendable {
         let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
         let tag: [String: Any] = [Self.miniAppKey: app.id]
         try await builder.beginCollection(at: start)
-        // The energy sample carries the tag too, so undo deletes it with the workout.
         var extras: [HKSample] = []
         if let kilocalories = params["kilocalories"]?.number {
             let energy = HKQuantitySample(type: energyType, quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kilocalories),
@@ -153,7 +149,6 @@ final class HealthWriter: @unchecked Sendable {
         return "Saved to Health"
     }
 
-    /// Asks iOS for write access to the types it was never asked for, then checks all of them.
     private func ensureShare(_ types: Set<HKSampleType>) async throws {
         if types.contains(where: { store.authorizationStatus(for: $0) == .notDetermined }) {
             try await store.requestAuthorization(toShare: types, read: [])
@@ -163,9 +158,6 @@ final class HealthWriter: @unchecked Sendable {
         }
     }
 
-    // MARK: Undo
-
-    /// "quantity:<id>", "category:<id>", "correlation:<id>", "workout" or "stateOfMind".
     static func journalType(_ object: HKObject) -> String {
         switch object {
         case let sample as HKQuantitySample: "quantity:\(sample.quantityType.identifier)"
@@ -189,7 +181,6 @@ final class HealthWriter: @unchecked Sendable {
         }
     }
 
-    /// Deletes the newest entry this mini-app saved. HealthKit itself refuses to delete other apps' samples.
     private func undoLast(app: MiniAppManifest, journal: ActionJournal) async throws -> String {
         guard let entry = journal.last(app: app.id, kind: .health) else { throw ActionFailure("Nothing to undo.") }
         var deleted = 0
@@ -202,7 +193,6 @@ final class HealthWriter: @unchecked Sendable {
             do {
                 deleted += try await store.deleteObjects(of: sampleType, predicate: predicate)
             } catch {
-                // The entry may be gone already, or its type no longer allowed.
                 continue
             }
         }

@@ -18,7 +18,6 @@ struct ActionRegistryTests {
                 }
             }
         }
-        // Every category is described, and local actions never need a grant.
         #expect(ActionCatalog.categories.map(\.category) == ActionCategory.allCases)
         #expect(ActionCatalog.actions.filter { $0.category == .local }.allSatisfy { !$0.needsGrant })
         #expect(ActionCatalog.actions.filter { $0.category == .health }.allSatisfy { $0.needsGrant })
@@ -188,7 +187,6 @@ struct ActionResolverTests {
 
     @Test func resolvesLiteralsInputsDataAndDefaults() throws {
         #expect(try resolve("health.logWater", ["milliliters": .literal(.number(250))]).get() == ["milliliters": .number(250)])
-        // A number field holds text; German decimal commas work.
         #expect(try resolve("health.logWeight", ["kilograms": .input("weight")], inputs: ["weight": .text("72,5")]).get()
             == ["kilograms": .number(72.5)])
         #expect(try resolve("system.copy", ["text": .data("state.note")]).get() == ["text": .text("Hi")])
@@ -229,9 +227,7 @@ struct ActionResolverTests {
         #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("https:evil.com"))]).get() }
         #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("https:"))]).get() }
         #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("http:/path"))]).get() }
-        // Like the schema's pattern: lowercase schemes only.
         #expect(throws: ActionFailure.self) { try resolve("system.openURL", ["url": .literal(.text("HTTPS://example.com"))]).get() }
-        // Links from inputs are checked the same way at run time.
         #expect(throws: ActionFailure.self) {
             try resolve("system.openURL", ["url": .input("link")], inputs: ["link": .text("shortcuts://run-shortcut?name=x")]).get()
         }
@@ -268,7 +264,6 @@ struct ActionSafetyTests {
         store.grant([water, reminder, haptic], for: "water")
         #expect(store.isGranted(water, for: "water"))
         #expect(!store.isGranted(water, for: "steps"))
-        // A new action in a granted category asks again.
         #expect(!store.isGranted(undo, for: "water"))
         #expect(store.categories(for: "water") == [.health, .reminders])
         store.revoke(.health, for: "water")
@@ -292,7 +287,6 @@ struct ActionSafetyTests {
         #expect(morning.text == "run the Shortcut “Morning”")
         store.grant([morning, site], for: "app")
         #expect(store.isGranted(morning, for: "app"))
-        // A synced update that changes the shortcut or the host asks again; another page of the same host does not.
         #expect(!store.isGranted(evening, for: "app"))
         #expect(store.isGranted(otherPage, for: "app"))
         #expect(!store.isGranted(otherHost, for: "app"))
@@ -317,7 +311,6 @@ struct ActionSafetyTests {
         #expect(!ActionPlan([water]).needsConfirmation)
         #expect(ActionPlan([water, undo]).needsConfirmation)
         #expect(ActionPlan([undo]).confirmationMessage(appName: "Water") == "Water wants to: Undo last Health entry. This can't be undone.")
-        // A grant never skips the confirmation.
         let store = grants()
         store.grant([undo.grant], for: "water")
         #expect(ActionPlan([undo]).needsConfirmation)
@@ -349,7 +342,6 @@ struct ActionSafetyTests {
         #expect(!allowed4)
         let allowed5 = limiter.allow(["a"], app: "y", now: start)
         #expect(allowed5)
-        // A refused request records nothing; after the window everything is allowed again.
         let allowed6 = limiter.allow(["a", "a", "a"], app: "x", now: start.addingTimeInterval(61))
         #expect(allowed6)
     }

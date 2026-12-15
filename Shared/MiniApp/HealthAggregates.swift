@@ -1,6 +1,5 @@
 import Foundation
 
-/// The time ranges Health keys aggregate over, in the device's calendar.
 public struct HealthWindows: Sendable {
     public var now: Date
     public var calendar: Calendar
@@ -13,14 +12,12 @@ public struct HealthWindows: Sendable {
     public var todayStart: Date { calendar.startOfDay(for: now) }
     public var tomorrowStart: Date { day(1) }
     public var yesterdayStart: Date { day(-1) }
-    /// Start of the 7 days before today.
     public var weekAgoStart: Date { day(-7) }
 
     public var calendarWeekStart: Date {
         calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? day(-6)
     }
 
-    /// `today` keys: since midnight. `7d` keys: the 7 days before today.
     public func range(for aggregation: HealthAggregation) -> Range<Date> {
         switch aggregation {
         case .today, .todayAvg, .todayMin, .todayMax, .countToday, .durationToday: todayStart..<now
@@ -30,7 +27,6 @@ public struct HealthWindows: Sendable {
         }
     }
 
-    /// When a value of this aggregation stops holding, and what it reads afterwards.
     public func point(_ value: DataValue, for aggregation: HealthAggregation) -> DataPoint {
         switch aggregation {
         case .today, .countToday, .durationToday:
@@ -47,7 +43,6 @@ public struct HealthWindows: Sendable {
     }
 }
 
-/// One category sample, independent of HealthKit.
 public struct CategoryEntry: Hashable, Sendable {
     public var start: Date
     public var end: Date
@@ -61,8 +56,6 @@ public struct CategoryEntry: Hashable, Sendable {
 }
 
 public enum HealthAggregates {
-    /// A category key over the entries HealthKit returned for its range; `nil` when it has no value
-    /// (`latestDate` without entries).
     public static func category(_ type: HealthType, _ aggregation: HealthAggregation, entries: [CategoryEntry],
                                 windows: HealthWindows) -> DataValue? {
         let range = windows.range(for: aggregation)
@@ -79,7 +72,6 @@ public enum HealthAggregates {
         }
     }
 
-    /// Seconds the entries cover inside `range`, overlaps counted once.
     static func coveredTime(_ entries: [CategoryEntry], in range: Range<Date>) -> TimeInterval {
         let clipped = entries
             .map { (max($0.start, range.lowerBound), min($0.end, range.upperBound)) }
@@ -99,8 +91,6 @@ public enum HealthAggregates {
         return total
     }
 
-    /// The `health.sleep.*` values from the samples of the last 8 days. Last night's values read as
-    /// missing 24 hours after the session ended.
     public static func sleep(_ samples: [SleepSample], windows: HealthWindows) -> [String: DataPoint] {
         var points: [String: DataPoint] = [:]
         func set(_ field: SleepField, _ value: DataValue, expiresAt: Date?) {
@@ -131,7 +121,6 @@ public enum HealthAggregates {
     }
 }
 
-/// One state of mind entry, independent of HealthKit; texts are German.
 public struct MoodEntry: Hashable, Sendable {
     public var date: Date
     public var valence: Double
@@ -150,9 +139,7 @@ public struct MoodEntry: Hashable, Sendable {
     }
 }
 
-/// Today's Activity summary, independent of HealthKit: calories in kcal, times in seconds.
 public struct ActivityRings: Hashable, Sendable {
-    /// Whether the Move ring counts minutes (the Move time mode) instead of calories.
     public var movesInTime: Bool
     public var activeEnergy: Double
     public var activeEnergyGoal: Double
@@ -178,7 +165,6 @@ public struct ActivityRings: Hashable, Sendable {
 }
 
 extension HealthAggregates {
-    /// The `health.stateOfMind.*` values: the latest entry, and the entries of the 7 days before today.
     public static func stateOfMind(latest: MoodEntry?, week: [MoodEntry], windows: HealthWindows) -> [String: DataPoint] {
         var points: [String: DataPoint] = [:]
         func set(_ field: StateOfMindField, _ value: DataValue?, expiresAt: Date? = nil) {
@@ -205,8 +191,6 @@ extension HealthAggregates {
         return points
     }
 
-    /// The `health.activity.*` values. Calorie keys are left out in the Move time mode and the
-    /// Move time keys in the calorie mode; `moveProgress` follows the mode.
     public static func activity(_ rings: ActivityRings, windows: HealthWindows) -> [String: DataPoint] {
         let move = rings.movesInTime ? (rings.moveTime, rings.moveTimeGoal) : (rings.activeEnergy, rings.activeEnergyGoal)
         var values: [(ActivityField, Double)] = [
@@ -228,21 +212,15 @@ extension HealthAggregates {
     }
 }
 
-/// One logged medication dose, independent of HealthKit.
 public struct MedicationDose: Hashable, Sendable {
     public enum Status: Hashable, Sendable {
         case taken, skipped
-        /// A scheduled dose nobody logged.
         case missed
-        /// Snoozed, or its reminder was not sent yet.
         case open
     }
 
-    /// The day it counts for: its scheduled time, or when it was logged for doses taken as needed.
     public var date: Date
-    /// When it was logged, e.g. when it was taken.
     public var loggedAt: Date
-    /// The medication's name; nil when it is not shared.
     public var name: String?
     public var scheduled: Bool
     public var status: Status
@@ -257,8 +235,6 @@ public struct MedicationDose: Hashable, Sendable {
 }
 
 extension HealthAggregates {
-    /// The `health.medications.*` values from the shared medications that are not archived and the
-    /// doses of the last 30 days. Today's counts read 0 after midnight.
     public static func medications(active: [String], doses: [MedicationDose], windows: HealthWindows) -> [String: DataPoint] {
         var points: [String: DataPoint] = [:]
         func set(_ field: MedicationField, _ value: DataValue?, today: Bool = false) {

@@ -1,7 +1,5 @@
 import Foundation
 
-/// Checks what the decoder cannot: ids, bindings and templates. Decoding is lenient so a slightly
-/// off manifest still renders; validation is strict so a generator can be told what to fix.
 public enum MiniAppValidator {
     public struct Issue: Hashable, Sendable, CustomStringConvertible {
         public var path: String
@@ -10,7 +8,6 @@ public enum MiniAppValidator {
         public var description: String { "\(path): \(message)" }
     }
 
-    /// Lowercase letters, digits and dashes; it names the manifest's file.
     public static func isValidID(_ id: String) -> Bool {
         guard let first = id.unicodeScalars.first, id.count <= 64 else { return false }
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789-")
@@ -59,7 +56,6 @@ public enum MiniAppValidator {
         return issues
     }
 
-    /// An `<html>` or `<body>` tag outside comments; `<htmlx>` or a tag in `<!-- -->` does not count.
     static func hasDocumentTag(_ html: String) -> Bool {
         var rest = html.lowercased()[...]
         while let open = rest.firstRange(of: "<") {
@@ -77,7 +73,6 @@ public enum MiniAppValidator {
         return false
     }
 
-    /// The page is one HTML document of bounded size; it may load scripts, styles and data over the network.
     private static func checkWeb(_ web: MiniAppWeb, into issues: inout [Issue]) {
         let bytes = web.html.utf8.count
         if bytes > MiniAppWeb.maxHTMLBytes {
@@ -98,7 +93,6 @@ public enum MiniAppValidator {
         }
     }
 
-    /// Input names and state names: `^[a-z][A-Za-z0-9]{0,31}$`.
     public static func isValidName(_ name: String) -> Bool {
         guard let first = name.unicodeScalars.first, name.count <= 32, CharacterSet.lowercaseLetters.contains(first), first.isASCII else { return false }
         return name.unicodeScalars.allSatisfy { $0.isASCII && CharacterSet.alphanumerics.contains($0) }
@@ -113,7 +107,6 @@ public enum MiniAppValidator {
         var state: [String: MiniAppStateSpec]
         var inputs: [String: InputKind]
 
-        /// The kind of a `state.<name>` or `state.<name>.count` key, nil when it is not declared.
         func stateKind(_ key: String) -> DataKey.Kind? {
             let parts = key.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
             guard parts.first == "state", parts.count == 2 || parts.count == 3, let spec = state[parts[1]] else { return nil }
@@ -305,7 +298,6 @@ public enum MiniAppValidator {
         }
     }
 
-    /// Unknown or unsupported actions, unknown and missing parameters, type mismatches and ranges.
     static func invocationIssues(_ invocation: MiniAppInvocation, path: String, scope: Scope) -> [Issue] {
         guard let spec = ActionCatalog.spec(invocation.action) else {
             if let unsupported = ActionCatalog.unsupported.first(where: { $0.id == invocation.action }) {

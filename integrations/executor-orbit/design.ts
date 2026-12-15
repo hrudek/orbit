@@ -1,8 +1,3 @@
-/**
- * Design check for a web app's page: how native it will look on the phone. Separate from validity: a manifest
- * with design errors still validates, stores and syncs. Same rules as MiniAppDesign.swift in the iOS app; both
- * run the shared fixtures in docs/fixtures/design. Every pass is linear in the page size.
- */
 export type Severity = "error" | "warning";
 export type DesignIssue = { severity: Severity; rule: string; path: string; message: string };
 
@@ -22,18 +17,15 @@ const systemFamilies = new Set([
 ]);
 
 type Declaration = { property: string; value: string };
-/** atRules: the preludes of the enclosing at-rules, such as "@media (hover: hover)", one per line. */
 type Block = { selector: string; atRules: string; declarations: Declaration[] };
 type Page = { markup: string; blocks: Block[]; selectors: string; code: string; svgTargets: Set<string> };
 
-/** Lowercases A-Z only, so offsets stay the same as in the original text. */
 const asciiLower = (text: string) => text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
 const number = String.raw`(\d+(?:\.\d+)?|\.\d+)`;
 const pxValue = new RegExp(`^${number}(px|pt)$`, "i");
 const sizeToken = new RegExp(`^${number}(px|pt|em|rem|%|vw|vh)(?:/\\S*)?$`, "i");
 const px = (value: string, unit: string) => Number(value) * (unit.toLowerCase() === "pt" ? 4 / 3 : 1);
 
-/** Index just past the quoted string that starts at `start`; the end if it is unclosed. */
 function stringEnd(text: string, start: number): number {
   for (let index = start + 1; index < text.length; index++) {
     if (text[index] === "\\") index++;
@@ -42,7 +34,6 @@ function stringEnd(text: string, start: number): number {
   return text.length;
 }
 
-/** The text without each part from `open` to `close`; an unclosed one runs to the end. */
 function withoutDelimited(text: string, open: string, close: string): string {
   const parts: string[] = [];
   let from = 0;
@@ -56,7 +47,6 @@ function withoutDelimited(text: string, open: string, close: string): string {
   return parts.join("");
 }
 
-/** Each `<tag …>…</tag>` as [start, bodyStart, bodyEnd, end]; stops at the first one that is not closed. */
 function elements(lower: string, tag: string): [number, number, number, number][] {
   const found: [number, number, number, number][] = [];
   let from = 0;
@@ -90,7 +80,6 @@ function withoutElements(html: string, tag: string): string {
   return parts.join("");
 }
 
-/** Each <style> body; one with a media attribute other than all or screen is wrapped in that @media rule. */
 function styleSheets(html: string): string[] {
   const lower = asciiLower(html);
   return elements(lower, "style").map(([start, bodyStart, bodyEnd]) => {
@@ -100,7 +89,6 @@ function styleSheets(html: string): string[] {
   });
 }
 
-/** Style sheets and style attributes as rule blocks; an attribute is a block with an empty selector. */
 function cssBlocks(html: string): Block[] {
   const attributes = [...html.matchAll(/\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((match) => `{${match[1] ?? match[2]}}`);
   const css = withoutDelimited([...styleSheets(html), ...attributes].join("\n"), "/*", "*/");
@@ -143,7 +131,6 @@ function cssBlocks(html: string): Block[] {
   return blocks.concat(open.reverse());
 }
 
-/** Script text without `//` and block comments; strings stay. */
 function withoutScriptComments(script: string): string {
   const parts: string[] = [];
   let from = 0;
@@ -163,7 +150,6 @@ function withoutScriptComments(script: string): string {
   return parts.join("");
 }
 
-/** The text without each `var(…)`, fallbacks included. */
 function withoutVar(text: string): string {
   const lower = asciiLower(text);
   const parts: string[] = [];
@@ -184,7 +170,6 @@ function withoutVar(text: string): string {
   return parts.join("");
 }
 
-/** The most `{` items directly inside one `[…]` literal. */
 function mostRecords(code: string): number {
   const stack: { char: string; records: number }[] = [];
   let most = 0;
@@ -204,7 +189,6 @@ function mostRecords(code: string): number {
   return most;
 }
 
-/** The size and families of a `font` shorthand, nothing for a system keyword such as -apple-system-body. */
 function fontShorthand(value: string): { size: RegExpMatchArray; families: string } | undefined {
   const tokens = value.split(/\s+/).filter(Boolean);
   for (let index = 0; index < tokens.length; index++) {
@@ -227,7 +211,6 @@ const selectorList = (selector: string) => selector.split(",").map((part) => par
 const lastCompound = (selector: string) => selector.split(/[\s>+~]+/).filter(Boolean).pop() ?? "";
 const classes = (selector: string) => [...selector.matchAll(/\.([\w-]+)/g)].map((match) => match[1]);
 
-/** Classes (".x"), ids ("#x") and tag names of the elements inside each <svg>, which scale with its viewBox. */
 function svgTargets(markup: string): Set<string> {
   const lower = asciiLower(markup);
   const targets = new Set(["svg", "text", "tspan"]);
@@ -278,7 +261,6 @@ function hoverOnly(page: Page): string | undefined {
   return undefined;
 }
 
-/** The first width over the phone's that no max-width in the same rule caps. */
 function wideFixedWidth(page: Page): string | undefined {
   for (const block of page.blocks) {
     const capped = block.declarations.some(({ property }) => property === "max-width" || property === "max-inline-size");
@@ -312,11 +294,9 @@ function wideWidth(page: Page): string | undefined {
   return undefined;
 }
 
-/** Print styles, visually hidden text and SVG text, which scales with its viewBox. */
 const isExempt = (block: Block, svgTargets: Set<string>) => /\bprint\b/.test(block.atRules) ||
   /sr-only|visually-hidden|screen-reader/.test(block.selector) || targetsSvg(block.selector, svgTargets);
 
-/** Tiny text is certain only in a top-level rule outside html/:root (a rem base), on a page without SVG, which may scale it. */
 function certainText(page: Page): (block: Block) => boolean {
   const svg = asciiLower(page.markup).includes("<svg") || page.code.includes("createElementNS");
   return (block) => !svg && block.atRules === "" && !selectorList(block.selector).some((part) => part === "html" || part === ":root");
@@ -414,7 +394,6 @@ function externalFetch(page: Page): string | undefined {
   return `fetches ${match[1]}; for data prefer orbit.data (iOS sources) or orbit.executor (connected services)`;
 }
 
-/** Errors first, at most one issue per rule, in this order. */
 const rules: [string, Severity, (page: Page) => string | undefined][] = [
   ["tiny-text", "error", (page) => tinyText(page, certainText(page))],
   ["hover-only", "warning", hoverOnly],
@@ -448,7 +427,6 @@ export function designIssuesInPage(html: string): DesignIssue[] {
   });
 }
 
-/** Design issues of a web app's page; none for a layout app or a page that is not a string. */
 export function designIssues(manifest: unknown): DesignIssue[] {
   const html = (manifest as { web?: { html?: unknown } } | null)?.web?.html;
   return typeof html === "string" ? designIssuesInPage(html) : [];

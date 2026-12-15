@@ -7,20 +7,15 @@ enum ExecutorError: Error, Equatable, LocalizedError {
     case notConnected
     case signInCancelled
     case signInFailed(String)
-    /// The grant or token was rejected even after a refresh.
     case unauthorized
-    /// The owner lost access to the organization.
     case forbidden
     case network(String)
     case server(Int)
     case unreadableResponse(String)
-    /// A source file Orbit cannot use: base64 or a Git object instead of text.
     case unsupportedSourceEntry(String)
     case toolFailed(String)
-    /// A failure Executor described as `{ status, code, reason?, message }`.
     case failed(ExecutorFailure)
     case approvalDeclined
-    /// The Executor grant has no account of this coding agent, or OpenCode lacks a session tool.
     case agentNotLinked(CodingAgent)
 
     var errorDescription: String? {
@@ -47,7 +42,6 @@ extension ExecutorError {
         if case .failed(let failure) = self { failure } else { nil }
     }
 
-    /// The message of a failed tool call, structured or not.
     var toolMessage: String? {
         switch self {
         case .toolFailed(let message): message
@@ -57,16 +51,12 @@ extension ExecutorError {
     }
 }
 
-/// A structured Executor error, as its MCP envelopes carry it: `{"code", "status", "message", "reason"?, "retryable"?}`
-/// in an error's `response`, or as JSON after "Error: " in its text.
 struct ExecutorFailure: Equatable, Sendable {
-    /// nil when Executor gave no HTTP status, e.g. for a paused call.
     var status: Int?
     var code: String
     var reason: String?
     var message: String
     var retryable: Bool?
-    /// The paused call, for `code == "ApprovalRequired"`.
     var approval: ExecutorApproval?
 
     enum Kind: Equatable, Sendable {
@@ -82,7 +72,6 @@ struct ExecutorFailure: Equatable, Sendable {
     var kind: Kind {
         switch code {
         case "AppNameTaken": return .nameTaken
-        // Executor answers a stale `expected` with 409; the reason, when present, says conflict.
         case "SourceError": return reason == "conflict" || (reason == nil && status == 409) ? .sourceConflict : .source
         case "AppVersionChanged": return .versionChanged
         case Self.approvalCode: return .approvalRequired
@@ -90,15 +79,12 @@ struct ExecutorFailure: Equatable, Sendable {
         }
     }
 
-    /// Retrying the unchanged call may succeed: Executor says so, or a gateway status or timeout.
-    /// `ToolCallFailed` is an app's own tool throwing, which Executor reports as 502.
     var isTransient: Bool {
         if let retryable { return retryable }
         guard let status, code != "ToolCallFailed" else { return false }
         return status >= 500 || status == 408 || status == 429
     }
 
-    /// Reads a tool error: `{kind, message, response: {code, status, message, …}}`, or text carrying such JSON.
     static func parse(_ error: JSONValue?) -> ExecutorFailure? {
         guard let error else { return nil }
         if let response = error["response"], let failure = fields(response, fallbackMessage: error["message"]?.string) {
@@ -108,7 +94,6 @@ struct ExecutorFailure: Equatable, Sendable {
         return (error["message"]?.string ?? error.string).flatMap(parse(text:))
     }
 
-    /// Reads `Error: {"code":…,"status":…,"message":…}`, bare JSON, or `Code (HTTP 409): message. Recovery: …`.
     static func parse(text: String) -> ExecutorFailure? {
         var rest = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
         while rest.hasPrefix("Error:") { rest = rest.dropFirst("Error:".count).drop(while: \.isWhitespace) }
@@ -124,7 +109,6 @@ struct ExecutorFailure: Equatable, Sendable {
                                message: json["message"]?.string ?? fallbackMessage ?? code, retryable: json["retryable"]?.bool)
     }
 
-    /// `OrganizationForbidden (HTTP 403): Your role does not allow this. Recovery: …`
     private static func headline(_ text: String) -> ExecutorFailure? {
         guard let open = text.range(of: " (HTTP "), let close = text.range(of: "): ", range: open.upperBound..<text.endIndex),
               let status = Int(text[open.upperBound..<close.lowerBound]) else { return nil }
@@ -136,14 +120,10 @@ struct ExecutorFailure: Equatable, Sendable {
     }
 }
 
-/// How Orbit signs in to Executor.
 enum ExecutorCredential: Codable, Equatable, Sendable {
     case oauth(clientID: String, tokens: ExecutorTokens)
-    /// A personal access token from the dashboard; not scoped, no refresh. Its MCP endpoint names the organization,
-    /// read from `whoami`; nil until then.
     case personalToken(String, organization: String? = nil)
 
-    /// nil for a personal token whose organization is not known yet.
     var mcpURL: URL? {
         switch self {
         case .oauth: ExecutorConfig.mcpURL
@@ -160,17 +140,14 @@ enum ExecutorCredential: Codable, Equatable, Sendable {
     }
 }
 
-/// Where the credential and the registered client id live. The app uses the Keychain, tests a fake.
 protocol ExecutorCredentialStore: Sendable {
     func credential() throws -> ExecutorCredential?
     func setCredential(_ credential: ExecutorCredential?) throws
-    /// Registered once per install and kept across disconnects.
     func clientID() throws -> String?
     func setClientID(_ id: String) throws
 }
 
 #if canImport(Security)
-/// Same rules as the AI keys: this device only, after first unlock, never synced.
 struct KeychainExecutorCredentialStore: ExecutorCredentialStore {
     var keychain = Keychain(service: "dev.rudek.orbit.executor")
 
@@ -196,7 +173,6 @@ struct KeychainExecutorCredentialStore: ExecutorCredentialStore {
 }
 #endif
 
-/// A sign-in waiting for the browser's redirect.
 struct PendingSignIn: Sendable {
     var authorizationURL: URL
     var tokenEndpoint: URL
@@ -205,7 +181,6 @@ struct PendingSignIn: Sendable {
     var state: String
 }
 
-/// The bearer token for the next MCP request and the endpoint it belongs to.
 struct MCPAuthorization: Equatable, Sendable {
     var token: String
     var endpoint: URL
@@ -213,11 +188,9 @@ struct MCPAuthorization: Equatable, Sendable {
 
 protocol MCPAuthorizing: Sendable {
     func authorization() async throws -> MCPAuthorization
-    /// Called after a 401 with the rejected token; refreshes once, else throws `.unauthorized`.
     func authorization(afterRejecting token: String) async throws -> MCPAuthorization
 }
 
-/// Holds the credential: sign-in, refresh before expiry and after a 401, sign-out.
 actor ExecutorAuth: MCPAuthorizing {
     private let store: any ExecutorCredentialStore
     private let http: any HTTPClient
@@ -235,10 +208,7 @@ actor ExecutorAuth: MCPAuthorizing {
         try? store.credential()
     }
 
-    // MARK: Sign-in
-
     #if canImport(CryptoKit)
-    /// Reads the metadata, registers the client if this install has none, and builds the browser URL.
     func beginSignIn() async throws -> PendingSignIn {
         let metadata = try await serverMetadata()
         let clientID: String
@@ -259,7 +229,6 @@ actor ExecutorAuth: MCPAuthorizing {
     }
     #endif
 
-    /// Exchanges the redirect's code for tokens and stores them.
     func completeSignIn(callback: URL, pending: PendingSignIn) async throws {
         let code = try ExecutorOAuth.code(fromCallback: callback, state: pending.state)
         let (data, response) = try await send(ExecutorOAuth.tokenRequest(endpoint: pending.tokenEndpoint, code: code,
@@ -270,7 +239,6 @@ actor ExecutorAuth: MCPAuthorizing {
         try store.setCredential(.oauth(clientID: pending.clientID, tokens: try ExecutorOAuth.tokens(from: data, now: now())))
     }
 
-    /// Reads the token's organization from `whoami` before storing it.
     func usePersonalToken(_ token: String) async throws {
         try store.setCredential(.personalToken(token, organization: try await organization(token: token)))
     }
@@ -289,7 +257,6 @@ actor ExecutorAuth: MCPAuthorizing {
         return slug
     }
 
-    /// A personal token stored before Orbit read its organization gets it now.
     private func withEndpoint(_ credential: ExecutorCredential) async throws -> (ExecutorCredential, URL) {
         if let url = credential.mcpURL { return (credential, url) }
         guard case .personalToken(let token, _) = credential else { throw ExecutorError.notConnected }
@@ -298,7 +265,6 @@ actor ExecutorAuth: MCPAuthorizing {
         return (resolved, resolved.mcpURL!)
     }
 
-    /// Forgets the credential; an OAuth refresh token is revoked first when possible.
     func signOut() async {
         if case .oauth(let clientID, let tokens)? = credential(),
            let endpoint = try? await serverMetadata().revocationEndpoint {
@@ -307,8 +273,6 @@ actor ExecutorAuth: MCPAuthorizing {
         }
         try? store.setCredential(nil)
     }
-
-    // MARK: MCPAuthorizing
 
     func authorization() async throws -> MCPAuthorization {
         guard var credential = credential() else { throw ExecutorError.notConnected }
@@ -330,7 +294,6 @@ actor ExecutorAuth: MCPAuthorizing {
         return MCPAuthorization(token: fresh.accessToken, endpoint: ExecutorConfig.mcpURL)
     }
 
-    /// One refresh at a time; concurrent callers share it.
     private func refreshed() async throws -> ExecutorCredential {
         if let refreshing { return try await refreshing.value }
         let task = Task { try await performRefresh() }
@@ -372,7 +335,6 @@ actor ExecutorAuth: MCPAuthorizing {
 }
 
 enum ExecutorHTTP {
-    /// The shared HTTP client words its network errors for the AI providers; say Executor instead.
     static func send(_ request: URLRequest, with http: any HTTPClient) async throws -> (Data, HTTPURLResponse) {
         do {
             return try await http.send(request)

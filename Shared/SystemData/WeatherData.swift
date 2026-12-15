@@ -1,7 +1,5 @@
 import Foundation
 
-/// A 2-day Open-Meteo forecast for one place, in °C. Hours and days come with their own start, so a
-/// cached report still answers for a later widget entry.
 public struct WeatherReport: Codable, Hashable, Sendable {
     public struct Hour: Codable, Hashable, Sendable {
         public var start: Date
@@ -14,7 +12,6 @@ public struct WeatherReport: Codable, Hashable, Sendable {
         public var start: Date
         public var high: Double?
         public var low: Double?
-        /// Percent, 0…100.
         public var precipitation: Double?
         public var sunrise: Date?
         public var sunset: Date?
@@ -36,7 +33,6 @@ public struct WeatherReport: Codable, Hashable, Sendable {
 }
 
 public enum WeatherData {
-    /// Coordinates are rounded to 0.01° (about 1 km) before they leave the device.
     public static func forecastURL(latitude: Double, longitude: Double) -> URL {
         var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         components.queryItems = [
@@ -110,8 +106,6 @@ public enum WeatherData {
                              hours: hours, days: days)
     }
 
-    /// The `weather.*` keys at `date`, temperatures in °C: the hour and day of the report that contain
-    /// it. Hourly values expire with their hour, daily ones with their day.
     public static func points(_ report: WeatherReport, at date: Date) -> [String: DataPoint] {
         var points: [String: DataPoint] = ["weather.updated": DataPoint(.date(report.fetchedAt), updatedAt: report.fetchedAt)]
         func temperature(_ key: String, _ celsius: Double?, expiresAt: Date) {
@@ -147,7 +141,6 @@ public enum WeatherData {
     }
 }
 
-/// A WMO weather interpretation code (as Open-Meteo reports it) with a description and SF Symbol.
 public struct WeatherCondition: Hashable, Sendable {
     public let code: Int
     public let text: String

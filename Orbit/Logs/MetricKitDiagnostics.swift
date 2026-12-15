@@ -1,7 +1,5 @@
 import Foundation
 
-/// Reads the JSON of an `MXDiagnosticPayload` (`jsonRepresentation()`): one entry per crash, hang,
-/// CPU or disk-write exception and slow launch that iOS reported for Orbit.
 enum MetricKitDiagnostics {
     private static let kinds: [(key: String, title: String, level: OrbitLogLevel)] = [
         ("crashDiagnostics", "Crash", .fault),
@@ -57,7 +55,6 @@ enum MetricKitDiagnostics {
         }
     }
 
-    /// The heaviest path through the attributed thread's tree: each frame's first sub-frame.
     private static func attributedFrames(_ tree: JSONValue?) -> [String] {
         let stacks = tree?["callStacks"]?.array ?? []
         guard let stack = stacks.first(where: { $0["threadAttributed"]?.bool == true }) ?? stacks.first else { return [] }

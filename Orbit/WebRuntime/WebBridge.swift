@@ -1,6 +1,5 @@
 import Foundation
 
-/// A rejected bridge call. The page sees `error.code` and `error.message`; codes are stable API (docs/orbit.d.ts).
 struct WebBridgeError: Error, Equatable {
     enum Code: String {
         case permissionDenied = "permission_denied"
@@ -8,7 +7,6 @@ struct WebBridgeError: Error, Equatable {
         case invalidParams = "invalid_params"
         case rateLimited = "rate_limited"
         case unavailable
-        /// The user said no to a confirmation.
         case cancelled
     }
 
@@ -20,12 +18,10 @@ struct WebBridgeError: Error, Equatable {
         self.message = message
     }
 
-    /// What WebKit hands the page as the rejected promise's message; the bridge script splits it again.
+    // WebKit hands the page only a message string; the bridge script splits it again.
     var reply: String { "\(code.rawValue): \(message)" }
 }
 
-/// What a page asks for through `window.orbit`. The page sends JSON text; everything is checked here, the
-/// app's identity comes from the web view, never from the message.
 enum WebBridgeCall: Equatable {
     case reminders(includeCompleted: Bool, list: String?)
     case calendar(from: Date?, to: Date?, calendar: String?)
@@ -135,7 +131,6 @@ enum WebBridgeCall: Equatable {
         }
     }
 
-    /// 1 to 24 data keys from docs/data-bindings.json that Health or the step counter fills, without repeats.
     private static func healthKeys(_ params: Params) throws -> [String] {
         guard let values = params.values["keys"]?.array, (1...WebDataSource.maxHealthKeys).contains(values.count) else {
             throw params.fail("keys", "a list of 1 to \(WebDataSource.maxHealthKeys) Health keys")
@@ -150,7 +145,6 @@ enum WebBridgeCall: Equatable {
         return keys
     }
 
-    /// A tool path as `executor.search` returns it: `tools.gmail.readMessage` or `tools["t3-code"].t3_thread_read`.
     private static func toolPath(_ params: Params, _ value: JSONValue?, name: String) throws -> String {
         if let path = value?.string, namespace(of: path) == "executor" {
             throw WebBridgeError(.permissionDenied, "pages cannot call Executor's own tools (tools.executor.*)")
@@ -162,8 +156,6 @@ enum WebBridgeCall: Equatable {
         return path
     }
 
-    /// The app a tool path names, lowercased, in either form: `tools.gmail.x` or `tools["gmail"].x` (any quotes and
-    /// spaces inside the brackets). nil when it has none.
     static func namespace(of path: String) -> String? {
         guard path.hasPrefix("tools") else { return nil }
         let rest = path.dropFirst("tools".count).drop(while: \.isWhitespace)
@@ -173,7 +165,6 @@ enum WebBridgeCall: Equatable {
         }
         guard rest.first == "[", let close = rest.firstIndex(of: "]") else { return nil }
         let inner = rest[rest.index(after: rest.startIndex)..<close].trimmingCharacters(in: .whitespacesAndNewlines)
-        // An escape could spell any name; treat it as Executor's own.
         if inner.contains("\\") { return "executor" }
         return inner.trimmingCharacters(in: CharacterSet(charactersIn: "\"'`")).lowercased()
     }
@@ -208,7 +199,6 @@ enum WebBridgeCall: Equatable {
     }
 }
 
-/// Reads typed parameters and names the bad one in the error.
 private struct Params {
     var values: [String: JSONValue]
     var method: String
@@ -260,7 +250,6 @@ private struct Params {
         return due
     }
 
-    /// Missing: keep; null: clear; otherwise set.
     func field<Value>(_ name: String, _ read: (String) throws -> Value?) throws -> WebField<Value> {
         guard let value = values[name] else { return .keep }
         if value == .null { return .clear }
@@ -268,12 +257,10 @@ private struct Params {
     }
 }
 
-/// The feedback `orbit.haptic(style)` plays: an impact, a selection tick or a notification.
 enum WebHaptic: String, CaseIterable, Sendable {
     case light, medium, heavy, selection, success, warning, error
 }
 
-/// The data a page can read: one source at a time.
 enum WebDataSource: String, CaseIterable {
     case calendar, reminders, health
 }
@@ -281,7 +268,6 @@ enum WebDataSource: String, CaseIterable {
 extension WebDataSource {
     static let maxHealthKeys = 24
 
-    /// Keys of docs/data-bindings.json that HealthKit or the step counter fills.
     static func isHealthKey(_ key: String) -> Bool {
         switch DataCatalog.binding(for: key)?.source {
         case .steps, .health: true
@@ -289,7 +275,6 @@ extension WebDataSource {
         }
     }
 
-    /// `2026-12-14T11:00:00+01:00`: RFC 3339 with the offset, which `new Date()` reads everywhere.
     static func iso8601(_ date: Date, timeZone: TimeZone) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
@@ -298,16 +283,12 @@ extension WebDataSource {
     }
 }
 
-/// Answers one page's calls against the live system. One per web view; the app comes from the host.
 @MainActor
 final class WebBridge {
     let app: MiniAppManifest
     let system: any WebSystem
-    /// Asks the user before a delete; true runs it.
     var confirm: @MainActor (WebConfirmation) async -> Bool
-    /// Orbit's Executor session while it is connected; nil makes `orbit.executor` reject with `unavailable`.
     var executor: @MainActor () -> WebExecutor? = { nil }
-    /// Orbit's Health reads; nil (the render probe, no HealthKit) answers every key with `access: "unavailable"`.
     var health: @MainActor () -> (any WebHealth)? = { nil }
     var now: () -> Date = { .now }
     var calendar: Calendar
@@ -391,8 +372,6 @@ final class WebBridge {
         }
     }
 
-    /// Executor's failures in the page's codes: a declined approval is `cancelled`, everything else `unavailable`
-    /// with Executor's message.
     private func viaExecutor(_ body: (WebExecutor) async throws -> JSONValue) async throws -> JSONValue {
         guard let executor = executor() else {
             throw WebBridgeError(.unavailable, "Orbit isn’t connected to Executor; connect it in Settings › Executor")
@@ -422,7 +401,6 @@ final class WebBridge {
         return .null
     }
 
-    /// Open reminders soonest first (no due date last), completed ones after them; counts of the open ones.
     private func reminders(includeCompleted: Bool, list: String?) async throws -> JSONValue {
         let items: [WebReminder], lists: [WebList]
         do {
@@ -458,8 +436,6 @@ final class WebBridge {
         ])
     }
 
-    /// The keys' current values, read from HealthKit on the device first (no network). A key without data, or
-    /// one iOS does not let Orbit read (HealthKit never tells which), is null.
     private func healthValues(_ keys: [String]) async -> JSONValue {
         guard let health = health() else {
             return .object(["source": .string("health"), "access": .string("unavailable"),
@@ -494,7 +470,6 @@ final class WebBridge {
         }
     }
 
-    /// Events overlapping `from`…`to` (default: today and the next 6 days), by start; the counts are about today.
     private func events(from: Date?, to: Date?, calendar name: String?) async throws -> JSONValue {
         let now = now()
         let today = calendar.startOfDay(for: now)
@@ -532,7 +507,6 @@ final class WebBridge {
     }
 }
 
-/// At most `limit` calls in `window` seconds per page.
 struct WebBridgeRateLimiter {
     var limit = 60
     var window: TimeInterval = 10

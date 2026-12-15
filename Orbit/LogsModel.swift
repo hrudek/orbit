@@ -4,8 +4,6 @@ import Observation
 import OSLog
 import UIKit
 
-/// A file the user imported: an `.ips` report, a sysdiagnose (archive or folder) or a text log.
-/// Each lives in its own folder under Application Support/ImportedLogs.
 struct ImportedLog: Identifiable, Hashable, Sendable {
     enum Kind: Sendable {
         case report, sysdiagnose, text
@@ -97,7 +95,6 @@ final class LogsModel {
         await reload()
     }
 
-    /// Empties the shared buffer of the app and its extensions; imports and MetricKit stay.
     func clearBuffer() async {
         OrbitLogBuffer.shared.removeAll()
         await reload()
@@ -116,7 +113,6 @@ final class LogsModel {
                       appVersion: Bundle.main.marketingVersion)
     }
 
-    /// `iPhone18,1`; the simulator reports the model it simulates.
     private static var modelIdentifier: String {
         if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return simulated + " (Simulator)" }
         var info = utsname()
@@ -124,9 +120,7 @@ final class LogsModel {
         return withUnsafeBytes(of: &info.machine) { bytes in String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self) }
     }
 
-    // MARK: Sources
-
-    /// The unified log of this process since launch. iOS offers no wider scope to apps.
+    // iOS offers apps no wider scope than their own process.
     nonisolated private static func currentProcessEntries() -> [OrbitLogEntry] {
         guard let store = try? OSLogStore(scope: .currentProcessIdentifier),
               let all = try? store.getEntries() else { return [] }
@@ -184,8 +178,6 @@ final class LogsModel {
     }
 }
 
-/// Stores Orbit's MetricKit diagnostics (crashes, hangs, CPU and disk-write exceptions) in the App
-/// Group as they arrive, at most once a day and only for Orbit itself.
 final class MetricKitCollector: NSObject, MXMetricManagerSubscriber, Sendable {
     static let shared = MetricKitCollector()
 

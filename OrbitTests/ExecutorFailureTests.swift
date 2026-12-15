@@ -1,12 +1,10 @@
 import Foundation
 import Testing
 
-/// Envelopes as Executor sends them (captured live 2026-12-15, recovery text shortened).
 enum ExecutorEnvelopes {
     static let recovery: JSONValue = ["action": "Do not automatically repeat this call or duplicate its change.",
                                       "instructions": "Tell the user what is known."]
 
-    /// `call` with one path: the tool's failure inside a completed execution.
     static func callFailure(_ path: String, code: String, status: Int, message: String, retryable: Bool = false) -> JSONValue {
         ["structuredContent": ["status": "completed", "execution": ["ok": true, "value": [
             "path": .string(path), "ok": false,
@@ -19,7 +17,6 @@ enum ExecutorEnvelopes {
         ]]]]
     }
 
-    /// The text a program sees when a management tool throws: "Error: " and the JSON.
     static func thrownText(code: String, status: Int, message: String, reason: String? = nil) throws -> String {
         var json: [String: JSONValue] = ["code": .string(code), "status": .int(status), "message": .string(message),
                                          "recovery": recovery, "retryable": false, "phase": "call"]
@@ -72,7 +69,6 @@ struct ExecutorFailureTests {
     @Test func versionChangedFromThrownText() throws {
         let message = "The app's active version changed. Read the latest source and reconcile changes before retrying."
         let text = try ExecutorEnvelopes.thrownText(code: "AppVersionChanged", status: 409, message: message)
-        // As `execute` reports it: the execution failed with the thrown text.
         let result: JSONValue = ["structuredContent": ["status": "completed", "execution": ["ok": false, "error": .string(text)]]]
         let failure = try #require(failure(result))
         #expect(failure.kind == .versionChanged)
@@ -97,7 +93,6 @@ struct ExecutorFailureTests {
 
         let gateway = ExecutorFailure(status: 504, code: "GatewayTimeout", message: "Timed out")
         #expect(gateway.kind == .transient)
-        // An app's own tool throwing is reported as 502 but is not an outage.
         let thrown = ExecutorFailure(status: 502, code: "ToolCallFailed", message: "Invalid manifest")
         #expect(thrown.kind == .other)
 
@@ -108,9 +103,9 @@ struct ExecutorFailureTests {
     @Test func approvalPauseIsAResultNotAFailure() throws {
         let paused: JSONValue = ["structuredContent": [
             "status": "approval-required", "requestId": "req-9",
-            "elicitation": ["message": "App löschen?", "requestedSchema": [:]],
+            "elicitation": ["message": "Delete app?", "requestedSchema": [:]],
         ]]
-        let approval = ExecutorApproval(requestID: "req-9", message: "App löschen?")
+        let approval = ExecutorApproval(requestID: "req-9", message: "Delete app?")
         #expect(try ExecutorClient.toolResult(from: paused) == .approvalRequired(approval))
         let failure = ExecutorFailure.approvalRequired(approval)
         #expect(failure.kind == .approvalRequired)

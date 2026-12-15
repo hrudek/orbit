@@ -1,10 +1,6 @@
 import CoreLocation
 import Foundation
 
-/// Non-Health keys for a widget's entries. Calendar, reminders and battery are read directly; birthdays,
-/// place and weather come from the app's cache (the widget fetches the weather itself when it is stale).
-/// Values change at known moments (an event starts, an hour of the forecast ends), so each of those
-/// gets its own entry.
 enum WidgetSystemData {
     static let horizon: TimeInterval = 12 * 60 * 60
     static let maximumEntries = 24
@@ -13,7 +9,6 @@ enum WidgetSystemData {
         Set(manifest?.dataBindings.compactMap(SystemDataKey.Source.of(key:)) ?? [])
     }
 
-    /// Snapshots from `now` on, each with the moment it starts; just `stored` when the manifest binds no system key.
     static func entries(for sources: Set<SystemDataKey.Source>, stored: DataSnapshot, at now: Date) async -> [(Date, DataSnapshot)] {
         guard !sources.isEmpty else { return [(now, stored)] }
         let calendar = Calendar.autoupdatingCurrent
@@ -43,8 +38,6 @@ enum WidgetSystemData {
         return entries
     }
 
-    /// Where the widget may use location itself (`NSWidgetWantsLocation`) it takes the system's last
-    /// known position, else the app's last place.
     private static func refreshWeather(_ cache: inout SystemDataCache, at now: Date) async {
         let last = await MainActor.run { () -> (Double, Double)? in
             let manager = CLLocationManager()
