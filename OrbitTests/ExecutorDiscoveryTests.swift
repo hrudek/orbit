@@ -194,7 +194,7 @@ struct ExecutorDiscoveryTests {
         await service.testAgent(.t3Code)
         #expect(service.agentChecks[.t3Code] == .works)
         #expect(client.executor.calls.last?.path == ExecutorConfig.Tool.t3ThreadList)
-        #expect(client.executor.calls.last?.input["accountId"] == "acc_b")
+        #expect(client.executor.calls.last?.input == ["accountId": "acc_b", "input": ["limit": 1, "allProjects": true]])
         await service.testAgent(.openCode)
         #expect(service.agentChecks[.openCode] == .failed(ExecutorError.agentNotLinked(.openCode).errorDescription!))
     }

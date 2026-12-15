@@ -270,7 +270,8 @@ Executor source first, and to deploy the app as an Executor app.
 3. **Stop:** "Build in Orbit instead" and cancel call `t3_thread_interrupt` (`{ threadId, stop: true }`).
 4. **Clean up:** when the build ends (published, failed, timed out, cancelled or switched),
    `t3_thread_organize` with `{ threadId, action: "archive" }`. T3 Code offers no thread delete.
-5. **Test connection:** `t3_thread_list` with `{ limit: 1 }`.
+5. **Test connection:** `t3_thread_list` with `{ limit: 1, allProjects: true }` (outside a thread it needs a
+   project or `allProjects`; **verified** 2026-12-15).
 
 **OpenCode** (`tools.opencode.*`, input `{ accountId, input: { path?, body? } }`). OpenCode has no MCP
 server; add its server to Executor from the OpenAPI document of `opencode serve` (`/doc`) with the slug

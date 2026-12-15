@@ -81,9 +81,9 @@ enum T3AppBuildRequest {
         wrap(["threadId": .string(threadID), "action": "archive"], accountID: accountID)
     }
 
-    /// The cheapest read, for "Test connection".
+    /// The cheapest read, for "Test connection". Outside a T3 Code thread the list needs a project or all of them.
     static func testInput(accountID: String) -> JSONValue {
-        wrap(["limit": 1], accountID: accountID)
+        wrap(["limit": 1, "allProjects": true], accountID: accountID)
     }
 
     static func task(fromLaunch value: JSONValue, title: String, now: Date) throws -> AgentTask {
