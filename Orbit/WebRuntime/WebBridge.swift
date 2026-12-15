@@ -37,6 +37,9 @@ enum WebBridgeCall: Equatable {
     case deleteEvent(id: String)
     case haptic(WebHaptic)
     case close
+    case executorCall(path: String, input: JSONValue)
+    case executorSearch(JSONValue)
+    case executorDescribe([String])
 
     static let maxBytes = 16 * 1024
 
@@ -100,9 +103,37 @@ enum WebBridgeCall: Equatable {
             return .haptic(style)
         case "close":
             return .close
+        case "executor.call":
+            try params.only(["path", "input"])
+            let input = params.values["input"] ?? .object([:])
+            guard input.object != nil else { throw params.fail("input", "an object") }
+            return .executorCall(path: try toolPath(params, params.values["path"], name: "path"), input: input)
+        case "executor.search":
+            try params.only(["query", "namespace", "limit", "offset"])
+            var input: [String: JSONValue] = [:]
+            if let query = try params.text("query", max: 500) { input["query"] = .string(query) }
+            if let namespace = try params.text("namespace", max: 100) { input["namespace"] = .string(namespace) }
+            if let limit = try params.int("limit", in: 1...50) { input["limit"] = .int(limit) }
+            if let offset = try params.int("offset", in: 0...10_000) { input["offset"] = .int(offset) }
+            return .executorSearch(.object(input))
+        case "executor.describe":
+            try params.only(["paths"])
+            guard let paths = params.values["paths"]?.array, (1...20).contains(paths.count) else {
+                throw params.fail("paths", "a list of 1 to 20 tool paths")
+            }
+            return .executorDescribe(try paths.map { try toolPath(params, $0, name: "paths") })
         default:
             throw WebBridgeError(.notFound, "unknown method \(method)")
         }
+    }
+
+    /// A tool path as `executor.search` returns it: `tools.gmail.readMessage` or `tools["t3-code"].t3_thread_read`.
+    private static func toolPath(_ params: Params, _ value: JSONValue?, name: String) throws -> String {
+        guard let path = value?.string, path.count <= 300, path.hasPrefix("tools.") || path.hasPrefix("tools["),
+              path.count > 7, !path.contains(where: \.isWhitespace) else {
+            throw params.fail(name, "a tool path like tools.<app>.<tool>")
+        }
+        return path
     }
 
     private static func reminderChange(_ params: Params) throws -> WebReminderChange {
@@ -222,6 +253,8 @@ final class WebBridge {
     let system: any WebSystem
     /// Asks the user before a delete; true runs it.
     var confirm: @MainActor (WebConfirmation) async -> Bool
+    /// Orbit's Executor session while it is connected; nil makes `orbit.executor` reject with `unavailable`.
+    var executor: @MainActor () -> WebExecutor? = { nil }
     var now: () -> Date = { .now }
     var calendar: Calendar
     private var limiter = WebBridgeRateLimiter()
@@ -289,6 +322,27 @@ final class WebBridge {
             try await ask("“\(event.title)” will be deleted from the calendar.")
             try await system.deleteEvent(id: id)
             return .reply(.object(["deleted": .bool(true), "id": .string(id)]))
+        case .executorCall(let path, let input):
+            return .reply(try await viaExecutor { try await $0.call(path, input: input) })
+        case .executorSearch(let input):
+            return .reply(try await viaExecutor { try await $0.search(input) })
+        case .executorDescribe(let paths):
+            return .reply(try await viaExecutor { try await $0.describe(paths) })
+        }
+    }
+
+    /// Executor's failures in the page's codes: a declined approval is `cancelled`, everything else `unavailable`
+    /// with Executor's message.
+    private func viaExecutor(_ body: (WebExecutor) async throws -> JSONValue) async throws -> JSONValue {
+        guard let executor = executor() else {
+            throw WebBridgeError(.unavailable, "Orbit isn’t connected to Executor; connect it in Settings › Executor")
+        }
+        do {
+            return try await body(executor)
+        } catch ExecutorError.approvalDeclined {
+            throw WebBridgeError(.cancelled, "the user declined the approval in Executor")
+        } catch {
+            throw WebBridgeError(.unavailable, ExecutorService.message(for: error))
         }
     }
 

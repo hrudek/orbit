@@ -253,6 +253,17 @@ enum WebAppDocument {
           },
         }),
         calendar,
+        executor: Object.freeze({
+          call(request) {
+            return object(request) && typeof request.path === "string" ? call("executor.call", request)
+              : invalid("orbit.executor.call takes {path, input}");
+          },
+          search(query = {}) { return object(query) ? call("executor.search", query) : invalid("orbit.executor.search takes an object"); },
+          describe(request) {
+            return object(request) && Array.isArray(request.paths) ? call("executor.describe", request)
+              : invalid("orbit.executor.describe takes {paths}");
+          },
+        }),
         haptic(style = "success") {
           if (!haptics.includes(style)) throw new TypeError(`orbit.haptic takes one of ${haptics.join(", ")}`);
           call("haptic", { style }).catch(() => {});
