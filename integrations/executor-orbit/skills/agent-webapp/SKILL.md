@@ -157,12 +157,24 @@ await orbit.calendar.update(id, patch)
 await orbit.calendar.delete(id)               // asks first, like reminders
 orbit.haptic(style = "success")               // light, medium, heavy, selection, success, warning, error
 orbit.close()                                 // closes the app
+
+// Executor: every app tool the user has in Executor (Gmail, GitHub, weather, notes …), through Orbit's sign-in.
+await orbit.executor.search({ query?, namespace?, limit?, offset? })   // → Executor's search result: tool paths and input types
+await orbit.executor.describe({ paths: ["tools.gmail.listMessages"] }) // → full signatures; never guess input names
+await orbit.executor.call({ path: "tools.gmail.listMessages", input: { maxResults: 5 } })  // → the tool's plain value
 ```
+
+`orbit.executor.call` runs one tool and resolves to its value. When Executor pauses the call for
+approval, Orbit asks the user; a decline rejects with `cancelled`. Not connected to Executor, or the
+tool failed: `unavailable` with Executor's message. Find the paths with `tools.search` while you
+build, hard-code them in the page, and show a friendly error state for `unavailable`.
 
 Dates come back as RFC 3339 strings with the phone's offset; pass them to `new Date()`. Send RFC 3339
 (`toISOString()`) or `"YYYY-MM-DD"` for a whole day. A rejected call is an `Error` with `code`:
 `permission_denied`, `not_found`, `invalid_params`, `rate_limited`, `unavailable` or `cancelled`. With
 access denied, counts are `null` and lists empty: show a friendly empty state, never a blank page.
+In the harness, `window.__orbitMock.executor[path] = value` answers `orbit.executor.call` for that path;
+other paths reject with `unavailable`.
 
 There is no bridge for Health, contacts, location or notifications in web apps yet. An app that needs
 them is an Orbit change: say so in your report.
@@ -238,7 +250,7 @@ const mock = `
     { id: "r3", title: "Pflanzen gießen", notes: null, due: null, dueHasTime: null, priority: 0, list: "Erinnerungen", color: "#ff9500", completed: false, completedAt: null },
     { id: "r4", title: "Paket abholen", notes: null, due: iso(day(-2)), dueHasTime: false, priority: 0, list: "Erinnerungen", color: "#ff9500", completed: true, completedAt: iso(day(-1, 10)) },
   ];
-  const state = { access: { calendar: "granted", reminders: "granted" }, confirmDeletes: true, writes: [], closed: false };
+  const state = { access: { calendar: "granted", reminders: "granted" }, confirmDeletes: true, writes: [], closed: false, executor: {} };
   const listeners = new Set();
   const changed = () => setTimeout(() => { listeners.forEach((l) => l()); window.dispatchEvent(new Event("orbit-data-changed")); }, 0);
   const fail = (code, message) => { const e = new Error(message); e.code = code; return Promise.reject(e); };
@@ -328,11 +340,20 @@ const mock = `
     },
   };
   const theme = { dark, tint: colors.tint, colors, radius: 12, fontSize: 17, css };
-  window.__orbitMock = { state, events, reminders, writes: state.writes, setAccess: (source, value) => { state.access[source] = value; changed(); } };
+  const executorApi = {
+    call({ path, input = {} } = {}) {
+      if (!(path in state.executor)) return fail("unavailable", "no mock result for " + path);
+      record("executor.call", { path, input });
+      return Promise.resolve(state.executor[path]);
+    },
+    search: () => Promise.resolve({ items: Object.keys(state.executor).map((path) => ({ path })) }),
+    describe: ({ paths = [] } = {}) => Promise.resolve({ items: paths.map((path) => ({ path })) }),
+  };
+  window.__orbitMock = { state, events, reminders, executor: state.executor, writes: state.writes, setAccess: (source, value) => { state.access[source] = value; changed(); } };
   Object.defineProperty(window, "orbit", { value: Object.freeze({
     bridgeVersion: 1, app: { id: ${JSON.stringify(manifest.id ?? "test")}, name: ${JSON.stringify(manifest.name ?? "Test")}, tint: colors.tint },
     theme, data: { get, subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); } },
-    reminders: remindersApi, calendar: calendarApi, haptic() {}, close() { state.closed = true; },
+    reminders: remindersApi, calendar: calendarApi, executor: executorApi, haptic() {}, close() { state.closed = true; },
   }) });
 })();`;
 // Orbit injects these into every page (Orbit/WebRuntime/WebAppDocument.swift); keep them in step.

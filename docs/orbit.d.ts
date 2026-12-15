@@ -4,7 +4,10 @@
 /** What `orbit.haptic` plays: an impact, a selection tick or a notification, as in the `system.haptic` action. */
 type OrbitHaptic = "light" | "medium" | "heavy" | "selection" | "success" | "warning" | "error";
 
-/** A rejected call carries one of these codes. `cancelled`: the user said no to a delete. */
+/**
+ * A rejected call carries one of these codes. `cancelled`: the user said no to a delete or an Executor approval.
+ * `unavailable`: also Orbit not connected to Executor or an Executor tool that failed (the message says which).
+ */
 type OrbitErrorCode = "permission_denied" | "not_found" | "invalid_params" | "rate_limited" | "unavailable" | "cancelled";
 
 interface OrbitError extends Error {
@@ -166,6 +169,21 @@ interface Orbit {
     create(fields: OrbitEventFields & { title: string; start: OrbitDate }): Promise<OrbitEvent>;
     update(id: string, patch: OrbitEventFields): Promise<OrbitEvent>;
     delete(id: string): Promise<{ deleted: true; id: string }>;
+  };
+  /**
+   * Executor's app tools (Gmail, GitHub, notes …) through Orbit's Executor connection. Paths look like
+   * "tools.gmail.listMessages" or 'tools["t3-code"].t3_thread_read'.
+   */
+  readonly executor: {
+    /**
+     * Runs one tool and resolves to its plain value. When Executor pauses the call for approval, Orbit asks
+     * the user; a decline rejects with `cancelled`. Not connected or the tool failed: `unavailable`.
+     */
+    call(request: { path: string; input?: Record<string, unknown> }): Promise<unknown>;
+    /** Executor's `search`: tool paths with their input types. `limit` 1–50. */
+    search(query?: { query?: string; namespace?: string; limit?: number; offset?: number }): Promise<unknown>;
+    /** Executor's `describe`: the full signatures of 1–20 tools. */
+    describe(request: { paths: string[] }): Promise<unknown>;
   };
   /** Plays haptic feedback (default "success"); throws a TypeError for an unknown style. */
   haptic(style?: OrbitHaptic): void;
