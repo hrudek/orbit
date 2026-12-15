@@ -11,6 +11,7 @@ import {
   type QueryContext,
 } from "apps";
 import { designIssues } from "./design.js";
+import { assemblePackage } from "./package.js";
 import { baseRevisionConflict, pageChanges, utf8Bytes } from "./revision.js";
 import { validateManifest, type Issue } from "./validate.js";
 
@@ -36,7 +37,7 @@ function describeIssues(issues: Issue[]): string {
   const shown = issues.slice(0, 25).map((issue) => `- ${issue.path}: ${issue.message}`);
   if (issues.length > shown.length) shown.push(`- … and ${issues.length - shown.length} more`);
   return `Invalid app manifest (${issues.length} problem${issues.length === 1 ? "" : "s"}). ` +
-    `Read the orbit skill "miniapps" for the format.\n${shown.join("\n")}`;
+    `Read the orbit skill "orbit-app" for the format.\n${shown.join("\n")}`;
 }
 
 function currentRevision(sql: Query["sql"]): number {
@@ -92,6 +93,23 @@ const validate = query(
 export function checkManifest(manifest: unknown) {
   const issues = validateManifest(manifest);
   return { valid: issues.length === 0, issues, designIssues: designIssues(manifest) };
+}
+
+const validatePackage = query(
+  {
+    description:
+      "Check an Orbit app package (the files of an Executor app named \"Orbit · <Name>\") before you deploy it: pass " +
+      "every source file as { path, content }. Assembles orbit.json's manifest with a placeholder id and ui/index.html " +
+      "as web.html, then runs the manifest check. Returns { valid, issues: [{ path, message }], designIssues, publicPaths }; " +
+      "fix every issue and every design error. Stores nothing. The orbit skill \"orbit-app\" has the format.",
+    input: object({ files: json() }),
+  },
+  async (_ctx: Query, { files }) => checkPackage(files),
+);
+
+export function checkPackage(files: unknown) {
+  const { valid, issues, designIssues, publicPaths } = assemblePackage(files);
+  return { valid, issues, designIssues, publicPaths };
 }
 
 const put = mutation(
@@ -187,6 +205,7 @@ const changes = query(
 export default defineApp(requirements, {
   tools: router(
     {
+      validate: validatePackage,
       miniapps: router(
         { list, get, validate, put, delete: remove, changes },
         {

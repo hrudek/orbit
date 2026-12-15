@@ -72,7 +72,7 @@ enum T3TaskRequest {
         }
         parts.append("""
         So gehst du vor:
-        1. Bevorzugt, ohne Release: Lies über Executor `skills({ app: "orbit", name: "miniapps" })`, baue oder ändere \
+        1. Bevorzugt, ohne Release: Lies über Executor `skills({ app: "orbit", name: "orbit-app" })` (Abschnitt „Tasks that say `tools.orbit.miniapps.put`“), baue oder ändere \
         die App als Manifest (formatVersion 1, Texte auf Deutsch, Zahlen und Daten über Template-Formate), prüfe es mit \
         `tools.orbit.miniapps.validate` und veröffentliche es mit `tools.orbit.miniapps.put` (source: "t3-code thread <deine Thread-ID>"). \
         Erhöhe `version` bei jeder Änderung. Orbit synchronisiert es beim nächsten Öffnen von selbst.

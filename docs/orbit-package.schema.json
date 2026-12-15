@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hrudek/orbit/docs/orbit-package.schema.json",
+  "title": "Orbit app package: orbit.json",
+  "description": "orbit.json at the root of an Orbit app (an Executor app whose slug starts with orbit-). The package assembles into a manifest of miniapp.schema.json: manifest + id (the UUID of the Executor app id) + web.html (the text of ui/index.html). File rules (paths, sizes, ui/index.html iff manifest.web) are in docs/miniapp-format.md, section Package; $defs.files describes the file list.",
+  "type": "object",
+  "required": ["package", "manifest"],
+  "additionalProperties": false,
+  "properties": {
+    "package": {
+      "type": "object",
+      "required": ["formatVersion"],
+      "additionalProperties": false,
+      "properties": {
+        "formatVersion": { "const": 1 },
+        "build": { "$ref": "#/$defs/uuid", "description": "The T3 Code build that made this version (Orbit's full build UUID)." },
+        "publishID": { "$ref": "#/$defs/uuid", "description": "Set by Orbit when it publishes, to find an app whose create response was lost." }
+      }
+    },
+    "manifest": {
+      "description": "The manifest of miniapp.schema.json without id and without web.html; miniapp.schema.json checks it after assembly.",
+      "type": "object",
+      "not": { "required": ["id"] },
+      "properties": {
+        "web": {
+          "type": "object",
+          "not": { "required": ["html"] }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "files": {
+      "description": "The package's source as apps.source returns it. Every entry is text; at most 200 entries and 4 MB (4194304 UTF-8 bytes) under ui/public/.",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": ["path", "content"],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ASCII only: /-separated segments of [A-Za-z0-9._-]+, no leading /, no . or .. segment; unique when compared ASCII-lowercased.",
+            "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+            "not": { "pattern": "(^|/)\\.{1,2}(/|$)" }
+          },
+          "content": { "type": "string" }
+        }
+      }
+    }
+  }
+}

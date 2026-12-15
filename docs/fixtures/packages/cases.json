@@ -1,0 +1,250 @@
+{
+  "$comment": "Orbit app packages (docs/miniapp-format.md, \"Package\"), shared by the Executor app's tests (integrations/executor-orbit/test/package.test.ts) and the phone's. Each file is the package's source as apps.source returns it: an array of { path, content }. valid: assembles and passes the manifest check. Paths are ASCII segments of [A-Za-z0-9._-]+ and collide when equal ASCII-lowercased. Invalid cases name a path the validator must report. publicPaths: the paths the page can request. generated: build in the test from `from`, adding the file `add` (content = repeat × count) or replacing the file `replace` (content = prefix + repeat × count + suffix); they are not stored to keep the repo small.",
+  "cases": [
+    {
+      "file": "web.json",
+      "valid": true,
+      "note": "a web app: index.ts, package.json, orbit.json, ui/index.html"
+    },
+    {
+      "file": "layout.json",
+      "valid": true,
+      "note": "formatVersion 1: no ui/index.html"
+    },
+    {
+      "file": "widget-only.json",
+      "valid": true,
+      "note": "formatVersion 2 with only widgets"
+    },
+    {
+      "file": "web-public.json",
+      "valid": true,
+      "note": "ui/public files served at /app.js, /style.css, /data/items.json, /icon.svg",
+      "publicPaths": [
+        "/app.js",
+        "/data/items.json",
+        "/icon.svg",
+        "/style.css"
+      ]
+    },
+    {
+      "file": "web-build.json",
+      "valid": true,
+      "note": "package.build and package.publishID"
+    },
+    {
+      "file": "web-server-tools.json",
+      "valid": true,
+      "note": "own server tools in index.ts; other files outside ui/ are not served"
+    },
+    {
+      "file": "web-vendor.json",
+      "valid": true,
+      "note": "a library vendored under ui/public/vendor/"
+    },
+    {
+      "file": "missing-orbit-json.json",
+      "valid": false,
+      "path": "orbit.json",
+      "note": "no orbit.json"
+    },
+    {
+      "file": "orbit-json-not-json.json",
+      "valid": false,
+      "path": "orbit.json",
+      "note": "orbit.json is not JSON"
+    },
+    {
+      "file": "orbit-json-no-package.json",
+      "valid": false,
+      "path": "orbit.json",
+      "note": "no package block"
+    },
+    {
+      "file": "package-format-version.json",
+      "valid": false,
+      "path": "orbit.json",
+      "note": "package.formatVersion must be 1"
+    },
+    {
+      "file": "package-unknown-field.json",
+      "valid": false,
+      "path": "orbit.json",
+      "note": "unknown package field"
+    },
+    {
+      "file": "package-short-build.json",
+      "valid": false,
+      "path": "orbit.json",
+      "note": "package.build is not a full UUID"
+    },
+    {
+      "file": "manifest-with-id.json",
+      "valid": false,
+      "path": "manifest.id",
+      "note": "the id comes from the Executor app"
+    },
+    {
+      "file": "manifest-with-html.json",
+      "valid": false,
+      "path": "manifest.web.html",
+      "note": "the page belongs in ui/index.html"
+    },
+    {
+      "file": "web-without-page.json",
+      "valid": false,
+      "path": "ui/index.html",
+      "note": "manifest.web without ui/index.html"
+    },
+    {
+      "file": "page-without-web.json",
+      "valid": false,
+      "path": "ui/index.html",
+      "note": "ui/index.html without manifest.web"
+    },
+    {
+      "file": "page-not-html.json",
+      "valid": false,
+      "path": "ui/index.html",
+      "note": "the assembled web.html fails the manifest check"
+    },
+    {
+      "file": "manifest-invalid.json",
+      "valid": false,
+      "path": "manifest.tint",
+      "note": "manifest issues keep their path under manifest."
+    },
+    {
+      "file": "object-entry.json",
+      "valid": false,
+      "path": "ui/public/logo.png",
+      "note": "an object entry as apps.source lists binary files"
+    },
+    {
+      "file": "base64-entry.json",
+      "valid": false,
+      "path": "ui/public/logo.png",
+      "note": "a base64 entry"
+    },
+    {
+      "file": "binary-content.json",
+      "valid": false,
+      "path": "ui/public/data.bin",
+      "note": "text with NUL is binary"
+    },
+    {
+      "file": "too-many-files.json",
+      "valid": false,
+      "path": "files",
+      "note": "201 files, at most 200"
+    },
+    {
+      "file": "path-absolute.json",
+      "valid": false,
+      "path": "files[4]",
+      "note": "absolute path"
+    },
+    {
+      "file": "path-dotdot.json",
+      "valid": false,
+      "path": "files[4]",
+      "note": ".. segment"
+    },
+    {
+      "file": "path-dot.json",
+      "valid": false,
+      "path": "files[4]",
+      "note": ". segment"
+    },
+    {
+      "file": "path-empty-segment.json",
+      "valid": false,
+      "path": "files[4]",
+      "note": "empty segment"
+    },
+    {
+      "file": "path-trailing-slash.json",
+      "valid": false,
+      "path": "files[4]",
+      "note": "empty last segment"
+    },
+    {
+      "file": "path-backslash.json",
+      "valid": false,
+      "path": "files[4]",
+      "note": "backslash"
+    },
+    {
+      "file": "path-percent.json",
+      "valid": false,
+      "path": "files[4]",
+      "note": "percent"
+    },
+    {
+      "file": "path-empty.json",
+      "valid": false,
+      "path": "files[4]",
+      "note": "empty path"
+    },
+    {
+      "file": "path-non-ascii.json",
+      "valid": false,
+      "path": "files[4]",
+      "note": "non-ASCII character"
+    },
+    {
+      "file": "path-control.json",
+      "valid": false,
+      "path": "files[4]",
+      "note": "control character"
+    },
+    {
+      "file": "path-space.json",
+      "valid": false,
+      "path": "files[4]",
+      "note": "space"
+    },
+    {
+      "file": "path-case-a.json",
+      "valid": false,
+      "path": "ui/public/a.js",
+      "note": "ui/public/A.js and ui/public/a.js are the same ASCII-lowercased"
+    },
+    {
+      "file": "path-case-duplicate.json",
+      "valid": false,
+      "path": "ui/public/App.js",
+      "note": "same path as ui/public/app.js ASCII-lowercased"
+    },
+    {
+      "file": "public-too-large.json",
+      "valid": false,
+      "path": "ui/public/",
+      "note": "more than 4 MB of public files",
+      "generated": {
+        "from": "web-public.json",
+        "add": {
+          "path": "ui/public/big.js",
+          "repeat": "/* padding */\n",
+          "count": 330000
+        }
+      }
+    },
+    {
+      "file": "page-too-large.json",
+      "valid": false,
+      "path": "ui/index.html",
+      "note": "ui/index.html over 262144 bytes",
+      "generated": {
+        "from": "web.json",
+        "replace": {
+          "path": "ui/index.html",
+          "prefix": "<!doctype html><html><body>",
+          "repeat": "x",
+          "count": 262200,
+          "suffix": "</body></html>"
+        }
+      }
+    }
+  ]
+}

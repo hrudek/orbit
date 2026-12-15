@@ -2,10 +2,10 @@
   "name": "orbit",
   "private": true,
   "type": "module",
-  "description": "Stores Orbit app manifests so agents can publish them and the phone can sync them.",
+  "description": "Checks Orbit app packages and stores Orbit app manifests the phone syncs.",
   "scripts": {
     "sync-schema": "node scripts/sync-schema.mjs",
-    "check": "node scripts/sync-schema.mjs --check && tsc --ignoreConfig --strict --skipLibCheck --module nodenext --moduleResolution nodenext --target es2022 --types node --outDir .build index.ts test/validate.test.ts test/revision.test.ts test/design.test.ts test/tools.test.ts && node --test .build/test/validate.test.js .build/test/revision.test.js .build/test/design.test.js .build/test/tools.test.js"
+    "check": "node scripts/sync-schema.mjs --check && tsc --ignoreConfig --strict --skipLibCheck --module nodenext --moduleResolution nodenext --target es2022 --types node --outDir .build index.ts test/validate.test.ts test/revision.test.ts test/design.test.ts test/tools.test.ts test/package.test.ts test/harness.test.ts && node --test .build/test/validate.test.js .build/test/revision.test.js .build/test/design.test.js .build/test/tools.test.js .build/test/package.test.js .build/test/harness.test.js"
   },
   "dependencies": {
     "@cfworker/json-schema": "4.1.8",

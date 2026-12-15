@@ -1,0 +1,806 @@
+[
+  {
+    "path": "index.ts",
+    "content": "import { defineApp } from \"apps\";\n\nexport default defineApp({}, {});\n"
+  },
+  {
+    "path": "package.json",
+    "content": "{\n  \"name\": \"orbit-packliste\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.153\"\n  }\n}\n"
+  },
+  {
+    "path": "orbit.json",
+    "content": "{\n  \"package\": {\n    \"formatVersion\": 1\n  },\n  \"manifest\": {\n    \"formatVersion\": 2,\n    \"name\": \"Packliste\",\n    \"symbol\": \"suitcase\",\n    \"tint\": \"teal\",\n    \"version\": 1,\n    \"summary\": \"Was für die Reise noch fehlt\",\n    \"dataBindings\": [],\n    \"web\": {\n      \"bridgeVersion\": 1\n    },\n    \"widgets\": {}\n  }\n}\n"
+  },
+  {
+    "path": "ui/index.html",
+    "content": "<!doctype html>\n<html lang=\"de\">\n<head>\n<meta charset=\"utf-8\">\n</head>\n<body>\n<main class=\"orbit-page\">\n<h1 class=\"orbit-title\">Packliste</h1>\n<div class=\"orbit-list\" id=\"list\"></div>\n</main>\n</body>\n</html>\n"
+  },
+  {
+    "path": "ui/public/parts/000.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/001.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/002.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/003.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/004.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/005.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/006.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/007.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/008.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/009.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/010.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/011.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/012.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/013.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/014.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/015.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/016.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/017.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/018.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/019.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/020.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/021.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/022.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/023.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/024.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/025.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/026.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/027.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/028.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/029.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/030.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/031.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/032.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/033.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/034.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/035.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/036.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/037.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/038.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/039.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/040.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/041.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/042.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/043.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/044.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/045.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/046.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/047.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/048.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/049.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/050.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/051.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/052.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/053.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/054.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/055.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/056.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/057.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/058.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/059.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/060.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/061.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/062.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/063.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/064.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/065.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/066.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/067.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/068.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/069.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/070.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/071.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/072.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/073.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/074.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/075.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/076.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/077.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/078.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/079.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/080.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/081.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/082.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/083.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/084.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/085.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/086.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/087.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/088.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/089.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/090.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/091.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/092.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/093.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/094.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/095.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/096.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/097.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/098.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/099.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/100.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/101.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/102.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/103.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/104.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/105.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/106.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/107.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/108.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/109.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/110.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/111.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/112.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/113.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/114.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/115.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/116.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/117.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/118.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/119.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/120.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/121.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/122.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/123.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/124.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/125.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/126.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/127.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/128.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/129.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/130.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/131.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/132.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/133.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/134.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/135.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/136.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/137.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/138.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/139.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/140.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/141.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/142.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/143.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/144.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/145.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/146.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/147.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/148.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/149.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/150.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/151.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/152.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/153.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/154.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/155.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/156.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/157.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/158.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/159.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/160.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/161.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/162.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/163.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/164.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/165.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/166.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/167.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/168.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/169.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/170.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/171.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/172.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/173.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/174.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/175.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/176.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/177.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/178.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/179.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/180.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/181.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/182.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/183.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/184.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/185.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/186.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/187.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/188.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/189.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/190.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/191.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/192.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/193.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/194.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/195.js",
+    "content": "\n"
+  },
+  {
+    "path": "ui/public/parts/196.js",
+    "content": "\n"
+  }
+]

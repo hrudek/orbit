@@ -818,7 +818,7 @@ struct T3TaskTests {
         #expect(message.contains("Zeig zusätzlich die Wochensumme"))
         #expect(message.contains("id `steps`"))
         #expect(message.contains("tools.orbit.miniapps.put"))
-        #expect(message.contains(#"skills({ app: "orbit", name: "miniapps" })"#))
+        #expect(message.contains(#"skills({ app: "orbit", name: "orbit-app" })"#))
         #expect(message.contains("PR in"))
     }
 

@@ -267,7 +267,7 @@ Tool `tools["t3-code"].t3_thread_launch`. Its input wraps the T3 arguments with 
     "input": { "accountId": "acc_29545390-78df-45dc-bfc2-1e0b27b014a1",
                "input": { "projectId": "mcp:91a8cba3-f1cb-4f49-9b8b-951fa6d175e8",
                           "title": "App: Wasserzähler",
-                          "message": "Baue eine Orbit-App …; lies vorher skills({ app: \"orbit\", name: \"miniapps\" }) und veröffentliche sie mit tools.orbit.miniapps.put.",
+                          "message": "Baue eine Orbit-App …; lies vorher skills({ app: \"orbit\", name: \"orbit-app\" }) und veröffentliche sie mit tools.orbit.miniapps.put.",
                           "workspaceStrategy": { "type": "worktree", "baseRef": "origin/main", "startFromOrigin": true },
                           "clientRequestId": "<uuid>" } } } } } }
 ```
@@ -302,7 +302,7 @@ built (its `source` starts with `t3-code`).
 2. **Launch:** `t3_thread_launch` with `projectId`, `workspaceStrategy: { type: "root" }` and an
    explicit `modelSelection` (a project's default; checked: a project without a default model works).
    The prompt has the request, for edits the app id and manifest, and a `source` of the form
-   `t3-code orbit-build <8 hex>`. It tells the agent to read the `agent-webapp` skill.
+   `t3-code orbit-build <8 hex>`. It tells the agent to read the `orbit-app` skill.
 3. **Poll:** every 15 s, `t3_thread_read` (`limit: 1`) for the status, then a sync. The build is done
    when an app with that `source` arrives; it failed when the thread stops twice in a row without one.
 4. **Switch:** "Build in Orbit instead" calls `t3_thread_interrupt` (`{ threadId, stop: true }`) and

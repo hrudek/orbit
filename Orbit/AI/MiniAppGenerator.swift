@@ -126,8 +126,8 @@ struct MiniAppPrompt: Sendable {
         return start.lowerBound..<end.lowerBound
     }
 
-    /// The format document as version 1 describes it: no "Web apps" or "Widget-only items" section and no
-    /// mention of version 2.
+    /// The format document as version 1 describes it: no "Web apps", "Widget-only items" or "Package" section
+    /// and no mention of version 2.
     static func versionOne(_ document: String) -> String {
         var text = document
             .replacingOccurrences(of: "(formatVersion 1 and 2, revision 2.1)", with: "(formatVersion 1, revision 1.2)")
@@ -135,7 +135,7 @@ struct MiniAppPrompt: Sendable {
             .split(separator: "\n", omittingEmptySubsequences: false)
             .filter { !$0.hasPrefix("- 2.") }
             .joined(separator: "\n")
-        for title in ["Web apps", "Widget-only items"] {
+        for title in ["Web apps", "Widget-only items", "Package"] {
             if let range = sectionRange(title, in: text) { text.removeSubrange(range) }
         }
         return text

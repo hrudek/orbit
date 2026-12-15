@@ -41,7 +41,7 @@ struct RenderProbeTests {
     /// The agent skill's harness runs the same checks, so a page passes or fails the same way there and in Orbit.
     @Test func agentHarnessInspectsLikeTheProbe() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let skill = try String(contentsOf: root.appending(path: "integrations/executor-orbit/skills/agent-webapp/SKILL.md"), encoding: .utf8)
+        let skill = try String(contentsOf: root.appending(path: "integrations/executor-orbit/skills/orbit-app/SKILL.md"), encoding: .utf8)
         #expect(skill.contains("const inspect = \(RenderProbe.inspect);\n"))
     }
 

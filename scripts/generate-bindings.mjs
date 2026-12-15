@@ -1,7 +1,7 @@
 // Writes the data key registry from docs/data-bindings.json, the one source of mini-app data keys:
 // Shared/MiniApp/DataBindings.generated.swift, Orbit/Health/HealthKitNames.generated.swift, the data
 // key definitions in docs/miniapp.schema.json
-// and the "Data keys" sections of docs/miniapp-format.md and the Executor app's miniapps skill.
+// and the "Data keys" sections of docs/miniapp-format.md and the Executor app's orbit-app skill.
 // It also writes the action registry from docs/actions.json, the one source of mini-app actions:
 // Shared/MiniApp/Actions.generated.swift, the invocation definition in docs/miniapp.schema.json and
 // the "Actions" sections of the same two documents.
@@ -365,7 +365,7 @@ function withKeySection(relative) {
   if (start < 0 || stop < start) fail(`${relative}: data-keys markers not found`);
   return text.slice(0, start + begin.length) + markdown + text.slice(stop);
 }
-const skillPath = "integrations/executor-orbit/skills/miniapps/SKILL.md";
+const skillPath = "integrations/executor-orbit/skills/orbit-app/SKILL.md";
 
 
 // MARK: Action outputs
