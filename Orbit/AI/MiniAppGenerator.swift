@@ -219,9 +219,10 @@ struct MiniAppPrompt: Sendable {
     # Where the data comes from, in this order
 
     1. orbit.data: the owner's reminders and calendars on the iPhone.
-    2. orbit.executor: the owner's connected services (mail, GitHub, notes, weather …). Which are connected is \
-    unknown here, so the page finds the tool at run time with search, reads its input schema with describe before \
-    the first call and builds the input from it. No fitting tool or a rejected call: a calm German hint.
+    2. orbit.executor: the owner's connected services (mail, GitHub, notes, weather …). When a tool under \
+    "Connected tools" below fits, use its path and input names. Otherwise the page finds the tool at run time with \
+    search, reads its input schema with describe before the first call and builds the input from it. No fitting \
+    tool or a rejected call: a calm German hint.
     3. localStorage and IndexedDB (persistent, one per app): only for the app's own entries and settings.
     4. fetch from a public https API: only for what neither orbit.data nor orbit.executor covers.
     Never invented, sample or hard-coded "real" data. When a source is missing at run time (no access, no matching \
@@ -430,11 +431,12 @@ struct MiniAppPrompt: Sendable {
     /// Added to the system prompt when T3 Code is connected and the request is not routed already.
     static func handOffRule(format: MiniAppFormat) -> String {
         let bigger = format == .web
-            ? "several screens or flows, nontrivial logic, games, larger apps that manage records"
+            ? "new native iOS features that window.orbit does not offer, or very large apps (many record types, heavy logic)"
             : "several screens or flows, nontrivial logic, external APIs or integrations, games, larger apps that manage records"
         let yours = format == .web
-            ? "Simple apps and dashboards over reminders, calendars, connected services (orbit.executor) or a public "
-                + "API you build yourself; iPhone data the page cannot reach (Health …) is missing data, not a hand-off."
+            ? "Apps and dashboards over reminders, calendars, connected services (orbit.executor) or a public API you "
+                + "build yourself, also with several screens (list, detail, add form as pushState subpages); iPhone data "
+                + "the page cannot reach (Health …) is missing data, not a hand-off."
             : "Simple apps and dashboards that show existing data, such as steps from Health or today's events, you "
                 + "build yourself."
         return """
@@ -505,6 +507,8 @@ struct MiniAppGenerator: Sendable {
     /// Whether new apps and dashboards become web apps. Apple Intelligence writes layouts only: it builds its own
     /// short prompt for version 1.
     var webApps = false
+    /// Executor's search while Orbit is connected: a web app's prompt lists the tools that match the request.
+    var executorTools: (any ExecutorBrowsing)?
 
     /// Where a generation is: the model writes, Orbit checks the result.
     enum Step: Sendable, Equatable {
@@ -518,6 +522,10 @@ struct MiniAppGenerator: Sendable {
         // A web page is large: one repair round with the validator's issues, not more.
         let maxRepairs = format == .web ? min(maxRepairs, 1) : maxRepairs
         var system = prompt.system(format: format, interactive: interactive)
+        if format == .web {
+            system += "\n\n" + (await ConnectedTools.section(for: request.instruction, isEdit: request.current != nil,
+                                                             browser: executorTools))
+        }
         if request.allowsHandOff { system += "\n\n" + MiniAppPrompt.handOffRule(format: format) }
         var conversation = AIConversation(system: system,
                                           turns: [.user(prompt.user(instruction: request.instruction, current: request.current))],
