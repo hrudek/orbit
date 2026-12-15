@@ -214,14 +214,14 @@ struct MiniAppPrompt: Sendable {
     Plain http is blocked, and relative URLs load nothing.
     - Links open in Safari. Subpages (a detail, an add form) use history.pushState and render on popstate, so \
     Orbit's Back steps back inside the page.
-    - Aim for 64 KB at most (most apps need 10 to 30 KB); the hard limit is 262144 UTF-8 bytes.
+    - Aim for 64 KB at most; the hard limit is 262144 UTF-8 bytes.
 
     # Where the data comes from, in this order
 
     1. orbit.data: the owner's reminders and calendars on the iPhone.
     2. orbit.executor: the owner's connected services (mail, GitHub, notes, weather …). Which are connected is \
-    unknown here, so the page finds tools at run time with search, reads their inputs with describe, then calls; \
-    never guess a path or an input name.
+    unknown here, so the page finds the tool at run time with search, reads its input schema with describe before \
+    the first call and builds the input from it. No fitting tool or a rejected call: a calm German hint.
     3. localStorage and IndexedDB (persistent, one per app): only for the app's own entries and settings.
     4. fetch from a public https API: only for what neither orbit.data nor orbit.executor covers.
     Never invented, sample or hard-coded "real" data. When a source is missing at run time (no access, no matching \
@@ -277,8 +277,7 @@ struct MiniAppPrompt: Sendable {
     right-click menus), a sheet or a subpage for adding and details.
     - Light and dark from the --orbit-* colors, var(--orbit-tint) as the accent. Text 13 px or larger (body 17 px), \
     touch targets at least 44 px.
-    - A loading state first (.orbit-loading), an empty state when there is nothing (.orbit-empty), a calm hint on \
-    errors or missing access.
+    - A loading state first (.orbit-loading), an empty state (.orbit-empty), a calm hint on errors or missing access.
 
     # Layout: iPhone and the unfolded iPhone Duo
 
@@ -295,13 +294,13 @@ struct MiniAppPrompt: Sendable {
     with .orbit-input, the save .orbit-button last. No position: fixed bottom bar, the keyboard covers it; a sticky \
     action uses position: sticky; bottom: 0 in the scrolling content.
 
-    # Component kit (always loaded, use these classes instead of inventing styles)
+    # Component kit (always loaded; use it instead of inventing styles)
 
     - Layout: .orbit-page (readable, centered), .orbit-page.wide, .orbit-split, .orbit-columns, .orbit-grid, .orbit-stack.
     - .orbit-title (large title), .orbit-section-header (small caps label above a group), .orbit-section-footer (note below).
     - .orbit-list holds .orbit-row items (div, button, a or label), separated like iOS. Inside a row: \
-    .orbit-row-body with .orbit-row-title and .orbit-row-detail, and .orbit-row-accessory at the end; \
-    .orbit-chevron for a row that opens something.
+    .orbit-row-body with .orbit-row-title and .orbit-row-detail, and .orbit-row-accessory at the end. A row that \
+    opens something ends with a span.orbit-chevron, or has it on .orbit-row-accessory (never on the row).
     - .orbit-card (surface, rounded, padded); .orbit-stat with .orbit-stat-label and .orbit-stat-value, a tile in \
     .orbit-grid; .orbit-badge (also .secondary, .destructive) for a count.
     - .orbit-button (tint, primary), .orbit-button.secondary, .orbit-button.destructive; 44 px high.
@@ -429,14 +428,22 @@ struct MiniAppPrompt: Sendable {
     }
 
     /// Added to the system prompt when T3 Code is connected and the request is not routed already.
-    static let handOffRule = """
-    # Too big for one manifest
-    A coding agent (T3 Code) on the owner's server can build bigger apps: several screens or flows, nontrivial \
-    logic, external APIs or integrations, games, larger apps that manage records. If the request is one of those, \
-    or you cannot build it well as one manifest, do not write a manifest. Call the hand_off_to_t3_code tool if it \
-    is available, otherwise reply with {"handOff": {"reason": "<one short English sentence why>"}}. Simple apps and \
-    dashboards that show existing data, such as steps from Health or today's events, you build yourself.
-    """
+    static func handOffRule(format: MiniAppFormat) -> String {
+        let bigger = format == .web
+            ? "several screens or flows, nontrivial logic, games, larger apps that manage records"
+            : "several screens or flows, nontrivial logic, external APIs or integrations, games, larger apps that manage records"
+        let yours = format == .web
+            ? "Simple apps and dashboards over reminders, calendars, connected services (orbit.executor) or a public "
+                + "API you build yourself; iPhone data the page cannot reach (Health …) is missing data, not a hand-off."
+            : "Simple apps and dashboards that show existing data, such as steps from Health or today's events, you "
+                + "build yourself."
+        return """
+        # Too big for one manifest
+        A coding agent (T3 Code) on the owner's server can build bigger apps: \(bigger). If the request is one of \
+        those, or you cannot build it well as one manifest, do not write a manifest. Call the hand_off_to_t3_code tool \
+        if it is available, otherwise reply with {"handOff": {"reason": "<one short English sentence why>"}}. \(yours)
+        """
+    }
 
     func repair(_ issues: [String]) -> String {
         """
@@ -511,7 +518,7 @@ struct MiniAppGenerator: Sendable {
         // A web page is large: one repair round with the validator's issues, not more.
         let maxRepairs = format == .web ? min(maxRepairs, 1) : maxRepairs
         var system = prompt.system(format: format, interactive: interactive)
-        if request.allowsHandOff { system += "\n\n" + MiniAppPrompt.handOffRule }
+        if request.allowsHandOff { system += "\n\n" + MiniAppPrompt.handOffRule(format: format) }
         var conversation = AIConversation(system: system,
                                           turns: [.user(prompt.user(instruction: request.instruction, current: request.current))],
                                           request: request, schema: prompt.schema(format: format, interactive: interactive))
