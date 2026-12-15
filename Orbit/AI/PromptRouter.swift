@@ -27,8 +27,7 @@ enum MiniAppTarget: Equatable, Sendable {
 /// What to do with an existing mini-app. Nothing here acts on its own: a delete always waits for the
 /// user's confirmation in the app.
 enum MiniAppAction: String, Equatable, Sendable {
-    /// `restore` brings back an app deleted on this phone, as it was.
-    case delete, open, restore
+    case delete, open
 }
 
 /// What a prompt asks for.
@@ -79,14 +78,9 @@ enum ChatNotice: Equatable, Sendable {
 /// builds, changes, deletes or opens a mini-app; everything else is a question for the chat.
 enum PromptRouter {
     /// `shortcuts`: the stored shortcuts, so "delete Spotify" finds one when no mini-app has that name.
-    /// `deleted`: apps deleted on this phone, for "stell Schritte wieder her".
-    static func intent(of prompt: String, apps: [MiniAppRef], shortcuts: [MiniAppRef] = [],
-                       deleted: [MiniAppRef] = []) -> PromptIntent {
+    static func intent(of prompt: String, apps: [MiniAppRef], shortcuts: [MiniAppRef] = []) -> PromptIntent {
         let words = PromptWords(prompt)
         guard !words.all.isEmpty else { return .answer }
-        if let query = restoreQuery(in: words) {
-            return .manage(.restore, MiniAppResolver.resolve(query.joined(separator: " "), in: deleted, minimumScore: 1))
-        }
         // Before building and deleting: "füge einen Shortcut zu der T3 Code-App hinzu" names an app, but builds none.
         if let command = ShortcutRouter.command(in: prompt) { return .shortcut(command) }
         if let action = managementAction(in: words) {
@@ -287,30 +281,6 @@ enum PromptRouter {
             if last == "offnen" { return (.open, -1) }
         }
         return nil
-    }
-
-    /// "restore Schritte", "stell Schritte wieder her", "Schritte wiederherstellen", "hol Schritte zurück",
-    /// "bring Schritte back", "installiere Schritte wieder", "reinstall Schritte": the name, without the verb's
-    /// words and articles. nil for anything else, also for a question ("wie stelle ich … wieder her?").
-    static func restoreQuery(in words: PromptWords) -> [String]? {
-        let lead = words.all.prefix { politeWords.contains($0) }.count
-        let rest = Array(words.all.dropFirst(lead))
-        guard let first = rest.first, let last = rest.last, !questionWords.contains(first) else { return nil }
-        let matches = ["restore", "undelete", "reinstall", "wiederherstellen"].contains(first)
-            || (["stell", "stelle"].contains(first) && rest.contains("wieder") && last == "her")
-            || (["wiederherstellen", "zuruckholen"].contains(last) && rest.count <= 6)
-            || (["hol", "hole"].contains(first) && last == "zuruck")
-            || (["bring", "get"].contains(first) && last == "back")
-            || (["installiere", "install"].contains(first) && ["wieder", "again"].contains(last))
-        // "restore the previous version of Schritte" is the app's own history, not a deleted app.
-        guard matches, !rest.contains(where: ["version", "versionen", "previous", "vorherige", "fruhere", "alte"].contains)
-        else { return nil }
-        let filler: Set<String> = ["restore", "undelete", "reinstall", "wiederherstellen", "stell", "stelle", "wieder", "her",
-                                   "zuruckholen", "zuruck", "hol", "hole", "bring", "get", "back", "installiere", "install",
-                                   "again", "the", "my", "die", "der", "das", "den", "meine", "mein", "meinen", "geloschte",
-                                   "geloschten", "deleted", "please", "bitte"]
-        let query = rest.filter { !filler.contains($0) }
-        return query.isEmpty ? nil : query
     }
 
     static let questionWords: Set<String> = ["how", "what", "why", "when", "where", "which", "who", "wie", "was", "warum",

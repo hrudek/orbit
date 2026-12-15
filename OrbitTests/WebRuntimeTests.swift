@@ -652,47 +652,6 @@ struct WebRuntimeTests {
         #expect(WebAppErrorReport("{") == nil)
     }
 
-    @Test func sampleKeepsAnExistingApp() throws {
-        let store = MiniAppStore(directory: Fixtures.temporaryDirectory())
-        let data = try Data(contentsOf: Fixtures.docURL("examples/agenda.miniapp.json"))
-        #expect(WebAppSample.install(data, store: store))
-        var edited = try #require(store.manifest(id: "agenda"))
-        edited.name = "Mine"
-        try store.save(edited)
-        #expect(WebAppSample.install(data, store: store))
-        #expect(store.manifest(id: "agenda")?.name == "Mine")
-        edited.version -= 1
-        try store.save(edited)
-        #expect(WebAppSample.install(data, store: store))
-        #expect(store.manifest(id: "agenda")?.name == "Agenda")
-        #expect(!WebAppSample.install(Data("{}".utf8), store: store))
-    }
-
-    @Test func eachSampleVersionInstallsOnce() throws {
-        let store = MiniAppStore(directory: Fixtures.temporaryDirectory())
-        let defaults = try #require(UserDefaults(suiteName: "sample-\(UUID())"))
-        let data = try Data(contentsOf: Fixtures.docURL("examples/agenda.miniapp.json"))
-        var newer = try MiniAppManifest.decode(data)
-        newer.version += 1
-        WebAppSample.installIfNeeded(data, store: store, defaults: defaults)
-        #expect(store.manifest(id: "agenda") != nil)
-        try store.delete(id: "agenda")
-        WebAppSample.installIfNeeded(data, store: store, defaults: defaults)
-        #expect(store.manifest(id: "agenda") == nil)
-        WebAppSample.installIfNeeded(try newer.encoded(), store: store, defaults: defaults)
-        #expect(store.manifest(id: "agenda")?.version == newer.version)
-
-        let upgraded = MiniAppStore(directory: Fixtures.temporaryDirectory())
-        let legacy = try #require(UserDefaults(suiteName: "sample-\(UUID())"))
-        legacy.set(true, forKey: WebAppSample.legacyInstalledKey)
-        var old = newer
-        old.version = 2
-        WebAppSample.installIfNeeded(try old.encoded(), store: upgraded, defaults: legacy)
-        #expect(upgraded.manifest(id: "agenda") == nil)
-        WebAppSample.installIfNeeded(data, store: upgraded, defaults: legacy)
-        #expect(upgraded.manifest(id: "agenda") != nil)
-    }
-
     @Test func agendaUsesTheKit() throws {
         let html = try #require(try Self.agenda().web?.html)
         for name in ["orbit-list", "orbit-row", "orbit-checkbox", "orbit-section-header", "orbit-empty"] {
@@ -818,8 +777,8 @@ struct WebRuntimeTests {
         #expect(WebBridgeCall.namespace(of: #"tools["executor"].x"#) == "executor")
         #expect(WebBridgeCall.parse(Self.message(["method": "executor.call", "params": ["path": "tools.executor-orbit.validate"]]),
                                     timeZone: Fixtures.berlin) == .success(.executorCall(path: "tools.executor-orbit.validate", input: [:])))
-        #expect(WebBridgeCall.parse(Self.message(["method": "executor.call", "params": ["path": "tools.orbit.miniapps.list"]]),
-                                    timeZone: Fixtures.berlin) == .success(.executorCall(path: "tools.orbit.miniapps.list", input: [:])))
+        #expect(WebBridgeCall.parse(Self.message(["method": "executor.call", "params": ["path": "tools.orbit.validate"]]),
+                                    timeZone: Fixtures.berlin) == .success(.executorCall(path: "tools.orbit.validate", input: [:])))
     }
 
     @Test func executorCallsAreChecked() {

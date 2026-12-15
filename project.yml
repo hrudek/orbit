@@ -26,8 +26,6 @@ targets:
         buildPhase: resources
       - path: docs/miniapp.schema.json
         buildPhase: resources
-      - path: docs/examples/agenda.miniapp.json
-        buildPhase: resources
     dependencies:
       - target: OrbitWidgets
         embed: true

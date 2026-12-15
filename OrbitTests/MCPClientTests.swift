@@ -155,20 +155,20 @@ struct MCPSessionTests {
 
 struct ExecutorClientTests {
     @Test func wrapsToolCallsInExecutorsCallTool() {
-        #expect(ExecutorClient.callParams("tools.orbit.miniapps.changes", input: ["sinceRevision": 2]) == [
-            "name": "call", "arguments": ["calls": ["path": "tools.orbit.miniapps.changes", "input": ["sinceRevision": 2]]],
+        #expect(ExecutorClient.callParams("tools.executor.apps.source", input: ["appId": "app_1"]) == [
+            "name": "call", "arguments": ["calls": ["path": "tools.executor.apps.source", "input": ["appId": "app_1"]]],
         ])
     }
 
     @Test func readsCompletedFailedAndPausedResults() throws {
-        let completed = MCPFixtures.callResult("tools.orbit.miniapps.changes", value: ["revision": 3, "changes": []])
-        #expect(try ExecutorClient.toolResult(from: completed) == .value(["revision": 3, "changes": []]))
+        let completed = MCPFixtures.callResult("tools.executor.apps.source", value: ["files": []])
+        #expect(try ExecutorClient.toolResult(from: completed) == .value(["files": []]))
 
         let failed: JSONValue = ["structuredContent": ["status": "completed", "execution": ["ok": true, "value": [
-            "path": "tools.orbit.miniapps.put", "ok": false,
-            "error": ["kind": "ToolFailure", "response": ["code": "ToolCallFailed", "status": 502, "message": "Invalid mini-app manifest"]],
+            "path": "tools.executor.appManagement.commit", "ok": false,
+            "error": ["kind": "ToolFailure", "response": ["code": "ToolCallFailed", "status": 502, "message": "Invalid app source"]],
         ]]]]
-        #expect(throws: ExecutorError.failed(ExecutorFailure(status: 502, code: "ToolCallFailed", message: "Invalid mini-app manifest"))) {
+        #expect(throws: ExecutorError.failed(ExecutorFailure(status: 502, code: "ToolCallFailed", message: "Invalid app source"))) {
             try ExecutorClient.toolResult(from: failed)
         }
 
@@ -198,15 +198,15 @@ struct ExecutorClientTests {
         await #expect(throws: ExecutorError.approvalDeclined) { try await declined.perform("p", input: [:]) { _ in .decline } }
     }
 
-    @Test func aRejectedPutKeepsTheConflictCode() throws {
+    @Test func aRejectedCommitKeepsTheServersMessage() throws {
         let rejected: JSONValue = ["status": "completed", "execution": ["ok": true, "value": [
-            "path": "tools.orbit.miniapps.put", "ok": false,
+            "path": "tools.executor.appManagement.commit", "ok": false,
             "error": ["kind": "ToolFailure", "message": "ToolCallFailed (HTTP 502): …",
                       "response": ["code": "ToolCallFailed", "status": 502,
-                                   "message": "The app threw Error: MINIAPP_CONFLICT: \"wasser\" is at revision 7, not baseRevision 3."]],
+                                   "message": "The app threw Error: SOURCE_CONFLICT: the source is at commit c7, not c3."]],
         ]]]
         let text = String(decoding: try rejected.encoded(), as: UTF8.self)
-        let message = "The app threw Error: MINIAPP_CONFLICT: \"wasser\" is at revision 7, not baseRevision 3."
+        let message = "The app threw Error: SOURCE_CONFLICT: the source is at commit c7, not c3."
         #expect(throws: ExecutorError.failed(ExecutorFailure(status: 502, code: "ToolCallFailed", message: message))) {
             try ExecutorClient.toolResult(from: ["content": [["type": "text", "text": .string(text)]]])
         }
