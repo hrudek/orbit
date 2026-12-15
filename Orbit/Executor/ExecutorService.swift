@@ -526,6 +526,11 @@ final class ExecutorService {
         return ExecutorChatTools(caller: syncer.client, browser: browser, approve: approver)
     }
 
+    /// Executor's search for a web app's prompt while Orbit is connected; it never calls a tool.
+    func toolSearch() -> (any ExecutorBrowsing)? {
+        isConnected ? browser : nil
+    }
+
     /// A web app's `orbit.executor` while Orbit is connected; its approval pauses show the same alert as the chat's.
     func webExecutor() -> WebExecutor? {
         guard isConnected else { return nil }
