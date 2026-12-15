@@ -50,7 +50,6 @@ struct AppPinsTests {
         try pins.pin(PinRef(kind: .shortcut, id: "steps"), to: .sidebar)
         try pins.pin(.miniApp("steps"), to: .sidebar)
         let apps = [try app("steps"), try app("water")]
-        // A shortcut with a mini-app's id is a different pin and isn't a mini-app.
         #expect(pins.miniApps(.sidebar, from: apps).map(\.id) == ["water", "steps"])
         pins.move(in: .sidebar, fromOffsets: [3], toOffset: 0)
         #expect(pins.sidebar.map(\.description) == ["miniapp:steps", "miniapp:water", "miniapp:gone", "shortcut:steps"])

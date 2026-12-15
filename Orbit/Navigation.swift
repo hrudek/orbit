@@ -34,14 +34,11 @@ enum SetupArea: String, CaseIterable, Identifiable {
 }
 
 enum OrbitDestination: Hashable {
-    /// Home: the clock and the prompt.
     case overview
     case miniApp(String)
     case setup(SetupArea)
-    /// The launcher with every mini-app, shortcuts and system pages.
     case apps
     case settings
-    /// Settings › one AI provider.
     case aiProvider(AIProviderKind)
     case logs
 
@@ -49,11 +46,8 @@ enum OrbitDestination: Hashable {
         if case .miniApp = self { true } else { false }
     }
 
-    /// Opens full screen over the pinned sidebar: mini-apps only. Home, Apps and Settings with its pages
-    /// keep the sidebar beside them.
     var coversSidebar: Bool { isMiniApp }
 
-    /// Settings or a page pushed inside it, where the sidebar keeps Settings selected.
     var isInSettings: Bool {
         switch self {
         case .settings, .setup, .aiProvider: true
@@ -62,18 +56,11 @@ enum OrbitDestination: Hashable {
     }
 }
 
-/// Where `orbit://<route>` leads: `overview` (home), `drawer` (home with the drawer open), `prompt` (the prompt
-/// sheet), `ask?q=<question>` (the chat with the question sent; without `q` the empty chat), `apps`, `settings`, `logs`, `miniapp/<id>`, `health`, `widgets`, `widgets/<id>` (the mini-app with its widget
-/// preview on top), `watch`, `permissions`, `ai`, `executor`. Screenshots pass the same route as `-OrbitRoute`.
 struct OrbitRoute: Equatable {
     var destination: OrbitDestination
     var widgetPreview: String?
-    /// Opens the drawer over home on top of the destination; where the sidebar can be pinned (inner display,
-    /// landscape), shows the pinned sidebar instead.
     var drawer = false
-    /// Opens the prompt sheet for a new mini-app.
     var prompt = false
-    /// Opens the chat; a non-empty question is sent right away.
     var ask: String?
 
     init(destination: OrbitDestination, widgetPreview: String? = nil, drawer: Bool = false, prompt: Bool = false,
@@ -85,7 +72,6 @@ struct OrbitRoute: Equatable {
         self.ask = ask
     }
 
-    /// The navigation path that shows the destination: home is the root, settings pages sit on top of Settings.
     var path: [OrbitDestination] {
         switch destination {
         case .overview: []
@@ -122,8 +108,6 @@ struct OrbitRoute: Equatable {
         self.init(url: url)
     }
 
-    /// The prompt field after an `ask` link arrives while another prompt is working: what the user typed stays,
-    /// and the question follows it after a space.
     static func draft(_ draft: String, adding question: String) -> String {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
         let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)

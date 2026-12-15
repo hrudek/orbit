@@ -3,8 +3,6 @@ import Foundation
 import Compression
 #endif
 
-/// Reads a tar stream fed in chunks: lists every member and keeps the start of text files, within
-/// fixed limits, so a sysdiagnose of several hundred megabytes never sits in memory.
 struct TarScanner {
     struct Limits {
         var maxListed = 5000
@@ -87,7 +85,6 @@ struct TarScanner {
             finished = true
             return
         }
-        // A size that is negative or does not fit means the archive is damaged: stop reading it.
         guard let size = Self.size(bytes[124..<136]), size >= 0 else {
             finished = true
             return
@@ -138,12 +135,8 @@ struct TarScanner {
         }
     }
 
-    /// The most of a long name or PAX header kept; the rest is skipped.
     static let maxMetadataBytes = 64 * 1024
 
-    /// Octal, NUL- or space-terminated; GNU base-256 when the high bit of the first byte is set.
-    /// Nil for a negative base-256 value (sign bit 0x40), one that does not fit in an `Int`, or a field
-    /// with anything but octal digits.
     static func size(_ field: ArraySlice<UInt8>) -> Int? {
         if let first = field.first, first & 0x80 != 0 {
             guard first & 0x40 == 0 else { return nil }
@@ -155,7 +148,6 @@ struct TarScanner {
             return value
         }
         let digits = field.drop { $0 == 0x20 }.prefix { $0 != 0 && $0 != 0x20 }
-        // Octal digits only: `Int(_:radix:)` would also take a sign, and "-1" is no size.
         guard digits.allSatisfy({ (0x30...0x37).contains($0) }) else { return nil }
         return digits.isEmpty ? 0 : Int(String(decoding: digits, as: UTF8.self), radix: 8)
     }
@@ -164,7 +156,6 @@ struct TarScanner {
         String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
     }
 
-    /// PAX records are `<length> <key>=<value>\n`.
     private static func paxPath(_ data: Data) -> String? {
         String(decoding: data, as: UTF8.self).split(separator: "\n").lazy.compactMap { record -> String? in
             guard let space = record.firstIndex(of: " ") else { return nil }
@@ -174,8 +165,6 @@ struct TarScanner {
     }
 }
 
-/// What Orbit shows of a sysdiagnose: the file list and the beginning of its text logs. The binary
-/// unified log (`system_logs.logarchive`) needs `log show` on a Mac and is only listed.
 struct SysdiagnoseArchive: Sendable {
     struct Member: Hashable, Sendable {
         var path: String
@@ -218,7 +207,6 @@ struct SysdiagnoseArchive: Sendable {
         self.init(members: scanner.members, memberCount: scanner.memberCount, texts: scanner.texts)
     }
 
-    /// A `.tar.gz`/`.tgz`, a `.tar`, or an unpacked folder.
     static func read(url: URL, limits: TarScanner.Limits = .init()) throws -> SysdiagnoseArchive {
         if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
             return try read(folder: url, limits: limits)
@@ -266,7 +254,6 @@ struct SysdiagnoseArchive: Sendable {
                                   texts: texts.sorted { $0.path < $1.path })
     }
 
-    /// The length of a gzip member header (RFC 1952), or nil if `data` does not start with one.
     static func gzipHeaderLength(_ data: Data) -> Int? {
         let bytes = [UInt8](data.prefix(4096))
         guard bytes.count >= 10, bytes[0] == 0x1F, bytes[1] == 0x8B, bytes[2] == 8 else { return nil }
@@ -284,7 +271,6 @@ struct SysdiagnoseArchive: Sendable {
         return offset <= bytes.count ? offset : nil
     }
 
-    /// Inflates a gzip file in chunks; `consume` returns false to stop early.
     private static func gunzip(_ handle: FileHandle, consume: (Data) -> Bool) throws {
         #if canImport(Compression)
         guard let head = try handle.read(upToCount: 4096), let headerLength = gzipHeaderLength(head) else { throw ReadError.corrupt }

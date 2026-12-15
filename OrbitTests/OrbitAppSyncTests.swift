@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 
-/// Executor's app management in memory: apps with a working branch and deployed versions.
 final class FakeAppsServer: ExecutorToolCalling, @unchecked Sendable {
     struct Version {
         var id: String
@@ -27,9 +26,7 @@ final class FakeAppsServer: ExecutorToolCalling, @unchecked Sendable {
     private(set) var apps: [App] = []
     private(set) var calls: [String] = []
     private var counter = 0
-    /// Fails the next call to a tool before it does anything.
     var failBefore: [String: ExecutorError] = [:]
-    /// Does the next call to a tool, then fails as if the answer got lost.
     var loseAnswer: Set<String> = []
 
     func call(_ path: String, input: JSONValue) async throws -> ExecutorToolResult {
@@ -48,7 +45,6 @@ final class FakeAppsServer: ExecutorToolCalling, @unchecked Sendable {
 
     func app(slug: String) -> App? { lock.withLock { apps.first { $0.slug == slug } } }
 
-    /// An app made elsewhere (another agent), deployed once.
     @discardableResult
     func addApp(name: String, files: [ExecutorSourceFile]) -> App {
         lock.withLock {
@@ -58,7 +54,6 @@ final class FakeAppsServer: ExecutorToolCalling, @unchecked Sendable {
         }
     }
 
-    /// Commits and deploys `files` to an existing app, as another agent would.
     func push(slug: String, files: [ExecutorSourceFile]) {
         lock.withLock {
             let index = apps.firstIndex { $0.slug == slug }!
@@ -66,7 +61,6 @@ final class FakeAppsServer: ExecutorToolCalling, @unchecked Sendable {
         }
     }
 
-    /// Commits without deploying: unpublished changes in the working branch.
     func commitOnly(slug: String, files: [ExecutorSourceFile]) {
         lock.withLock {
             let index = apps.firstIndex { $0.slug == slug }!
@@ -164,7 +158,6 @@ final class FakeAppsServer: ExecutorToolCalling, @unchecked Sendable {
     }
 }
 
-/// A phone: its app store, traits and saved publishes, in a temporary folder.
 struct FakePhone {
     let root = Fixtures.temporaryDirectory()
     let server = FakeAppsServer()
@@ -239,19 +232,16 @@ struct OrbitAppSyncTests {
         #expect(phone.store.current(orbitID)?.manifest.name == "Wasser")
         #expect(phone.store.manifests.manifest(id: orbitID)?.id == orbitID)
 
-        // Unchanged: nothing downloaded.
         let sources = server.calls.filter { $0 == ExecutorAppsClient.Tool.deployedSource }.count
         report = try await syncer.sync()
         #expect(report == OrbitSyncReport())
         #expect(server.calls.filter { $0 == ExecutorAppsClient.Tool.deployedSource }.count == sources)
 
-        // Changed elsewhere: the new version comes.
         server.push(slug: "orbit-wasser", files: try FakePhone.package(FakePhone.webApp(name: "Wasser 2")))
         report = try await syncer.sync()
         #expect(report.installed == [orbitID])
         #expect(phone.store.current(orbitID)?.manifest.name == "Wasser 2")
 
-        // Invalid: skipped, the last working version stays, and it isn't downloaded again.
         server.push(slug: "orbit-wasser", files: [.text(path: "index.ts", content: "x")])
         report = try await syncer.sync()
         #expect(report.skipped.map(\.id) == [orbitID])
@@ -260,7 +250,6 @@ struct OrbitAppSyncTests {
         #expect(try await syncer.sync().skipped.isEmpty)
         #expect(server.calls.filter { $0 == ExecutorAppsClient.Tool.deployedSource }.count == afterSkip)
 
-        // Gone from Executor: removed on the phone.
         server.removeApp(slug: "orbit-wasser")
         report = try await syncer.sync()
         #expect(report.removed == [orbitID])
@@ -310,7 +299,6 @@ struct OrbitPublishTests {
         #expect(installed.orbitID == OrbitPackage.orbitID(executorAppID: app.id))
         #expect(installed.manifest.id == installed.orbitID)
         #expect(installed.install.deploymentID == app.active)
-        // The library is vendored and the page points at the copy.
         #expect(installed.publicFiles.keys.contains { $0.hasPrefix("/vendor/") })
         #expect(installed.manifest.web?.html.contains("https://cdn.example.com") == false)
         #expect(installed.metadata.publishID != nil)
@@ -352,7 +340,6 @@ struct OrbitPublishTests {
             #expect(error.errorDescription == "Nicht gespeichert – wird erneut versucht.")
         }
         #expect(phone.operations.all().count == 1)
-        // A new process (after termination) resumes from the saved stage.
         let installed = await phone.publisher().resumeAll()
         #expect(installed.count == 1)
         #expect(phone.server.apps.count == 1)
@@ -368,12 +355,9 @@ struct OrbitPublishTests {
             #expect(await phone.publisher().resumeAll().count == 1)
             #expect(phone.server.apps.count == 1)
             #expect(phone.server.calls.filter { $0 == ExecutorAppsClient.Tool.create }.count == 1)
-            // A lost deploy answer doesn't deploy a second time.
             #expect(phone.server.apps.first?.versions.count == 1)
         }
     }
-
-    // MARK: Edits
 
     func installedWithWidgets(_ phone: FakePhone, extra: [ExecutorSourceFile] = []) async throws -> (OrbitInstalledApp, String) {
         var manifest = try FakePhone.webApp()
@@ -404,14 +388,12 @@ struct OrbitPublishTests {
     @Test func anEditOfAnAppChangedElsewhereKeepsADraft() async throws {
         let phone = FakePhone()
         let (_, orbitID) = try await installedWithWidgets(phone)
-        // Unpublished commit in Executor: working commit ≠ active deployment's source commit.
         phone.server.commitOnly(slug: "orbit-wasser", files: try FakePhone.package(FakePhone.webApp(name: "Anders")))
         var edited = try FakePhone.webApp()
         edited.id = orbitID
         await #expect(throws: OrbitPublishError.changedElsewhere) { try await phone.publisher().publishEdit(edited, orbitID: orbitID) }
         let draft = try #require(phone.operations.all().first)
         #expect(draft.blocked == .changedElsewhere)
-        // Not retried blindly.
         #expect(await phone.publisher().resumeAll().isEmpty)
         #expect(phone.server.calls.filter { $0 == ExecutorAppsClient.Tool.commit }.isEmpty)
     }
@@ -460,7 +442,6 @@ struct OrbitPublishTests {
                                                  expectedVersion: current.install.deploymentID)
         try await syncer.install(app, version: first.install.deploymentID)
         #expect(phone.store.current(orbitID)?.manifest.name == "Wasser")
-        // A stale expected version is refused.
         await #expect(throws: ExecutorError.self) {
             _ = try await syncer.apps.activate(app: current.install.executorAppID, version: current.install.deploymentID,
                                                expectedVersion: current.install.deploymentID)
@@ -485,7 +466,6 @@ struct OrbitPublishTests {
     }
 }
 
-/// Counts the libraries a publish downloads.
 final class DownloadCounter: @unchecked Sendable {
     private let lock = NSLock()
     private(set) var urls: [URL] = []
@@ -544,18 +524,15 @@ struct OrbitPublishFixRoundTests {
         #expect(counter.urls == [URL(string: cdn)!])
         let vendored = try #require(created.publicFiles.keys.first { $0.hasPrefix("/vendor/") })
 
-        // The generator kept the CDN URL: the existing copy is reused, nothing downloaded.
         var result = try await phone.publisher().publishEdit(edit(created.orbitID, html: page), orbitID: created.orbitID)
         #expect(result.publicFiles[vendored] != nil)
         #expect(result.manifest.web?.html.contains(vendored) == true)
         #expect(counter.urls.count == 1)
 
-        // The generator kept the rewritten path: kept too.
         let rewritten = "<!DOCTYPE html><html><head><script src=\"\(vendored)\"></script></head><body></body></html>"
         result = try await phone.publisher().publishEdit(edit(created.orbitID, html: rewritten), orbitID: created.orbitID)
         #expect(result.publicFiles[vendored] != nil)
 
-        // No longer loaded: dropped.
         result = try await phone.publisher().publishEdit(edit(created.orbitID), orbitID: created.orbitID)
         #expect(result.publicFiles[vendored] == nil)
         #expect(counter.urls.count == 1)
@@ -616,7 +593,6 @@ struct OrbitPublishFixRoundTests {
         await #expect(throws: OrbitPublishError.otherAccount) { try await phone.publisher().run(draft.id) }
         #expect(phone.server.apps.isEmpty)
         #expect(phone.operations.all().first?.blocked == nil)
-        // The same account publishes it.
         let mine = try phone.publisher().saveDraft(FakePhone.webApp(name: "Tee"), orbitID: nil, organization: "hrudek")
         _ = try await phone.publisher().run(mine.id)
         #expect(phone.server.app(slug: "orbit-tee") != nil)
@@ -669,7 +645,6 @@ struct OrbitPublishFixRoundTwoTests {
             await #expect(throws: OrbitPublishError.self) { try await phone.publisher().publishEdit(edit(orbitID), orbitID: orbitID) }
             let ours = try #require(phone.server.app(slug: "orbit-wasser")?.active)
             if rollback {
-                // Back to a version that is neither ours nor the edit's base.
                 phone.server.push(slug: "orbit-wasser", files: try FakePhone.package(FakePhone.webApp(name: "Dritte")))
                 let third = try #require(phone.server.app(slug: "orbit-wasser")?.active)
                 _ = try await phone.syncer().apps.activate(app: first.executorAppID, version: ours, expectedVersion: third)
@@ -718,7 +693,6 @@ struct OrbitPublishFixRoundTwoTests {
         #expect(draft.organization == nil)
         #expect(await phone.publisher().resumeAll().isEmpty)
         #expect(phone.server.apps.isEmpty)
-        // "Speichern" binds it to the current organization and publishes it.
         let installed = try await phone.publisher().retry(draft.id)
         #expect(installed.install.slug == "orbit-wasser")
         #expect(phone.operations.all().isEmpty)
@@ -747,7 +721,6 @@ struct LegacyWipeTests {
         for item in LegacyWipe.appGroupItems { #expect(!FileManager.default.fileExists(atPath: group.appending(path: item).path)) }
         #expect(AppPinStore(defaults: defaults).load(migrating: []).dock == [.shortcut("maps"), .miniApp(orbitID)])
 
-        // Once only; repeating the wipe itself changes nothing either.
         try phone.store.manifests.save(Fixtures.stepsManifest())
         #expect(!wipe.run())
         #expect(phone.store.manifests.manifest(id: "steps") != nil)

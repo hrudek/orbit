@@ -1,7 +1,6 @@
 import Foundation
 
-/// Decides when new data is worth a widget reload. WidgetKit grants a daily budget, so the app
-/// reloads only when a value changed and either enough time passed or the step goal was reached.
+// WidgetKit grants a daily reload budget.
 public struct WidgetReloadPolicy: Sendable {
     public var minimumInterval: TimeInterval
 
@@ -9,10 +8,6 @@ public struct WidgetReloadPolicy: Sendable {
         self.minimumInterval = minimumInterval
     }
 
-    /// - Parameters:
-    ///   - reloaded: the snapshot the widgets last got, nil if unknown.
-    ///   - reloadedAt: when that was.
-    ///   - force: the app is leaving the foreground; any change is worth one reload.
     public func shouldReload(from reloaded: DataSnapshot?, at reloadedAt: Date?, to current: DataSnapshot,
                              now: Date, force: Bool = false) -> Bool {
         guard let reloaded, let reloadedAt else { return true }

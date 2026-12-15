@@ -1,12 +1,6 @@
 import Foundation
 
-/// Renders a generated web app's page once in a hidden, throwaway web view and reports what goes wrong on the phone.
-/// The page gets Orbit's real document and bridge script, but `window.orbit` answers from `ProbeWebSystem` (granted,
-/// empty), never touches EventKit, Executor or the app's storage, and the network is closed. The page's own origin
-/// serves the package's public files, and the page may fetch them.
 protocol PageRendering: Sendable {
-    /// One report per viewport. Throws `RenderProbeUnavailable` when the page could not be checked; stops when the
-    /// task is cancelled.
     func render(_ app: MiniAppManifest, files: [String: OrbitPackage.PublicFile]) async throws -> [RenderProbeReport]
 }
 
@@ -20,7 +14,6 @@ struct RenderProbeUnavailable: Error, Equatable {
     var reason: String
 }
 
-/// A screen the probe renders the page on, with the insets Orbit gives a page there.
 struct RenderProbeViewport: Sendable {
     var name: String
     var width: Double
@@ -34,27 +27,18 @@ struct RenderProbeViewport: Sendable {
                     text: "rgba(0, 0, 0, 1)", secondary: "rgba(108, 108, 112, 1)", radius: 16, fontSize: 17, safeArea: safeArea)
     }
 
-    /// The iPhone Duo's outer display.
     static let phone = RenderProbeViewport(name: "phone", width: 393, height: 852, theme: theme(safeArea: (59, 0, 34, 0)))
-    /// The unfolded Duo in landscape, with the system column on the right.
     static let duo = RenderProbeViewport(name: "unfolded Duo", width: 1000, height: 700, theme: theme(safeArea: (24, 56, 20, 0)))
 }
 
-/// What one render of the page showed.
 struct RenderProbeReport: Equatable, Sendable {
     var viewport: String
-    /// Uncaught errors and unhandled rejections, with their message.
     var errors: [String] = []
-    /// What the closed network refused to load.
     var blocked: [String] = []
-    /// No text, image, canvas or svg on the page.
     var blank = false
-    /// The agent harness's `inspect()` findings (sideways scrolling, small text, small touch targets).
     var problems: [String] = []
-    /// The page called `orbit.executor`, which the probe never answers.
     var waitsOnExecutor = false
 
-    /// The JSON the probe's `inspectCall` returns.
     init?(viewport: String, json text: String, waitsOnExecutor: Bool) {
         guard let value = try? JSONValue.decode(Data(text.utf8)) else { return nil }
         func strings(_ key: String) -> [String] {
@@ -79,13 +63,10 @@ struct RenderProbeReport: Equatable, Sendable {
     }
 }
 
-/// The probe's verdict: failures go into the generator's repair round, warnings only into the log.
 struct RenderProbeResult: Equatable, Sendable {
     var failures: [String] = []
     var warnings: [String] = []
 
-    /// A JS error or an empty page only fails when everything the page asked for loaded: a library from a CDN the
-    /// probe blocked, or data from Executor it never answers, would explain them.
     init(_ reports: [RenderProbeReport]) {
         var seen: Set<String> = []
         func add(_ text: String, _ report: RenderProbeReport, failure: Bool) {
@@ -127,13 +108,9 @@ struct RenderProbeResult: Equatable, Sendable {
 }
 
 enum RenderProbe {
-    /// How long the page may run after it loaded before the probe looks.
     static let settle: Duration = .milliseconds(800)
-    /// The whole probe, both viewports including the cold start of their web content processes; past it the result
-    /// is inconclusive.
     static let timeout: Duration = .seconds(6)
 
-    /// Added in front of Orbit's own policy: both apply, so the page loads nothing from the network, only its own origin.
     static let contentSecurityPolicy = [
         "default-src 'self' data: blob:", "script-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:",
         "style-src 'self' 'unsafe-inline' data: blob:", "connect-src 'self'", "frame-src data: blob: about:",
@@ -141,13 +118,11 @@ enum RenderProbe {
 
     static let head = #"<meta http-equiv="Content-Security-Policy" content="\#(contentSecurityPolicy)">"#
 
-    /// Blocks every load but the page's own origin, `data:`, `blob:` and `about:` (WKContentRuleList format).
     static let contentRules = #"""
     [{"trigger":{"url-filter":".*"},"action":{"type":"block"}},\#
     {"trigger":{"url-filter":"^(orbit-app|data|blob|about):"},"action":{"type":"ignore-previous-rules"}}]
     """#
 
-    /// Runs before Orbit's bridge script: records errors with their message and what the policy blocked.
     static let collectorScript = #"""
     (() => {
       const errors = [], blocked = [];
@@ -161,8 +136,6 @@ enum RenderProbe {
     })();
     """#
 
-    /// The agent harness's `inspect()` (integrations/executor-orbit/skills/orbit-app/SKILL.md), character for
-    /// character, so a page meets the same rules there and here.
     static let inspect = #"""
     () => {
       const problems = [], root = document.documentElement;
@@ -189,13 +162,11 @@ enum RenderProbe {
     }
     """#
 
-    /// The function body the probe runs once the page settled; returns the JSON `RenderProbeReport` reads.
     static let inspectCall = """
     const blank = document.body.innerText.trim().length === 0 && !document.querySelector("canvas,svg,img");
     return JSON.stringify({ ...window.__orbitProbe(), blank, problems: (\(inspect))() });
     """
 
-    /// Runs `body`, or gives up after `timeout` by cancelling it.
     static func withTimeout<Value: Sendable>(_ timeout: Duration, _ body: @escaping @Sendable () async throws -> Value) async throws -> Value {
         try await withThrowingTaskGroup(of: Value.self) { group in
             group.addTask(operation: body)
@@ -209,7 +180,6 @@ enum RenderProbe {
     }
 }
 
-/// `window.orbit`'s data for the probe: access granted, nothing in it; writes answer with what they were given.
 struct ProbeWebSystem: WebSystem {
     private static let day = Date(timeIntervalSince1970: 0)
 

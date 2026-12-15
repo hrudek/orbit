@@ -3,7 +3,6 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Fetches Open-Meteo forecasts (no key, no account). `load` is swapped out in tests.
 public struct WeatherClient: Sendable {
     public var load: @Sendable (URL) async throws -> Data
 

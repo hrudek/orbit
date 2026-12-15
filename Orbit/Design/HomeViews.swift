@@ -1,34 +1,23 @@
 import SwiftUI
 
-/// What home can do; the shell owns the state behind it.
 struct HomeActions {
     let openDrawer: () -> Void
     let open: (OrbitDestination) -> Void
-    /// A dock icon: a mini-app's window, or the app a shortcut opens.
     let launch: (LauncherApp) -> Void
     let newMiniApp: () -> Void
-    /// Sends the prompt to the AI flow.
     let submit: () -> Void
-    /// Opens Settings › Executor.
     let connectExecutor: () -> Void
-    /// Long-press on a dock icon.
     let unpinFromDock: (PinRef) -> Void
 }
 
-/// Home: no widget cards, only the clock, the prompt and the way into apps.
 struct OrbitHome: View {
-    /// The inner (unfolded) display, where the sidebar sits beside home.
     let wide: Bool
     let apps: [MiniAppManifest]
-    /// The mini-apps and shortcuts pinned to the dock, in pin order.
     let dockApps: [LauncherApp]
     @Binding var prompt: String
-    /// The last prompt is still being read: the next one waits in the field.
     let promptBusy: Bool
     let needsAttention: Bool
-    /// The drawer covers home: the menu button hides so it doesn't peek out beside it.
     let drawerOpen: Bool
-    /// The sidebar sits beside home (inner display, not collapsed): no Orbit button then.
     let sidebarVisible: Bool
     let executorConnected: Bool
     let actions: HomeActions
@@ -37,22 +26,17 @@ struct OrbitHome: View {
         let chrome = HomeChrome(drawerOpen: drawerOpen, showsOrbitButton: !sidebarVisible,
                                 showsExecutorHint: apps.isEmpty && !executorConnected, dockApps: dockApps)
         BergseeHome(wide: wide, prompt: $prompt, promptBusy: promptBusy, needsAttention: needsAttention, chrome: chrome, actions: actions)
-            // The keyboard slides over home instead of squeezing it: the clock keeps its size and place, the dock
-            // fades out, and only a prompt the keyboard would cover moves up (`liftsAboveKeyboard`).
             .ignoresSafeArea(.keyboard)
     }
 }
 
-/// What home shows around the clock and the prompt.
 private struct HomeChrome {
     let drawerOpen: Bool
     let showsOrbitButton: Bool
-    /// A fresh install: no mini-apps and Executor not connected.
     let showsExecutorHint: Bool
     let dockApps: [LauncherApp]
 }
 
-/// The one hint on an empty home: where mini-apps come from.
 private struct ExecutorHint: View {
     let action: () -> Void
     @Environment(\.orbitTheme) private var theme
@@ -71,8 +55,6 @@ private struct ExecutorHint: View {
     }
 }
 
-// MARK: - Bergsee
-
 private struct BergseeHome: View {
     let wide: Bool
     @Binding var prompt: String
@@ -81,7 +63,6 @@ private struct BergseeHome: View {
     let chrome: HomeChrome
     let actions: HomeActions
     @FocusState private var focused: Bool
-    /// VoiceOver returns to Menu when the drawer closes.
     @AccessibilityFocusState private var menuFocused: Bool
     @Environment(\.orbitTheme) private var theme
 
@@ -116,7 +97,6 @@ private struct BergseeHome: View {
             .frame(maxWidth: .infinity)
             .dismissesKeyboardOnBackgroundTap { focused = false }
             .liftsAboveKeyboard()
-            // Outside the lift: the menu button stays pinned in its corner while the content moves up.
             .overlay(alignment: .topLeading) {
                 if chrome.showsOrbitButton {
                     OrbitButton(needsAttention: needsAttention, action: actions.openDrawer)
@@ -149,8 +129,6 @@ private struct ClockText: View {
             .shadow(color: theme.night ? .black.opacity(0.25) : .white.opacity(0.25), radius: 12)
     }
 
-    /// The tight tracking goes between the digits only: `.tracking` also pulls in the space after the last one,
-    /// which then draws past the text's edge and gets clipped.
     private func tracked(_ time: String) -> AttributedString {
         var text = AttributedString(time)
         if let last = text.characters.indices.last {
@@ -160,7 +138,6 @@ private struct ClockText: View {
     }
 }
 
-/// The big field under the clock: ✦, placeholder, and send once there is text.
 private struct PromptField: View {
     let placeholder: String
     @Binding var text: String
@@ -218,7 +195,6 @@ private struct ChipLabelStyle: LabelStyle {
     }
 }
 
-/// The dock: the apps pinned to it, then, set apart by a faint divider, the Apps launcher on the right.
 private struct OrbitDock: View {
     let apps: [LauncherApp]
     let openApps: () -> Void
@@ -227,7 +203,6 @@ private struct OrbitDock: View {
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
-        // A full dock is about 390 pt wide with its margins; narrow phones get smaller icons instead of clipping.
         ViewThatFits(in: .horizontal) {
             dock(icon: 52, badge: 18, spacing: OrbitSpacing.s, inset: 10)
             dock(icon: OrbitSpacing.minTarget, badge: 16, spacing: OrbitSpacing.xs, inset: OrbitSpacing.xs)

@@ -106,8 +106,6 @@ struct BuildResilienceTests {
         try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
     }
 
-    // MARK: Coding agent
-
     @Test func t3ChecksThatCannotReachT3KeepWaiting() async throws {
         let t3 = FakeAgent()
         t3.refreshError = ExecutorError.network("The network connection was lost.")
@@ -116,7 +114,6 @@ struct BuildResilienceTests {
         await wait { t3.refreshes >= 5 }
         #expect(build.state == .handedOff)
         #expect(build.notice?.contains("Can't reach T3 Code") == true)
-        // Even a non-network error from the check does not fail it: only T3 Code's own status does.
         t3.refreshError = ExecutorError.toolFailed("Executor call timed out")
         await wait { t3.refreshes >= 10 }
         #expect(build.state == .handedOff)
@@ -161,7 +158,6 @@ struct BuildResilienceTests {
         first.cancel(build)
         store.records = [record]
 
-        // Orbit restarts: the build polls the same thread, no second launch.
         let relaunched = FakeAgent()
         let recorder = Recorder()
         let second = queue(relaunched, store: store, recorder: recorder)
@@ -255,8 +251,6 @@ struct BuildResilienceTests {
         #expect(build.state == .done)
         #expect(build.title == "Hallo")
     }
-
-    // MARK: In Orbit
 
     @Test func aDroppedConnectionInTheBackgroundPausesAndResumesWhenActive() async {
         let recorder = Recorder()

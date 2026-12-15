@@ -1,32 +1,22 @@
 import SwiftUI
 
-/// What the sidebar shows and does. The same sidebar sits beside home on the inner display and slides in
-/// as the drawer from the menu button on the outer one.
 struct SidebarContent {
-    /// The apps pinned to the sidebar, mini-apps and shortcuts, in pin order. The Apps screen lists all of them.
     let pinned: [LauncherApp]
-    /// A connection needs the user (Executor sign-in, no AI provider): Settings, where the status lives, gets a dot.
     let needsAttention: Bool
     let current: OrbitDestination
     let open: (OrbitDestination) -> Void
-    /// A pinned app: a mini-app's window, or the app a shortcut opens.
     let launch: (LauncherApp) -> Void
-    /// Long-press on a pinned app.
     let unpin: (PinRef) -> Void
 }
 
 struct OrbitSidebar: View {
     let content: SidebarContent
-    /// Shown in the drawer; nil beside home.
     var close: (() -> Void)?
-    /// Beside home on the inner display: hides the sidebar so home takes the full width.
     var collapse: (() -> Void)?
-    /// VoiceOver starts on Close when the drawer opens.
     @AccessibilityFocusState private var closeFocused: Bool
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
-        // The footer sits below the scrolling part, not over it, so it never covers a row at any size.
         VStack(alignment: .leading, spacing: 0) {
             header
             ScrollView {
@@ -85,7 +75,6 @@ struct OrbitSidebar: View {
         }
     }
 
-    /// One "Pinned" section for everything pinned to the sidebar: mini-apps and shortcuts to other apps.
     private var pinnedApps: some View {
         VStack(alignment: .leading, spacing: 2) {
             sectionTitle("Pinned")
@@ -109,7 +98,6 @@ struct OrbitSidebar: View {
         }
     }
 
-    /// The iPhone Orbit detected and its layout, with the gear to Settings.
     private var footer: some View {
         let device = DeviceInfo.current
         let selected = content.current == .settings
@@ -201,8 +189,6 @@ private extension View {
     }
 }
 
-/// The `sidebar.left` toggle at the top of the sidebar on the inner display. The menu button on home
-/// or a swipe from the left edge brings the sidebar back.
 struct SidebarToggle: View {
     let action: () -> Void
 

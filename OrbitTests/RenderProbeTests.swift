@@ -1,12 +1,10 @@
 import Foundation
 import Testing
 
-/// Answers like a WebKit probe would, without WebKit.
 final class FakeRenderProbe: PageRendering, @unchecked Sendable {
     enum Behavior {
         case reports([RenderProbeReport])
         case unavailable
-        /// Waits until it is cancelled.
         case hangs
     }
 
@@ -38,7 +36,6 @@ struct RenderProbeTests {
     static let phone = RenderProbeViewport.phone.label
     static let duo = RenderProbeViewport.duo.label
 
-    /// The agent skill's harness runs the same checks, so a page passes or fails the same way there and in Orbit.
     @Test func agentHarnessInspectsLikeTheProbe() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let skill = try String(contentsOf: root.appending(path: "integrations/executor-orbit/skills/orbit-app/SKILL.md"), encoding: .utf8)
@@ -77,7 +74,6 @@ struct RenderProbeTests {
         ])
     }
 
-    /// A library from a CDN or data from Executor never arrives in the probe; what follows from that is no failure.
     @Test func blockedLoadsAndExecutorWaitsOnlyWarn() {
         let offline = RenderProbeResult([RenderProbeReport(viewport: Self.phone, errors: ["ReferenceError: Chart is not defined"],
                                                            blocked: ["https://cdn.example/chart.js"], blank: true)])
@@ -126,7 +122,6 @@ struct RenderProbeTests {
         #expect(try await RenderProbe.withTimeout(.seconds(5)) { 7 } == 7)
     }
 
-    /// `window.orbit` in the probe: access granted, empty, and writes resolve without a real store.
     @MainActor @Test func probeDataIsGrantedAndEmpty() async throws {
         let bridge = WebBridge(app: try WebRuntimeTests.agenda(), system: ProbeWebSystem()) { _ in false }
         let reminders = try await WebRuntimeTests.reply(bridge, "data.get", ["source": "reminders"]).get()

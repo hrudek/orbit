@@ -7,7 +7,6 @@ public struct CalendarEvent: Codable, Hashable, Sendable {
     public var isAllDay: Bool
     public var location: String?
     public var calendar: String
-    /// `#RRGGBB`.
     public var color: String?
 
     public init(title: String, start: Date, end: Date, isAllDay: Bool = false, location: String? = nil,
@@ -27,14 +26,11 @@ public struct CalendarEvent: Codable, Hashable, Sendable {
 }
 
 public enum CalendarData {
-    /// The window readers fetch: everything the keys can show, from the start of today to the end of tomorrow.
     public static func window(at date: Date, calendar: Calendar) -> DateInterval {
         let today = calendar.startOfDay(for: date)
         return DateInterval(start: today, end: calendar.date(byAdding: .day, value: 2, to: today) ?? today.addingTimeInterval(172_800))
     }
 
-    /// The `calendar.*` keys at `date`. Every value expires at the next start or end of an event (or
-    /// midnight), when the keys must be computed again.
     public static func points(_ events: [CalendarEvent], at date: Date, calendar: Calendar) -> [String: DataPoint] {
         let today = calendar.startOfDay(for: date)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
@@ -67,7 +63,6 @@ public enum CalendarData {
         return values.mapValues { DataPoint($0, updatedAt: date, expiresAt: expiry) }
     }
 
-    /// The end of the run of timed events going on at `date`, where each starts before the previous ends.
     static func busyUntil(_ timed: [CalendarEvent], at date: Date) -> Date? {
         guard var end = timed.filter({ $0.start <= date && $0.end > date }).map(\.end).max() else { return nil }
         while let later = timed.filter({ $0.start <= end && $0.end > end }).map(\.end).max() {

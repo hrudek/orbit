@@ -1,7 +1,6 @@
 import Foundation
 import HealthKit
 
-/// HealthKit access off the main actor. HKHealthStore is thread-safe.
 final class HealthStepSource: @unchecked Sendable {
     let store = HKHealthStore()
     let stepType = HKQuantityType(.stepCount)
@@ -10,8 +9,7 @@ final class HealthStepSource: @unchecked Sendable {
         HKHealthStore.isHealthDataAvailable()
     }
 
-    /// Whether the app already asked for read access. HealthKit never tells whether reading was
-    /// allowed: a denied read returns no samples.
+    // HealthKit never tells whether reading was allowed: a denied read returns no samples.
     func authorizationRequested() async -> Bool {
         (try? await store.statusForAuthorizationRequest(toShare: [], read: [stepType])) == .unnecessary
     }

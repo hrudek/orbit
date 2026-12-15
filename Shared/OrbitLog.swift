@@ -16,8 +16,6 @@ public enum OrbitLogLevel: String, Codable, CaseIterable, Comparable, Sendable {
     public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rank < rhs.rank }
 }
 
-/// Where an entry came from. The app and its extensions write to the shared ring buffer; the
-/// other sources are read or imported by the Logs screen.
 public enum OrbitLogSource: String, Codable, CaseIterable, Sendable {
     case app, widgets, osLog, metricKit, imported
 
@@ -40,9 +38,7 @@ public struct OrbitLogEntry: Codable, Hashable, Identifiable, Sendable {
     public var subsystem: String
     public var category: String
     public var message: String
-    /// Longer text shown in the detail view, e.g. a crash report summary.
     public var detail: String?
-    /// The imported file the entry was read from.
     public var origin: String?
 
     public init(id: UUID = UUID(), date: Date, level: OrbitLogLevel, source: OrbitLogSource, subsystem: String = OrbitLog.subsystem,
@@ -59,9 +55,6 @@ public struct OrbitLogEntry: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// A JSON Lines file in the App Group that the app and its extensions append to. When it grows past
-/// `maxBytes`, the oldest lines are dropped until it is at most three quarters of that. Writers in
-/// one process serialize on a lock, writers in different processes on `flock` of a lock file.
 public final class OrbitLogBuffer: @unchecked Sendable {
     public static let shared = OrbitLogBuffer(url: OrbitShared.containerURL.appending(path: "Logs/orbit-log.jsonl"))
 
@@ -89,7 +82,6 @@ public final class OrbitLogBuffer: @unchecked Sendable {
         }
     }
 
-    /// Entries oldest first; unreadable lines are skipped.
     public func entries() -> [OrbitLogEntry] {
         withFileLock {
             guard let data = try? Data(contentsOf: url) else { return [] }
@@ -140,7 +132,6 @@ public final class OrbitLogBuffer: @unchecked Sendable {
     }
 }
 
-/// Writes to the shared ring buffer and to the unified log (visible in Console.app on a Mac).
 public struct OrbitLog: Sendable {
     public static let subsystem = "dev.rudek.orbit"
 

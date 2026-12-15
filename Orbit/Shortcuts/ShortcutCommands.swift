@@ -1,26 +1,17 @@
 import Foundation
 
-/// A request about shortcuts, from the chat's `manage_shortcut` tool or from the prompt router. Nothing here acts:
-/// `ShortcutPlanner` turns it into a plan, and the chat runs the plan (a delete only after the person confirms).
 struct ShortcutCommand: Equatable, Sendable {
     enum Action: String, Sendable, CaseIterable {
         case add, edit, delete, open, pin, unpin
     }
 
     var action: Action
-    /// The app or shortcut, as the person named it ("T3 Code", "Spotify").
     var name: String
-    /// A link the person gave (`spotify://`, `https://…`).
     var url: String?
-    /// A shortcut in the Shortcuts app that opens the app.
     var shortcutName: String?
-    /// edit: the new display name.
     var newName: String?
-    /// An SF Symbol name or one emoji.
     var icon: String?
-    /// A color name (`blue`) or `#RRGGBB`.
     var color: String?
-    /// add: also pin it there; pin and unpin: the place.
     var pin: PinPlace?
 
     init(action: Action, name: String, url: String? = nil, shortcutName: String? = nil, newName: String? = nil,
@@ -35,7 +26,6 @@ struct ShortcutCommand: Equatable, Sendable {
         self.pin = pin
     }
 
-    /// The `manage_shortcut` tool's input; nil without an action or a name.
     init?(arguments: JSONValue) {
         func text(_ key: String) -> String? {
             guard let value = arguments[key]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
@@ -65,29 +55,22 @@ struct ShortcutCommand: Equatable, Sendable {
         ], "required": ["action", "name"]])
 }
 
-/// What a shortcut command will do, decided from the stored shortcuts and mini-apps.
 enum ShortcutPlan: Equatable, Sendable {
-    /// A new shortcut, pinned there too when asked.
     case add(AppShortcut, pin: PinPlace?)
-    /// The app already has a shortcut; pin it when asked.
     case exists(AppShortcut, pin: PinPlace?)
     case update(AppShortcut)
-    /// Waits for the person's confirmation.
     case confirmDelete(AppShortcut)
     case open(AppShortcut)
     case pin(PinRef, name: String, PinPlace)
     case unpin(PinRef, name: String, PinPlace)
     case notFound(String)
-    /// No known app has that name: the Shortcuts-app fallback, proposed. It waits for the person's yes.
     case unknownApp(AppShortcut, pin: PinPlace?)
-    /// A link that cannot open anything.
     case badLink(String)
 }
 
 enum ShortcutPlanner {
     static func plan(_ command: ShortcutCommand, shortcuts: [AppShortcut], miniApps: [MiniAppRef]) -> ShortcutPlan {
         var command = command
-        // The model echoing a known app's name as the Shortcuts-app shortcut: the app's own link opens it directly.
         if let runs = command.shortcutName, ShortcutCatalog.key(runs) == ShortcutCatalog.key(command.name),
            ShortcutCatalog.entry(exactly: runs) != nil {
             command.shortcutName = nil
@@ -122,7 +105,6 @@ enum ShortcutPlanner {
                 return command.action == .pin ? .pin(ref, name: name, place) : .unpin(ref, name: name, place)
             }
             guard command.action == .pin else { return .notFound(command.name) }
-            // "Pin Spotify to the dock" without a Spotify shortcut yet: add one, pinned.
             var add = command
             add.action = .add
             add.pin = place
@@ -130,7 +112,6 @@ enum ShortcutPlanner {
         }
     }
 
-    /// The shortcut a name means: its name or id, or the catalog app it was made from ("die T3 Code-App").
     static func find(_ name: String, in shortcuts: [AppShortcut]) -> AppShortcut? {
         let refs = shortcuts.map { MiniAppRef(id: $0.id, name: $0.name) }
         if case .one(let ref) = MiniAppResolver.resolve(name, in: refs, minimumScore: 2) {
@@ -146,8 +127,6 @@ enum ShortcutPlanner {
         return nil
     }
 
-    /// A new shortcut: the given link or Shortcuts-app shortcut, else the catalog's link. Else the Shortcuts-app
-    /// fallback named after the app, only proposed: the name may be misread.
     static func make(_ command: ShortcutCommand, existing: [AppShortcut]) -> ShortcutPlan {
         let ids = Set(existing.map(\.id))
         let typedName = displayName(command.name)
@@ -193,7 +172,6 @@ enum ShortcutPlanner {
         return .update(shortcut)
     }
 
-    /// The look the command asks for, where it is valid.
     private static func apply(_ command: ShortcutCommand, to shortcut: inout AppShortcut) {
         if let icon = AppShortcut.validIcon(command.icon) {
             shortcut.icon = icon
@@ -204,7 +182,6 @@ enum ShortcutPlanner {
         }
     }
 
-    /// The name as typed, with a capital first letter when it is all lowercase ("spotify" is "Spotify").
     static func displayName(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
         guard trimmed == trimmed.lowercased() else { return trimmed }
@@ -212,9 +189,6 @@ enum ShortcutPlanner {
     }
 }
 
-/// Explicit shortcut requests in English and German, so they never reach the mini-app builder or a mini-app
-/// delete: "füge einen Shortcut zu der T3 Code-App hinzu", "add a shortcut to Spotify", "pin Spotify to the dock",
-/// "lösche den Shortcut X". Questions ("how do I add a shortcut?") are left to the chat.
 enum ShortcutRouter {
     static func command(in text: String) -> ShortcutCommand? {
         let (link, rest) = extractLink(text)
@@ -235,14 +209,11 @@ enum ShortcutRouter {
             return ShortcutCommand(action: action, name: name, url: action == .add ? link : nil, pin: pin)
         }
 
-        // Unpin: "unpin Spotify", "remove Spotify from the dock", "entferne Spotify aus der Seitenleiste".
         if let verb, unpinVerbs.contains(verb) { return make(.unpin, pin: place ?? .dock) }
         if let place, let verb, PromptRouter.deleteVerbs.contains(verb), words.contains(where: fromWords.contains) {
             return make(.unpin, pin: place)
         }
-        // Delete and open name the shortcut: "lösche den Shortcut X", "delete the Spotify shortcut", "Shortcut X löschen".
         if hasNoun {
-            // "lösche das Icon vom Halide-Shortcut" is about its icon: the chat has the tools for it.
             if PromptRouter.namesIcon(words, shortcuts: []) { return nil }
             if let verb, PromptRouter.deleteVerbs.contains(verb) { return make(.delete) }
             if let last, ["loschen", "entfernen"].contains(last), words.count <= 7 { return make(.delete) }
@@ -250,16 +221,12 @@ enum ShortcutRouter {
         }
         let adds = words.contains(where: addVerbs.contains) || words.contains(where: newWords.contains)
         let pins = words.contains(where: pinVerbs.contains)
-        // Add: "add a shortcut to Spotify", "füge einen Shortcut zu der T3 Code-App hinzu", "neue Verknüpfung für Notion",
-        // also "… and pin it to the dock", and the noun first: "Shortcut für die Einstellungen-App".
         let nounFirst = verb.map(isNoun) == true && lead + 1 < words.count && ["for", "fur", "to", "zu", "zum", "zur"].contains(words[lead + 1])
         if hasNoun, adds || nounFirst { return make(.add, pin: place) }
-        // Pin: "pin Spotify to the dock", "pinne Spotify ans Dock", "add Spotify to the sidebar".
         if let place, pins || adds { return make(.pin, pin: place) }
         return nil
     }
 
-    /// The text asks for something ("Spotify öffnen", "pin Notion") rather than naming an app.
     static func hasVerb(_ text: String) -> Bool {
         let verbs = PromptRouter.openVerbs.union(PromptRouter.deleteVerbs).union(PromptRouter.changeVerbs)
             .union(addVerbs).union(pinVerbs).union(unpinVerbs)
@@ -276,9 +243,6 @@ enum ShortcutRouter {
         return nil
     }
 
-    /// The tokens that name the app, as typed: everything but verbs, articles, prepositions, the nouns, platform
-    /// words ("iOS") and verb particles ("pinne es fest"). Only the first clause that names something counts:
-    /// "… zu der Files-App und pinne es im Dock fest" names Files, never "Files fest".
     static func nameWords(tokens: [String], words: [String]) -> String {
         var clause: [String] = []
         for (token, word) in zip(tokens, words) {
@@ -293,7 +257,6 @@ enum ShortcutRouter {
         return ShortcutPlanner.displayName(clause.joined(separator: " "))
     }
 
-    /// A link in the text (`spotify://`, `mailto:…`, `https://…`, `example.com`) and the text without it.
     static func extractLink(_ text: String) -> (link: String?, rest: String) {
         let pattern = #"(?i)\b[a-z][a-z0-9+.\-]*://\S*|\b(?:mailto|tel|sms):\S+|\b(?:[a-z0-9\-]+\.)+(?:com|de|org|net|io|app|dev|ai|co|me|at|ch)\b(?:/\S*)?"#
         guard let regex = try? NSRegularExpression(pattern: pattern),
@@ -325,9 +288,7 @@ enum ShortcutRouter {
     static let unpinVerbs: Set<String> = ["unpin", "abpinnen", "losheften", "abheften"]
     static let fromWords: Set<String> = ["from", "aus", "vom", "von", "off"]
     static let conjunctions: Set<String> = ["and", "und", "then", "dann"]
-    /// "iOS-Files-App" is Files.
     static let platformWords: Set<String> = ["ios", "ipados", "iphone", "ipad", "apple"]
-    /// The rest of a German separable verb: "pinne es fest", "leg sie ab", "pack sie rein".
     static let particles: Set<String> = ["fest", "an", "ab", "hinzu", "rein", "hinein", "dazu", "drauf", "drin", "ein", "mit"]
     static let stopWords: Set<String> = MiniAppResolver.fillers.union(PromptRouter.politeWords).union(addVerbs).union(newWords)
         .union(pinVerbs).union(unpinVerbs).union(fromWords).union(PromptRouter.deleteVerbs).union(PromptRouter.openVerbs)
@@ -339,7 +300,6 @@ enum ShortcutRouter {
                 "der", "die", "das", "dem", "den"])
 }
 
-/// What the chat says about shortcuts, in the language of the request.
 enum ShortcutReplies {
     static func isGerman(_ text: String) -> Bool {
         if DemoChat.isGerman(text) { return true }
@@ -360,7 +320,6 @@ enum ShortcutReplies {
         return text
     }
 
-    /// The one-time step for the Shortcuts-app fallback.
     static func setup(shortcutName name: String, german: Bool) -> String {
         german
             ? "Orbit kennt keinen Link für diese App, deshalb startet die Verknüpfung den Kurzbefehl „\(name)“. Einmalig: Leg in der Kurzbefehle-App einen Kurzbefehl „\(name)“ mit der Aktion „App öffnen“ an."
@@ -399,7 +358,6 @@ enum ShortcutReplies {
         return text
     }
 
-    /// When `openURL` refused: the app is missing or the link is wrong; a Shortcuts-app shortcut needs its setup.
     static func openFailed(_ shortcut: AppShortcut) -> String {
         switch shortcut.target {
         case .url(let link):
@@ -408,8 +366,6 @@ enum ShortcutReplies {
             "Shortcuts couldn’t run “\(name)”. In the Shortcuts app, create a shortcut with that name and the “Open App” action."
         }
     }
-
-    // MARK: Success pills: one short line in place of the chat.
 
     static func addedPill(_ shortcut: AppShortcut, pinned place: PinPlace?, german: Bool) -> String {
         guard let place else { return german ? "Verknüpfung „\(shortcut.name)“ erstellt" : "Shortcut “\(shortcut.name)” created" }
@@ -430,8 +386,6 @@ enum ShortcutReplies {
         german ? "Öffne „\(name)“" : "Opening “\(name)”"
     }
 
-    /// The fallback, asked first: what was understood, where Orbit looked, and what it would do instead.
-    /// The closest catalog names come first: "Meintest du „Dateien“?"
     static func askFallback(_ shortcut: AppShortcut, german: Bool) -> String {
         let close = ShortcutCatalog.closest(to: shortcut.name)
         let quoted = close.map { german ? "„\($0)“" : "“\($0)”" }.joined(separator: german ? " oder " : " or ")
@@ -449,7 +403,6 @@ enum ShortcutReplies {
         german ? "Okay, ich lege nichts an." : "Okay, nothing added."
     }
 
-    /// "ja", "ja, mach so", "yes please", "ok": a yes to an open proposal, nothing more.
     static func isYes(_ text: String) -> Bool {
         let words = text.split { !$0.isLetter }.map { ShortcutRouter.fold(String($0)) }
         let yes: Set<String> = ["ja", "yes", "ok", "okay", "klar", "jep", "jo", "yep", "sure", "genau", "passt", "gerne", "gern"]

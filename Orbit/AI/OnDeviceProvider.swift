@@ -1,6 +1,5 @@
 import Foundation
 
-/// Whether the on-device model can run, with the reasons Foundation Models reports.
 enum OnDeviceAvailability: Equatable, Sendable {
     case available
     case deviceNotEligible
@@ -19,8 +18,6 @@ enum OnDeviceAvailability: Equatable, Sendable {
     }
 }
 
-/// The structure the on-device model fills in: a simplified mini-app that `OnDeviceDraft` turns
-/// into a manifest. Data keys and colors are fixed lists, so the model cannot invent one.
 struct OnDeviceDraftSchema: Equatable, Sendable {
     static let blockKinds = ["title", "text", "value", "ring", "progress"]
     static let noKey = "none"
@@ -28,18 +25,13 @@ struct OnDeviceDraftSchema: Equatable, Sendable {
 
     var keys: [String]
     var colors: [String] = OnDeviceDraft.colors
-    /// 0 for an edit: it may only change name, symbol, tint or summary.
     var minBlocks = 1
 }
 
-/// Apple's on-device model behind a protocol, so tests and Linux builds run without it.
 protocol OnDeviceLanguageModel: Sendable {
     var availability: OnDeviceAvailability { get }
-    /// Picks at most `limit` of `choices` for the request.
     func pick(instructions: String, prompt: String, choices: [String], limit: Int) async throws -> [String]
-    /// Generates one draft for `schema` and returns it as JSON.
     func draft(instructions: String, prompt: String, schema: OnDeviceDraftSchema) async throws -> String
-    /// A plain text reply, for the chat.
     func respond(instructions: String, prompt: String) async throws -> String
 }
 
@@ -49,7 +41,6 @@ extension OnDeviceLanguageModel {
     }
 }
 
-/// The model to use when no Foundation Models framework is present.
 struct UnavailableOnDeviceModel: OnDeviceLanguageModel {
     var availability: OnDeviceAvailability { .unavailable }
 
@@ -62,11 +53,6 @@ struct UnavailableOnDeviceModel: OnDeviceLanguageModel {
     }
 }
 
-/// Apple Intelligence as a provider. Its context window is small, so it ignores the full system
-/// prompt. First it picks the data types the request needs (`CompactPrompt.namedTypes` comes first
-/// and stands in when that fails); then guided generation fills in an `OnDeviceDraft` with their keys.
-/// A new mini-app is that draft as a manifest; an edit only adds the draft's new parts and its name,
-/// symbol, tint and summary to the current manifest, so nothing of it is lost.
 struct OnDeviceProvider: AIProvider {
     var model: any OnDeviceLanguageModel
     var prompt: CompactPrompt
@@ -100,7 +86,6 @@ struct OnDeviceProvider: AIProvider {
         guard model.availability == .available else { throw AIError.onDeviceUnavailable(model.availability) }
     }
 
-    /// The named types first, then the model's picks; only the named ones when picking fails.
     func types(for instruction: String) async throws -> [String] {
         let named = prompt.namedTypes(in: instruction)
         guard named.count < CompactPrompt.maxTypes else { return named }
@@ -123,8 +108,6 @@ struct OnDeviceProvider: AIProvider {
 
     """
 
-    /// The request (for an edit: the current mini-app in a few lines), and in a repair round the last
-    /// draft with what was wrong with it.
     static func text(for turns: [AITurn], request: MiniAppRequest) -> String {
         var text = request.instruction
         if let current = request.current {
@@ -151,7 +134,6 @@ struct OnDeviceProvider: AIProvider {
     }
 }
 
-/// Which provider generates: the default one when it can, else Apple Intelligence when no key is stored.
 enum AIProviderSelection {
     static func resolve(preferred: AIProviderKind, hasKey: (AIProviderKind) -> Bool,
                         onDevice: OnDeviceAvailability) -> Result<AIProviderKind, AIError> {

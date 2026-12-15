@@ -1,8 +1,5 @@
 import Foundation
 
-/// What a grant names. Most actions are granted by id. Actions that reach other apps are granted per
-/// target, so a synced update that changes the shortcut or the link asks again: `system.runShortcut|<name>`,
-/// `system.openURL|https://example.com` (scheme and host) or `system.openURL|mailto:`.
 public struct ActionGrant: Hashable, Sendable, Identifiable {
     public var spec: ActionSpec
     public var target: String?
@@ -18,7 +15,6 @@ public struct ActionGrant: Hashable, Sendable, Identifiable {
         self.init(spec: spec, target: parts.count == 2 ? parts[1] : nil)
     }
 
-    /// The grant an action with these resolved parameters needs.
     public init(spec: ActionSpec, params: [String: ActionValue]) {
         switch spec.id {
         case "system.runShortcut": self.init(spec: spec, target: params["name"]?.text ?? "")
@@ -27,12 +23,10 @@ public struct ActionGrant: Hashable, Sendable, Identifiable {
         }
     }
 
-    /// Whether the grant depends on a parameter, so the action itself is never granted as a whole.
     public static func isTargeted(_ spec: ActionSpec) -> Bool {
         spec.id == "system.runShortcut" || spec.id == "system.openURL"
     }
 
-    /// `scheme://host` for web-like links, `scheme:` for the others.
     public static func linkTarget(_ text: String?) -> String {
         guard let text, let url = URL(string: text), let scheme = url.scheme else { return "" }
         if let host = url.host(), !host.isEmpty { return "\(scheme)://\(host.lowercased())" }
@@ -45,7 +39,6 @@ public struct ActionGrant: Hashable, Sendable, Identifiable {
 
     public var id: String { key }
 
-    /// Completes "<Mini-app> wants to: …".
     public var text: String {
         switch (spec.id, target) {
         case ("system.runShortcut", let name?): "run the Shortcut “\(name)”"
@@ -55,9 +48,6 @@ public struct ActionGrant: Hashable, Sendable, Identifiable {
     }
 }
 
-/// The owner's per-mini-app grants. A grant covers the actions of one category that the mini-app
-/// used when the owner allowed it: a new version that adds an action in that category asks again,
-/// and so does a different shortcut or link host. The app only; widgets and the watch never run actions.
 public final class ActionGrantStore {
     private let defaults: UserDefaults
     private let key: String
@@ -67,7 +57,6 @@ public final class ActionGrantStore {
         self.key = key
     }
 
-    /// Mini-app id → granted keys (`ActionGrant.key`).
     private var all: [String: Set<String>] {
         get {
             (defaults.data(forKey: key)).flatMap { try? JSONDecoder().decode([String: Set<String>].self, from: $0) } ?? [:]
@@ -87,7 +76,6 @@ public final class ActionGrantStore {
         all = stored
     }
 
-    /// Categories the mini-app holds a grant for, in catalog order.
     public func categories(for appID: String) -> [ActionCategory] {
         let categories = Set(grants(for: appID).map(\.spec.category))
         return ActionCategory.allCases.filter(categories.contains)
@@ -109,13 +97,11 @@ public final class ActionGrantStore {
         all = stored
     }
 
-    /// Mini-app ids with at least one grant.
     public var appIDs: [String] {
         all.keys.sorted()
     }
 }
 
-/// One action about to run: its spec, the checked parameters and how the manifest gave them.
 public struct ActionStep: Sendable {
     public var spec: ActionSpec
     public var params: [String: ActionValue]
@@ -131,7 +117,6 @@ public struct ActionStep: Sendable {
         ActionGrant(spec: spec, params: params)
     }
 
-    /// A shortcut that gets text typed into a field or read from data: the owner sees it every time.
     public var passesInputToShortcut: Bool {
         guard spec.id == "system.runShortcut" else { return false }
         switch invocation.params["input"] {
@@ -141,7 +126,6 @@ public struct ActionStep: Sendable {
     }
 }
 
-/// What has to happen before a list of actions runs.
 public struct ActionPlan: Sendable {
     public var steps: [ActionStep]
 
@@ -153,8 +137,6 @@ public struct ActionPlan: Sendable {
         steps.map(\.spec)
     }
 
-    /// Categories the owner still has to allow. One sheet covers what the mini-app can do there: every
-    /// untargeted action of `manifest` in the category, and the targeted grants this run needs.
     public func missingGrants(for manifest: MiniAppManifest, in store: ActionGrantStore) -> [ActionCategory: [ActionGrant]] {
         let missing = steps.map(\.grant).filter { !store.isGranted($0, for: manifest.id) }
         guard !missing.isEmpty else { return [:] }
@@ -166,7 +148,6 @@ public struct ActionPlan: Sendable {
         return Dictionary(grouping: grants, by: \.spec.category)
     }
 
-    /// Destructive actions always ask, every time, and so does a shortcut that gets text from an input or data.
     public var needsConfirmation: Bool {
         steps.contains { $0.spec.destructive || $0.passesInputToShortcut }
     }
@@ -188,7 +169,6 @@ public struct ActionPlan: Sendable {
     }
 }
 
-/// At most `perApp` actions a minute per mini-app and `perAction` of the same action.
 public struct ActionRateLimiter: Sendable {
     public var perApp: Int
     public var perAction: Int
@@ -201,7 +181,6 @@ public struct ActionRateLimiter: Sendable {
         self.window = window
     }
 
-    /// Records the actions and returns true when all of them fit; records nothing otherwise.
     public mutating func allow(_ actions: [String], app: String, now: Date = .now) -> Bool {
         let since = now.addingTimeInterval(-window)
         func recent(_ key: String) -> Int {
@@ -222,7 +201,6 @@ public struct ActionRateLimiter: Sendable {
     }
 }
 
-/// What actions created, so "undo last" and "delete last" only ever touch the same mini-app's entries.
 public struct ActionJournalEntry: Codable, Hashable, Sendable, Identifiable {
     public enum Kind: String, Codable, Sendable {
         case health, event, reminder
@@ -232,9 +210,7 @@ public struct ActionJournalEntry: Codable, Hashable, Sendable, Identifiable {
     public var appID: String
     public var action: String
     public var kind: Kind
-    /// Health: sample UUIDs; EventKit: the item identifier.
     public var identifiers: [String]
-    /// Health: the sample type of each identifier.
     public var types: [String]
     public var date: Date
 
@@ -291,14 +267,12 @@ public final class ActionJournal: @unchecked Sendable {
 }
 
 extension MiniAppManifest {
-    /// Every action id the layout's components run and the web page declares, in order, without duplicates.
     public var actionIDs: [String] {
         var seen = Set<String>()
         let ids = layout.allNodes.flatMap(\.invocations).map(\.action) + (web?.actions ?? [])
         return ids.filter { seen.insert($0).inserted }
     }
 
-    /// Whether the mini-app writes anything or has state: then it is more than a view.
     public var isInteractive: Bool {
         layout.allNodes.contains { $0.content.isInteractive } || web?.actions.isEmpty == false
     }

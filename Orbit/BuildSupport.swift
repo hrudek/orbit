@@ -3,9 +3,6 @@ import Foundation
 import UIKit
 import UserNotifications
 
-/// The app side of builds: saving, the data access check, background time so a running build goes on after Orbit
-/// leaves the screen (a continued processing task with the system's progress UI, else a short background task),
-/// the saved list of running builds, and a local notification when a build finishes while Orbit is not on screen.
 extension OrbitModel {
     private static let notificationsAskedKey = "builds.notificationsAsked"
 
@@ -46,7 +43,6 @@ extension OrbitModel {
         }
     }
 
-    /// Only the first time a build goes to the background.
     private func askForBuildNotificationsOnce() {
         guard !demoMode, !UserDefaults.standard.bool(forKey: Self.notificationsAskedKey) else { return }
         UserDefaults.standard.set(true, forKey: Self.notificationsAskedKey)
@@ -70,10 +66,6 @@ extension OrbitModel {
     }
 }
 
-/// Background time for one running build. It asks for a `BGContinuedProcessingTask` (iOS shows its progress and
-/// lets it run on after Orbit leaves the screen) and holds a `beginBackgroundTask` until that starts, or instead
-/// of it when iOS does not grant one. When the time runs out, `expired` pauses the build; it resumes when Orbit is
-/// active again.
 @MainActor
 final class BuildBackgroundTask {
     private static let prefix = (Bundle.main.bundleIdentifier ?? "dev.rudek.orbit") + ".build."
@@ -100,8 +92,6 @@ final class BuildBackgroundTask {
 
     private func start(title: String) {
         beginFallback()
-        // The identifier matches BGTaskSchedulerPermittedIdentifiers ("<bundle id>.build.*"); continued processing
-        // tasks may register their handler when the work starts.
         let identifier = Self.prefix + UUID().uuidString.lowercased()
         let registered = BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { [weak self] task in
             MainActor.assumeIsolated {
@@ -165,11 +155,9 @@ final class BuildBackgroundTask {
         if !step.isEmpty { continued.updateTitle(continued.title, subtitle: step) }
     }
 
-    /// The owner stopped it in the system UI, or iOS needs the time back.
     private func continuedExpired() {
         guard !ended else { return }
         if UIApplication.shared.applicationState == .active {
-            // Refused on the spot (no room for it): the build runs on in the foreground.
             continued?.setTaskCompleted(success: false)
             continued = nil
             ticker?.cancel()

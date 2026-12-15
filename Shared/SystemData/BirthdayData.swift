@@ -1,6 +1,5 @@
 import Foundation
 
-/// A contact's birthday in the Gregorian calendar; `year` is nil when the contact has none.
 public struct Birthday: Codable, Hashable, Sendable {
     public var name: String
     public var month: Int
@@ -25,8 +24,6 @@ public struct UpcomingBirthday: Hashable, Sendable {
 public enum BirthdayData {
     public static let window = 30
 
-    /// Birthdays from the day of `date` up to `window` days later, soonest first. A 29 February
-    /// birthday falls on 28 February in other years.
     public static func upcoming(_ birthdays: [Birthday], at date: Date, timeZone: TimeZone) -> [UpcomingBirthday] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -55,7 +52,6 @@ public enum BirthdayData {
         return calendar.date(from: DateComponents(year: year, month: birthday.month, day: min(birthday.day, length)))
     }
 
-    /// The `contacts.birthdays.*` keys; they expire at midnight.
     public static func points(_ birthdays: [Birthday], at date: Date, timeZone: TimeZone) -> [String: DataPoint] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone

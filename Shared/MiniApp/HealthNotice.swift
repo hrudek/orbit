@@ -1,24 +1,16 @@
 import Foundation
 
-/// Whether the app asked for Health access. iOS never tells whether reading was allowed.
 public enum HealthAccessState: Equatable, Sendable {
     case unavailable
     case notRequested
     case requested
 }
 
-/// What a mini-app screen says about its Health data.
 public enum HealthNotice: Equatable, Sendable {
-    /// Access was never asked for.
     case request
-    /// Read, but these sources had no data: "Keine Schlafdaten".
     case noData([String])
-    /// Medications or vision prescriptions were not shared yet or had no data: iOS shares them only
-    /// through its per-object sheet ("Medikamente & Sehhilfen freigeben"). `noData` lists the other
-    /// sources without data, which need the Health settings instead.
     case shareRecords(records: [String], noData: [String])
 
-    /// `recordsRequested`: whether "Medikamente & Sehhilfen freigeben" was tapped on this device.
     public static func notice(for manifest: MiniAppManifest, state: HealthAccessState, recordsRequested: Bool,
                               readKeys: Set<String>, context: DataContext) -> HealthNotice? {
         let bindings = manifest.dataBindings.compactMap(DataCatalog.binding(for:)).filter {

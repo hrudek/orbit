@@ -93,20 +93,16 @@ final class FakeAgent: AgentAppBuilding {
     var stopped: [String] = []
     var stopReasons: [String?] = []
     var cleanedUp: [String] = []
-    /// Like OpenCode: `create` answers `AgentTask.created`, `start` sends the prompt.
     var twoSteps = false
     var started: [String] = []
-    /// Holds `start` until opened.
     var startGate: Gate?
     var launchError: (any Error)?
-    /// Thrown by the next launches, one each.
     var launchErrors: [any Error] = []
     var requestIDs: [UUID] = []
     var status = "running"
     var refreshError: (any Error)?
     var refreshes = 0
     var publishes: MiniAppManifest?
-    /// What an earlier sync brought, without syncing.
     var synced: MiniAppManifest?
 
     func isBuiltByAgent(_ appID: String) -> Bool { agentApps.contains(appID) }
@@ -240,7 +236,6 @@ struct AgentBuildQueueTests {
         #expect(t3.launched.count == 1)
         #expect(record.saved == 1)
         #expect(provider.conversations.count == 1)
-        // The in-app build cannot hand it back by itself.
         #expect(provider.conversations.first?.request?.allowsHandOff == false)
     }
 

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// "Pin to Dock" / "Unpin from Dock" and the same for the sidebar, for a mini-app's context and More menus.
 struct PinMenuItems: View {
     let isPinned: (PinPlace) -> Bool
     let toggle: (PinPlace) -> Void
@@ -17,7 +16,6 @@ struct PinMenuItems: View {
 }
 
 extension View {
-    /// Long-press on a pinned item (dock, sidebar): unpin it from there.
     func unpinMenu(from place: PinPlace, unpin: @escaping () -> Void) -> some View {
         contextMenu {
             Button("Unpin from \(place.title)", systemImage: "pin.slash", action: unpin)
@@ -25,17 +23,14 @@ extension View {
     }
 }
 
-/// A pin change, confirmed by `PinConfirmation`.
 struct PinNote: Identifiable {
     let id = UUID()
     let text: String
     let pinned: Bool
 }
 
-/// A short note after a pin change. It goes away by itself and never takes a tap.
 struct PinConfirmation: View {
     let note: PinNote
-    /// The screen edge it slides in from.
     let edge: Edge
     let dismiss: () -> Void
     @Environment(\.orbitTheme) private var theme

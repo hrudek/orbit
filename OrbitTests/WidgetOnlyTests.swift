@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 
-/// Widget-only items: formatVersion 2 without web and layout.
 struct WidgetOnlyTests {
     static func fixture(_ name: String = "v2-widget-only.json") throws -> MiniAppManifest {
         try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/\(name)")))

@@ -141,7 +141,6 @@ struct ShortcutCatalogTests {
         }
     }
 
-    /// `canOpenURL` only answers for schemes in `LSApplicationQueriesSchemes`, which holds at most 50.
     @Test func queriesSchemesMatchTheCatalog() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let project = try String(contentsOf: root.appending(path: "project.yml"), encoding: .utf8)
@@ -178,7 +177,6 @@ struct ShortcutRoutingTests {
         #expect(command(prompt) == ShortcutCommand(action: .add, name: name, pin: pin))
     }
 
-    /// Platform words, "-App", separable verb particles and the next clause stay out of the name.
     @Test("Real phrasings name only the app", arguments: [
         ("erstelle einen Shortcut zu der iOS-Files-App und pinne es im Dock fest", ShortcutCommand.Action.add, "Files", PinPlace?.some(.dock)),
         ("leg mir Spotify ins Dock", .pin, "Spotify", .dock),
@@ -229,7 +227,6 @@ struct ShortcutRoutingTests {
         let stored = [MiniAppRef(id: "spotify", name: "Spotify")]
         #expect(command("delete Spotify", shortcuts: stored) == ShortcutCommand(action: .delete, name: "Spotify"))
         #expect(command("öffne Spotify", shortcuts: stored) == ShortcutCommand(action: .open, name: "Spotify"))
-        // A mini-app with the name still wins.
         #expect(PromptRouter.intent(of: "delete Sleep", apps: [sleepApp], shortcuts: [MiniAppRef(id: "sleep-x", name: "Sleep")])
             == .manage(.delete, .one(sleepApp)))
     }
@@ -255,7 +252,6 @@ struct ShortcutPlannerTests {
         #expect(t3.target == .url("t3code://"))
         #expect(t3.id == "t3-code")
         #expect(t3.catalogID == "t3-code")
-        // An unknown name is only proposed: it may be misread.
         guard case .unknownApp(let bank, .dock) = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "meine bank", pin: .dock),
                                                                        shortcuts: [], miniApps: []) else {
             Issue.record("no proposal"); return
@@ -395,7 +391,6 @@ struct ShortcutChatTests {
         #expect(recorder.shortcuts.isEmpty)
         #expect(recorder.pins.dock.isEmpty)
         #expect(chat.messages.last?.text == "“Spotify” deleted.")
-        // The card is gone.
         chat.confirmDelete(in: card)
         #expect(chat.messages.last?.text == "“Spotify” deleted.")
     }
@@ -412,15 +407,12 @@ struct ShortcutChatTests {
         #expect(chat.messages.last?.text == "Okay, “Spotify” stays.")
     }
 
-    // MARK: Success pill instead of the chat
-
     @Test func aTypedAddAndPinSucceedsSilently() {
         let recorder = Recorder()
         let chat = session(DemoChat.engine(data: data), recorder)
         chat.send("erstelle mir einen Shortcut zur ChatGPT-App und lege ihn auf meinen Dock")
         #expect(recorder.pins.dock == [.shortcut("chatgpt")])
         #expect(chat.silentSuccess == "„ChatGPT“ ist im Dock")
-        // The exchange stays in the chat for a tap on the pill.
         #expect(chat.messages.map(\.role) == [.user, .assistant])
     }
 
@@ -463,8 +455,6 @@ struct ShortcutChatTests {
         #expect(recorder.shortcuts.contains { $0.id == "chatgpt" })
         #expect(failing.silentSuccess == nil)
     }
-
-    // MARK: An unknown app asks before the Shortcuts-app fallback
 
     @Test("Well-known apps come from the catalog", arguments: [
         ("erstelle einen Shortcut für Claude", "claude"),
@@ -539,8 +529,6 @@ struct ShortcutChatTests {
         chat.send("Files")
         #expect(recorder.shortcuts.map(\.catalogID) == ["files"])
     }
-
-    // MARK: The fast model reads every prompt when a provider calls tools
 
     static let reported = "erstelle einen Shortcut zu der iOS-Files-App und pinne es im Dock fest"
 
@@ -695,7 +683,6 @@ struct AppStoreIconTests {
         #expect(AppStoreIcon.storefront("419") == "us")
     }
 
-    /// The API's answer, trimmed to the fields Orbit reads.
     @Test func readsResults() throws {
         let apps = try AppStoreIcon.apps(from: Data("""
         {"resultCount": 2, "results": [
@@ -719,7 +706,6 @@ struct AppStoreIconTests {
         #expect(try JSONDecoder().decode(AppShortcut.self, from: JSONEncoder().encode(own)) == own)
     }
 
-    /// Only catalog apps get an App Store icon: a link by its scheme, a Shortcuts-app shortcut by its exact name.
     @Test func whichIconShows() {
         #expect(spotify.appIconID == 324684580)
         #expect(LauncherApp.shortcut(spotify).artwork == .appStore(324684580))
@@ -728,14 +714,12 @@ struct AppStoreIconTests {
         #expect(own.appIconID == nil)
         #expect(AppShortcut(id: "w", name: "Wallet", target: .shortcut("Wallet")).appIconID == 1160481993)
         #expect(AppShortcut(id: "m", name: "Meine Musik", target: .url("music://")).appIconID == 1108187390)
-        // A link whose scheme is not in the catalog keeps its symbol, whatever its name.
         let others = [("Mail", "protonmail://"), ("Calendar", "x-fantastical3://"), ("Music", "deezer://"), ("Notes", "bear://"),
                       ("Maps", "https://www.google.com/maps"), ("Overcast", "overcast://")]
         for (name, link) in others {
             #expect(AppShortcut(id: "x", name: name, target: .url(link)).appIconID == nil, "\(name)")
         }
         #expect(AppShortcut(id: "i", name: "Ivory", target: .shortcut("Ivory")).appIconID == nil)
-        // In the catalog but not in the App Store.
         #expect(ShortcutCatalog.entry(id: "app-store")!.shortcut(id: "app-store").appIconID == nil)
     }
 
@@ -783,7 +767,6 @@ struct AppIconChoiceTests {
         #expect(AppStoreIcon.searchURL(query: "  ", country: "de") == nil)
     }
 
-    /// Fields as the API returned them for "Halide" (December 2026).
     @Test func readsSearchResults() throws {
         let apps = try AppStoreIcon.apps(from: Data("""
         {"resultCount": 2, "results": [
@@ -930,7 +913,6 @@ struct AppIconChoiceTests {
         #expect(chat.messages.last?.text == "I found nothing for “Halide” in the App Store.")
     }
 
-    /// Stop during the search: the stopped search shows nothing and leaves the next question's run alone.
     @MainActor
     @Test func stopDuringTheSearch() async throws {
         final class Gated: ChatEngine, @unchecked Sendable {
@@ -1054,7 +1036,6 @@ struct WebIconTests {
             "https://www.example.com/icon-96.png",
             "https://www.example.com/favicon.ico",
         ])
-        // A page that declares nothing still has the default touch icon to try.
         #expect(WebIcon.candidates([], page: page).map(\.absoluteString) == ["https://www.example.com/apple-touch-icon.png"])
     }
 

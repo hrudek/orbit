@@ -1,12 +1,9 @@
 import SwiftUI
 
-/// Settings › AI Providers: every provider with its status and the default marked; a provider's details (sign-in or
-/// API key, model, connection test, default) are one level down in `AIProviderScreen`. Settings shows the same rows.
 struct AIProvidersScreen: View {
     static let onDeviceHint = "Apple Intelligence runs on this device – free and private, but meant for simple apps. Add an API key for more complex apps."
     static let footer = "New apps and changes are made with the default provider. Without an API key, Apple Intelligence steps in when it is available."
 
-    /// Cloud providers first, Apple Intelligence last; a provider added later shows up before it.
     static var ordered: [AIProviderKind] {
         let known: [AIProviderKind] = [.anthropic, .chatgpt, .deepseek]
         return known + AIProviderKind.allCases.filter { !known.contains($0) && $0 != .appleIntelligence } + [.appleIntelligence]
@@ -30,7 +27,6 @@ struct AIProvidersScreen: View {
     }
 }
 
-/// A provider in a list: icon, name, "Default" when it is, and its status; opens the provider's page.
 struct AIProviderRow: View {
     let kind: AIProviderKind
     let model: OrbitModel
@@ -49,16 +45,13 @@ struct AIProviderRow: View {
         .onChange(of: model.aiProvider) { reload() }
     }
 
-    /// Keys and the default live in the Keychain and UserDefaults, which SwiftUI does not observe: read them again
-    /// whenever the row shows, for example after the provider's page closes.
+    // SwiftUI does not observe the Keychain or UserDefaults, so read them again whenever the row shows.
     private func reload() {
         isDefault = model.aiSettings.provider == kind
         badge = AIProviderBadge(kind, model: model)
     }
 }
 
-/// A provider's status in the list and on its page: green when it can run, grey when not set up, red when it is
-/// the default but cannot run.
 @MainActor
 struct AIProviderBadge {
     let text: String
@@ -92,8 +85,6 @@ extension AIProviderKind {
     }
 }
 
-/// Settings › AI Providers › one provider: sign-in or API key (Keychain only), model, connection test and
-/// "Make default".
 struct AIProviderScreen: View {
     let kind: AIProviderKind
     let model: OrbitModel
@@ -285,7 +276,6 @@ struct AIProviderScreen: View {
         }
     }
 
-    /// The live model list, as for the main model; the default is the provider's fast tier in that list.
     private var fastPicker: AIModelPickerState {
         AIModelPickerState(defaultModel: kind.fastModel(in: picker.models), models: picker.models, selected: fastSelected)
     }
@@ -374,7 +364,6 @@ struct AIProviderScreen: View {
         }
     }
 
-    /// A refresh that failed for good signs ChatGPT out; show that right away.
     private func reloadSignIn() {
         let current = model.apiKeys.maskedKey(for: kind)
         guard current != masked else { return }
@@ -383,8 +372,6 @@ struct AIProviderScreen: View {
     }
 }
 
-/// "Sign in with ChatGPT": the device code, copied, the verification page in Safari, and polling until the code is
-/// confirmed; returning to Orbit polls at once.
 private struct ChatGPTSignInRows: View {
     enum Change { case signedIn, signedOut }
 
@@ -482,7 +469,7 @@ private struct ChatGPTSignInRows: View {
     }
 }
 
-/// Keeps a short task running after Orbit leaves the foreground; iOS ends it after about 30 seconds.
+// iOS ends this background task after about 30 seconds.
 @MainActor private final class BackgroundAssertion {
     private var id = UIBackgroundTaskIdentifier.invalid
 
@@ -499,18 +486,13 @@ private struct ChatGPTSignInRows: View {
     }
 }
 
-/// The sheet for "New app" and "Edit with AI …".
 struct MiniAppComposerSheet: View {
     @Bindable var composer: MiniAppComposer
     let provider: AIProviderKind
     @Bindable var executor: ExecutorService
-    /// The saved version of the mini-app being changed, which a sync may have replaced since the sheet opened.
     let current: MiniAppManifest?
-    /// The build saved the app with this id: the caller closes the sheet and opens it full screen.
     let open: (String) -> Void
-    /// Home in the Duo's system bar, as in the windows.
     let home: () -> Void
-    /// The request being built, shown as the user's message above the build steps.
     @State private var request = ""
     @Environment(\.dismiss) private var dismiss
     @Environment(\.orbitTheme) private var theme
@@ -536,7 +518,6 @@ struct MiniAppComposerSheet: View {
             if case .finished(let id) = phase { open(id) }
             if phase == .handedOff { dismiss() }
         }
-        // While building, swiping down sends the build to the background.
         .onDisappear { composer.sheetClosed() }
     }
 
@@ -580,7 +561,6 @@ struct MiniAppComposerSheet: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            // A tap on the empty part of the sheet hides the keyboard.
             .background { Color.clear.contentShape(.rect).onTapGesture { focused = false } }
             .onAppear { focused = true }
         case .generating:
@@ -645,7 +625,6 @@ struct MiniAppComposerSheet: View {
             .buttonStyle(.bordered)
     }
 
-    /// While queued, a retry notice (such as a connection that dropped) says more than "waiting for another build".
     private var generatingHeadline: String {
         guard composer.build?.state == .queued else { return "\(provider.title) is building your app …" }
         return composer.build?.notice ?? "Waiting for another build to finish …"
@@ -659,7 +638,6 @@ struct MiniAppComposerSheet: View {
         }
     }
 
-    /// While building, closing the sheet keeps the build running, so the button says "Close", not "Cancel".
     @ViewBuilder private var cancelButton: some View {
         Button(composer.phase == .generating ? "Close" : "Cancel") { dismiss() }
     }
@@ -680,7 +658,6 @@ struct MiniAppComposerSheet: View {
     }
 }
 
-/// The user's request, right-aligned like a sent message.
 private struct RequestBubble: View {
     let text: String
     @Environment(\.orbitTheme) private var theme
@@ -698,7 +675,6 @@ private struct RequestBubble: View {
     }
 }
 
-/// What building a mini-app does, step by step (`BuildState.steps`, the same list the Builds sheet shows).
 struct BuildSteps: View {
     let state: BuildState
     @Environment(\.orbitTheme) private var theme

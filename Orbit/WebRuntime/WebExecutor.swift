@@ -1,14 +1,10 @@
 import Foundation
 
-/// Executor as a page reaches it through `orbit.executor`: app tools, search and describe, with approval
-/// pauses answered by the user in Orbit.
 struct WebExecutor: Sendable {
     var caller: any ExecutorToolCalling
     var browser: any ExecutorBrowsing
     var approve: @Sendable (ExecutorApproval) async -> ExecutorApproval.Decision
 
-    /// Runs one tool and returns its plain value. Any answer but accept to an approval pause throws
-    /// `ExecutorError.approvalDeclined`, whatever Executor replies to the decline.
     func call(_ path: String, input: JSONValue) async throws -> JSONValue {
         var result = try await caller.call(path, input: input)
         for _ in 0..<5 {

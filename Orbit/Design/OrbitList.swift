@@ -1,16 +1,11 @@
 import SwiftUI
 
-/// A grouped list in the theme: inset cards with rounded corners and a margin to the window edge, a translucent
-/// row fill on the window's frosted glass and faint separators. Settings and its pages use it in place of `List` and
-/// `Form`. A page heading set with `orbitListHeading` comes first and scrolls with the rows.
 struct OrbitList<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.orbitTheme) private var theme
     @Environment(\.orbitListHeading) private var heading
 
     var body: some View {
-        // The list sits beside a side safe area such as the iPhone Duo's system column rather than under it: a
-        // list reaching under it lays its rows out to the screen edge but clips their fill at the safe area.
         GeometryReader { proxy in
             List {
                 if let heading {
@@ -38,18 +33,14 @@ struct OrbitList<Content: View>: View {
         .ignoresSafeArea(.container, edges: .horizontal)
     }
 
-    /// The gap between the cards and the list's edges.
     static var margin: CGFloat { 16 }
     static var topMargin: CGFloat { 4 }
 }
 
 extension EnvironmentValues {
-    /// The heading of the page around an `OrbitList`, shown as its first row so it scrolls away with the content.
     @Entry var orbitListHeading: AnyView?
 }
 
-/// A settings row: a tinted symbol tile, the title with an optional detail line, and trailing content such as a
-/// status. Wrap it in a `NavigationLink` for a page one level down.
 struct OrbitSettingsRow<Trailing: View>: View {
     let title: String
     let symbol: String
@@ -81,7 +72,6 @@ struct OrbitSettingsRow<Trailing: View>: View {
     }
 }
 
-/// The small rounded tile with an accent symbol at the start of a settings row.
 struct OrbitSymbolTile: View {
     let symbol: String
     var size: CGFloat = 30
@@ -97,7 +87,6 @@ struct OrbitSymbolTile: View {
     }
 }
 
-/// A status as a small capsule: green when set up, grey when not, red on an error.
 struct OrbitBadge: View {
     let text: String
     let color: Color

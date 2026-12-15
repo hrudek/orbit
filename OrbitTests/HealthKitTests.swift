@@ -3,8 +3,6 @@ import Foundation
 import HealthKit
 import Testing
 
-/// Checks docs/data-bindings.json against HealthKit itself: a wrong identifier, unit or aggregation
-/// would leave a key empty, and a wrong statistics option would crash the query.
 struct HealthKitTests {
     @Test(arguments: DataCatalog.healthTypes)
     func everyTypeExistsWithItsUnitAndAggregation(type: HealthType) throws {
@@ -20,8 +18,6 @@ struct HealthKitTests {
 
     @Test func readTypesCoverEveryTypeAndSource() {
         let types = HealthReader.readTypes
-        // Sleep, workouts, Activity summaries, state of mind, GAD-7, PHQ-9, ECGs, audiograms,
-        // heartbeat series and six characteristics.
         #expect(HealthReader.assessmentTypes.count == 2)
         #expect(types.count == DataCatalog.healthTypes.count + 15)
         #expect(!types.contains { $0.requiresPerObjectAuthorization() })

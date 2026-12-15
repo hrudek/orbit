@@ -1,6 +1,5 @@
 import Foundation
 
-/// What an export says about where the logs came from. No names, accounts or identifiers.
 struct LogDeviceInfo: Sendable, Equatable {
     var model: String
     var system: String
@@ -15,8 +14,6 @@ enum LogExportFormat: String, CaseIterable, Identifiable, Sendable {
     var fileExtension: String { self == .text ? "txt" : "json" }
 }
 
-/// Renders entries with a short header. Past `maxBytes` the oldest entries are dropped and the
-/// header says how many; a single entry's detail is cut at `maxDetailCharacters`.
 struct LogExport: Sendable {
     static let fileLimit = 2 * 1024 * 1024
     static let maxDetailCharacters = 20_000

@@ -1,12 +1,10 @@
 import Foundation
 import Testing
 
-/// Answers with scripted type picks and drafts and records what it was asked.
 final class FakeOnDeviceModel: OnDeviceLanguageModel, @unchecked Sendable {
     private let lock = NSLock()
     let availability: OnDeviceAvailability
     private var drafts: [String]
-    /// nil: picking fails.
     private let picks: [String]?
     private(set) var calls: [(instructions: String, prompt: String, schema: OnDeviceDraftSchema)] = []
     private(set) var pickCalls: [(prompt: String, choices: [String])] = []

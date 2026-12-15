@@ -4,7 +4,6 @@ import os
 import WatchConnectivity
 import WidgetKit
 
-/// The watch side of Orbit: the mini-apps and values the phone sent, with Health keys read on the watch.
 @MainActor
 @Observable
 final class WatchModel: NSObject, WCSessionDelegate {
@@ -12,9 +11,7 @@ final class WatchModel: NSObject, WCSessionDelegate {
 
     private(set) var miniApps: [MiniAppManifest]
     private(set) var snapshot: DataSnapshot
-    /// A mini-app reads Health data and the watch has not asked for access yet.
     private(set) var needsHealthAccess = false
-    /// Screenshots: sample values, no HealthKit, no phone (launch argument `-OrbitDemoData YES`).
     let demoMode: Bool
 
     @ObservationIgnored private let store = MiniAppStore.shared
@@ -39,7 +36,6 @@ final class WatchModel: NSObject, WCSessionDelegate {
         session.activate()
     }
 
-    /// The phone's values, with every Health key the mini-apps read taken from HealthKit on the watch.
     func refresh() async {
         guard !demoMode else { return }
         let now = Date.now

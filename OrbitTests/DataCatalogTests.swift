@@ -109,7 +109,6 @@ struct UnitFormatterTests {
         "health.underwaterDepth.latest": .number(12.5),
     ]
 
-    /// Rendered text with narrow and no-break spaces as plain spaces: ICU versions differ in which they use.
     func render(_ locale: String, _ template: String) -> String {
         TextTemplate.render(template, in: context(locale, sample))
             .replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{00A0}", with: " ")

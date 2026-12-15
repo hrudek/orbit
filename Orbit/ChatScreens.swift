@@ -1,14 +1,10 @@
 import SwiftUI
 
-/// The chat behind home's prompt field: answers with the data they used, follow-ups, "Make this a mini-app",
-/// and confirmation cards for deleting. The mini-app builder opens on top, so cancelling it returns here.
 struct ChatSheet<Builder: View>: View {
     @Bindable var session: ChatSession
     let provider: AIProviderKind
-    /// The builder sheet, opened by an explicit build request or "Make this a mini-app".
     @Binding var composer: MiniAppComposer?
     let openDataAccess: () -> Void
-    /// Home in the Duo's system bar, as in the windows.
     let home: () -> Void
     @ViewBuilder let builder: (MiniAppComposer) -> Builder
     @Environment(\.dismiss) private var dismiss
@@ -16,8 +12,6 @@ struct ChatSheet<Builder: View>: View {
     @Environment(\.orbitSystemColumn) private var hasSystemColumn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
-    /// The end of the conversation is in view: new replies scroll in. Scrolled up to read, a "New reply" button
-    /// appears instead.
     @State private var followsEnd = true
     @State private var hasUnseenReply = false
     private let keyboard = KeyboardState.shared
@@ -99,7 +93,6 @@ struct ChatSheet<Builder: View>: View {
         .sheet(item: $composer) { builder($0) }
     }
 
-    /// Scrolls smoothly, or jumps with Reduce Motion.
     private func scroll(_ proxy: ScrollViewProxy, to id: some Hashable) {
         if reduceMotion {
             proxy.scrollTo(id, anchor: .bottom)
@@ -155,7 +148,6 @@ struct ChatSheet<Builder: View>: View {
     }
 }
 
-/// Shown before the first question.
 private struct ChatIntro: View {
     let provider: AIProviderKind
     @Environment(\.orbitTheme) private var theme
@@ -230,7 +222,6 @@ private struct ChatMessageRow: View {
         }
     }
 
-    /// The question this answer replies to: the last message the person sent before it.
     private var question: String? {
         guard let index = session.messages.firstIndex(where: { $0.id == message.id }) else { return nil }
         return session.messages[..<index].last { $0.role == .user }?.text
@@ -310,7 +301,6 @@ private struct ChatMessageRow: View {
     }
 }
 
-/// A confirmation card's buttons: side by side, stacked when a long action name doesn't fit.
 private struct CardButtons<Primary: View, Cancel: View>: View {
     let primary: Primary
     let cancel: Cancel
@@ -321,7 +311,6 @@ private struct CardButtons<Primary: View, Cancel: View>: View {
     }
 
     var body: some View {
-        // Large bordered buttons are at least 44 pt tall, so each one is a full tap target.
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) { primary; cancel }
             VStack(alignment: .leading, spacing: OrbitSpacing.xs) { primary; cancel }
@@ -345,7 +334,6 @@ private struct SourceLabelStyle: LabelStyle {
     }
 }
 
-/// "Thinking …" or "Reading Steps today …" while the model works.
 private struct ChatWorking: View {
     let progress: ChatProgress
     @Environment(\.orbitTheme) private var theme

@@ -1,6 +1,5 @@
 import Foundation
 
-/// The start of a text file, and whether there was more: one byte past the limit is read to tell.
 struct TextPrefix: Equatable, Sendable {
     var text: String
     var truncated: Bool

@@ -16,7 +16,6 @@ final class StepCounter {
     private var observing = false
     private var live = false
 
-    /// Registers the HealthKit observer and background delivery once per process.
     func startObserving() {
         guard health.isAvailable, !observing else { return }
         observing = true
@@ -54,7 +53,6 @@ final class StepCounter {
         pedometer.stopUpdates()
     }
 
-    /// Built outside the main actor: CoreMotion calls it on its own queue.
     private nonisolated static func pedometerHandler(onSteps: @escaping @MainActor (Double) -> Void) -> CMPedometerHandler {
         { data, _ in
             guard let steps = data?.numberOfSteps.doubleValue else { return }
@@ -85,10 +83,7 @@ final class StepCounter {
     }
 }
 
-/// App only: background delivery needs the app process.
 extension HealthStepSource {
-    /// Calls `onChange` whenever step samples change, also after a background launch
-    /// (at most hourly, as HealthKit allows for step count).
     func observe(_ onChange: @escaping @Sendable () async -> Void) {
         let query = HKObserverQuery(sampleType: stepType, predicate: nil) { _, completion, error in
             let done = UncheckedSendable(completion)
@@ -110,7 +105,6 @@ extension HealthStepSource {
     }
 }
 
-/// HealthKit's observer completion handler is not marked Sendable but may be called from any thread.
 private struct UncheckedSendable<Value>: @unchecked Sendable {
     let value: Value
 

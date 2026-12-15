@@ -1,26 +1,20 @@
 import Foundation
 
-/// What `read_data` reports for one key: the current value as the app shows it, or why there is none.
 struct DataReading: Equatable, Sendable {
     enum Status: String, Sendable {
         case ok
         case noData = "no_data"
-        /// iOS does not let Orbit read the source; the person can allow it under Data Access.
         case noAccess = "no_access"
         case unknownKey = "unknown_key"
     }
 
     var key: String
-    /// English name for the "used: …" line, e.g. "Steps today".
     var label: String
     var status: Status
-    /// Formatted like a mini-app shows it ("6,843", "7 hr, 32 min", "18 °C").
     var value: String?
-    /// The raw number, for arithmetic.
     var number: Double?
     var permission: Permission?
 
-    /// One entry of the tool result.
     var json: JSONValue {
         var object: [String: JSONValue] = ["key": .string(key), "label": .string(label), "status": .string(status.rawValue)]
         if let value { object["value"] = .string(value) }
@@ -35,13 +29,9 @@ struct DataReading: Equatable, Sendable {
     }
 }
 
-/// Reading data keys for the chat: which permission a key needs, English labels, the tool results, and
-/// which keys a question is probably about.
 enum ChatData {
-    /// More keys per call only make the answer slower.
     static let maxKeysPerRead = 24
 
-    /// The permission behind a key; nil for the clock and the battery.
     static func permission(for key: String) -> Permission? {
         switch DataCatalog.binding(for: key)?.source {
         case .steps, .health: .health
@@ -58,8 +48,6 @@ enum ChatData {
         }
     }
 
-    /// Resolves keys against the app's current values. A missing value reads as `no_access` when iOS says the
-    /// source is not readable; an unknown access (not checked yet) never claims that.
     static func read(_ keys: [String], context: DataContext, access: [Permission: DataAccess]) -> [DataReading] {
         var seen = Set<String>()
         return keys.filter { seen.insert($0).inserted }.prefix(maxKeysPerRead).map { key in
@@ -80,7 +68,6 @@ enum ChatData {
         }
     }
 
-    /// The `read_data` tool result: the readings and the time they were read.
     static func toolResult(_ readings: [DataReading], context: DataContext) -> String {
         let json: JSONValue = [
             "now": .string(context.format(.date(context.date), as: nil)),
@@ -88,8 +75,6 @@ enum ChatData {
         ]
         return (try? json.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
     }
-
-    // MARK: Labels
 
     private static let fixedLabels = [
         "health.steps.today": "Steps today", "health.steps.goal": "Step goal", "health.steps.progress": "Step goal progress",
@@ -103,7 +88,6 @@ enum ChatData {
         .count7d: "7-day count", .durationToday: "duration today", .duration7d: "7-day duration",
     ]
 
-    /// "Steps today", "Resting heart rate (7-day average)", "Sleep asleep", "Calendar next 2 title".
     static func label(for key: String) -> String {
         if let label = fixedLabels[key] { return label }
         let parts = key.split(separator: ".").map(String.init)
@@ -116,7 +100,6 @@ enum ChatData {
         return sentence(rest.flatMap(words))
     }
 
-    /// Lowercase words of an id: camel case and digits split ("next2" is "next 2").
     private static func words(_ id: String) -> [String] {
         var spaced = ""
         for character in id {
@@ -134,9 +117,6 @@ enum ChatData {
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 
-    // MARK: Finding keys
-
-    /// Sources outside Health and the words that name them.
     static let systemTopics: [(terms: [String], keys: [String])] = [
         (["calendar", "kalender", "termin", "termine", "meeting", "meetings", "event", "events", "appointment",
           "appointments", "frei", "free", "busy", "schedule", "agenda", "besprechung"],
@@ -165,15 +145,12 @@ enum ChatData {
 
     static let compactPrompt = CompactPrompt(bindings: CompactBinding.catalog, fallbackKeys: CompactBinding.fallbackKeys)
 
-    /// The Health types a question names ("sleep", "Ruhepuls"), without the other sources.
     static func healthTypes(in question: String) -> [String] {
         compactPrompt.namedTypes(in: question).filter { type in
             compactPrompt.bindings.contains { $0.type == type && $0.key.hasPrefix("health.") }
         }
     }
 
-    /// The keys a question is probably about: Health types it names (with the aggregations it names
-    /// first) and the sources outside Health it names. Empty for a general question.
     static func suggestedKeys(for question: String, healthTypes extra: [String] = []) -> [String] {
         var types = healthTypes(in: question)
         for type in extra where !types.contains(type) { types.append(type) }
@@ -187,7 +164,6 @@ enum ChatData {
         return keys.filter { seen.insert($0).inserted }.prefix(maxKeysPerRead).map { $0 }
     }
 
-    /// `list_data_keys`: keys for a search such as "sleep", "heart rate" or "calendar", with their labels.
     static func search(_ query: String, limit: Int = 30) -> [(key: String, label: String)] {
         var keys = suggestedKeys(for: query)
         let words = PromptWords(query).all.filter { $0.count >= 3 }
@@ -209,8 +185,6 @@ enum ChatData {
         return (try? json.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
     }
 
-    /// The data key overview in the chat's system prompt: every fixed key, then the Health types and their
-    /// aggregation suffixes.
     static var keyGuide: String {
         let fixed = DataCatalog.sourceKeys.map(\.key).joined(separator: ", ")
         func ids(_ match: (HealthType) -> Bool) -> String {

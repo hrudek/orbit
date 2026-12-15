@@ -4,13 +4,11 @@ import CoreMotion
 import MapKit
 import os
 
-/// The system frameworks behind `SystemDataReading`. Calendar and contacts reads leave the main actor.
 @MainActor
 final class LiveSystemDataReaders: NSObject, SystemDataReading, CLLocationManagerDelegate {
     private let eventKit = EventKitReader()
     private let contacts = CNContactStore()
     private let health: HealthAccess
-    /// The app's "Allow All Health Data" request, which also starts reading the mini-apps' keys.
     var requestHealth: () async -> Void = {}
     private let motion = CMMotionActivityManager()
     private let locationManager = CLLocationManager()
@@ -57,8 +55,6 @@ final class LiveSystemDataReaders: NSObject, SystemDataReading, CLLocationManage
             Logger.orbit.error("Asking for \(source.rawValue, privacy: .public) access failed: \(error.localizedDescription)")
         }
     }
-
-    // MARK: Reads
 
     func events(in interval: DateInterval) async -> [CalendarEvent] {
         let eventKit = eventKit
@@ -115,8 +111,6 @@ final class LiveSystemDataReaders: NSObject, SystemDataReading, CLLocationManage
         BatteryReader.current()
     }
 
-    // MARK: Motion
-
     func startMotionUpdates(_ update: @escaping @MainActor (MotionActivity) -> Void) {
         guard CMMotionActivityManager.isActivityAvailable(), CMMotionActivityManager.authorizationStatus() == .authorized else { return }
         motion.startActivityUpdates(to: .main, withHandler: Self.activityHandler(update))
@@ -126,7 +120,6 @@ final class LiveSystemDataReaders: NSObject, SystemDataReading, CLLocationManage
         motion.stopActivityUpdates()
     }
 
-    /// Built outside the main actor: CoreMotion calls it on the queue it was given.
     private nonisolated static func activityHandler(_ update: @escaping @MainActor (MotionActivity) -> Void) -> CMMotionActivityHandler {
         { activity in
             guard let activity else { return }
@@ -136,7 +129,6 @@ final class LiveSystemDataReaders: NSObject, SystemDataReading, CLLocationManage
         }
     }
 
-    /// Core Motion has no request call: the first query shows the dialog.
     private func requestMotionAuthorization() async {
         guard CMMotionActivityManager.isActivityAvailable() else { return }
         let now = Date.now
@@ -146,8 +138,6 @@ final class LiveSystemDataReaders: NSObject, SystemDataReading, CLLocationManage
             }
         }
     }
-
-    // MARK: Location
 
     private func requestLocationAuthorization() async {
         guard locationManager.authorizationStatus == .notDetermined else { return }

@@ -3,36 +3,25 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// The deployment an edit started from and its source commit, captured when the edit is queued.
 struct OrbitEditBase: Codable, Equatable, Sendable {
     var deployment: String
     var sourceCommit: String?
 }
 
-/// One publish of an app from this phone, saved after every step, so it resumes after a lost connection or a
-/// termination without generating again.
 struct OrbitPublishOperation: Codable, Equatable, Sendable, Identifiable {
     enum Kind: String, Codable, Sendable { case create, edit }
 
     enum Stage: String, Codable, Sendable {
-        /// Only the manifest: the package is built when Executor answers.
         case draft
-        /// `files` holds the package.
         case prepared
-        /// The create request went out; its answer may be lost. Resuming looks for the app by `publishID` first.
         case createSent
-        /// The app exists: `executorAppID`.
         case created
-        /// The commit request went out (edit).
         case commitSent
-        /// The edit is committed: `commit`.
         case committed
-        /// Deployed: `version`. Only the install on the phone is left.
         case deployed
     }
 
     enum Blocked: Codable, Equatable, Sendable {
-        /// The app changed in Executor since the version this edit started from.
         case changedElsewhere
         case failed(String)
     }
@@ -49,22 +38,16 @@ struct OrbitPublishOperation: Codable, Equatable, Sendable, Identifiable {
         var source: ExecutorSourceFile { .text(path: path, content: text) }
     }
 
-    /// Also `package.publishID` in `orbit.json` of a new app.
     var id: UUID
     var kind: Kind
     var stage: Stage
-    /// The app's name; Executor's is `Orbit · <name>`.
     var name: String
-    /// The name the create asks for, with ` 2`, ` 3` after a collision.
     var chosenName: String?
-    /// The manifest as generated, until the package is built.
     var manifest: MiniAppManifest?
     var files: [File] = []
-    /// Edit: the app's Orbit id.
     var orbitID: String?
     var executorAppID: String?
     var slug: String?
-    /// Edit: the working commit the change goes on top of, the active deployment's `sourceCommit`.
     var baseCommit: String?
     var baseDeployment: String?
     var commit: String?
@@ -72,15 +55,12 @@ struct OrbitPublishOperation: Codable, Equatable, Sendable, Identifiable {
     var blocked: Blocked?
     var lastError: String?
     var createdAt: Date
-    /// The Executor organization the draft belongs to; it is only published there.
     var organization: String?
-    /// The deploy request went out; its answer may be lost.
     var deploySent: Bool?
 
     var sourceFiles: [ExecutorSourceFile] { files.map(\.source) }
 }
 
-/// The saved operations: `Application Support/OrbitPublish/<id>.json`.
 struct OrbitPublishStore: Sendable {
     var directory: URL
 
@@ -123,13 +103,9 @@ struct OrbitPublishStore: Sendable {
 }
 
 enum OrbitPublishError: LocalizedError, Equatable {
-    /// Offline or Executor failed: the draft is kept and the next sync tries again.
     case pending(String)
-    /// The app changed in Executor since this edit started; the draft is kept, nothing is retried.
     case changedElsewhere
-    /// Server tools or own public files: Orbit's AI can't edit it, T3 Code can.
     case needsT3
-    /// Saved while signed in to another Executor organization: it is never published here.
     case otherAccount
     case failed(String)
 
@@ -144,17 +120,10 @@ enum OrbitPublishError: LocalizedError, Equatable {
     }
 }
 
-/// Publishes apps made or changed on the phone to Executor, then installs the deployed version.
-///
-/// New app: package (with vendored libraries) → `appManagement.create` (`Orbit · <Name>`, ` 2` … on a collision)
-/// → `deploy {files}` → install. Edit: the working commit must still be the active deployment's `sourceCommit`;
-/// the in-app AI only changes `orbit.json`'s manifest, `ui/index.html` and `ui/public/vendor/` → `commit
-/// {expected}` → `deploy {commit}` → install. Every step is saved first.
 final class OrbitPublisher: Sendable {
     let apps: ExecutorAppsClient
     let syncer: OrbitAppSyncer
     let operations: OrbitPublishStore
-    /// Fetches a library to vendor, as text.
     private let download: @Sendable (URL) async throws -> String
     private let now: @Sendable () -> Date
 
@@ -170,7 +139,6 @@ final class OrbitPublisher: Sendable {
         self.now = now
     }
 
-    /// Downloads with `http`, failing for non-2xx answers.
     static func downloader(_ http: any HTTPClient) -> @Sendable (URL) async throws -> String {
         { url in
             let (data, response) = try await http.send(URLRequest(url: url, timeoutInterval: 30))
@@ -180,10 +148,6 @@ final class OrbitPublisher: Sendable {
         }
     }
 
-    // MARK: Entry points
-
-    /// Saves a draft without publishing it: a new app (`orbitID` nil) or an edit of the installed app, based on the
-    /// deployment the phone runs. `organization` is the account it belongs to.
     @discardableResult
     func saveDraft(_ manifest: MiniAppManifest, orbitID: String?, base: OrbitEditBase? = nil,
                    organization: String?) throws -> OrbitPublishOperation {
@@ -195,7 +159,6 @@ final class OrbitPublisher: Sendable {
             if syncer.traits.load()[orbitID]?.needsT3 == true { throw OrbitPublishError.needsT3 }
             operation.executorAppID = installed.install.executorAppID
             operation.slug = installed.install.slug
-            // The version the edit started from, which may be older than the one installed now.
             let started = base ?? OrbitEditBase(deployment: installed.install.deploymentID, sourceCommit: installed.install.sourceCommit)
             operation.baseDeployment = started.deployment
             operation.baseCommit = started.sourceCommit
@@ -205,8 +168,6 @@ final class OrbitPublisher: Sendable {
         return operation
     }
 
-    /// Saves a draft for a new app and publishes it. Without an answer for the organization the draft stays unbound
-    /// and waits for "Speichern".
     func publishNew(_ manifest: MiniAppManifest) async throws -> OrbitInstalledApp {
         let organization: String
         do {
@@ -218,12 +179,10 @@ final class OrbitPublisher: Sendable {
         return try await run(saveDraft(manifest, orbitID: nil, organization: organization).id)
     }
 
-    /// Saves a draft for an edit of the installed app `orbitID`, started from `base`, and publishes it.
     func publishEdit(_ manifest: MiniAppManifest, orbitID: String, base: OrbitEditBase? = nil) async throws -> OrbitInstalledApp {
         try await run(saveDraft(manifest, orbitID: orbitID, base: base, organization: nil).id)
     }
 
-    /// Resumes every saved operation that isn't blocked; the sync calls it. Returns the installed Orbit ids.
     func resumeAll() async -> [String] {
         var installed: [String] = []
         for operation in operations.all() where operation.blocked == nil && operation.organization != nil {
@@ -232,8 +191,6 @@ final class OrbitPublisher: Sendable {
         return installed
     }
 
-    /// "Erneut versuchen" for a blocked draft: an edit starts again from the current version in Executor. A draft of
-    /// unknown organization ("Speichern") is bound to the current one first.
     func retry(_ id: UUID) async throws -> OrbitInstalledApp {
         guard var operation = operations.load(id) else { throw OrbitPublishError.failed("The draft is gone.") }
         if operation.organization == nil { operation.organization = try await apps.organization() }
@@ -253,15 +210,11 @@ final class OrbitPublisher: Sendable {
         operations.delete(id)
     }
 
-    // MARK: Steps
-
-    /// Runs the saved operation from its stage to the end, in the sync queue.
     func run(_ id: UUID) async throws -> OrbitInstalledApp {
         try await syncer.serialized { [self] in
             guard var operation = operations.load(id) else { throw OrbitPublishError.failed("The draft is gone.") }
             do {
                 let organization = try await apps.organization()
-                // A draft of unknown organization is published only by "Speichern", which binds it.
                 guard operation.organization == organization else { throw OrbitPublishError.otherAccount }
                 let installed = try await advance(&operation)
                 operations.delete(id)
@@ -320,7 +273,6 @@ final class OrbitPublisher: Sendable {
             case (.edit, .committed):
                 try await deploy(&operation)
             case (_, .deployed):
-                // The publisher never installs a package itself: the sync installs the active version.
                 guard let app = operation.executorAppID else { throw OrbitPublishError.failed("No app id.") }
                 guard let installed = try await syncer.installActive(appID: app) else {
                     throw OrbitPublishError.failed("Executor has no active version of “\(operation.name)” yet.")
@@ -332,9 +284,6 @@ final class OrbitPublisher: Sendable {
         }
     }
 
-    /// Deploys the created app's files or the edit's commit. After a sent deploy whose answer is unknown, the active
-    /// version decides: ours is done; the edit's base (or none for a new app) means it never landed, so it deploys
-    /// again; anything else is a change elsewhere.
     private func deploy(_ operation: inout OrbitPublishOperation) async throws {
         guard let app = operation.executorAppID else { throw OrbitPublishError.failed("No app id.") }
         if operation.deploySent == true {
@@ -371,8 +320,6 @@ final class OrbitPublisher: Sendable {
         operation.stage = .deployed
         try save(operation)
     }
-
-    // MARK: Create
 
     private func prepareNew(_ operation: inout OrbitPublishOperation) async throws {
         guard let manifest = operation.manifest else { throw OrbitPublishError.failed("The draft has no manifest.") }
@@ -415,7 +362,6 @@ final class OrbitPublisher: Sendable {
         throw OrbitPublishError.failed("No free name for “\(operation.name)”.")
     }
 
-    /// The app a lost create made: an `orbit-` app named like this operation whose `orbit.json` carries its publishID.
     private func findCreated(_ operation: OrbitPublishOperation) async throws -> ExecutorApp? {
         let base = Self.namePrefix + operation.name
         let publishID = operation.id.uuidString.lowercased()
@@ -438,7 +384,6 @@ final class OrbitPublisher: Sendable {
         return Int(suffix) ?? 1
     }
 
-    /// package.json's name: lowercase ASCII letters, digits and dashes.
     static func packageName(_ name: String) -> String {
         let folded = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
         let slug = folded.unicodeScalars.map { $0.isASCII && CharacterSet.alphanumerics.contains($0) ? String($0) : "-" }.joined()
@@ -446,15 +391,12 @@ final class OrbitPublisher: Sendable {
         return "orbit-" + (slug.isEmpty ? "app" : slug)
     }
 
-    // MARK: Edit
-
     private func prepareEdit(_ operation: inout OrbitPublishOperation) async throws {
         guard var manifest = operation.manifest, let app = operation.executorAppID else {
             throw OrbitPublishError.failed("The draft has no manifest.")
         }
         let active = try await apps.deployedSource(app: app)
         let working = try await apps.workingSource(app: app)
-        // The edit started from the deployment the phone ran; anything newer in Executor is a change elsewhere.
         if let started = operation.baseDeployment, started != active.id { throw OrbitPublishError.changedElsewhere }
         if let started = operation.baseCommit, started != active.sourceCommit { throw OrbitPublishError.changedElsewhere }
         guard let base = active.sourceCommit, base == working.commit else { throw OrbitPublishError.changedElsewhere }
@@ -478,12 +420,10 @@ final class OrbitPublisher: Sendable {
 
     private func commit(_ operation: inout OrbitPublishOperation) async throws {
         guard let app = operation.executorAppID, let base = operation.baseCommit else { throw OrbitPublishError.failed("No base.") }
-        // Every run checks the base again: a draft resumed later must not overwrite a newer version.
         let active = try await apps.deployedSource(app: app)
         guard active.id == operation.baseDeployment, active.sourceCommit == base else { throw OrbitPublishError.changedElsewhere }
         let working = try await apps.workingSource(app: app)
         if working.commit != base {
-            // The answer of our commit may be lost: only exactly our files make it ours.
             guard operation.stage == .commitSent, Self.sameFiles(working.files, operation.sourceFiles) else {
                 throw OrbitPublishError.changedElsewhere
             }
@@ -500,18 +440,14 @@ final class OrbitPublisher: Sendable {
         try save(operation)
     }
 
-    /// The same file set, whatever the order.
     static func sameFiles(_ lhs: [ExecutorSourceFile], _ rhs: [ExecutorSourceFile]) -> Bool {
         lhs.sorted { $0.path < $1.path } == rhs.sorted { $0.path < $1.path }
     }
 
-    /// The manifest and metadata of a working branch, read from `orbit.json` and `ui/index.html` only.
     static func currentPackage(_ files: [ExecutorSourceFile], id: String) throws -> OrbitPackage.Assembled {
         try OrbitPackage.assemble(files.filter { [OrbitPackage.orbitJSONPath, OrbitPackage.htmlPath].contains($0.path) }, id: id)
     }
 
-    /// The generator writes the page or layout; it drops widgets and state it didn't touch. They come back from the
-    /// current version, with the data keys they read.
     static func keepingDroppedFields(_ manifest: MiniAppManifest, from current: MiniAppManifest) -> MiniAppManifest {
         var merged = manifest
         if merged.widgets.families.isEmpty, !current.widgets.families.isEmpty {
@@ -521,17 +457,12 @@ final class OrbitPublisher: Sendable {
         if merged.state == nil { merged.state = current.state }
         if merged.summary == nil { merged.summary = current.summary }
         if merged.layout == .empty, current.layout != .empty {
-            // The watch and older Orbit builds show the layout; a web edit keeps it.
             merged.layout = current.layout
             for key in current.dataBindings where !merged.dataBindings.contains(key) { merged.dataBindings.append(key) }
         }
         return merged
     }
 
-    // MARK: Vendoring
-
-    /// The page with its `https` scripts and styles downloaded into `ui/public/vendor/`. Files of `existing` under
-    /// `vendor/` that the page still loads are kept as they are and not downloaded again; others are dropped.
     private func vendor(_ manifest: MiniAppManifest, existing: [ExecutorSourceFile] = []) async throws
         -> (MiniAppManifest, [ExecutorSourceFile]) {
         guard var web = manifest.web else { return (manifest, []) }

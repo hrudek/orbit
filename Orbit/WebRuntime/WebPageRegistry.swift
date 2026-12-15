@@ -1,7 +1,5 @@
 import Foundation
 
-/// The open pages of each app, newest last, held weakly. Two pages can share an app id (the builder's preview over
-/// the open app); the newest one is current, and closing it makes the one below current again.
 struct WebPageRegistry<Page: AnyObject> {
     private var pages: [String: [WeakPage]] = [:]
 

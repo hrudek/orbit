@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 
-/// The design check runs the fixtures in docs/fixtures/design, shared with the Executor app's tests.
 struct MiniAppDesignTests {
     struct Expectation: Decodable, Sendable, CustomTestStringConvertible {
         var file: String
@@ -23,7 +22,6 @@ struct MiniAppDesignTests {
 
         var testDescription: String { name }
 
-        /// prefix + repeat × n + suffix with the smallest n that reaches minUtf8Bytes, {i} replaced by the repeat's index.
         var page: String {
             var page = prefix
             var bytes = prefix.utf8.count + suffix.utf8.count

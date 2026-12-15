@@ -4,7 +4,6 @@ import Testing
 @MainActor
 final class FakeReaders: SystemDataReading {
     var access: [Permission: DataAccess] = [:]
-    /// What `request` turns each source into, as if the person tapped "Erlauben".
     var answers: [Permission: DataAccess] = [:]
     var requested: [Permission] = []
     var events: [CalendarEvent] = []
@@ -33,7 +32,6 @@ final class FakeReaders: SystemDataReading {
     func stopMotionUpdates() {}
 }
 
-/// Counts forecast requests and answers with a fixed report.
 final class FakeWeather: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
@@ -107,7 +105,6 @@ struct SystemDataProviderTests {
         #expect(readers.geocoded == 1)
         #expect(snapshot().points["location.place"]?.value == .text("Berlin"))
         #expect(snapshot().points["weather.condition"] != nil)
-        // A few meters further and a moment later: nothing is fetched again.
         readers.location = Place(latitude: 52.5201, longitude: 13.4201, locality: nil, name: nil, updatedAt: now)
         await provider.refresh()
         #expect(weather.requests == 1)

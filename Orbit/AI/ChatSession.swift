@@ -1,28 +1,18 @@
 import Foundation
 import Observation
 
-/// What the chat hands to the app: building, opening and deleting happen outside it.
 struct ChatActions {
-    /// Opens the mini-app builder: a new mini-app (nil) or a change to this one, with the instruction.
     var build: @MainActor (MiniAppRef?, String) -> Void = { _, _ in }
     var open: @MainActor (MiniAppRef) -> Void = { _ in }
-    /// The mini-app menu's delete: Executor and this iPhone. Runs only after the person confirmed.
     var delete: @MainActor (MiniAppRef) async throws -> Void = { _ in }
-    /// Writes an event name to the logs; never values, keys or text.
     var log: @MainActor (String) -> Void = { _ in }
-    /// Saves a new or changed shortcut, pinning it there when asked.
     var saveShortcut: @MainActor (AppShortcut, PinPlace?) throws -> Void = { _, _ in }
-    /// Deletes a shortcut and its pins. Runs only after the person confirmed.
     var deleteShortcut: @MainActor (AppShortcut) throws -> Void = { _ in }
     var openShortcut: @MainActor (AppShortcut) -> Void = { _ in }
-    /// Pins (true) or unpins a mini-app or shortcut.
     var setPin: @MainActor (PinRef, PinPlace, Bool) throws -> Void = { _, _, _ in }
-    /// Searches the App Store for what the person asked; only after they asked.
     var searchAppIcons: @MainActor (String) async throws -> [AppStoreIcon.App] = { _ in [] }
 }
 
-/// The conversation of one prompt sheet, kept in memory: questions, answers with their sources, and cards
-/// that wait for a tap (confirm a delete, pick one of several mini-apps).
 @MainActor
 @Observable
 final class ChatSession: Identifiable {
@@ -32,45 +22,32 @@ final class ChatSession: Identifiable {
         let id = UUID()
         var role: Role
         var text: String
-        /// The keys the answer read, for "used: …" and "Make this a mini-app".
         var readings: [DataReading] = []
         var failed = false
         var card: Card?
-        /// The question this answer belongs to.
         var question: String?
-        /// A command that finished at once with nothing more to read: the short line of the success pill.
         var instant: String?
 
-        /// "used: Steps today, Step goal".
         var sources: [String] {
             readings.filter { $0.status == .ok }.map(\.label)
         }
 
-        /// Sources Orbit may not read; the answer shows a button to Data Access.
         var missingAccess: [Permission] {
             var seen = Set<Permission>()
             return readings.filter { $0.status == .noAccess }.compactMap(\.permission).filter { seen.insert($0).inserted }
         }
 
-        /// A real answer to a question can become a mini-app.
         var canBecomeMiniApp: Bool {
             role == .assistant && !failed && card == nil && question != nil
         }
     }
 
     enum Card: Equatable {
-        /// "Delete Sleep?" with Delete and Cancel.
         case confirmDelete(MiniAppRef)
-        /// "Delete the shortcut Spotify?" with Delete and Cancel.
         case confirmDeleteShortcut(AppShortcut)
-        /// Several mini-apps fit the name.
         case choose(MiniAppAction, [MiniAppRef])
-        /// An Executor write ("Send Max an e-mail …") with Confirm and Cancel; it runs only after Confirm.
         case confirmExecutor(ChatConfirmation)
-        /// App Store results A, B, … for a shortcut's icon; only the person's tap or letter chooses.
         case chooseAppIcon(AppShortcut, [AppStoreIcon.App])
-        /// No known app has the name: add the Shortcuts-app fallback? A yes, typed or tapped, adds it; another
-        /// app's name adds that one instead.
         case confirmFallback(AppShortcut, PinPlace?)
     }
 
@@ -88,18 +65,12 @@ final class ChatSession: Identifiable {
     @ObservationIgnored private let makeEngine: @MainActor () throws -> any ChatEngine
     @ObservationIgnored private let apps: @MainActor () -> [MiniAppRef]
     @ObservationIgnored private let shortcuts: @MainActor () -> [AppShortcut]
-    /// Whether mini-apps also live in Executor, for the delete confirmation.
     @ObservationIgnored private let synced: @MainActor () -> Bool
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var run: UUID?
-    /// Executor writes waiting for Confirm or Cancel, by the id of their card's message.
     @ObservationIgnored private var confirmations: [UUID: CheckedContinuation<Bool, Never>] = [:]
-    /// The engine with the provider's fast model for the first prompt. Set: every prompt goes to a model that calls
-    /// tools, and the rule router only steps in without one or offline.
     @ObservationIgnored private let makeFastEngine: (@MainActor () throws -> any ChatEngine)?
-    /// The first prompt is with the fast model; the home screen shows "Working …" meanwhile.
     private(set) var routing = false
-    /// A build or change went to the builder: the chat has nothing more to show for it.
     private(set) var handedOff = false
 
     init(apps: @escaping @MainActor () -> [MiniAppRef], shortcuts: @escaping @MainActor () -> [AppShortcut] = { [] },
@@ -115,16 +86,12 @@ final class ChatSession: Identifiable {
 
     var isWorking: Bool { phase != .idle }
 
-    /// After the first prompt ran: the success pill to show instead of the chat, or nil to open the chat. Only one
-    /// question with one finished answer that has nothing to read, confirm or choose.
     var silentSuccess: String? {
         guard !isWorking, messages.count == 2, messages[0].role == .user, messages[1].role == .assistant,
               !messages[1].failed, messages[1].card == nil else { return nil }
         return messages[1].instant
     }
 
-    /// The first prompt only asked to delete an app or a shortcut: its confirmation, which home shows as a small
-    /// dialog instead of the chat.
     var deleteConfirmation: Message? {
         guard messages.count == 2, messages[0].role == .user, let card = messages[1].card else { return nil }
         switch card {
@@ -137,7 +104,6 @@ final class ChatSession: Identifiable {
         !isWorking && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Sends the input field.
     func sendInput() {
         guard canSend else { return }
         let text = input
@@ -145,8 +111,6 @@ final class ChatSession: Identifiable {
         send(text)
     }
 
-    /// Routes a prompt: to a model that calls tools when there is one (the fast model first), else explicit build,
-    /// change, delete and open requests by rule and everything else to the model.
     @discardableResult
     func send(_ prompt: String) -> Task<Void, Never>? {
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -161,7 +125,6 @@ final class ChatSession: Identifiable {
                 confirmFallback(in: message)
                 return nil
             }
-            // The app's right name: "ChatGPT" after "I understood “Chat G”".
             if case .confirmFallback(_, let place) = message.card, text.split(separator: " ").count <= 4,
                !ShortcutRouter.hasVerb(text), let entry = ShortcutCatalog.entry(named: text), resolve(message) {
                 manageShortcut(ShortcutCommand(action: .add, name: entry.name, pin: place), question: message.question ?? text)
@@ -175,15 +138,12 @@ final class ChatSession: Identifiable {
         return routeByRules(text)
     }
 
-    /// With the fast engine set: the fast engine for the first prompt, the main one after it; nil when neither
-    /// calls tools (no provider, Apple Intelligence).
     private func toolEngine() -> (any ChatEngine)? {
         guard let makeFastEngine else { return nil }
         let engine = messages.count == 1 ? try? makeFastEngine() : try? makeEngine()
         return engine?.callsTools == true ? engine : nil
     }
 
-    /// The offline path: explicit requests by rule, the rest to the model.
     private func routeByRules(_ text: String) -> Task<Void, Never>? {
         switch PromptRouter.intent(of: text, apps: apps(), shortcuts: shortcutRefs) {
         case .build:
@@ -206,10 +166,6 @@ final class ChatSession: Identifiable {
         }
     }
 
-    /// Asks the model; its answer, or its decision to build or manage, arrives later. `rulesWhenOffline`: without
-    /// a connection the rule router handles the prompt instead.
-    /// `fallback`: the main engine, asked once when the fast one rejects the request (a fast model id the provider
-    /// doesn't know).
     private func ask(_ question: String, engine given: (any ChatEngine)? = nil, rulesWhenOffline: Bool = false,
                      fallback: (@MainActor () throws -> any ChatEngine)? = nil) -> Task<Void, Never>? {
         let engine: any ChatEngine
@@ -265,7 +221,6 @@ final class ChatSession: Identifiable {
         done()
     }
 
-    /// Shows an Executor write as a card and waits for Confirm or Cancel. A stale run is declined at once.
     func askToConfirm(_ confirmation: ChatConfirmation, run: UUID) async -> Bool {
         guard run == self.run else { return false }
         let message = Message(role: .assistant, text: confirmation.text, card: .confirmExecutor(confirmation))
@@ -274,7 +229,6 @@ final class ChatSession: Identifiable {
         return await withCheckedContinuation { confirmations[message.id] = $0 }
     }
 
-    /// Confirm was tapped: the only way the chat writes through Executor.
     func confirmExecutor(in message: Message) {
         guard case .confirmExecutor = message.card, resolve(message) else { return }
         actions.log("Chat: Executor write confirmed")
@@ -316,7 +270,6 @@ final class ChatSession: Identifiable {
                 build(nil, instruction)
             }
         case .manage(let action, let name):
-            // The model's proposal gets the same checks as a typed command.
             if action == .delete, let notice = PromptRouter.deleteNotice(PromptWords(name).all) {
                 messages.append(Message(role: .assistant, text: notice.text(german: DemoChat.isGerman(question))))
                 return
@@ -336,15 +289,12 @@ final class ChatSession: Identifiable {
         messages.append(Message(role: .assistant, text: message, failed: true))
     }
 
-    /// The finished exchanges, for follow-ups.
     var history: [ChatExchange] {
         messages.compactMap { message in
             guard message.role == .assistant, !message.failed, let question = message.question else { return nil }
             return ChatExchange(question: question, answer: message.text)
         }
     }
-
-    // MARK: Building
 
     private func build(_ app: MiniAppRef?, _ instruction: String) {
         actions.log(app == nil ? "Chat: build requested" : "Chat: change requested")
@@ -354,7 +304,6 @@ final class ChatSession: Identifiable {
         actions.build(app, instruction)
     }
 
-    /// "Make this a mini-app": the question and the keys its answer read become the build instruction.
     func makeMiniApp(from message: Message) {
         guard let question = message.question else { return }
         build(nil, Self.buildInstruction(question: question, readings: message.readings))
@@ -366,8 +315,6 @@ final class ChatSession: Identifiable {
         if !keys.isEmpty { text += "\nUse these data keys: \(keys.joined(separator: ", "))." }
         return text
     }
-
-    // MARK: Managing mini-apps
 
     private func manage(_ action: MiniAppAction, _ target: MiniAppTarget) {
         actions.log(action == .delete ? "Chat: delete proposed" : "Chat: open requested")
@@ -399,13 +346,11 @@ final class ChatSession: Identifiable {
             + " Widgets that show it become empty."
     }
 
-    /// A tap on one of several mini-apps.
     func choose(_ app: MiniAppRef, in message: Message) {
         guard case .choose(let action, _) = message.card, resolve(message) else { return }
         perform(action, app)
     }
 
-    /// Delete was tapped: the only way the chat deletes anything.
     @discardableResult
     func confirmDelete(in message: Message) -> Task<Void, Never>? {
         if case .confirmDeleteShortcut(let shortcut) = message.card {
@@ -443,10 +388,6 @@ final class ChatSession: Identifiable {
         }
     }
 
-    // MARK: App Store icons
-
-    /// Searches the App Store as part of the run, so Stop cancels it, and shows the results to choose from, even a
-    /// single one. A stopped or replaced run shows nothing.
     private func findAppIcon(_ name: String, query: String, question: String, run: UUID) async {
         let german = ShortcutReplies.isGerman(question)
         guard let shortcut = ShortcutPlanner.find(name, in: shortcuts()) else {
@@ -473,7 +414,6 @@ final class ChatSession: Identifiable {
                                 card: .chooseAppIcon(shortcut, apps), question: question))
     }
 
-    /// The model passes on the person's pick: a letter from the open results, or `none`.
     private func setAppIcon(_ name: String, choice: String, question: String) {
         let german = ShortcutReplies.isGerman(question)
         guard var shortcut = ShortcutPlanner.find(name, in: shortcuts()) else {
@@ -495,7 +435,6 @@ final class ChatSession: Identifiable {
         chooseAppIcon(apps[index], in: open)
     }
 
-    /// A tap on one of the results, or its letter typed as the reply.
     func chooseAppIcon(_ app: AppStoreIcon.App, in message: Message) {
         guard case .chooseAppIcon(let offered, let apps) = message.card, apps.contains(app),
               var shortcut = shortcuts().first(where: { $0.id == offered.id }), resolve(message) else { return }
@@ -504,7 +443,6 @@ final class ChatSession: Identifiable {
         save(shortcut, app: app, german: ShortcutReplies.isGerman(message.question ?? ""))
     }
 
-    /// "B" right after results that wait for a choice: those results, still the newest answer, and the app it picks.
     private func typedIconChoice(_ text: String) -> (Message, AppStoreIcon.App)? {
         guard let open = messages.last(where: { $0.role == .assistant }), case .chooseAppIcon(_, let apps) = open.card,
               let index = AppStoreIcon.index(ofLetter: text, count: apps.count) else { return nil }
@@ -521,13 +459,10 @@ final class ChatSession: Identifiable {
         }
     }
 
-    // MARK: Shortcuts
-
     private var shortcutRefs: [MiniAppRef] {
         shortcuts().map { MiniAppRef(id: $0.id, name: $0.name) }
     }
 
-    /// Adds, changes, pins and opens right away; a delete shows a card first.
     private func manageShortcut(_ command: ShortcutCommand, question: String) {
         let german = ShortcutReplies.isGerman(question)
         let all = shortcuts()
@@ -569,7 +504,6 @@ final class ChatSession: Identifiable {
         }
     }
 
-    /// Saves a new shortcut and pins it when asked.
     private func add(_ shortcut: AppShortcut, _ place: PinPlace?, german: Bool) {
         do {
             try actions.saveShortcut(shortcut, nil)
@@ -587,20 +521,17 @@ final class ChatSession: Identifiable {
                 pinFailed = true
             }
         }
-        // A Shortcuts-app fallback comes with a setup step to read.
         var needsSetup = false
         if case .shortcut = shortcut.target { needsSetup = true }
         let instant = pinFailed || needsSetup ? nil : ShortcutReplies.addedPill(shortcut, pinned: place, german: german)
         messages.append(Message(role: .assistant, text: text, instant: instant))
     }
 
-    /// The open fallback proposal, when it is the newest answer.
     private var openFallback: Message? {
         guard let last = messages.last(where: { $0.role == .assistant }), case .confirmFallback = last.card else { return nil }
         return last
     }
 
-    /// Yes to the Shortcuts-app fallback, tapped or typed.
     func confirmFallback(in message: Message) {
         guard case .confirmFallback(let shortcut, let place) = message.card, resolve(message) else { return }
         actions.log("Chat: shortcut fallback confirmed")
@@ -631,7 +562,6 @@ final class ChatSession: Identifiable {
         }
     }
 
-    /// Takes the card off its message so it cannot be tapped twice.
     private func resolve(_ message: Message) -> Bool {
         guard let index = messages.firstIndex(where: { $0.id == message.id }), messages[index].card != nil else { return false }
         messages[index].card = nil

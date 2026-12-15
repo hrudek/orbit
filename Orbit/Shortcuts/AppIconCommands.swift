@@ -1,7 +1,5 @@
 import Foundation
 
-/// The chat's tools for a shortcut's App Store icon. Orbit never picks one: `find_app_icon` shows the results as a
-/// card, and only the person's tap or reply chooses.
 enum AppIconTools {
     static let find = ChatTool(
         name: "find_app_icon",

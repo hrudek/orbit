@@ -4,13 +4,11 @@ public enum StateKind: String, Codable, CaseIterable, Sendable {
     case number, text, flag, list
 }
 
-/// One value a manifest declares in `state`.
 public struct MiniAppStateSpec: Codable, Hashable, Sendable {
     public var kind: StateKind
     public var initial: ActionValue?
     public var min: Double?
     public var max: Double?
-    /// Back to `initial` at midnight.
     public var daily: Bool?
 
     public init(kind: StateKind, initial: ActionValue? = nil, min: Double? = nil, max: Double? = nil, daily: Bool? = nil) {
@@ -30,7 +28,6 @@ public struct MiniAppStateSpec: Codable, Hashable, Sendable {
         daily = container.lenient(Bool.self, forKey: .daily)
     }
 
-    /// The value before the first change, and after a reset.
     public var initialValue: StateValue {
         switch kind {
         case .number: .number(clamp(initial?.number ?? 0))
@@ -55,7 +52,6 @@ public enum StateValue: Codable, Hashable, Sendable {
     case list([String])
 }
 
-/// A mini-app's stored state: the values and the day they were last changed, for `daily` resets.
 public struct MiniAppStateRecord: Codable, Hashable, Sendable {
     public var values: [String: StateValue]
     public var changedAt: [String: Date]
@@ -65,7 +61,6 @@ public struct MiniAppStateRecord: Codable, Hashable, Sendable {
         self.changedAt = changedAt
     }
 
-    /// The current value of `name`: stored, unless a daily value was last changed before today, else initial.
     public func value(_ name: String, spec: MiniAppStateSpec, now: Date = .now, calendar: Calendar = .current) -> StateValue {
         guard let stored = values[name], Self.matches(stored, spec.kind) else { return spec.initialValue }
         if spec.daily == true, let changed = changedAt[name], !calendar.isDate(changed, inSameDayAs: now) {
@@ -81,7 +76,6 @@ public struct MiniAppStateRecord: Codable, Hashable, Sendable {
         }
     }
 
-    /// The `state.*` data points the renderer and widgets read. Daily values expire at midnight.
     public func points(specs: [String: MiniAppStateSpec], now: Date = .now, calendar: Calendar = .current) -> [String: DataPoint] {
         var points: [String: DataPoint] = [:]
         let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
@@ -96,7 +90,6 @@ public struct MiniAppStateRecord: Codable, Hashable, Sendable {
         return points
     }
 
-    /// The keys a value reads as, by suffix after `state.<name>`.
     static func dataValues(_ value: StateValue) -> [String: DataValue] {
         switch value {
         case .number(let number): ["": .number(number)]
@@ -106,7 +99,6 @@ public struct MiniAppStateRecord: Codable, Hashable, Sendable {
         }
     }
 
-    /// Applies a `state.*` action, or sets a value from a stepper or toggle (`state.setNumber`, `state.toggle`).
     public mutating func apply(_ action: String, _ params: [String: ActionValue], specs: [String: MiniAppStateSpec],
                                now: Date = .now, calendar: Calendar = .current) throws(ActionFailure) {
         guard case .text(let name)? = params["state"], let spec = specs[name] else {
@@ -140,8 +132,6 @@ public struct MiniAppStateRecord: Codable, Hashable, Sendable {
     }
 }
 
-/// Mini-app state on this device, one JSON file per mini-app in the App Group so widgets can read it.
-/// Not synced to Executor.
 public final class MiniAppStateStore: @unchecked Sendable {
     public static let shared = MiniAppStateStore(directory: OrbitShared.containerURL.appending(path: "MiniAppState", directoryHint: .isDirectory))
 
@@ -169,7 +159,6 @@ public final class MiniAppStateStore: @unchecked Sendable {
         }
     }
 
-    /// Mini-app ids with stored state.
     public func ids() -> [String] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         return names.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }.sorted()
@@ -181,7 +170,6 @@ public final class MiniAppStateStore: @unchecked Sendable {
 }
 
 extension DataSnapshot {
-    /// This snapshot with a mini-app's `state.*` values.
     public func with(state record: MiniAppStateRecord, specs: [String: MiniAppStateSpec]?, now: Date = .now) -> DataSnapshot {
         guard let specs, !specs.isEmpty else { return self }
         var snapshot = self

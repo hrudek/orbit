@@ -1,7 +1,5 @@
 import Foundation
 
-/// Any JSON value. Request bodies are built from it, and Anthropic's response content is kept as
-/// it came so a repair round can send it back unchanged.
 enum JSONValue: Codable, Hashable, Sendable {
     case null
     case bool(Bool)

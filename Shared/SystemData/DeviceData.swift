@@ -1,10 +1,8 @@
 import Foundation
 
-/// What Core Motion says the person is doing; several flags can be set at once.
 public enum MotionActivity: String, Codable, Sendable {
     case still, walking, running, cycling, automotive, unknown
 
-    /// The most specific flag wins: a car stopped at a light is still `automotive`.
     public init(stationary: Bool, walking: Bool, running: Bool, cycling: Bool, automotive: Bool) {
         self = if automotive { .automotive }
             else if cycling { .cycling }
@@ -36,7 +34,6 @@ public enum MotionActivity: String, Codable, Sendable {
         }
     }
 
-    /// How long an activity stays valid without a newer one; the app only sees updates while it is open.
     public static let lifetime: TimeInterval = 30 * 60
 
     public func points(at date: Date) -> [String: DataPoint] {
@@ -54,7 +51,6 @@ public struct BatteryStatus: Hashable, Sendable {
         case unknown, unplugged, charging, full
     }
 
-    /// 0…1, nil when unknown.
     public var level: Double?
     public var state: State
 
@@ -79,7 +75,6 @@ public struct BatteryStatus: Hashable, Sendable {
     }
 }
 
-/// A reverse-geocoded location.
 public struct Place: Codable, Hashable, Sendable {
     public var latitude: Double
     public var longitude: Double
@@ -106,7 +101,6 @@ public struct Place: Codable, Hashable, Sendable {
         return points
     }
 
-    /// Distance in meters on a sphere; enough to decide whether to geocode or fetch weather again.
     public func distance(toLatitude latitude: Double, longitude: Double) -> Double {
         let radians = Double.pi / 180
         let dLat = (latitude - self.latitude) * radians

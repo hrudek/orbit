@@ -48,7 +48,6 @@ struct AppearanceTests {
         #expect(Appearance.wallpaperChoice(in: defaults) == .motif(.coast))
     }
 
-    /// The retired design picker stored "e" or "f" under "OrbitDesign"; either one now shows Bergsee.
     @Test func aStoredRetiredDesignLandsOnBergsee() throws {
         let suite = "AppearanceTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

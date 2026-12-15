@@ -1,9 +1,6 @@
 import Foundation
 
-/// Text with placeholders: `{key}` or `{key:format}` inserts a data value, `{{` and `}}` are
-/// literal braces. Anything else is literal text.
 public struct TextTemplate: Hashable, Sendable {
-    /// Shown for a value that is missing or expired.
     public static let missing = "–"
 
     public enum Part: Hashable, Sendable {
@@ -80,8 +77,6 @@ public struct TextTemplate: Hashable, Sendable {
         }.joined()
     }
 
-    /// Renders `text`; a template that does not parse is shown as written, so a broken manifest
-    /// still shows something (the validator reports it).
     public static func render(_ text: String, in context: DataContext) -> String {
         (try? TextTemplate(text).render(in: context)) ?? text
     }

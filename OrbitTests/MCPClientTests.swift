@@ -15,15 +15,12 @@ struct FixedAuth: MCPAuthorizing {
     }
 }
 
-/// A fake Executor: records `call` paths and inputs and answers from a script.
 final class FakeExecutor: ExecutorToolCalling, @unchecked Sendable {
     private let lock = NSLock()
     private var results: [ExecutorToolResult]
     private(set) var calls: [(path: String, input: JSONValue)] = []
     private(set) var resumed: [(String, ExecutorApproval.Decision)] = []
-    /// Runs before every call, e.g. to hold it at a `Gate`.
     var beforeCall: (@Sendable () async -> Void)?
-    /// Tool paths that always fail, without using up a result.
     var failures: [String: ExecutorError] = [:]
 
     init(_ results: [ExecutorToolResult]) {
@@ -49,7 +46,6 @@ final class FakeExecutor: ExecutorToolCalling, @unchecked Sendable {
     }
 }
 
-/// Suspends callers until it is opened; for ordering tests without sleeping.
 actor Gate {
     private var isOpen = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
@@ -71,7 +67,6 @@ enum MCPFixtures {
         String(decoding: try! JSONValue.object(["jsonrpc": "2.0", "id": .int(id), "result": result]).encoded(), as: UTF8.self)
     }
 
-    /// The MCP result of Executor's `call` tool around a tool's value.
     static func callResult(_ path: String, value: JSONValue) -> JSONValue {
         let payload: JSONValue = ["status": "completed", "execution": ["ok": true, "value": ["path": .string(path), "ok": true, "value": value]]]
         return ["content": [["type": "text", "text": .string(String(decoding: try! payload.encoded(), as: UTF8.self))]]]

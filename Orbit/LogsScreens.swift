@@ -6,7 +6,6 @@ import FoundationModels
 struct LogsScreen: View {
     let model: OrbitModel
     let logs: LogsModel
-    /// Home in the Duo's system bar, as in the chat and builder sheets.
     let home: () -> Void
     @State private var filter = LogFilter()
     @State private var selection = Set<OrbitLogEntry.ID>()
@@ -292,11 +291,9 @@ private struct PendingExport: Identifiable {
 private struct OpenFailure {
     let app: LogHandoff.ChatApp
     let url: URL
-    /// The logs to offer for copying; nil when they are already on the clipboard.
     let logs: String?
 }
 
-/// A short note at the bottom of a log screen. Each has its own id, so a newer one restarts the timer.
 private struct LogToast: Equatable {
     let id = UUID()
     let message: String
@@ -463,8 +460,6 @@ struct LogDetailView: View {
     }
 }
 
-/// An imported file: the summary of an `.ips` report, the listing and text logs of a sysdiagnose,
-/// or the start of a text log.
 struct ImportedLogView: View {
     let item: ImportedLog
     @State private var content: Content?
@@ -607,7 +602,6 @@ struct LogAnalysisSheet: View {
     @State private var toast: LogToast?
     @Environment(\.dismiss) private var dismiss
 
-    /// The Apple Intelligence provider only drafts manifests, so the summary runs its own on-device session.
     enum Engine: Hashable {
         case cloud(AIProviderKind)
         case onDevice
@@ -621,7 +615,6 @@ struct LogAnalysisSheet: View {
         return .cloud(Self.cloudKinds.contains(preferred) ? preferred : Self.cloudKinds[0])
     }
 
-    /// The on-device model has a small context window.
     private static let onDeviceLimit = 12_000
 
     private var onDeviceAvailable: Bool {
@@ -692,7 +685,6 @@ struct LogAnalysisSheet: View {
         }
     }
 
-    /// How many entries fit the chosen model; nil until counted for it.
     private var included: Int? {
         guard let fit, fit.engine == engine ?? defaultEngine else { return nil }
         return fit.included

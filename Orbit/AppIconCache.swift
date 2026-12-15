@@ -4,9 +4,6 @@ import os
 import SwiftUI
 import UIKit
 
-/// The real icons of the apps and websites shortcuts open, downloaded into Caches/AppIcons and fetched again
-/// once they are older than `maxAge`. Views read them here and show the shortcut's symbol until one is there
-/// (offline, not found, not in the App Store, no site icon).
 @MainActor
 @Observable
 final class AppIconCache {
@@ -15,13 +12,11 @@ final class AppIconCache {
 
     struct Icon {
         let image: Image
-        /// Small or see-through: drawn smaller on a light tile rather than to the edges.
         let onTile: Bool
     }
 
     private var icons: [Artwork: Icon] = [:]
     @ObservationIgnored private var loading: Set<Artwork> = []
-    /// Sites asked this launch, found or not: asked again on the next launch.
     @ObservationIgnored private var askedSites: Set<String> = []
     @ObservationIgnored private let folder = URL.cachesDirectory.appending(path: "AppIcons", directoryHint: .isDirectory)
 
@@ -29,8 +24,6 @@ final class AppIconCache {
         icons[artwork]
     }
 
-    /// Reads or fetches the icons these shortcuts lack, without blocking: from disk, else by App Store id or from
-    /// the shortcut's own website.
     func load(_ shortcuts: [AppShortcut]) {
         for shortcut in shortcuts {
             guard let artwork = shortcut.artwork, icons[artwork] == nil, let page = shortcut.url else { continue }
@@ -38,8 +31,6 @@ final class AppIconCache {
         }
     }
 
-    /// Shows the cached icon; fetches one when there is none or it is older than `maxAge`. A failed refresh keeps
-    /// the old icon.
     private func show(_ artwork: Artwork, page: URL) {
         guard loading.insert(artwork).inserted else { return }
         Task {
@@ -103,7 +94,6 @@ final class AppIconCache {
         return folder.appending(path: name, directoryHint: .notDirectory)
     }
 
-    /// Up to `AppStoreIcon.searchLimit` App Store apps for the query, in the App Store's order.
     func search(_ query: String) async throws -> [AppStoreIcon.App] {
         guard let url = AppStoreIcon.searchURL(query: query, country: Self.region) else { return [] }
         return try await AppStoreIcon.apps(from: Self.get(url))
@@ -126,15 +116,11 @@ private extension Artwork {
     }
 }
 
-/// An icon decoded off the main actor, ready to draw.
 private struct DecodedIcon: Sendable {
     let image: UIImage
-    /// The shorter side in pixels.
     let pixels: CGFloat
     let onTile: Bool
 
-    /// nil when the data is no image. A website icon goes on a light tile when it is small or its corners are
-    /// see-through; one that fills its square (most touch icons) is drawn to the edges, alpha channel or not.
     init?(_ data: Data, website: Bool) {
         guard let image = UIImage(data: data) else { return nil }
         self.image = image.preparingForDisplay() ?? image
@@ -142,7 +128,6 @@ private struct DecodedIcon: Sendable {
         onTile = website && (pixels < 120 || image.cgImage.map(Self.hasClearCorners) == true)
     }
 
-    /// Draws the image at 8×8 and looks at the alpha of the four corners.
     static func hasClearCorners(_ image: CGImage) -> Bool {
         guard [.first, .last, .premultipliedFirst, .premultipliedLast, .alphaOnly].contains(image.alphaInfo) else { return false }
         let side = 8
@@ -159,8 +144,6 @@ private struct DecodedIcon: Sendable {
     }
 }
 
-/// Finds a website's icon within `WebIcon`'s limits: the page's icon links, then the best icon that loads and is
-/// big enough, from the page's own site only, without cookies, `timeout` seconds for the whole lookup.
 private enum WebsiteIconFetch {
     static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -197,8 +180,6 @@ private enum WebsiteIconFetch {
         return nil
     }
 
-    /// A page or an icon: at most `maxRedirects` redirects within the site and `maxBytes` (an icon fails there).
-    /// A page is read up to its `</head>`, where the icon links end, or cut at `maxBytes`.
     private static func limited(_ url: URL, partial: Bool) async throws -> (Data, URL) {
         let request = URLRequest(url: url, timeoutInterval: WebIcon.timeout)
         let (bytes, response) = try await session.bytes(for: request, delegate: SameSiteRedirects(origin: url))
@@ -217,7 +198,6 @@ private enum WebsiteIconFetch {
     }
 }
 
-/// Follows at most `WebIcon.maxRedirects` redirects, and only within the site the request started on.
 private final class SameSiteRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     let origin: URL
     private var count = 0

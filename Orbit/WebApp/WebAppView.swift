@@ -3,23 +3,16 @@ import UIKit
 import EventKit
 import WebKit
 
-/// A web app's page, full bleed. The page may use the network over https and keeps its own storage
-/// (localStorage, IndexedDB) in a data store per app; the main frame never leaves the page: links open in Safari.
 struct WebAppView: View {
     let app: MiniAppManifest
-    /// What `orbit.executor` calls.
     let executor: ExecutorService
-    /// What `orbit.data.get({ source: "health" })` reads.
     let health: any WebHealth
-    /// The page's own `orbit.close()`.
     let close: () -> Void
-    /// The error screen's Close: leaves the app, like the bar's X.
     let exit: () -> Void
     @Environment(\.orbitTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.orbitSystemColumnWidth) private var systemColumnWidth
     @State private var phase = Phase.loading
-    /// Bumped by Retry: a new page with a fresh coordinator.
     @State private var attempt = 0
     @State private var showsSpinner = false
 
@@ -56,7 +49,6 @@ struct WebAppView: View {
                     }
             }
         }
-        // A page usually appears at once; the spinner only shows when it takes longer than 300 ms.
         .task(id: attempt) {
             showsSpinner = false
             try? await Task.sleep(for: .milliseconds(300))
@@ -111,7 +103,6 @@ private struct WebAppContainer: UIViewRepresentable {
         return coordinator.makeWebView(theme: theme)
     }
 
-    /// Only hands over new data and theme; the page never reloads for a SwiftUI update.
     func updateUIView(_ webView: WKWebView, context: Context) {
         let coordinator = context.coordinator
         coordinator.close = close
@@ -125,8 +116,6 @@ private struct WebAppContainer: UIViewRepresentable {
     }
 }
 
-/// Which open web apps have in-page history (pages that called history.pushState), so Orbit's Back steps back
-/// inside the page before it closes the app. With two pages of one app open, Back belongs to the newest.
 @MainActor @Observable
 final class WebAppHistory {
     static let shared = WebAppHistory()
@@ -240,8 +229,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         return webView
     }
 
-    /// An app's page never zooms and only bounces when it has something to scroll. WebKit resets the zoom
-    /// limits from the viewport on each load, so this runs again once the page is there.
+    // WebKit resets the zoom limits from the viewport on each load, so this runs again once the page is there.
     private static func lockZoom(_ scrollView: UIScrollView) {
         scrollView.minimumZoomScale = 1
         scrollView.maximumZoomScale = 1
@@ -266,8 +254,6 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         documentFailed(error)
     }
 
-    /// The page itself did not load. Cancellations are Orbit's own policy decisions (a link opened in Safari, a
-    /// reload replacing the load) and leave the page as it is.
     private func documentFailed(_ error: any Error) {
         let error = error as NSError
         let cancelled = (error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled)
@@ -277,7 +263,6 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         failed()
     }
 
-    /// Loads the live deployment; the view serves its files until the next load.
     private func load() {
         resources.resources = WebAppResources.resolve(app, store: .shared)
         guard let webView, let web = resources.resources.web, web.html.utf8.count <= MiniAppWeb.maxHTMLBytes else {
@@ -314,8 +299,6 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         changeObservers = []
     }
 
-    // MARK: Bridge
-
     func reply(to message: WKScriptMessage) async -> (Any?, String?) {
         guard isOwnPage(message) else { return (nil, WebBridgeError(.permissionDenied, "not this app's page").reply) }
         switch await bridge.handle(message.body) {
@@ -333,8 +316,6 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    /// Reminders, calendars or Health values changed (in this page, another app or on another device): tell the page
-    /// once per burst.
     private func dataChanged() {
         changeTask?.cancel()
         changeTask = Task { [weak self] in
@@ -344,8 +325,6 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    /// The native yes/no question before a delete. No answer (nothing to present on, another question open, the
-    /// alert could not be shown, the app closed) counts as no.
     private func ask(_ confirmation: WebConfirmation) async -> Bool {
         guard pendingQuestion?.isOpen != true, var presenter = webView?.window?.rootViewController else { return false }
         while let presented = presenter.presentedViewController, !presented.isBeingDismissed { presenter = presented }
@@ -360,20 +339,16 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    /// JS errors and unhandled rejections: name and position only, at most 20 a page.
     func report(_ message: WKScriptMessage) {
         guard isOwnPage(message), reportedErrors < 20, let report = WebAppErrorReport(message.body) else { return }
         reportedErrors += 1
         log.error("\(app.id): \(report.logLine)")
     }
 
-    /// The main frame of the page Orbit loaded, never a frame or a page navigated to.
     private func isOwnPage(_ message: WKScriptMessage) -> Bool {
         message.frameInfo.isMainFrame && message.webView === webView
             && message.frameInfo.securityOrigin.protocol == WebAppDocument.scheme && message.frameInfo.securityOrigin.host == app.id
     }
-
-    // MARK: Navigation
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         let target: WebNavigation.Target = action.targetFrame.map { $0.isMainFrame ? .mainFrame : .subframe } ?? .newWindow
@@ -405,7 +380,6 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         return response.response.url?.scheme == WebAppDocument.scheme && response.canShowMIMEType ? .allow : .cancel
     }
 
-    /// `window.open` and `target=_blank`: no second web view, the URL opens outside Orbit.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
         openOutside(action.request.url)
@@ -439,7 +413,6 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 }
 
-/// A delete confirmation on screen; the first answer resumes the waiting call, later ones do nothing.
 @MainActor
 private final class PendingQuestion {
     private(set) weak var alert: UIAlertController?
@@ -458,7 +431,6 @@ private final class PendingQuestion {
     }
 }
 
-/// The page's origin: serves one deployment's public files, 404 for anything else.
 @MainActor
 final class PackageSchemeHandler: NSObject, WKURLSchemeHandler {
     var resources: WebAppResources
@@ -483,7 +455,6 @@ final class PackageSchemeHandler: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
 }
 
-/// The user content controller keeps its handlers alive; these keep the coordinator weak.
 @MainActor
 private final class WeakReplyHandler: NSObject, WKScriptMessageHandlerWithReply {
     weak var target: WebAppCoordinator?

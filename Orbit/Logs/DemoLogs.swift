@@ -1,6 +1,5 @@
 import Foundation
 
-/// Made-up entries for `-OrbitDemoData`, covering every source and level.
 enum DemoLogs {
     static func entries(now: Date) -> [OrbitLogEntry] {
         func at(_ minutesAgo: Double) -> Date { now.addingTimeInterval(-minutesAgo * 60) }

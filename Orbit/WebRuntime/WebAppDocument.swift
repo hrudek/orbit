@@ -1,17 +1,12 @@
 import Foundation
 
-/// How Orbit loads a web app's page: Orbit's policy and look before any of the page's markup, and the
-/// `window.orbit` bridge as a user script. The page may use the network over https.
 enum WebAppDocument {
-    /// The page's origin. It serves only the installed package's public files (`WebAppResources`).
     static let scheme = "orbit-app"
 
     static func baseURL(for app: MiniAppManifest) -> URL {
         URL(string: "\(scheme)://\(app.id)/")!
     }
 
-    /// The identifier of the app's own website data store (localStorage, IndexedDB, cookies, cache): the same for
-    /// an app id on every launch, different between apps. Two FNV-1a 64-bit hashes of the id, as a version 8 UUID.
     static func dataStoreID(for app: MiniAppManifest) -> UUID {
         func fnv(_ seed: UInt64) -> UInt64 {
             var hash = seed
@@ -26,8 +21,6 @@ enum WebAppDocument {
                            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
     }
 
-    /// Open by default: the page may load scripts, styles, fonts, media and data over https (CDN libraries,
-    /// APIs), plus inline code, `data:` and `blob:`. Plain http stays off (App Transport Security blocks it anyway).
     static let contentSecurityPolicy = [
         "default-src 'self' https: data: blob:", "script-src 'self' https: 'unsafe-inline' 'unsafe-eval' data: blob:",
         "style-src 'self' https: 'unsafe-inline' data: blob:", "img-src 'self' https: data: blob:",
@@ -35,11 +28,8 @@ enum WebAppDocument {
         "frame-src https: data: blob: about:", "worker-src 'self' https: data: blob:",
     ].joined(separator: "; ")
 
-    /// The only viewport a page gets: device width, no zoom, edge to edge. `nativeScript` keeps it in place.
     static let viewport = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
 
-    /// What makes a page feel like an app, not a website, whatever its own CSS says: no text inflation, tap
-    /// highlight, long-press callout or drag, and selection only where the user types.
     static let systemStyle = """
     html{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;touch-action:manipulation}\
     *,*::before,*::after{-webkit-tap-highlight-color:transparent!important;-webkit-touch-callout:none!important;\
@@ -48,16 +38,12 @@ enum WebAppDocument {
     user-select:text!important;-webkit-touch-callout:default!important}
     """
 
-    /// Always first: the policy, the fixed viewport and the native rules.
     static let head = """
     <meta http-equiv="Content-Security-Policy" content="\(contentSecurityPolicy)">\
     <meta name="viewport" content="\(viewport)">\
     <style id="orbit-system">\(systemStyle)</style>
     """
 
-    /// Orbit's element defaults, before the page's own CSS; zero specificity so any page rule wins. Plain HTML
-    /// (headings, top-level lists, buttons, fields, progress, details, dialog) already looks native with them.
-    /// `web.baseStyle: false` leaves them out.
     static let baseCSS = """
     :where(*,*::before,*::after){box-sizing:border-box}\
     :where(html){background:transparent;color:var(--orbit-text);font-size:var(--orbit-font-size,17px);\
@@ -118,11 +104,6 @@ enum WebAppDocument {
 
     static let baseStyle = "<style id=\"orbit-base\">\(baseCSS)</style>"
 
-    /// Orbit's component kit (docs/orbit.d.ts lists the classes), always present: the system font, fallback theme
-    /// variables, safe-area helpers, layout helpers that adapt to the available width, and lists, cards, buttons,
-    /// fields, switches, segmented controls, stats, badges and sheets in Orbit's look. Zero specificity, after the
-    /// base style, so the page's own rules still win. Text sizes and layout widths are in em/rem, so they follow
-    /// Dynamic Type.
     static let kitCSS = """
     :where(.orbit-list,.orbit-row,.orbit-card,.orbit-button,.orbit-input,.orbit-checkbox,.orbit-switch,\
     .orbit-segmented,.orbit-search,.orbit-stat,.orbit-page){box-sizing:border-box}\
@@ -237,8 +218,6 @@ enum WebAppDocument {
 
     static let kitStyle = "<style id=\"orbit-kit\">\(kitCSS)</style>"
 
-    /// The user script that runs before the page: any viewport the page sets is overwritten with Orbit's, and
-    /// pinch gestures are swallowed, so a page can neither zoom nor forget the rules.
     static let nativeScript = #"""
     (() => {
       "use strict";
@@ -257,11 +236,8 @@ enum WebAppDocument {
     })();
     """#.replacingOccurrences(of: "__ORBIT_VIEWPORT__", with: viewport)
 
-    /// Content at least this wide (CSS px between the safe-area insets) gets `orbit-wide` on `<html>`.
     static let wideContentWidth = 600
 
-    /// The user script, after the bridge, that keeps `--orbit-content-width` (the width between the left and right
-    /// safe-area insets) and the `orbit-wide` class on `<html>` in step with the page on rotate, fold and theme changes.
     static let layoutScript = #"""
     (() => {
       "use strict";
@@ -278,8 +254,6 @@ enum WebAppDocument {
     })();
     """#.replacingOccurrences(of: "__ORBIT_WIDE__", with: String(wideContentWidth))
 
-    /// The page with Orbit's head in front of everything but the doctype. A `<meta>` before `<html>` still lands
-    /// in the head, so the policy applies before the page's first tag. `extraHead` goes in front of Orbit's head.
     static func prepare(_ web: MiniAppWeb, extraHead: String = "") -> String {
         let inserted = extraHead + head + (web.baseStyle == false ? "" : baseStyle) + kitStyle
         let html = web.html
@@ -291,8 +265,6 @@ enum WebAppDocument {
         return "<!DOCTYPE html>" + inserted + html
     }
 
-    /// The user script that defines `window.orbit` before the page runs. It carries only the app's name and the
-    /// theme, never live data: data comes as structured replies.
     static func bootstrapScript(app: MiniAppManifest, theme: WebAppTheme) -> String {
         let boot = JSONValue.object([
             "app": .object(["id": .string(app.id), "name": .string(app.name), "tint": .string(theme.tint)]),
@@ -305,10 +277,8 @@ enum WebAppDocument {
         return bridgeScript.replacingOccurrences(of: "__ORBIT_BOOT__", with: json).replacingOccurrences(of: "__ORBIT_HAPTICS__", with: haptics)
     }
 
-    /// The JavaScript to run when reminders or calendars changed.
     static let dataChanged = #"window.dispatchEvent(new Event("orbit-data-changed"));"#
 
-    /// The JavaScript to run when the theme changes.
     static func themeUpdate(_ theme: WebAppTheme) -> String {
         let json = (try? theme.json.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         return "window.__orbitSetTheme && window.__orbitSetTheme(\(json));"
@@ -416,10 +386,8 @@ enum WebAppDocument {
     """#
 }
 
-/// The theme a page gets as `orbit.theme` and as CSS variables (`--orbit-tint`, `--orbit-bg`, …).
 struct WebAppTheme: Equatable {
     var dark: Bool
-    /// CSS colors.
     var tint: String
     var background: String
     var surface: String
@@ -427,11 +395,8 @@ struct WebAppTheme: Equatable {
     var secondary: String
     var radius: Double
     var fontSize: Double
-    /// The insets the page should keep clear (status bar, Orbit's floating bar, home indicator), in points.
     var safeArea: (top: Double, right: Double, bottom: Double, left: Double)
 
-    /// The right inset a page keeps clear: on the iPhone Duo's inner display the system column, which the safe
-    /// area does not always report (in landscape it reads 0), so whichever is wider; elsewhere the safe area.
     static func rightInset(safeArea trailing: Double, systemColumn: Double) -> Double {
         max(trailing, systemColumn)
     }
@@ -465,7 +430,6 @@ struct WebAppTheme: Equatable {
     }
 }
 
-/// One JS error report from a page: kind, error name and position only, never its message, so no data reaches the log.
 struct WebAppErrorReport: Equatable {
     var kind: String
     var name: String

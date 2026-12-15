@@ -1,7 +1,5 @@
 import Foundation
 
-/// Reads a manifest out of a model reply: plain JSON, JSON in a Markdown fence, JSON between prose,
-/// or wrapped as `{"manifest": {…}}`.
 enum ManifestExtractor {
     enum Failure: Error, Equatable {
         case noJSON
@@ -28,7 +26,6 @@ enum ManifestExtractor {
         }
     }
 
-    /// A `{"missingData": {"data", "reason", "suggestedKey"}}` reply: the request needs data no key provides.
     static func missingData(from text: String) -> MissingData? {
         guard let object = jsonObject(in: text)?["missingData"], let data = object["data"]?.string,
               !data.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
@@ -36,13 +33,11 @@ enum ManifestExtractor {
                            suggestedKey: object["suggestedKey"]?.string.flatMap { $0.isEmpty ? nil : $0 })
     }
 
-    /// A `{"handOff": {"reason"}}` reply: the model finds the request too big and hands it to the coding agent.
     static func handOff(from text: String) -> HandOffToAgent? {
         guard let object = jsonObject(in: text)?["handOff"], object["web"] == nil else { return nil }
         return HandOffToAgent(reason: object["reason"]?.string ?? "")
     }
 
-    /// The first JSON object in `text` that parses; fenced code is preferred over the surrounding prose.
     static func jsonObject(in text: String) -> JSONValue? {
         for candidate in fencedBlocks(in: text) + [text[...]] {
             var start = candidate.startIndex
@@ -67,7 +62,6 @@ enum ManifestExtractor {
         }
     }
 
-    /// The `}` closing the `{` at `open`, skipping braces inside strings.
     private static func matchingBrace<S: StringProtocol>(in text: S, from open: S.Index) -> S.Index? {
         var depth = 0
         var inString = false

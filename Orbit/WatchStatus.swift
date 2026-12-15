@@ -2,7 +2,6 @@ import Observation
 import os
 import WatchConnectivity
 
-/// The paired watch's state, and the channel that sends it the mini-apps and the latest values.
 @MainActor
 @Observable
 final class WatchStatus: NSObject, WCSessionDelegate {
@@ -15,9 +14,7 @@ final class WatchStatus: NSObject, WCSessionDelegate {
     }
 
     private(set) var state = State.checking
-    /// Mini-apps that did not fit into what WatchConnectivity carries; the watch does not show them.
     private(set) var leftOut: [String] = []
-    /// The newest payload the watch has not received yet; sent once the session is active and the app installed.
     @ObservationIgnored private var pending: WatchPayload?
 
     func start() {
@@ -72,7 +69,7 @@ final class WatchStatus: NSObject, WCSessionDelegate {
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
 
-    /// iOS deactivates the session when the user switches watches; the next one needs a new activation.
+    // iOS deactivates the session when the user switches watches; the next one needs a new activation.
     nonisolated func sessionDidDeactivate(_ session: WCSession) {
         session.activate()
     }

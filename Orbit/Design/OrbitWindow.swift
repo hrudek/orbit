@@ -1,14 +1,10 @@
 import SwiftUI
 
-/// A standalone app window over the wallpaper: a header with close, icon, name and status line, the
-/// window's own actions (Edit, More), and its content on a nearly opaque surface tinted by the app's color.
-/// Apps, Settings and the settings pages open in one; mini-apps open full screen (`MiniAppScreen`).
 struct OrbitWindow<Actions: View, Content: View>: View {
     let title: String
     var subtitle: String?
     let icon: Icon
     var tint: Color?
-    /// "Close" (xmark) at the top of the stack, "Back" (chevron) on top of another window.
     var closeIsBack = false
     let close: () -> Void
     @ViewBuilder var actions: Actions
@@ -39,8 +35,6 @@ struct OrbitWindow<Actions: View, Content: View>: View {
     }
 
     @ViewBuilder private var header: some View {
-        // One row: icon and title on the left, the window's actions and close on the right. A back chevron
-        // stays on the left, before the icon, where back always is.
         HStack(spacing: 8) {
             if closeIsBack {
                 closeButton
@@ -102,7 +96,6 @@ extension OrbitWindow where Actions == EmptyView {
     }
 }
 
-/// The round "More" (ellipsis) label for a window's menu.
 struct OrbitMoreLabel: View {
     @Environment(\.orbitTheme) private var theme
 
@@ -116,13 +109,6 @@ struct OrbitMoreLabel: View {
     }
 }
 
-/// The iPhone Duo's system bar: the right column on the inner display, a top bar on the cover display. Apps can
-/// only place system toolbar items there. Orbit puts at most three symbol-only items in it: Home while a window is
-/// pushed, Back next to it only when it does something else (pops to another window, or steps back inside a web
-/// app), and while typing the item that hides the keyboard. A full-screen mini-app puts its own actions
-/// (`leading`) before Home, in place of its header bar. Nothing else. Where there is no system bar (other iPhones)
-/// the navigation bar stays hidden, since windows carry their own Close, and there is no hide-keyboard item: a tap
-/// on the empty surface or a scroll hides the keyboard.
 struct SystemColumnToolbar<Leading: View>: ViewModifier {
     let visible: Bool
     let canGoHome: Bool
@@ -159,7 +145,6 @@ struct SystemColumnToolbar<Leading: View>: ViewModifier {
     }
 }
 
-/// A sheet's items in the Duo's system bar: Home, and hide-keyboard while the keyboard is up.
 struct SheetHomeItems: ToolbarContent {
     let home: () -> Void
     let keyboardVisible: Bool
@@ -182,10 +167,7 @@ extension SystemColumnToolbar where Leading == EmptyView {
     }
 }
 
-/// Whether this iPhone is an iPhone Duo, whose system bar hosts `.topBarTrailing` items on every display and in
-/// every orientation: a column on the inner display, a top bar on the cover display. iOS has no API for it, so
-/// Orbit knows the Duo's hardware identifier, the Duo simulator says so by name, and any other device counts once
-/// its inner display's column has been seen.
+// iOS has no API that tells an iPhone Duo apart: Orbit matches its hardware identifier and the simulator's name.
 enum SystemBar {
     private static let seenKey = "orbit.systemBarSeen"
 
@@ -193,18 +175,15 @@ enum SystemBar {
         isDuoHardware || UserDefaults.standard.bool(forKey: seenKey)
     }
 
-    /// Detected from the hardware itself, so there is nothing to reset.
     static var isDuoHardware: Bool {
         ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.contains("Duo") == true
             || DeviceInfo.duoIdentifiers.contains(DeviceInfo.hardwareIdentifier)
     }
 
-    /// Called when the layout finds the inner display's column; remembered for the cover display and later launches.
     static func columnSeen() {
         UserDefaults.standard.set(true, forKey: seenKey)
     }
 
-    /// Forgets the seen column, for example one restored from another iPhone's backup.
     static func resetDetection() {
         UserDefaults.standard.removeObject(forKey: seenKey)
     }

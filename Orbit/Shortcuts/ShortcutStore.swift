@@ -3,8 +3,6 @@ import Foundation
 import os
 #endif
 
-/// The shortcuts as one JSON file (`Shortcuts.json`) in the App Group, next to the mini-apps' folder.
-/// Shortcuts stay on this iPhone for now; Executor does not sync them yet.
 struct ShortcutStore: Sendable {
     static let formatVersion = 1
     let file: URL
@@ -22,7 +20,6 @@ struct ShortcutStore: Sendable {
         var shortcuts: [Lenient]
     }
 
-    /// One entry that may not decode (a newer format): skipped, not fatal for the rest.
     private struct Lenient: Codable {
         var shortcut: AppShortcut?
 
@@ -39,7 +36,6 @@ struct ShortcutStore: Sendable {
         }
     }
 
-    /// All readable shortcuts, by name. A missing file is no shortcuts.
     func all() -> [AppShortcut] {
         guard let data = try? Data(contentsOf: file) else { return [] }
         do {
@@ -58,7 +54,6 @@ struct ShortcutStore: Sendable {
         all().first { $0.id == id }
     }
 
-    /// Adds the shortcut, or replaces the one with its id.
     func save(_ shortcut: AppShortcut) throws {
         var shortcuts = all()
         if let index = shortcuts.firstIndex(where: { $0.id == shortcut.id }) {

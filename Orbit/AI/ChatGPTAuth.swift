@@ -3,17 +3,12 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// "Sign in with ChatGPT" the way Codex CLI does it (openai/codex, `codex-rs/login/src/device_code_auth.rs`):
-/// a device code from auth.openai.com with Codex's public client id, polled until the person confirms it,
-/// then the returned authorization code exchanged with the PKCE verifier the server hands back.
-/// OpenAI does not offer this flow to third-party apps officially; it may change without notice.
 enum ChatGPTAuth {
     static let clientID = "app_EMoamEEZ73f0CkXaXp7hrann"
     static let issuer = URL(string: "https://auth.openai.com")!
     static let verificationURL = URL(string: "https://auth.openai.com/codex/device")!
     static let deviceRedirectURI = "https://auth.openai.com/deviceauth/callback"
     static let loginTimeout: TimeInterval = 15 * 60
-    /// The JWT claim that carries the ChatGPT account and plan.
     static let authClaim = "https://api.openai.com/auth"
 
     static var userCodeURL: URL { issuer.appending(path: "api/accounts/deviceauth/usercode") }
@@ -43,7 +38,6 @@ enum ChatGPTAuth {
         case authorized(code: String, verifier: String)
     }
 
-    /// 403 and 404 mean the person has not confirmed the code yet.
     static func pollResult(status: Int, data: Data) throws -> PollResult {
         let json = try? JSONValue.decode(data)
         if status == 200 {
@@ -72,7 +66,6 @@ enum ChatGPTAuth {
         ])
     }
 
-    /// JSON, as Codex sends it (`TokenEncoding::Json` in `request_chatgpt_token_refresh`).
     static func refreshRequest(refreshToken: String) throws -> URLRequest {
         try jsonRequest(tokenURL, [
             "client_id": .string(clientID),
@@ -81,8 +74,6 @@ enum ChatGPTAuth {
         ])
     }
 
-    /// A token response from the exchange or a refresh. A refresh may omit the refresh token or id token:
-    /// the previous values stay.
     static func credentials(from data: Data, now: Date, previous: ChatGPTCredentials? = nil) throws -> ChatGPTCredentials {
         guard let json = try? JSONValue.decode(data), let access = json["access_token"]?.string, !access.isEmpty,
               let refresh = json["refresh_token"]?.string ?? previous?.refreshToken else {
@@ -108,7 +99,6 @@ enum ChatGPTAuth {
         )
     }
 
-    /// The payload of a JWT, unverified: only read for the account id, expiry and display details.
     static func claims(ofJWT token: String) -> JSONValue? {
         let parts = token.split(separator: ".")
         guard parts.count >= 2 else { return nil }
@@ -117,7 +107,6 @@ enum ChatGPTAuth {
         return Data(base64Encoded: base64).flatMap { try? JSONValue.decode($0) }
     }
 
-    /// The refresh token is dead for good (Codex: 401, `invalid_grant`, or an expired, reused or revoked token).
     static func isPermanentRefreshFailure(status: Int, body: Data) -> Bool {
         let error = (try? JSONValue.decode(body))?["error"]
         let code = (error?["code"]?.string ?? error?.string)?.lowercased()
@@ -150,13 +139,10 @@ enum ChatGPTAuth {
 
 struct ChatGPTDeviceCode: Equatable, Sendable {
     var deviceAuthID: String
-    /// What the person types on the verification page.
     var userCode: String
-    /// Seconds between polls.
     var interval: Int
 }
 
-/// The signed-in ChatGPT account. Lives only in the Keychain, as JSON under the `chatgpt` provider.
 struct ChatGPTCredentials: Codable, Equatable, Sendable {
     var accessToken: String
     var refreshToken: String
@@ -182,9 +168,7 @@ enum ChatGPTAuthError: Error, Equatable, LocalizedError {
     }
 }
 
-/// The device-code login: `start` shows the code, `complete` polls until it is confirmed and returns the tokens.
-/// iOS suspends Orbit while another app is in front, which drops requests in flight; such errors only mean
-/// "poll again".
+// iOS suspends Orbit while another app is in front, which drops requests in flight; such errors only mean "poll again".
 struct ChatGPTDeviceLogin: Sendable {
     var http: any HTTPClient = URLSessionHTTPClient(passesURLErrors: true)
     var now: @Sendable () -> Date = { .now }
@@ -196,7 +180,6 @@ struct ChatGPTDeviceLogin: Sendable {
         .cannotFindHost, .dnsLookupFailed, .internationalRoamingOff, .callIsActive, .secureConnectionFailed,
     ]
 
-    /// A dropped or suspended connection; `cancelled` counts unless the login itself was cancelled.
     static func isTransient(_ error: any Error) -> Bool {
         guard let error = error as? URLError else { return false }
         if error.code == .cancelled { return !Task.isCancelled }
@@ -215,7 +198,6 @@ struct ChatGPTDeviceLogin: Sendable {
         try await givingUp { try await poll(until: code) }
     }
 
-    /// A URL error that ends the login: a cancellation when the login was cancelled, otherwise `AIError.network`.
     private func givingUp<T>(_ body: () async throws -> T) async throws -> T {
         do {
             return try await body()
@@ -266,14 +248,12 @@ struct ChatGPTDeviceLogin: Sendable {
     }
 }
 
-/// Lets a waiting poll run at once, for example when Orbit comes back to the foreground.
 final class ChatGPTPollWaker: @unchecked Sendable {
     private let lock = NSLock()
     private var poked = false
 
     func poke() { lock.withLock { poked = true } }
 
-    /// Sleeps up to `seconds` in one-second steps and returns early after `poke()`.
     func sleep(_ seconds: Int, step: @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(1)) }) async throws {
         for _ in 0..<max(seconds, 1) {
             if lock.withLock({ defer { poked = false }; return poked }) { return }
@@ -282,7 +262,6 @@ final class ChatGPTPollWaker: @unchecked Sendable {
     }
 }
 
-/// Serializes refreshes: a refresh token works once, so parallel requests share one refresh.
 actor ChatGPTRefreshGate {
     static let shared = ChatGPTRefreshGate()
     private var running: Task<ChatGPTCredentials, any Error>?
@@ -296,13 +275,11 @@ actor ChatGPTRefreshGate {
     }
 }
 
-/// The stored ChatGPT login, refreshed shortly before it expires or after a 401.
 struct ChatGPTSession: Sendable {
     var keys: any APIKeyStore
     var http: any HTTPClient = URLSessionHTTPClient()
     var now: @Sendable () -> Date = { .now }
     var gate: ChatGPTRefreshGate = .shared
-    /// Refresh this long before the access token expires.
     static let refreshMargin: TimeInterval = 120
 
     func stored() -> ChatGPTCredentials? {
@@ -324,7 +301,6 @@ struct ChatGPTSession: Sendable {
         return try await refresh(stale: stored)
     }
 
-    /// Refreshes `stale`, unless another request has already replaced it.
     func refresh(stale: ChatGPTCredentials) async throws -> ChatGPTCredentials {
         try await gate.run {
             guard let current = stored() else { throw AIError.unauthorized(.chatgpt) }

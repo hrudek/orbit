@@ -1,40 +1,31 @@
 import Foundation
 
-/// A well-known app and the link that opens it, for suggestions and auto-fill.
 struct ShortcutCatalogEntry: Hashable, Sendable, Identifiable {
     let id: String
     let name: String
-    /// Other names people use, in English and German ("Kalender", "Twitter").
     var aliases: [String] = []
-    /// What opens the app, e.g. `spotify://`.
     let url: String
     let symbol: String
     let tint: MiniAppColor
-    /// The app in the App Store, for its icon (checked against the app's bundle id); nil when it is not there.
     var appStoreID: Int?
-    /// false: the scheme comes from common lists, not from the app's own documentation or source, and may change.
     var verified = true
 
     var scheme: String {
         String(url.prefix { $0 != ":" }).lowercased()
     }
 
-    /// A shortcut for this app.
     func shortcut(id: String) -> AppShortcut {
         AppShortcut(id: id, name: name, icon: symbol, tint: tint, target: .url(url), catalogID: self.id)
     }
 }
 
-/// The apps Orbit knows a link for. Their schemes are listed in `LSApplicationQueriesSchemes` (project.yml), so
-/// `canOpenURL` can tell whether each is installed; iOS allows at most 50 there.
+// The schemes are listed in `LSApplicationQueriesSchemes` (project.yml); iOS allows at most 50 there.
 enum ShortcutCatalog {
     static let maxQuerySchemes = 50
 
     static let entries: [ShortcutCatalogEntry] = [
-        // The scheme Orbit's fallback uses: a shortcut in the Shortcuts app opens any app.
         .init(id: "shortcuts", name: "Shortcuts", aliases: ["Kurzbefehle"], url: "shortcuts://",
               symbol: "square.stack.3d.up.fill", tint: .named(.indigo), appStoreID: 1462947752),
-        // Apple
         .init(id: "mail", name: "Mail", aliases: ["E-Mail", "Email"], url: "message://",
               symbol: "envelope.fill", tint: .named(.blue), appStoreID: 1108187098),
         .init(id: "messages", name: "Messages", aliases: ["Nachrichten", "iMessage", "SMS"], url: "sms:",
@@ -64,7 +55,7 @@ enum ShortcutCatalog {
         .init(id: "app-store", name: "App Store", url: "itms-apps://", symbol: "arrow.down.app.fill", tint: .named(.blue)),
         .init(id: "books", name: "Books", aliases: ["Bücher"], url: "ibooks://",
               symbol: "book.fill", tint: .named(.orange), appStoreID: 364709193),
-        // Others. T3 Code: the production iOS app's scheme, from pingdotgg/t3code `apps/mobile/app.config.ts`.
+        // From pingdotgg/t3code `apps/mobile/app.config.ts`.
         .init(id: "t3-code", name: "T3 Code", aliases: ["T3", "T3Code"], url: "t3code://",
               symbol: "chevron.left.forwardslash.chevron.right", tint: .named(.purple), appStoreID: 6787819824),
         .init(id: "spotify", name: "Spotify", url: "spotify://",
@@ -128,7 +119,6 @@ enum ShortcutCatalog {
               appStoreID: 6448311069, verified: false),
     ]
 
-    /// The schemes for `LSApplicationQueriesSchemes`, in catalog order.
     static var querySchemes: [String] {
         var seen = Set<String>()
         return entries.map(\.scheme).filter { seen.insert($0).inserted }
@@ -138,8 +128,6 @@ enum ShortcutCatalog {
         entries.first { $0.id == id }
     }
 
-    /// The app a name means: its name or an alias ("T3 Code", "die iOS-Files-App", "Kalender"), then a prefix
-    /// ("Spoti") or one typo ("Spotfy").
     static func entry(named text: String) -> ShortcutCatalogEntry? {
         if let exact = entry(exactly: text) { return exact }
         let query = key(text)
@@ -152,20 +140,17 @@ enum ShortcutCatalog {
         return close.count == 1 ? close[0] : nil
     }
 
-    /// The app with this name or alias, without the prefix and typo matching of `entry(named:)`.
     static func entry(exactly text: String) -> ShortcutCatalogEntry? {
         let query = key(text)
         guard !query.isEmpty else { return nil }
         return entries.first { keys($0).contains(query) }
     }
 
-    /// The entry whose link has this URL's scheme.
     static func entry(for url: URL) -> ShortcutCatalogEntry? {
         guard let scheme = url.scheme?.lowercased() else { return nil }
         return entries.first { $0.scheme == scheme }
     }
 
-    /// The add sheet's list: every entry, or those whose name or alias contains the query.
     static func search(_ query: String) -> [ShortcutCatalogEntry] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return entries.filter { $0.id != "shortcuts" } }
@@ -174,9 +159,6 @@ enum ShortcutCatalog {
         }
     }
 
-    /// The names closest to an unknown one, for "Did you mean …?": the name or alias that was nearest, in the
-    /// catalog's spelling ("Fles" suggests Files). Never added without a yes: a near name may
-    /// be another app.
     static func closest(to text: String, limit: Int = 2) -> [String] {
         let words = PromptWords(text).all.filter { !ignored.contains($0) }
         let queries = Set([words.joined()] + words).filter { $0.count >= 3 }
@@ -198,7 +180,6 @@ enum ShortcutCatalog {
         return found.sorted { $0.distance < $1.distance }.prefix(limit).map(\.name)
     }
 
-    /// A name as one lowercase word without "app", articles and platform words: "die iOS-Files-App" is `files`.
     static func key(_ text: String) -> String {
         PromptWords(text).all.filter { !ignored.contains($0) }.joined()
     }

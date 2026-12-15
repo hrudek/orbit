@@ -2,8 +2,6 @@ import Foundation
 import HealthKit
 import os
 
-/// Reads the `health.*` keys of `DataCatalog` (except the step counter's `health.steps.*`) from
-/// HealthKit, for the app and for widgets. HKHealthStore is thread-safe.
 final class HealthReader: @unchecked Sendable {
     let store = HKHealthStore()
 
@@ -11,7 +9,6 @@ final class HealthReader: @unchecked Sendable {
         HKHealthStore.isHealthDataAvailable()
     }
 
-    /// Every type a mini-app can read. Types this iOS version does not know are left out.
     static var readTypes: Set<HKObjectType> {
         var types = Set<HKObjectType>(DataCatalog.healthTypes.compactMap(sampleType))
         types.formUnion([HKQuantityType(.stepCount), HKCategoryType(.sleepAnalysis), HKObjectType.workoutType(),
@@ -22,8 +19,6 @@ final class HealthReader: @unchecked Sendable {
         return types
     }
 
-    /// Medications and vision prescriptions: iOS shares them only through its per-object sheet, one
-    /// request per type, never with `readTypes`.
     static var perObjectTypes: [HKObjectType] {
         [HKObjectType.userAnnotatedMedicationType(), HKObjectType.visionPrescriptionType()]
     }
@@ -50,7 +45,6 @@ final class HealthReader: @unchecked Sendable {
         }
     }
 
-    /// The sample types behind these keys, to observe for new data.
     static func sampleTypes(for sources: [HealthSource]) -> Set<HKSampleType> {
         Set(sources.flatMap { source -> [HKSampleType] in
             switch source {
@@ -70,13 +64,10 @@ final class HealthReader: @unchecked Sendable {
         })
     }
 
-    /// Asks once for read access to every type; iOS shows its own sheet.
     func requestAuthorization() async throws {
         try await store.requestAuthorization(toShare: [], read: Self.readTypes)
     }
 
-    /// "Medikamente & Sehhilfen freigeben": iOS shows one sheet per type where the owner picks
-    /// each medication and prescription to share. A failing request does not stop the next.
     func requestPerObjectAuthorization() async {
         await Self.requestEach(Self.perObjectTypes) { [store] type in
             try await store.requestPerObjectReadAuthorization(for: type, predicate: nil)
@@ -93,8 +84,6 @@ final class HealthReader: @unchecked Sendable {
         }
     }
 
-    /// A dose's state for the `health.medications.today.*` counts: only a reminder nobody answered is
-    /// missed; a dose that is not logged yet is still open.
     static func doseStatus(_ status: HKMedicationDoseEvent.LogStatus) -> MedicationDose.Status {
         switch status {
         case .taken: .taken
@@ -104,20 +93,15 @@ final class HealthReader: @unchecked Sendable {
         }
     }
 
-    /// Whether the app already asked for every type. HealthKit never tells whether reading was
-    /// allowed: a denied type reads like one without data.
+    // HealthKit never tells whether reading was allowed: a denied type reads like one without data.
     func authorizationRequested() async -> Bool {
         (try? await store.statusForAuthorizationRequest(toShare: [], read: Self.readTypes)) == .unnecessary
     }
 
-    /// The values of these keys at `now`. A key without data is left out; a key whose query fails
-    /// (the device is locked, access is denied) too.
     func points(for sources: [String: HealthSource], now: Date = .now, calendar: Calendar = .autoupdatingCurrent) async -> [String: DataPoint] {
         await read(sources, now: now, calendar: calendar).points
     }
 
-    /// The values of these keys at `now`, and the keys whose query failed (locked device, HealthKit error): those
-    /// say nothing about whether data exists. Characteristics never count as read, their errors are not reported.
     func read(_ sources: [String: HealthSource], now: Date = .now, calendar: Calendar = .autoupdatingCurrent) async -> HealthRead {
         let failures = FailedReads()
         let points = await Self.$failures.withValue(failures) { await values(for: sources, now: now, calendar: calendar) }
@@ -163,8 +147,6 @@ final class HealthReader: @unchecked Sendable {
         if families.contains("visionPrescription") { points.merge(await visionPrescriptions(windows), uniquingKeysWith: { $1 }) }
         return points.filter { sources[$0.key] != nil }
     }
-
-    // MARK: Quantities and categories
 
     private func read(_ type: HealthType, _ keys: [(String, HealthAggregation)], windows: HealthWindows) async -> [String: DataPoint] {
         guard let sampleType = Self.sampleType(for: type) else { return [:] }
@@ -237,7 +219,6 @@ final class HealthReader: @unchecked Sendable {
                 .flatMap { HealthKitNames.categoryValueText(typeID: type.id, value: $0.value) }.map(DataValue.text)
         }
         let range = windows.range(for: aggregation)
-        // latestDate asks HealthKit for the newest entry that counts, however many ignored ones came after it.
         var predicates: [NSPredicate] = []
         if case .category(let countValues, let ignoreValues, _) = type.sample {
             if let countValues {
@@ -256,8 +237,6 @@ final class HealthReader: @unchecked Sendable {
         let entries = try await query.result(for: store).map { CategoryEntry(start: $0.startDate, end: $0.endDate, value: $0.value) }
         return HealthAggregates.category(type, aggregation, entries: entries, windows: windows)
     }
-
-    // MARK: Sleep, workouts, activity, profile
 
     private func sleep(_ windows: HealthWindows) async -> [String: DataPoint] {
         let start = windows.calendar.date(byAdding: .day, value: -8, to: windows.todayStart) ?? windows.weekAgoStart
@@ -396,7 +375,6 @@ final class HealthReader: @unchecked Sendable {
         return points
     }
 
-    /// The newest sample of `type`, or nil.
     private func latest(_ type: HKSampleType) async throws -> HKSample? {
         try await HKSampleQueryDescriptor(predicates: [.sample(type: type, predicate: nil)],
                                           sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)],
@@ -449,7 +427,6 @@ final class HealthReader: @unchecked Sendable {
         return points
     }
 
-    /// Shared medications and their doses of today; nothing when none is shared.
     private func medications(_ windows: HealthWindows) async -> [String: DataPoint] {
         do {
             let medications = try await HKUserAnnotatedMedicationQueryDescriptor(predicate: nil, limit: nil).result(for: store)
@@ -511,7 +488,6 @@ final class HealthReader: @unchecked Sendable {
     }
 }
 
-/// The keys and families whose query failed during one `HealthReader.read`.
 private final class FailedReads: @unchecked Sendable {
     var keys: Set<String> = []
     var families: Set<String> = []

@@ -1,9 +1,7 @@
 import UIKit
 import WebKit
 
-/// `PageRendering` in throwaway web views, one per viewport, behind Orbit's window and outside the screen. Each has
-/// its own non-persistent data store, a content rule list and policy that close the network, and `ProbeWebSystem`
-/// behind `window.orbit`. Runs only while Orbit is in the foreground: in the background WebKit may not run pages.
+// In the background WebKit may not run pages, so the probe runs only while Orbit is in the foreground.
 struct WebRenderProbe: PageRendering {
     func render(_ app: MiniAppManifest, files: [String: OrbitPackage.PublicFile]) async throws -> [RenderProbeReport] {
         try await Self.run(app, files: files)
@@ -58,7 +56,6 @@ private final class RenderProbePage: NSObject, WKNavigationDelegate, WKUIDelegat
     private var loaded = false
     private var load: CheckedContinuation<Void, any Error>?
     private var script: CheckedContinuation<String, any Error>?
-    /// Executor calls: the probe never answers them while the page runs.
     private var held: [CheckedContinuation<Void, Never>] = []
     private var waitsOnExecutor = false
 
@@ -150,8 +147,6 @@ private final class RenderProbePage: NSObject, WKNavigationDelegate, WKUIDelegat
         }
     }
 
-    // MARK: Bridge
-
     func reply(to message: WKScriptMessage) async -> (Any?, String?) {
         guard message.frameInfo.isMainFrame, message.webView === webView else {
             return (nil, WebBridgeError(.permissionDenied, "not this app's page").reply)
@@ -174,8 +169,6 @@ private final class RenderProbePage: NSObject, WKNavigationDelegate, WKUIDelegat
             return (nil, error.reply)
         }
     }
-
-    // MARK: Navigation
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         let target: WebNavigation.Target = action.targetFrame.map { $0.isMainFrame ? .mainFrame : .subframe } ?? .newWindow
@@ -210,7 +203,6 @@ private final class RenderProbePage: NSObject, WKNavigationDelegate, WKUIDelegat
         documentFailed(error)
     }
 
-    /// Cancellations are the probe's own policy decisions (a link, a reload) and leave the load as it is.
     private func documentFailed(_ error: any Error) {
         let error = error as NSError
         guard error.domain != NSURLErrorDomain || error.code != NSURLErrorCancelled, error.domain != "WebKitErrorDomain" || error.code != 102,
@@ -239,7 +231,6 @@ private final class RenderProbePage: NSObject, WKNavigationDelegate, WKUIDelegat
     }
 }
 
-/// The user content controller keeps its handlers alive; this keeps the page weak.
 @MainActor
 private final class ProbeReplyHandler: NSObject, WKScriptMessageHandlerWithReply {
     weak var page: RenderProbePage?
@@ -254,7 +245,6 @@ private final class ProbeReplyHandler: NSObject, WKScriptMessageHandlerWithReply
     }
 }
 
-/// The bridge script needs `orbitLog`; the probe's own collector already records errors with their message.
 @MainActor
 private final class IgnoredMessages: NSObject, WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {}

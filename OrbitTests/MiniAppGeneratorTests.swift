@@ -1,16 +1,13 @@
 import Foundation
 import Testing
 
-/// Answers with scripted replies and records every conversation it was sent.
 final class FakeProvider: AIProvider, @unchecked Sendable {
     private let lock = NSLock()
     private var replies: [String]
     private(set) var conversations: [AIConversation] = []
     var delay: Duration?
     var ignoresCancellation = false
-    /// Thrown by the next replies, one each.
     var errors: [any Error] = []
-    /// Thrown by every reply after this many.
     var failsAfter: Int?
 
     init(_ replies: [String]) {
@@ -184,7 +181,6 @@ struct MiniAppGeneratorTests {
         for action in ActionCatalog.actions {
             #expect(slim.contains(action.id))
         }
-        // The schema is sent compact, and the slim prompt is far smaller.
         #expect(full.contains("{\"$defs\":{"))
         #expect(slim.utf8.count + 20_000 < full.utf8.count)
         #expect(prompt.schema(interactive: false)["$defs"]?["invocation"]?["allOf"] == nil)
@@ -218,7 +214,6 @@ struct MiniAppGeneratorTests {
     }
 }
 
-/// Web apps (formatVersion 2): which requests get them, their prompt and schema, validation and the one repair round.
 struct WebAppGenerationTests {
     let prompt = MiniAppPrompt(formatDocument: "FORMAT", schema: ["type": "object"])
 
@@ -305,7 +300,6 @@ struct WebAppGenerationTests {
         #expect(tool["properties"]?["dataBindings"]?["items"]?["enum"] == ["calendar.today.count", "reminders.open.count"])
         let required = tool["required"]?.array ?? []
         #expect(required.contains(.string("web")) && !required.contains(.string("layout")))
-        // The layout prompt is unchanged.
         #expect(prompt.system(format: .layout, interactive: true) == prompt.system(interactive: true))
         #expect(prompt.schema(format: .layout, interactive: false) == prompt.schema(interactive: false))
     }

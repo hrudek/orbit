@@ -1,24 +1,17 @@
 import Foundation
 
-/// A website's own icon for a web-link shortcut, found in the page's HTML on the site itself (no favicon service):
-/// the largest `apple-touch-icon`, then `/apple-touch-icon.png`, then other icons. Icons smaller than
-/// `minimumPixels` and SVGs are skipped.
 enum WebIcon {
-    /// Smaller icons look blurry on the launcher.
     static let minimumPixels = 64
     static let maxBytes = 1_000_000
     static let timeout: TimeInterval = 5
     static let maxRedirects = 3
 
-    /// One `<link>` the page declares an icon with.
     struct Link: Equatable, Sendable {
         var url: URL
         var touch: Bool
-        /// The largest side `sizes` names; nil when it names none.
         var size: Int?
     }
 
-    /// The icon `<link>`s in the page, resolved against `base` (and the page's `<base href>`).
     static func links(in html: String, base: URL) -> [Link] {
         var base = base
         for tag in tags("base", in: html) {
@@ -34,8 +27,6 @@ enum WebIcon {
         }
     }
 
-    /// The URLs to try, best first: touch icons by size (unknown sizes count as 180), `/apple-touch-icon.png`, then
-    /// other icons that are big enough or do not say, by size. Only `page`'s own site; each URL once.
     static func candidates(_ links: [Link], page: URL) -> [URL] {
         let touch = links.filter(\.touch).sorted { ($0.size ?? 180) > ($1.size ?? 180) }.map(\.url)
         let fallback = URL(string: "/apple-touch-icon.png", relativeTo: page)?.absoluteURL
@@ -45,7 +36,6 @@ enum WebIcon {
         return (touch + [fallback].compactMap { $0 } + icons).filter { sameSite($0, page) && seen.insert($0).inserted }
     }
 
-    /// The host the cache keys a site's icon by: "www.github.com" and "github.com" share one.
     static func host(of url: URL) -> String? {
         guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""), var host = url.host()?.lowercased(),
               !host.isEmpty else { return nil }
@@ -53,14 +43,11 @@ enum WebIcon {
         return host
     }
 
-    /// The same site: one host, with or without `www.`, or a subdomain of the page's ("gist.github.com" for
-    /// "github.com"). Never a parent domain, which may be shared ("github.io" for "someone.github.io").
     static func sameSite(_ url: URL, _ page: URL) -> Bool {
         guard let other = host(of: url), let site = host(of: page) else { return false }
         return other == site || other.hasSuffix("." + site)
     }
 
-    /// Whether the page read so far ends with `</head>`, any case: the icon links come before it.
     static func endsHead(_ data: Data) -> Bool {
         let tail = data.suffix(7)
         return tail.count == 7 && String(decoding: tail, as: UTF8.self).lowercased() == "</head>"
@@ -70,7 +57,6 @@ enum WebIcon {
         type?.lowercased().contains("svg") == true || url.pathExtension.lowercased() == "svg"
     }
 
-    /// "180x180" or "16x16 32x32" is 180 or 32; "any" or nothing is nil.
     static func largestSize(_ sizes: String?) -> Int? {
         sizes?.lowercased().split(whereSeparator: \.isWhitespace).compactMap { size in
             let sides = size.split(separator: "x").compactMap { Int($0) }
@@ -78,7 +64,6 @@ enum WebIcon {
         }.max()
     }
 
-    /// The attributes of every `<name …>` tag, lowercased names, values unquoted. Enough for `<link>` and `<base>`.
     static func tags(_ name: String, in html: String) -> [[String: String]] {
         var result: [[String: String]] = []
         var rest = html[...]
@@ -132,15 +117,12 @@ enum WebIcon {
     }
 }
 
-/// Where a shortcut's real icon comes from, as the cache keys it.
 enum Artwork: Hashable, Sendable {
     case appStore(Int)
-    /// A website's icon, by `WebIcon.host(of:)`.
     case website(String)
 }
 
 extension AppShortcut {
-    /// The real icon that shows instead of `icon`: the chosen or catalog App Store app's, else a web link's site icon.
     var artwork: Artwork? {
         if let id = appIconID { return .appStore(id) }
         guard showsAppIcon, case .url = target, let url, let host = WebIcon.host(of: url) else { return nil }

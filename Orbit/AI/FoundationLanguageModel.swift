@@ -2,8 +2,6 @@
 import Foundation
 import FoundationModels
 
-/// `SystemLanguageModel.default` with guided generation: the reply always has the draft's shape,
-/// with keys and colors from fixed lists.
 struct FoundationLanguageModel: OnDeviceLanguageModel {
     var availability: OnDeviceAvailability {
         switch SystemLanguageModel.default.availability {

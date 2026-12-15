@@ -1,14 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// Which shortcut the sheet edits: a new one (nil) or this one.
 struct ShortcutEditorRequest: Identifiable {
     let id = UUID()
     let shortcut: AppShortcut?
 }
 
-/// Adds or edits a shortcut to another app: pick a known app (with whether it is installed), or type a link, or
-/// name a shortcut in the Shortcuts app; then name, icon and color.
 struct ShortcutEditor: View {
     enum Kind: Hashable {
         case link, shortcutsApp
@@ -93,7 +90,6 @@ struct ShortcutEditor: View {
         }
     }
 
-    /// Saves the draft and closes the sheet only when that worked; on failure the fields stay as they are.
     private func commit() {
         guard let draft else { return }
         do {
@@ -217,19 +213,16 @@ struct ShortcutEditor: View {
         }
     }
 
-    /// Why Save is off, once the person has typed something: one line under the fields.
     private var missing: String? {
         guard draft == nil, edited else { return nil }
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Enter a shortcut name." }
         return kind == .link ? "Enter a link with a scheme, such as spotify:// or https://." : "Enter the name of the shortcut to run."
     }
 
-    /// Something was typed or picked, so a hint about a missing field helps instead of nagging an empty form.
     private var edited: Bool {
         !(name.isEmpty && link.isEmpty && shortcutName.isEmpty) || original != nil
     }
 
-    /// The shortcut as entered, or nil while the name or the target is missing or the link is not a link.
     private var draft: AppShortcut? {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }
@@ -256,7 +249,6 @@ struct ShortcutEditor: View {
         if case .website = artwork { "Website icon" } else { "App Store icon" }
     }
 
-    /// The App Store or website icon the shortcut can switch back to.
     private var knownArtwork: Artwork? {
         var shortcut = draft
         shortcut?.usesOwnIcon = nil
@@ -273,7 +265,6 @@ struct ShortcutEditor: View {
         link = entry.url
     }
 
-    /// Whether the app is installed: `canOpenURL` answers for the catalog's schemes (`LSApplicationQueriesSchemes`).
     private func status(of entry: ShortcutCatalogEntry) -> String {
         let installed = URL(string: entry.url).map { UIApplication.shared.canOpenURL($0) } ?? false
         var text = installed ? "Installed" : "Not installed"
@@ -284,16 +275,13 @@ struct ShortcutEditor: View {
     }
 }
 
-/// Searches the App Store for what the person types and lets them pick the app whose icon the shortcut shows.
 struct AppIconSearch: View {
     @State var query: String
     let search: @MainActor (String) async throws -> [AppStoreIcon.App]
-    /// The chosen app, or nil for no App Store icon.
     let choose: (AppStoreIcon.App?) -> Void
     @State private var results: [AppStoreIcon.App]?
     @State private var failure: String?
     @State private var searching = false
-    /// The query the shown results belong to.
     @State private var searched: String?
     @State private var running: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
@@ -350,7 +338,6 @@ struct AppIconSearch: View {
         }
     }
 
-    /// Searches for the query as it is now; a newer search cancels this one, and its results never arrive late.
     private func run() {
         running?.cancel()
         results = nil
@@ -379,7 +366,6 @@ struct AppIconSearch: View {
     }
 }
 
-/// One App Store result: the letter the chat asks for, the app's icon, its name and who makes it.
 struct AppStoreResultRow: View {
     var letter: String?
     let app: AppStoreIcon.App

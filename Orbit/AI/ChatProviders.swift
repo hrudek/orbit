@@ -3,11 +3,9 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// A tool the chat model may call.
 struct ChatTool: Equatable, Sendable {
     var name: String
     var description: String
-    /// JSON Schema of the input object.
     var parameters: JSONValue
 }
 
@@ -23,15 +21,12 @@ struct ChatToolOutput: Equatable, Sendable {
     var content: String
 }
 
-/// One model turn: its text and the tools it called.
 struct ChatModelReply: Equatable, Sendable {
     var text: String
     var calls: [ChatToolCall] = []
-    /// Anthropic: the content blocks, sent back unchanged (thinking blocks need their signatures).
     var content: JSONValue?
 }
 
-/// A chat transcript independent of the provider's wire format.
 enum ChatItem: Equatable, Sendable {
     case user(String)
     case assistant(ChatModelReply)
@@ -39,22 +34,16 @@ enum ChatItem: Equatable, Sendable {
 }
 
 struct ChatModelRequest: Sendable {
-    /// The fixed instructions (cached where the provider allows).
     var system: String
-    /// Per-request context after the instructions: the date and the person's mini-apps.
     var context: String = ""
     var items: [ChatItem]
     var tools: [ChatTool] = []
-    /// false: the model must answer in text (tools stay declared because the transcript may use them).
     var allowTools = true
 }
 
-/// A provider that answers in a conversation and can call tools.
 protocol ChatModel: Sendable {
     func respond(_ request: ChatModelRequest) async throws -> ChatModelReply
 }
-
-// MARK: Anthropic
 
 extension AnthropicProvider: ChatModel {
     static let chatMaxTokens = 4_096
@@ -129,9 +118,6 @@ extension AnthropicProvider: ChatModel {
     }
 }
 
-// MARK: DeepSeek
-
-/// DeepSeek speaks OpenAI's function calling: `tools`, `tool_calls` with JSON-string arguments, `tool` messages.
 extension DeepSeekProvider: ChatModel {
     static let chatMaxTokens = 4_096
 

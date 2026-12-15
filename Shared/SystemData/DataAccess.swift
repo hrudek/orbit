@@ -1,7 +1,5 @@
 import Foundation
 
-/// A source the "Allow All" flow asks iOS for. iOS shows its own dialog for each; the app
-/// cannot grant itself anything.
 public enum Permission: String, CaseIterable, Identifiable, Sendable {
     case health, calendar, reminders, location, contacts, motion
 
@@ -44,14 +42,10 @@ public enum Permission: String, CaseIterable, Identifiable, Sendable {
 public enum DataAccess: Hashable, Sendable {
     case notDetermined
     case granted
-    /// Contacts: only the contacts the person picked.
     case limited
-    /// Calendar: only adding events, no reading.
     case writeOnly
-    /// Health: asked; HealthKit never tells whether reading was allowed.
     case requested
     case denied
-    /// Blocked by Screen Time or a profile.
     case restricted
     case unavailable
 
@@ -68,12 +62,10 @@ public enum DataAccess: Hashable, Sendable {
         }
     }
 
-    /// iOS will show its dialog when the app asks; otherwise only the Settings app changes it.
     public var canRequest: Bool {
         self == .notDetermined || self == .writeOnly
     }
 
-    /// Orbit can read at least some data.
     public var allowsReading: Bool {
         self == .granted || self == .limited || self == .requested
     }

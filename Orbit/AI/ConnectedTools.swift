@@ -1,11 +1,7 @@
 import Foundation
 
-/// The "Connected tools" section of a web app's prompt: the Executor tools that match the request, found once when
-/// the app is generated, so the page calls real paths with real input names instead of guessing them.
-/// Only the request text goes to Executor's `search`; no tool is called.
 enum ConnectedTools {
     static let maxTools = 6
-    /// The whole section, heading included, stays below this many UTF-8 bytes.
     static let byteCap = 3_072
     static let timeout: Duration = .seconds(4)
     static let maxQueryLength = 200
@@ -17,8 +13,6 @@ enum ConnectedTools {
     static let editNote = "This is an edit: these tools matter only if the change needs new data."
     static let truncatedInput = "input (truncated: call orbit.executor.describe before the first call)"
 
-    /// Searches Executor for `instruction` and formats the matches; `browser` nil means Orbit is not connected.
-    /// Cancelling the caller cancels the search.
     static func section(for instruction: String, isEdit: Bool = false, browser: (any ExecutorBrowsing)?,
                         timeout: Duration = timeout) async -> String {
         guard let browser else {
@@ -32,7 +26,6 @@ enum ConnectedTools {
         return section(fromSearch: result, isEdit: isEdit)
     }
 
-    /// The section for one `search` answer: `{items: [{path, description, input}], namespaces: [{path, router?}]}`.
     static func section(fromSearch result: JSONValue, isEdit: Bool = false) -> String {
         let routers = (result["namespaces"]?.array ?? []).compactMap { $0["router"] != nil ? $0["path"]?.string : nil }
         let items = (result["items"]?.array ?? []).filter { item in
@@ -76,8 +69,6 @@ enum ConnectedTools {
         return line
     }
 
-    /// One line, without the `[key: string]: unknown` catch-alls Executor adds to every object type; an object with
-    /// nothing else becomes `object`.
     static func compactInput(_ input: String) -> String {
         oneLine(input)
             .replacingOccurrences(of: " & { [key: string]: unknown }", with: "")

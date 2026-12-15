@@ -4,7 +4,6 @@ import FoundationNetworking
 #endif
 import Testing
 
-/// Records requests and answers with canned responses; no network.
 final class FakeHTTP: HTTPClient, @unchecked Sendable {
     private let lock = NSLock()
     private var responses: [(Int, String)]

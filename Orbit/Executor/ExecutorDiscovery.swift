@@ -3,15 +3,12 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// The values Orbit needs from Executor that differ per owner: found after sign-in and kept in app defaults (no
-/// secrets), so a fork works without editing the source.
 struct ExecutorDiscovery: Codable, Equatable, Sendable {
     var organizationSlug: String?
     var t3Accounts: [AgentAccount] = []
     var t3AccountID: String?
     var openCodeAccounts: [AgentAccount] = []
     var openCodeAccountID: String?
-    /// nil while the OpenCode app lacks a session tool Orbit needs.
     var openCodeTools: OpenCodeTools?
 
     func accounts(_ agent: CodingAgent) -> [AgentAccount] {
@@ -26,12 +23,10 @@ struct ExecutorDiscovery: Codable, Equatable, Sendable {
         accounts(agent).first { $0.id == accountID(agent) }
     }
 
-    /// The agent can take builds: it has an account and, for OpenCode, the session tools.
     func isReady(_ agent: CodingAgent) -> Bool {
         accountID(agent) != nil && (agent == .t3Code || openCodeTools != nil)
     }
 
-    /// Keeps the chosen account if it is still listed, else takes the first.
     mutating func setAccounts(_ accounts: [AgentAccount], for agent: CodingAgent) {
         let chosen = (accounts.first { $0.id == accountID(agent) } ?? accounts.first)?.id
         switch agent {
@@ -56,12 +51,10 @@ enum ExecutorDiscoveryParser {
         return request
     }
 
-    /// `GET /mcp/whoami` answers `{"organization": {"id", "slug", "name"}, ...}`.
     static func organizationSlug(fromWhoami json: JSONValue) -> String? {
         json["organization"]?["slug"]?.string ?? json["organizationSlug"]?.string
     }
 
-    /// T3 Code needs only its accounts; OpenCode's session tools come along, as their paths vary.
     static func searchInput(_ agent: CodingAgent) -> JSONValue {
         switch agent {
         case .t3Code: ["namespace": "t3-code", "limit": 1]
@@ -69,7 +62,6 @@ enum ExecutorDiscoveryParser {
         }
     }
 
-    /// Executor's `search` lists an app's accounts once per namespace, as `"service: acc_1 (devbox) | acc_2 (laptop)"`.
     static func accounts(fromSearch value: JSONValue, agent: CodingAgent) -> [AgentAccount] {
         let namespaces = value["namespaces"]?.array ?? []
         let app = namespaces.first { $0["path"]?.string == agent.toolsPath } ?? namespaces.first { $0["app"]?.string == agent.title }

@@ -2,8 +2,6 @@ import Foundation
 import Observation
 import UIKit
 
-/// Writes for one action. The live one talks to HealthKit, EventKit, Contacts and notifications;
-/// the demo one (`-OrbitDemoData`) changes nothing.
 protocol ActionPerforming: Sendable {
     func perform(_ spec: ActionSpec, _ params: [String: ActionValue], app: MiniAppManifest, journal: ActionJournal) async throws -> String
 }
@@ -25,7 +23,6 @@ struct LiveActionPerformer: ActionPerforming {
     }
 }
 
-/// Screenshots and demos: every write succeeds without touching any store.
 struct DemoActionPerformer: ActionPerforming {
     func perform(_ spec: ActionSpec, _ params: [String: ActionValue], app: MiniAppManifest, journal: ActionJournal) async throws -> String {
         try await Task.sleep(for: .milliseconds(150))
@@ -33,9 +30,6 @@ struct DemoActionPerformer: ActionPerforming {
     }
 }
 
-/// Runs what a mini-app's components request. The manifest only asks; this decides: it checks every
-/// parameter, asks the owner for a per-mini-app grant, confirms destructive actions, limits the rate,
-/// asks iOS for permission at the moment of use and logs only action names and outcomes.
 @MainActor
 @Observable
 final class ActionRunner {
@@ -62,7 +56,6 @@ final class ActionRunner {
     var grantRequest: GrantRequest?
     var confirmation: Confirmation?
     var banner: Banner?
-    /// Counts grant changes, so grant lists redraw.
     private(set) var grantsRevision = 0
     private var states: [String: MiniAppStateRecord] = [:]
 
@@ -72,12 +65,9 @@ final class ActionRunner {
     @ObservationIgnored private let performer: any ActionPerforming
     @ObservationIgnored private let demoMode: Bool
     @ObservationIgnored private var limiter = ActionRateLimiter()
-    /// The mini-apps that exist, as of the last prune; nil until the first one.
     @ObservationIgnored private var liveIDs: Set<String>?
     @ObservationIgnored private let log = OrbitLog(source: .app, category: "actions")
-    /// A Health action saved something: read the mini-apps' Health keys again.
     @ObservationIgnored var healthWritten: (ActionSpec, [String: ActionValue]) -> Void = { _, _ in }
-    /// A mini-app's state changed: reload its widgets.
     @ObservationIgnored var stateChanged: (String) -> Void = { _ in }
 
     init(demoMode: Bool, grants: ActionGrantStore = ActionGrantStore(), journal: ActionJournal = .shared,
@@ -89,14 +79,11 @@ final class ActionRunner {
         performer = demoMode ? DemoActionPerformer() : LiveActionPerformer()
     }
 
-    // MARK: State
-
     func state(of app: MiniAppManifest) -> MiniAppStateRecord {
         if let record = states[app.id] { return record }
         return stateStore.load(app.id)
     }
 
-    /// The app's snapshot with this mini-app's `state.*` values.
     func snapshot(_ base: DataSnapshot, for app: MiniAppManifest, now: Date = .now) -> DataSnapshot {
         base.with(state: state(of: app), specs: app.state, now: now)
     }
@@ -117,8 +104,6 @@ final class ActionRunner {
         grantsRevision += 1
     }
 
-    // MARK: Grants
-
     func revoke(_ category: ActionCategory, for appID: String) {
         grants.revoke(category, for: appID)
         grantsRevision += 1
@@ -135,8 +120,6 @@ final class ActionRunner {
         return grants.grants(for: appID)
     }
 
-    /// Forgets grants, state and journal entries of mini-apps that are gone, so a later mini-app with the
-    /// same id starts without them (Executor may delete one and publish another under its id).
     func prune(keeping ids: Set<String>) {
         liveIDs = ids
         let known = Set(grants.appIDs).union(stateStore.ids()).union(journal.entries().map(\.appID))
@@ -146,8 +129,6 @@ final class ActionRunner {
         }
     }
 
-    // MARK: Running
-
     func handler(for app: MiniAppManifest, context: @escaping @MainActor @Sendable () -> DataContext) -> MiniAppActionHandler {
         MiniAppActionHandler { [weak self] actions, inputs in
             await self?.run(actions, app: app, inputs: inputs, context: context()) ?? false
@@ -156,7 +137,6 @@ final class ActionRunner {
         }
     }
 
-    /// A stepper or toggle bound to state.
     private func set(_ name: String, to value: StateValue, app: MiniAppManifest) {
         let (action, params): (String, [String: ActionValue]) = switch value {
         case .number(let number): ("state.setNumber", ["state": .text(name), "value": .number(number)])
@@ -178,7 +158,6 @@ final class ActionRunner {
         for invocation in invocations {
             switch ActionResolver.resolve(invocation, inputs: inputs, context: context, state: app.state ?? [:]) {
             case .success(let (spec, params)): steps.append(ActionStep(spec: spec, params: params, invocation: invocation))
-            // The message names the parameter and its range, never the value.
             case .failure(let failure): return fail(app, invocation.action, failure.message, outcome: "rejected (invalid parameters)")
             }
         }
@@ -191,7 +170,6 @@ final class ActionRunner {
                 log.info("\(app.id): \(names) not allowed by the owner")
                 return false
             }
-            // A sync may have deleted the mini-app while the sheet was open: grant nothing to a gone id.
             guard liveIDs?.contains(app.id) ?? true else { return fail(app, names, "This app was removed.", outcome: "rejected (app removed)") }
             grants.grant(missing.values.flatMap { $0 }, for: app.id)
             grantsRevision += 1

@@ -6,7 +6,6 @@ import FoundationNetworking
 import CryptoKit
 #endif
 
-/// The endpoints from Executor's authorization server metadata, read at runtime.
 struct OAuthServerMetadata: Equatable, Sendable {
     var authorizationEndpoint: URL
     var tokenEndpoint: URL
@@ -32,20 +31,17 @@ struct OAuthServerMetadata: Equatable, Sendable {
     }
 }
 
-/// Access and refresh token of an OAuth grant.
 struct ExecutorTokens: Codable, Equatable, Sendable {
     var accessToken: String
     var refreshToken: String?
     var expiresAt: Date?
 
-    /// Refreshes a minute early so a request does not start with a token about to expire.
     func needsRefresh(at now: Date) -> Bool {
         expiresAt.map { $0.timeIntervalSince(now) < 60 } ?? false
     }
 }
 
 #if canImport(CryptoKit)
-/// RFC 7636 proof key: a random verifier and its S256 challenge.
 struct PKCE: Equatable, Sendable {
     var verifier: String
     var challenge: String
@@ -61,7 +57,6 @@ struct PKCE: Equatable, Sendable {
 }
 #endif
 
-/// Requests and parsing for OAuth 2.1 with PKCE and dynamic client registration.
 enum ExecutorOAuth {
     static func registrationRequest(endpoint: URL) throws -> URLRequest {
         var request = URLRequest(url: endpoint)
@@ -99,7 +94,6 @@ enum ExecutorOAuth {
         ])
     }
 
-    /// The authorization code from the redirect, after checking `state`.
     static func code(fromCallback url: URL, state: String) throws -> String {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
@@ -140,7 +134,6 @@ enum ExecutorOAuth {
         formRequest(endpoint, [("token", token), ("client_id", clientID)])
     }
 
-    /// A token response. A refresh may omit `refresh_token`; the previous one then stays valid.
     static func tokens(from data: Data, now: Date, previousRefreshToken: String? = nil) throws -> ExecutorTokens {
         let json = try? JSONValue.decode(data)
         guard let access = json?["access_token"]?.string, !access.isEmpty else {
@@ -156,7 +149,6 @@ enum ExecutorOAuth {
                               expiresAt: expiresIn.map { now.addingTimeInterval(TimeInterval($0)) })
     }
 
-    /// `application/x-www-form-urlencoded`: everything but unreserved characters is escaped.
     static func formRequest(_ endpoint: URL, _ fields: [(String, String)]) -> URLRequest {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
@@ -168,7 +160,6 @@ enum ExecutorOAuth {
         return request
     }
 
-    /// 32 random bytes, base64url: a PKCE verifier or an OAuth `state`.
     static func randomToken() -> String {
         var generator = SystemRandomNumberGenerator()
         return base64URL(Data((0..<32).map { _ in UInt8.random(in: .min ... .max, using: &generator) }))

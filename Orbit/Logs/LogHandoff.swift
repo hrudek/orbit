@@ -1,11 +1,7 @@
 import Foundation
 
-/// Hands exported logs to an AI: a chat app through its prefilled-prompt link when the link stays
-/// short enough, otherwise through the clipboard; the configured provider for an in-app summary.
-/// URLs follow docs/app-links.json.
 enum LogHandoff {
     static let promptPrefix = "Here are logs from my iPhone app Orbit. Find errors and likely causes:"
-    /// Longer prefilled links risk being rejected by the web server (414) before the app opens.
     static let maxURLLength = 6000
     static let clipboardLimit = 1024 * 1024
     static let analysisLimit = 100_000
@@ -35,7 +31,6 @@ enum LogHandoff {
             return components.url
         }
 
-        /// Opens the app on a new chat without text.
         var newChatURL: URL {
             switch self {
             case .claude: URL(string: "https://claude.ai/new")!
@@ -43,7 +38,6 @@ enum LogHandoff {
             }
         }
 
-        /// Encodes everything but RFC 3986 unreserved characters, so `+`, `&` and `=` in logs survive.
         private static func encode(_ text: String) -> String {
             var allowed = CharacterSet.alphanumerics.intersection(CharacterSet(charactersIn: Unicode.Scalar(0)..<Unicode.Scalar(128)))
             allowed.insert(charactersIn: "-._~")
@@ -53,7 +47,6 @@ enum LogHandoff {
 
     enum ChatAction: Equatable, Sendable {
         case open(URL)
-        /// The prompt is on the clipboard; the user pastes it into the new chat.
         case copyAndOpen(String, URL)
     }
 
@@ -66,8 +59,6 @@ enum LogHandoff {
     }
 }
 
-/// The in-app summary through the configured provider. Both providers answer JSON reliably
-/// (DeepSeek runs in JSON mode), so the reply is `{"summary": …}`; plain text is shown as is.
 enum LogAnalysis {
     static let system = """
     You review logs exported from Orbit, an iPhone app with widgets. \

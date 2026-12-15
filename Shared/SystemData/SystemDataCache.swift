@@ -1,10 +1,6 @@
 import Foundation
 
-/// What the app fetched for sources widgets cannot query themselves (contacts, geocoding) or should
-/// not fetch every time (weather). Kept as raw data in the App Group so a widget computes the keys
-/// for each of its entries; values the app last saw live (motion, battery) are in the snapshot.
 public struct SystemDataCache: Codable, Hashable, Sendable {
-    /// nil until the app had access to contacts.
     public var birthdays: [Birthday]?
     public var place: Place?
     public var weather: WeatherReport?
@@ -15,7 +11,6 @@ public struct SystemDataCache: Codable, Hashable, Sendable {
         self.weather = weather
     }
 
-    /// A forecast older than this, or for a place more than `weatherDistance` away, is fetched again.
     public static let weatherLifetime: TimeInterval = 30 * 60
     public static let weatherDistance: Double = 5_000
 
@@ -26,7 +21,6 @@ public struct SystemDataCache: Codable, Hashable, Sendable {
             || place.distance(toLatitude: latitude, longitude: longitude) > Self.weatherDistance
     }
 
-    /// The keys of every cached source at `date`, by source; a source without data is left out.
     public func points(at date: Date, timeZone: TimeZone) -> [SystemDataKey.Source: [String: DataPoint]] {
         var points: [SystemDataKey.Source: [String: DataPoint]] = [:]
         if let birthdays { points[.contacts] = BirthdayData.points(birthdays, at: date, timeZone: timeZone) }
@@ -63,7 +57,6 @@ public struct SystemDataCacheStore: Sendable {
     }
 }
 
-/// One Health read: the values found and the keys whose query failed (locked device, HealthKit error).
 public struct HealthRead: Sendable {
     public var points: [String: DataPoint]
     public var failed: Set<String>
@@ -73,15 +66,12 @@ public struct HealthRead: Sendable {
         self.failed = failed
     }
 
-    /// The keys of `keys` this read answered: a failed query says nothing about whether data exists.
     public func answered(_ keys: Set<String>) -> Set<String> {
         keys.subtracting(failed)
     }
 }
 
 extension DataSnapshot {
-    /// A fresh read of `keys`: their new values replace the old ones and a key the read left out goes away.
-    /// Returns the keys whose value changed, appeared or went away.
     @discardableResult
     public mutating func replace(_ keys: Set<String>, with newPoints: [String: DataPoint]) -> Set<String> {
         let changed = keys.union(newPoints.keys).filter { points[$0]?.value != newPoints[$0]?.value }
@@ -90,7 +80,6 @@ extension DataSnapshot {
         return changed
     }
 
-    /// Replaces every key of the given sources: keys a source no longer reports read as missing.
     public mutating func replace(_ sources: [SystemDataKey.Source: [String: DataPoint]]) {
         for source in sources.keys {
             points = points.filter { !$0.key.hasPrefix(source.prefix) }
@@ -100,7 +89,6 @@ extension DataSnapshot {
         }
     }
 
-    /// The earliest moment a system value expires after `date`, when a widget needs a new entry.
     public func nextSystemChange(after date: Date) -> Date? {
         points.filter { SystemDataKey.Source.of(key: $0.key) != nil }
             .compactMap(\.value.expiresAt)

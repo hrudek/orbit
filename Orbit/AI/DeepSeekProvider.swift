@@ -3,7 +3,6 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// DeepSeek's OpenAI-compatible chat completions in JSON mode (`response_format: json_object`).
 struct DeepSeekProvider: AIProvider {
     static let baseURL = URL(string: "https://api.deepseek.com")!
     static let maxTokens = 16_000
@@ -54,7 +53,6 @@ struct DeepSeekProvider: AIProvider {
         ]
     }
 
-    /// JSON mode can return blank content; that reads as an unusable manifest and gets a repair round.
     static func reply(from data: Data) throws -> AIReply {
         guard let response = try? JSONValue.decode(data), let choice = response["choices"]?.array?.first else {
             throw AIError.unreadableResponse(.deepseek)

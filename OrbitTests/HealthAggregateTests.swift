@@ -12,7 +12,6 @@ struct SleepAnalysisTests {
         SleepSample(start: Fixtures.date("2026-12-\(start):00+01:00"), end: Fixtures.date("2026-12-\(end):00+01:00"), stage: stage)
     }
 
-    /// The Watch records stages, the iPhone a coarse in-bed and asleep span over the same night.
     var night: [SleepSample] {
         [
             sample("11T22:30", "12T07:00", .inBed),
@@ -230,16 +229,13 @@ struct HealthNoticeTests {
         pills.dataBindings = ["health.medications.today.taken", "health.visionPrescription.latest.type"]
         let context = DataContext(snapshot: DataSnapshot())
         let records = ["Keine Medikamente freigegeben", "Keine Sehhilfen-Rezepte freigegeben"]
-        // A fresh install has read nothing yet and still offers the step.
         #expect(HealthNotice.notice(for: pills, state: .notRequested, recordsRequested: false, readKeys: [], context: context)
             == .shareRecords(records: records, noData: []))
-        // Once asked, only records that were read and are still empty show the card.
         #expect(HealthNotice.notice(for: pills, state: .notRequested, recordsRequested: true, readKeys: [], context: context) == nil)
         #expect(HealthNotice.notice(for: pills, state: .notRequested, recordsRequested: true, readKeys: Set(pills.dataBindings),
                                     context: context) == .shareRecords(records: records, noData: []))
         pills.dataBindings.append("health.sleep.asleep")
         #expect(HealthNotice.notice(for: pills, state: .notRequested, recordsRequested: false, readKeys: [], context: context) == .request)
-        // Other sources without data keep their settings hint next to the sharing step.
         #expect(HealthNotice.notice(for: pills, state: .requested, recordsRequested: false, readKeys: ["health.sleep.asleep"],
                                     context: context) == .shareRecords(records: records, noData: ["Keine Schlafdaten"]))
     }
@@ -298,7 +294,6 @@ struct MedicationTests {
         let late = HealthAggregates.medications(active: ["Ibuprofen"], doses: [taken(due: "12T08:00", at: "12T10:30", "Ibuprofen")],
                                                 windows: windows)
         #expect(late["health.medications.lastTaken.date"]?.value == .date(Fixtures.date("2026-12-12T10:30:00+01:00")))
-        // Due after now (18:00) but already taken: it counts, at the time it was taken.
         let early = HealthAggregates.medications(active: ["Vitamin D"], doses: [taken(due: "12T20:00", at: "12T17:00", "Vitamin D")],
                                                  windows: windows)
         #expect(early["health.medications.lastTaken.date"]?.value == .date(Fixtures.date("2026-12-12T17:00:00+01:00")))

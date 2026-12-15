@@ -1,12 +1,7 @@
 import Foundation
 
-/// A mini-app is data, not code: this manifest is everything Orbit needs to show it in the app
-/// and in widgets. The format is documented in `docs/miniapp-format.md` and specified by
-/// `docs/miniapp.schema.json`.
 public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
-    /// The newest `formatVersion` this build understands.
     public static let currentFormatVersion = 2
-    /// Web apps: `web` with an optional `layout`, or a widget-only item with neither. Version 1 manifests have no `web`.
     public static let webFormatVersion = 2
 
     public var formatVersion: Int
@@ -16,17 +11,10 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
     public var tint: MiniAppColor
     public var version: Int
     public var summary: String?
-    /// Every data key the layouts read. Lets the host start providers and ask for permissions
-    /// without walking the tree.
     public var dataBindings: [String]
-    /// Values the mini-app keeps on this device, read as `state.<name>`.
     public var state: [String: MiniAppStateSpec]?
-    /// The full-screen app in the declarative format. A web app (formatVersion 2) may leave it out:
-    /// then it is `MiniAppNode.empty`, which the Apple Watch draws as nothing.
     public var layout: MiniAppNode
     public var widgets: MiniAppWidgets
-    /// The full-screen app as a web page, formatVersion 2 only. Orbit shows it instead of `layout`; a version 2
-    /// manifest without it is widget-only.
     public var web: MiniAppWeb?
 
     enum CodingKeys: String, CodingKey {
@@ -76,12 +64,10 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
         try container.encodeIfPresent(web, forKey: .web)
     }
 
-    /// Whether Orbit shows the app as a web page.
     public var isWebApp: Bool {
         web != nil
     }
 
-    /// Only widgets, no full-screen app: formatVersion 2 without `web` (and without `layout`).
     public var isWidgetOnly: Bool {
         formatVersion >= Self.webFormatVersion && web == nil
     }
@@ -115,25 +101,14 @@ public enum MiniAppFormatError: Error, Equatable, CustomStringConvertible {
     }
 }
 
-// MARK: - Web
-
-/// A web app: one self-contained HTML document (inline CSS and JS, no external files) that talks to
-/// Orbit through `window.orbit`.
 public struct MiniAppWeb: Codable, Hashable, Sendable {
-    /// The newest `window.orbit` API this build provides. A newer value is rejected like a newer formatVersion.
     public static let currentBridgeVersion = 1
-    /// Hard limit in UTF-8 bytes; the validator rejects larger pages. Generation aims for 64 KB.
     public static let maxHTMLBytes = 256 * 1024
-    /// The categories a page may run actions from. Links, shortcuts, the clipboard, notifications and
-    /// contacts reach outside Orbit and stay with declarative layouts; state is `orbit.state` instead.
     public static let actionCategories: Set<ActionCategory> = [.health, .calendar, .reminders]
 
     public var bridgeVersion: Int
     public var html: String
-    /// Reserved: action ids a later bridge version may let the page run. Bridge version 1 has no way to
-    /// run them; validators accept only health, calendar and reminders ids.
     public var actions: [String]
-    /// Orbit's baseline stylesheet before the page's own CSS; `false` leaves the page unstyled.
     public var baseStyle: Bool?
 
     public init(bridgeVersion: Int = currentBridgeVersion, html: String, actions: [String] = [], baseStyle: Bool? = nil) {
@@ -143,7 +118,6 @@ public struct MiniAppWeb: Codable, Hashable, Sendable {
         self.baseStyle = baseStyle
     }
 
-    /// Whether a page may run `id` at all.
     public static func allows(action id: String) -> Bool {
         ActionCatalog.spec(id).map { actionCategories.contains($0.category) } ?? false
     }
@@ -172,8 +146,6 @@ public struct MiniAppWeb: Codable, Hashable, Sendable {
     }
 }
 
-// MARK: - Widgets
-
 public enum MiniAppWidgetFamily: String, Codable, CaseIterable, Sendable {
     case systemSmall, systemMedium, systemLarge
     case accessoryCircular, accessoryRectangular, accessoryInline
@@ -186,7 +158,6 @@ public enum MiniAppWidgetFamily: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// One optional layout per widget family; a family without a layout is not offered.
 public struct MiniAppWidgets: Codable, Hashable, Sendable {
     public var systemSmall: MiniAppNode?
     public var systemMedium: MiniAppNode?
@@ -210,8 +181,6 @@ public struct MiniAppWidgets: Codable, Hashable, Sendable {
         MiniAppWidgetFamily.allCases.filter { self[$0] != nil }
     }
 
-    /// The layout to draw for a family: its own, else the next smaller home screen layout
-    /// (a large widget can show the medium layout). Lock screen families have no fallback.
     public func layout(for family: MiniAppWidgetFamily) -> MiniAppNode? {
         switch family {
         case .systemLarge: systemLarge ?? systemMedium ?? systemSmall
@@ -221,17 +190,10 @@ public struct MiniAppWidgets: Codable, Hashable, Sendable {
     }
 }
 
-// MARK: - Component tree
-
-/// One component of a layout. JSON: an object with a `type` and that type's fields, plus the
-/// modifiers every component takes (`padding`, `color`, `expand`).
 public struct MiniAppNode: Codable, Hashable, Sendable {
     public var content: Content
-    /// Padding on all edges, in points.
     public var padding: Double?
-    /// Foreground color for this component and its children.
     public var color: MiniAppColor?
-    /// Fill the available width and height.
     public var expand: Bool?
 
     public indirect enum Content: Hashable, Sendable {
@@ -252,10 +214,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case toggle(Toggle)
         case field(Field)
         case form(Form)
-        /// A `type` this build does not know. Renders as nothing; the validator reports it.
         case unknown(String)
-        /// A known `type` whose required fields are missing or unreadable. Renders as nothing;
-        /// the validator reports it.
         case invalid(type: String, reason: String)
 
         public var type: String {
@@ -281,7 +240,6 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
             }
         }
 
-        /// Runs actions, changes state or takes input: only in `layout`, never in widgets.
         public var isInteractive: Bool {
             switch self {
             case .button, .quickLog, .stepper, .toggle, .field, .form: true
@@ -290,7 +248,6 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         }
     }
 
-    /// Runs `actions`, in order.
     public struct Button: Codable, Hashable, Sendable {
         public var title: String
         public var symbol: String?
@@ -298,7 +255,6 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         public var actions: [MiniAppInvocation]
     }
 
-    /// A row with a title and a trailing button, such as "Water … +250 ml".
     public struct QuickLog: Codable, Hashable, Sendable {
         public var title: String
         public var subtitle: String?
@@ -307,7 +263,6 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         public var actions: [MiniAppInvocation]
     }
 
-    /// − and + for a number `state` or a number input `name`.
     public struct Stepper: Codable, Hashable, Sendable {
         public var title: String
         public var state: String?
@@ -317,14 +272,12 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         public var max: Double?
     }
 
-    /// A switch for a flag `state` or a yes/no input `name`.
     public struct Toggle: Codable, Hashable, Sendable {
         public var title: String
         public var state: String?
         public var name: String?
     }
 
-    /// A text or number input that actions read with `{"input": name}`.
     public struct Field: Codable, Hashable, Sendable {
         public var name: String
         public var label: String?
@@ -332,7 +285,6 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         public var kind: MiniAppFieldKind?
     }
 
-    /// Fields and a submit button.
     public struct Form: Codable, Hashable, Sendable {
         public var children: [MiniAppNode]
         public var submitTitle: String
@@ -348,8 +300,6 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
 
     }
 
-    /// Static text or a template: `{key}` or `{key:format}` inserts a data value,
-    /// `{{` and `}}` are literal braces.
     public struct Text: Codable, Hashable, Sendable {
         public var text: String
         public var style: MiniAppTextStyle?
@@ -359,7 +309,6 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
 
     }
 
-    /// A single large value with rounded, monospaced digits.
     public struct Number: Codable, Hashable, Sendable {
         public var value: MiniAppOperand
         public var format: MiniAppValueFormat?
@@ -368,19 +317,14 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
 
     }
 
-    /// `ring` and `progress`: how far `value` is towards `goal`.
     public struct Meter: Codable, Hashable, Sendable {
         public var value: MiniAppOperand
         public var goal: MiniAppOperand
-        /// Ring only: stroke width in points.
         public var lineWidth: Double?
-        /// Ring only: diameter in points; without it the ring fills the space it gets.
         public var size: Double?
 
     }
 
-    /// The system's circular capacity gauge, made for the lock screen.
-    /// The center shows `symbol` and/or `text`.
     public struct Gauge: Codable, Hashable, Sendable {
         public var value: MiniAppOperand
         public var goal: MiniAppOperand
@@ -390,10 +334,8 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     }
 
     public struct Symbol: Codable, Hashable, Sendable {
-        /// An SF Symbol name.
         public var name: String
         public var style: MiniAppTextStyle?
-        /// Point size; overrides `style`.
         public var size: Double?
 
     }
@@ -403,7 +345,6 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
 
     }
 
-    /// What a web app without `layout` has in its place.
     public static let empty = MiniAppNode(content: .vstack(Stack(children: [])))
 
     public init(content: Content, padding: Double? = nil, color: MiniAppColor? = nil, expand: Bool? = nil) {
@@ -417,7 +358,6 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case type, padding, color, expand
     }
 
-    /// Never throws for a bad component: it becomes `.invalid` so the rest of the mini-app still shows.
     public init(from decoder: any Decoder) throws {
         guard let container = try? decoder.container(keyedBy: CodingKeys.self) else {
             content = .invalid(type: "", reason: "not an object")
@@ -491,7 +431,6 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         }
     }
 
-    /// The direct children of stacks and forms.
     public var children: [MiniAppNode] {
         switch content {
         case .vstack(let stack), .hstack(let stack), .zstack(let stack): stack.children
@@ -500,12 +439,10 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         }
     }
 
-    /// This node and all its descendants, depth first.
     public var allNodes: [MiniAppNode] {
         [self] + children.flatMap(\.allNodes)
     }
 
-    /// The actions this node itself runs (not its children's).
     public var invocations: [MiniAppInvocation] {
         switch content {
         case .button(let button): button.actions
@@ -696,15 +633,11 @@ public enum MiniAppFieldKind: String, Codable, Sendable {
 }
 
 extension KeyedDecodingContainer {
-    /// An optional field: nil when missing or unreadable.
     func lenient<T: Decodable>(_ type: T.Type, forKey key: Key) -> T? {
         try? decodeIfPresent(type, forKey: key)
     }
 }
 
-// MARK: - Values
-
-/// A number in JSON is a constant, a string is a data key (`"health.steps.today"`).
 public enum MiniAppOperand: Codable, Hashable, Sendable {
     case constant(Double)
     case binding(String)
@@ -728,27 +661,17 @@ public enum MiniAppOperand: Codable, Hashable, Sendable {
 }
 
 public enum MiniAppValueFormat: String, Codable, Sendable {
-    /// Numbers as given, dates as date and time.
     case plain
-    /// Whole number with grouping: 6.843
     case number
-    /// One fraction digit: 4,2
     case decimal
-    /// A fraction as percent: 0.68 → 68 %
     case percent
-    /// Time of day: 14:05
     case time
-    /// Short date: 12.12.2026
     case date
-    /// Weekday name: Samstag
     case weekday
-    /// Seconds as hours and minutes: 7 Std., 32 Min.
     case duration
-    /// In the key's own display and the region's units: 4,2 km
     case unit
 }
 
-/// A named system color, `tint` (the mini-app's tint) or `#RRGGBB`.
 public enum MiniAppColor: Codable, Hashable, Sendable {
     case named(Name)
     case hex(UInt32)

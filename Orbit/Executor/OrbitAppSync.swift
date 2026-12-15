@@ -1,6 +1,5 @@
 import Foundation
 
-/// Runs operations one after another, also across their suspension points.
 actor SerialQueue {
     private var last: Task<Void, Never>?
 
@@ -15,7 +14,6 @@ actor SerialQueue {
     }
 }
 
-/// A tool caller that answers approval pauses with `approve`, so `ExecutorAppsClient` only sees values.
 struct ApprovingToolCaller: ExecutorToolCalling {
     let base: any ExecutorToolCalling
     let approve: @Sendable (ExecutorApproval) async -> ExecutorApproval.Decision
@@ -29,10 +27,7 @@ struct ApprovingToolCaller: ExecutorToolCalling {
     }
 }
 
-/// What the phone keeps about an installed app's source beyond the package: whether its edits need T3 Code.
-/// `Application Support/OrbitAppTraits.json`, by Orbit id.
 struct OrbitAppTraits: Codable, Equatable, Sendable {
-    /// `index.ts` defines tools, or `ui/public/` holds files other than `vendor/`: Orbit's AI can't edit it.
     var needsT3: Bool
 
     init(needsT3: Bool) {
@@ -73,7 +68,6 @@ struct OrbitAppTraitsStore: Sendable {
 extension OrbitPackage {
     static let vendorPrefix = publicPrefix + "vendor/"
 
-    /// `index.ts` without tools: the generated stub, ignoring whitespace.
     static func isStubIndex(_ content: String) -> Bool {
         content.filter { !$0.isWhitespace } == defaultIndex.filter { !$0.isWhitespace }
     }
@@ -86,28 +80,21 @@ struct OrbitSyncReport: Equatable, Sendable {
         var reason: String
     }
 
-    /// Orbit ids installed or updated.
     var installed: [String] = []
     var removed: [String] = []
-    /// Invalid packages: the last working version stays.
     var skipped: [Item] = []
-    /// Download or disk failures: retried on the next sync.
     var failed: [Item] = []
-    /// Drafts this sync published.
     var published: [String] = []
 
     var changedApps: Bool { !installed.isEmpty || !removed.isEmpty || !published.isEmpty }
 }
 
-/// Brings the phone's Orbit apps in line with Executor: every `orbit-` app whose active version differs from the
-/// installed deployment is downloaded and installed; an app gone from Executor is removed.
 final class OrbitAppSyncer: Sendable {
     let apps: ExecutorAppsClient
     let store: OrbitAppStore
     let traits: OrbitAppTraitsStore
     private let log: @Sendable (String) -> Void
     private let queue = SerialQueue()
-    /// Deployments that failed validation, so a sync doesn't download them again until they change.
     private let rejected = Rejected()
 
     init(apps: ExecutorAppsClient, store: OrbitAppStore, traits: OrbitAppTraitsStore,
@@ -123,7 +110,6 @@ final class OrbitAppSyncer: Sendable {
         var remove: [String] = []
     }
 
-    /// The installs and removals that bring `installed` (Orbit id → install) to `remote`.
     static func plan(remote: [ExecutorApp], installed: [String: OrbitInstall]) -> Plan {
         var plan = Plan()
         var live = Set<String>()
@@ -146,7 +132,6 @@ final class OrbitAppSyncer: Sendable {
         Dictionary(uniqueKeysWithValues: store.installedIDs().compactMap { id in store.current(id).map { (id, $0.install) } })
     }
 
-    /// Only a failed list throws; a failed app is reported and retried next time.
     func sync() async throws -> OrbitSyncReport {
         try await queue.run { [self] in
             store.reconcile()
@@ -185,7 +170,6 @@ final class OrbitAppSyncer: Sendable {
         }
     }
 
-    /// Downloads one deployment and installs it; also used after publishing and rollback.
     @discardableResult
     func install(_ app: ExecutorApp, version: String, organization: String? = nil) async throws -> OrbitInstalledApp {
         let source = try await apps.deployedSource(app: app.id, version: version)
@@ -198,8 +182,6 @@ final class OrbitAppSyncer: Sendable {
         return installed
     }
 
-    /// Installs the active version of one app unless it is installed already; nil when it has none. Not queued: for
-    /// callers already in the sync queue.
     func installActive(appID: String) async throws -> OrbitInstalledApp? {
         guard let app = try await apps.list().first(where: { $0.id == appID }), let version = app.activeVersion,
               let orbitID = OrbitPackage.orbitID(executorAppID: appID) else { return nil }
@@ -207,7 +189,6 @@ final class OrbitAppSyncer: Sendable {
         return try await install(app, version: version)
     }
 
-    /// Deletes the app in Executor for good, then on the phone. Needs a connection.
     func remove(orbitID: String) async throws {
         try await queue.run { [self] in
             guard let installed = store.current(orbitID) else { throw OrbitAppStore.Failure.invalidAppID(orbitID) }
@@ -217,7 +198,6 @@ final class OrbitAppSyncer: Sendable {
         }
     }
 
-    /// Runs `operation` in the sync queue, so it never overlaps a sync.
     func serialized<T: Sendable>(_ operation: @escaping @Sendable () async throws -> T) async throws -> T {
         try await queue.run(operation)
     }
