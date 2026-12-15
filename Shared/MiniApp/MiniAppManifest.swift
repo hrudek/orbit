@@ -6,7 +6,7 @@ import Foundation
 public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
     /// The newest `formatVersion` this build understands.
     public static let currentFormatVersion = 2
-    /// Web apps: `web` is required and `layout` optional. Version 1 manifests have no `web`.
+    /// Web apps: `web` with an optional `layout`, or a widget-only item with neither. Version 1 manifests have no `web`.
     public static let webFormatVersion = 2
 
     public var formatVersion: Int
@@ -25,7 +25,8 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
     /// then it is `MiniAppNode.empty`, which the Apple Watch draws as nothing.
     public var layout: MiniAppNode
     public var widgets: MiniAppWidgets
-    /// The full-screen app as a web page: required in formatVersion 2, absent in 1. Orbit shows it instead of `layout`.
+    /// The full-screen app as a web page, formatVersion 2 only. Orbit shows it instead of `layout`; a version 2
+    /// manifest without it is widget-only.
     public var web: MiniAppWeb?
 
     enum CodingKeys: String, CodingKey {
@@ -47,7 +48,7 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
         dataBindings = container.lenient([String].self, forKey: .dataBindings) ?? []
         state = container.lenient([String: MiniAppStateSpec].self, forKey: .state)
         if formatVersion >= Self.webFormatVersion {
-            web = try container.decode(MiniAppWeb.self, forKey: .web)
+            web = try container.decodeIfPresent(MiniAppWeb.self, forKey: .web)
             layout = try container.decodeIfPresent(MiniAppNode.self, forKey: .layout) ?? .empty
         } else {
             guard !container.contains(.web) else { throw MiniAppFormatError.webNeedsFormatVersion2 }
@@ -78,6 +79,11 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
     /// Whether Orbit shows the app as a web page.
     public var isWebApp: Bool {
         web != nil
+    }
+
+    /// Only widgets, no full-screen app: formatVersion 2 without `web` (and without `layout`).
+    public var isWidgetOnly: Bool {
+        formatVersion >= Self.webFormatVersion && web == nil
     }
 
     public static func decode(_ data: Data) throws -> MiniAppManifest {

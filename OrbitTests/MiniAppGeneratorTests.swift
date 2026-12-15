@@ -253,7 +253,7 @@ struct WebAppGenerationTests {
         #expect(MiniAppPrompt.format(instruction: "Ein Dashboard für meine Termine diese Woche", current: nil) == .web)
         #expect(MiniAppPrompt.format(instruction: "Zeig meine offenen Erinnerungen", current: nil) == .web)
         #expect(MiniAppPrompt.format(instruction: "Build a habit overview app", current: nil) == .web)
-        #expect(MiniAppPrompt.format(instruction: "Ein Widget mit meinen Schritten", current: nil) == .layout)
+        #expect(MiniAppPrompt.format(instruction: "Eine App mit Widget für meine Schritte", current: nil) == .layout)
         #expect(MiniAppPrompt.format(instruction: "Steps on my lock screen", current: nil) == .layout)
         #expect(MiniAppPrompt.format(instruction: "Für den Sperrbildschirm", current: nil) == .layout)
         #expect(MiniAppPrompt.format(instruction: "Ein Wasserzähler zum Eintragen", current: nil) == .layout)

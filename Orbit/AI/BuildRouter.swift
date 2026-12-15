@@ -43,6 +43,7 @@ enum BuildRouter {
             return editedAppBuiltByT3 ? BuildDecision(route: .t3, reason: .editOfT3App)
                                       : BuildDecision(route: .orbit, reason: .editOfOrbitApp)
         }
+        if MiniAppPrompt.asksForWidgetOnly(instruction) { return BuildDecision(route: .orbit, reason: .simple) }
         if let signal = bigSignal(in: instruction) { return BuildDecision(route: .t3, reason: .bigRequest(signal)) }
         return BuildDecision(route: .orbit, reason: .simple, allowsHandOff: true)
     }

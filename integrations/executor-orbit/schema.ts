@@ -27,9 +27,25 @@ export const manifestSchema = {
     }
   },
   "then": {
-    "required": [
-      "web"
-    ]
+    "dependentRequired": {
+      "layout": [
+        "web"
+      ]
+    },
+    "if": {
+      "not": {
+        "required": [
+          "web"
+        ]
+      }
+    },
+    "then": {
+      "properties": {
+        "widgets": {
+          "minProperties": 1
+        }
+      }
+    }
   },
   "else": {
     "required": [
@@ -43,7 +59,7 @@ export const manifestSchema = {
   },
   "properties": {
     "formatVersion": {
-      "description": "1: declarative layout. 2: web app; web is required and layout optional.",
+      "description": "1: declarative layout. 2: web app (web, layout optional), or widget-only without web and layout (at least one widget).",
       "enum": [
         1,
         2

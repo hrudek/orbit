@@ -198,6 +198,34 @@ enum LauncherApp: Identifiable, Hashable, Sendable {
         (miniApps.map(LauncherApp.miniApp) + shortcuts.map(LauncherApp.shortcut))
             .sorted { ($0.name.localizedLowercase, $0.id) < ($1.name.localizedLowercase, $1.id) }
     }
+
+    /// A mini-app with only widgets: the Apps screen lists it under Widgets.
+    var isWidgetOnly: Bool {
+        if case .miniApp(let app) = self { return app.isWidgetOnly }
+        return false
+    }
+
+    /// Whether the search text finds this app: its name, or a mini-app's summary. Empty text finds every app.
+    func matches(_ query: String) -> Bool {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if query.isEmpty || name.localizedStandardContains(query) { return true }
+        if case .miniApp(let manifest) = self { return manifest.summary?.localizedStandardContains(query) ?? false }
+        return false
+    }
+}
+
+/// The Apps screen's two sections: apps and shortcuts, and widget-only items, each filtered by the search text.
+struct LauncherSections: Equatable, Sendable {
+    var apps: [LauncherApp]
+    var widgets: [LauncherApp]
+
+    init(_ all: [LauncherApp], query: String = "") {
+        let matches = all.filter { $0.matches(query) }
+        apps = matches.filter { !$0.isWidgetOnly }
+        widgets = matches.filter(\.isWidgetOnly)
+    }
+
+    var all: [LauncherApp] { apps + widgets }
 }
 
 extension AppPins {

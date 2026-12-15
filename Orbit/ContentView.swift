@@ -915,7 +915,7 @@ struct ContentView: View {
                               hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected,
                               pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
                               history: model.history(of: app.id),
-                              actions: model.actions, executor: model.executor, canEdit: !(app.isWebApp && model.aiProvider == .appleIntelligence),
+                              actions: model.actions, executor: model.executor, canEdit: !((app.isWebApp || app.isWidgetOnly) && model.aiProvider == .appleIntelligence),
                               executorDeleted: executorDeleted(app),
                               justBuilt: justBuilt == app.id, canGoBack: canGoBack, close: goBack,
                               closeApp: { path.removeAll { $0 == .miniApp(app.id) } }, home: goHome) { action in

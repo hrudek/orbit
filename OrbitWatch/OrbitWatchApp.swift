@@ -65,7 +65,7 @@ struct WatchHome: View {
     }
 }
 
-/// A mini-app's main layout, drawn by the same renderer as on the phone.
+/// A mini-app's main layout, drawn by the same renderer as on the phone; a widget-only item has none.
 struct WatchMiniAppScreen: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot
@@ -73,7 +73,13 @@ struct WatchMiniAppScreen: View {
     var body: some View {
         TimelineView(.everyMinute) { timeline in
             ScrollView {
-                MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: timeline.date), tint: app.tintColor)
+                if app.isWidgetOnly {
+                    Text("Only a widget. Add it as a complication on a watch face.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else {
+                    MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: timeline.date), tint: app.tintColor)
+                }
             }
         }
         .navigationTitle(app.name)

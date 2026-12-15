@@ -22,7 +22,7 @@ struct MiniAppScreen: View {
     let actions: ActionRunner
     /// What a web app's `orbit.executor` calls.
     let executor: ExecutorService
-    /// Edit with AI is offered: Apple Intelligence writes layouts only, so it cannot edit a web app.
+    /// Edit with AI is offered: Apple Intelligence writes layouts only, so it cannot edit a web app or widget-only item.
     var canEdit = true
     /// Executor's side of the conflict is a deletion.
     var executorDeleted = false
@@ -70,11 +70,14 @@ struct MiniAppScreen: View {
             }
     }
 
-    /// A web app's page fills the screen and scrolls itself; a layout scrolls with the notices and rows below it.
+    /// A web app's page fills the screen and scrolls itself; a layout scrolls with the notices and rows below it;
+    /// a widget-only item shows its widgets and how to add one.
     @ViewBuilder
     private var content: some View {
         if app.isWebApp {
             WebAppView(app: app, executor: executor, close: closeApp, exit: home)
+        } else if app.isWidgetOnly {
+            widgetOnlyContent
         } else {
             layoutContent
         }
@@ -105,6 +108,29 @@ struct MiniAppScreen: View {
                         .foregroundStyle(theme.secondary)
                         .padding()
                 }
+            }
+        }
+    }
+
+    private var widgetOnlyContent: some View {
+        TimelineView(.everyMinute) { timeline in
+            ScrollView {
+                VStack(alignment: .leading, spacing: OrbitSpacing.m) {
+                    if let healthNotice {
+                        HealthNoticeView(notice: healthNotice, requestAccess: { perform(.requestHealth) },
+                                         requestRecords: { perform(.requestHealthRecords) })
+                    }
+                    Label {
+                        Text("Only widgets, no app. To add one, touch and hold the Home Screen or Lock Screen, tap Edit, "
+                            + "then Add Widget, choose Orbit › App and pick “\(app.name)” in the widget's settings.")
+                    } icon: {
+                        Image(systemName: "square.grid.2x2")
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(theme.secondary)
+                    WidgetPreviews(app: app, context: DataContext(snapshot: snapshot, date: timeline.date))
+                }
+                .padding()
             }
         }
     }
@@ -323,23 +349,32 @@ struct WidgetGallery: View {
 
     var body: some View {
         TimelineView(.everyMinute) { timeline in
-            let context = DataContext(snapshot: snapshot, date: timeline.date)
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 380), alignment: .top)], alignment: .leading, spacing: 28) {
-                    ForEach(app.widgets.families, id: \.self) { family in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(family.title)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            WidgetFrame(app: app, family: family, context: context)
-                        }
-                    }
-                }
-                .padding()
+                WidgetPreviews(app: app, context: DataContext(snapshot: snapshot, date: timeline.date))
+                    .padding()
             }
         }
         .navigationTitle("Widgets: \(app.name)")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Every widget family the app has, each drawn at its Home Screen or Lock Screen size under its name.
+private struct WidgetPreviews: View {
+    let app: MiniAppManifest
+    let context: DataContext
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 380), alignment: .top)], alignment: .leading, spacing: 28) {
+            ForEach(app.widgets.families, id: \.self) { family in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(family.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    WidgetFrame(app: app, family: family, context: context)
+                }
+            }
+        }
     }
 }
 

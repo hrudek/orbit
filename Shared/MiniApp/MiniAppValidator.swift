@@ -48,6 +48,13 @@ public enum MiniAppValidator {
         }
         if let web = manifest.web {
             checkWeb(web, into: &issues)
+        } else if manifest.isWidgetOnly {
+            if manifest.layout != .empty {
+                issues.append(Issue(path: "web", message: "required with a layout; a widget-only manifest has neither"))
+            }
+            if manifest.widgets.families.isEmpty {
+                issues.append(Issue(path: "widgets", message: "a widget-only manifest needs at least one widget family"))
+            }
         }
         return issues
     }

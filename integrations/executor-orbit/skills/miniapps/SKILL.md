@@ -30,9 +30,9 @@ A coding agent building a bigger web app (several screens, logic, external APIs,
 
 ## Manifest
 
-All fields except `summary`, `state` and `web` are required. `layout` is required for `formatVersion` 1 and optional for 2, which requires `web`:
+All fields except `summary`, `state` and `web` are required. `layout` is required for `formatVersion` 1 and optional for 2, which requires `web` unless the item is widget-only (no `web`, no `layout`, at least one widget):
 
-- `formatVersion`: `1` (declarative layout), or `2` for a web app (`web` required; not allowed in 1).
+- `formatVersion`: `1` (declarative layout), or `2` for a web app (`web` required; not allowed in 1) or a widget-only item (neither `web` nor `layout`).
 - `id`: `^[a-z0-9][a-z0-9-]{0,63}$`, such as `hallo-orbit`. It names the app; `put` with the same id replaces it.
 - `name`: shown in the list, the title bar and the widget picker.
 - `symbol`: an SF Symbol name, such as `figure.walk`, `sparkles`, `cup.and.saucer`.

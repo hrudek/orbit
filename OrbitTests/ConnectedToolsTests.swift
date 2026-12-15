@@ -147,7 +147,7 @@ struct ConnectedToolsTests {
         #expect(provider.conversations[1].system.contains(ConnectedTools.editNote))
         #expect(browser.searches.count == 2)
 
-        _ = try await generator.generate(MiniAppRequest(instruction: "Ein Widget mit meinen Schritten", target: .new(existingIDs: [])))
+        _ = try await generator.generate(MiniAppRequest(instruction: "Eine App mit Widget für meine Schritte", target: .new(existingIDs: [])))
         #expect(!provider.conversations[2].system.contains(ConnectedTools.heading))
         #expect(browser.searches.count == 2)
     }
