@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One style layer: every screen reads its colors, surfaces, radii and clock type from here. Values follow
-/// docs/design/tokens.json on the design branch.
+/// docs/design/tokens.json from the design concept in PR #4 (closed; commit bee2bfb).
 struct OrbitTheme: Equatable {
     var night: Bool
 
