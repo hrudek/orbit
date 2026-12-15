@@ -402,8 +402,9 @@ struct WebRuntimeTests {
             #expect(rule.contains(":not([class])"), "\(rule)")
         }
         #expect(!base.contains("space-between"))
-        // A page's own height wins: buttons and text fields get padding, never a minimum height.
-        for rule in rules where rule.hasPrefix(":where(button){") || rule.contains("select,textarea){-webkit-appearance:none") {
+        // A page's own height wins: buttons, fields, textareas and sliders never get a minimum height.
+        for rule in rules where rule.hasPrefix(":where(button){") || rule.contains("select,textarea){-webkit-appearance:none")
+            || rule.hasPrefix(":where(textarea){") || rule.hasPrefix(":where(input[type=range]){") {
             #expect(!rule.contains("min-height") && !rule.contains(";height"), "\(rule)")
         }
         // A page's own summary marker stays the only one: the native marker is only tinted, never replaced.

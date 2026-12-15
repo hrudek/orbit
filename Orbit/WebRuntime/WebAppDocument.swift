@@ -99,8 +99,8 @@ enum WebAppDocument {
     background-size:10px 16px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
     viewBox='0 0 10 16' fill='transparent' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' \
     stroke-linejoin='round'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3'/%3E%3C/svg%3E")}\
-    :where(textarea){min-height:6.5em;resize:vertical;line-height:1.35}\
-    :where(input[type=range]){min-height:44px;margin:0}\
+    :where(textarea){resize:vertical;line-height:1.35}\
+    :where(input[type=range]){margin:0}\
     :where(progress){-webkit-appearance:none;appearance:none;display:block;width:100%;height:4px;border:0;\
     border-radius:2px;overflow:hidden;background:var(--orbit-fill)}\
     :where(progress)::-webkit-progress-bar{background:var(--orbit-fill)}\
