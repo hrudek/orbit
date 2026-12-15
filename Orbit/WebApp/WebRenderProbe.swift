@@ -21,16 +21,15 @@ struct WebRenderProbe: PageRendering {
             throw RenderProbeUnavailable(reason: "no window to render in")
         }
         let rules = try await contentRules()
-        let pages = RenderProbeViewport.all.map { RenderProbePage(app: app, viewport: $0, rules: rules) }
-        defer { pages.forEach { $0.tearDown() } }
-        return try await withThrowingTaskGroup(of: (Int, RenderProbeReport).self) { group in
-            for (index, page) in pages.enumerated() {
-                group.addTask { @MainActor in (index, try await page.run(in: window)) }
-            }
-            var reports: [(Int, RenderProbeReport)] = []
-            for try await report in group { reports.append(report) }
-            return reports.sorted { $0.0 < $1.0 }.map(\.1)
+        let phone = RenderProbePage(app: app, viewport: .phone, rules: rules)
+        let duo = RenderProbePage(app: app, viewport: .duo, rules: rules)
+        defer {
+            phone.tearDown()
+            duo.tearDown()
         }
+        async let phoneReport = phone.run(in: window)
+        async let duoReport = duo.run(in: window)
+        return try await [phoneReport, duoReport]
     }
 
     @MainActor
@@ -44,6 +43,7 @@ struct WebRenderProbe: PageRendering {
             throw RenderProbeUnavailable(reason: "the content rules did not compile: \(error.localizedDescription)")
         }
         guard let compiled else { throw RenderProbeUnavailable(reason: "the content rules did not compile") }
+        try Task.checkCancellation()
         rules = compiled
         return compiled
     }
@@ -87,6 +87,7 @@ private final class RenderProbePage: NSObject, WKNavigationDelegate, WKUIDelegat
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.isOpaque = false
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.isUserInteractionEnabled = false
         webView.accessibilityElementsHidden = true
     }

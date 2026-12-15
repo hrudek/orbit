@@ -578,10 +578,11 @@ struct MiniAppGenerator: Sendable {
     private func renderFailures(_ manifest: MiniAppManifest) async throws -> [String] {
         guard let renderProbe else { return [] }
         let log = OrbitLog(source: .app, category: "builds")
+        let start = ContinuousClock.now
         do {
             let reports = try await RenderProbe.withTimeout(renderProbeTimeout) { try await renderProbe.render(manifest) }
             let result = RenderProbeResult(reports)
-            log.info("\(manifest.id): \(result.logLine)")
+            log.info("\(manifest.id): \(result.logLine(duration: ContinuousClock.now - start))")
             return result.failures
         } catch {
             try Task.checkCancellation()

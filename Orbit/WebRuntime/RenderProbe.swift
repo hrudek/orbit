@@ -31,7 +31,6 @@ struct RenderProbeViewport: Sendable {
     static let phone = RenderProbeViewport(name: "phone", width: 393, height: 852, theme: theme(safeArea: (59, 0, 34, 0)))
     /// The unfolded Duo in landscape, with the system column on the right.
     static let duo = RenderProbeViewport(name: "unfolded Duo", width: 1000, height: 700, theme: theme(safeArea: (24, 56, 20, 0)))
-    static let all = [phone, duo]
 }
 
 /// What one render of the page showed.
@@ -112,18 +111,20 @@ struct RenderProbeResult: Equatable, Sendable {
         }
     }
 
-    var logLine: String {
+    func logLine(duration: Duration) -> String {
         let verdict = failures.isEmpty ? "passed" : "\(failures.count) failure(s)"
         let details = (failures + warnings.prefix(6)).map { "\n- \($0)" }.joined()
-        return "Render probe: \(verdict), \(warnings.count) warning(s)\(details)"
+        let milliseconds = duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000
+        return "Render probe: \(verdict), \(warnings.count) warning(s) in \(milliseconds) ms\(details)"
     }
 }
 
 enum RenderProbe {
     /// How long the page may run after it loaded before the probe looks.
     static let settle: Duration = .milliseconds(800)
-    /// The whole probe, both viewports; past it the result is inconclusive.
-    static let timeout: Duration = .seconds(4)
+    /// The whole probe, both viewports including the cold start of their web content processes; past it the result
+    /// is inconclusive.
+    static let timeout: Duration = .seconds(6)
 
     /// Added in front of Orbit's own policy: both apply, so the page loads nothing from the network.
     static let contentSecurityPolicy = [

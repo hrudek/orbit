@@ -98,7 +98,7 @@ struct RenderProbeTests {
         #expect(result.failures.count == 2)
         #expect(result.failures[0].contains("phone 393×852"))
         #expect(result.failures[1].contains("unfolded Duo 1000×700"))
-        #expect(RenderProbeResult([]).logLine == "Render probe: passed, 0 warning(s)")
+        #expect(RenderProbeResult([]).logLine(duration: .milliseconds(1250)) == "Render probe: passed, 0 warning(s) in 1250 ms")
     }
 
     @Test func theDuoKeepsClearOfTheSystemColumn() {
