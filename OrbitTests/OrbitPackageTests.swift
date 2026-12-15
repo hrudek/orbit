@@ -4,9 +4,10 @@ import Testing
 /// Swift-side package fixtures; docs/fixtures/packages (U1) will hold the shared set.
 private enum Packages {
     static let id = "fec556c2-2b1d-4a8e-9a43-3f0c2d7e5b11"
+    static let build = "3f0c9a52-7d1e-4b8a-9c2f-1e5d6a7b8c9d"
     static let html = "<!DOCTYPE html><html><body><p id=\"n\"></p><script src=\"/app.js\"></script></body></html>"
 
-    static func orbitJSON(_ manifest: JSONValue, package: JSONValue = ["formatVersion": 1, "build": "B-1"]) -> ExecutorSourceFile {
+    static func orbitJSON(_ manifest: JSONValue, package: JSONValue = ["formatVersion": 1, "build": .string(build)]) -> ExecutorSourceFile {
         let json: JSONValue = ["package": package, "manifest": manifest]
         return .text(path: "orbit.json", content: String(decoding: try! json.encoded(), as: UTF8.self))
     }
@@ -23,7 +24,7 @@ private enum Packages {
             orbitJSON(webManifest),
             .text(path: "ui/index.html", content: html),
             .text(path: "ui/public/app.js", content: "document.getElementById('n').textContent = 1"),
-            .data(path: "ui/public/style/main.css", content: Data("p{color:red}".utf8)),
+            .text(path: "ui/public/style/main.css", content: "p{color:red}"),
         ] + extra
     }
 
@@ -70,7 +71,7 @@ struct OrbitPackageAssemblyTests {
         #expect(assembled.manifest.id == Packages.id)
         #expect(assembled.manifest.web?.html == Packages.html)
         #expect(assembled.manifest.name == "Wasser")
-        #expect(assembled.metadata == OrbitPackage.Metadata(build: "B-1"))
+        #expect(assembled.metadata == OrbitPackage.Metadata(build: Packages.build))
         #expect(assembled.publicFiles == [
             "/app.js": .init(data: Data("document.getElementById('n').textContent = 1".utf8), mimeType: "text/javascript; charset=utf-8"),
             "/style/main.css": .init(data: Data("p{color:red}".utf8), mimeType: "text/css; charset=utf-8"),
@@ -87,7 +88,7 @@ struct OrbitPackageAssemblyTests {
     @Test(arguments: ["v1-layout.json", "v2-web-full.json", "v2-widget-only.json", "v2-web-minimal.json"])
     func splitThenAssembleRoundTrips(_ fixture: String) throws {
         let manifest = try Packages.manifest(fixture)
-        let metadata = OrbitPackage.Metadata(build: "B-2", publishID: "P-1")
+        let metadata = OrbitPackage.Metadata(build: Packages.build, publishID: "8d2b6f0e-1c3a-4e5b-9f7d-2a4c6e8b0d1f")
         let files = try OrbitPackage.split(manifest, metadata: metadata, packageName: "orbit-fixture", frameworkVersion: "0.0.1-beta.153")
         #expect(files.map(\.path).contains("ui/index.html") == (manifest.web != nil))
         let assembled = try OrbitPackage.assemble(files, id: manifest.id)
@@ -152,6 +153,13 @@ struct OrbitPackageAssemblyTests {
                 == .unreadableOrbitJSON("no package.formatVersion"))
         #expect(rejection(replacing("orbit.json", with: Packages.orbitJSON(Packages.webManifest, package: ["formatVersion": 2])))
                 == .unsupportedFormatVersion(2))
+        #expect(rejection(replacing("orbit.json", with: Packages.orbitJSON(Packages.webManifest, package: ["formatVersion": 1, "author": "claude"])))
+                == .unknownField("package.author"))
+        #expect(rejection(replacing("orbit.json", with: Packages.orbitJSON(Packages.webManifest, package: ["formatVersion": 1, "build": "3f0c9a52"])))
+                == .notAUUID("package.build"))
+        let extra: JSONValue = ["package": ["formatVersion": 1], "manifest": Packages.webManifest, "notes": "x"]
+        let withExtra = ExecutorSourceFile.text(path: "orbit.json", content: String(decoding: try! extra.encoded(), as: UTF8.self))
+        #expect(rejection(replacing("orbit.json", with: withExtra)) == .unknownField("notes"))
     }
 
     @Test func rejectsIDOrHTMLInsideTheManifest() {
@@ -168,11 +176,13 @@ struct OrbitPackageAssemblyTests {
         }) == .htmlWithoutWeb)
     }
 
-    @Test func rejectsObjectAndBinaryEntries() {
+    @Test func rejectsObjectBase64AndBinaryEntries() {
         let object = ExecutorSourceFile.object(path: "ui/public/logo.png", object: String(repeating: "b", count: 40), size: 3)
         #expect(rejection(Packages.web(extra: [object])) == .binaryEntry("ui/public/logo.png"))
-        let binary = ExecutorSourceFile.data(path: "ui/public/blob.bin", content: Data([0xFF, 0xFE, 0x00, 0xC3]))
-        #expect(rejection(Packages.web(extra: [binary])) == .binaryEntry("ui/public/blob.bin"))
+        let base64 = ExecutorSourceFile.data(path: "ui/public/logo.png", content: Data("text".utf8))
+        #expect(rejection(Packages.web(extra: [base64])) == .binaryEntry("ui/public/logo.png"))
+        let nul = ExecutorSourceFile.text(path: "ui/public/data.bin", content: "a\u{0}b")
+        #expect(rejection(Packages.web(extra: [nul])) == .binaryEntry("ui/public/data.bin"))
     }
 
     @Test func rejectsTooManyFilesOrTooManyPublicBytes() {

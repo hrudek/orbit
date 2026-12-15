@@ -19,12 +19,15 @@ enum OrbitPackage {
         case missingOrbitJSON
         case unreadableOrbitJSON(String)
         case unsupportedFormatVersion(Int)
+        case unknownField(String)
+        /// `package.build` or `package.publishID` is not a full UUID.
+        case notAUUID(String)
         case manifestHasID
         case manifestHasHTML
         case htmlWithoutWeb
         case webWithoutHTML
         case htmlTooLarge(Int)
-        /// A Git object without bytes, or bytes that are not UTF-8 text.
+        /// A Git object without bytes, a base64 entry, or text containing NUL.
         case binaryEntry(String)
         case tooManyFiles(Int)
         case publicFilesTooLarge(Int)
@@ -38,6 +41,8 @@ enum OrbitPackage {
             case .missingOrbitJSON: "The package has no orbit.json."
             case .unreadableOrbitJSON(let detail): "orbit.json is unreadable: \(detail)"
             case .unsupportedFormatVersion(let version): "Unsupported package formatVersion \(version)."
+            case .unknownField(let field): "orbit.json has the unknown field \"\(field)\"."
+            case .notAUUID(let field): "orbit.json's \(field) must be a full UUID."
             case .manifestHasID: "orbit.json's manifest must not contain id."
             case .manifestHasHTML: "orbit.json's manifest must not contain web.html; the page is ui/index.html."
             case .htmlWithoutWeb: "ui/index.html exists but the manifest has no web."
@@ -142,6 +147,9 @@ enum OrbitPackage {
             throw Rejection.unreadableOrbitJSON("not JSON")
         }
         let metadata = try Self.metadata(orbit["package"])
+        if let unknown = orbit.object?.keys.sorted().first(where: { $0 != "package" && $0 != "manifest" }) {
+            throw Rejection.unknownField(unknown)
+        }
         guard var manifest = orbit["manifest"]?.object else { throw Rejection.unreadableOrbitJSON("no manifest object") }
         guard manifest["id"] == nil else { throw Rejection.manifestHasID }
         let html = texts[htmlPath]
@@ -168,21 +176,25 @@ enum OrbitPackage {
     }
 
     private static func text(of file: ExecutorSourceFile) throws -> String {
-        switch file {
-        case .text(_, let content): return content
-        case .data(let path, let content):
-            guard let text = String(data: content, encoding: .utf8) else { throw Rejection.binaryEntry(path) }
-            return text
-        case .object(let path, _, _): throw Rejection.binaryEntry(path)
-        }
+        guard case .text(_, let content) = file, !content.contains("\u{0}") else { throw Rejection.binaryEntry(file.path) }
+        return content
     }
 
     private static func metadata(_ json: JSONValue?) throws -> Metadata {
         guard let json, json.object != nil else { throw Rejection.unreadableOrbitJSON("no package object") }
         guard let version = json["formatVersion"]?.int else { throw Rejection.unreadableOrbitJSON("no package.formatVersion") }
         guard version == formatVersion else { throw Rejection.unsupportedFormatVersion(version) }
-        return Metadata(formatVersion: version, build: json["build"]?.string, publishID: json["publishID"]?.string)
+        if let unknown = json.object?.keys.sorted().first(where: { !["formatVersion", "build", "publishID"].contains($0) }) {
+            throw Rejection.unknownField("package.\(unknown)")
+        }
+        func uuid(_ key: String) throws -> String? {
+            guard let value = json[key] else { return nil }
+            guard let text = value.string, UUID(uuidString: text) != nil else { throw Rejection.notAUUID("package.\(key)") }
+            return text
+        }
+        return Metadata(formatVersion: version, build: try uuid("build"), publishID: try uuid("publishID"))
     }
+
 
     // MARK: Split
 
