@@ -50,7 +50,7 @@ struct ContentView: View {
     @State private var seenFailures: Set<UUID> = []
     @State private var deleting: MiniAppManifest?
     /// A conflicting mini-app whose Executor version waits for confirmation before it replaces, or deletes, the phone's.
-    @State private var takingExecutorVersion: MiniAppManifest?
+    @State private var versionsApp: MiniAppManifest?
     @State private var t3Task: T3TaskDraft?
     @State private var failure: String?
     /// Pinning to a full dock.
@@ -236,16 +236,10 @@ struct ContentView: View {
         } message: { app in
             Text(deleteMessage(for: app))
         }
-        .confirmationDialog(takingExecutorVersion.map { executorDeleted($0) ? "Delete “\($0.name)” from this iPhone?" : "Use Executor version?" } ?? "",
-                            isPresented: Binding { takingExecutorVersion != nil } set: { if !$0 { takingExecutorVersion = nil } },
-                            titleVisibility: .visible, presenting: takingExecutorVersion) { app in
-            Button(executorDeleted(app) ? "Delete from this iPhone" : "Use Executor version", role: .destructive) {
-                Task { await model.executor.resolveConflict(id: app.id, keepPhone: false) }
-            }
-        } message: { app in
-            Text(executorDeleted(app)
-                 ? "Executor deleted this app. Your changes on this iPhone are lost and can’t be restored from Recently deleted."
-                 : "Your changes to “\(app.name)” on this iPhone are replaced by the version in Executor.")
+        .sheet(item: $versionsApp) { app in
+            AppVersionsSheet(app: app, executor: model.executor)
+                .environment(\.orbitTheme, theme)
+                .tint(theme.accent)
         }
         .sheet(item: $shortcutEditor) { request in
             ShortcutEditor(original: request.shortcut, existingIDs: Set(model.shortcuts.map(\.id)),
@@ -726,7 +720,7 @@ struct ContentView: View {
         t3Task = nil
         shortcutEditor = nil
         deleting = nil
-        takingExecutorVersion = nil
+        versionsApp = nil
         deletingShortcut = nil
         setDrawer(false)
         cancelSwipe()
@@ -751,11 +745,8 @@ struct ContentView: View {
         }
         switch PromptRouter.intent(of: text, apps: model.miniApps.map(MiniAppRef.init),
                                    shortcuts: model.shortcuts.map { MiniAppRef(id: $0.id, name: $0.name) }) {
-        case .build where !namesDeletedApp(text):
-            compose(nil, instruction: text)
         case .build:
-            // Named like a deleted app: the chat offers to restore it first.
-            ask(text)
+            compose(nil, instruction: text)
         case .change(let app):
             compose(model.manifest(id: app.id), instruction: text)
         case .answer, .manage, .reply, .shortcut:
@@ -763,19 +754,9 @@ struct ContentView: View {
         }
     }
 
-    /// The prompt contains the full name of an app deleted on this phone.
-    private func namesDeletedApp(_ text: String) -> Bool {
-        let words = PromptWords(text)
-        return model.deletedApps.contains { entry in
-            let name = PromptWords(entry.manifest.name).all
-            return !name.isEmpty && words.phraseIndex(name.joined(separator: " ")) != nil
-        }
-    }
-
     /// Opens the chat, sending `question` when there is one.
     private func ask(_ question: String) {
         let session = ChatSession(apps: { model.miniApps.map(MiniAppRef.init) }, shortcuts: { model.shortcuts },
-                                  deleted: { model.deletedApps.map { MiniAppRef(id: $0.id, name: $0.manifest.name) } },
                                   synced: { model.executor.isConnected },
                                   makeFastEngine: { try model.makeChatEngine(fast: true) }) {
             try model.makeChatEngine()
@@ -796,10 +777,6 @@ struct ContentView: View {
                 navigate(.miniApp(app.id))
             },
             delete: { app in try await deleteMiniApp(id: app.id) },
-            restore: { app in
-                guard let entry = model.deletedApps.first(where: { $0.id == app.id }) else { return }
-                try await model.restoreDeleted(entry)
-            },
             log: { log.info($0) },
             saveShortcut: { shortcut, place in try model.saveShortcut(shortcut, pin: place) },
             deleteShortcut: { shortcut in try model.deleteShortcut(id: shortcut.id) },
@@ -911,12 +888,9 @@ struct ContentView: View {
         case .miniApp(let id):
             if let app = model.manifest(id: id) {
                 MiniAppScreen(app: app, snapshot: model.actions.snapshot(model.snapshot, for: app), healthNotice: model.healthNotice(for: app),
-                              source: model.executor.source(of: app.id),
-                              hasConflict: model.executor.hasConflict(app.id), canSendToT3: model.executor.isConnected,
+                              slug: model.executor.slug(of: app.id), canSendToT3: model.executor.isConnected,
                               pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
-                              history: model.history(of: app.id),
                               actions: model.actions, executor: model.executor, health: model, canEdit: !((app.isWebApp || app.isWidgetOnly) && model.aiProvider == .appleIntelligence),
-                              executorDeleted: executorDeleted(app),
                               justBuilt: justBuilt == app.id, canGoBack: canGoBack, close: goBack,
                               closeApp: { path.removeAll { $0 == .miniApp(app.id) } }, home: goHome) { action in
                     switch action {
@@ -924,11 +898,10 @@ struct ContentView: View {
                     case .edit: compose(app)
                     case .delete: deleting = app
                     case .sendToT3: t3Task = T3TaskDraft(miniApp: app)
-                    case .takeExecutorVersion: takingExecutorVersion = app
+                    case .showVersions: versionsApp = app
                     case .requestHealth: Task { await model.requestHealthAccess() }
                     case .requestHealthRecords: Task { await model.requestHealthRecordAccess() }
                     case .togglePin(let place): togglePin(.miniApp(app.id), place)
-                    case .restore(let entry): perform { try model.restore(entry) }
                     }
                 }
             } else {
@@ -1089,27 +1062,9 @@ struct ContentView: View {
             .tint(theme.accent)
     }
 
-    /// Where the deletion goes: this phone only, or Executor too once it syncs.
     private func deleteMessage(for app: MiniAppManifest) -> String {
-        let restore = "Widgets that show it become empty. You can restore it under Settings › Recently deleted."
-        let executor = model.executor
-        let reach: String
-        if executor.source(of: app.id) == nil {
-            reach = "It is deleted on this iPhone only."
-        } else if executor.hasConflict(app.id) {
-            reach = "It has an unresolved Executor conflict, so Executor keeps its version until the conflict is resolved."
-        } else if executor.publishMiniApps {
-            reach = "It will also be removed from Executor on the next sync."
-        } else {
-            reach = "Saving to Executor is off: Executor keeps its copy until the next sync after you turn saving back on. If the app changes in Executor first, Orbit asks which version to keep."
-        }
-        return reach + " " + restore
-    }
-
-    /// Executor's side of the conflict is a deletion.
-    private func executorDeleted(_ app: MiniAppManifest) -> Bool {
-        guard let conflict = model.executor.syncState.apps[app.id]?.conflict else { return false }
-        return conflict.manifest == nil
+        "“\(app.name)” is deleted permanently in Executor, with all its versions, and on this iPhone. "
+            + "Widgets that show it become empty. This needs a connection to Executor."
     }
 
     private func delete(_ app: MiniAppManifest) {

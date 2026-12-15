@@ -12,7 +12,11 @@ extension OrbitModel {
     func configureBuilds() {
         let log = OrbitLog(source: .app, category: "builds")
         builds.log = { log.info($0) }
-        builds.save = { [weak self] manifest, base in try self?.save(manifest, base: base) }
+        builds.save = { [weak self] manifest, base, baseVersion in
+            guard let self else { throw CancellationError() }
+            return try await publish(manifest, base: base, baseVersion: baseVersion)
+        }
+        builds.installedVersion = { [weak self] id in self?.executor.editBase(of: id) }
         builds.takenIDs = { [weak self] in self?.reservedMiniAppIDs ?? [] }
         builds.missingAccess = { [weak self] manifest in
             guard let self, !demoMode else { return [] }
@@ -30,8 +34,7 @@ extension OrbitModel {
         }
         builds.movedToBackground = { [weak self] in self?.askForBuildNotificationsOnce() }
         if !demoMode {
-            builds.t3 = ExecutorT3AppBuilds(executor: executor, manifest: { [weak self] id in self?.manifest(id: id) },
-                                            reservedIDs: { [weak self] in self?.reservedMiniAppIDs ?? [] })
+            builds.t3 = ExecutorT3AppBuilds(executor: executor, manifest: { [weak self] id in self?.manifest(id: id) })
         }
         builds.finished = { build in
             guard UIApplication.shared.applicationState != .active else { return }

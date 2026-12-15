@@ -77,7 +77,10 @@ struct BuildResilienceTests {
         queue.store = store
         queue.isAppActive = { active }
         queue.finished = { recorder.finished.append($0) }
-        queue.save = { _, _ in recorder.saved += 1 }
+        queue.save = { manifest, _, _ in
+            recorder.saved += 1
+            return manifest
+        }
         queue.beginBackgroundWork = { _, expired in
             recorder.expire = expired
             return BuildBackgroundWork(end: { recorder.ended.append($0) })

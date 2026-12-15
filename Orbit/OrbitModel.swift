@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import os
+import WebKit
 import WidgetKit
 
 @MainActor
@@ -9,12 +10,6 @@ final class OrbitModel {
     static let shared = OrbitModel()
 
     private(set) var miniApps: [MiniAppManifest] = []
-    /// Earlier versions of each mini-app; `historyRevision` makes views read them again after a change.
-    private let history = MiniAppHistory.shared
-    private var historyRevision = 0
-    private let deleted = DeletedMiniApps.shared
-    /// Apps deleted on this phone that can be restored, newest first; none with the id of an installed app.
-    private(set) var deletedApps: [DeletedMiniApps.Entry] = []
     /// Shortcuts that open other installed apps, on this phone (Executor does not sync them yet).
     private(set) var shortcuts: [AppShortcut] = []
     /// Mini-apps and shortcuts pinned to the dock and to the sidebar, on this phone.
@@ -48,19 +43,19 @@ final class OrbitModel {
         demoMode = UserDefaults.standard.bool(forKey: "OrbitDemoData")
         apiKeys = demoMode ? DemoAI.keys : KeychainAPIKeyStore()
         modelCache = demoMode ? DemoAI.modelCache() : AIModelCache()
-        LegacyBuiltins.migrate(store: miniAppStore, syncState: .shared)
+        var wiped = false
         if demoMode {
             miniAppStore.installDemoMiniApps()
         } else {
-            WebAppSample.installIfNeeded(store: miniAppStore)
+            wiped = LegacyWipe.standard.run()
+            OrbitAppStore.shared.reconcile()
         }
         let stored = miniAppStore.all()
         miniApps = stored
         shortcuts = shortcutStore.all()
         pins = demoMode ? AppPinStore.demo : AppPinStore().load(migrating: stored)
         snapshot = snapshotStore.load()
-        executor = ExecutorService(store: KeychainExecutorCredentialStore(), applier: MiniAppSyncApplier(store: .shared),
-                                   clientVersion: Bundle.main.marketingVersion)
+        executor = ExecutorService(store: KeychainExecutorCredentialStore(), clientVersion: Bundle.main.marketingVersion)
         let live = LiveSystemDataReaders(health: health)
         let readers: any SystemDataReading = demoMode ? DemoSystemDataReaders() : live
         systemData = SystemDataProvider(readers: readers)
@@ -79,80 +74,38 @@ final class OrbitModel {
         watch.start()
         sendToWatch()
         loadAppIcons()
+        if wiped { Task { await removeWebsiteData(keeping: miniApps) } }
+    }
+
+    /// Drops the website data stores of web apps that are not installed (any more).
+    private func removeWebsiteData(keeping apps: [MiniAppManifest]) async {
+        let keep = Set(apps.map(WebAppDocument.dataStoreID(for:)))
+        for id in await WKWebsiteDataStore.allDataStoreIdentifiers where !keep.contains(id) {
+            try? await WKWebsiteDataStore.remove(forIdentifier: id)
+        }
     }
 
     // MARK: Mini-apps
 
-    /// Saves a generated or edited mini-app; the widget picker reads the store on its next query.
-    /// Own mini-apps also go to Executor when "In Executor speichern" is on.
-    /// `base` is the version an edit started from, so a sync that changed the mini-app meanwhile
-    /// turns the save into a conflict instead of losing Executor's version.
-    /// The version it replaces goes to the app's history first, so "Restore Previous Version" can bring it back.
-    func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) throws {
-        let replaced = self.manifest(id: manifest.id)
-        try executor.save(manifest, base: base)
-        if let replaced, replaced != manifest {
-            try? history.record(replaced)
-            historyRevision += 1
-        }
-        miniAppsChanged()
+    /// Publishes a generated or edited app to Executor and installs it; returns the installed manifest.
+    /// `base` is the installed app an edit started from, `baseVersion` its deployment then. Offline the publish waits
+    /// as a draft.
+    func publish(_ manifest: MiniAppManifest, base: MiniAppManifest?, baseVersion: OrbitEditBase?) async throws -> MiniAppManifest {
+        try await executor.publish(manifest, base: base, baseVersion: baseVersion)
     }
 
-    /// Earlier versions of the mini-app, newest first.
-    func history(of id: String) -> [MiniAppHistory.Entry] {
-        _ = historyRevision
-        return history.entries(id: id)
-    }
-
-    /// Saves the earlier version as the app's next version, so the one it replaces stays in the history.
-    func restore(_ entry: MiniAppHistory.Entry) throws {
-        guard let current = manifest(id: entry.manifest.id) else { return }
-        try executor.save(MiniAppHistory.restoring(entry, over: current), base: current)
-        try? history.swap(entry, for: current)
-        historyRevision += 1
-        miniAppsChanged()
-    }
-
-    /// Deletes the mini-app; its last version stays in the deleted apps, so it can be restored.
+    /// Deletes the app in Executor for good, then on this phone. Needs a connection.
     func delete(id: String) async throws {
-        if let manifest = manifest(id: id) {
-            try deleted.record(manifest, source: executor.source(of: id))
-        }
-        do {
-            try await executor.delete(id: id)
-        } catch {
-            if manifest(id: id) != nil { try? deleted.remove(id: id) }
-            loadDeletedApps()
-            throw error
-        }
-        try? history.delete(id: id)
-        historyRevision += 1
+        try await executor.delete(id: id)
         pins.remove(.miniApp(id))
         savePins()
         miniAppsChanged()
+        Task { await removeWebsiteData(keeping: miniApps) }
     }
 
-    /// Brings a deleted app back under its id, as it was when it was deleted. A T3 Code app keeps going to
-    /// T3 Code for edits. The entry stays when restoring fails.
-    func restoreDeleted(_ entry: DeletedMiniApps.Entry) async throws {
-        try await executor.restore(entry.manifest, source: entry.source)
-        try? deleted.remove(id: entry.id)
-        miniAppsChanged()
-    }
-
-    func forgetDeleted(_ entry: DeletedMiniApps.Entry) {
-        try? deleted.remove(id: entry.id)
-        loadDeletedApps()
-    }
-
-    /// Ids a new app must not take: installed apps and deleted ones that can still be restored.
+    /// Ids a new app must not take.
     var reservedMiniAppIDs: Set<String> {
-        Set(miniApps.map(\.id)).union(deleted.entries().map(\.id))
-    }
-
-    func loadDeletedApps() {
-        let installed = Set(miniApps.map(\.id))
-        deletedApps = deleted.entries().filter { !installed.contains($0.id) }
+        Set(miniApps.map(\.id))
     }
 
     // MARK: Shortcuts
@@ -224,7 +177,6 @@ final class OrbitModel {
 
     private func miniAppsChanged() {
         miniApps = miniAppStore.all()
-        loadDeletedApps()
         // Also when a sync removed one: its grants must not pass to a later mini-app with the same id.
         actions.prune(keeping: Set(miniApps.map(\.id)))
         WidgetCenter.shared.reloadAllTimelines()

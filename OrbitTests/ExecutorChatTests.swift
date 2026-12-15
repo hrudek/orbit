@@ -107,11 +107,12 @@ struct ExecutorChatTests {
     }
 
     @MainActor @Test func theServiceOffersToolsOnlyWhileConnected() {
-        let applier = MiniAppSyncApplier(store: MiniAppStore(directory: FileManager.default.temporaryDirectory
-            .appending(path: "chat-\(UUID())")))
         func service(_ credential: ExecutorCredential?) -> ExecutorService {
-            ExecutorService(store: FakeCredentialStore(credential), client: FakeExecutor([]), applier: applier,
-                            stateStore: ExecutorSyncStateStore(url: FileManager.default.temporaryDirectory.appending(path: "state-\(UUID()).json")),
+            ExecutorService(store: FakeCredentialStore(credential), client: FakeExecutor([]),
+                               appStore: OrbitAppStore(directory: FileManager.default.temporaryDirectory.appending(path: "apps-\(UUID())"),
+                                                         manifests: MiniAppStore(directory: FileManager.default.temporaryDirectory.appending(path: "m-\(UUID())"))),
+                               traits: OrbitAppTraitsStore(url: FileManager.default.temporaryDirectory.appending(path: "traits-\(UUID()).json")),
+                               operations: OrbitPublishStore(directory: FileManager.default.temporaryDirectory.appending(path: "ops-\(UUID())")),
                             defaults: UserDefaults(suiteName: "chat-\(UUID())")!, clientVersion: "1")
         }
         #expect(service(nil).chatTools() == nil)

@@ -96,9 +96,11 @@ struct ExecutorDiscoveryTests {
     }
 
     @MainActor static func service(_ client: FakeExecutorBrowser) -> ExecutorService {
-        let applier = MiniAppSyncApplier(store: MiniAppStore(directory: FileManager.default.temporaryDirectory.appending(path: "discovery-\(UUID())")))
-        return ExecutorService(store: FakeCredentialStore(.personalToken("t", organization: "acme")), client: client, applier: applier,
-                               stateStore: ExecutorSyncStateStore(url: FileManager.default.temporaryDirectory.appending(path: "state-\(UUID()).json")),
+        return ExecutorService(store: FakeCredentialStore(.personalToken("t", organization: "acme")), client: client,
+                               appStore: OrbitAppStore(directory: FileManager.default.temporaryDirectory.appending(path: "apps-\(UUID())"),
+                                                         manifests: MiniAppStore(directory: FileManager.default.temporaryDirectory.appending(path: "m-\(UUID())"))),
+                               traits: OrbitAppTraitsStore(url: FileManager.default.temporaryDirectory.appending(path: "traits-\(UUID()).json")),
+                               operations: OrbitPublishStore(directory: FileManager.default.temporaryDirectory.appending(path: "ops-\(UUID())")),
                                defaults: UserDefaults(suiteName: "discovery-\(UUID())")!, clientVersion: "1")
     }
 

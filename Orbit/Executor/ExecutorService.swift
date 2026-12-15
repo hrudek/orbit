@@ -42,10 +42,14 @@ final class ExecutorService {
     private(set) var account: ExecutorAccount?
     private var runningSyncs = 0
     var isSyncing: Bool { runningSyncs > 0 }
-    /// Mini-apps, conflicts and sources as last synced.
-    private(set) var syncState: ExecutorSyncState
     private(set) var lastSync: Date?
-    private(set) var lastReport: MiniAppSyncReport?
+    private(set) var lastReport: OrbitSyncReport?
+    /// Publishes from this phone that are not in Executor yet: offline, or blocked by a change elsewhere.
+    private(set) var drafts: [OrbitPublishOperation] = []
+    /// The Executor organization of the last sync; drafts of another one are only shown, never published.
+    private(set) var organization: String? {
+        didSet { defaults.set(organization, forKey: Self.organizationKey) }
+    }
     /// The last failed sync, publish or sign-in, shown in the Executor section.
     private(set) var lastError: String?
     private(set) var tasks: [T3Task]
@@ -62,14 +66,16 @@ final class ExecutorService {
     private(set) var pendingApproval: ExecutorApproval?
     /// The owner opened the browser approval page; resume only after they confirm.
     private(set) var approvalOpenedInBrowser = false
-    /// "In Executor speichern": new and changed mini-apps from this phone are published.
-    var publishMiniApps: Bool {
-        didSet { defaults.set(publishMiniApps, forKey: "ExecutorPublishMiniApps") }
-    }
 
     @ObservationIgnored private let auth: ExecutorAuth
     @ObservationIgnored private let session: MCPSession
-    @ObservationIgnored private let syncer: MiniAppSyncer
+    @ObservationIgnored private let client: any ExecutorToolCalling
+    @ObservationIgnored private let appStore: OrbitAppStore
+    @ObservationIgnored private let traits: OrbitAppTraitsStore
+    @ObservationIgnored private let operations: OrbitPublishStore
+    /// Rebuilt on sign-in, so a new account reads its own organization.
+    @ObservationIgnored private var appSyncer: OrbitAppSyncer!
+    @ObservationIgnored private var publisher: OrbitPublisher!
     @ObservationIgnored private let browser: any ExecutorBrowsing
     @ObservationIgnored private let http: any HTTPClient
     @ObservationIgnored private let taskStore: T3TaskStore
@@ -83,19 +89,23 @@ final class ExecutorService {
     /// T3 Code failed to answer: app builds stay in Orbit until then.
     @ObservationIgnored private var t3PausedUntil: Date?
     @ObservationIgnored private let defaults: UserDefaults
-    /// Called after a sync wrote or deleted mini-apps.
+    /// Called after a sync, publish, rollback or delete changed the installed apps.
     @ObservationIgnored var miniAppsChanged: @MainActor () -> Void = {}
     @ObservationIgnored private var approvalContinuation: CheckedContinuation<ExecutorApproval.Decision, Never>?
 
     var isConnected: Bool { connection != .disconnected && !needsSignIn }
 
     init(store: any ExecutorCredentialStore, http: any HTTPClient = URLSessionHTTPClient(), client: (any ExecutorToolCalling)? = nil,
-         applier: MiniAppSyncApplier, stateStore: ExecutorSyncStateStore = .shared, defaults: UserDefaults = .standard,
-         clientVersion: String) {
+         appStore: OrbitAppStore = .shared, traits: OrbitAppTraitsStore = .shared, operations: OrbitPublishStore = .shared,
+         defaults: UserDefaults = .standard, clientVersion: String) {
         auth = ExecutorAuth(store: store, http: http)
         session = MCPSession(auth: auth, http: http, clientVersion: clientVersion)
         let executorClient = ExecutorClient(session: session)
-        syncer = MiniAppSyncer(client: client ?? executorClient, applier: applier, stateStore: stateStore)
+        let caller = client ?? executorClient
+        self.client = caller
+        self.appStore = appStore
+        self.traits = traits
+        self.operations = operations
         browser = (client as? any ExecutorBrowsing) ?? executorClient
         self.http = http
         taskStore = T3TaskStore(defaults: defaults)
@@ -104,11 +114,22 @@ final class ExecutorService {
         discovery = discoveryStore.load()
         self.defaults = defaults
         connection = Self.connection(for: try? store.credential())
-        let state = stateStore.load()
-        syncState = state
-        lastSync = state.lastSync
+        lastSync = defaults.object(forKey: Self.lastSyncKey) as? Date
+        organization = defaults.string(forKey: Self.organizationKey)
         tasks = taskStore.load()
-        publishMiniApps = defaults.object(forKey: "ExecutorPublishMiniApps") as? Bool ?? true
+        drafts = operations.all()
+        makeAppClients()
+    }
+
+    private static let lastSyncKey = "ExecutorLastAppSync"
+    private static let organizationKey = "ExecutorAppsOrganization"
+
+    /// One apps client per account: it remembers the organization.
+    private func makeAppClients() {
+        let apps = ExecutorAppsClient(client: ApprovingToolCaller(base: client, approve: approver))
+        let log = OrbitLog(source: .app, category: "executor")
+        appSyncer = OrbitAppSyncer(apps: apps, store: appStore, traits: traits, log: { log.info($0) })
+        publisher = OrbitPublisher(apps: apps, syncer: appSyncer, operations: operations, download: OrbitPublisher.downloader(http))
     }
 
     private static func connection(for credential: ExecutorCredential?) -> Connection {
@@ -119,14 +140,14 @@ final class ExecutorService {
         }
     }
 
-    /// The source a synced mini-app came from, or nil for one that only exists on this phone.
-    func source(of miniAppID: String) -> String? {
-        guard let app = syncState.apps[miniAppID], app.fingerprint != nil || app.publishAs != nil else { return nil }
-        return app.source ?? "Executor"
+    /// The installed app built by a T3 Code build, or one whose edits need T3 Code (server tools, own files).
+    func needsT3(_ orbitID: String) -> Bool {
+        traits.load()[orbitID]?.needsT3 == true || appStore.current(orbitID)?.metadata.build != nil
     }
 
-    func hasConflict(_ miniAppID: String) -> Bool {
-        syncState.apps[miniAppID]?.conflict != nil
+    /// The Executor app slug of an installed app.
+    func slug(of orbitID: String) -> String? {
+        appStore.current(orbitID)?.install.slug
     }
 
     // MARK: Connection
@@ -171,6 +192,7 @@ final class ExecutorService {
 
     private func connected() async {
         await session.reset()
+        makeAppClients()
         connection = Self.connection(for: await auth.credential())
         needsSignIn = false
         lastError = nil
@@ -285,26 +307,27 @@ final class ExecutorService {
         OrbitLog(source: .app, category: "executor").error(String(describing: error))
     }
 
-    // MARK: Mini-apps
+    // MARK: Apps
 
-    /// Pulls Executor's changes, then pushes the phone's edits and deletions when "In Executor speichern" is on.
+    /// Installs what changed in Executor, removes what is gone there, then resumes the publishes still waiting.
     func sync() async {
         guard isConnected else { return }
         runningSyncs += 1
         defer { runningSyncs -= 1 }
         do {
-            let report = try await syncer.sync(push: publishMiniApps, approve: approver)
+            var report = try await appSyncer.sync()
+            organization = try await appSyncer.apps.organization()
+            report.published = await publisher.resumeAll()
             lastReport = report
             lastSync = .now
-            if report.signInRequired { needsSignIn = true }
+            defaults.set(lastSync, forKey: Self.lastSyncKey)
             lastError = report.failed.isEmpty ? nil
-                : "Not synced: " + report.failed.map { "\($0.id) (\($0.reason))" }.joined(separator: ", ")
+                : "Not synced, retried next time: " + report.failed.map { "\($0.name) (\($0.reason))" }.joined(separator: ", ")
             if report.changedApps { miniAppsChanged() }
         } catch {
             report(error)
-            miniAppsChanged()
         }
-        syncState = syncer.state()
+        drafts = operations.all()
     }
 
     /// On launch and foreground: at most once a minute.
@@ -313,50 +336,89 @@ final class ExecutorService {
         await sync()
     }
 
-    /// Writes a mini-app edited on this phone at once and publishes it after any running sync.
-    /// `base` is the version the edit started from; when a sync replaced it meanwhile, the save becomes a conflict.
-    func save(_ manifest: MiniAppManifest, base: MiniAppManifest?) throws {
-        let recorded = try syncer.save(manifest, base: base, publish: publishMiniApps)
-        Task {
-            do {
-                try await recorded.value
-            } catch {
-                report(error, prefix: "“\(manifest.name)” is saved only on this iPhone.")
-            }
-            syncState = syncer.state()
-            await sync()
+    /// Publishes a new app (`base` nil) or an edit of the installed `base` and returns the installed manifest.
+    /// Offline it keeps a draft and throws `OrbitPublishError.pending`; the next sync publishes it.
+    /// `baseVersion` is the deployment the edit started from; a newer one in Executor makes it a conflict.
+    func publish(_ manifest: MiniAppManifest, base: MiniAppManifest?, baseVersion: OrbitEditBase? = nil) async throws -> MiniAppManifest {
+        defer { drafts = operations.all() }
+        guard isConnected else {
+            try publisher.saveDraft(manifest, orbitID: base?.id, base: baseVersion, organization: organization)
+            throw OrbitPublishError.pending(ExecutorError.notConnected.localizedDescription)
         }
+        let installed = if let base {
+            try await publisher.publishEdit(manifest, orbitID: base.id, base: baseVersion)
+        } else {
+            try await publisher.publishNew(manifest)
+        }
+        miniAppsChanged()
+        return installed.manifest
     }
 
-    /// Brings back a mini-app deleted on this phone and publishes it after any running sync.
-    func restore(_ manifest: MiniAppManifest, source: String?) async throws {
-        defer { syncState = syncer.state() }
-        try await syncer.restore(manifest, source: source, publish: publishMiniApps)
-        Task { await sync() }
+    func retryDraft(_ id: UUID) async throws {
+        defer { drafts = operations.all() }
+        _ = try await publisher.retry(id)
+        miniAppsChanged()
     }
 
-    /// Deletes a mini-app after any running sync; Executor deletes it too, or a tombstone keeps it from coming back.
+    /// Saved without knowing the organization: published only by "Speichern", which binds it to the current one.
+    func isUnbound(_ draft: OrbitPublishOperation) -> Bool {
+        draft.organization == nil
+    }
+
+    /// Saved while signed in to another organization: shown with Discard only.
+    func isFromOtherAccount(_ draft: OrbitPublishOperation) -> Bool {
+        guard let mine = organization, let theirs = draft.organization else { return false }
+        return mine != theirs
+    }
+
+    func discardDraft(_ id: UUID) {
+        publisher.discard(id)
+        drafts = operations.all()
+    }
+
+    /// Deletes the app in Executor for good, then on this phone. Online only.
     func delete(id: String) async throws {
-        defer { syncState = syncer.state() }
-        try await syncer.delete(id: id)
-        Task { await sync() }
-    }
-
-    /// The name to show for a synced app: this iPhone's copy, else Executor's conflicting version, else the id.
-    func appName(id: String) -> String {
-        syncer.applier.store.manifest(id: id)?.name ?? syncState.apps[id]?.conflict?.manifest?["name"]?.string ?? id
-    }
-
-    /// Takes Executor's side ("Use Executor version", "Delete from this iPhone", "Restore from Executor") or this
-    /// iPhone's ("Keep this iPhone's version", "Delete from Executor").
-    func resolveConflict(id: String, keepPhone: Bool) async {
+        guard isConnected else { throw ExecutorError.notConnected }
         do {
-            if try await syncer.resolve(id: id, keepPhone: keepPhone) { miniAppsChanged() }
-        } catch {
-            report(error)
+            try await appSyncer.remove(orbitID: id)
+        } catch ExecutorError.unauthorized {
+            needsSignIn = true
+            throw ExecutorError.unauthorized
         }
-        syncState = syncer.state()
-        if keepPhone { await sync() }
+        miniAppsChanged()
+    }
+
+    /// The app's versions in Executor, newest first. Online only.
+    func versions(of id: String) async throws -> [ExecutorAppVersion] {
+        guard isConnected else { throw ExecutorError.notConnected }
+        guard let installed = appStore.current(id) else { return [] }
+        return try await appSyncer.apps.versions(app: installed.install.executorAppID)
+    }
+
+    /// The deployment the phone runs.
+    /// The installed deployment and its source commit, the base of an edit queued now.
+    func editBase(of id: String) -> OrbitEditBase? {
+        appStore.current(id).map { OrbitEditBase(deployment: $0.install.deploymentID, sourceCommit: $0.install.sourceCommit) }
+    }
+
+    func installedVersion(of id: String) -> String? {
+        appStore.current(id)?.install.deploymentID
+    }
+
+    /// Makes an earlier version active again if the installed one still is, then installs it.
+    func rollback(_ id: String, to version: String) async throws {
+        guard isConnected else { throw ExecutorError.notConnected }
+        guard let installed = appStore.current(id) else { return }
+        let app = try await appSyncer.apps.activate(app: installed.install.executorAppID, version: version,
+                                                    expectedVersion: installed.install.deploymentID)
+        let syncer: OrbitAppSyncer = appSyncer
+        _ = try await syncer.serialized { try await syncer.install(app, version: version) }
+        miniAppsChanged()
+    }
+
+    /// The installed app a T3 Code build published, by the full build UUID in `orbit.json`'s `package.build`.
+    func appID(builtBy build: String) -> String? {
+        appStore.installedIDs().first { appStore.current($0)?.metadata.build?.lowercased() == build.lowercased() }
     }
 
     // MARK: T3 Code
@@ -373,7 +435,7 @@ final class ExecutorService {
         if target.orbitProjectID == nil, discoveryStore.takeScratchNotice() { scratchNotice = ExecutorDiscoveryParser.scratchNotice }
         let value: JSONValue
         do {
-            value = try await syncer.client.perform(ExecutorConfig.Tool.t3ThreadLaunch,
+            value = try await client.perform(ExecutorConfig.Tool.t3ThreadLaunch,
                                                     input: T3TaskRequest.launchInput(title: title, message: message, target: target,
                                                                                      clientRequestID: UUID()),
                                                     approve: approver)
@@ -392,7 +454,7 @@ final class ExecutorService {
     func refreshTasks() async {
         guard isConnected, let accountID = discovery.t3AccountID else { return }
         for task in tasks where task.isActive {
-            guard let value = try? await syncer.client.perform(ExecutorConfig.Tool.t3ThreadRead,
+            guard let value = try? await client.perform(ExecutorConfig.Tool.t3ThreadRead,
                                                                input: T3TaskRequest.readInput(threadID: task.threadID, accountID: accountID),
                                                                approve: approver),
                   let updated = try? T3TaskRequest.update(task, fromRead: value),
@@ -454,13 +516,13 @@ final class ExecutorService {
     }
 
     /// Starts a T3 Code thread that builds and publishes the app; it also shows under "Aufgaben".
-    func launchAppBuild(instruction: String, app: MiniAppManifest?, source: String, reservedIDs: Set<String> = [],
-                        requestID: UUID) async throws -> (task: T3Task, notice: String?) {
+    func launchAppBuild(instruction: String, app: MiniAppManifest?, source: String, requestID: UUID) async throws -> (task: T3Task, notice: String?) {
         do {
             var (workspace, notice) = try await appsWorkspace()
             let accountID = try await t3AccountID()
             let title = T3AppBuildRequest.title(instruction: instruction, app: app)
-            let message = T3AppBuildRequest.prompt(instruction: instruction, app: app, source: source, reservedIDs: reservedIDs)
+            let message = T3AppBuildRequest.prompt(instruction: instruction, app: app, slug: app.flatMap { slug(of: $0.id) },
+                                                   source: source)
             let value: JSONValue
             do {
                 value = try await performT3(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
@@ -503,15 +565,10 @@ final class ExecutorService {
         _ = try? await performT3(ExecutorConfig.Tool.t3ThreadInterrupt, input: input)
     }
 
-    /// The synced app a T3 Code build published with `source`.
-    func appID(publishedWith source: String) -> String? {
-        syncState.apps.first { $0.value.source == source && $0.value.fingerprint != nil && !$0.value.deletedOnPhone }?.key
-    }
-
     private func performT3(_ path: String, input: JSONValue) async throws -> JSONValue {
         guard isConnected else { throw ExecutorError.notConnected }
         do {
-            return try await syncer.client.perform(path, input: input, approve: approver)
+            return try await client.perform(path, input: input, approve: approver)
         } catch ExecutorError.unauthorized {
             needsSignIn = true
             throw ExecutorError.unauthorized
@@ -524,7 +581,7 @@ final class ExecutorService {
     /// The token stays inside the MCP session: the chat only sees tool paths and results.
     func chatTools() -> ExecutorChatTools? {
         guard isConnected else { return nil }
-        return ExecutorChatTools(caller: syncer.client, browser: browser, approve: approver)
+        return ExecutorChatTools(caller: client, browser: browser, approve: approver)
     }
 
     /// Executor's search for a web app's prompt while Orbit is connected; it never calls a tool.
@@ -535,7 +592,7 @@ final class ExecutorService {
     /// A web app's `orbit.executor` while Orbit is connected; its approval pauses show the same alert as the chat's.
     func webExecutor() -> WebExecutor? {
         guard isConnected else { return nil }
-        return WebExecutor(caller: syncer.client, browser: browser, approve: approver)
+        return WebExecutor(caller: client, browser: browser, approve: approver)
     }
 
     // MARK: Approvals

@@ -72,14 +72,14 @@ enum T3TaskRequest {
         }
         parts.append("""
         So gehst du vor:
-        1. Bevorzugt, ohne Release: Lies über Executor `skills({ app: "orbit", name: "orbit-app" })` (Abschnitt „Tasks that say `tools.orbit.miniapps.put`“), baue oder ändere \
-        die App als Manifest (formatVersion 1, Texte auf Deutsch, Zahlen und Daten über Template-Formate), prüfe es mit \
-        `tools.orbit.miniapps.validate` und veröffentliche es mit `tools.orbit.miniapps.put` (source: "t3-code thread <deine Thread-ID>"). \
-        Erhöhe `version` bei jeder Änderung. Orbit synchronisiert es beim nächsten Öffnen von selbst.
-        2. Nur wenn das Manifest-Format nicht reicht (neue Datenquelle, neue Komponente, nativer Code): Öffne einen PR in \
+        1. Bevorzugt, ohne Release: Lies über Executor `skills({ app: "orbit", name: "orbit-app" })` und baue oder ändere \
+        die App als Orbit-App (eigene Executor-App `Orbit · <Name>`, Texte auf Deutsch). Lies vor jeder Änderung den \
+        aktuellen Git-Stand der App in Executor. Deploye mit der Executor-CLI (`executor apps deploy`); ist sie nicht \
+        angemeldet, nimm `tools.executor.appManagement.*`. Orbit synchronisiert die App beim nächsten Öffnen von selbst.
+        2. Nur wenn das Format nicht reicht (neue Datenquelle, neue Bridge-Funktion, nativer Code): Öffne einen PR in \
         \(ExecutorConfig.repository ?? "Orbit") mit der kleinsten nativen Änderung und beschreibe, welche App danach möglich ist. Neue Datenschlüssel \
         kommen in docs/data-bindings.json (dann `node scripts/generate-bindings.mjs`), ihr Provider in die App.
-        Schreib am Ende die id der veröffentlichten App oder die PR-URL.
+        Schreib am Ende den Slug der deployten App oder die PR-URL.
         """)
         return parts.joined(separator: "\n\n")
     }

@@ -154,7 +154,6 @@ targets:
       - OrbitTests/HealthKitTests.swift
       - OrbitTests/PermissionMappingTests.swift
       - Shared
-      - Orbit/LegacyBuiltins.swift
       - Orbit/Navigation.swift
       - Orbit/Design/Appearance.swift
       - Orbit/Design/AppPins.swift

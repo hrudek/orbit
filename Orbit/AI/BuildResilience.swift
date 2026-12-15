@@ -61,6 +61,8 @@ struct BuildRecord: Codable, Equatable, Sendable {
     /// The T3 Code thread, once launched.
     var t3Task: T3Task?
     var startedAt: Date
+    /// The deployment of `original` the edit started from.
+    var baseVersion: OrbitEditBase?
 }
 
 protocol BuildStoring {

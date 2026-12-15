@@ -178,23 +178,20 @@ struct ExecutorScreen: View {
                     }
                 }
             }
-            Toggle("Save to Executor", isOn: $executor.publishMiniApps)
         } header: {
             Text("Apps")
         } footer: {
-            Text(executor.publishMiniApps
-                 ? "Orbit syncs when it opens. Apps you create, change or delete here change in Executor too, so every agent sees them."
-                 : "Orbit syncs when it opens and brings in changes from Executor. Apps you create, change or delete here stay on this iPhone.")
+            Text("Orbit syncs when it opens. Every app is an Executor app named “Orbit · …”; apps you create, change or delete here change in Executor.")
         }
-        if !executor.syncState.conflicts.isEmpty {
+        if !executor.drafts.isEmpty {
             Section {
-                ForEach(executor.syncState.conflicts, id: \.self) { id in
-                    ConflictRow(id: id, executor: executor)
+                ForEach(executor.drafts) { draft in
+                    DraftRow(draft: draft, executor: executor)
                 }
             } header: {
-                Text("Conflicts")
+                Text("Not saved yet")
             } footer: {
-                Text("These apps changed on this iPhone and in Executor. Orbit keeps this iPhone’s version until you choose.")
+                Text("Orbit publishes these on the next sync. A draft of an app that changed elsewhere waits for you.")
             }
         }
         detectedSection
@@ -216,20 +213,18 @@ struct ExecutorScreen: View {
     }
 
     /// One line of counts, e.g. "2 updated · 1 saved to Executor".
-    static func summary(of report: MiniAppSyncReport) -> String {
+    static func summary(of report: OrbitSyncReport) -> String {
         var parts: [String] = []
-        if !report.written.isEmpty { parts.append("\(report.written.count) updated") }
-        if !report.deleted.isEmpty { parts.append("\(report.deleted.count) deleted") }
+        if !report.installed.isEmpty { parts.append("\(report.installed.count) updated") }
+        if !report.removed.isEmpty { parts.append("\(report.removed.count) removed") }
         if !report.published.isEmpty { parts.append("\(report.published.count) saved to Executor") }
         return parts.isEmpty ? "Everything up to date" : parts.joined(separator: " · ")
     }
 
-    /// Conflicts, failures and skipped changes, one line each.
-    private func issueLines(in report: MiniAppSyncReport) -> [String] {
-        let name = executor.appName(id:)
-        return report.conflicts.map { "“\(name($0.id))”: conflict, \($0.reason)" }
-            + report.failed.map { "“\(name($0.id))” not applied, retried on the next sync: \($0.reason)" }
-            + report.skipped.map { "“\(name($0.id))” skipped: \($0.reason)" }
+    /// Failures and skipped packages, one line each.
+    private func issueLines(in report: OrbitSyncReport) -> [String] {
+        report.failed.map { "“\($0.name)” not updated, retried on the next sync: \($0.reason)" }
+            + report.skipped.map { "“\($0.name)” skipped, the last working version stays: \($0.reason)" }
     }
 
     private func signIn() {
@@ -248,120 +243,149 @@ struct ExecutorScreen: View {
     }
 }
 
-private struct ConflictRow: View {
-    let id: String
+private struct DraftRow: View {
+    let draft: OrbitPublishOperation
     let executor: ExecutorService
-    @State private var choice: Choice?
-    @State private var resolving = false
-
-    private enum Choice: Identifiable {
-        case useExecutor, keepPhone
-        var id: Self { self }
-    }
-
-    private var kind: ExecutorSyncState.ConflictKind {
-        executor.syncState.apps[id]?.conflictKind ?? .changedInBoth
-    }
-
-    private var name: String { executor.appName(id: id) }
+    @State private var working = false
+    @State private var failure: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
             HStack {
-                Text(name)
+                Text(draft.name)
                     .font(.subheadline.weight(.semibold))
                 Spacer()
-                if resolving {
+                if working {
                     ProgressView()
                 } else {
                     OrbitBadge(text: badge, color: .orange)
                 }
             }
-            ViewThatFits {
-                HStack { buttons }
-                VStack(alignment: .leading, spacing: OrbitSpacing.xs) { buttons }
+            if let detail = failure ?? draft.lastError {
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
+                if !otherAccount {
+                    Button(executor.isUnbound(draft) ? "Speichern" : "Try again") { retry() }
+                        .orbitHitTarget()
+                }
+                Button(executor.isUnbound(draft) ? "Verwerfen" : "Discard", role: .destructive) { executor.discardDraft(draft.id) }
+                    .orbitHitTarget()
             }
             .buttonStyle(.borderless)
             .font(.footnote)
-            .disabled(resolving)
-        }
-        .confirmationDialog(choice.map(title) ?? "", isPresented: Binding { choice != nil } set: { if !$0 { choice = nil } },
-                            titleVisibility: .visible, presenting: choice) { choice in
-            Button(label(choice), role: isDestructive(choice) ? .destructive : nil) { resolve(choice) }
-            Button("Cancel", role: .cancel) {}
-        } message: { choice in
-            Text(message(choice))
+            .disabled(working)
         }
     }
 
-    @ViewBuilder private var buttons: some View {
-        ForEach([Choice.useExecutor, .keepPhone]) { choice in
-            Button(label(choice), role: isDestructive(choice) ? .destructive : nil) { self.choice = choice }
-                .orbitHitTarget()
-        }
-    }
+    private var otherAccount: Bool { executor.isFromOtherAccount(draft) }
 
     private var badge: String {
-        switch kind {
-        case .changedInBoth: "Changed in both"
-        case .deletedInExecutor: "Deleted in Executor"
-        case .deletedOnIPhone: "Deleted on this iPhone"
+        if otherAccount { return "Anderes Executor-Konto" }
+        if executor.isUnbound(draft) { return "Konto unbekannt – zum Speichern tippen" }
+        return switch draft.blocked {
+        case .changedElsewhere?: "App wurde woanders geändert"
+        case .failed?: "Failed"
+        case nil: "Nicht gespeichert – wird erneut versucht"
         }
     }
 
-    private func label(_ choice: Choice) -> String {
-        switch (kind, choice) {
-        case (.deletedInExecutor, .useExecutor): "Delete from this iPhone"
-        case (.deletedOnIPhone, .useExecutor): "Restore from Executor"
-        case (.deletedOnIPhone, .keepPhone): "Delete from Executor"
-        case (_, .useExecutor): "Use Executor version"
-        case (_, .keepPhone): "Keep this iPhone’s version"
-        }
-    }
-
-    private func isDestructive(_ choice: Choice) -> Bool {
-        switch (kind, choice) {
-        case (.deletedInExecutor, .useExecutor), (.deletedOnIPhone, .keepPhone): true
-        default: false
-        }
-    }
-
-    private func title(_ choice: Choice) -> String {
-        switch (kind, choice) {
-        case (.deletedInExecutor, .useExecutor): "Delete “\(name)” from this iPhone?"
-        case (.deletedOnIPhone, .useExecutor): "Restore “\(name)” from Executor?"
-        case (.deletedOnIPhone, .keepPhone): "Delete “\(name)” from Executor?"
-        case (_, .useExecutor): "Use Executor version of “\(name)”?"
-        case (_, .keepPhone): "Keep this iPhone’s version of “\(name)”?"
-        }
-    }
-
-    private func message(_ choice: Choice) -> String {
-        let publishing = executor.publishMiniApps
-        return switch (kind, choice) {
-        case (.changedInBoth, .useExecutor):
-            "The version on this iPhone is replaced by Executor’s."
-        case (.changedInBoth, .keepPhone):
-            publishing ? "Executor’s version is replaced by the one on this iPhone."
-                : "This iPhone keeps its version. Executor’s stays as it is until Save to Executor is on."
-        case (.deletedInExecutor, .useExecutor):
-            "Executor deleted “\(name)”. The copy on this iPhone is deleted too."
-        case (.deletedInExecutor, .keepPhone):
-            publishing ? "“\(name)” is saved to Executor again."
-                : "“\(name)” stays on this iPhone only until Save to Executor is on."
-        case (.deletedOnIPhone, .useExecutor):
-            "Executor’s version of “\(name)” comes back to this iPhone."
-        case (.deletedOnIPhone, .keepPhone):
-            publishing ? "“\(name)” is deleted from Executor too."
-                : "The deletion stays on this iPhone until Save to Executor is on; then “\(name)” is deleted from Executor too."
-        }
-    }
-
-    private func resolve(_ choice: Choice) {
-        resolving = true
+    private func retry() {
+        working = true
         Task {
-            await executor.resolveConflict(id: id, keepPhone: choice == .keepPhone)
-            resolving = false
+            do {
+                try await executor.retryDraft(draft.id)
+                failure = nil
+            } catch {
+                failure = error.localizedDescription
+            }
+            working = false
+        }
+    }
+}
+
+/// An app's versions in Executor; tapping one makes it the active version again. Online only.
+struct AppVersionsSheet: View {
+    let app: MiniAppManifest
+    let executor: ExecutorService
+    @State private var versions: [ExecutorAppVersion]?
+    @State private var failure: String?
+    @State private var confirming: ExecutorAppVersion?
+    @State private var working = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let failure {
+                    Text(failure)
+                        .foregroundStyle(.secondary)
+                }
+                if let versions {
+                    ForEach(versions, id: \.id) { version in
+                        Button { confirming = version } label: {
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(version.createdAt)
+                                    Text(version.id)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if version.id == executor.installedVersion(of: app.id) {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                        .disabled(working || version.id == executor.installedVersion(of: app.id))
+                    }
+                } else if failure == nil {
+                    ProgressView()
+                }
+            }
+            .navigationTitle("Versions of \(app.name)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .confirmationDialog("Use this version?", isPresented: Binding { confirming != nil } set: { if !$0 { confirming = nil } },
+                                titleVisibility: .visible, presenting: confirming) { version in
+                Button("Use version from \(version.createdAt)") { rollback(to: version) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("Executor makes it the active version again; the newer ones stay in the list.")
+            }
+            .task { await load() }
+        }
+    }
+
+    private func load() async {
+        guard executor.isConnected else {
+            failure = "Offline: versions need a connection to Executor."
+            return
+        }
+        do {
+            versions = try await executor.versions(of: app.id)
+            failure = nil
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    private func rollback(to version: ExecutorAppVersion) {
+        working = true
+        Task {
+            do {
+                try await executor.rollback(app.id, to: version.id)
+                dismiss()
+            } catch {
+                failure = error.localizedDescription
+            }
+            working = false
         }
     }
 }
