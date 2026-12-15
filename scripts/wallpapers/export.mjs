@@ -1,7 +1,7 @@
 // Renders Orbit's wallpapers into the asset catalog: Orbit/Assets.xcassets/Wallpapers/.
 // Every motif comes in light and night, outer (portrait, 402 × 874 pt) and inner (iPhone Duo, 1000 × 704 pt),
-// as a JPEG at @3x. The scenes are procedural SVG from wallpapers.mjs (copied unchanged from the design
-// branch, docs/design/mockups/wallpapers.mjs); they use no third-party images.
+// as a JPEG at @3x. The scenes are procedural SVG from wallpapers.mjs (copied unchanged from
+// docs/design/mockups/wallpapers.mjs in the design concept, PR #4, commit bee2bfb); they use no third-party images.
 //
 //   node scripts/wallpapers/export.mjs            # all motifs
 //   ONLY=orbit node scripts/wallpapers/export.mjs # one motif
