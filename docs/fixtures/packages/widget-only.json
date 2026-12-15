@@ -1,0 +1,14 @@
+[
+  {
+    "path": "index.ts",
+    "content": "import { defineApp } from \"apps\";\n\nexport default defineApp({}, {});\n"
+  },
+  {
+    "path": "package.json",
+    "content": "{\n  \"name\": \"orbit-fixture\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.153\"\n  }\n}\n"
+  },
+  {
+    "path": "orbit.json",
+    "content": "{\n  \"package\": {\n    \"formatVersion\": 1\n  },\n  \"manifest\": {\n    \"formatVersion\": 2,\n    \"name\": \"Fixture\",\n    \"symbol\": \"square.grid.2x2\",\n    \"tint\": \"blue\",\n    \"version\": 1,\n    \"dataBindings\": [\n      \"health.steps.today\"\n    ],\n    \"widgets\": {\n      \"systemSmall\": {\n        \"type\": \"vstack\",\n        \"children\": [\n          {\n            \"type\": \"number\",\n            \"value\": \"health.steps.today\",\n            \"format\": \"number\"\n          }\n        ]\n      }\n    }\n  }\n}\n"
+  }
+]

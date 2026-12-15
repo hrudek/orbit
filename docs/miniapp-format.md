@@ -114,6 +114,40 @@ for a widget and neither an app (App, Webapp, Dashboard …) nor something to lo
 that asks for an app turns it into one.
 A version 2 manifest with a `layout` but no `web` is invalid (`web` is reported missing).
 
+## Package
+
+An Orbit app built by an agent is its own Executor app, an "Orbit app package": its slug starts with
+`orbit-` (the app is named `Orbit · <Name>`) and its source has `orbit.json` at the root. Agents learn it
+from the `orbit-app` skill of the `orbit` Executor app; [`orbit-package.schema.json`](orbit-package.schema.json)
+specifies `orbit.json`, and [`fixtures/packages/`](fixtures/packages/cases.json) holds the shared valid
+and invalid cases.
+
+| File | |
+|---|---|
+| `index.ts` | `defineApp({}, {})`, or the app's own server tools (online only) |
+| `package.json` | `{ name, private, type: "module", dependencies: { apps: <framework.release> } }` |
+| `orbit.json` | `{ "package": { "formatVersion": 1, "build"?, "publishID"? }, "manifest": { … } }` |
+| `ui/index.html` | the page; present exactly when `manifest.web` exists; at most 262144 bytes |
+| `ui/public/**` | optional text files (JS, CSS, JSON, SVG, …), served to the page at `/<path>` |
+
+- **Assembly:** `package` is dropped; the manifest gets `id` and, for a web app, `web.html` = the text of
+  `ui/index.html`. The result must pass this document's schema and checks unchanged (`state`, `layout`,
+  `widgets` included). The phone's id is the UUID part of the Executor app id (`app_fec556c2-…` →
+  `fec556c2-…`): stable across renames, never reused. Executor's `validate({ files })` assembles with a
+  placeholder id.
+- `package.formatVersion` is `1`; `build` (the full T3 build UUID) and `publishID` (Orbit's publish
+  operation) are optional UUIDs; no other fields.
+- **Rejected:** no `orbit.json`, or one that is not `{ package, manifest }`; `id` or `web.html` inside the
+  manifest; `ui/index.html` without `web` or the reverse; an entry that is not `{ path, content }` with
+  text content (an object entry such as `{ path, object, size }`, a base64 entry, text with U+0000);
+  more than 200 files; more than 4 MB (4194304 UTF-8 bytes) under `ui/public/`; an invalid path.
+- **Paths:** relative, `/`-separated, Unicode NFC, no empty, `.` or `..` segment, no backslash, no `%`,
+  unique when compared case-insensitively. Only files under `ui/public/` are served. All checks run before
+  anything is written.
+- **Offline rule:** the phone runs the deployed files without a network, so JS and CSS the page needs to
+  start are inline or in `ui/public/`. For a page Orbit's own AI writes, the phone vendors `https`
+  `<script src>` and `<link rel=stylesheet href>` into `ui/public/vendor/` when it publishes.
+
 ## Components
 
 Every component is an object with a `type`. All components also take `padding` (points),

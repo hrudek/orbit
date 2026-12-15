@@ -1,0 +1,39 @@
+[
+  {
+    "path": "index.ts",
+    "content": "import { defineApp } from \"apps\";\n\nexport default defineApp({}, {});\n"
+  },
+  {
+    "path": "package.json",
+    "content": "{\n  \"name\": \"orbit-packliste\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.153\"\n  }\n}\n"
+  },
+  {
+    "path": "orbit.json",
+    "content": "{\n  \"package\": {\n    \"formatVersion\": 1\n  },\n  \"manifest\": {\n    \"formatVersion\": 2,\n    \"name\": \"Packliste\",\n    \"symbol\": \"suitcase\",\n    \"tint\": \"teal\",\n    \"version\": 1,\n    \"summary\": \"Was für die Reise noch fehlt\",\n    \"dataBindings\": [],\n    \"web\": {\n      \"bridgeVersion\": 1\n    },\n    \"widgets\": {}\n  }\n}\n"
+  },
+  {
+    "path": "ui/index.html",
+    "content": "<!doctype html>\n<html lang=\"de\">\n<head>\n<meta charset=\"utf-8\">\n<link rel=\"stylesheet\" href=\"/style.css\">\n</head>\n<body>\n<main class=\"orbit-page\">\n<h1 class=\"orbit-title\">Packliste</h1>\n<img src=\"/icon.svg\" alt=\"\" width=\"24\" height=\"24\">\n<div class=\"orbit-list\" id=\"list\"></div>\n</main>\n<script src=\"/app.js\"></script>\n</body>\n</html>\n"
+  },
+  {
+    "path": "ui/public/app.js",
+    "content": "fetch(\"/data/items.json\").then((r) => r.json()).then((items) => {\n  document.getElementById(\"list\").textContent = items.join(\", \");\n});\n"
+  },
+  {
+    "path": "ui/public/style.css",
+    "content": ".orbit-list { margin-top: 16px; }\n"
+  },
+  {
+    "path": "ui/public/data/items.json",
+    "content": "[\"Pass\", \"Ladekabel\"]\n"
+  },
+  {
+    "path": "ui/public/icon.svg",
+    "content": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"10\"/></svg>\n"
+  },
+  {
+    "path": "ui/public/logo.png",
+    "object": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+    "size": 2048
+  }
+]

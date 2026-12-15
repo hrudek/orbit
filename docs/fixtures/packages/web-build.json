@@ -1,0 +1,18 @@
+[
+  {
+    "path": "index.ts",
+    "content": "import { defineApp } from \"apps\";\n\nexport default defineApp({}, {});\n"
+  },
+  {
+    "path": "package.json",
+    "content": "{\n  \"name\": \"orbit-packliste\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.153\"\n  }\n}\n"
+  },
+  {
+    "path": "orbit.json",
+    "content": "{\n  \"package\": {\n    \"formatVersion\": 1,\n    \"build\": \"3f0c9a52-8d1e-4b7a-9c2f-5e6d7a8b9c0d\",\n    \"publishID\": \"a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d\"\n  },\n  \"manifest\": {\n    \"formatVersion\": 2,\n    \"name\": \"Packliste\",\n    \"symbol\": \"suitcase\",\n    \"tint\": \"teal\",\n    \"version\": 1,\n    \"summary\": \"Was für die Reise noch fehlt\",\n    \"dataBindings\": [],\n    \"web\": {\n      \"bridgeVersion\": 1\n    },\n    \"widgets\": {}\n  }\n}\n"
+  },
+  {
+    "path": "ui/index.html",
+    "content": "<!doctype html>\n<html lang=\"de\">\n<head>\n<meta charset=\"utf-8\">\n</head>\n<body>\n<main class=\"orbit-page\">\n<h1 class=\"orbit-title\">Packliste</h1>\n<div class=\"orbit-list\" id=\"list\"></div>\n</main>\n</body>\n</html>\n"
+  }
+]
