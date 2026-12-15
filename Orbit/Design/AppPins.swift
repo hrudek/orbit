@@ -117,20 +117,6 @@ struct AppPins: Codable, Equatable, Sendable {
             unpin(ref, from: place)
         }
     }
-
-    mutating func move(in place: PinPlace, fromOffsets source: IndexSet, toOffset destination: Int) {
-        var ids = ids(place)
-        let moving = source.sorted().map { ids[$0] }
-        let before = source.filter { $0 < destination }.count
-        for index in source.sorted(by: >) {
-            ids.remove(at: index)
-        }
-        ids.insert(contentsOf: moving, at: destination - before)
-        switch place {
-        case .dock: dock = ids
-        case .sidebar: sidebar = ids
-        }
-    }
 }
 
 struct AppPinStore {

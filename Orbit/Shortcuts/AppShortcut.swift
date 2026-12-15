@@ -35,8 +35,6 @@ struct AppShortcut: Codable, Hashable, Sendable, Identifiable {
         }
     }
 
-    var iconIsEmoji: Bool { !Self.isSymbolName(icon) }
-
     static func isSymbolName(_ text: String) -> Bool {
         guard let first = text.first, first.isLetter else { return false }
         return text.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == ".") }

@@ -77,14 +77,6 @@ enum Appearance {
         if choice == .photo, hasPhoto { return .photo }
         return .asset(wallpaper(for: choice).assetName(display: display, night: night))
     }
-
-    static func wallpaperChoice(in defaults: UserDefaults) -> WallpaperChoice {
-        WallpaperChoice(rawValue: defaults.string(forKey: wallpaperKey) ?? "")
-    }
-
-    static func setWallpaperChoice(_ choice: WallpaperChoice, in defaults: UserDefaults) {
-        defaults.set(choice.rawValue, forKey: wallpaperKey)
-    }
 }
 
 struct WallpaperPhotoStore: Sendable {

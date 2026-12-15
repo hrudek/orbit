@@ -125,15 +125,6 @@ struct OrbitAppStore: Sendable {
         }
     }
 
-    func wipeAll() throws {
-        try locked {
-            for name in folders() where manifests.manifest(id: name) != nil {
-                try manifests.delete(id: name)
-            }
-            if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }
-        }
-    }
-
     static func isValidDeploymentID(_ id: String) -> Bool {
         (1...128).contains(id.count) && id.first != "." && id.unicodeScalars.allSatisfy {
             CharacterSet.alphanumerics.contains($0) && $0.isASCII || $0 == "_" || $0 == "-"

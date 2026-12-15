@@ -144,11 +144,6 @@ final class OrbitModel {
         savePins()
     }
 
-    func movePins(in place: PinPlace, fromOffsets source: IndexSet, toOffset destination: Int) {
-        pins.move(in: place, fromOffsets: source, toOffset: destination)
-        savePins()
-    }
-
     private func savePins() {
         guard !demoMode else { return }
         AppPinStore().save(pins)

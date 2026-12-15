@@ -17,8 +17,6 @@ public enum MiniAppPicker {
         public init(_ manifest: MiniAppManifest) {
             self.init(id: manifest.id, name: manifest.name, symbol: manifest.symbol)
         }
-
-        public var isPlaceholder: Bool { id == MiniAppPicker.placeholderID }
     }
 
     public static func candidates(_ manifests: [MiniAppManifest]) -> [MiniAppManifest] {
