@@ -18,7 +18,7 @@ Executor's docs (<https://executor.sh/docs/mcp>, `/docs/mcp-clients`, `/docs/api
 | Orbit apps | One Executor app each, named `Orbit · <Name>`, slug `orbit-…`; tools `tools.executor.appManagement.*`, `tools.executor.apps.*` |
 | `t3-code` app | `app_107ec077-657d-41fc-bc93-8bd3c0a39dc3`, tool paths `tools["t3-code"].*` |
 | T3 Code account (input field `accountId`) | `acc_29545390-78df-45dc-bfc2-1e0b27b014a1` |
-| `opencode` app | Optional, imported from the OpenAPI document of an `opencode serve` server (`/doc`), tool paths `tools.opencode.*` |
+| `opencode` app | Optional, imported from the OpenAPI document of an `opencode serve` server (`/openapi.json`), tool paths `tools.opencode.*` |
 
 None of these are secrets. Tokens are, and they go only into the Keychain.
 
@@ -266,25 +266,34 @@ Executor source first, and to deploy the app as an Executor app.
 1. **Launch:** `t3_thread_launch` with `{ title, message, clientRequestId, scratch: true }`: a thread
    without a project. `clientRequestId` is the build id, so a launch whose answer got lost is sent again
    without a second thread.
-2. **Poll:** every 15 s, `t3_thread_read` (`{ threadId, limit: 1 }`) for the status, then a sync.
+2. **Poll:** every 15 s, `t3_thread_read` (`{ threadId, limit: 1 }`) for the status, then a sync. Every call
+   after the launch, the cleanup too, uses the account the thread was launched with.
 3. **Stop:** "Build in Orbit instead" and cancel call `t3_thread_interrupt` (`{ threadId, stop: true }`).
 4. **Clean up:** when the build ends (published, failed, timed out, cancelled or switched),
-   `t3_thread_organize` with `{ threadId, action: "archive" }`. T3 Code offers no thread delete.
+   `t3_thread_organize` with `{ threadId, action: "archive" }`. T3 Code offers no thread delete. The cleanup
+   is saved first (`AgentCleanups` in app defaults) and retried after sign-in and whenever Orbit becomes
+   active, until it went through or the thread is gone (404).
 5. **Test connection:** `t3_thread_list` with `{ limit: 1, allProjects: true }` (outside a thread it needs a
    project or `allProjects`; **verified** 2026-12-15).
 
 **OpenCode** (`tools.opencode.*`, input `{ accountId, input: { path?, body? } }`). OpenCode has no MCP
-server; add its server to Executor from the OpenAPI document of `opencode serve` (`/doc`) with the slug
-`opencode`. Orbit finds the session tools by name (`create`, `prompt_async` or `prompt`, `status`,
-`delete`, `abort`) and the path parameter (`sessionID`, or `id` in older servers).
+server; add its server to Executor from its OpenAPI document with the slug `opencode`. OpenCode 2.5.1
+serves it at `/openapi.json` behind the server password (basic auth, user `opencode`); `/doc` is the web
+UI (**verified** 2026-12-15). Orbit finds the session tools by operation name, 2.x first, then 1.x:
+`session.create`; `session.prompt_async` or `session.prompt`; `session.active` or `session.status`;
+`session.remove` or `session.delete`; `session.interrupt` or `session.abort`. The path parameter is
+`sessionID` (`id` in older servers). 2.x answers are wrapped in `{ data }`.
 
-1. **Launch:** session create with `{ body: { title } }`, then prompt with
-   `{ path: { sessionID }, body: { parts: [{ type: "text", text }] } }`. A session cannot be project-less:
-   it runs in the server's working directory. A lost create answer may leave a second session.
-2. **Poll:** session status (`{ [sessionID]: { type: "busy" | "retry" | "idle" } }`); busy and retry are
-   running, anything else idle.
-3. **Stop:** session abort. **Clean up:** session delete when the build ends.
-4. **Test connection:** session status.
+1. **Launch:** session create with `{ body: { title } }` (`{ data: { id } }`). The build saves the session
+   id at once, then sends the prompt: `{ path: { sessionID }, body: { text } }` (1.x:
+   `{ parts: [{ type: "text", text }] }`). After a restart between the two, the saved session gets the
+   prompt; no second one is created. A session cannot be project-less: it runs in the server's working
+   directory. A lost create answer may still leave a second session (no idempotency key).
+2. **Poll:** `session.active` lists working sessions (`{ data: { [sessionID]: { type: "running" } } }`;
+   1.x `session.status` with `busy` / `retry`); a session that is not listed is idle.
+3. **Stop:** session interrupt. **Clean up:** session remove when the build ends, saved and retried as for
+   T3 Code.
+4. **Test connection:** `session.active`.
 
 The build is done when a package carrying the build UUID arrives; it fails when the agent reports a
 failure, or stops eight checks in a row without the app, or after four hours.
