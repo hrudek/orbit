@@ -62,6 +62,12 @@ struct OrbitPackagePathTests {
         #expect(throws: OrbitPackage.Rejection.duplicatePath("ui/public/App.js")) {
             try OrbitPackage.validatePaths(["ui/public/app.js", "ui/public/App.js"])
         }
+        #expect(throws: OrbitPackage.Rejection.duplicatePath("ui/public/STRASSE.js")) {
+            try OrbitPackage.validatePaths(["ui/public/Straße.js", "ui/public/STRASSE.js"])
+        }
+        #expect(throws: OrbitPackage.Rejection.duplicatePath("ui/public/σ.js")) {
+            try OrbitPackage.validatePaths(["ui/public/ς.js", "ui/public/σ.js"])
+        }
     }
 }
 

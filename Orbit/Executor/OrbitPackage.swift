@@ -102,10 +102,16 @@ enum OrbitPackage {
         var seen = Set<String>()
         for path in paths {
             guard isValidPath(path) else { throw Rejection.invalidPath(path) }
-            guard seen.insert(path.folding(options: .caseInsensitive, locale: nil)).inserted else {
+            guard seen.insert(folded(path)).inserted else {
                 throw Rejection.duplicatePath(path)
             }
         }
+    }
+
+    /// The duplicate key, the same as integrations/executor-orbit/package.ts: NFC, lowercase, ß → ss, ς → σ.
+    static func folded(_ path: String) -> String {
+        path.precomposedStringWithCanonicalMapping.lowercased()
+            .replacingOccurrences(of: "ß", with: "ss").replacingOccurrences(of: "ς", with: "σ")
     }
 
     static func isValidPath(_ path: String) -> Bool {
