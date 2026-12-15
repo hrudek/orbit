@@ -1,5 +1,8 @@
 // window.orbit, bridgeVersion 1: what an Orbit web app (formatVersion 2) can call. See docs/miniapp-format.md#web-apps.
 // Orbit data comes only through this API; the page may also use the network over https (fetch, CDN scripts).
+// Data, in this order: orbit.data (the iPhone's reminders and calendars), orbit.executor (connected services),
+// localStorage/IndexedDB only for the app's own entries, a public https API only for what neither covers.
+// Never invented or hard-coded "real" data. Dates and numbers in the device locale: Intl/toLocale* with undefined.
 
 /** What `orbit.haptic` plays: an impact, a selection tick or a notification, as in the `system.haptic` action. */
 type OrbitHaptic = "light" | "medium" | "heavy" | "selection" | "success" | "warning" | "error";
@@ -175,7 +178,8 @@ interface Orbit {
   };
   /**
    * Executor's app tools (Gmail, GitHub, notes …) through Orbit's Executor connection. Paths look like
-   * "tools.gmail.listMessages" or 'tools["t3-code"].t3_thread_read'.
+   * "tools.gmail.listMessages" or 'tools["t3-code"].t3_thread_read'. Find them with `search` and read their
+   * inputs with `describe`; never guess a path or an input name.
    */
   readonly executor: {
     /**
@@ -183,7 +187,7 @@ interface Orbit {
      * the user; a decline rejects with `cancelled`. Not connected or the tool failed: `unavailable`.
      */
     call(request: { path: string; input?: Record<string, unknown> }): Promise<unknown>;
-    /** Executor's `search`: tool paths with their input types. `limit` 1–50. */
+    /** Executor's `search`: `{ items: [{ path, description, … }], … }`, tool paths with their input types. `limit` 1–50. */
     search(query?: { query?: string; namespace?: string; limit?: number; offset?: number }): Promise<unknown>;
     /** Executor's `describe`: the full signatures of 1–20 tools. */
     describe(request: { paths: string[] }): Promise<unknown>;
@@ -214,6 +218,12 @@ interface WindowEventMap {
  * - `orbit-split`: list and detail side by side once its `orbit-page` is 40rem wide, stacked below that.
  * - `orbit-columns`: as many columns of at least 17rem as fit. `orbit-grid`: tiles of at least 9.5rem.
  * - `orbit-stack`: column, 16 px gap.
+ *
+ * Plain semantic HTML plus these classes covers most apps; add page CSS only for what they lack. One column on the
+ * phone; on the unfolded Duo use the width (`orbit-page wide` with `orbit-split`, `orbit-grid` or `orbit-columns`)
+ * and keep body's `--orbit-safe-*` padding. Orbit's design check (MiniAppDesign, Executor's `designIssues`)
+ * reports text below 11 px as an error, which in-app generation sends into a repair round, and less native
+ * patterns as warnings.
  *
  * Content:
  * - `orbit-title`: large title. `orbit-section-header`: small uppercase label above a group.
