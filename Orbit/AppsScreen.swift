@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The launcher: one grid of every app, mini-apps and shortcuts that open other installed apps (long-press pins one
-/// to the dock or the sidebar; a shortcut also edits or deletes there). The "New" tile builds a mini-app; its long-press
-/// adds a shortcut. Settings is in the sidebar and drawer. The field at the bottom finds an app; with no match it offers
-/// to build one.
+/// The launcher: a grid of every app, mini-apps and shortcuts that open other installed apps (long-press pins one
+/// to the dock or the sidebar; a shortcut also edits or deletes there), and below it a Widgets grid of widget-only
+/// items when there are any. The "New" tile builds a mini-app; its long-press adds a shortcut. Settings is in the
+/// sidebar and drawer. The field at the bottom finds an app in both grids; with no match it offers to build one.
 /// It fills the area next to the pinned sidebar, or the whole display when unpinned.
 struct AppsScreen: View {
     let apps: [LauncherApp]
@@ -21,37 +21,21 @@ struct AppsScreen: View {
     @Environment(\.orbitTheme) private var theme
     @Environment(\.orbitSystemColumn) private var hasSystemColumn
 
+    private var sections: LauncherSections {
+        LauncherSections(apps, query: query)
+    }
+
     private var matches: [LauncherApp] {
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return apps }
-        return apps.filter { app in
-            if app.name.localizedStandardContains(query) { return true }
-            if case .miniApp(let manifest) = app { return manifest.summary?.localizedStandardContains(query) ?? false }
-            return false
-        }
+        sections.all
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
+                if !sections.widgets.isEmpty { sectionHeader("Apps") }
                 grid {
-                    ForEach(matches) { app in
-                        tile(app.name, action: { launch(app) }) {
-                            OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 56, artwork: app.artwork)
-                        }
-                        .contextMenu {
-                            if case .shortcut(let shortcut) = app {
-                                Button("Edit Shortcut", systemImage: "pencil") { editShortcut(shortcut) }
-                            }
-                            PinMenuItems(isPinned: { isPinned(app.ref, $0) }, toggle: { togglePin(app.ref, $0) })
-                            if case .shortcut(let shortcut) = app {
-                                Button("Delete Shortcut", systemImage: "trash", role: .destructive) {
-                                    deleteShortcut(shortcut)
-                                }
-                            }
-                        }
-                    }
+                    ForEach(sections.apps, content: appTile)
                     tile("New", action: newMiniApp) {
                         OrbitSystemIcon(symbol: "plus", size: 56, dashed: true)
                     }
@@ -60,6 +44,13 @@ struct AppsScreen: View {
                         Button("Add Shortcut", systemImage: "arrow.up.forward.app") { editShortcut(nil) }
                     }
                     .accessibilityAction(named: "Add Shortcut") { editShortcut(nil) }
+                }
+                if !sections.widgets.isEmpty {
+                    sectionHeader("Widgets")
+                        .padding(.top, OrbitSpacing.xs)
+                    grid {
+                        ForEach(sections.widgets, content: appTile)
+                    }
                 }
                 if let searched, matches.isEmpty {
                     noMatch(searched)
@@ -88,7 +79,31 @@ struct AppsScreen: View {
         }
     }
 
-    /// The one heading; Close only where no system column offers Home.
+    private func appTile(_ app: LauncherApp) -> some View {
+        tile(app.name, action: { launch(app) }) {
+            OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 56, artwork: app.artwork)
+        }
+        .contextMenu {
+            if case .shortcut(let shortcut) = app {
+                Button("Edit Shortcut", systemImage: "pencil") { editShortcut(shortcut) }
+            }
+            PinMenuItems(isPinned: { isPinned(app.ref, $0) }, toggle: { togglePin(app.ref, $0) })
+            if case .shortcut(let shortcut) = app {
+                Button("Delete Shortcut", systemImage: "trash", role: .destructive) {
+                    deleteShortcut(shortcut)
+                }
+            }
+        }
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(theme.secondary)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// The screen's heading; Close only where no system column offers Home.
     private var header: some View {
         HStack(spacing: 10) {
             Text("Apps")
