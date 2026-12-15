@@ -336,4 +336,3 @@ ${starField(r, w, h * 0.75, Math.round(w * h / 2400))}
 ${fr.top}`;
   return svg(w, h, defs, body);
 }
-
