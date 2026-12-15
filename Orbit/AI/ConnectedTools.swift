@@ -64,7 +64,7 @@ enum ConnectedTools {
     }
 
     static func line(for item: JSONValue) -> String {
-        let path = item["path"]?.string ?? ""
+        let path = oneLine(item["path"]?.string ?? "")
         var line = "- \(path)"
         if let description = item["description"]?.string.map(oneLine), !description.isEmpty {
             line += ": " + truncated(description, to: maxDescriptionLength)
