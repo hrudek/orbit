@@ -254,6 +254,28 @@
       "errors": [],
       "warnings": [],
       "note": "progress rings: SVG text by class"
+    },
+    {
+      "file": "review-media-query-text.html",
+      "errors": [],
+      "warnings": [
+        "tiny-text"
+      ],
+      "note": "10 px only inside a min-width media query"
+    },
+    {
+      "file": "review-keyframes-text.html",
+      "errors": [],
+      "warnings": [
+        "tiny-text"
+      ],
+      "note": "tiny font-size inside @keyframes"
+    },
+    {
+      "file": "review-print-style.html",
+      "errors": [],
+      "warnings": [],
+      "note": "<style media=\"print\">"
     }
   ],
   "manifests": [

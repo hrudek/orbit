@@ -90,10 +90,20 @@ function withoutElements(html: string, tag: string): string {
   return parts.join("");
 }
 
+/** Each <style> body; one with a media attribute other than all or screen is wrapped in that @media rule. */
+function styleSheets(html: string): string[] {
+  const lower = asciiLower(html);
+  return elements(lower, "style").map(([start, bodyStart, bodyEnd]) => {
+    const media = /\smedia\s*=\s*["']?([^"'<>]*)/.exec(lower.slice(start, bodyStart))?.[1].trim() ?? "";
+    const body = html.slice(bodyStart, bodyEnd);
+    return media === "" || media === "all" || media === "screen" ? body : `@media ${media}{${body}}`;
+  });
+}
+
 /** Style sheets and style attributes as rule blocks; an attribute is a block with an empty selector. */
 function cssBlocks(html: string): Block[] {
   const attributes = [...html.matchAll(/\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((match) => `{${match[1] ?? match[2]}}`);
-  const css = withoutDelimited([...bodies(html, "style"), ...attributes].join("\n"), "/*", "*/");
+  const css = withoutDelimited([...styleSheets(html), ...attributes].join("\n"), "/*", "*/");
   const blocks: Block[] = [];
   const open: Block[] = [];
   const declare = (text: string) => {
@@ -306,10 +316,10 @@ function wideWidth(page: Page): string | undefined {
 const isExempt = (block: Block, svgTargets: Set<string>) => /\bprint\b/.test(block.atRules) ||
   /sr-only|visually-hidden|screen-reader/.test(block.selector) || targetsSvg(block.selector, svgTargets);
 
-/** Tiny text is certain only outside html/:root (a rem base) and on a page without SVG, which may scale it. */
+/** Tiny text is certain only in a top-level rule outside html/:root (a rem base), on a page without SVG, which may scale it. */
 function certainText(page: Page): (block: Block) => boolean {
   const svg = asciiLower(page.markup).includes("<svg") || page.code.includes("createElementNS");
-  return (block) => !svg && !selectorList(block.selector).some((part) => part === "html" || part === ":root");
+  return (block) => !svg && block.atRules === "" && !selectorList(block.selector).some((part) => part === "html" || part === ":root");
 }
 
 function tinyText(page: Page, counts: (block: Block) => boolean): string | undefined {

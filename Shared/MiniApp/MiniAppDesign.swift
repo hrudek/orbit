@@ -212,10 +212,10 @@ public enum MiniAppDesign {
             || targetsSvg(block.selector, svgTargets)
     }
 
-    /// Tiny text is certain only outside html/:root (a rem base) and on a page without SVG, which may scale it.
+    /// Tiny text is certain only in a top-level rule outside html/:root (a rem base), on a page without SVG, which may scale it.
     static func certainText(_ page: Page) -> @Sendable (Block) -> Bool {
         let svg = page.lower.contains("<svg") || page.code.contains("createElementNS")
-        return { block in !svg && !selectorList(block.selector).contains { $0 == "html" || $0 == ":root" } }
+        return { block in !svg && block.atRules.isEmpty && !selectorList(block.selector).contains { $0 == "html" || $0 == ":root" } }
     }
 
     static func tinyText(_ page: Page, counts: (Block) -> Bool) -> String? {
@@ -437,11 +437,22 @@ public enum MiniAppDesign {
         return result + html[from...]
     }
 
+    /// Each <style> body; one with a media attribute other than all or screen is wrapped in that @media rule.
+    static func styleSheets(_ html: Text) -> [Text] {
+        let lower = asciiLower(html)
+        return elements(lower, tag: "style").map { element in
+            let media = (matches(#"\smedia\s*=\s*["']?([^"'<>]*)"#, in: string(lower[element.start..<element.bodyStart])).first?[1] ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let body = Array(html[element.bodyStart..<element.bodyEnd])
+            return media.isEmpty || media == "all" || media == "screen" ? body : Array("@media \(media){".utf16) + body + [unit("}")]
+        }
+    }
+
     /// Style sheets and style attributes as rule blocks; an attribute is a block with an empty selector.
     static func cssBlocks(_ html: Text) -> [Block] {
         let attributes = matches(#"(?i)\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')"#, in: string(html[...]))
             .map { Array("{\($0[1].isEmpty ? $0[2] : $0[1])}".utf16) }
-        let css = withoutDelimited(Array((bodies(html, tag: "style") + attributes).joined(separator: [10])), open: "/*", close: "*/")
+        let css = withoutDelimited(Array((styleSheets(html) + attributes).joined(separator: [10])), open: "/*", close: "*/")
         var blocks: [Block] = []
         var open: [Block] = []
         func declare(_ text: ArraySlice<UInt16>) {
