@@ -1,8 +1,7 @@
 // An Orbit app package: the source files of an Executor app whose slug starts with `orbit-`.
 // docs/miniapp-format.md ("Package") is the contract; docs/fixtures/packages/ are the shared cases.
 import { designIssues, type DesignIssue } from "./design.js";
-import { utf8Bytes } from "./revision.js";
-import { validateManifest, type Issue } from "./validate.js";
+import { utf8Bytes, validateManifest, type Issue } from "./validate.js";
 
 /** The id `validate` assembles with; the phone uses the UUID of the Executor app id instead. */
 export const placeholderID = "orbit-package";

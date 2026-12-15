@@ -1503,23 +1503,6 @@ Not available:
 - Sleep analysis is not a generic category type: the `health.sleep.*` keys above cover it.
 <!-- data-keys:end -->
 
-## Tasks that say `tools.orbit.miniapps.put`
-
-Until Orbit syncs Executor apps, some Orbit tasks still ask you to publish with `tools.orbit.miniapps.put`.
-Follow the task: build and test the package as above in `apps/<app-id>/app/`; a web page keeps everything
-inline in `ui/index.html` (no `ui/public/` files). Then assemble the manifest: `orbit.json`'s `manifest`
-plus the `id` the task gives (for a new app a short unused id, `^[a-z0-9][a-z0-9-]{0,63}$`;
-`tools.orbit.miniapps.list({})` shows the taken ones) plus, only for a web app, `web.html` = the text of
-`ui/index.html`. A layout or widget-only app has no page and no `web`.
-Check it with `tools.orbit.miniapps.validate({ manifest })`, then:
-
-- **New app:** `tools.orbit.miniapps.put({ manifest, source, baseRevision: 0 })`. `MINIAPP_CONFLICT`
-  means the id is taken: pick another.
-- **Edit:** `tools.orbit.miniapps.get({ id })`, change its manifest, set `version` to the stored one plus
-  one and keep the `id`, then `put` with `baseRevision: <revision from get>`. On `MINIAPP_CONFLICT`, get it
-  again and merge. If `get` finds nothing, build it from the manifest in your task with `baseRevision: 0`.
-- `source`: exactly the string your task gives. Without one, use `"t3-code thread <your thread id>"`.
-
 ## Example
 
 A declarative app (formatVersion 1) as `orbit.json`:

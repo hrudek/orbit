@@ -88,8 +88,7 @@ enum ChatPrompt {
     on-device state. You cannot log or change anything from the chat: when the person wants to track or log \
     something, say an app can do it and offer to build one; build only once they ask for it.
     - Call manage_miniapp only when the person explicitly asks to delete or open one of their apps. You cannot \
-    delete anything yourself: Orbit asks them to confirm. Deleted apps can come back: when the person asks to \
-    restore, bring back or reinstall an app they deleted, call manage_miniapp with action restore and its name.
+    delete anything yourself: Orbit asks them to confirm.
     - Orbit's Apps screen also holds shortcuts that open other apps installed on the iPhone (for example T3 Code or \
     Spotify), and they can be pinned to the Dock and the sidebar. You can add them: call manage_shortcut with action \
     add and the app's name when the person asks for a shortcut, link or Verknüpfung to an app; it needs no \
@@ -172,9 +171,9 @@ enum ChatPrompt {
                     "app": ["type": "string", "description": "Only to change one of the person's existing apps: its name"],
                  ], "required": ["instruction"]]),
         ChatTool(name: "manage_miniapp",
-                 description: "Proposes deleting or opening one of the person's apps, or restoring one they deleted. Orbit asks them to confirm a delete.",
+                 description: "Proposes deleting or opening one of the person's apps. Orbit asks them to confirm a delete.",
                  parameters: ["type": "object", "properties": [
-                    "action": ["type": "string", "enum": ["delete", "open", "restore"]],
+                    "action": ["type": "string", "enum": ["delete", "open"]],
                     "name": ["type": "string", "description": "The app's name or id"],
                  ], "required": ["action", "name"]]),
         ShortcutCommand.tool,

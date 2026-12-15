@@ -294,13 +294,6 @@ private struct ChatMessageRow: View {
                 Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
                     .buttonStyle(.borderless)
             }
-        case .offerRestore:
-            CardButtons {
-                Button("Restore") { session.restoreOffered(in: message) }
-                    .buttonStyle(.borderedProminent)
-                Button("Build new") { session.buildOffered(in: message) }
-                    .buttonStyle(.bordered)
-            }
         case .confirmFallback(let shortcut, _):
             CardButtons {
                 Button("Add shortcut “\(shortcut.name)”") { session.confirmFallback(in: message) }

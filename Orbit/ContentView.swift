@@ -1077,7 +1077,7 @@ struct ContentView: View {
         }
     }
 
-    /// The one delete path, for the mini-app menu and the chat: store, sync tombstone and Executor.
+    /// The one delete path, for the mini-app menu and the chat: Executor and this iPhone.
     private func deleteMiniApp(id: String) async throws {
         try await model.delete(id: id)
         path.removeAll { $0 == .miniApp(id) }
