@@ -60,7 +60,7 @@ Orbit shows the page full screen under its floating bar. The page talks to Orbit
 - `orbit.theme` plus CSS variables (`--orbit-tint`, `--orbit-bg`, `--orbit-surface`, `--orbit-text`,
   `--orbit-secondary`, `--orbit-radius`, `--orbit-font-size`, `--orbit-safe-*`), `orbit.haptic(style)`
   (the styles of the `system.haptic` action) and `orbit.close()`.
-- `orbit.executor.search(query)`, `describe({paths})` and `call({path, input})` find, describe and run
+- `orbit.executor.search({query})`, `describe({paths})` and `call({path, input})` find, describe and run
   Executor tools through Orbit's connection; `call` resolves to the tool's plain value. An approval
   pause asks the user natively (no: `cancelled`); no connection or a failed tool: `unavailable`.
 

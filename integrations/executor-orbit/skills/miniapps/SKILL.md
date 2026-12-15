@@ -61,8 +61,8 @@ talks to the phone through the `window.orbit` bridge; the API is documented in
 - `web.html`: hard limit 262144 UTF-8 bytes (256 KB); aim for about 64 KB. It must contain `<html` or `<body`.
 - It may load libraries from a CDN (`<script src="https://cdn.jsdelivr.net/npm/chart.js">`) and `fetch` https APIs;
   use absolute https URLs (relative ones load nothing). Each app keeps its own `localStorage`.
-- `web.actions`: optional, every action id the page runs with `orbit.actions.run`; only `health.*`,
-  `calendar.*` and `reminders.*` actions from [Actions](#actions) are allowed.
+- `web.actions`: reserved; bridge version 1 gives the page no way to run actions, so leave it out (only
+  `health.*`, `calendar.*` and `reminders.*` actions from [Actions](#actions) would validate).
 - `web.baseStyle`: optional, `false` drops Orbit's baseline stylesheet.
 - `layout` is optional (the Watch uses it when present); `widgets` is still required (`{}` for none) and stays
   declarative. See `examples/web-hello.json`.
