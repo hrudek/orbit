@@ -62,6 +62,10 @@ Orbit shows the page full screen under its floating bar. The page talks to Orbit
 - `orbit.theme` plus CSS variables (`--orbit-tint`, `--orbit-bg`, `--orbit-surface`, `--orbit-text`,
   `--orbit-secondary`, `--orbit-radius`, `--orbit-font-size`, `--orbit-safe-*`), `orbit.haptic(style)`
   (the styles of the `system.haptic` action) and `orbit.close()`.
+- `orbit.executor.call({path, input})` runs one Executor tool through Orbit's Executor connection and
+  resolves to its plain value; `orbit.executor.search(query)` and `orbit.executor.describe({paths})`
+  find tools and read their signatures. An approval pause asks the user natively (decline: `cancelled`);
+  without a connection, or when the tool fails, the call rejects with `unavailable` and Executor's message.
 
 The page may use the network over https: scripts, styles, fonts, images and data from
 anywhere (CDN libraries such as Chart.js, web APIs via `fetch`), plus inline code, `data:` and `blob:`

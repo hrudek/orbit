@@ -526,6 +526,12 @@ final class ExecutorService {
         return ExecutorChatTools(caller: syncer.client, browser: browser, approve: approver)
     }
 
+    /// A web app's `orbit.executor` while Orbit is connected; its approval pauses show the same alert as the chat's.
+    func webExecutor() -> WebExecutor? {
+        guard isConnected else { return nil }
+        return WebExecutor(caller: syncer.client, browser: browser, approve: approver)
+    }
+
     // MARK: Approvals
 
     private var approver: @Sendable (ExecutorApproval) async -> ExecutorApproval.Decision {

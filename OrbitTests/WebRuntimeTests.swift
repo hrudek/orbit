@@ -535,4 +535,120 @@ struct WebRuntimeTests {
         #expect(!WebAppDocument.systemStyle.contains("user-select:none!important;-webkit-user-drag"))
         #expect(WebAppDocument.systemStyle.contains("img:not([draggable=true]),a:not([draggable=true]){-webkit-user-drag:none}"))
     }
+
+    // MARK: Executor
+
+    static func executor(_ results: [ExecutorToolResult], decision: ExecutorApproval.Decision = .accept)
+        -> (FakeExecutor, FakeBrowser, WebExecutor, Asked) {
+        let caller = FakeExecutor(results), browser = FakeBrowser(), asked = Asked()
+        let access = WebExecutor(caller: caller, browser: browser) { approval in
+            asked.append(approval)
+            return decision
+        }
+        return (caller, browser, access, asked)
+    }
+
+    @Test func executorCallsAreChecked() {
+        let zone = Fixtures.berlin
+        #expect(WebBridgeCall.parse(Self.message(["method": "executor.call", "params": ["path": "tools.gmail.listMessages", "input": ["max": 5]]]),
+                                    timeZone: zone) == .success(.executorCall(path: "tools.gmail.listMessages", input: ["max": 5])))
+        #expect(WebBridgeCall.parse(Self.message(["method": "executor.call", "params": ["path": #"tools["t3-code"].t3_thread_read"#]]),
+                                    timeZone: zone) == .success(.executorCall(path: #"tools["t3-code"].t3_thread_read"#, input: [:])))
+        #expect(WebBridgeCall.parse(Self.message(["method": "executor.search", "params": ["query": "gmail", "limit": 5]]), timeZone: zone)
+            == .success(.executorSearch(["query": "gmail", "limit": 5])))
+        #expect(WebBridgeCall.parse(Self.message(["method": "executor.describe", "params": ["paths": ["tools.gmail.readMessage"]]]), timeZone: zone)
+            == .success(.executorDescribe(["tools.gmail.readMessage"])))
+        let failures: [[String: Any]] = [
+            ["method": "executor.call", "params": ["input": [:]]],
+            ["method": "executor.call", "params": ["path": "gmail.listMessages"]],
+            ["method": "executor.call", "params": ["path": "tools.gmail list"]],
+            ["method": "executor.call", "params": ["path": "tools.gmail.listMessages", "input": [1, 2]]],
+            ["method": "executor.call", "params": ["path": "tools.gmail.listMessages", "approve": true]],
+            ["method": "executor.search", "params": ["limit": 500]],
+            ["method": "executor.search", "params": ["query": 3]],
+            ["method": "executor.describe", "params": ["paths": []]],
+            ["method": "executor.describe", "params": ["paths": ["readMessage"]]],
+        ]
+        for message in failures {
+            guard case .failure(let error) = WebBridgeCall.parse(Self.message(message), timeZone: zone) else {
+                Issue.record("accepted \(message)")
+                continue
+            }
+            #expect(error.code == .invalidParams)
+        }
+    }
+
+    @Test func executorReachesAppTools() async throws {
+        let bridge = try Self.bridge(Self.system())
+        let (caller, browser, access, _) = Self.executor([.value(["messages": [["id": "m1"]]])])
+        bridge.executor = { access }
+        let value = try await Self.reply(bridge, "executor.call", ["path": "tools.gmail.listMessages", "input": ["max": 5]]).get()
+        #expect(value == ["messages": [["id": "m1"]]])
+        #expect(caller.calls.map(\.path) == ["tools.gmail.listMessages"])
+        #expect(caller.calls.first?.input == ["max": 5])
+        let found = try await Self.reply(bridge, "executor.search", ["query": "gmail"]).get()
+        #expect(found == browser.result)
+        #expect(browser.searches == [["query": "gmail"]])
+        let described = try await Self.reply(bridge, "executor.describe", ["paths": ["tools.gmail.readMessage"]]).get()
+        #expect(described["items"]?.array?.first?["path"] == "tools.gmail.readMessage")
+    }
+
+    @Test func executorApprovalsAskTheUser() async throws {
+        let approval = ExecutorApproval(requestID: "r1", message: "Send an e-mail?")
+        let bridge = try Self.bridge(Self.system())
+        let (caller, _, access, asked) = Self.executor([.approvalRequired(approval), .value(["sent": true])])
+        bridge.executor = { access }
+        #expect(try await Self.reply(bridge, "executor.call", ["path": "tools.gmail.send", "input": [:]]).get() == ["sent": true])
+        #expect(asked.approvals == [approval])
+        #expect(caller.resumed.map(\.1) == [.accept])
+
+        // Executor may answer a decline with a failed or empty result: the page always sees `cancelled`.
+        let (declinedCaller, _, declined, _) = Self.executor([.approvalRequired(approval), .value(.null)], decision: .decline)
+        bridge.executor = { declined }
+        guard case .failure(let error) = await Self.reply(bridge, "executor.call", ["path": "tools.gmail.send"]) else {
+            Issue.record("ran without approval")
+            return
+        }
+        #expect(error.code == .cancelled)
+        #expect(declinedCaller.resumed.map(\.1) == [.decline])
+    }
+
+    @Test func executorFailuresAreUnavailable() async throws {
+        let bridge = try Self.bridge(Self.system())
+        guard case .failure(let offline) = await Self.reply(bridge, "executor.search", ["query": "gmail"]) else {
+            Issue.record("answered without Executor")
+            return
+        }
+        #expect(offline.code == .unavailable)
+        #expect(offline.message.contains("Executor"))
+        let (caller, _, access, _) = Self.executor([])
+        caller.failures["tools.gmail.send"] = .toolFailed("Gmail is not connected.")
+        bridge.executor = { access }
+        guard case .failure(let failed) = await Self.reply(bridge, "executor.call", ["path": "tools.gmail.send"]) else {
+            Issue.record("a failed tool answered")
+            return
+        }
+        #expect(failed == WebBridgeError(.unavailable, "Gmail is not connected."))
+    }
+
+    @Test func pagesGetTheExecutorNamespace() throws {
+        let script = WebAppDocument.bootstrapScript(app: try Self.agenda(), theme: WebAppTheme(
+            dark: false, tint: "#000", background: "#fff", surface: "#fff", text: "#000", secondary: "#888", radius: 12, fontSize: 17,
+            safeArea: (0, 0, 0, 0)))
+        for method in ["executor.call", "executor.search", "executor.describe"] {
+            #expect(script.contains(#"call("\#(method)""#))
+        }
+    }
+}
+
+/// The approvals a page's Executor calls asked for.
+final class Asked: @unchecked Sendable {
+    private let lock = NSLock()
+    private var asked: [ExecutorApproval] = []
+
+    var approvals: [ExecutorApproval] { lock.withLock { asked } }
+
+    func append(_ approval: ExecutorApproval) {
+        lock.withLock { asked.append(approval) }
+    }
 }

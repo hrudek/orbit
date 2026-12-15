@@ -7,6 +7,8 @@ import WebKit
 /// (localStorage, IndexedDB) in a data store per app; the main frame never leaves the page: links open in Safari.
 struct WebAppView: View {
     let app: MiniAppManifest
+    /// What `orbit.executor` calls.
+    let executor: ExecutorService
     /// The page's own `orbit.close()`.
     let close: () -> Void
     /// The error screen's Close: leaves the app, like the bar's X.
@@ -39,7 +41,7 @@ struct WebAppView: View {
                         .buttonStyle(.bordered)
                 }
             } else {
-                WebAppContainer(app: app, theme: webTheme(proxy.safeAreaInsets), close: close,
+                WebAppContainer(app: app, executor: executor, theme: webTheme(proxy.safeAreaInsets), close: close,
                                 ready: { phase = .ready }, failed: { phase = .failed })
                     .id(attempt)
                     .ignoresSafeArea()
@@ -85,13 +87,14 @@ struct WebAppView: View {
 
 private struct WebAppContainer: UIViewRepresentable {
     let app: MiniAppManifest
+    let executor: ExecutorService
     let theme: WebAppTheme
     let close: () -> Void
     let ready: () -> Void
     let failed: () -> Void
 
     func makeCoordinator() -> WebAppCoordinator {
-        WebAppCoordinator(app: app)
+        WebAppCoordinator(app: app, executor: executor)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -167,10 +170,11 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var pendingQuestion: PendingQuestion?
     private let log = OrbitLog(source: .app, category: "webapp")
 
-    init(app: MiniAppManifest) {
+    init(app: MiniAppManifest, executor: ExecutorService) {
         self.app = app
         bridge = WebBridge(app: app, system: WebEventKitSystem.shared) { _ in false }
         super.init()
+        bridge.executor = { [weak executor] in executor?.webExecutor() }
         bridge.confirm = { [weak self] confirmation in await self?.ask(confirmation) ?? false }
         changeObserver = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.dataChanged() }

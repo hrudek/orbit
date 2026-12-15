@@ -20,6 +20,8 @@ struct MiniAppScreen: View {
     var history: [MiniAppHistory.Entry] = []
     /// Runs the actions of interactive components; the snapshot already holds the mini-app's state.
     let actions: ActionRunner
+    /// What a web app's `orbit.executor` calls.
+    let executor: ExecutorService
     /// Edit with AI is offered: Apple Intelligence writes layouts only, so it cannot edit a web app.
     var canEdit = true
     /// Executor's side of the conflict is a deletion.
@@ -72,7 +74,7 @@ struct MiniAppScreen: View {
     @ViewBuilder
     private var content: some View {
         if app.isWebApp {
-            WebAppView(app: app, close: closeApp, exit: home)
+            WebAppView(app: app, executor: executor, close: closeApp, exit: home)
         } else {
             layoutContent
         }
