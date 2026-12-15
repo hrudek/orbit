@@ -2,11 +2,18 @@ import Foundation
 
 /// Renders a generated web app's page once in a hidden, throwaway web view and reports what goes wrong on the phone.
 /// The page gets Orbit's real document and bridge script, but `window.orbit` answers from `ProbeWebSystem` (granted,
-/// empty), never touches EventKit, Executor or the app's storage, and the network is closed.
+/// empty), never touches EventKit, Executor or the app's storage, and the network is closed. The page's own origin
+/// serves the package's public files, and the page may fetch them.
 protocol PageRendering: Sendable {
     /// One report per viewport. Throws `RenderProbeUnavailable` when the page could not be checked; stops when the
     /// task is cancelled.
-    func render(_ app: MiniAppManifest) async throws -> [RenderProbeReport]
+    func render(_ app: MiniAppManifest, files: [String: OrbitPackage.PublicFile]) async throws -> [RenderProbeReport]
+}
+
+extension PageRendering {
+    func render(_ app: MiniAppManifest) async throws -> [RenderProbeReport] {
+        try await render(app, files: [:])
+    }
 }
 
 struct RenderProbeUnavailable: Error, Equatable {
@@ -126,10 +133,10 @@ enum RenderProbe {
     /// is inconclusive.
     static let timeout: Duration = .seconds(6)
 
-    /// Added in front of Orbit's own policy: both apply, so the page loads nothing from the network.
+    /// Added in front of Orbit's own policy: both apply, so the page loads nothing from the network, only its own origin.
     static let contentSecurityPolicy = [
         "default-src 'self' data: blob:", "script-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:",
-        "style-src 'self' 'unsafe-inline' data: blob:", "connect-src 'none'", "frame-src data: blob: about:",
+        "style-src 'self' 'unsafe-inline' data: blob:", "connect-src 'self'", "frame-src data: blob: about:",
     ].joined(separator: "; ")
 
     static let head = #"<meta http-equiv="Content-Security-Policy" content="\#(contentSecurityPolicy)">"#

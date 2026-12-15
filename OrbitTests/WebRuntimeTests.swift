@@ -733,6 +733,8 @@ struct WebRuntimeTests {
         #expect(decide("https://example.com/") == .cancel)
         #expect(decide("https://example.com/", .newWindow) == .openOutside)
         #expect(decide("https://example.com/", .subframe) == .allow)
+        #expect(decide("orbit-app://agenda/", .subframe) == .cancel)
+        #expect(decide("ORBIT-APP://agenda/frame.html", .subframe) == .cancel)
         #expect(WebNavigation.decide(URL(string: "orbit-app://agenda/#x"), target: .mainFrame, kind: .link, app: "agenda", current: document,
                                      loaded: true, download: true) == .cancel)
     }
@@ -795,6 +797,29 @@ struct WebRuntimeTests {
             return decision
         }
         return (caller, browser, access, asked)
+    }
+
+    @Test(arguments: ["tools.executor.appManagement.deploy", "tools.Executor.apps.remove", "tools.executor", #"tools["executor"].apps.remove"#,
+                      "tools['executor'].apps.remove", "tools[`executor`].apps.remove", #"tools[ "executor" ].apps.remove"#,
+                      #"tools ["executor"].apps.remove"#, "tools . executor.apps.remove", #"tools["exec\u0075tor"].apps.remove"#])
+    func executorManagementToolsAreRefused(_ path: String) {
+        for method in ["executor.call", "executor.describe"] {
+            let params: [String: Any] = method == "executor.call" ? ["path": path] : ["paths": [path]]
+            guard case .failure(let error) = WebBridgeCall.parse(Self.message(["method": method, "params": params]), timeZone: Fixtures.berlin) else {
+                Issue.record("\(method) \(path) was accepted")
+                continue
+            }
+            #expect(error.code == .permissionDenied || error.code == .invalidParams)
+        }
+    }
+
+    @Test func otherAppsNamedLikeExecutorStayAllowed() {
+        #expect(WebBridgeCall.namespace(of: "tools.executor-orbit.validate") == "executor-orbit")
+        #expect(WebBridgeCall.namespace(of: #"tools["executor"].x"#) == "executor")
+        #expect(WebBridgeCall.parse(Self.message(["method": "executor.call", "params": ["path": "tools.executor-orbit.validate"]]),
+                                    timeZone: Fixtures.berlin) == .success(.executorCall(path: "tools.executor-orbit.validate", input: [:])))
+        #expect(WebBridgeCall.parse(Self.message(["method": "executor.call", "params": ["path": "tools.orbit.miniapps.list"]]),
+                                    timeZone: Fixtures.berlin) == .success(.executorCall(path: "tools.orbit.miniapps.list", input: [:])))
     }
 
     @Test func executorCallsAreChecked() {

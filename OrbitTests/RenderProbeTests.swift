@@ -19,7 +19,7 @@ final class FakeRenderProbe: PageRendering, @unchecked Sendable {
         self.behaviors = behaviors
     }
 
-    func render(_ app: MiniAppManifest) async throws -> [RenderProbeReport] {
+    func render(_ app: MiniAppManifest, files: [String: OrbitPackage.PublicFile]) async throws -> [RenderProbeReport] {
         let behavior = lock.withLock {
             count += 1
             return behaviors.isEmpty ? .reports([]) : behaviors.removeFirst()
@@ -106,12 +106,12 @@ struct RenderProbeTests {
         #expect(RenderProbeViewport.phone.theme.css["--orbit-safe-right"] == "0px")
     }
 
-    @Test func theProbePolicyClosesTheNetwork() throws {
+    @Test func theProbePolicyClosesTheNetworkButNotItsOrigin() throws {
         let page = WebAppDocument.prepare(MiniAppWeb(bridgeVersion: 1, html: WebAppGenerationTests.page), extraHead: RenderProbe.head)
         let probe = try #require(page.range(of: RenderProbe.head))
         let orbit = try #require(page.range(of: WebAppDocument.head))
         #expect(probe.upperBound == orbit.lowerBound)
-        #expect(RenderProbe.contentSecurityPolicy.contains("connect-src 'none'"))
+        #expect(RenderProbe.contentSecurityPolicy.contains("connect-src 'self'"))
         #expect(!RenderProbe.contentSecurityPolicy.contains("https:"))
         let rules = try JSONValue.decode(Data(RenderProbe.contentRules.utf8))
         #expect(rules.array?.count == 2)

@@ -152,11 +152,30 @@ enum WebBridgeCall: Equatable {
 
     /// A tool path as `executor.search` returns it: `tools.gmail.readMessage` or `tools["t3-code"].t3_thread_read`.
     private static func toolPath(_ params: Params, _ value: JSONValue?, name: String) throws -> String {
+        if let path = value?.string, namespace(of: path) == "executor" {
+            throw WebBridgeError(.permissionDenied, "pages cannot call Executor's own tools (tools.executor.*)")
+        }
         guard let path = value?.string, path.count <= 300, path.hasPrefix("tools.") || path.hasPrefix("tools["),
               path.count > 7, !path.contains(where: \.isWhitespace) else {
             throw params.fail(name, "a tool path like tools.<app>.<tool>")
         }
         return path
+    }
+
+    /// The app a tool path names, lowercased, in either form: `tools.gmail.x` or `tools["gmail"].x` (any quotes and
+    /// spaces inside the brackets). nil when it has none.
+    static func namespace(of path: String) -> String? {
+        guard path.hasPrefix("tools") else { return nil }
+        let rest = path.dropFirst("tools".count).drop(while: \.isWhitespace)
+        if rest.first == "." {
+            let name = rest.dropFirst().drop(while: \.isWhitespace).prefix { $0 != "." && $0 != "[" && !$0.isWhitespace }
+            return name.lowercased()
+        }
+        guard rest.first == "[", let close = rest.firstIndex(of: "]") else { return nil }
+        let inner = rest[rest.index(after: rest.startIndex)..<close].trimmingCharacters(in: .whitespacesAndNewlines)
+        // An escape could spell any name; treat it as Executor's own.
+        if inner.contains("\\") { return "executor" }
+        return inner.trimmingCharacters(in: CharacterSet(charactersIn: "\"'`")).lowercased()
     }
 
     private static func reminderChange(_ params: Params) throws -> WebReminderChange {

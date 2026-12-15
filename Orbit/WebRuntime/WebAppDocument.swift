@@ -3,7 +3,7 @@ import Foundation
 /// How Orbit loads a web app's page: Orbit's policy and look before any of the page's markup, and the
 /// `window.orbit` bridge as a user script. The page may use the network over https.
 enum WebAppDocument {
-    /// The page's origin. Nothing is served from it: the scheme handler fails every request.
+    /// The page's origin. It serves only the installed package's public files (`WebAppResources`).
     static let scheme = "orbit-app"
 
     static func baseURL(for app: MiniAppManifest) -> URL {

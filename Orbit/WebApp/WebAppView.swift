@@ -165,6 +165,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     var ready: () -> Void = {}
     var failed: () -> Void = {}
     private let bridge: WebBridge
+    private let resources: PackageSchemeHandler
     private var changeObservers: [any NSObjectProtocol] = []
     private var changeTask: Task<Void, Never>?
     private var theme: WebAppTheme?
@@ -178,6 +179,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     init(app: MiniAppManifest, executor: ExecutorService, health: any WebHealth) {
         self.app = app
+        resources = PackageSchemeHandler(WebAppResources(host: app.id, deploymentID: nil, web: app.web, files: [:]))
         bridge = WebBridge(app: app, system: WebEventKitSystem.shared) { _ in false }
         super.init()
         bridge.executor = { [weak executor] in executor?.webExecutor() }
@@ -194,7 +196,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         self.theme = theme
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: WebAppDocument.dataStoreID(for: app))
-        configuration.setURLSchemeHandler(NoLoadsSchemeHandler(), forURLScheme: WebAppDocument.scheme)
+        configuration.setURLSchemeHandler(resources, forURLScheme: WebAppDocument.scheme)
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.preferences.isElementFullscreenEnabled = false
         configuration.preferences.isFraudulentWebsiteWarningEnabled = false
@@ -275,8 +277,10 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         failed()
     }
 
+    /// Loads the live deployment; the view serves its files until the next load.
     private func load() {
-        guard let webView, let web = app.web, web.html.utf8.count <= MiniAppWeb.maxHTMLBytes else {
+        resources.resources = WebAppResources.resolve(app, store: .shared)
+        guard let webView, let web = resources.resources.web, web.html.utf8.count <= MiniAppWeb.maxHTMLBytes else {
             log.error("\(app.id): no page to load")
             failed()
             return
@@ -454,11 +458,26 @@ private final class PendingQuestion {
     }
 }
 
-/// The page's origin serves nothing.
+/// The page's origin: serves one deployment's public files, 404 for anything else.
 @MainActor
-final class NoLoadsSchemeHandler: NSObject, WKURLSchemeHandler {
+final class PackageSchemeHandler: NSObject, WKURLSchemeHandler {
+    var resources: WebAppResources
+
+    init(_ resources: WebAppResources) {
+        self.resources = resources
+    }
+
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
-        task.didFailWithError(URLError(.resourceUnavailable))
+        let url = task.request.url ?? URL(string: "\(WebAppDocument.scheme)://\(resources.host)/")!
+        let answer = resources.respond(method: task.request.httpMethod, url: task.request.url)
+        guard let response = HTTPURLResponse(url: url, statusCode: answer.status, httpVersion: "HTTP/1.1",
+                                             headerFields: answer.headers) else {
+            task.didFailWithError(URLError(.badServerResponse))
+            return
+        }
+        task.didReceive(response)
+        task.didReceive(answer.body)
+        task.didFinish()
     }
 
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
