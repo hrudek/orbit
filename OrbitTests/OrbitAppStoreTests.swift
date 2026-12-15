@@ -46,8 +46,24 @@ private struct Sandbox {
                               manifests: MiniAppStore(directory: root.appending(path: "MiniApps", directoryHint: .isDirectory)))
     }
 
-    func packages(_ id: String = Apps.id) -> [String] {
+    func files(_ id: String = Apps.id) -> [String] {
         ((try? FileManager.default.contentsOfDirectory(atPath: store.directory.appending(path: id).path)) ?? []).sorted()
+    }
+
+    /// The folder's files with each package's content hash dropped: `dpl_1-0a1b….pkg` → `dpl_1.pkg`.
+    func packages(_ id: String = Apps.id) -> [String] {
+        files(id).map { name in
+            guard name.hasSuffix(".pkg"), let dash = name.lastIndex(of: "-") else { return name }
+            return String(name[..<dash]) + ".pkg"
+        }.sorted()
+    }
+
+    func url(_ name: String, _ id: String = Apps.id) -> URL {
+        store.directory.appending(path: "\(id)/\(name)")
+    }
+
+    func livePackage(_ id: String = Apps.id) throws -> String {
+        try #require(files(id).first { $0.hasSuffix(".pkg") })
     }
 
     func remove() { try? FileManager.default.removeItem(at: root) }
@@ -83,6 +99,7 @@ struct OrbitAppStoreTests {
         defer { box.remove() }
         try box.store.install(Apps.files(), as: Apps.install("dpl_1"))
         let staged = try box.store.stage(Apps.files(script: "n.textContent = 2"), as: Apps.install("dpl_2"))
+        #expect(staged.packageName.hasPrefix("dpl_2-"))
         // Staged, not live: the previous package stays and stays current.
         #expect(box.packages() == ["current.json", "dpl_1.pkg", "dpl_2.pkg"])
         #expect(box.store.current(Apps.id)?.install.deploymentID == "dpl_1")
@@ -97,11 +114,12 @@ struct OrbitAppStoreTests {
         let live = try box.store.install(Apps.files(), as: Apps.install("dpl_1"))
         // Killed after staging: a package file but no switch; and a torn file from an earlier attempt.
         try box.store.stage(Apps.files(script: "n.textContent = 2"), as: Apps.install("dpl_2"))
-        try Data("{\"torn".utf8).write(to: box.store.directory.appending(path: "\(Apps.id)/dpl_3.pkg"))
+        try Data("{\"torn".utf8).write(to: box.url("dpl_3-0000000000000000.pkg"))
         #expect(box.store.current(Apps.id) == live)
         #expect(box.store.manifests.manifest(id: Apps.id) == live.manifest)
         // A torn file of the deployment being installed is rewritten.
-        try Data("{\"torn".utf8).write(to: box.store.directory.appending(path: "\(Apps.id)/dpl_2.pkg"))
+        let staged = try box.store.stage(Apps.files(script: "n.textContent = 2"), as: Apps.install("dpl_2"))
+        try Data("{\"torn".utf8).write(to: box.url(staged.packageName))
         let retried = try box.store.install(Apps.files(script: "n.textContent = 2"), as: Apps.install("dpl_2"))
         #expect(box.store.current(Apps.id) == retried)
         #expect(box.packages() == ["current.json", "dpl_2.pkg"])
@@ -111,7 +129,7 @@ struct OrbitAppStoreTests {
         let box = try Sandbox()
         defer { box.remove() }
         try box.store.install(Apps.files(), as: Apps.install("dpl_1"))
-        try Data("{}".utf8).write(to: box.store.directory.appending(path: "\(Apps.id)/dpl_1.pkg"))
+        try Data("{}".utf8).write(to: box.url(box.livePackage()))
         #expect(box.store.current(Apps.id) == nil)
         #expect(try box.store.install(Apps.files(), as: Apps.install("dpl_1")).install.deploymentID == "dpl_1")
         #expect(box.store.current(Apps.id) != nil)
@@ -135,6 +153,68 @@ struct OrbitAppStoreTests {
         #expect(box.packages() == ["current.json", "dpl_1.pkg"])
         #expect(box.store.current(Apps.id) == live)
         #expect(box.store.manifests.manifest(id: Apps.id)?.name == "Wasser")
+    }
+
+    @Test func theSameDeploymentWithOtherContentDoesNotOverwriteTheLivePackage() throws {
+        let box = try Sandbox()
+        defer { box.remove() }
+        let live = try box.store.install(Apps.files(), as: Apps.install("dpl_1"))
+        let liveName = try box.livePackage()
+        let liveBytes = try Data(contentsOf: box.url(liveName))
+        let staged = try box.store.stage(Apps.files(script: "changed()"), as: Apps.install("dpl_1"))
+        #expect(staged.packageName != liveName)
+        #expect(try Data(contentsOf: box.url(liveName)) == liveBytes)
+        #expect(box.store.current(Apps.id) == live)
+        try box.store.activate(staged)
+        #expect(box.store.current(Apps.id) == staged.app)
+        #expect(box.files() == ["current.json", staged.packageName])
+    }
+
+    @Test func aFailedManifestWriteIsRepairedByReconcile() throws {
+        let box = try Sandbox()
+        defer { box.remove() }
+        try box.store.install(Apps.files(), as: Apps.install("dpl_1"))
+        let manifests = box.store.manifests.directory
+        try FileManager.default.removeItem(at: manifests)
+        try Data().write(to: manifests)
+        #expect(throws: (any Error).self) { try box.store.install(Apps.files(name: "Neu"), as: Apps.install("dpl_2")) }
+        // The record switched first and is the truth.
+        #expect(box.store.current(Apps.id)?.manifest.name == "Neu")
+        try FileManager.default.removeItem(at: manifests)
+        box.store.reconcile()
+        #expect(box.store.manifests.manifest(id: Apps.id)?.name == "Neu")
+    }
+
+    @Test func aCrashBetweenRecordAndManifestHealsOnReconcile() throws {
+        let box = try Sandbox()
+        defer { box.remove() }
+        try box.store.install(Apps.files(), as: Apps.install("dpl_1"))
+        try box.store.manifests.save(Apps.plain("agenda"))
+        let staged = try box.store.stage(Apps.files(name: "Neu"), as: Apps.install("dpl_2"))
+        try box.store.writeRecord(staged)
+        #expect(box.store.current(Apps.id) == staged.app)
+        #expect(box.store.manifests.manifest(id: Apps.id)?.name == "Wasser")
+        box.store.reconcile()
+        #expect(box.store.manifests.manifest(id: Apps.id) == staged.app.manifest)
+        #expect(box.files() == ["current.json", staged.packageName])
+        // A manifest without a record is left to sync.
+        #expect(box.store.manifests.manifest(id: "agenda") != nil)
+    }
+
+    @Test func racingInstallsLeaveOneConsistentLiveVersion() throws {
+        let box = try Sandbox()
+        defer { box.remove() }
+        let store = box.store
+        DispatchQueue.concurrentPerform(iterations: 8) { index in
+            _ = try? store.install(Apps.files(script: "n.textContent = \(index)"), as: Apps.install("dpl_\(index)"))
+        }
+        let live = try #require(box.store.current(Apps.id))
+        let livePackage = try box.livePackage()
+        #expect(box.files() == ["current.json", livePackage])
+        #expect(box.files().filter { $0.hasSuffix(".pkg") }.count == 1)
+        #expect(box.store.manifests.manifest(id: Apps.id) == live.manifest)
+        let later = try box.store.install(Apps.files(script: "last()"), as: Apps.install("dpl_last"))
+        #expect(box.store.current(Apps.id) == later)
     }
 
     @Test func removeAndWipeAllDeleteThePackagesAndManifests() throws {
