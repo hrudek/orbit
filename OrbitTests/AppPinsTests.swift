@@ -81,8 +81,9 @@ struct AppPinsTests {
     @Test func theFirstRunPinsWhatTheDockShowed() throws {
         let store = AppPinStore(defaults: defaults())
         let apps = try ["a", "b", "c", "d", "e"].map(app)
-        #expect(store.load(migrating: apps) == AppPins(dock: refs("a", "b", "c", "d"), sidebar: []))
-        // Later runs keep what the user chose; new mini-apps are not pinned on their own.
+        let widget = try WidgetOnlyTests.fixture()
+        #expect(store.load(migrating: [widget] + apps) == AppPins(dock: refs("a", "b", "c", "d"), sidebar: []))
+        #expect(store.load(migrating: []) == AppPins(dock: refs("a", "b", "c", "d"), sidebar: []))
         store.save(AppPins(dock: refs("e"), sidebar: refs("a")))
         #expect(store.load(migrating: apps + [try app("f")]) == AppPins(dock: refs("e"), sidebar: refs("a")))
         #expect(AppPinStore(defaults: defaults()).load(migrating: []) == AppPins())

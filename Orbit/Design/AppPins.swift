@@ -157,7 +157,7 @@ struct AppPinStore {
         if let data = defaults.data(forKey: Self.key), let pins = try? JSONDecoder().decode(AppPins.self, from: data) {
             return pins
         }
-        let pins = AppPins(dock: apps.prefix(AppPins.dockLimit).map { .miniApp($0.id) })
+        let pins = AppPins(dock: apps.filter { !$0.isWidgetOnly }.prefix(AppPins.dockLimit).map { .miniApp($0.id) })
         save(pins)
         return pins
     }
