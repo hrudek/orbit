@@ -376,7 +376,7 @@ struct MiniAppPrompt: Sendable {
     - <dialog class="orbit-sheet">, opened with showModal(): a bottom sheet.
     - .orbit-empty (centered hint, an optional <strong> title), .orbit-loading (pulsing placeholder text).
 
-    Reference (from the bundled Agenda app):
+    Reference example:
     <h1 class="orbit-title">Today</h1>
     <h2 class="orbit-section-header">Reminders</h2>
     <div class="orbit-list" id="reminders"><p class="orbit-row orbit-loading">Loading …</p></div>

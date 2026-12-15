@@ -418,7 +418,7 @@ final class ChatSession: Identifiable {
             let text = ShortcutReplies.notFound(name, shortcuts: shortcuts())
             return messages.append(Message(role: .assistant, text: text))
         }
-        if ["none", "no", "kein", "keins", "keines"].contains(choice.lowercased()) {
+        if (["none", "no"] + Self.germanNoChoice).contains(choice.lowercased()) {
             shortcut.dropAppIcon()
             return save(shortcut, app: nil)
         }
@@ -446,6 +446,8 @@ final class ChatSession: Identifiable {
               let index = AppStoreIcon.index(ofLetter: text, count: apps.count) else { return nil }
         return (open, apps[index])
     }
+
+    private static let germanNoChoice = ["kein", "keins", "keines"]
 
     private func save(_ shortcut: AppShortcut, app: AppStoreIcon.App?) {
         do {
