@@ -127,7 +127,7 @@ struct ExecutorScreen: View {
                 .disabled(signingIn)
             if signingIn { Self.checking("Waiting for sign-in…") }
         } footer: {
-            Text("When signing in, choose the connection “Orbit iPhone” with the apps Orbit and T3 Code. Orbit then sees only those two apps.")
+            Text("When signing in, allow every app, so chat and web apps can use all your Executor apps (Gmail, Home Assistant, …).")
         }
         Section {
             SecureField("Paste token", text: $token)

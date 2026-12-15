@@ -10,8 +10,8 @@ The code lives in `Orbit/Executor/` (logic, unit-tested) and `Orbit/ExecutorScre
 - **OAuth 2.1 with PKCE and dynamic client registration** (recommended). Orbit reads the authorization
   server metadata, registers itself once per install as the public native client "Orbit iOS"
   (redirect `dev.rudek.orbit:/oauth/executor`), and opens the consent page in
-  `ASWebAuthenticationSession`. On the consent page, pick the scoped connection "Orbit iPhone"
-  (apps Orbit and T3 Code), so the phone reaches nothing else. Access tokens are refreshed before
+  `ASWebAuthenticationSession`. On the consent page, allow every app: chat and web apps
+  (`orbit.executor.*`) reach all of the owner's Executor apps. A scoped connection limits them to its apps. Access tokens are refreshed before
   they expire and after a 401. "Trennen" revokes the refresh token.
 - **Personal access token** (fallback). Orbit reads its organization from `/mcp/whoami`; it then goes to
   `https://mcp.executor.sh/org/<organization>/mcp` and carries all of the owner's permissions; it cannot be scoped.
