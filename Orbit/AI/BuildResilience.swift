@@ -63,9 +63,11 @@ struct BuildRecord: Codable, Equatable, Sendable {
     var startedAt: Date
     /// The deployment of `original` the edit started from.
     var baseVersion: OrbitEditBase?
+    /// nil in records saved before it existed: the build id.
+    var launchID: UUID?
 
     private enum CodingKeys: String, CodingKey {
-        case id, instruction, original, title, route, startedAt, baseVersion
+        case id, instruction, original, title, route, startedAt, baseVersion, launchID
         case agentTask = "t3Task"
     }
 }

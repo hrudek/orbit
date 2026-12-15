@@ -142,6 +142,25 @@ struct ExecutorDiscoveryTests {
         #expect(pending.load().isEmpty)
     }
 
+    @MainActor @Test func aRefusedInterruptIsDoneOnlyOnceTheThreadStopped() async throws {
+        let launched: JSONValue = ["structuredContent": ["threadId": "th-1", "status": "queued"]]
+        let thread = { (status: String) -> ExecutorToolResult in .value(["structuredContent": ["thread": ["status": .string(status)]]]) }
+        let client = FakeExecutorBrowser([.value(launched), thread("running"), thread("idle"), .value(["structuredContent": [:]])],
+                                         search: Self.search(accounts: "service: acc_a (devbox)"))
+        let defaults = UserDefaults(suiteName: "discovery-\(UUID())")!
+        let service = Self.service(client, defaults: defaults)
+        await service.detect()
+        let task = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: UUID())
+        client.executor.failures[ExecutorConfig.Tool.t3ThreadInterrupt] = .toolFailed("Upstream timed out")
+        service.endAppBuild(task, stop: true, reason: nil)
+        await service.retryCleanups()
+        let pending = AgentCleanupStore(defaults: defaults)
+        #expect(pending.load().map(\.stop) == [true])
+        await service.retryCleanups()
+        #expect(pending.load().isEmpty)
+        #expect(client.executor.calls.last?.path == ExecutorConfig.Tool.t3ThreadOrganize)
+    }
+
     @MainActor @Test func aCleanupWhileDisconnectedWaitsForTheNextSignIn() async throws {
         let launched: JSONValue = ["structuredContent": ["threadId": "th-1", "status": "queued"]]
         let client = FakeExecutorBrowser([.value(launched)], search: Self.search(accounts: "service: acc_a (devbox)"))

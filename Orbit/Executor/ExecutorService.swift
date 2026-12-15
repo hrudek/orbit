@@ -508,13 +508,13 @@ final class ExecutorService {
     /// Saves the cleanup of a build that ended before it returns, then tries it; `retryCleanups` sends what is left.
     func endAppBuild(_ task: AgentTask, stop: Bool, reason: String?) {
         var pending = cleanupStore.load().filter { $0.task.threadID != task.threadID }
-        pending.append(AgentCleanup(task: task, stop: stop, reason: reason, savedAt: .now))
+        pending.append(AgentCleanup(task: task, stop: stop, reason: reason))
         cleanupStore.save(pending)
         Task { await retryCleanups() }
     }
 
     /// Stops and archives or deletes what ended builds left, while connected. A cleanup stays saved until every
-    /// step went through or its thread or session is gone; after a week it is dropped. One run at a time; a run
+    /// step went through or its thread or session is gone. One run at a time; a run
     /// also takes the cleanups saved while it ran.
     func retryCleanups() async {
         if let cleanupRun { return await cleanupRun.value }
@@ -531,13 +531,13 @@ final class ExecutorService {
             tried.insert(cleanup.task.threadID)
             let remaining = await perform(cleanup)
             var pending = cleanupStore.load().filter { $0.task.threadID != cleanup.task.threadID }
-            if let remaining, remaining.savedAt > .now.addingTimeInterval(-7 * 24 * 3600) { pending.append(remaining) }
+            if let remaining { pending.append(remaining) }
             cleanupStore.save(pending)
         }
     }
 
-    /// What is left of the cleanup: nil when done, the archive or delete alone once the stop went through. A stop
-    /// the agent refuses (nothing is running) counts as done; one that did not reach it stays.
+    /// What is left of the cleanup: nil when done, the archive or delete alone once the stop went through. A refused
+    /// stop counts as done only when the agent then reports the thread or session as no longer running.
     private func perform(_ cleanup: AgentCleanup) async -> AgentCleanup? {
         let task = cleanup.task
         var cleanup = cleanup
@@ -563,7 +563,11 @@ final class ExecutorService {
             if cleanup.stop, let stopPath {
                 do {
                     _ = try ExecutorClient.mcpToolValue(try await performAgent(stopPath, input: stopInput))
-                } catch ExecutorError.toolFailed {}
+                } catch ExecutorError.toolFailed(let message) where !Self.isGone(ExecutorError.toolFailed(message)) {
+                    guard BuildQueue.threadOutcome(try await refreshAppBuild(task).status) != .running else {
+                        throw ExecutorError.toolFailed(message)
+                    }
+                }
                 cleanup.stop = false
                 cleanupStore.save(cleanupStore.load().map { $0.task.threadID == task.threadID ? cleanup : $0 })
             }
@@ -648,7 +652,6 @@ struct AgentCleanup: Codable, Equatable, Sendable {
     var task: AgentTask
     var stop: Bool
     var reason: String?
-    var savedAt: Date
 }
 
 /// The cleanups not done yet, in app defaults (no secrets).

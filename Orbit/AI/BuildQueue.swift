@@ -97,6 +97,9 @@ final class MiniAppBuild: Identifiable {
     fileprivate(set) var decision: BuildDecision?
     /// The coding agent's thread or session building it.
     fileprivate(set) var agentTask: AgentTask?
+    /// Names the agent launch: the T3 Code request id and the OpenCode session and message ids. A replay of the
+    /// same launch reuses it; a manual retry gets a new one, so it never touches the earlier thread or session.
+    fileprivate(set) var launchID: UUID
     /// The agent it was handed to; nil while it builds in Orbit.
     fileprivate(set) var codingAgent: CodingAgent?
     /// Shown in the status sheet, such as why Orbit builds it after all.
@@ -127,6 +130,7 @@ final class MiniAppBuild: Identifiable {
         self.request = request
         self.original = original
         self.generator = generator
+        launchID = id
         title = original?.name ?? Self.shortTitle(request.instruction)
     }
 
@@ -149,6 +153,7 @@ final class MiniAppBuild: Identifiable {
         title = record.title
         baseVersion = record.baseVersion
         startedAt = record.startedAt
+        launchID = record.launchID ?? record.id
     }
 
     /// The first few words of the request.
@@ -273,6 +278,7 @@ final class BuildQueue {
         build.finishedAt = nil
         build.attempt += 1
         build.agentTask = nil
+        build.launchID = UUID()
         build.state = .queued
         log("Build: retried")
         pump()
@@ -419,7 +425,8 @@ final class BuildQueue {
     private func persist() {
         store?.save(builds.filter { $0.state.isActive }.map { build in
             BuildRecord(id: build.id, instruction: build.request.instruction, original: build.original, title: build.title,
-                        route: build.route ?? .orbit, agentTask: build.agentTask, startedAt: build.startedAt, baseVersion: build.baseVersion)
+                        route: build.route ?? .orbit, agentTask: build.agentTask, startedAt: build.startedAt, baseVersion: build.baseVersion,
+                        launchID: build.launchID)
         })
     }
 
@@ -580,7 +587,7 @@ final class BuildQueue {
         do {
             if build.agentTask == nil {
                 let created = try await launchAgent(build, attempt: attempt) {
-                    try await agent.create(build.request, source: source, requestID: build.id)
+                    try await agent.create(build.request, source: source, requestID: build.launchID)
                 }
                 guard build.attempt == attempt else {
                     agent.end(created, stop: true, reason: build.route == .orbit ? AgentBuildPrompt.switchedToOrbitReason : nil)
@@ -736,9 +743,9 @@ final class BuildQueue {
         build.state = .done
         build.clearTransientNotice()
         build.task = nil
+        cleanUpAgent(of: build)
         persist()
         log("Build: agent published the app")
-        cleanUpAgent(of: build)
         finished(build)
     }
 
@@ -746,9 +753,9 @@ final class BuildQueue {
         build.finishedAt = Date()
         build.state = .failed(message)
         build.task = nil
+        cleanUpAgent(of: build)
         persist()
         log("Build: agent build failed")
-        cleanUpAgent(of: build)
         finished(build)
     }
 

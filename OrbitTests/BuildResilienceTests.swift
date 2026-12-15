@@ -178,6 +178,22 @@ struct BuildResilienceTests {
         #expect(store.records.isEmpty)
     }
 
+    @Test func aManualRetryLaunchesWithANewID() async {
+        let agent = FakeAgent()
+        agent.status = "failed"
+        let store = MemoryBuildStore()
+        let queue = queue(agent, store: store)
+        let build = queue.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        await wait { build.failure != nil }
+        agent.status = "running"
+        queue.retry(build)
+        await wait { agent.requestIDs.count == 2 }
+        #expect(agent.requestIDs.first == build.id)
+        #expect(agent.requestIDs.last != build.id)
+        #expect(store.records.first?.launchID == agent.requestIDs.last)
+        queue.cancel(build)
+    }
+
     @Test func aSessionIsSavedBeforeItsPromptAndARestartOnlyPromptsIt() async throws {
         let agent = FakeAgent()
         agent.twoSteps = true

@@ -264,7 +264,7 @@ Executor source first, and to deploy the app as an Executor app.
 **T3 Code** (`tools["t3-code"].*`, input `{ accountId, input }`):
 
 1. **Launch:** `t3_thread_launch` with `{ title, message, clientRequestId, scratch: true }`: a thread
-   without a project. `clientRequestId` is the build id, so a launch whose answer got lost is sent again
+   without a project. `clientRequestId` is the build's launch id, so a launch whose answer got lost is sent again
    without a second thread.
 2. **Poll:** every 15 s, `t3_thread_read` (`{ threadId, limit: 1 }`) for the status, then a sync. Every call
    after the launch, the cleanup too, uses the account the thread was launched with.
@@ -273,8 +273,8 @@ Executor source first, and to deploy the app as an Executor app.
    `t3_thread_organize` with `{ threadId, action: "archive" }`. T3 Code offers no thread delete. The cleanup
    (interrupt if the build was stopped, then archive) is saved to app defaults (`AgentCleanups`) before the
    build's state changes, and retried after sign-in and whenever Orbit becomes active. It stays until both
-   steps went through or the thread is gone (`thread_not_found`; **verified** 2026-12-15); an interrupt the
-   agent refuses counts as done, one that did not reach it does not. Entries older than a week are dropped.
+   steps went through or the thread is gone (`thread_not_found`; **verified** 2026-12-15). A refused interrupt
+   counts as done only when `t3_thread_read` then shows the thread no longer running; entries never expire.
 5. **Test connection:** `t3_thread_list` with `{ limit: 1, allProjects: true }` (outside a thread it needs a
    project or `allProjects`; **verified** 2026-12-15).
 
@@ -287,8 +287,9 @@ UI (**verified** 2026-12-15). Orbit finds the session tools by operation name, 2
 `sessionID` (`id` in older servers). 2.x answers are wrapped in `{ data }`.
 
 1. **Launch:** session create with `{ body: { id, title } }` (`{ data: { id } }`), then the prompt
-   `{ path: { sessionID }, body: { id, text } }`. Both ids come from the build id, which the build record
-   holds before the first call: `ses_<build uuid hex>` and `msg_<build uuid hex>`. OpenCode 2.5.1 answers a
+   `{ path: { sessionID }, body: { id, text } }`. Both ids come from the build's launch id, which the build
+   record holds before the first call: `ses_<uuid hex>` and `msg_<uuid hex>`. A manual retry gets a new
+   launch id (T3 Code's `clientRequestId` is the same launch id). OpenCode 2.5.1 answers a
    repeated create or prompt with the same session or message (**verified** 2026-12-15), so a replay after
    a lost answer or a restart duplicates nothing. 1.x servers pick their own ids and take
    `{ parts: [{ type: "text", text }] }`. A session cannot be project-less: it runs in the server's
