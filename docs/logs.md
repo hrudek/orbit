@@ -1,6 +1,6 @@
 # Logs
 
-The Logs screen (sidebar › Diagnostics › Logs, or `orbit://logs`) shows what Orbit can legitimately see about itself, lets you filter and export it, and hands it to an AI. This page documents what iOS allows and what it does not.
+The Logs screen (Settings › Diagnostics › Logs, or `orbit://logs`) shows what Orbit can legitimately see about itself, lets you filter and export it, and hands it to an AI. This page documents what iOS allows and what it does not.
 
 ## What an iOS app cannot do
 
@@ -38,4 +38,4 @@ All hand-offs start with: "Here are logs from my iPhone app Orbit. Find errors a
 
 - **Claude / ChatGPT**: opens `https://claude.ai/new?q=…` or `https://chatgpt.com/?q=…` (see `docs/app-links.json`). This is used only while the encoded URL stays at or under 6,000 characters. Longer URLs risk an HTTP 414 before the app opens. Past that limit, Orbit copies the full prompt to the clipboard, says so, and opens `https://claude.ai/new` or `https://chatgpt.com/#native` for you to paste.
 - **Other apps (OpenCode, Codex, …)**: copies the text to the clipboard and opens the share sheet with the exported `.txt` file.
-- **Summarize in Orbit**: sends up to 100 KB to the configured provider (Anthropic or DeepSeek, with the key from Setup › AI providers) and shows a short list of errors and likely causes. On devices with Apple Intelligence, an on-device option uses the Foundation Models framework, with the newest 12 KB of logs.
+- **Summarize in Orbit**: sends up to 100 KB to the model picked in its Model picker (the default provider from Settings › AI providers until you pick another) and shows a short list of errors and likely causes. On devices with Apple Intelligence, the "On device" choice uses the Foundation Models framework with the newest 12 KB of logs.

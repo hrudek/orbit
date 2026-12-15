@@ -17,7 +17,6 @@ Executor's docs (<https://executor.sh/docs/mcp>, `/docs/mcp-clients`, `/docs/api
 | `orbit` app | `app_f9bf8f54-459c-42c0-8bfb-5014618b0f41`, tool path `tools.orbit.validate` |
 | Orbit apps | One Executor app each, named `Orbit · <Name>`, slug `orbit-…`; tools `tools.executor.appManagement.*`, `tools.executor.apps.*` |
 | `t3-code` app | `app_107ec077-657d-41fc-bc93-8bd3c0a39dc3`, tool paths `tools["t3-code"].*` |
-| T3 Code account (input field `accountId`) | `acc_29545390-78df-45dc-bfc2-1e0b27b014a1` |
 | `opencode` app | Optional, imported from the OpenAPI document of an `opencode serve` server (`/openapi.json`), tool paths `tools.opencode.*` |
 
 None of these are secrets. Tokens are, and they go only into the Keychain.
@@ -26,16 +25,15 @@ None of these are secrets. Tokens are, and they go only into the Keychain.
 
 Use **OAuth 2.1 with PKCE and dynamic client registration** against the MCP endpoint, the flow every
 MCP client uses, with access to every app: Orbit apps are managed through Executor's own tools
-(`tools.executor.*`), which a scoped connection limited to Orbit and T3 Code does not reach. Call
-tools with the MCP `call` tool. A personal access token is a quicker start for development, but it
+(`tools.executor.*`), which a scoped connection does not reach. Call tools with the MCP `call` tool. A personal access token is a quicker start for development, but it
 carries all of the owner's permissions and cannot be scoped.
 
-| | OAuth + scoped connection | Personal access token |
+| | OAuth | Personal access token |
 |---|---|---|
 | Setup | Sign-in sheet once in the app | Owner creates the token in the dashboard and pastes it into Orbit |
-| Reach | Only the connection's apps and tools; editable and revocable later | Every app and management tool the owner can use |
+| Reach | The apps allowed on the consent page (allow every app) | Every app and management tool the owner can use |
 | Refresh | `refresh_token` (`offline_access`) | None; optional expiry |
-| Endpoints | MCP only (`/mcp?connection=<id>`) | MCP (`/org/<org>/mcp`) and REST (`api.executor.sh`) |
+| Endpoints | MCP (`/mcp`) | MCP (`/org/<org>/mcp`) and REST (`api.executor.sh`) |
 
 ## 1. Sign in (OAuth 2.1, PKCE, DCR)
 
@@ -100,7 +98,7 @@ scoped connection is chosen on the consent page; the grant is bound to it whiche
 posts to later.
 
 On the consent page the owner picks **Organization** (hrudek), **Access** (every app, the
-default: web apps call any Executor app through `orbit.executor`; a scoped connection as in 2 limits that) and **Approvals** (see 4). The grant keeps these choices; query parameters
+default: web apps call any Executor app through `orbit.executor`; a scoped connection would block sync and publishing) and **Approvals** (see 3). The grant keeps these choices; query parameters
 added later never widen them.
 
 The code exchange is standard OAuth (not run, because it needs the owner's consent):
@@ -123,23 +121,7 @@ and builds the personal-token MCP URL from the slug. Executor's `search` with `{
 `{namespace: "opencode", query: "session"}`) lists the linked accounts (`namespaces[].accounts`,
 `"service: acc_… (label) | acc_… (label)"`); Orbit takes the first unless the owner picks another.
 
-## 2. Limit the phone to Orbit and T3 Code
-
-Not used any more: syncing and publishing Orbit apps needs `tools.executor.*`. Kept for reference.
-
-Scoped connections do this. A scoped connection is a named policy (apps, tools, events, accounts);
-its MCP URL is `https://mcp.executor.sh/mcp?connection=<id>`. OAuth grants issued through it only
-see and call the connection's tools, and policy edits apply to existing grants. Personal access
-tokens are refused at connection URLs, so scoping requires OAuth.
-
-**Needs human**: Executor offers no MCP tool to create connections. In the dashboard, open
-**Connections** → **New connection**, name it "Orbit iPhone", turn on **Orbit** (All tools) and
-**T3 Code** (All tools, or Specific tools: `t3_thread_launch`, `t3_thread_send`, `t3_thread_read`,
-`t3_thread_list`, `t3_thread_interrupt`, `t3_project_list`, `t3_project_create`, `t3_project_update`), clear **Events**, and save. Then sign in as in 1 and pick it under **Access**.
-Orbit can post to the connection's URL (`…/mcp?connection=<id>`, shown under **Copy MCP URL**)
-or to the plain `/mcp`; the grant decides what is reachable.
-
-## 3. Call tools over Streamable HTTP
+## 2. Call tools over Streamable HTTP
 
 The MCP endpoint speaks the 2025-06-18 Streamable HTTP transport: every message is a `POST` of one
 JSON-RPC message with `Authorization: Bearer <access token>`,
@@ -210,7 +192,7 @@ Run it on launch, on foreground and after publishing.
 ### REST alternative (personal access token)
 
 With a personal access token there is also a plain REST route, no MCP session needed (from the
-OpenAPI document, not run here because no token exists yet):
+OpenAPI document, not verified):
 
 ```http
 POST https://api.executor.sh/api/organizations/6a61000f-c2eb-4847-a334-5797c6a906c1/apps/app_f9bf8f54-459c-42c0-8bfb-5014618b0f41/tools/call
@@ -226,7 +208,7 @@ Content-Type: application/json
 **Needs human** for this path: **Account settings → Tokens → Create token**, scope "hrudek",
 an expiry, then enter it in Orbit, which keeps it in the Keychain.
 
-## 4. Approvals
+## 3. Approvals
 
 The grant's approval mode decides what happens when a tool asks for approval:
 
@@ -238,7 +220,7 @@ The grant's approval mode decides what happens when a tool asks for approval:
 | `native` (**In your client**) | Needs MCP form elicitation over the open request; avoid on iOS. |
 
 The orbit tools declare no approval, so they never pause. Choose **Automatic**, or **Through your
-agent** if Orbit should confirm T3 Code launches itself. A paused call returns
+agent** if Orbit should confirm coding agent launches itself. A paused call returns
 
 ```json
 { "status": "approval-required", "requestId": "<id>", "elicitation": { "message": "…", "requestedSchema": {} } }
@@ -248,14 +230,16 @@ and continues with the `resume` tool:
 `{ "requestId": "<id>", "response": { "action": "accept", "content": {} } }` (or `"decline"`,
 `"cancel"`). A pause expires after 15 minutes; never repeat the original call to continue it.
 
-## 5. Hand complex app builds to a coding agent
+## 4. Hand complex app builds to a coding agent
 
 Orbit's build queue classifies each app build (`Orbit/AI/BuildRouter.swift`). Simple apps and dashboards
 are generated on the phone. Complex ones go to the coding agent chosen in Settings › Executor: games,
 several screens, external APIs, larger record keeping, very long requests, edits of apps an agent built
 (or with server tools or own files), and requests the in-app model hands over with
-`{"handOff": {"reason"}}`. "ohne T3 Code" / "selbst bauen" keeps a build on the phone. Nothing else
-starts an agent; Orbit itself is developed in T3 Code directly, not from the phone.
+`{"handOff": {"reason"}}`. A request that asks to build in Orbit ("without T3", "without opencode"; German
+aliases such as "selbst bauen" work too) stays on the phone, and "Build in Orbit instead" moves a running agent
+build back. Without an available agent every build stays on the phone. An edit that touches server tools or
+own public files still goes to an agent when it is published. Nothing else starts an agent.
 
 The prompt has the request, for edits the app's slug, and the full build UUID the agent writes to
 `orbit.json` `package.build`. It tells the agent to read the `orbit-app` skill and the app's current

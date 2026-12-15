@@ -61,21 +61,16 @@ npm run check   # schema in sync, type check, node tests
 ## Deploy
 
 The app is "Orbit" (slug `orbit`, id `app_f9bf8f54-459c-42c0-8bfb-5014618b0f41`) in the owner's
-organization. It is private (only the owner can call it) and not published to Explore. It keeps no data;
-[`migrations/`](migrations) created the old `miniapps` table and drops it again.
+organization. It is private (only the owner can call it), not published to Explore and keeps no data;
+[`migrations/`](migrations) drops the table an earlier version used.
 
 `scripts/deploy-files.mjs` prints the deployable files (no tests, scripts or dev dependencies) as
-`[{ path, content }]`. Commit and deploy them through the Executor MCP `execute` tool:
+`[{ path, content }]`. Write them into a directory and deploy it with the signed-in `executor` CLI
+(`npm i -g executor@beta`, `executor login`):
 
-```js
-const path = { organization: "<context.get organization>", app: "<app id>" };
-const source = await tools.executor.appManagement.source({ path });
-const saved = await tools.executor.appManagement.commit({
-  path,
-  body: { expected: source.revision.commit, files: FILES, message: "Update orbit" },
-});
-return await tools.executor.appManagement.deploy({ path, body: { commit: saved.revision.commit } });
+```sh
+executor apps deploy --app <app id> --files <dir> --message "Update orbit"
 ```
 
-With the `executor` CLI (`npm i -g executor@beta`, `executor login`), copy those files into a
-directory and use `executor apps commit` and `executor apps deploy` instead.
+The MCP `execute` tool is no route for this: its code limit (64 KB) is smaller than the files. Redeploy after
+every change to the schema, the skill or `design.ts`.
