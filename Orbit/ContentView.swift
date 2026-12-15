@@ -411,8 +411,8 @@ struct ContentView: View {
         withTransaction(transaction) { appCovering = covering }
     }
 
-    /// The sidebar flush with the top, bottom and leading edges, frosted over the wallpaper; the rows stay inside
-    /// the safe area. The keyboard slides over it instead of squeezing it.
+    /// The sidebar flush with the top, bottom and leading edges, frosted over the wallpaper, with a line only on
+    /// its trailing edge; the rows stay inside the safe area. The keyboard slides over it instead of squeezing it.
     /// `top` is the window's own top inset. Inside home the safe area also holds the navigation bar, which on the
     /// iPhone Duo is visible (its items go to the system column) and would push the rows down; the panel there
     /// moved back up after a mini-app closed. With the window's inset the rows sit in the same place in both.
@@ -423,8 +423,16 @@ struct ContentView: View {
             .frame(maxHeight: .infinity)
             .ignoresSafeArea(.container, edges: .top)
             .background {
-                Color.clear
-                    .orbitSurface(.panel, in: Rectangle())
+                ZStack {
+                    Rectangle().fill(.ultraThinMaterial)
+                    Rectangle().fill(theme.panelFill)
+                }
+                .ignoresSafeArea()
+            }
+            .overlay(alignment: .trailing) {
+                Rectangle()
+                    .fill(theme.edge)
+                    .frame(width: 0.75)
                     .ignoresSafeArea()
             }
             .ignoresSafeArea(.keyboard)

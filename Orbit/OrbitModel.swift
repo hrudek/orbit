@@ -53,7 +53,9 @@ final class OrbitModel {
         let stored = miniAppStore.all()
         miniApps = stored
         shortcuts = shortcutStore.all()
-        pins = demoMode ? AppPinStore.demo : AppPinStore().load(migrating: stored)
+        var pins = demoMode ? AppPinStore.demo : AppPinStore().load(migrating: stored)
+        pins.removeWidgetOnly(stored)
+        self.pins = pins
         snapshot = snapshotStore.load()
         executor = ExecutorService(store: KeychainExecutorCredentialStore(), clientVersion: Bundle.main.marketingVersion)
         let live = LiveSystemDataReaders(health: health)
@@ -156,7 +158,7 @@ final class OrbitModel {
     // MARK: Pins
 
     func pin(_ ref: PinRef, to place: PinPlace) throws {
-        try pins.pin(ref, to: place)
+        try pins.pin(ref, to: place, miniApps: miniApps)
         savePins()
     }
 

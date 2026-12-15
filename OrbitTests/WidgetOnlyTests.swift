@@ -127,4 +127,19 @@ struct WidgetOnlyTests {
         let app = try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
         #expect(MiniAppGenerator.issues(in: app, format: .widget).first?.hasPrefix("formatVersion: must be 2") == true)
     }
+
+    @Test func widgetOnlyItemsAreNeverPinned() throws {
+        let widget = try Self.fixture()
+        let steps = try Fixtures.stepsManifest()
+        var pins = AppPins(dock: [.miniApp(widget.id), .miniApp(steps.id)], sidebar: [.miniApp(widget.id)])
+        #expect(pins.apps(.dock, miniApps: [widget, steps], shortcuts: []) == [.miniApp(steps)])
+        #expect(pins.apps(.sidebar, miniApps: [widget, steps], shortcuts: []).isEmpty)
+        #expect(pins.miniApps(.dock, from: [widget, steps]).map(\.id) == [steps.id])
+        pins.removeWidgetOnly([widget, steps])
+        #expect(pins == AppPins(dock: [.miniApp(steps.id)], sidebar: []))
+        #expect(throws: PinError.widgetOnly) { try pins.pin(.miniApp(widget.id), to: .sidebar, miniApps: [widget, steps]) }
+        #expect(pins.sidebar.isEmpty)
+        try pins.pin(.miniApp(steps.id), to: .sidebar, miniApps: [widget, steps])
+        #expect(pins.sidebar == [.miniApp(steps.id)])
+    }
 }

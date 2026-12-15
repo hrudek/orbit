@@ -87,7 +87,9 @@ struct AppsScreen: View {
             if case .shortcut(let shortcut) = app {
                 Button("Edit Shortcut", systemImage: "pencil") { editShortcut(shortcut) }
             }
-            PinMenuItems(isPinned: { isPinned(app.ref, $0) }, toggle: { togglePin(app.ref, $0) })
+            if !app.isWidgetOnly {
+                PinMenuItems(isPinned: { isPinned(app.ref, $0) }, toggle: { togglePin(app.ref, $0) })
+            }
             if case .shortcut(let shortcut) = app {
                 Button("Delete Shortcut", systemImage: "trash", role: .destructive) {
                     deleteShortcut(shortcut)

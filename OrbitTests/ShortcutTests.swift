@@ -342,6 +342,19 @@ struct ShortcutChatTests {
         #expect(recorder.pins.dock == [.shortcut("spotify")])
     }
 
+    @Test func pinningAWidgetSaysWhyAndSavesNothing() throws {
+        let json = WidgetOnlyTests.widgetJSON.replacingOccurrences(of: "\"id\": \"steps-widget\", \"name\": \"Schritte\"",
+                                                                   with: "\"id\": \"sleep\", \"name\": \"Sleep\"")
+        let widget = try MiniAppManifest.decode(Data(json.utf8))
+        #expect(widget.id == "sleep" && widget.isWidgetOnly)
+        let recorder = Recorder()
+        let chat = session(ToolChatEngine(model: ScriptedChatModel([]), data: data), recorder)
+        chat.actions.setPin = { ref, place, _ in try recorder.pins.pin(ref, to: place, miniApps: [widget]) }
+        chat.send("pin Sleep to the dock")
+        #expect(recorder.pins == AppPins())
+        #expect(chat.messages.last?.text == PinError.widgetOnly.errorDescription)
+    }
+
     @Test func modelAddsAndPins() async {
         let recorder = Recorder()
         let model = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "s", name: "manage_shortcut", arguments: [
