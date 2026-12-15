@@ -67,6 +67,21 @@ talks to the phone through the `window.orbit` bridge; the API is documented in
 - `layout` is optional (the Watch uses it when present); `widgets` is still required (`{}` for none) and stays
   declarative. See `examples/web-hello.json`.
 
+The page's data comes, in this order, from `orbit.data` (the iPhone's reminders and calendars),
+`orbit.executor` (connected services; find tools with `search`, read their inputs with `describe`, never
+guess either), `localStorage`/IndexedDB only for the app's own entries, and a public https API only for
+what neither covers. Never invented, sample or hard-coded "real" data: a missing source gets a calm hint
+in the page and a line in your report. Text is German; dates and numbers follow the device locale
+(`toLocaleString(undefined, …)`, never a fixed `"de-DE"`).
+
+Orbit loads native defaults for plain HTML and a component kit (lists, rows, switches, segmented controls,
+search, stat tiles, badges, sheets, and `orbit-page`/`orbit-split`/`orbit-columns`/`orbit-grid` layouts that
+use the width of the unfolded iPhone Duo; `<html>` gets `orbit-wide` and `--orbit-content-width`). Write
+semantic HTML plus the kit, page CSS only for what it lacks, one column on the phone, and keep `body`'s
+`--orbit-safe-*` padding (the floating bar and the Duo's system column). `validate` and `put` also return
+`designIssues`: they never make a manifest invalid, but fix every `error` (text below 11 px) and avoid the
+warnings. The `agent-webapp` skill has the full rules, layout examples and a test harness.
+
 ## Components
 
 Every component has `type`, and may set `padding` (points), `color` and `expand` (`true` fills
