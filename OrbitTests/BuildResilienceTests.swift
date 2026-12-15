@@ -178,6 +178,34 @@ struct BuildResilienceTests {
         #expect(store.records.isEmpty)
     }
 
+    @Test func aSessionIsSavedBeforeItsPromptAndARestartOnlyPromptsIt() async throws {
+        let agent = FakeAgent()
+        agent.twoSteps = true
+        let gate = Gate()
+        agent.startGate = gate
+        let store = MemoryBuildStore()
+        let first = queue(agent, store: store)
+        let build = first.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        #expect(store.records.map(\.id) == [build.id])
+        await wait { store.records.first?.agentTask != nil }
+        let record = try #require(store.records.first)
+        #expect(record.agentTask?.status == AgentTask.created)
+        #expect(record.agentTask?.accountID == "acc_a")
+
+        // Orbit restarts while the prompt waits for approval: the saved session gets the prompt, no second one.
+        let relaunched = FakeAgent()
+        relaunched.twoSteps = true
+        let second = queue(relaunched, store: MemoryBuildStore())
+        second.store?.save([record])
+        second.restore()
+        await wait { relaunched.started == ["thread-1"] }
+        #expect(relaunched.launched.isEmpty)
+        #expect(relaunched.started == ["thread-1"])
+        second.cancel(second.builds[0])
+        first.cancel(build)
+        await gate.open()
+    }
+
     @Test func aBuildSavedBeforeOpenCodeStillLoads() throws {
         let saved = #"{"id":"6F2C2B8E-8A70-4C47-9B54-5D2C1C0E3A11","instruction":"quiz","title":"quiz","route":"t3","startedAt":0,"t3Task":{"threadID":"th-1","title":"t","status":"running","createdAt":0}}"#
         let record = try JSONDecoder().decode(BuildRecord.self, from: Data(saved.utf8))

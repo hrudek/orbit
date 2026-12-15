@@ -338,6 +338,7 @@ final class OrbitModel {
         Task {
             await executor.syncIfStale()
             if !executor.discovery.isReady(executor.codingAgent) { await executor.detect() }
+            await executor.retryCleanups()
         }
         steps.startObserving()
         await steps.refresh()

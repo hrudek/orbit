@@ -14,9 +14,6 @@ enum CodingAgent: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The Executor namespace of the agent's app, as `search` takes it.
-    var namespace: String { rawValue }
-
     /// The namespace path `search` lists: `tools["t3-code"]`, `tools.opencode`.
     var toolsPath: String {
         switch self {
@@ -50,9 +47,14 @@ struct AgentTask: Codable, Equatable, Identifiable, Sendable {
     var createdAt: Date
     /// nil in builds saved before OpenCode existed: those ran in T3 Code.
     var agent: CodingAgent?
+    /// The Executor account it was launched with; later calls and the cleanup use it.
+    var accountID: String?
 
     var id: String { threadID }
     var codingAgent: CodingAgent { agent ?? .t3Code }
+
+    /// The status of an OpenCode session that has no prompt yet.
+    static let created = "created"
 }
 
 /// The owner's choice of agent for complex apps, in app defaults.

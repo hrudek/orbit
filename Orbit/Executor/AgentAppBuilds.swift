@@ -86,11 +86,11 @@ enum T3AppBuildRequest {
         wrap(["limit": 1, "allProjects": true], accountID: accountID)
     }
 
-    static func task(fromLaunch value: JSONValue, title: String, now: Date) throws -> AgentTask {
+    static func task(fromLaunch value: JSONValue, title: String, accountID: String, now: Date) throws -> AgentTask {
         let result = try ExecutorClient.mcpToolValue(value)
         guard let threadID = result["threadId"]?.string else { throw ExecutorError.unreadableResponse("t3_thread_launch") }
         return AgentTask(threadID: threadID, title: title, link: result["link"]?.string.flatMap(URL.init(string:)),
-                         status: result["status"]?.string ?? "starting", createdAt: now, agent: .t3Code)
+                         status: result["status"]?.string ?? "starting", createdAt: now, agent: .t3Code, accountID: accountID)
     }
 
     /// Updates status, title and link from `t3_thread_read`.
@@ -105,7 +105,9 @@ enum T3AppBuildRequest {
 }
 
 /// The OpenCode server's session tools as Executor lists them, found by name because their paths come from the
-/// server's OpenAPI document (`opencode serve`, `/doc`).
+/// server's OpenAPI document (`opencode serve`, `/openapi.json`). OpenCode 2.x names them `session.active`,
+/// `session.remove` and `session.interrupt` and takes the prompt as `{text}`; 1.x servers use `session.status`,
+/// `session.delete`, `session.abort` and `{parts}`.
 struct OpenCodeTools: Codable, Equatable, Sendable {
     var create: String
     var prompt: String
@@ -114,6 +116,8 @@ struct OpenCodeTools: Codable, Equatable, Sendable {
     var abort: String?
     /// The session id's path parameter: `sessionID` in current servers, `id` in older ones.
     var sessionKey: String
+    /// The prompt body is `{parts: [...]}` (1.x) rather than `{text}` (2.x).
+    var promptParts: Bool
 }
 
 /// Requests for an OpenCode server, wrapped with the account id. OpenCode has no project-less session: a session
@@ -129,12 +133,16 @@ enum OpenCodeRequest {
                 return name.contains("session") && name.replacingOccurrences(of: "session", with: "") == operation
             }
         }
-        guard let create = find("create")?["path"]?.string, let prompt = find("promptasync") ?? find("prompt"),
-              let promptPath = prompt["path"]?.string, let status = find("status")?["path"]?.string,
-              let delete = find("delete")?["path"]?.string else { return nil }
-        let sessionKey = prompt["input"]?.string?.contains("sessionID") == true ? "sessionID" : "id"
+        func path(_ operations: String...) -> String? {
+            operations.lazy.compactMap { find($0)?["path"]?.string }.first
+        }
+        guard let create = path("create"), let prompt = find("promptasync") ?? find("prompt"),
+              let promptPath = prompt["path"]?.string, let status = path("active", "status"),
+              let delete = path("remove", "delete") else { return nil }
+        let promptType = prompt["input"]?.string ?? ""
         return OpenCodeTools(create: create, prompt: promptPath, status: status, delete: delete,
-                             abort: find("abort")?["path"]?.string, sessionKey: sessionKey)
+                             abort: path("interrupt", "abort"), sessionKey: promptType.contains("sessionID") ? "sessionID" : "id",
+                             promptParts: promptType.contains("parts"))
     }
 
     static func createInput(title: String, accountID: String) -> JSONValue {
@@ -144,7 +152,7 @@ enum OpenCodeRequest {
     static func promptInput(sessionID: String, message: String, tools: OpenCodeTools, accountID: String) -> JSONValue {
         T3AppBuildRequest.wrap([
             "path": .object([tools.sessionKey: .string(sessionID)]),
-            "body": ["parts": [["type": "text", "text": .string(message)]]],
+            "body": tools.promptParts ? ["parts": [["type": "text", "text": .string(message)]]] : ["text": .string(message)],
         ], accountID: accountID)
     }
 
@@ -156,19 +164,28 @@ enum OpenCodeRequest {
         T3AppBuildRequest.wrap([:], accountID: accountID)
     }
 
-    static func task(fromCreate value: JSONValue, title: String, now: Date) throws -> AgentTask {
-        guard let id = try ExecutorClient.mcpToolValue(value)["id"]?.string else {
-            throw ExecutorError.unreadableResponse("OpenCode session.create")
-        }
-        return AgentTask(threadID: id, title: title, link: nil, status: "running", createdAt: now, agent: .openCode)
+    /// 2.x wraps answers in `data`.
+    private static func payload(_ value: JSONValue) throws -> JSONValue {
+        let result = try ExecutorClient.mcpToolValue(value)
+        return result["data"] ?? result
     }
 
-    /// `/session/status` maps busy sessions to `{type: "busy" | "retry"}`; an idle one may be missing.
+    /// The session exists but has no prompt yet: `AgentTask.created` until `promptInput` went through.
+    static func task(fromCreate value: JSONValue, title: String, accountID: String, now: Date) throws -> AgentTask {
+        guard let id = try payload(value)["id"]?.string else {
+            throw ExecutorError.unreadableResponse("OpenCode session.create")
+        }
+        return AgentTask(threadID: id, title: title, link: nil, status: AgentTask.created, createdAt: now, agent: .openCode,
+                         accountID: accountID)
+    }
+
+    /// Lists only working sessions: `{type: "running"}` (2.x) or `{type: "busy" | "retry"}` (1.x); a missing one
+    /// is idle.
     static func update(_ task: AgentTask, fromStatus value: JSONValue) throws -> AgentTask {
-        let statuses = try ExecutorClient.mcpToolValue(value)
+        let statuses = try payload(value)
         var task = task
         switch statuses[task.threadID]?["type"]?.string {
-        case "busy"?, "retry"?: task.status = "running"
+        case "running"?, "busy"?, "retry"?: task.status = "running"
         default: task.status = "idle"
         }
         return task
@@ -184,18 +201,20 @@ protocol AgentAppBuilding: AnyObject {
     var isAvailable: Bool { get }
     /// The app was built by a coding agent or has server tools or own files, so its edits go there.
     func isBuiltByAgent(_ appID: String) -> Bool
-    /// Starts the thread or session. With T3 Code the same `requestID` never starts a second thread, so a launch
-    /// whose answer got lost can be sent again.
-    func launch(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> AgentTask
+    /// Creates the thread or session; the queue saves it before `start`. A T3 Code thread starts with its prompt, and
+    /// the same `requestID` never starts a second one, so a launch whose answer got lost can be sent again. An
+    /// OpenCode session comes back as `AgentTask.created`.
+    func create(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> AgentTask
+    /// Sends the prompt to a `created` session; a running task comes back as is.
+    func start(_ task: AgentTask, request: MiniAppRequest, source: String) async throws -> AgentTask
     func refresh(_ task: AgentTask) async throws -> AgentTask
     /// Syncs, then returns the app published with `source`, if it arrived.
     func published(source: String) async -> MiniAppManifest?
     /// The app published with `source`, if an earlier sync brought it; no network.
     func arrived(source: String) -> MiniAppManifest?
-    /// Stops the work, best effort; `reason` goes to a T3 Code thread.
-    func stop(_ task: AgentTask, reason: String?) async
-    /// Archives the T3 Code thread or deletes the OpenCode session once the build ended, best effort.
-    func cleanUp(_ task: AgentTask) async
+    /// The build is over: stops the work if `stop` (`reason` goes to a T3 Code thread), then archives the thread or
+    /// deletes the session. Saved first and retried until it went through, so it survives being offline.
+    func end(_ task: AgentTask, stop: Bool, reason: String?) async
 }
 
 /// `AgentAppBuilding` over the Executor connection; `manifest` reads a synced app from the phone's store.
@@ -217,8 +236,12 @@ final class ExecutorAgentAppBuilds: AgentAppBuilding {
         executor.needsAgent(appID)
     }
 
-    func launch(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> AgentTask {
-        try await executor.launchAppBuild(instruction: request.instruction, app: request.current, source: source, requestID: requestID)
+    func create(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> AgentTask {
+        try await executor.createAppBuild(instruction: request.instruction, app: request.current, source: source, requestID: requestID)
+    }
+
+    func start(_ task: AgentTask, request: MiniAppRequest, source: String) async throws -> AgentTask {
+        try await executor.startAppBuild(task, instruction: request.instruction, app: request.current, source: source)
     }
 
     func refresh(_ task: AgentTask) async throws -> AgentTask {
@@ -234,11 +257,7 @@ final class ExecutorAgentAppBuilds: AgentAppBuilding {
         executor.appID(builtBy: source).flatMap(manifest)
     }
 
-    func stop(_ task: AgentTask, reason: String?) async {
-        await executor.stopAppBuild(task, reason: reason)
-    }
-
-    func cleanUp(_ task: AgentTask) async {
-        await executor.cleanUpAppBuild(task)
+    func end(_ task: AgentTask, stop: Bool, reason: String?) async {
+        await executor.endAppBuild(task, stop: stop, reason: reason)
     }
 }

@@ -385,10 +385,7 @@ final class BuildQueue {
 
     private func stopThread(of build: MiniAppBuild, reason: String?) {
         guard let task = build.agentTask, let agent else { return }
-        Task {
-            await agent.stop(task, reason: reason)
-            await agent.cleanUp(task)
-        }
+        Task { await agent.end(task, stop: true, reason: reason) }
     }
 
     private func decide(_ build: MiniAppBuild) -> BuildDecision {
@@ -582,18 +579,27 @@ final class BuildQueue {
         let source = AgentBuildPrompt.source(buildID: build.id)
         do {
             if build.agentTask == nil {
-                let launched = try await launchAgent(build, agent: agent, source: source, attempt: attempt)
+                let created = try await launchAgent(build, attempt: attempt) {
+                    try await agent.create(build.request, source: source, requestID: build.id)
+                }
                 guard build.attempt == attempt else {
-                    await agent.stop(launched, reason: build.route == .orbit ? AgentBuildPrompt.switchedToOrbitReason : nil)
-                    await agent.cleanUp(launched)
+                    await agent.end(created, stop: true, reason: build.route == .orbit ? AgentBuildPrompt.switchedToOrbitReason : nil)
                     return
                 }
-                build.agentTask = launched
-                build.codingAgent = launched.codingAgent
-                build.clearTransientNotice()
+                build.agentTask = created
+                build.codingAgent = created.codingAgent
                 persist()
-                log("Build: \(name) \(launched.codingAgent.taskNoun) started")
+                log("Build: \(name) \(created.codingAgent.taskNoun) created")
             }
+            if let task = build.agentTask, task.status == AgentTask.created {
+                let started = try await launchAgent(build, attempt: attempt) {
+                    try await agent.start(task, request: build.request, source: source)
+                }
+                guard build.attempt == attempt else { return }
+                build.agentTask = started
+                persist()
+            }
+            build.clearTransientNotice()
             var endedChecks = 0
             var failures = 0
             while true {
@@ -660,14 +666,14 @@ final class BuildQueue {
         }
     }
 
-    /// The launch, again after a pause when the network drops: the build id is the request id, so T3 Code starts
+    /// A launch step, again after a pause when the network drops: the build id is the request id, so T3 Code starts
     /// the thread once even when an answer got lost. On screen it gives up after a few tries; in the background it
     /// waits for Orbit to come back.
-    private func launchAgent(_ build: MiniAppBuild, agent: any AgentAppBuilding, source: String, attempt: Int) async throws -> AgentTask {
+    private func launchAgent(_ build: MiniAppBuild, attempt: Int, _ step: () async throws -> AgentTask) async throws -> AgentTask {
         var failures = 0
         while true {
             do {
-                return try await agent.launch(build.request, source: source, requestID: build.id)
+                return try await step()
             } catch where TransientFailure.isTransient(error) {
                 guard build.attempt == attempt else { throw CancellationError() }
                 if isAppActive() { failures += 1 }
@@ -749,13 +755,15 @@ final class BuildQueue {
     /// The build ended: the T3 Code thread is archived, the OpenCode session deleted.
     private func cleanUpAgent(of build: MiniAppBuild) {
         guard let task = build.agentTask, let agent else { return }
-        Task { await agent.cleanUp(task) }
+        Task { await agent.end(task, stop: false, reason: nil) }
     }
 
     private func fallBackToOrbit(_ build: MiniAppBuild, attempt: Int, notice: String) {
         guard build.attempt == attempt else { return }
         build.attempt += 1
         build.task = nil
+        stopThread(of: build, reason: AgentBuildPrompt.switchedToOrbitReason)
+        build.agentTask = nil
         build.decision = BuildDecision(route: .orbit, reason: .agentUnavailable)
         build.codingAgent = nil
         build.notice = notice

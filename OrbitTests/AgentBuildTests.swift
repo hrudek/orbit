@@ -93,6 +93,11 @@ final class FakeAgent: AgentAppBuilding {
     var stopped: [String] = []
     var stopReasons: [String?] = []
     var cleanedUp: [String] = []
+    /// Like OpenCode: `create` answers `AgentTask.created`, `start` sends the prompt.
+    var twoSteps = false
+    var started: [String] = []
+    /// Holds `start` until opened.
+    var startGate: Gate?
     var launchError: (any Error)?
     /// Thrown by the next launches, one each.
     var launchErrors: [any Error] = []
@@ -106,13 +111,23 @@ final class FakeAgent: AgentAppBuilding {
 
     func isBuiltByAgent(_ appID: String) -> Bool { agentApps.contains(appID) }
 
-    func launch(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> AgentTask {
+    func create(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> AgentTask {
         launched.append(request)
         sources.append(source)
         requestIDs.append(requestID)
         if !launchErrors.isEmpty { throw launchErrors.removeFirst() }
         if let launchError { throw launchError }
-        return AgentTask(threadID: "thread-\(launched.count)", title: "t", link: nil, status: "starting", createdAt: .now, agent: agent)
+        return AgentTask(threadID: "thread-\(launched.count)", title: "t", link: nil, status: twoSteps ? AgentTask.created : "starting",
+                         createdAt: .now, agent: agent, accountID: "acc_a")
+    }
+
+    func start(_ task: AgentTask, request: MiniAppRequest, source: String) async throws -> AgentTask {
+        guard task.status == AgentTask.created else { return task }
+        await startGate?.wait()
+        started.append(task.threadID)
+        var task = task
+        task.status = "running"
+        return task
     }
 
     func refresh(_ task: AgentTask) async throws -> AgentTask {
@@ -127,12 +142,11 @@ final class FakeAgent: AgentAppBuilding {
 
     func arrived(source: String) -> MiniAppManifest? { synced }
 
-    func stop(_ task: AgentTask, reason: String?) async {
-        stopped.append(task.threadID)
-        stopReasons.append(reason)
-    }
-
-    func cleanUp(_ task: AgentTask) async {
+    func end(_ task: AgentTask, stop: Bool, reason: String?) async {
+        if stop {
+            stopped.append(task.threadID)
+            stopReasons.append(reason)
+        }
         cleanedUp.append(task.threadID)
     }
 }

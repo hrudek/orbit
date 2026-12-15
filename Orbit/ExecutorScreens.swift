@@ -385,7 +385,7 @@ private struct CodingAgentSection: View {
             case .t3Code:
                 Text("Through the T3 Code app in Executor. A build runs as a thread in “No project” and is archived when it ends.")
             case .openCode:
-                Text("Through an Executor app with the slug “opencode”, added from the OpenAPI document of your `opencode serve` server (/doc). A build runs as a session in the server’s folder and is deleted when it ends.")
+                Text("Through an Executor app with the slug “opencode”, added from the OpenAPI document of your `opencode serve` server (/openapi.json). A build runs as a session in the server’s folder and is deleted when it ends.")
             }
         }
     }

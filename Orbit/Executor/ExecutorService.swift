@@ -85,6 +85,7 @@ final class ExecutorService {
     @ObservationIgnored private let browser: any ExecutorBrowsing
     @ObservationIgnored private let http: any HTTPClient
     @ObservationIgnored private let agentStore: CodingAgentStore
+    @ObservationIgnored private let cleanupStore: AgentCleanupStore
     @ObservationIgnored private let discoveryStore: ExecutorDiscoveryStore
     @ObservationIgnored private var detection: Task<Void, Never>?
     /// Why the last detection failed (e.g. offline), so a launch says that rather than "no account".
@@ -112,6 +113,7 @@ final class ExecutorService {
         browser = (client as? any ExecutorBrowsing) ?? executorClient
         self.http = http
         agentStore = CodingAgentStore(defaults: defaults)
+        cleanupStore = AgentCleanupStore(defaults: defaults)
         codingAgent = agentStore.load()
         discoveryStore = ExecutorDiscoveryStore(defaults: defaults)
         discovery = discoveryStore.load()
@@ -202,6 +204,7 @@ final class ExecutorService {
         discoveryStore.save(nil)
         await refreshAccount()
         await detect()
+        await retryCleanups()
         await sync()
     }
 
@@ -430,43 +433,66 @@ final class ExecutorService {
         isConnected && (discovery.isReady(codingAgent) || isDetecting) && (agentPausedUntil.map { $0 < .now } ?? true)
     }
 
-    /// Starts a project-less T3 Code thread or an OpenCode session that builds and publishes the app.
-    func launchAppBuild(instruction: String, app: MiniAppManifest?, source: String, requestID: UUID) async throws -> AgentTask {
+    /// Creates a project-less T3 Code thread, which starts with the prompt, or an OpenCode session, which
+    /// `startAppBuild` prompts once the build saved it.
+    func createAppBuild(instruction: String, app: MiniAppManifest?, source: String, requestID: UUID) async throws -> AgentTask {
         let agent = codingAgent
-        do {
+        return try await pausingAgentOnFailure {
             let accountID = try await agentAccountID(agent)
             let title = AgentBuildPrompt.title(instruction: instruction, app: app)
-            let message = AgentBuildPrompt.prompt(instruction: instruction, app: app, slug: app.flatMap { slug(of: $0.id) },
-                                                  source: source)
-            let task: AgentTask
             switch agent {
             case .t3Code:
+                let message = buildPrompt(instruction: instruction, app: app, source: source)
                 let value = try await performAgent(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
                     title: title, message: message, accountID: accountID, clientRequestID: requestID))
-                task = try T3AppBuildRequest.task(fromLaunch: value, title: title, now: .now)
+                return try T3AppBuildRequest.task(fromLaunch: value, title: title, accountID: accountID, now: .now)
             case .openCode:
-                let tools = try openCodeTools()
-                let value = try await performAgent(tools.create, input: OpenCodeRequest.createInput(title: title, accountID: accountID))
-                task = try OpenCodeRequest.task(fromCreate: value, title: title, now: .now)
-                do {
-                    _ = try ExecutorClient.mcpToolValue(try await performAgent(tools.prompt, input: OpenCodeRequest.promptInput(
-                        sessionID: task.threadID, message: message, tools: tools, accountID: accountID)))
-                } catch {
-                    await cleanUpAppBuild(task)
-                    throw error
-                }
+                let value = try await performAgent(try openCodeTools().create,
+                                                   input: OpenCodeRequest.createInput(title: title, accountID: accountID))
+                return try OpenCodeRequest.task(fromCreate: value, title: title, accountID: accountID, now: .now)
             }
+        }
+    }
+
+    /// Prompts a `created` OpenCode session; anything else is already running.
+    func startAppBuild(_ task: AgentTask, instruction: String, app: MiniAppManifest?, source: String) async throws -> AgentTask {
+        guard task.status == AgentTask.created else { return task }
+        return try await pausingAgentOnFailure {
+            let tools = try openCodeTools()
+            let accountID = try await accountID(of: task)
+            _ = try ExecutorClient.mcpToolValue(try await performAgent(tools.prompt, input: OpenCodeRequest.promptInput(
+                sessionID: task.threadID, message: buildPrompt(instruction: instruction, app: app, source: source),
+                tools: tools, accountID: accountID)))
+            var started = task
+            started.status = "running"
+            return started
+        }
+    }
+
+    private func buildPrompt(instruction: String, app: MiniAppManifest?, source: String) -> String {
+        AgentBuildPrompt.prompt(instruction: instruction, app: app, slug: app.flatMap { slug(of: $0.id) }, source: source)
+    }
+
+    /// A failure that is not a dropped connection keeps builds in Orbit for a while.
+    private func pausingAgentOnFailure(_ work: () async throws -> AgentTask) async throws -> AgentTask {
+        do {
+            let task = try await work()
             agentPausedUntil = nil
             return task
         } catch {
-            // A dropped connection says nothing about the agent; the build retries it.
             if !(error is CancellationError), !TransientFailure.isTransient(error) { agentPausedUntil = .now.addingTimeInterval(10 * 60) }
             throw error
         }
     }
 
+    /// The account the task was launched with; tasks saved before it was recorded use the current one.
+    private func accountID(of task: AgentTask) async throws -> String {
+        if let id = task.accountID { return id }
+        return try await agentAccountID(task.codingAgent)
+    }
+
     func refreshAppBuild(_ task: AgentTask) async throws -> AgentTask {
-        let accountID = try await agentAccountID(task.codingAgent)
+        let accountID = try await accountID(of: task)
         switch task.codingAgent {
         case .t3Code:
             let input = T3AppBuildRequest.readInput(threadID: task.threadID, accountID: accountID)
@@ -477,36 +503,51 @@ final class ExecutorService {
         }
     }
 
-    func stopAppBuild(_ task: AgentTask, reason: String?) async {
-        guard let accountID = discovery.accountID(task.codingAgent) else { return }
-        switch task.codingAgent {
-        case .t3Code:
-            let input = T3AppBuildRequest.interruptInput(threadID: task.threadID, accountID: accountID, reason: reason)
-            _ = try? await performAgent(ExecutorConfig.Tool.t3ThreadInterrupt, input: input)
-        case .openCode:
-            guard let tools = discovery.openCodeTools, let abort = tools.abort else { return }
-            _ = try? await performAgent(abort, input: OpenCodeRequest.sessionInput(sessionID: task.threadID, tools: tools, accountID: accountID))
+    /// Saves the cleanup of a build that ended, then tries it; `retryCleanups` sends what is left.
+    func endAppBuild(_ task: AgentTask, stop: Bool, reason: String?) async {
+        var pending = cleanupStore.load()
+        pending.removeAll { $0.task.threadID == task.threadID }
+        pending.append(AgentCleanup(task: task, stop: stop, reason: reason))
+        cleanupStore.save(pending)
+        await retryCleanups()
+    }
+
+    /// Stops and archives or deletes what ended builds left, while connected. A cleanup stays saved until it went
+    /// through, or its thread or session is gone.
+    func retryCleanups() async {
+        guard isConnected else { return }
+        for cleanup in cleanupStore.load() {
+            guard await perform(cleanup) else { continue }
+            cleanupStore.save(cleanupStore.load().filter { $0.task.threadID != cleanup.task.threadID })
         }
     }
 
-    /// Archives the T3 Code thread or deletes the OpenCode session of a build that ended.
-    func cleanUpAppBuild(_ task: AgentTask) async {
-        guard let accountID = discovery.accountID(task.codingAgent) else { return }
-        let path: String
-        let input: JSONValue
-        switch task.codingAgent {
-        case .t3Code:
-            path = ExecutorConfig.Tool.t3ThreadOrganize
-            input = T3AppBuildRequest.archiveInput(threadID: task.threadID, accountID: accountID)
-        case .openCode:
-            guard let tools = discovery.openCodeTools else { return }
-            path = tools.delete
-            input = OpenCodeRequest.sessionInput(sessionID: task.threadID, tools: tools, accountID: accountID)
-        }
+    /// True when nothing is left to do.
+    private func perform(_ cleanup: AgentCleanup) async -> Bool {
+        let task = cleanup.task
+        guard let accountID = try? await accountID(of: task) else { return false }
+        let log = OrbitLog(source: .app, category: "executor")
         do {
-            _ = try ExecutorClient.mcpToolValue(try await performAgent(path, input: input))
+            switch task.codingAgent {
+            case .t3Code:
+                if cleanup.stop {
+                    let input = T3AppBuildRequest.interruptInput(threadID: task.threadID, accountID: accountID, reason: cleanup.reason)
+                    _ = try? await performAgent(ExecutorConfig.Tool.t3ThreadInterrupt, input: input)
+                }
+                _ = try ExecutorClient.mcpToolValue(try await performAgent(ExecutorConfig.Tool.t3ThreadOrganize,
+                    input: T3AppBuildRequest.archiveInput(threadID: task.threadID, accountID: accountID)))
+            case .openCode:
+                let tools = try openCodeTools()
+                let input = OpenCodeRequest.sessionInput(sessionID: task.threadID, tools: tools, accountID: accountID)
+                if cleanup.stop, let abort = tools.abort { _ = try? await performAgent(abort, input: input) }
+                _ = try ExecutorClient.mcpToolValue(try await performAgent(tools.delete, input: input))
+            }
+            return true
+        } catch let error as ExecutorError where error.failure?.status == 404 {
+            return true
         } catch {
-            OrbitLog(source: .app, category: "executor").error("Cleaning up \(task.codingAgent.title) \(task.codingAgent.taskNoun) failed: \(error)")
+            log.error("Cleaning up \(task.codingAgent.title) \(task.codingAgent.taskNoun) failed: \(error)")
+            return false
         }
     }
 
@@ -566,6 +607,27 @@ final class ExecutorService {
 
     nonisolated static func message(for error: any Error) -> String {
         (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+    }
+}
+
+/// A thread or session an ended build left: stop it if `stop`, then archive or delete it.
+struct AgentCleanup: Codable, Equatable, Sendable {
+    var task: AgentTask
+    var stop: Bool
+    var reason: String?
+}
+
+/// The cleanups not done yet, in app defaults (no secrets).
+struct AgentCleanupStore {
+    var defaults: UserDefaults = .standard
+    private static let key = "AgentCleanups"
+
+    func load() -> [AgentCleanup] {
+        defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([AgentCleanup].self, from: $0) } ?? []
+    }
+
+    func save(_ cleanups: [AgentCleanup]) {
+        defaults.set(try? JSONEncoder().encode(cleanups), forKey: Self.key)
     }
 }
 
