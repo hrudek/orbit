@@ -1,7 +1,7 @@
 # Calling Executor from the Orbit iOS app
 
-How Orbit reaches Executor's app management (Orbit apps), the `orbit` app (package checks) and the `t3-code` app
-(start a T3 Code thread) on Executor Cloud. Facts marked **verified** were observed on 2026-12-13; the rest comes from
+How Orbit reaches Executor's app management (Orbit apps), the `orbit` app (package checks) and the coding agent
+apps `t3-code` and `opencode` (complex app builds) on Executor Cloud. Facts marked **verified** were observed on 2026-12-13; the rest comes from
 Executor's docs (<https://executor.sh/docs/mcp>, `/docs/mcp-clients`, `/docs/api-keys`,
 `/docs/mcp/scoped-connections`, `/docs/mcp/approval-modes`) and the API's OpenAPI document
 (<https://api.executor.sh/openapi.json>).
@@ -18,7 +18,7 @@ Executor's docs (<https://executor.sh/docs/mcp>, `/docs/mcp-clients`, `/docs/api
 | Orbit apps | One Executor app each, named `Orbit · <Name>`, slug `orbit-…`; tools `tools.executor.appManagement.*`, `tools.executor.apps.*` |
 | `t3-code` app | `app_107ec077-657d-41fc-bc93-8bd3c0a39dc3`, tool paths `tools["t3-code"].*` |
 | T3 Code account (input field `accountId`) | `acc_29545390-78df-45dc-bfc2-1e0b27b014a1` |
-| T3 Code project "Orbit" | `mcp:91a8cba3-f1cb-4f49-9b8b-951fa6d175e8` (`/home/hrudek/code/orbit`) |
+| `opencode` app | Optional, imported from the OpenAPI document of an `opencode serve` server (`/openapi.json`), tool paths `tools.opencode.*` |
 
 None of these are secrets. Tokens are, and they go only into the Keychain.
 
@@ -119,8 +119,9 @@ expired: sign in again. A `403` means the owner lost access to the organization.
 
 `GET https://mcp.executor.sh/mcp/whoami` with the bearer token returns the grant's organization,
 scope and approval mode (`{"organization": {"id", "slug", "name"}, "mode"}`); Orbit shows it in Settings
-and builds the personal-token MCP URL from the slug. Executor's `search` with `{namespace: "t3-code"}` lists the
-linked T3 Code accounts (`namespaces[].accounts`, `"service: acc_… (label) | acc_… (label)"`); Orbit takes the first.
+and builds the personal-token MCP URL from the slug. Executor's `search` with `{namespace: "t3-code"}` (and
+`{namespace: "opencode", query: "session"}`) lists the linked accounts (`namespaces[].accounts`,
+`"service: acc_… (label) | acc_… (label)"`); Orbit takes the first unless the owner picks another.
 
 ## 2. Limit the phone to Orbit and T3 Code
 
@@ -247,56 +248,57 @@ and continues with the `resume` tool:
 `{ "requestId": "<id>", "response": { "action": "accept", "content": {} } }` (or `"decline"`,
 `"cancel"`). A pause expires after 15 minutes; never repeat the original call to continue it.
 
-## 5. Start a T3 Code thread in the Orbit project
+## 5. Hand complex app builds to a coding agent
 
-Tool `tools["t3-code"].t3_thread_launch`. Its input wraps the T3 arguments with the account id.
-**Verified**: without `accountId` it fails with `Input failed validation: input: Expected object {accountId, input}`.
+Orbit's build queue classifies each app build (`Orbit/AI/BuildRouter.swift`). Simple apps and dashboards
+are generated on the phone. Complex ones go to the coding agent chosen in Settings › Executor: games,
+several screens, external APIs, larger record keeping, very long requests, edits of apps an agent built
+(or with server tools or own files), and requests the in-app model hands over with
+`{"handOff": {"reason"}}`. "ohne T3 Code" / "selbst bauen" keeps a build on the phone. Nothing else
+starts an agent; Orbit itself is developed in T3 Code directly, not from the phone.
 
-```json
-{ "jsonrpc": "2.0", "id": 3, "method": "tools/call",
-  "params": { "name": "call", "arguments": { "calls": {
-    "path": "tools[\"t3-code\"].t3_thread_launch",
-    "input": { "accountId": "acc_29545390-78df-45dc-bfc2-1e0b27b014a1",
-               "input": { "projectId": "mcp:91a8cba3-f1cb-4f49-9b8b-951fa6d175e8",
-                          "title": "App: Wasserzähler",
-                          "message": "Baue eine Orbit-App …; lies vorher skills({ app: \"orbit\", name: \"orbit-app\" }) und deploye sie als Executor-App „Orbit · <Name>“.",
-                          "workspaceStrategy": { "type": "worktree", "baseRef": "origin/main", "startFromOrigin": true },
-                          "clientRequestId": "<uuid>" } } } } } }
-```
+The prompt has the request, for edits the app's slug, and the full build UUID the agent writes to
+`orbit.json` `package.build`. It tells the agent to read the `orbit-app` skill and the app's current
+Executor source first, and to deploy the app as an Executor app.
 
-Required: `title`; `projectId` (outside a thread there is no project to inherit). Optional:
-`message` (the first prompt; without it the thread stays idle), `modelSelection`, `runtimeMode`
-(`approval-required`, `auto-accept-edits`, `auto`, `full-access`), `interactionMode` (`default`,
-`plan`), `workspaceStrategy` (`root` is the project checkout; `worktree` makes a branch from
-`baseRef`), `clientRequestId` (reuse it when retrying so a lost reply does not start a second
-thread). The result's `structuredContent` has `threadId`, `link`, `projectId`, `runId` and
-`status`. Follow up with `t3_thread_read` (`{ threadId }`) or `t3_thread_send`
-(`{ threadId, message, mode: "auto" }`), wrapped with `accountId` the same way. Only the input
-shape was checked; no thread was launched.
+**T3 Code** (`tools["t3-code"].*`, input `{ accountId, input }`):
 
-The project id comes from `tools["t3-code"].t3_project_list` (`{ accountId, input: { limit: 100 } }`,
-the project whose `repositoryIdentity.canonicalKey` is `github.com/hrudek/orbit`). Look it up at
-runtime if it may change.
+1. **Launch:** `t3_thread_launch` with `{ title, message, clientRequestId, scratch: true }`: a thread
+   without a project. `clientRequestId` is the build's launch id, so a launch whose answer got lost is sent again
+   without a second thread.
+2. **Poll:** every 15 s, `t3_thread_read` (`{ threadId, limit: 1 }`) for the status, then a sync. Every call
+   after the launch, the cleanup too, uses the account the thread was launched with.
+3. **Stop:** "Build in Orbit instead" and cancel call `t3_thread_interrupt` (`{ threadId, stop: true }`).
+4. **Clean up:** when the build ends (published, failed, timed out, cancelled or switched),
+   `t3_thread_organize` with `{ threadId, action: "archive" }`. T3 Code offers no thread delete. The cleanup
+   (interrupt if the build was stopped, then archive) is saved to app defaults (`AgentCleanups`) before the
+   build's state changes, and retried after sign-in and whenever Orbit becomes active. It stays until both
+   steps went through or the thread is gone (`thread_not_found`; **verified** 2026-12-15). A refused interrupt
+   counts as done only when `t3_thread_read` then shows the thread no longer running; entries never expire.
+5. **Test connection:** `t3_thread_list` with `{ limit: 1, allProjects: true }` (outside a thread it needs a
+   project or `allProjects`; **verified** 2026-12-15).
 
-## 6. Hand bigger app builds to T3 Code
+**OpenCode** (`tools.opencode.*`, input `{ accountId, input: { path?, body? } }`). OpenCode has no MCP
+server; add its server to Executor from its OpenAPI document with the slug `opencode`. OpenCode 2.5.1
+serves it at `/openapi.json` behind the server password (basic auth, user `opencode`); `/doc` is the web
+UI (**verified** 2026-12-15). Orbit finds the session tools by operation name, 2.x first, then 1.x:
+`session.create`; `session.prompt_async` or `session.prompt`; `session.active` or `session.status`;
+`session.remove` or `session.delete`; `session.interrupt` or `session.abort`. The path parameter is
+`sessionID` (`id` in older servers). 2.x answers are wrapped in `{ data }`.
 
-Orbit's build queue routes each app build (`Orbit/AI/BuildRouter.swift`): simple apps and dashboards
-are generated on the phone; bigger ones (games, several screens, external APIs, larger CRUD apps, or
-when the in-app model answers `{"handOff": {"reason"}}`) start a T3 Code thread. "T3 Code" in the
-request forces it, "ohne T3 Code" / "selbst bauen" forces the phone, and edits go where the app was
-built.
+1. **Launch:** session create with `{ body: { id, title } }` (`{ data: { id } }`), then the prompt
+   `{ path: { sessionID }, body: { id, text } }`. Both ids come from the build's launch id, which the build
+   record holds before the first call: `ses_<uuid hex>` and `msg_<uuid hex>`. A manual retry gets a new
+   launch id (T3 Code's `clientRequestId` is the same launch id). OpenCode 2.5.1 answers a
+   repeated create or prompt with the same session or message (**verified** 2026-12-15), so a replay after
+   a lost answer or a restart duplicates nothing. 1.x servers pick their own ids and take
+   `{ parts: [{ type: "text", text }] }`. A session cannot be project-less: it runs in the server's
+   working directory.
+2. **Poll:** `session.active` lists working sessions (`{ data: { [sessionID]: { type: "running" } } }`;
+   1.x `session.status` with `busy` / `retry`); a session that is not listed is idle.
+3. **Stop:** session interrupt. **Clean up:** session remove when the build ends, saved and retried as for
+   T3 Code; a missing session (`SessionNotFoundError`) counts as gone.
+4. **Test connection:** `session.active`.
 
-1. **Workspace, once:** `t3_project_list`; use the project titled "Orbit Apps". Otherwise
-   `t3_project_create` with `{ title: "Orbit Apps" }` only (T3 Code refuses other fields in this form)
-   makes `~/.t3/projects/orbit-apps` with a first commit and no remote; then `t3_project_update` sets
-   `defaultModelSelection`. The project id and model are kept in app defaults. If creation fails,
-   threads run with `scratch: true` ("No project") and the owner is told once.
-2. **Launch:** `t3_thread_launch` with `projectId`, `workspaceStrategy: { type: "root" }` and an
-   explicit `modelSelection` (a project's default; checked: a project without a default model works).
-   The prompt has the request, for edits the app's slug, and the full build UUID the agent writes to
-   `orbit.json` `package.build`. It tells the agent to read the `orbit-app` skill and the app's current
-   Executor source first.
-3. **Poll:** every 15 s, `t3_thread_read` (`limit: 1`) for the status, then a sync. The build is done
-   when a package carrying that build UUID arrives; it failed when the thread stops twice in a row without one.
-4. **Switch:** "Build in Orbit instead" calls `t3_thread_interrupt` (`{ threadId, stop: true }`) and
-   generates on the phone; "Build with T3 Code instead" cancels the generation and launches.
+The build is done when a package carrying the build UUID arrives; it fails when the agent reports a
+failure, or stops eight checks in a row without the app, or after four hours.

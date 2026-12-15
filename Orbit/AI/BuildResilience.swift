@@ -50,7 +50,7 @@ enum TransientFailure {
     }
 }
 
-/// A build that was still running when Orbit last saved, so a relaunch picks it up: a T3 Code build polls its
+/// A build that was still running when Orbit last saved, so a relaunch picks it up: an agent build polls its
 /// thread again, an Orbit build waits as "Paused" and starts over when Orbit is active.
 struct BuildRecord: Codable, Equatable, Sendable {
     var id: UUID
@@ -58,11 +58,18 @@ struct BuildRecord: Codable, Equatable, Sendable {
     var original: MiniAppManifest?
     var title: String
     var route: BuildRoute
-    /// The T3 Code thread, once launched.
-    var t3Task: T3Task?
+    /// The agent's thread or session, once launched.
+    var agentTask: AgentTask?
     var startedAt: Date
     /// The deployment of `original` the edit started from.
     var baseVersion: OrbitEditBase?
+    /// nil in records saved before it existed: the build id.
+    var launchID: UUID?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, instruction, original, title, route, startedAt, baseVersion, launchID
+        case agentTask = "t3Task"
+    }
 }
 
 protocol BuildStoring {

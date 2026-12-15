@@ -20,8 +20,8 @@ enum ExecutorError: Error, Equatable, LocalizedError {
     /// A failure Executor described as `{ status, code, reason?, message }`.
     case failed(ExecutorFailure)
     case approvalDeclined
-    /// The Executor grant has no T3 Code account.
-    case t3NotLinked
+    /// The Executor grant has no account of this coding agent, or OpenCode lacks a session tool.
+    case agentNotLinked(CodingAgent)
 
     var errorDescription: String? {
         switch self {
@@ -37,7 +37,7 @@ enum ExecutorError: Error, Equatable, LocalizedError {
         case .toolFailed(let message): message
         case .failed(let failure): failure.message
         case .approvalDeclined: "The approval was declined."
-        case .t3NotLinked: "Executor has no T3 Code account for Orbit. Link T3 Code in Executor, then tap Re-detect."
+        case .agentNotLinked(let agent): "Executor has no \(agent.title) account for Orbit. Link \(agent.title) in Executor, then tap Test connection."
         }
     }
 }

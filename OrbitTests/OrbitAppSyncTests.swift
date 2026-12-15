@@ -471,7 +471,7 @@ struct OrbitPublishTests {
         let phone = FakePhone()
         let build = UUID()
         let app = phone.server.addApp(name: "Orbit · Wasser", files: try FakePhone.package(FakePhone.webApp(),
-                                                                                          build: T3AppBuildRequest.source(buildID: build)))
+                                                                                          build: AgentBuildPrompt.source(buildID: build)))
         _ = try await phone.syncer().sync()
         let installed = try #require(phone.store.current(OrbitPackage.orbitID(executorAppID: app.id)!))
         #expect(installed.metadata.build == build.uuidString.lowercased())

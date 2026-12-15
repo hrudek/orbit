@@ -28,7 +28,7 @@ struct ExecutorAccount: Equatable, Sendable {
 }
 
 /// Orbit's connection to Executor for the views: sign-in state, mini-app sync, publishing,
-/// T3 Code tasks and approval pauses.
+/// coding agent builds and approval pauses.
 @MainActor
 @Observable
 final class ExecutorService {
@@ -52,16 +52,22 @@ final class ExecutorService {
     }
     /// The last failed sync, publish or sign-in, shown in the Executor section.
     private(set) var lastError: String?
-    private(set) var tasks: [T3Task]
-    /// Organization, T3 Code account and Orbit project, found after sign-in.
+    /// Organization and coding agent accounts, found after sign-in.
     private(set) var discovery: ExecutorDiscovery
+    /// The agent complex apps go to.
+    var codingAgent: CodingAgent {
+        didSet {
+            agentStore.save(codingAgent)
+            agentPausedUntil = nil
+        }
+    }
+    /// The last "Test connection" per agent.
+    private(set) var agentChecks: [CodingAgent: AgentCheck] = [:]
     private(set) var isDetecting = false
     /// A detection finished since launch, so "no account" is an answer rather than "not looked yet".
     private(set) var accountsChecked = false
     /// Why the last detection failed while no account is known, for Settings › Executor; nil after a success.
     private(set) var detectionFailure: String?
-    /// Set once, on the first launch that went to "No project".
-    private(set) var scratchNotice: String?
     /// A paused call waiting for "Erlauben" or "Ablehnen".
     private(set) var pendingApproval: ExecutorApproval?
     /// The owner opened the browser approval page; resume only after they confirm.
@@ -78,16 +84,15 @@ final class ExecutorService {
     @ObservationIgnored private var publisher: OrbitPublisher!
     @ObservationIgnored private let browser: any ExecutorBrowsing
     @ObservationIgnored private let http: any HTTPClient
-    @ObservationIgnored private let taskStore: T3TaskStore
-    @ObservationIgnored private let workspaceStore: T3WorkspaceStore
+    @ObservationIgnored private let agentStore: CodingAgentStore
+    @ObservationIgnored private let cleanupStore: AgentCleanupStore
+    @ObservationIgnored private var cleanupRun: Task<Void, Never>?
     @ObservationIgnored private let discoveryStore: ExecutorDiscoveryStore
     @ObservationIgnored private var detection: Task<Void, Never>?
-    /// Why the last detection failed (e.g. offline), so a launch says that rather than "no T3 Code account".
+    /// Why the last detection failed (e.g. offline), so a launch says that rather than "no account".
     @ObservationIgnored private var detectionError: (any Error)?
-    /// The running "Orbit Apps" lookup; a second build waits for it instead of creating a second project.
-    @ObservationIgnored private var workspaceLookup: Task<(T3Workspace, notice: String?), any Error>?
-    /// T3 Code failed to answer: app builds stay in Orbit until then.
-    @ObservationIgnored private var t3PausedUntil: Date?
+    /// The coding agent failed to answer: app builds stay in Orbit until then.
+    @ObservationIgnored private var agentPausedUntil: Date?
     @ObservationIgnored private let defaults: UserDefaults
     /// Called after a sync, publish, rollback or delete changed the installed apps.
     @ObservationIgnored var miniAppsChanged: @MainActor () -> Void = {}
@@ -108,15 +113,15 @@ final class ExecutorService {
         self.operations = operations
         browser = (client as? any ExecutorBrowsing) ?? executorClient
         self.http = http
-        taskStore = T3TaskStore(defaults: defaults)
-        workspaceStore = T3WorkspaceStore(defaults: defaults)
+        agentStore = CodingAgentStore(defaults: defaults)
+        cleanupStore = AgentCleanupStore(defaults: defaults)
+        codingAgent = agentStore.load()
         discoveryStore = ExecutorDiscoveryStore(defaults: defaults)
         discovery = discoveryStore.load()
         self.defaults = defaults
         connection = Self.connection(for: try? store.credential())
         lastSync = defaults.object(forKey: Self.lastSyncKey) as? Date
         organization = defaults.string(forKey: Self.organizationKey)
-        tasks = taskStore.load()
         drafts = operations.all()
         makeAppClients()
     }
@@ -140,8 +145,8 @@ final class ExecutorService {
         }
     }
 
-    /// The installed app built by a T3 Code build, or one whose edits need T3 Code (server tools, own files).
-    func needsT3(_ orbitID: String) -> Bool {
+    /// The installed app built by a coding agent, or one whose edits need one (server tools, own files).
+    func needsAgent(_ orbitID: String) -> Bool {
         traits.load()[orbitID]?.needsT3 == true || appStore.current(orbitID)?.metadata.build != nil
     }
 
@@ -186,7 +191,7 @@ final class ExecutorService {
         accountsChecked = false
         detectionFailure = nil
         discoveryStore.save(nil)
-        workspaceStore.save(nil)
+        agentChecks = [:]
         lastError = nil
     }
 
@@ -198,9 +203,9 @@ final class ExecutorService {
         lastError = nil
         discovery = ExecutorDiscovery()
         discoveryStore.save(nil)
-        workspaceStore.save(nil)
         await refreshAccount()
         await detect()
+        await retryCleanups()
         await sync()
     }
 
@@ -222,15 +227,8 @@ final class ExecutorService {
 
     // MARK: Discovery
 
-    /// "Re-detect": looks up the organization, the T3 Code accounts and the Orbit project again.
-    func redetect() async {
-        discovery.projectsChecked = false
-        await refreshAccount()
-        await detect()
-    }
-
-    /// Lists the T3 Code accounts the grant can use, keeps the chosen one if it is still there, else takes the
-    /// first, then finds the Orbit project. No account: T3 Code features stay off.
+    /// Lists each coding agent's accounts the grant can use, keeping the chosen one if it is still there, and
+    /// OpenCode's session tools. An agent without an account takes no builds.
     func detect() async {
         if let detection { return await detection.value }
         guard isConnected else { return }
@@ -243,60 +241,67 @@ final class ExecutorService {
     }
 
     private func performDetect() async {
-        detectionError = nil
-        do {
-            let accounts = ExecutorDiscoveryParser.t3Accounts(fromSearch: try await browser.search(ExecutorDiscoveryParser.searchInput))
-            let chosen = accounts.first { $0.id == discovery.t3AccountID } ?? accounts.first
-            if chosen?.id != discovery.t3AccountID { discovery.projectsChecked = false }
-            discovery.t3Accounts = accounts
-            discovery.t3AccountID = chosen?.id
-            if chosen == nil {
-                discovery.orbitProjectID = nil
-                discovery.orbitProjectTitle = nil
+        var failure: (any Error)?
+        for agent in CodingAgent.allCases {
+            do {
+                let result = try await browser.search(ExecutorDiscoveryParser.searchInput(agent))
+                discovery.setAccounts(ExecutorDiscoveryParser.accounts(fromSearch: result, agent: agent), for: agent)
+                if agent == .openCode { discovery.openCodeTools = OpenCodeRequest.tools(fromSearch: result) }
+            } catch {
+                failure = failure ?? error
+                report(error)
             }
-            discoveryStore.save(discovery)
+        }
+        discoveryStore.save(discovery)
+        if let failure, discovery.accountID(codingAgent) == nil {
+            detectionError = failure
+            detectionFailure = Self.message(for: failure)
+        } else {
             accountsChecked = true
+            detectionError = nil
             detectionFailure = nil
-            if chosen != nil, !discovery.projectsChecked { try await detectOrbitProject() }
-        } catch {
-            if discovery.t3AccountID == nil {
-                detectionError = error
-                detectionFailure = Self.message(for: error)
-            }
-            report(error)
         }
     }
 
-    func selectT3Account(_ id: String) async {
-        guard id != discovery.t3AccountID, discovery.t3Accounts.contains(where: { $0.id == id }) else { return }
-        discovery.t3AccountID = id
-        discovery.projectsChecked = false
+    func selectAccount(_ id: String, for agent: CodingAgent) {
+        discovery.selectAccount(id, for: agent)
         discoveryStore.save(discovery)
-        workspaceStore.save(nil)
-        do { try await detectOrbitProject() } catch { report(error) }
+        agentChecks[agent] = nil
     }
 
-    private func detectOrbitProject() async throws {
-        guard let accountID = discovery.t3AccountID else { return }
-        let list = try await performT3(ExecutorConfig.Tool.t3ProjectList, input: T3AppBuildRequest.listInput(accountID: accountID))
-        let project = try ExecutorDiscoveryParser.orbitProject(fromList: list, repository: ExecutorConfig.repository)
-        discovery.orbitProjectID = project?.id
-        discovery.orbitProjectTitle = project?.title
-        discovery.projectsChecked = true
-        discoveryStore.save(discovery)
+    /// "Test connection": detects again, then makes one cheap read through the agent's app.
+    func testAgent(_ agent: CodingAgent) async {
+        agentChecks[agent] = .testing
+        await detect()
+        do {
+            let accountID = try await agentAccountID(agent)
+            switch agent {
+            case .t3Code:
+                _ = try ExecutorClient.mcpToolValue(try await performAgent(ExecutorConfig.Tool.t3ThreadList,
+                                                                           input: T3AppBuildRequest.testInput(accountID: accountID)))
+            case .openCode:
+                let tools = try openCodeTools()
+                _ = try ExecutorClient.mcpToolValue(try await performAgent(tools.status, input: OpenCodeRequest.statusInput(accountID: accountID)))
+            }
+            agentChecks[agent] = .works
+            if agent == codingAgent { agentPausedUntil = nil }
+        } catch {
+            agentChecks[agent] = .failed(Self.message(for: error))
+        }
     }
 
-    /// The account and project for the next launch; detects them first when this install has none yet.
-    private func t3Target() async throws -> T3Target {
-        let accountID = try await t3AccountID()
-        if !discovery.projectsChecked { try await detectOrbitProject() }
-        return T3Target(accountID: accountID, orbitProjectID: discovery.orbitProjectID)
-    }
-
-    private func t3AccountID() async throws -> String {
-        if discovery.t3AccountID == nil { await detect() }
-        guard let id = discovery.t3AccountID else { throw detectionError ?? ExecutorError.t3NotLinked }
+    /// The account for the next call; detects first when this install has none yet.
+    private func agentAccountID(_ agent: CodingAgent) async throws -> String {
+        if !discovery.isReady(agent) { await detect() }
+        guard discovery.isReady(agent), let id = discovery.accountID(agent) else {
+            throw detectionError ?? ExecutorError.agentNotLinked(agent)
+        }
         return id
+    }
+
+    private func openCodeTools() throws -> OpenCodeTools {
+        guard let tools = discovery.openCodeTools else { throw ExecutorError.agentNotLinked(.openCode) }
+        return tools
     }
 
     private func report(_ error: any Error, prefix: String? = nil) {
@@ -416,156 +421,174 @@ final class ExecutorService {
         miniAppsChanged()
     }
 
-    /// The installed app a T3 Code build published, by the full build UUID in `orbit.json`'s `package.build`.
+    /// The installed app a coding agent build published, by the full build UUID in `orbit.json`'s `package.build`.
     func appID(builtBy build: String) -> String? {
         appStore.installedIDs().first { appStore.current($0)?.metadata.build?.lowercased() == build.lowercased() }
     }
 
-    // MARK: T3 Code
+    // MARK: Coding agent app builds
 
-    func sendTask(_ instruction: String, miniApp: MiniAppManifest?) async throws -> T3Task {
-        try await launchThread(title: T3TaskRequest.title(instruction: instruction, miniApp: miniApp),
-                               message: T3TaskRequest.prompt(instruction: instruction, miniApp: miniApp))
+    /// Builds may go to the chosen agent: Executor is connected, the agent is linked (or still being looked up, as
+    /// after a fresh sign-in) and it did not just fail.
+    var canBuildWithAgent: Bool {
+        isConnected && (discovery.isReady(codingAgent) || isDetecting) && (agentPausedUntil.map { $0 < .now } ?? true)
     }
 
-    /// Starts a T3 Code thread in the Orbit project with `message` as its first prompt.
-    func launchThread(title: String, message: String) async throws -> T3Task {
-        guard isConnected else { throw ExecutorError.notConnected }
-        let target = try await t3Target()
-        if target.orbitProjectID == nil, discoveryStore.takeScratchNotice() { scratchNotice = ExecutorDiscoveryParser.scratchNotice }
-        let value: JSONValue
-        do {
-            value = try await client.perform(ExecutorConfig.Tool.t3ThreadLaunch,
-                                                    input: T3TaskRequest.launchInput(title: title, message: message, target: target,
-                                                                                     clientRequestID: UUID()),
-                                                    approve: approver)
-        } catch ExecutorError.unauthorized {
-            needsSignIn = true
-            throw ExecutorError.unauthorized
-        }
-        let task = try T3TaskRequest.task(fromLaunch: value, title: title, now: .now)
-        tasks.removeAll { $0.threadID == task.threadID }
-        tasks.insert(task, at: 0)
-        taskStore.save(tasks)
-        return task
-    }
-
-    /// Reads the status of every task that is not finished yet.
-    func refreshTasks() async {
-        guard isConnected, let accountID = discovery.t3AccountID else { return }
-        for task in tasks where task.isActive {
-            guard let value = try? await client.perform(ExecutorConfig.Tool.t3ThreadRead,
-                                                               input: T3TaskRequest.readInput(threadID: task.threadID, accountID: accountID),
-                                                               approve: approver),
-                  let updated = try? T3TaskRequest.update(task, fromRead: value),
-                  let index = tasks.firstIndex(where: { $0.threadID == task.threadID }) else { continue }
-            tasks[index] = updated
-        }
-        taskStore.save(tasks)
-    }
-
-    func removeTask(_ task: T3Task) {
-        tasks.removeAll { $0.threadID == task.threadID }
-        taskStore.save(tasks)
-    }
-
-    // MARK: T3 Code app builds
-
-    /// Builds may go to T3 Code: Executor is connected, a T3 Code account is linked (or still being looked up,
-    /// as after a fresh sign-in) and T3 Code did not just fail.
-    var canBuildWithT3: Bool {
-        isConnected && (discovery.t3AccountID != nil || isDetecting) && (t3PausedUntil.map { $0 < .now } ?? true)
-    }
-
-    /// Finds or creates the "Orbit Apps" project once and remembers it; falls back to "No project" when T3 Code
-    /// cannot create it. The notice tells the owner about the fallback, once.
-    func appsWorkspace() async throws -> (T3Workspace, notice: String?) {
-        if let saved = workspaceStore.load() { return (saved, nil) }
-        if let workspaceLookup { return (try await workspaceLookup.value.0, nil) }
-        let lookup = Task { try await lookUpAppsWorkspace() }
-        workspaceLookup = lookup
-        defer { workspaceLookup = nil }
-        return try await lookup.value
-    }
-
-    private func lookUpAppsWorkspace() async throws -> (T3Workspace, notice: String?) {
-        let accountID = try await t3AccountID()
-        let (existing, model) = try T3AppBuildRequest.workspace(fromList: try await performT3(ExecutorConfig.Tool.t3ProjectList,
-                                                                                             input: T3AppBuildRequest.listInput(accountID: accountID)))
-        if let existing {
-            workspaceStore.save(existing)
-            return (existing, nil)
-        }
-        do {
-            let value = try await performT3(ExecutorConfig.Tool.t3ProjectCreate, input: T3AppBuildRequest.createInput(accountID: accountID))
-            let created = try T3AppBuildRequest.workspace(fromCreate: value, model: model)
-            if let projectID = created.projectID, let model {
-                // For threads the owner starts there by hand; Orbit's launches pass the model anyway.
-                _ = try? await performT3(ExecutorConfig.Tool.t3ProjectUpdate,
-                                         input: T3AppBuildRequest.updateModelInput(projectID: projectID, model: model, accountID: accountID))
+    /// Creates a project-less T3 Code thread, which starts with the prompt, or an OpenCode session, which
+    /// `startAppBuild` prompts once the build saved it.
+    func createAppBuild(instruction: String, app: MiniAppManifest?, source: String, requestID: UUID) async throws -> AgentTask {
+        let agent = codingAgent
+        return try await pausingAgentOnFailure {
+            let accountID = try await agentAccountID(agent)
+            let title = AgentBuildPrompt.title(instruction: instruction, app: app)
+            switch agent {
+            case .t3Code:
+                let message = buildPrompt(instruction: instruction, app: app, source: source)
+                let value = try await performAgent(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
+                    title: title, message: message, accountID: accountID, clientRequestID: requestID))
+                return try T3AppBuildRequest.task(fromLaunch: value, title: title, accountID: accountID, now: .now)
+            case .openCode:
+                let tools = try openCodeTools()
+                let value = try await performAgent(tools.create, input: OpenCodeRequest.createInput(
+                    title: title, buildID: requestID, tools: tools, accountID: accountID))
+                return try OpenCodeRequest.task(fromCreate: value, title: title, accountID: accountID, now: .now)
             }
-            workspaceStore.save(created)
-            return (created, nil)
-        } catch ExecutorError.unauthorized {
-            throw ExecutorError.unauthorized
-        } catch {
-            // Scratch is not saved: the next build tries to create the project again.
-            return (T3Workspace(projectID: nil, modelSelection: model),
-                    workspaceStore.takeScratchNotice() ? T3AppBuildRequest.scratchNotice : nil)
         }
     }
 
-    /// Starts a T3 Code thread that builds and publishes the app; it also shows under "Aufgaben".
-    func launchAppBuild(instruction: String, app: MiniAppManifest?, source: String, requestID: UUID) async throws -> (task: T3Task, notice: String?) {
+    /// Prompts a `created` OpenCode session; anything else is already running.
+    func startAppBuild(_ task: AgentTask, instruction: String, app: MiniAppManifest?, source: String) async throws -> AgentTask {
+        guard task.status == AgentTask.created else { return task }
+        return try await pausingAgentOnFailure {
+            let tools = try openCodeTools()
+            let accountID = try await accountID(of: task)
+            _ = try ExecutorClient.mcpToolValue(try await performAgent(tools.prompt, input: OpenCodeRequest.promptInput(
+                sessionID: task.threadID, message: buildPrompt(instruction: instruction, app: app, source: source),
+                tools: tools, accountID: accountID)))
+            var started = task
+            started.status = "running"
+            return started
+        }
+    }
+
+    private func buildPrompt(instruction: String, app: MiniAppManifest?, source: String) -> String {
+        AgentBuildPrompt.prompt(instruction: instruction, app: app, slug: app.flatMap { slug(of: $0.id) }, source: source)
+    }
+
+    /// A failure that is not a dropped connection keeps builds in Orbit for a while.
+    private func pausingAgentOnFailure(_ work: () async throws -> AgentTask) async throws -> AgentTask {
         do {
-            var (workspace, notice) = try await appsWorkspace()
-            let accountID = try await t3AccountID()
-            let title = T3AppBuildRequest.title(instruction: instruction, app: app)
-            let message = T3AppBuildRequest.prompt(instruction: instruction, app: app, slug: app.flatMap { slug(of: $0.id) },
-                                                   source: source)
-            let value: JSONValue
-            do {
-                value = try await performT3(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
-                    workspace: workspace, title: title, message: message, accountID: accountID, clientRequestID: requestID))
-            } catch let error as ExecutorError where !workspace.isScratch && !TransientFailure.isTransient(error) {
-                // Executor marks every failure retryable false; a lookup is no repeat, but an outage gets none.
-                guard error.toolMessage != nil, (error.failure?.status ?? 0) < 500 else { throw error }
-                // The remembered project may be gone: look it up again once.
-                workspaceStore.save(nil)
-                (workspace, notice) = try await appsWorkspace()
-                value = try await performT3(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
-                    workspace: workspace, title: title, message: message, accountID: accountID, clientRequestID: requestID))
-            }
-            let task = try T3TaskRequest.task(fromLaunch: value, title: title, now: .now)
-            tasks.removeAll { $0.threadID == task.threadID }
-            tasks.insert(task, at: 0)
-            taskStore.save(tasks)
-            t3PausedUntil = nil
-            return (task, notice)
+            let task = try await work()
+            agentPausedUntil = nil
+            return task
         } catch {
-            // A dropped connection says nothing about T3 Code; the build retries it.
-            if !(error is CancellationError), !TransientFailure.isTransient(error) { t3PausedUntil = .now.addingTimeInterval(10 * 60) }
+            if !(error is CancellationError), !TransientFailure.isTransient(error) { agentPausedUntil = .now.addingTimeInterval(10 * 60) }
             throw error
         }
     }
 
-    func refreshAppBuild(_ task: T3Task) async throws -> T3Task {
-        let input = T3TaskRequest.readInput(threadID: task.threadID, accountID: try await t3AccountID())
-        let updated = try T3TaskRequest.update(task, fromRead: try await performT3(ExecutorConfig.Tool.t3ThreadRead, input: input))
-        if let index = tasks.firstIndex(where: { $0.threadID == task.threadID }) {
-            tasks[index] = updated
-            taskStore.save(tasks)
+    /// The account the task was launched with; tasks saved before it was recorded use the current one.
+    private func accountID(of task: AgentTask) async throws -> String {
+        if let id = task.accountID { return id }
+        return try await agentAccountID(task.codingAgent)
+    }
+
+    func refreshAppBuild(_ task: AgentTask) async throws -> AgentTask {
+        let accountID = try await accountID(of: task)
+        switch task.codingAgent {
+        case .t3Code:
+            let input = T3AppBuildRequest.readInput(threadID: task.threadID, accountID: accountID)
+            return try T3AppBuildRequest.update(task, fromRead: try await performAgent(ExecutorConfig.Tool.t3ThreadRead, input: input))
+        case .openCode:
+            let value = try await performAgent(try openCodeTools().status, input: OpenCodeRequest.statusInput(accountID: accountID))
+            return try OpenCodeRequest.update(task, fromStatus: value)
         }
-        return updated
     }
 
-    func stopAppBuild(_ task: T3Task, reason: String?) async {
-        guard let accountID = discovery.t3AccountID else { return }
-        let input = T3AppBuildRequest.interruptInput(threadID: task.threadID, accountID: accountID, reason: reason)
-        _ = try? await performT3(ExecutorConfig.Tool.t3ThreadInterrupt, input: input)
+    /// Saves the cleanup of a build that ended before it returns, then tries it; `retryCleanups` sends what is left.
+    func endAppBuild(_ task: AgentTask, stop: Bool, reason: String?) {
+        var pending = cleanupStore.load().filter { $0.task.threadID != task.threadID }
+        pending.append(AgentCleanup(task: task, stop: stop, reason: reason))
+        cleanupStore.save(pending)
+        Task { await retryCleanups() }
     }
 
-    private func performT3(_ path: String, input: JSONValue) async throws -> JSONValue {
+    /// Stops and archives or deletes what ended builds left, while connected. A cleanup stays saved until every
+    /// step went through or its thread or session is gone. One run at a time; a run
+    /// also takes the cleanups saved while it ran.
+    func retryCleanups() async {
+        if let cleanupRun { return await cleanupRun.value }
+        guard isConnected else { return }
+        let run = Task { await performCleanups() }
+        cleanupRun = run
+        await run.value
+        cleanupRun = nil
+    }
+
+    private func performCleanups() async {
+        var tried: Set<String> = []
+        while let cleanup = cleanupStore.load().first(where: { !tried.contains($0.task.threadID) }) {
+            tried.insert(cleanup.task.threadID)
+            let remaining = await perform(cleanup)
+            var pending = cleanupStore.load().filter { $0.task.threadID != cleanup.task.threadID }
+            if let remaining { pending.append(remaining) }
+            cleanupStore.save(pending)
+        }
+    }
+
+    /// What is left of the cleanup: nil when done, the archive or delete alone once the stop went through. A refused
+    /// stop counts as done only when the agent then reports the thread or session as no longer running.
+    private func perform(_ cleanup: AgentCleanup) async -> AgentCleanup? {
+        let task = cleanup.task
+        var cleanup = cleanup
+        do {
+            let accountID = try await accountID(of: task)
+            let stopPath: String?
+            let stopInput: JSONValue
+            let endPath: String
+            let endInput: JSONValue
+            switch task.codingAgent {
+            case .t3Code:
+                stopPath = ExecutorConfig.Tool.t3ThreadInterrupt
+                stopInput = T3AppBuildRequest.interruptInput(threadID: task.threadID, accountID: accountID, reason: cleanup.reason)
+                endPath = ExecutorConfig.Tool.t3ThreadOrganize
+                endInput = T3AppBuildRequest.archiveInput(threadID: task.threadID, accountID: accountID)
+            case .openCode:
+                let tools = try openCodeTools()
+                stopPath = tools.abort
+                stopInput = OpenCodeRequest.sessionInput(sessionID: task.threadID, tools: tools, accountID: accountID)
+                endPath = tools.delete
+                endInput = stopInput
+            }
+            if cleanup.stop, let stopPath {
+                do {
+                    _ = try ExecutorClient.mcpToolValue(try await performAgent(stopPath, input: stopInput))
+                } catch ExecutorError.toolFailed(let message) where !Self.isGone(ExecutorError.toolFailed(message)) {
+                    guard BuildQueue.threadOutcome(try await refreshAppBuild(task).status) != .running else {
+                        throw ExecutorError.toolFailed(message)
+                    }
+                }
+                cleanup.stop = false
+                cleanupStore.save(cleanupStore.load().map { $0.task.threadID == task.threadID ? cleanup : $0 })
+            }
+            _ = try ExecutorClient.mcpToolValue(try await performAgent(endPath, input: endInput))
+            return nil
+        } catch where Self.isGone(error) {
+            return nil
+        } catch {
+            OrbitLog(source: .app, category: "executor").error("Cleaning up \(task.codingAgent.title) \(task.codingAgent.taskNoun) failed: \(error)")
+            return cleanup
+        }
+    }
+
+    /// The thread or session itself no longer exists (T3 Code `thread_not_found`, OpenCode `SessionNotFoundError`);
+    /// other 404s, such as an unknown account or tool, are not that.
+    nonisolated static func isGone(_ error: any Error) -> Bool {
+        let text = message(for: error)
+        return text.contains("thread_not_found") || text.contains("SessionNotFoundError")
+    }
+
+    private func performAgent(_ path: String, input: JSONValue) async throws -> JSONValue {
         guard isConnected else { throw ExecutorError.notConnected }
         do {
             return try await client.perform(path, input: input, approve: approver)
@@ -622,4 +645,31 @@ final class ExecutorService {
     nonisolated static func message(for error: any Error) -> String {
         (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
     }
+}
+
+/// A thread or session an ended build left: stop it if `stop`, then archive or delete it.
+struct AgentCleanup: Codable, Equatable, Sendable {
+    var task: AgentTask
+    var stop: Bool
+    var reason: String?
+}
+
+/// The cleanups not done yet, in app defaults (no secrets).
+struct AgentCleanupStore {
+    var defaults: UserDefaults = .standard
+    private static let key = "AgentCleanups"
+
+    func load() -> [AgentCleanup] {
+        defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([AgentCleanup].self, from: $0) } ?? []
+    }
+
+    func save(_ cleanups: [AgentCleanup]) {
+        defaults.set(try? JSONEncoder().encode(cleanups), forKey: Self.key)
+    }
+}
+
+/// The result of "Test connection" for one coding agent.
+enum AgentCheck: Equatable, Sendable {
+    case testing, works
+    case failed(String)
 }

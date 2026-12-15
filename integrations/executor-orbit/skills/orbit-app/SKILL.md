@@ -214,7 +214,7 @@ In this order:
 Never ship invented, sample or hard-coded "real" data (made-up names, dates, amounts) in the page; sample
 data lives only in the harness mock. If the app needs a source none of these has (location, contacts,
 logging to Health, a service that is not connected), do not fake it: build what works, show a calm hint where the
-data would be, and name the missing source in your report (Orbit's "An T3 Code senden" path).
+data would be, and name the missing source in your report.
 
 ### iPhone and the unfolded iPhone Duo
 
@@ -788,8 +788,8 @@ dates and units follow the phone's region settings; the examples are for a Germa
 `unit` for every key with a unit; `number` shows the stored value (meters, kcal).
 
 Write all text in German. When an app needs data no key below provides (calendar, weather,
-location, …), it needs native code: say so, or with a T3 Code task open a pull request in
-`hrudek/orbit` that adds the source to `docs/data-bindings.json` and its provider in the app.
+location, …), it needs native code: say so in your report, naming the source `docs/data-bindings.json`
+would need.
 
 ## State and actions
 

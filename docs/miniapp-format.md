@@ -1008,8 +1008,7 @@ remind, for an app without actions or state, gets only the list of action ids in
 generated Actions section and the per-action parameter rules, which keeps it about as small as
 before actions existed. When a request needs data no key provides, the model reports it instead of a manifest
 (Anthropic: the `report_missing_data` tool; DeepSeek: `{"missingData": {"data", "reason", "suggestedKey"}}`);
-the app explains what is missing, names the available sources and offers "An T3 Code senden" with a
-prefilled task to add the binding. The app decodes the reply leniently, runs `MiniAppValidator` and
+the app explains what is missing and names the available sources. The app decodes the reply leniently, runs `MiniAppValidator` and
 sends the problems back for up to two repair rounds; it also asks for at least a `systemSmall`
 widget layout. The host sets `id` and `version`: a change keeps the id and counts the version up, a
 new app never replaces another. Nothing is saved until the preview is confirmed. API keys stay

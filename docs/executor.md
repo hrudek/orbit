@@ -2,7 +2,7 @@
 
 Orbit connects to [Executor](https://executor.sh) under **Einrichtung › Executor** (`orbit://executor`).
 Every Orbit app is its own Executor app (`Orbit · <Name>`, slug `orbit-…`); Executor's `orbit` app checks their
-packages with `orbit.validate`, and its `t3-code` app starts T3 Code threads.
+packages with `orbit.validate`, and a coding agent app (`t3-code` or `opencode`) builds complex apps.
 The client contract (endpoints, ids, responses) is `integrations/executor-orbit/IOS-CLIENT.md`.
 The code lives in `Orbit/Executor/` (logic, unit-tested) and `Orbit/ExecutorScreens.swift` (views).
 
@@ -53,7 +53,7 @@ Apps made or changed by Orbit's AI are published as Executor apps: a new app wit
 `appManagement.deploy`; an edit reads `appManagement.source`, then `appManagement.commit` on top of the active
 deployment's commit and `appManagement.deploy`. Each step is recorded, so a publish interrupted by a relaunch
 resumes. If the app changed elsewhere or the phone is offline, the change stays a draft under "Not saved yet".
-Apps with their own server tools or other `ui/public/` files go to T3 Code instead.
+Apps with their own server tools or other `ui/public/` files go to the coding agent instead.
 Deleting an app asks first, then removes the Executor app for good (`apps.remove`) and the app on the phone.
 
 ## History
@@ -61,11 +61,12 @@ Deleting an app asks first, then removes the Executor app for good (`apps.remove
 An app's versions come from `apps.versions`; a version's files from `apps.source` with that version.
 "Use version from …" calls `apps.activate` with the expected active version; the newer versions stay.
 
-## T3 Code tasks
+## Coding agents
 
-"An T3 Code senden" is available in the "Neue App" and change sheets and in an app's menu.
-It calls `t3-code.t3_thread_launch` with the T3 Code account and Orbit project found after sign-in (by
-repository, else the title "Orbit", else "No project"), in a worktree from `origin/main`.
-The prompt tells the agent to read the `orbit-app` skill and deploy the app as an Executor app (no release
-needed) or, if native code is needed, to open a PR in hrudek/orbit. Launched threads are listed under "Aufgaben",
-and `t3_thread_read` updates their status. Apps the agent deploys arrive with the next sync; the build id in `orbit.json` marks the build done.
+Orbit builds simple apps itself. The router (`Orbit/AI/BuildRouter.swift`) sends complex ones, and edits of apps
+an agent built, to the coding agent picked under "Complex apps go to": T3 Code or OpenCode, each reached through
+its Executor app. Each agent has a section with its status, account and "Test connection" (one cheap read).
+A T3 Code build is a thread without a project (`scratch: true`) and is archived when the build ends; an OpenCode
+build is a session in the OpenCode server's folder and is deleted when the build ends. The agent deploys the app
+as an Executor app; the build id in `orbit.json` marks the build done when the next sync brings it. Orbit itself
+is not developed from the phone. Details: `integrations/executor-orbit/IOS-CLIENT.md` § 5.

@@ -510,7 +510,6 @@ struct MiniAppComposerSheet: View {
     let open: (String) -> Void
     /// Home in the Duo's system bar, as in the windows.
     let home: () -> Void
-    @State private var t3Instruction: String?
     /// The request being built, shown as the user's message above the build steps.
     @State private var request = ""
     @Environment(\.dismiss) private var dismiss
@@ -539,10 +538,6 @@ struct MiniAppComposerSheet: View {
         }
         // While building, swiping down sends the build to the background.
         .onDisappear { composer.sheetClosed() }
-        .sheet(isPresented: Binding { t3Instruction != nil } set: { if !$0 { t3Instruction = nil } }) {
-            T3TaskSheet(executor: executor, miniApp: composer.original, launched: { dismiss() },
-                        instruction: t3Instruction ?? "")
-        }
     }
 
     private var title: String {
@@ -576,7 +571,7 @@ struct MiniAppComposerSheet: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(executor.isConnected
-                             ? "Simple apps are built right here by \(provider.title) from Orbit’s components. Bigger apps go to T3 Code, which builds and tests them on your server."
+                             ? "Simple apps are built right here by \(provider.title) from Orbit’s components. Complex apps go to \(executor.codingAgent.title), which builds and tests them on your server."
                              : "\(provider.title) builds the app from Orbit’s components. Apps only show data Orbit knows.")
                         if provider == .appleIntelligence {
                             Text(AIProvidersScreen.onDeviceHint)
@@ -596,7 +591,7 @@ struct MiniAppComposerSheet: View {
                         .font(.subheadline)
                         .foregroundStyle(theme.primary)
                     if let decision = composer.build?.decision {
-                        Text(BuildStatusText.explanation(for: decision))
+                        Text(BuildStatusText.explanation(for: decision, agent: composer.build?.codingAgent ?? executor.codingAgent))
                             .font(.footnote)
                             .foregroundStyle(theme.secondary)
                     }
@@ -604,10 +599,6 @@ struct MiniAppComposerSheet: View {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 10) { generatingActions }
                         VStack(alignment: .leading, spacing: OrbitSpacing.xs) { generatingActions }
-                    }
-                    if composer.canSwitchToT3 {
-                        Button("Build with T3 Code instead", systemImage: "terminal") { composer.switchToT3() }
-                            .buttonStyle(.bordered)
                     }
                     Text("You can close this sheet; the build keeps running. Follow progress on Home. Tap the finished build to open it.")
                         .font(.footnote)
@@ -637,16 +628,7 @@ struct MiniAppComposerSheet: View {
                 Label("Orbit doesn’t have this data yet", systemImage: "puzzlepiece.extension")
             } description: {
                 Text(missing.message)
-                if !executor.isConnected {
-                    Text("Connect Executor to let T3 Code build the new data source.")
-                }
             } actions: {
-                if executor.isConnected {
-                    Button("Send to T3 Code", systemImage: "paperplane") {
-                        t3Instruction = missing.task(for: composer.instruction)
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
                 Button("Back") { composer.back() }
                     .buttonStyle(.bordered)
             }
@@ -674,12 +656,6 @@ struct MiniAppComposerSheet: View {
         ToolbarItem(placement: .confirmationAction) { confirmButton }
         if hasSystemColumn {
             SheetHomeItems(home: home, keyboardVisible: keyboard.isVisible)
-        }
-        ToolbarItemGroup(placement: .bottomBar) {
-            if composer.phase == .prompting, executor.isConnected {
-                Button("Send to T3 Code", systemImage: "paperplane") { t3Instruction = composer.instruction }
-                    .disabled(!composer.canSubmit)
-            }
         }
     }
 
