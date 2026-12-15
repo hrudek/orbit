@@ -1,0 +1,11 @@
+<!doctype html>
+<html>
+<body>
+  <p id="weather">…</p>
+<script>
+  fetch(`https://api.open-meteo.com/v1/forecast?latitude=52.5&longitude=13.4&current=temperature_2m`)
+    .then((response) => response.json())
+    .then((data) => { weather.textContent = `${data.current.temperature_2m} °C`; });
+</script>
+</body>
+</html>

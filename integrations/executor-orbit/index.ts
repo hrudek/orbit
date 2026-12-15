@@ -10,6 +10,7 @@ import {
   type MutationContext,
   type QueryContext,
 } from "apps";
+import { designIssues } from "./design.js";
 import { baseRevisionConflict, pageChanges, utf8Bytes } from "./revision.js";
 import { validateManifest, type Issue } from "./validate.js";
 
@@ -80,12 +81,14 @@ const get = query(
 
 const validate = query(
   {
-    description: "Check an app manifest without storing it; returns every problem with its path",
+    description:
+      "Check an app manifest without storing it; returns every problem with its path, and for a web app the " +
+      "designIssues (error or warning) that make it look less native. Design issues never make it invalid; fix the errors.",
     input: object({ manifest: manifestInput }),
   },
   async (_ctx: Query, { manifest }) => {
     const issues = validateManifest(manifest);
-    return { valid: issues.length === 0, issues };
+    return { valid: issues.length === 0, issues, designIssues: designIssues(manifest) };
   },
 );
 
@@ -93,7 +96,8 @@ const put = mutation(
   {
     description:
       "Create or replace an app. Validates the manifest against the Orbit format (formatVersion 1, or 2 for a web app) and " +
-      "rejects it with every problem listed; raise manifest.version on each change. " +
+      "rejects it with every problem listed; raise manifest.version on each change. The result lists designIssues " +
+      "(see validate), which never reject the app. " +
       "Pass baseRevision (the revision you last read, 0 for a new app) to fail with MINIAPP_CONFLICT instead of " +
       "replacing a newer version.",
     input: object({
@@ -105,6 +109,7 @@ const put = mutation(
   async ({ sql }: Mutation, { manifest, source, baseRevision }) => {
     const issues = validateManifest(manifest);
     if (issues.length > 0) throw new Error(describeIssues(issues));
+    const design = { designIssues: designIssues(manifest) };
     const { id, name, version } = manifest as { id: string; name: string; version: number };
     const text = JSON.stringify(manifest);
     return sql.transaction(() => {
@@ -113,7 +118,7 @@ const put = mutation(
         if (source !== undefined && source !== existing.source) {
           sql.exec("UPDATE miniapps SET source = ? WHERE id = ?", source, id);
         }
-        return { ...summary(liveRow(sql, id)!), changed: false };
+        return { ...summary(liveRow(sql, id)!), changed: false, ...design };
       }
       const stored = sql.exec<{ revision: number; deleted: number }>("SELECT revision, deleted FROM miniapps WHERE id = ?", id).toArray()[0];
       const conflict = baseRevisionConflict(id, stored && { revision: stored.revision, deleted: stored.deleted === 1 }, baseRevision);
@@ -128,7 +133,7 @@ const put = mutation(
            updated_at = excluded.updated_at, deleted = 0`,
         id, name, version, text, source ?? "unknown", revision, updatedAt,
       );
-      return { ...summary(liveRow(sql, id)!), changed: true };
+      return { ...summary(liveRow(sql, id)!), changed: true, ...design };
     });
   },
 );

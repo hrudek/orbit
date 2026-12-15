@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter">
+<style>
+  body { font-family: "Inter", sans-serif; background: #ffffff; color: #1a1a1a; }
+  .site-header { background: #0b3d91; color: #fff; }
+  nav a { color: #e0e0e0; }
+  .card { border: 1px solid #dddddd; background: rgb(250, 250, 250); }
+  .button:hover { background: hsl(210, 80%, 45%); }
+  footer { color: #999; }
+</style>
+</head>
+<body>
+  <header class="site-header"><img src="https://example.com/logo.png" alt="Logo"> Mein Budget</header>
+  <nav><a href="#a">Start</a> <a href="#b">Statistik</a></nav>
+  <main><button class="button" id="add">Neu</button><p id="today"></p></main>
+  <footer>© 2026 Mein Budget</footer>
+<script>
+  today.textContent = new Date().toLocaleDateString("de-DE", { weekday: "long" });
+  add.addEventListener("click", () => orbit.haptic("light"));
+  orbit.data.get({ source: "calendar" });
+</script>
+</body>
+</html>

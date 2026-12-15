@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<body>
+  <div class="orbit-list" id="list"></div>
+  <button class="orbit-button" id="add">Eintrag hinzufügen</button>
+<script>
+  const presets = [
+    { title: "Wasser", amount: 250 },
+    { title: "Kaffee", amount: 200 },
+    { title: "Tee", amount: 300 },
+    { title: "Saft", amount: 200 },
+    { title: "Schorle", amount: 500 },
+  ];
+  const entries = JSON.parse(localStorage.getItem("entries") || "[]");
+  const save = () => localStorage.setItem("entries", JSON.stringify(entries));
+  add.addEventListener("click", () => { entries.push({ ...presets[0], date: new Date().toISOString() }); save(); });
+  orbit.data.get({ source: "health" }).then((health) => { list.textContent = `${entries.length} Einträge · ${health.steps.today} Schritte`; });
+</script>
+</body>
+</html>

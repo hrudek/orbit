@@ -1,0 +1,19 @@
+{
+  "$comment": "Design check of a web app's page, shared by the Swift tests (OrbitTests/MiniAppDesignTests.swift) and the Executor app's tests (integrations/executor-orbit/test/design.test.ts). Each page is web.html of docs/fixtures/manifests/v2-web-minimal.json, which must stay valid: design issues never make a manifest invalid. errors and warnings list the rules that fire, in the order the check reports them. manifests are whole examples, by path from the repository root.",
+  "pages": [
+    { "file": "native.html", "errors": [], "warnings": [], "note": "kit classes, theme colors, :active, media query, font-size 0, comments" },
+    { "file": "hover-only.html", "errors": ["hover-only"], "warnings": [] },
+    { "file": "fixed-width.html", "errors": ["fixed-width"], "warnings": [] },
+    { "file": "tiny-text.html", "errors": ["tiny-text"], "warnings": [], "note": "in a style attribute" },
+    { "file": "tiny-font-shorthand.html", "errors": ["tiny-text"], "warnings": [] },
+    { "file": "website.html", "errors": [], "warnings": ["viewport", "font-family", "colors", "website-chrome", "hover-states", "locale"] },
+    { "file": "system-fonts.html", "errors": [], "warnings": [], "note": "system and monospace stacks, colors inside var() fallbacks, Intl with undefined" },
+    { "file": "sample-data.html", "errors": [], "warnings": ["sample-data"] },
+    { "file": "own-entries.html", "errors": [], "warnings": [], "note": "reads orbit.data and keeps its own entries in localStorage" },
+    { "file": "external-fetch.html", "errors": [], "warnings": ["external-fetch"] }
+  ],
+  "manifests": [
+    { "file": "docs/examples/agenda.miniapp.json", "errors": [], "warnings": ["external-fetch"] },
+    { "file": "integrations/executor-orbit/examples/web-hello.json", "errors": [], "warnings": ["viewport"] }
+  ]
+}

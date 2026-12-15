@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+<style>
+  /* readable width on the wide Duo screen; 1000px only inside the media query */
+  .page { max-width: 600px; margin: 0 auto; }
+  .gap { font-size: 0; }
+  .row:active { background: var(--orbit-surface, #f2f2f7); }
+  .row:hover { background: var(--orbit-surface); }
+  .badge { color: var(--orbit-tint, rgb(0, 122, 255)); font-size: 0.8em; }
+  .title { font: 600 1.2em/1.3 -apple-system, system-ui, sans-serif; }
+  @media (min-width: 700px) { .split { width: 1000px; } }
+</style>
+</head>
+<body class="orbit-stack">
+  <!-- <nav> in a comment does not count, nor style="font-size:4px" -->
+  <header><h1 class="orbit-title">Termine</h1></header>
+  <div class="page"><div class="orbit-list" id="list"></div></div>
+<script>
+  orbit.data.get({ source: "calendar" }).then((calendar) => {
+    list.replaceChildren(...calendar.events.map((event) => {
+      const row = Object.assign(document.createElement("button"), { className: "orbit-row row" });
+      row.textContent = `${event.title} · ${new Date(event.start).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
+      row.addEventListener("click", () => orbit.haptic("light"));
+      return row;
+    }));
+  });
+</script>
+</body>
+</html>
