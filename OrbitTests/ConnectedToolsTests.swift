@@ -100,7 +100,7 @@ struct ConnectedToolsTests {
     @Test func searchesWithTheRequestTextOnly() async {
         let browser = FakeBrowser()
         browser.result = Self.mailSearch
-        let instruction = "  Zeig meine letzten 5 Mails \(String(repeating: "x", count: 400)) "
+        let instruction = "  Show my last 5 emails \(String(repeating: "x", count: 400)) "
         let section = await ConnectedTools.section(for: instruction, browser: browser)
         #expect(section.contains("tools.gmail.search"))
         let query = String(instruction.trimmingCharacters(in: .whitespaces).prefix(ConnectedTools.maxQueryLength))

@@ -242,7 +242,7 @@ struct OnDeviceProviderTests {
             try await generator.generate(MiniAppRequest(instruction: "Make it blue", current: large, target: .replace(id: large.id, version: 1)))
         }
         await #expect(throws: AIError.contextTooLong) {
-            try await generator.generate(MiniAppRequest(instruction: String(repeating: "Schritte ", count: 1_000), target: .new(existingIDs: [])))
+            try await generator.generate(MiniAppRequest(instruction: String(repeating: "steps today ", count: 1_000), target: .new(existingIDs: [])))
         }
         #expect(model.calls.isEmpty)
     }
