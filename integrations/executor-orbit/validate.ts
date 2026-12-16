@@ -313,6 +313,7 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
   const result = validator.validate(node);
   if (!result.valid) {
     const keyFields = new Set(["value", "goal"].filter((field) => typeof component[field] === "string").map((field) => `${path}.${field}`));
+    if (component.type === "icon" && typeof component.name === "string" && /[{}]/.test(component.name)) keyFields.add(`${path}.name`);
     issues.push(...schemaIssues(root, result.errors, path).filter((issue) => !keyFields.has(issue.path)));
   }
 

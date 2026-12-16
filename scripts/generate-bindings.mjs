@@ -254,6 +254,10 @@ const keyDefinitions = {
     description: "A data key whose text is an Orbit icon name.",
     enum: fixedKeys.filter((binding) => binding.icon).map((binding) => binding.key),
   },
+  iconTemplate: {
+    description: "A dynamic icon name: {key} of an iconKey.",
+    enum: fixedKeys.filter((binding) => binding.icon).map((binding) => `{${binding.key}}`),
+  },
   symbolKey: {
     description: "A data key whose text is an SF Symbol name, for a symbol component's name {key}.",
     enum: fixedKeys.filter((binding) => binding.sfSymbol).map((binding) => binding.key),
