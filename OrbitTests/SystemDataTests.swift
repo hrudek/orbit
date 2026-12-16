@@ -312,6 +312,25 @@ struct WeatherDataTests {
         }
     }
 
+    @MainActor @Test func demoWeatherShowsSixAfternoonHours() {
+        let now = Fixtures.date("2027-01-03T08:00:00Z")
+        var snapshot = DataSnapshot()
+        snapshot.replace(DemoSystemDataReaders.weather(at: now, locale: Fixtures.german))
+        let context = DataContext(snapshot: snapshot, date: now, locale: Fixtures.german)
+        #expect(context.value(for: "location.place") == .text("Elmsted"))
+        #expect(context.value(for: "weather.condition") == .text("Meist sonnig"))
+        #expect(context.value(for: "weather.code") == .number(1))
+        #expect(context.value(for: "weather.temperature") == .number(10))
+        #expect(context.value(for: "weather.icon") == .text("weather.partly-day"))
+        #expect(context.format(key: "weather.high", as: .number) == "11")
+        #expect(context.format(key: "weather.low", as: .number) == "7")
+        #expect(Self.texts(snapshot.points, "time") == ["16", "17", "18", "19", "20", "21"])
+        #expect(Self.texts(snapshot.points, "icon") == ["weather.partly-day", "weather.cloud", "weather.cloud",
+                                                        "weather.partly-night", "weather.cloud", "weather.cloud"])
+        let temperatures = (1...6).map { context.format(key: "weather.hour\($0).temperature", as: .number) }
+        #expect(temperatures == ["10", "9", "8", "7", "7", "7"])
+    }
+
     @Test func hourlyColumnsInsertTheSunset() {
         let points = Self.columns(at: "2026-12-16T14:30:00+01:00")
         #expect(Self.texts(points, "time") == ["14", "15", "16", "16:26", "17", "18"])
