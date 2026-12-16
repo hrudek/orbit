@@ -114,6 +114,35 @@ struct UnitFormatterTests {
             .replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{00A0}", with: " ")
     }
 
+    @Test func weatherTemperaturesRoundTiesTowardPositiveInfinity() {
+        let keys = ["weather.temperature", "weather.high", "weather.low"] + (1...6).map { "weather.hour\($0).temperature" }
+        for (degrees, expected) in [(6.5, "7"), (7.5, "8"), (-6.5, "-6"), (0.5, "1"), (-0.5, "0"), (6.4, "6"), (-6.6, "-7")] {
+            let celsius = context("de_DE", Dictionary(uniqueKeysWithValues: keys.map { ($0, DataValue.number(degrees)) }))
+            let converted = (degrees - 32) * 5 / 9
+            let fahrenheit = context("en_US", Dictionary(uniqueKeysWithValues: keys.map { ($0, DataValue.number(converted)) }))
+            for key in keys {
+                #expect(celsius.format(.binding(key), as: .number) == expected)
+                #expect(celsius.format(key: key, as: .plain) == expected)
+                #expect(TextTemplate.render("{\(key)}°", in: celsius) == "\(expected)°")
+                #expect(celsius.format(key: key, as: .unit) == "\(expected)\u{00A0}°C")
+                #expect(fahrenheit.format(key: key, as: .unit) == "\(expected)\u{00A0}°F")
+            }
+        }
+    }
+
+    @Test func weatherRoundingPreservesRawValuesAndOtherDisplays() {
+        let data = context("en_US", ["weather.low": .number(6.5), "weather.precipitation": .number(0.5),
+                                     "health.bodyTemperature.latest": .number(36.5), "health.steps.today": .number(6.5)])
+        #expect(TextTemplate.render("T: {weather.low:number}°", in: data) == "T: 7°")
+        #expect(data.format(key: "weather.low", as: .unit) == "44\u{00A0}°F")
+        #expect(data.number(.binding("weather.low")) == 6.5)
+        #expect(data.format(key: "weather.low", as: .decimal) == "6.5")
+        #expect(data.format(key: "weather.precipitation", as: .unit) == "50%")
+        #expect(data.format(key: "health.bodyTemperature.latest", as: .unit) == "97.7\u{00A0}°F")
+        #expect(data.format(key: "health.steps.today", as: .number) == "6")
+        #expect(data.format(.constant(6.5), as: .number) == "6")
+    }
+
     @Test func germanUsesMetricUnitsAndGermanDurations() {
         #expect(render("de_DE", "{health.sleep.asleep:duration}") == "7 Std., 32 Min.")
         #expect(render("de_DE", "{health.sleep.deep:unit}") == "45 Min.")
