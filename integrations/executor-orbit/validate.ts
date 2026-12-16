@@ -39,11 +39,13 @@ for (const { $ref } of (schema.$defs.node as { oneOf: { $ref: string }[] }).oneO
 const shallow = structuredClone(schema);
 shallow.$defs.node = { type: "object", required: ["type"], properties: { type: { type: "string" } } };
 const full = new Validator(schema, "2020-12", false);
+const fullQuick = new Validator(schema, "2020-12", true);
 const top = new Validator(shallow, "2020-12", false);
 const sharedSchema = manifestSchema as unknown as ManifestSchema;
 const sharedShallow = structuredClone(sharedSchema);
 sharedShallow.$defs.node = shallow.$defs.node;
 const sharedFull = new Validator(sharedSchema, "2020-12", false);
+const sharedFullQuick = new Validator(sharedSchema, "2020-12", true);
 const sharedTop = new Validator(sharedShallow, "2020-12", false);
 const definitionValidator = (name: string) =>
   new Validator({ $id: schema.$id, $defs: schema.$defs, $ref: `#/$defs/${name}` } as Schema, "2020-12", false);
@@ -453,7 +455,8 @@ export function validateManifest(manifest: unknown): Issue[] {
       issues.push(...wallpaper);
     }
   }
-  if (issues.length === 0) {
+  // Collecting every error costs time exponential in nesting, so a quick pass checks validity first.
+  if (issues.length === 0 && !(web ? sharedFullQuick : fullQuick).validate(manifest).valid) {
     const strict = (web ? sharedFull : full).validate(manifest);
     if (!strict.valid) issues.push(...schemaIssues(web ? sharedSchema : schema, strict.errors, ""));
   }
