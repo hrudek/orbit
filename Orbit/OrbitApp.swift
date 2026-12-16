@@ -37,10 +37,44 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
+@MainActor
 final class OrbitSceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
     @Published var launch = OrbitLaunch()
+    private weak var windowScene: UIWindowScene?
+    private weak var orbitWindow: UIWindow?
+    private var appWindow: UIWindow?
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        windowScene = scene as? UIWindowScene
         launch = OrbitLaunch(connectionURL: options.urlContexts.first?.url)
+    }
+
+    // SwiftUI overlays sit below presented sheets. A second window keeps those sheets and their drafts alive.
+    func showAppWindow(_ content: some View) {
+        guard let windowScene else { return }
+        let window = appWindow ?? UIWindow(windowScene: windowScene)
+        if appWindow == nil {
+            orbitWindow = windowScene.keyWindow
+            orbitWindow?.endEditing(true)
+            window.windowLevel = UIWindow.Level(UIWindow.Level.normal.rawValue + 1)
+            appWindow = window
+        }
+        let controller = UIHostingController(rootView: content)
+        controller.view.accessibilityViewIsModal = true
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+    }
+
+    func hideAppWindow() {
+        guard let appWindow else { return }
+        appWindow.isHidden = true
+        appWindow.rootViewController = nil
+        self.appWindow = nil
+        orbitWindow?.makeKey()
+        orbitWindow = nil
+    }
+
+    func sceneDidDisconnect(_ scene: UIScene) {
+        hideAppWindow()
     }
 }

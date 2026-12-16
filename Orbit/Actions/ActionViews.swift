@@ -1,11 +1,16 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var orbitCovered = false
+}
+
 struct MiniAppActionPrompts: ViewModifier {
+    @Environment(\.orbitCovered) private var covered
     @Bindable var runner: ActionRunner
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $runner.grantRequest) { request in
+            .sheet(item: covered ? .constant(nil) : $runner.grantRequest) { request in
                 ActionGrantSheet(request: request) { allowed in
                     request.reply(allowed)
                     runner.grantRequest = nil
@@ -13,9 +18,9 @@ struct MiniAppActionPrompts: ViewModifier {
                 .presentationDetents([.medium, .large])
             }
             .confirmationDialog(runner.confirmation?.title ?? "", isPresented: Binding {
-                runner.confirmation != nil
+                !covered && runner.confirmation != nil
             } set: { shown in
-                if !shown, let confirmation = runner.confirmation {
+                if !covered, !shown, let confirmation = runner.confirmation {
                     confirmation.reply(false)
                     runner.confirmation = nil
                 }

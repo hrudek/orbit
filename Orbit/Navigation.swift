@@ -122,22 +122,40 @@ struct OrbitRoute: Equatable {
 }
 
 struct OrbitLaunch: Equatable {
+    enum Shell {
+        case unmounted, initial, afterStandalone
+    }
+
+    private(set) var shell = Shell.unmounted
     private(set) var appID: String?
     var pendingURL: URL?
 
+    var awaitingRoute: Bool { shell == .unmounted && appID == nil }
+    var overlayAppID: String? { shell == .unmounted ? nil : appID }
+
     init(connectionURL: URL? = nil) {
-        appID = connectionURL.flatMap { OrbitRoute(url: $0)?.standaloneAppID }
+        guard let connectionURL else { return }
+        appID = OrbitRoute(url: connectionURL)?.standaloneAppID
+        if appID == nil { shell = .initial }
+    }
+
+    mutating func finishLaunching() {
+        if awaitingRoute { shell = .initial }
     }
 
     mutating func open(_ url: URL) {
-        if let route = OrbitRoute(url: url) {
-            appID = route.standaloneAppID
-        } else if url.isFileURL {
-            appID = nil
-        } else {
-            return
+        let route = OrbitRoute(url: url)
+        if let id = route?.standaloneAppID {
+            openApp(id)
+        } else if route != nil || url.isFileURL {
+            closeApp()
+            pendingURL = url
         }
-        pendingURL = appID == nil ? url : nil
+    }
+
+    mutating func closeApp() {
+        if shell == .unmounted { shell = appID == nil ? .initial : .afterStandalone }
+        appID = nil
     }
 
     mutating func openApp(_ id: String) {
