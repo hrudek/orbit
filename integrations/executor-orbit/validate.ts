@@ -1,4 +1,5 @@
 import { Validator, type OutputUnit, type Schema } from "@cfworker/json-schema";
+import { glyphNames, iconWeights, phosphorNames } from "./icons.js";
 import { manifestSchema } from "./schema.js";
 
 export type Issue = { path: string; message: string };
@@ -49,6 +50,8 @@ const definitionValidator = (name: string) =>
 const dataKeyValidator = definitionValidator("dataKey");
 const numericKeyValidator = definitionValidator("numericKey");
 const symbolKeys = schema.$defs.symbolKey.enum ?? [];
+const iconKeys = schema.$defs.iconKey.enum ?? [];
+const iconWeightsOf = (name: string): readonly string[] => glyphNames.has(name) ? ["fill"] : phosphorNames.has(name) ? iconWeights : [];
 const fillValidator = definitionValidator("fill");
 const isDataKey = (key: unknown) => dataKeyValidator.validate(key).valid;
 const unknownKey = (key: string) => `unknown data key "${key}"; see "Data keys" in the orbit-app skill`;
@@ -195,9 +198,20 @@ function collectInputs(node: unknown, path: string, inputs: Map<string, InputKin
     if (inputs.has(component.name)) issues.push({ path: `${path}.name`, message: `duplicate input name "${component.name}"` });
     else inputs.set(component.name, kind);
   }
-  if (Array.isArray(component.children)) {
-    component.children.forEach((child, index) => collectInputs(child, `${path}.children[${index}]`, inputs, issues));
+  for (const [relative, child] of nested(component)) collectInputs(child, `${path}.${relative}`, inputs, issues);
+}
+
+function nested(component: Record<string, unknown>): [string, unknown][] {
+  const found: [string, unknown][] = [];
+  if (Array.isArray(component.children)) component.children.forEach((child, index) => found.push([`children[${index}]`, child]));
+  if (component.type === "switch") {
+    const cases = component.cases;
+    if (typeof cases === "object" && cases !== null && !Array.isArray(cases)) {
+      for (const name of Object.keys(cases).sort()) found.push([`cases.${name}`, (cases as Record<string, unknown>)[name]]);
+    }
+    if ("default" in component) found.push(["default", component.default]);
   }
+  return found;
 }
 
 function checkInvocation(invocation: unknown, path: string, scope: Scope, issues: Issue[]): void {
@@ -289,7 +303,11 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     }
   };
   for (const field of ["value", "goal"]) {
-    if (typeof component[field] === "string") binding(component[field] as string, field, true);
+    if (typeof component[field] !== "string") continue;
+    const key = component[field] as string;
+    if (component.type !== "switch") binding(key, field, true);
+    else if (/[{}]/.test(key)) issues.push({ path: `${path}.value`, message: "a data key or state.<name> without braces, e.g. weather.condition" });
+    else binding(key, field, false);
   }
   const templateFields = component.type === "text" || component.type === "gauge" ? ["text"] : ["title", "subtitle"];
   for (const field of templateFields) {
@@ -304,6 +322,7 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     else if (!key.startsWith("state.") && !isDataKey(key)) issues.push({ path: `${path}.name`, message: unknownKey(key) });
     else issues.push({ path: `${path}.name`, message: `"${key}" does not hold an SF Symbol name; use a symbol key such as ${symbolKeys.slice(0, 3).join(", ")}` });
   }
+  if (component.type === "icon") checkIcon(component, path, binding, issues);
   if ((component.type === "stepper" || component.type === "toggle") && typeof component.state === "string") {
     const wanted = component.type === "stepper" ? "number" : "flag";
     const kind = scope.state[component.state]?.kind;
@@ -313,9 +332,26 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
   if (Array.isArray(component.actions)) {
     component.actions.forEach((invocation, index) => checkInvocation(invocation, `${path}.actions[${index}]`, scope, issues));
   }
-  if (Array.isArray(component.children)) {
-    component.children.forEach((child, index) => checkNode(child, `${path}.children[${index}]`, scope, issues, interactive));
+  for (const [relative, child] of nested(component)) checkNode(child, `${path}.${relative}`, scope, issues, interactive);
+}
+
+function checkIcon(component: Record<string, unknown>, path: string, binding: (key: string, field: string, numeric: boolean) => void, issues: Issue[]): void {
+  const known = (name: string, field: string) => {
+    if (phosphorNames.has(name) || glyphNames.has(name)) return true;
+    issues.push({ path: `${path}.${field}`, message: `unknown icon "${name}"; see docs/icons/icons.json` });
+    return false;
+  };
+  const { name, weight, fallback } = component;
+  if (typeof name === "string" && /[{}]/.test(name)) {
+    const key = /^\{([^{}:]+)\}$/.exec(name)?.[1];
+    if (key === undefined) issues.push({ path: `${path}.name`, message: "a dynamic icon name is exactly one {key}, e.g. {weather.icon}" });
+    else if (iconKeys.includes(key)) binding(key, "name", false);
+    else if (!key.startsWith("state.") && !isDataKey(key)) issues.push({ path: `${path}.name`, message: unknownKey(key) });
+    else issues.push({ path: `${path}.name`, message: `"${key}" does not hold an icon name${iconKeys.length ? `; use an icon key such as ${iconKeys.slice(0, 3).join(", ")}` : ""}` });
+  } else if (typeof name === "string" && name && known(name, "name") && typeof weight === "string" && !iconWeightsOf(name).includes(weight)) {
+    issues.push({ path: `${path}.weight`, message: `${name} has no weight ${weight}; it has ${iconWeightsOf(name).join(", ")}` });
   }
+  if (typeof fallback === "string" && fallback && !/[{}]/.test(fallback)) known(fallback, "fallback");
 }
 
 export const maxWebHtmlBytes = 262144;

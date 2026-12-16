@@ -11,6 +11,7 @@ public struct DataBinding: Hashable, Sendable {
     public var symbol: String?
     /// The text values are SF Symbol names, so a `symbol` component can show them as `{key}`.
     public var isSymbolName: Bool
+    /// The text values are icon names from docs/icons/icons.json, so an `icon` component can show them as `{key}`.
     public var isIconName: Bool
     public var source: DataSource
 
@@ -137,6 +138,7 @@ public enum DataCatalog {
     }
 
     public static let symbolNameKeys = sourceKeys.filter(\.isSymbolName).map(\.key)
+    public static let iconNameKeys = sourceKeys.filter(\.isIconName).map(\.key)
 
     public static func healthType(id: String) -> HealthType? {
         typesByID[id]

@@ -34,7 +34,7 @@ public struct MiniAppInlineView: View {
     }
 
     public var body: some View {
-        let nodes = node.allNodes
+        let nodes = node.visibleNodes(in: context)
         let symbol = nodes.lazy.compactMap { node -> String? in
             if case .symbol(let symbol) = node.content { symbol.resolvedName(in: context, isSymbol: SFSymbols.exists) } else { nil }
         }.first
@@ -217,15 +217,20 @@ private struct NodeView: View {
             }
         case .text(let text):
             Text(TextTemplate.render(text.text, in: context))
-                .font(text.size.map { Font.system(size: CGFloat($0), weight: text.weight?.weight) } ?? font(text.style, text.weight))
+                .font(text.size.map { Font.system(size: CGFloat($0), weight: text.weight?.weight, design: text.design?.design) }
+                    ?? font(text.style, text.weight, design: text.design?.design))
+                .monospacedDigit(text.monospacedDigit == true)
                 .multilineTextAlignment(text.alignment?.textAlignment ?? .leading)
                 .lineLimit(text.lineLimit)
+                .minimumScaleFactor(CGFloat(text.minScale ?? 1))
         case .number(let number):
+            let design = number.design?.design ?? .rounded
             Text(context.format(number.value, as: number.format ?? .number))
-                .font(font(number.style ?? .title, number.weight ?? .semibold, design: .rounded))
-                .monospacedDigit()
+                .font(number.size.map { Font.system(size: CGFloat($0), weight: (number.weight ?? .semibold).weight, design: design) }
+                    ?? font(number.style ?? .title, number.weight ?? .semibold, design: design))
+                .monospacedDigit(number.monospacedDigit ?? true)
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
+                .minimumScaleFactor(CGFloat(number.minScale ?? 0.5))
                 .contentTransition(.numericText())
         case .ring(let meter):
             RingView(fraction: context.fraction(value: meter.value, goal: meter.goal), lineWidth: meter.lineWidth ?? 10, color: accent)
@@ -239,6 +244,15 @@ private struct NodeView: View {
             SymbolView(symbol: symbol, name: symbol.resolvedName(in: context, isSymbol: SFSymbols.exists), tint: tint)
                 .font(symbol.size.map { Font.system(size: CGFloat($0)) } ?? font(symbol.style, nil))
                 .accentable()
+        case .icon(let icon):
+            IconView(icon: icon, name: icon.resolvedName(in: context), tint: tint)
+                .accentable()
+        case .shape(let shape):
+            ShapeNodeView(shape: shape, tint: tint)
+        case .switch(let choice):
+            if let selected = choice.selected(in: context) {
+                AnyView(NodeView(node: selected, context: context))
+            }
         case .spacer(let spacer):
             Spacer(minLength: spacer.minLength.map { CGFloat($0) })
         case .divider:
@@ -306,20 +320,89 @@ private struct SymbolView: View {
     }
 }
 
+private struct IconView: View {
+    let icon: MiniAppNode.Icon
+    let name: String
+    let tint: Color
+
+    var body: some View {
+        let layers = MiniAppIconStore.bundled?.layers(name, weight: MiniAppIcons.weight(of: name, requested: icon.weight)) ?? []
+        let size = CGFloat(icon.size ?? MiniAppNode.Icon.defaultSize)
+        ZStack {
+            ForEach(layers.indices, id: \.self) { index in
+                IconShape(elements: layers[index].path)
+                    .foregroundStyle(optional: icon.colors?[layers[index].role]?.color(tint: tint))
+                    .opacity(layers[index].opacity)
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+private struct IconShape: Shape {
+    let elements: [MiniAppPathElement]
+
+    func path(in rect: CGRect) -> Path {
+        let scale = min(rect.width, rect.height) / CGFloat(MiniAppIcons.grid)
+        func point(_ point: MiniAppPathElement.Point) -> CGPoint {
+            CGPoint(x: rect.minX + CGFloat(point.x) * scale, y: rect.minY + CGFloat(point.y) * scale)
+        }
+        var path = Path()
+        for element in elements {
+            switch element {
+            case .move(let to): path.move(to: point(to))
+            case .line(let to): path.addLine(to: point(to))
+            case .quad(let to, let control): path.addQuadCurve(to: point(to), control: point(control))
+            case .cubic(let to, let control1, let control2): path.addCurve(to: point(to), control1: point(control1), control2: point(control2))
+            case .close: path.closeSubpath()
+            }
+        }
+        return path
+    }
+}
+
+private struct ShapeNodeView: View {
+    let shape: MiniAppNode.Shape
+    let tint: Color
+
+    var body: some View {
+        switch shape.shape {
+        case .rectangle: styled(Rectangle())
+        case .roundedRectangle: styled(RoundedRectangle(cornerRadius: CGFloat(shape.cornerRadius ?? 0), style: .continuous))
+        case .capsule: styled(Capsule())
+        case .circle: styled(Circle())
+        }
+    }
+
+    private func styled(_ base: some InsettableShape) -> some View {
+        base.fill(shape.fill?.style(tint: tint) ?? AnyShapeStyle(ForegroundStyle()))
+            .overlay {
+                if let stroke = shape.stroke {
+                    base.strokeBorder(stroke.color(tint: tint), lineWidth: CGFloat(shape.lineWidth ?? 1))
+                }
+            }
+    }
+}
+
 private struct NodeModifiers: ViewModifier {
     let node: MiniAppNode
     let tint: Color
 
     func body(content: Content) -> some View {
         content
+            .fixedSize(node.fixedSize)
             .padding(node.padding.map { CGFloat($0) } ?? 0)
-            .frame(maxWidth: node.expand == true ? .infinity : nil, maxHeight: node.expand == true ? .infinity : nil)
+            .frame(maxWidth: node.expand?.horizontal == true ? .infinity : nil, maxHeight: node.expand?.vertical == true ? .infinity : nil)
+            .frame(node.frame)
             .background {
                 if let stack, let fill = stack.background {
                     RoundedRectangle(cornerRadius: CGFloat(stack.cornerRadius ?? 0)).fill(fill.style(tint: tint))
                 }
             }
             .foregroundStyle(optional: node.color?.color(tint: tint))
+            .offset(x: CGFloat(node.offset?.x ?? 0), y: CGFloat(node.offset?.y ?? 0))
+            .opacity(node.opacity ?? 1)
+            .layoutPriority(node.layoutPriority ?? 0)
     }
 
     private var stack: MiniAppNode.Stack? {
@@ -401,6 +484,45 @@ extension View {
 
     @ViewBuilder fileprivate func foregroundStyle(optional color: Color?) -> some View {
         if let color { foregroundStyle(color) } else { self }
+    }
+
+    @ViewBuilder fileprivate func monospacedDigit(_ enabled: Bool) -> some View {
+        if enabled { monospacedDigit() } else { self }
+    }
+
+    @ViewBuilder fileprivate func fixedSize(_ axes: MiniAppAxes?) -> some View {
+        if let axes, axes != .none { fixedSize(horizontal: axes.horizontal, vertical: axes.vertical) } else { self }
+    }
+
+    @ViewBuilder fileprivate func frame(_ frame: MiniAppFrame?) -> some View {
+        if let frame {
+            let alignment = frame.alignment?.alignment ?? .center
+            self.frame(width: frame.width.map { CGFloat($0) }, height: frame.height.map { CGFloat($0) }, alignment: alignment)
+                .frame(minWidth: frame.minWidth.map { CGFloat($0) }, maxWidth: frame.maxWidth?.points,
+                       minHeight: frame.minHeight.map { CGFloat($0) }, maxHeight: frame.maxHeight?.points, alignment: alignment)
+        } else {
+            self
+        }
+    }
+}
+
+private extension MiniAppFrameLength {
+    var points: CGFloat {
+        switch self {
+        case .points(let points): CGFloat(points)
+        case .infinity: .infinity
+        }
+    }
+}
+
+private extension MiniAppFontDesign {
+    var design: Font.Design {
+        switch self {
+        case .default: .default
+        case .rounded: .rounded
+        case .monospaced: .monospaced
+        case .serif: .serif
+        }
     }
 }
 

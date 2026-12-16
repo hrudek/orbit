@@ -144,6 +144,143 @@
       "file": "v2-inline-script-style.json",
       "valid": true,
       "note": "inline <script> and <style> are fine, whatever their text says"
+    },
+    {
+      "file": "v2-format-2-3.json",
+      "valid": true,
+      "note": "2.3: expand axes, frame, fixedSize, layoutPriority, offset, opacity, negative spacing, text and number options, icon, shape, switch"
+    },
+    {
+      "file": "v2-expand-bad-axis.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].expand",
+      "note": "2.3: expand is true, false, horizontal or vertical"
+    },
+    {
+      "file": "v2-frame-too-wide.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].frame.width",
+      "note": "2.3: frame lengths are 0 to 2000 points"
+    },
+    {
+      "file": "v2-fixed-size-false.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].fixedSize",
+      "note": "2.3: fixedSize is true, horizontal or vertical"
+    },
+    {
+      "file": "v2-layout-priority-out-of-range.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].layoutPriority",
+      "note": "2.3: layoutPriority is -10 to 10"
+    },
+    {
+      "file": "v2-offset-not-an-object.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].offset",
+      "note": "2.3: offset is an object with x and y"
+    },
+    {
+      "file": "v2-opacity-out-of-range.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].opacity",
+      "note": "2.3: opacity is 0 to 1"
+    },
+    {
+      "file": "v2-spacing-too-negative.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].spacing",
+      "note": "2.3: stack spacing is -40 or more"
+    },
+    {
+      "file": "v2-text-min-scale-too-small.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].minScale",
+      "note": "2.3: minScale is 0.3 to 1"
+    },
+    {
+      "file": "v2-text-monospaced-digit-not-bool.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].monospacedDigit",
+      "note": "2.3: monospacedDigit is a boolean"
+    },
+    {
+      "file": "v2-text-unknown-design.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].design",
+      "note": "2.3: design is default, rounded, monospaced or serif"
+    },
+    {
+      "file": "v2-number-size-out-of-range.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].size",
+      "note": "2.3: number size is 6 to 120 points"
+    },
+    {
+      "file": "v2-icon-unknown-name.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].name",
+      "note": "2.3: an icon name must be in docs/icons/icons.json"
+    },
+    {
+      "file": "v2-icon-glyph-weight.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].weight",
+      "note": "2.3: Orbit glyphs have only weight fill"
+    },
+    {
+      "file": "v2-icon-unknown-role.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].colors.sky",
+      "note": "2.3: icon colors are keyed by layer role"
+    },
+    {
+      "file": "v2-icon-template-text-key.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].name",
+      "note": "2.3: an icon {key} must hold icon names"
+    },
+    {
+      "file": "v2-icon-size-out-of-range.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].size",
+      "note": "2.3: icon size is 1 to 2000 points"
+    },
+    {
+      "file": "v2-shape-missing-shape.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0]",
+      "note": "2.3: a shape needs its shape"
+    },
+    {
+      "file": "v2-shape-negative-line-width.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].lineWidth",
+      "note": "2.3: lineWidth is 0 or more"
+    },
+    {
+      "file": "v2-switch-braced-value.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].value",
+      "note": "2.3: a switch value is a bare key"
+    },
+    {
+      "file": "v2-switch-no-cases.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].cases",
+      "note": "2.3: a switch needs at least one case"
+    },
+    {
+      "file": "v2-switch-undeclared-key.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].value",
+      "note": "2.3: a switch value must be in dataBindings"
+    },
+    {
+      "file": "v2-switch-interactive-case.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].cases.Sunny.type",
+      "note": "2.3: cases in widgets are read-only too"
     }
   ],
   "generated": [
