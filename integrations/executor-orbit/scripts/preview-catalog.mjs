@@ -19,6 +19,8 @@ for (const group of [...source.quantities, ...source.categories]) {
 }
 
 const file = new URL("icons/icons.json", docs);
-const { grid, icons } = read(existsSync(file) ? file : new URL("../test/icons.json", import.meta.url));
+const fixture = !existsSync(file);
+const { grid, icons } = read(fixture ? new URL("../test/icons.json", import.meta.url) : file);
+const license = fixture ? undefined : readFileSync(new URL("icons/PHOSPHOR-LICENSE.txt", docs), "utf8");
 for (const name in icons) icons[name] = deflateSync(JSON.stringify(icons[name])).toString("base64");
-writeFileSync(new URL("../preview/catalog.json", import.meta.url), JSON.stringify({ bindings, grid, icons }));
+writeFileSync(new URL("../preview/catalog.json", import.meta.url), JSON.stringify({ bindings, grid, icons, license }));

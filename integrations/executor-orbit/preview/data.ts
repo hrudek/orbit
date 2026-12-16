@@ -13,6 +13,7 @@ const examples: Record<string, number> = {
 
 const scene: Data = {
   "health.steps.today": 6843, "health.steps.goal": 10000, "health.steps.progress": 0.6843,
+  "weather.sunrise": "2026-12-16T08:30:00Z", "weather.sunset": "2026-12-16T16:25:00Z",
   "location.place": "Elmsted", "location.name": "Elmsted", "weather.temperature": 10,
   "weather.condition": "Meist sonnig", "weather.code": 1, "weather.symbol": "cloud.sun.fill",
   "weather.icon": "weather.partly-day", "weather.high": 11, "weather.low": 7,
@@ -51,30 +52,31 @@ export function samples(state: State = {}, overrides: Data = {}, now = "2026-12-
   return { ...data, ...scene, ...overrides, "date.now": now };
 }
 
-function numeric(value: number, style: string, symbol = ""): string {
-  const digits = (n: number, places = 0) => n.toLocaleString("en-US", {
-    minimumFractionDigits: places, maximumFractionDigits: places,
+function numeric(value: number, style: string, unit?: Binding): string {
+  const digits = (n: number, max = 0, min = 0) => n.toLocaleString("en-US", {
+    minimumFractionDigits: min, maximumFractionDigits: max,
   });
-  switch (style) {
+  const withUnit = (n: number, symbol: string, max = 1, min = 0) => digits(n, max, min) + "\u00a0" + symbol;
+  switch (unit?.display ?? style) {
     case "plain": return String(value);
-    case "decimal": return digits(value, 1);
-    case "percent": return digits(value * 100) + "%";
+    case "decimal": return digits(value, 1, 1);
+    case "percent": return digits(value * 100, unit ? 1 : 0) + "%";
     case "duration": {
-      const minutes = Math.round(value / 60);
-      return [Math.floor(minutes / 60) && Math.floor(minutes / 60) + " hr", minutes % 60 && minutes % 60 + " min"]
-        .filter(Boolean).join(", ") || "0 min";
+      const minutes = Math.round(Math.max(0, value) / 60);
+      const hours = Math.floor(minutes / 60);
+      return [hours && hours + " hr", minutes % 60 && minutes % 60 + " min"].filter(Boolean).join(", ") || "0 min";
     }
-    case "distance": return digits(value / 1000, 1) + " km";
-    case "height": return digits(value, 2) + " m";
-    case "length": return value < 1 ? digits(value * 100) + " cm" : digits(value, 2) + " m";
-    case "weight": return digits(value, 1) + " kg";
-    case "energy": return digits(value) + " kcal";
-    case "temperature": return digits(value, 1) + " °C";
-    case "speed": return digits(value * 3.6, 1) + " km/h";
-    case "water": return value < 1000 ? digits(value) + " ml" : digits(value / 1000, 1) + " l";
-    case "swimDistance": return digits(value) + " m";
-    case "depth": return digits(value, 1) + " m";
-    case "symbol": return digits(value) + " " + symbol;
+    case "distance": return withUnit(value / 1000, "km", 2);
+    case "height": return withUnit(value, "m", 2, 2);
+    case "length": return value < 1 ? withUnit(value * 100, "cm") : withUnit(value, "m", 2);
+    case "weight": return withUnit(value, "kg");
+    case "energy": return withUnit(value, "kcal", 0);
+    case "temperature": return withUnit(value, "°C");
+    case "speed": return withUnit(value * 3.6, "km/h");
+    case "water": return value < 1000 ? withUnit(value, "ml", 0) : withUnit(value / 1000, "l", 2);
+    case "swimDistance": return withUnit(value, "m", 0);
+    case "depth": return withUnit(value, "m");
+    case "symbol": return withUnit(value, unit!.symbol!);
     default: return digits(value);
   }
 }
@@ -83,8 +85,7 @@ export function format(data: Data, key: number | string, style = "plain"): strin
   const value = typeof key === "number" ? key : data[key];
   if (value == null) return "–";
   const binding = typeof key === "string" ? bindings[key] : undefined;
-  if (typeof value === "number") return style === "unit"
-    ? numeric(value, binding?.display ?? "count", binding?.symbol) : numeric(value, style);
+  if (typeof value === "number") return numeric(value, style, style === "unit" ? binding : undefined);
   if (binding?.kind !== "date") return value;
   const date = new Date(value);
   if (!Number.isFinite(date.valueOf())) return "–";

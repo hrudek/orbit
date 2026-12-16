@@ -80,11 +80,13 @@ export function fit(node: TextOptions, text: string, w: number, h: number, dynam
   };
   const limit = node.lineLimit ?? (number ? 1 : Infinity);
   const minScale = node.minScale ?? (number ? 0.5 : 1);
-  const natural = Math.max(...text.split("\n").map(line => width(font, line)));
+  const paragraphs = text.split("\n");
+  const widest = (lines: string[]) => lines.reduce((max, line) => Math.max(max, width(font, line)), 0);
+  const natural = widest(paragraphs);
   const lineHeight = size * 1.2;
   const capacity = Math.min(limit, Math.max(1, Math.floor(h / lineHeight + 1e-6)));
   let scale = 1;
-  const linesAt = (factor: number) => capacity === 1 ? text.split("\n") : wrap({ ...font, size: size * factor }, text, w);
+  const linesAt = (factor: number) => capacity === 1 ? paragraphs : wrap({ ...font, size: size * factor }, text, w);
   if (capacity === 1 && natural > w) scale = Math.max(minScale, w / natural);
   else if (minScale < 1 && linesAt(1).length > capacity) {
     let high = 1;
@@ -106,7 +108,7 @@ export function fit(node: TextOptions, text: string, w: number, h: number, dynam
     while (chars.length && used > w) used -= advance(font, chars.pop()!);
     lines[last] = used <= w ? chars.join("").trimEnd() + "…" : "";
   }
-  const measured = Math.max(...lines.map(line => width(font, line)));
+  const measured = widest(lines);
   return { font, text, lines, lineHeight, natural, truncated, minScale, scale,
     w: truncated ? Math.min(w, natural) : measured, h: lines.length * lineHeight };
 }

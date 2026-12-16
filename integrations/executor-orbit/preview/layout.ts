@@ -34,19 +34,23 @@ function dimension(node: Node, axis: Axis, offered: number) {
   const fixed = axis === "w" ? f.width : f.height;
   const min = axis === "w" ? f.minWidth : f.minHeight;
   const max = axis === "w" ? f.maxWidth : f.maxHeight;
-  const fill = max === "infinity" || axes(node.expand, axis);
   const upper = typeof max === "number" ? max : Infinity;
   const clamp = (n: number) => Math.min(upper, Math.max(min ?? 0, n));
-  const proposed = fixed ?? clamp(offered);
-  const padding = 2 * (node.padding ?? 0);
+  const flexible = clamp(offered);
+  const proposed = fixed ?? flexible;
+  const pad = node.padding ?? 0;
   return {
-    inner: axes(node.fixedSize, axis) ? Infinity : Math.max(0, proposed - padding),
-    outer(size: number) {
-      if (fixed !== undefined) return fixed;
-      const ideal = size + padding;
-      if (!Number.isFinite(proposed)) return clamp(ideal);
-      if (max !== undefined || fill) return min === undefined ? Math.max(proposed, ideal) : proposed;
-      return min === undefined ? ideal : Math.max(min, Math.min(ideal, proposed));
+    inner: axes(node.fixedSize, axis) ? Infinity : Math.max(0, proposed - 2 * pad),
+    place(size: number) {
+      const padded = size + 2 * pad;
+      const expanded = axes(node.expand, axis) && Number.isFinite(proposed) ? Math.max(proposed, padded) : padded;
+      const framed = fixed ?? expanded;
+      let outer = framed;
+      if (!Number.isFinite(flexible)) outer = clamp(framed);
+      else if (max !== undefined) outer = min === undefined ? Math.max(flexible, framed) : flexible;
+      else if (min !== undefined) outer = Math.max(min, Math.min(framed, flexible));
+      const origin = pad + (expanded - padded) / 2 + align(f.alignment, axis) * (outer - expanded);
+      return { outer, origin };
     },
   };
 }
@@ -105,7 +109,14 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
       const { child, suffix } = selected(node, data);
       if (child) children.push(prepare(child, path + suffix, parent));
     }
-    const label = node.type === "number" ? format(data, node.value!, node.format ?? "number") : template(data, node.text ?? "");
+    if (node.type === "gauge") {
+      const labels: Node[] = [];
+      if (node.symbol) labels.push({ type: "symbol", name: node.symbol });
+      if (node.text) labels.push({ type: "text", text: node.text, minScale: 0.5 });
+      children.push(prepare({ type: "vstack", spacing: 0, children: labels }, path + ".label", node.type));
+    }
+    const label = node.type === "number" ? format(data, node.value!, node.format ?? "number")
+      : node.type === "text" ? template(data, node.text!) : "";
     const cache = new Map<string, Box>();
     return offered => {
       const horizontal = dimension(node, "w", offered.w), vertical = dimension(node, "h", offered.h);
@@ -135,7 +146,16 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
           break;
         case "shape": cw = width; ch = height; break;
         case "progress": cw = width; ch = 4; break;
-        case "gauge": case "ring": cw = ch = node.size ?? Math.min(width, height); break;
+        case "ring": cw = ch = node.size ?? Math.min(width, height); break;
+        case "gauge": {
+          cw = ch = Math.min(width, height);
+          const inner = Math.max(0, cw - 16);
+          const label = children[0]({ w: inner, h: inner });
+          label.x = (cw - label.w) / 2;
+          label.y = (ch - label.h) / 2;
+          boxes = [label];
+          break;
+        }
         case "icon": cw = ch = node.size ?? 17; break;
         case "symbol": {
           const name = template(data, node.name ?? "");
@@ -145,11 +165,9 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
           break;
         }
       }
-      const outerW = horizontal.outer(cw), outerH = vertical.outer(ch);
-      const pad = node.padding ?? 0;
-      const start = (axis: Axis, delta: number) => pad + align(node.frame?.alignment, axis) * (delta - 2 * pad);
-      const content = { x: start("w", outerW - cw), y: start("h", outerH - ch), w: cw, h: ch };
-      const result = { x: 0, y: 0, w: outerW, h: outerH, content, text, node, path, children: boxes };
+      const x = horizontal.place(cw), y = vertical.place(ch);
+      const content = { x: x.origin, y: y.origin, w: cw, h: ch };
+      const result = { x: 0, y: 0, w: x.outer, h: y.outer, content, text, node, path, children: boxes };
       cache.set(key, result);
       return { ...result };
     };

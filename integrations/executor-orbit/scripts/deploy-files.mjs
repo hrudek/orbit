@@ -4,12 +4,12 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const include = ["index.ts", "design.ts", "package.ts", "validate.ts", "schema.ts", "README.md", "preview", "migrations", "skills"];
+const include = ["index.ts", "design.ts", "package.ts", "validate.ts", "schema.ts", "README.md", "migrations", "skills"];
 const walk = (path) =>
   readdirSync(path, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory() ? walk(join(path, entry.name)) : [join(path, entry.name)],
   );
-const files = include
+const files = [...include, "preview"]
   .flatMap((path) => (path.includes(".") ? [join(root, path)] : walk(join(root, path))))
   .map((path) => ({ path: relative(root, path), content: readFileSync(path, "utf8") }));
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));

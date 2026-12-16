@@ -40,3 +40,15 @@ test("higher priority text gets space first and leaves a fixed sibling its minim
   ] }, ideal * 1.5 + 10);
   assert.deepEqual(row.children.map(box => box.w), [ideal / 2, ideal, 10]);
 });
+
+test("the flexible frame aligns a fixed frame around the centered expanded view", () => {
+  const box = measure({ ...label, expand: "horizontal", frame: { width: 40, maxWidth: "infinity", alignment: "trailing" } });
+  assert.equal(box.w, 100);
+  assert.equal(box.content.x, 60 + (40 - ideal) / 2);
+});
+
+test("vertical fixedSize preserves wrapped height while horizontal fixedSize requests a single line", () => {
+  const text = { ...label, text: "AB AB", lineLimit: 2 };
+  assert.deepEqual(measure({ ...text, fixedSize: "vertical" }, ideal, 10).text?.lines, ["AB", "AB"]);
+  assert.deepEqual(measure({ ...text, fixedSize: "horizontal" }, ideal, 10).text?.lines, ["AB AB"]);
+});
