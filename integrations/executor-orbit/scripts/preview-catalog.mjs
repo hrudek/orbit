@@ -28,6 +28,7 @@ const sampleFile = new URL("fixtures/sample-data.json", docs);
 const shared = existsSync(sampleFile) ? read(sampleFile) : undefined;
 const now = shared?.now ?? "2026-12-16T16:00:00+01:00";
 const timeZone = shared?.timeZone ?? "Europe/Berlin";
+const locale = (shared?.locale ?? "de-DE").replace("_", "-");
 const defaults = shared?.defaults ?? { number: examples, date: now, symbolName: "star.fill", text: "Sample" };
 const samples = {};
 for (const [key, { kind, display, sfSymbol }] of Object.entries(bindings)) {
@@ -69,8 +70,8 @@ if (scene["weather.hour2.time"] !== "16:25") {
 Object.assign(samples, scene, { "location.place": "Elmsted", "location.name": "Elmsted" });
 
 const file = new URL("icons/icons.json", docs);
-const fixture = !existsSync(file);
-const { grid, icons } = read(fixture ? new URL("../test/icons.json", import.meta.url) : file);
-const license = fixture ? undefined : readFileSync(new URL("icons/PHOSPHOR-LICENSE.txt", docs), "utf8");
+if (!existsSync(file)) throw new Error("docs/icons/icons.json is missing; run node scripts/generate-icons.mjs at the repository root");
+const { grid, icons } = read(file);
+const license = readFileSync(new URL("icons/PHOSPHOR-LICENSE.txt", docs), "utf8");
 for (const name in icons) icons[name] = deflateSync(JSON.stringify(icons[name])).toString("base64");
-writeFileSync(new URL("../preview/catalog.json", import.meta.url), JSON.stringify({ bindings, grid, icons, license, samples, now, timeZone }));
+writeFileSync(new URL("../preview/catalog.json", import.meta.url), JSON.stringify({ bindings, grid, icons, license, samples, now, timeZone, locale }));

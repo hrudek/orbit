@@ -8,7 +8,7 @@ finds it with `appManagement.list` and downloads it with `apps.source`. This app
 | Tool | Kind | |
 |---|---|---|
 | `validate({ files })` | query | `{ valid, issues, designIssues, publicPaths }` for an Orbit app package (files `{ path, content }`), assembled with a placeholder id. Stores nothing. |
-| `preview({ files, families?, data?, now? })` | query | Returns `{ issues, previews }` with one PNG and measured findings per family. Accepts a complete `manifest` in place of `files`. |
+| `preview({ files, families?, data?, now?, locale? })` | query | Returns `{ issues, previews }` with one PNG and measured findings per family. Accepts a complete `manifest` in place of `files`. |
 
 Agents learn to build Orbit apps from the packaged skill
 [`skills/orbit-app/SKILL.md`](skills/orbit-app/SKILL.md), read with
@@ -29,7 +29,8 @@ return await tools.orbit.preview({
   files,
   families: ["systemSmall", "systemMedium"],
   data: { "location.place": "Elmsted", "weather.temperature": 10 },
-  now: "2026-12-16T16:00:00Z"
+  now: "2026-12-16T16:00:00Z",
+  locale: "de-DE"
 });
 ```
 
@@ -51,8 +52,11 @@ The tool uses synthetic values for every binding in `docs/data-bindings.json` an
 state initializers. The catalog builder uses `docs/fixtures/sample-data.json` when available.
 The preview scene includes a 16:25 sunset in fictional Elmsted. It reads no device data. Override any sample
 with a string, number or `null` for missing data. `now` sets the clock used by `date.now`. Dates
-use the sample time zone (Europe/Berlin), units are metric and the hour strip stays fixed unless
-overridden. State starts like the app's: numbers at 0 within `min` and `max`, flags as 1 or 0 and
+use the sample time zone (Europe/Berlin) and the hour strip stays fixed unless overridden.
+`locale` (BCP 47, default `de-DE` or the fixture's locale) formats dates, weekdays, times, numbers,
+percentages, durations and units the way the app does on a device with that region: `de-DE` gives
+"Mittwoch", "16.12.2026", "6.843" and metric units, `en-US` "Wednesday", "12/16/2026", "4:25 PM",
+"6,843" and US units. State starts like the app's: numbers at 0 within `min` and `max`, flags as 1 or 0 and
 lists empty with a `.count` of 0. A `switch` matches its value as that text.
 
 Validation errors populate `issues` and prevent rendering. A widget nested deeper than 12 levels or

@@ -72,7 +72,6 @@ export function render(manifest: Manifest, family: Family, data: Data) {
   return { family, width, height, image, findings };
 }
 
-// Validation and layout grow quickly with nesting, so oversized trees stop before either runs.
 export const limits = { depth: 12, nodes: 400 };
 function oversized(manifest: unknown): Issue | undefined {
   const widgets = (manifest as { widgets?: unknown } | null)?.widgets;
@@ -102,8 +101,8 @@ function packaged(files: unknown) {
   }
 }
 
-type Input = { files?: unknown; manifest?: unknown; data?: unknown; families?: readonly string[]; now?: string };
-export function preview({ files, manifest, data, families, now }: Input) {
+type Input = { files?: unknown; manifest?: unknown; data?: unknown; families?: readonly string[]; now?: string; locale?: string };
+export function preview({ files, manifest, data, families, now, locale }: Input) {
   const issues: Issue[] = [];
   const previews: ReturnType<typeof render>[] = [];
   const tooLarge = oversized(files === undefined ? manifest : packaged(files));
@@ -119,10 +118,17 @@ export function preview({ files, manifest, data, families, now }: Input) {
     issues.push({ path: "data", message: "expected a map of keys to strings, numbers or null" });
   }
   if (now !== undefined && !Number.isFinite(Date.parse(now))) issues.push({ path: "now", message: "expected an ISO date" });
+  if (locale !== undefined) {
+    try {
+      new Intl.Locale(locale);
+    } catch {
+      issues.push({ path: "locale", message: "expected a BCP 47 locale such as de-DE" });
+    }
+  }
   if (families?.some(f => !Object.hasOwn(sizes, f))) issues.push({ path: "families", message: "unknown widget family" });
   if (issues.length === 0) {
     const app = manifest as Manifest;
-    const values = samples(app.state, data as Data, now);
+    const values = samples(app.state, data as Data, now, locale);
     for (const family of Object.keys(sizes) as Family[]) {
       if (families ? families.includes(family) : app.widgets[family]) previews.push(render(app, family, values));
     }

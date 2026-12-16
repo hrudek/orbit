@@ -39,9 +39,6 @@ test("preview accepts packages and reports invalid inputs before rendering", () 
 });
 
 test("a strip of columns between spacers cuts the sunset time at default size, like the device", () => {
-  // The device screenshot: intrinsic columns flush with both edges, equal gaps, "16:25" cut to "16:…".
-  // SwiftUI offers each child of the HStack an equal share of what is left, least flexible first, so the
-  // spacers take as much as the text column, and the default 8 pt spacing sits beside every spacer.
   const columns: object[] = [];
   for (let i = 1; i <= 6; i++) {
     const hour = "weather.hour" + i;
@@ -89,7 +86,7 @@ test("sample values cover the catalog and honor state, clock, missing values and
   for (const key of Object.keys(bindings)) assert.ok(key in data && data[key] !== undefined, key);
   assert.equal(template(data, "{{{location.place}}} {date.now:time} {state.goal} {calendar.next.title}"), "{Paris} 09:13 42 –");
   assert.equal(samples()["location.place"], "Elmsted");
-  assert.equal(format({ "health.dietaryWater.today": 1500 }, "health.dietaryWater.today", "unit"), "1.5\u00a0l");
+  assert.equal(format({ "health.dietaryWater.today": 1500 }, "health.dietaryWater.today", "unit"), "1,5\u00a0l");
 });
 
 test("offset and negative spacing affect visible bounds, opacity affects contrast on a shape", () => {
@@ -146,7 +143,7 @@ test("state samples read like the app: flags as 1 or 0, numbers within min, list
 });
 
 test("dates follow the sample clock's time zone", () => {
-  assert.equal(template(samples({}, { "weather.sunset": "2026-12-16T15:25:00Z" }), "{weather.sunset:time} {date.now:date}"), "16:25 16/12/2026");
+  assert.equal(template(samples({}, { "weather.sunset": "2026-12-16T15:25:00Z" }), "{weather.sunset:time} {date.now:date}"), "16:25 16.12.2026");
 });
 
 test("rows are compared only across three or more repeated columns", () => {
@@ -196,4 +193,26 @@ test("deep or huge trees fail fast with an issue", () => {
   const wide = preview({ manifest: { ...reference, widgets: { systemSmall: { type: "vstack", children: Array.from({ length: 500 }, () => ({ type: "spacer" })) } } } });
   assert.match(wide.issues[0].message, /more than 400/);
   assert.ok(Date.now() - started < 1000);
+});
+
+test("the locale formats dates, numbers, durations and units like the device", () => {
+  const values = { "date.now": "2026-12-16T15:25:00Z", "health.steps.today": 6843, "health.sleep.asleep": 27120,
+    "health.steps.progress": 0.68, "health.workout.last.distance": 4200, "weather.temperature": 9.5 };
+  const text = "{date.now:weekday}|{date.now:date}|{date.now:time}|{health.steps.today:number}|{health.sleep.asleep:duration}|" +
+    "{health.steps.progress:percent}|{health.workout.last.distance:unit}|{weather.temperature}|{weather.temperature:unit}";
+  const at = (locale: string) => template(samples({}, values, values["date.now"], locale), text).split("|");
+  assert.deepEqual(at("de-DE"), ["Mittwoch", "16.12.2026", "16:25", "6.843", "7 Std., 32 Min.", "68\u00a0%", "4,2 km", "10", "10 °C"]);
+  assert.deepEqual(at("en-US"), ["Wednesday", "12/16/2026", "4:25 PM", "6,843", "7 hr, 32 min", "68%", "2.61 mi", "10", "49 °F"]);
+  assert.match(preview({ manifest: weather, locale: "no such locale!" }).issues[0].path, /locale/);
+});
+
+test("a valid tree near the limits previews every family quickly", () => {
+  const branch = (depth: number): object => depth === 0 ? { type: "text", text: "Hi there", size: 11, lineLimit: 1 }
+    : { type: depth % 2 ? "hstack" : "vstack", children: [branch(depth - 1), { type: "spacer" }, branch(depth - 1)] };
+  const tree = branch(7);
+  const started = Date.now();
+  const result = preview({ manifest: { ...reference, widgets: Object.fromEntries(Object.keys(sizes).map(f => [f, tree])) } });
+  assert.deepEqual(result.issues, []);
+  assert.equal(result.previews.length, 6);
+  assert.ok(Date.now() - started < 3000, `${Date.now() - started} ms`);
 });
