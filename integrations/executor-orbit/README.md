@@ -7,7 +7,8 @@ finds it with `appManagement.list` and downloads it with `apps.source`. This app
 
 | Tool | Kind | |
 |---|---|---|
-| `validate({ files })` | query | `{ valid, issues, designIssues, publicPaths }` for an Orbit app package (files `{ path, content }`), assembled with a placeholder id; stores nothing. |
+| `validate({ files })` | query | `{ valid, issues, designIssues, publicPaths }` for an Orbit app package (files `{ path, content }`), assembled with a placeholder id. Stores nothing. |
+| `preview({ files, families?, data?, now?, locale? })` | query | Returns `{ issues, previews }` with one PNG and measured findings per family. Accepts a complete `manifest` in place of `files`. |
 
 Agents learn to build Orbit apps from the packaged skill
 [`skills/orbit-app/SKILL.md`](skills/orbit-app/SKILL.md), read with
@@ -17,6 +18,70 @@ the format, the `window.orbit` bridge, design rules for the iPhone and the unfol
 with a mock bridge, deploying and reporting. `validate({ files })` checks such a package as the phone
 assembles it, with the design lint ([`package.ts`](package.ts)). How the iOS app talks to Executor is in
 [IOS-CLIENT.md](IOS-CLIENT.md).
+
+## Widget previews
+
+Call `tools.orbit.preview` with the same files as `validate`, or pass a complete manifest with its
+`id`. Return the image blocks intact from Executor so the agent sees each PNG.
+
+```js
+return await tools.orbit.preview({
+  files,
+  families: ["systemSmall", "systemMedium"],
+  data: { "location.place": "Elmsted", "weather.temperature": 10 },
+  now: "2026-12-16T16:00:00Z",
+  locale: "de-DE"
+});
+```
+
+Omit `families` for all declared layouts. Explicit requests use Orbit's fallback order from large
+to medium to small, then the app symbol and name. Accessories use their own layout or the app
+symbol. Inline combines the first visible SF Symbol with the visible text and numbers on one line.
+The iPhone 17-class profile follows the point sizes in `Orbit/MiniAppScreen.swift`. PNGs are 2×.
+
+| Family | Width (pt) | Height (pt) | Content inset (pt) |
+|---|---:|---:|---:|
+| systemSmall | 170 | 170 | 16 |
+| systemMedium | 364 | 170 | 16 |
+| systemLarge | 364 | 382 | 16 |
+| accessoryCircular | 76 | 76 | 0 |
+| accessoryRectangular | 172 | 76 | 0 |
+| accessoryInline | 257 | 26 | 0 |
+
+The tool uses synthetic values for every binding in `docs/data-bindings.json` and the manifest's
+state initializers. The catalog builder uses `docs/fixtures/sample-data.json` when available.
+The preview scene includes a 16:25 sunset in fictional Elmsted. It reads no device data. Override any sample
+with a string, number or `null` for missing data. `now` sets the clock used by `date.now`. Dates
+use the sample time zone (Europe/Berlin) and the hour strip stays fixed unless overridden.
+`locale` (BCP 47, default `de-DE` or the fixture's locale) formats dates, weekdays, times, numbers,
+percentages, durations and units the way the app does on a device with that region: `de-DE` gives
+"Mittwoch", "16.12.2026", "6.843" and metric units, `en-US` "Wednesday", "12/16/2026", "4:25 PM",
+"6,843" and US units. State starts like the app's: numbers at 0 within `min` and `max`, flags as 1 or 0 and
+lists empty with a `.count` of 0. A `switch` matches its value as that text.
+
+Validation errors populate `issues` and prevent rendering. A widget nested deeper than 12 levels or
+with more than 400 components is rejected before validation. Each entry in `previews` has `family`,
+`width`, `height`, `image` and `findings`. Each finding has a rule, severity, element path and
+measurements in points, scale factors or contrast ratios. Check the following before publishing.
+
+- `text-truncated` includes the rendered string, available and required widths and minimum scale.
+  A second pass lays the widget out at the xxxLarge Dynamic Type size, where each text style grows
+  by Apple's table (caption2 11 → 17 pt, large title 34 → 40 pt). Findings with `dynamicType: "xxxLarge"`
+  apply to that pass alone. Explicit point sizes stay fixed but can be squeezed by growing siblings.
+  The image shows the default size.
+- `widget-overflow`, `sibling-overlap` and `misaligned-row` identify edges, sibling intersections
+  (including offset descendants) and uneven baselines or heights across three or more repeated
+  columns. ZStack layering and overlap up to a negative stack spacing are intentional.
+- `widget-mask` reports text or icons whose ink the rounded corners or the circular accessory cut.
+- `tiny-text` uses the scaled size below 11 pt. `low-contrast` checks the background under the text
+  against 4.5:1 or 3:1 for large text (18 pt, or bold at 14 pt).
+- `sf-symbol-approximate` is informational. Neutral boxes estimate symbol bounds. Use `icon`
+  for actual paths and layer colors from `docs/icons/icons.json`.
+
+This is a layout estimate in dark appearance. It uses Inter advances, an estimated 1.2× line
+height, 8 pt default stack spacing and the wallpaper fallback. Rounded and serif designs use Inter.
+The rasterizer draws Latin and common punctuation, with a question mark for unsupported outlines.
+Confirm exact system typography, symbol bounds and system controls on the simulator or device.
 
 ## Validation
 
@@ -58,14 +123,24 @@ npm install --no-package-lock
 npm run check   # schema in sync, type check, node tests
 ```
 
+The check and deploy scripts build `preview/catalog.json` from the binding and icon catalogs.
+To regenerate the advance tables and compressed outlines with [Inter 4.1](https://github.com/rsms/inter/releases/tag/v4.1)
+([SIL Open Font License](preview/INTER-LICENSE.txt)), run the following in this directory.
+
+```sh
+curl -fLO https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip
+uv run --with fonttools==4.61.1 scripts/inter.py Inter-4.1.zip
+```
+
 ## Deploy
 
 The app is "Orbit" (slug `orbit`, id `app_f9bf8f54-459c-42c0-8bfb-5014618b0f41`) in the owner's
 organization. It is private (only the owner can call it), not published to Explore and keeps no data;
 [`migrations/`](migrations) drops the table an earlier version used.
 
-`scripts/deploy-files.mjs` prints the deployable files (no tests, scripts or dev dependencies) as
-`[{ path, content }]`. Write them into a directory and deploy it with the signed-in `executor` CLI
+`scripts/deploy-files.mjs` prints the deployable files as `[{ path, content }]`: `index.ts` and
+every local module it imports, license files beside them, the README, migrations and skills (no
+tests, scripts or dev dependencies). Write them into a directory and deploy it with the signed-in `executor` CLI
 (`npm i -g executor@beta`, `executor login`):
 
 ```sh

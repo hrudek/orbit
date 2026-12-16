@@ -1,5 +1,6 @@
-import { defineApp, json, object, query, router, type QueryContext } from "apps";
+import { array, string, defineApp, json, object, query, router, type QueryContext } from "apps";
 import { assemblePackage } from "./package.js";
+import { preview } from "./preview/index.js";
 
 const requirements = {};
 type Query = QueryContext<typeof requirements>;
@@ -21,9 +22,24 @@ export function checkPackage(files: unknown) {
   return { valid, issues, designIssues, publicPaths };
 }
 
+const previewWidgets = query(
+  {
+    description:
+      "Preview Orbit widgets from files (as for validate) or a complete manifest. Returns issues and previews with " +
+      "a PNG image and measured findings per family. Defaults to declared layouts and synthetic data. Optionally pass " +
+      "families, data (key to sample string, number or null), now (ISO date) and locale (BCP 47, default de-DE). Findings with dynamicType " +
+      "xxxLarge come from a second pass at the largest standard Dynamic Type size per text style. SF Symbols use placeholders. Stores nothing.",
+    input: object({
+      files: json().optional(), manifest: json().optional(), families: array(string()).optional(),
+      data: json().optional(), now: string().optional(), locale: string().optional(),
+    }),
+  },
+  async (_ctx: Query, input) => preview(input),
+);
+
 export default defineApp(requirements, {
   tools: router(
-    { validate: validatePackage },
+    { validate: validatePackage, preview: previewWidgets },
     {
       title: "Orbit",
       description: "The owner's personal iOS app Orbit.",
