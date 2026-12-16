@@ -268,6 +268,105 @@
     },
     "reminders.open.count": {
       "number": 5
+    },
+    "calendar.today.remaining": {
+      "number": 3
+    },
+    "calendar.tomorrow.count": {
+      "number": 2
+    },
+    "calendar.next.title": {
+      "text": "Teamrunde"
+    },
+    "calendar.next.start": {
+      "date": "2026-12-16T16:30:00+01:00"
+    },
+    "calendar.next.end": {
+      "date": "2026-12-16T17:00:00+01:00"
+    },
+    "calendar.next.location": {
+      "text": "Raum 2"
+    },
+    "calendar.next.calendar": {
+      "text": "Arbeit"
+    },
+    "calendar.next.color": {
+      "text": "#1E66F5"
+    },
+    "calendar.next2.title": {
+      "text": "Zahnarzt"
+    },
+    "calendar.next2.start": {
+      "date": "2026-12-16T18:00:00+01:00"
+    },
+    "calendar.next2.end": {
+      "date": "2026-12-16T18:45:00+01:00"
+    },
+    "calendar.next2.location": {
+      "text": "Lindenweg 4"
+    },
+    "calendar.next2.calendar": {
+      "text": "Privat"
+    },
+    "calendar.next2.color": {
+      "text": "#40A02B"
+    },
+    "calendar.next3.title": {
+      "text": "Abendessen mit Jo"
+    },
+    "calendar.next3.start": {
+      "date": "2026-12-16T19:30:00+01:00"
+    },
+    "calendar.next3.end": {
+      "date": "2026-12-16T21:00:00+01:00"
+    },
+    "calendar.next3.location": {
+      "text": "Elmsted"
+    },
+    "calendar.next3.calendar": {
+      "text": "Privat"
+    },
+    "calendar.next3.color": {
+      "text": "#40A02B"
+    },
+    "contacts.birthdays.count": {
+      "number": 3
+    },
+    "contacts.birthdays.next.name": {
+      "text": "Mira Koch"
+    },
+    "contacts.birthdays.next.date": {
+      "date": "2026-12-19T00:00:00+01:00"
+    },
+    "contacts.birthdays.next.days": {
+      "number": 3
+    },
+    "contacts.birthdays.next.age": {
+      "number": 34
+    },
+    "contacts.birthdays.next2.name": {
+      "text": "Paul Weber"
+    },
+    "contacts.birthdays.next2.date": {
+      "date": "2026-12-20T00:00:00+01:00"
+    },
+    "contacts.birthdays.next2.days": {
+      "number": 4
+    },
+    "contacts.birthdays.next2.age": {
+      "number": 41
+    },
+    "contacts.birthdays.next3.name": {
+      "text": "Lena Brandt"
+    },
+    "contacts.birthdays.next3.date": {
+      "date": "2026-12-28T00:00:00+01:00"
+    },
+    "contacts.birthdays.next3.days": {
+      "number": 12
+    },
+    "contacts.birthdays.next3.age": {
+      "number": 29
     }
   }
 }

@@ -1,0 +1,118 @@
+{
+  "formatVersion": 2,
+  "id": "steps-ring",
+  "name": "Schritte",
+  "symbol": "figure.walk",
+  "tint": "#A6E3A1",
+  "version": 1,
+  "summary": "Today's steps with a progress ring, Catppuccin Mocha (revision 2.3).",
+  "dataBindings": ["health.steps.today", "health.steps.goal", "health.steps.progress"],
+  "widgets": {
+    "background": "#1E1E2E",
+    "systemSmall": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "padding": 4,
+      "color": "#CDD6F4",
+      "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+      "children": [
+        {
+          "type": "hstack",
+          "alignment": "top",
+          "spacing": 0,
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 4,
+              "fixedSize": "horizontal",
+              "children": [
+                {"type": "icon", "name": "footprints", "weight": "fill", "size": 15, "color": "#A6E3A1"},
+                {"type": "text", "text": "Schritte", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6E3A1"}
+              ]
+            },
+            {"type": "spacer", "minLength": 0},
+            {
+              "type": "zstack",
+              "frame": {"width": 40, "height": 40},
+              "children": [{"type": "ring", "value": "health.steps.today", "goal": "health.steps.goal", "lineWidth": 6, "size": 40, "color": "#A6E3A1"}]
+            }
+          ]
+        },
+        {"type": "spacer", "minLength": 0},
+        {"type": "number", "value": "health.steps.today", "format": "number", "size": 40, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.6, "layoutPriority": 1},
+        {"type": "text", "text": "von {health.steps.goal:number}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "monospacedDigit": true}
+      ]
+    },
+    "systemMedium": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "padding": 4,
+      "color": "#CDD6F4",
+      "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "children": [
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 0,
+              "layoutPriority": 1,
+              "frame": {"maxHeight": "infinity", "alignment": "topLeading"},
+              "children": [
+                {
+                  "type": "hstack",
+                  "spacing": 4,
+                  "fixedSize": "horizontal",
+                  "children": [
+                    {"type": "icon", "name": "footprints", "weight": "fill", "size": 15, "color": "#A6E3A1"},
+                    {"type": "text", "text": "Schritte", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6E3A1"}
+                  ]
+                },
+                {"type": "spacer", "minLength": 0},
+                {"type": "number", "value": "health.steps.today", "format": "number", "size": 44, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.6, "layoutPriority": 1},
+                {"type": "text", "text": "von {health.steps.goal:number}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "monospacedDigit": true}
+              ]
+            },
+            {"type": "spacer", "minLength": 12},
+            {
+              "type": "zstack",
+              "frame": {"width": 110, "height": 110},
+              "children": [
+                {"type": "ring", "value": "health.steps.today", "goal": "health.steps.goal", "lineWidth": 12, "size": 110, "color": "#A6E3A1"},
+                {
+                  "type": "vstack",
+                  "spacing": 0,
+                  "children": [
+                    {"type": "text", "text": "{health.steps.progress:percent}", "size": 22, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true},
+                    {"type": "text", "text": "geschafft", "size": 11, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8"}
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "accessoryCircular": {"type": "gauge", "value": "health.steps.today", "goal": "health.steps.goal", "symbol": "figure.walk"},
+    "accessoryRectangular": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 4,
+      "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 4,
+          "children": [{"type": "icon", "name": "footprints", "weight": "fill", "size": 15}, {"type": "text", "text": "Schritte", "size": 15, "weight": "semibold", "lineLimit": 1}]
+        },
+        {"type": "text", "text": "{health.steps.today:number} von {health.steps.goal:number}", "size": 15, "weight": "regular", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.8},
+        {"type": "progress", "value": "health.steps.today", "goal": "health.steps.goal", "frame": {"maxWidth": "infinity"}}
+      ]
+    },
+    "accessoryInline": {"type": "hstack", "children": [{"type": "symbol", "name": "figure.walk"}, {"type": "text", "text": "{health.steps.today:number} Schritte"}]}
+  }
+}

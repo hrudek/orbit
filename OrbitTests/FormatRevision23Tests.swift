@@ -18,8 +18,15 @@ struct FormatRevision23Tests {
 
     static let icons = MiniAppIconStore(url: Fixtures.docURL("icons/icons.json"))
 
+    @Test(arguments: ["steps-ring", "calendar-agenda", "birthday-countdown", "lock-screen"])
+    func theWidgetRecipesDecodeValidateAndRoundTrip(recipe: String) throws {
+        let manifest = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/\(recipe).miniapp.json")))
+        #expect(MiniAppValidator.issues(in: manifest).isEmpty)
+        #expect(try MiniAppManifest.decode(manifest.encoded()) == manifest)
+    }
+
     @Test func theCatppuccinWeatherWidgetDecodesValidatesAndRoundTrips() throws {
-        let manifest = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/weather-catppuccin.miniapp.json")))
+        let manifest = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/weather.miniapp.json")))
         #expect(MiniAppValidator.issues(in: manifest).isEmpty)
         guard case .vstack(let medium)? = manifest.widgets.systemMedium?.content,
               case .hstack(let strip) = medium.children[2].content,

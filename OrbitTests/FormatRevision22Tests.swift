@@ -6,6 +6,10 @@ struct FormatRevision22Tests {
         try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/weather.miniapp.json")))
     }
 
+    static func legacyWeather() throws -> MiniAppManifest {
+        try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/weather-legacy.json")))
+    }
+
     static func issues(widget: String, bindings: [String] = ["weather.symbol", "weather.condition"], state: String = "") throws -> [String] {
         let json = """
         {"formatVersion": 2, "id": "w", "name": "W", "symbol": "cloud", "tint": "blue", "version": 1,
@@ -17,6 +21,24 @@ struct FormatRevision22Tests {
 
     @Test func theWeatherWidgetDecodesValidatesAndRoundTrips() throws {
         let manifest = try Self.weather()
+        #expect(MiniAppValidator.issues(in: manifest).isEmpty)
+        #expect(manifest.widgets.background == .color(.hex(0x1E1E2E)))
+        guard case .vstack(let medium)? = manifest.widgets.systemMedium?.content,
+              case .hstack(let top) = medium.children[0].content,
+              case .vstack(let now) = top.children[0].content,
+              case .text(let temperature) = now.children[1].content,
+              case .hstack(let inline)? = manifest.widgets.accessoryInline?.content,
+              case .symbol(let symbol) = inline.children[0].content else {
+            Issue.record("unexpected layout")
+            return
+        }
+        #expect(temperature.size == 28 && temperature.weight == .regular)
+        #expect(symbol.templateKey == "weather.symbol" && symbol.fallback == "cloud")
+        #expect(try MiniAppManifest.decode(manifest.encoded()) == manifest)
+    }
+
+    @Test func theLegacyWeatherWidgetDecodesValidatesAndRoundTrips() throws {
+        let manifest = try Self.legacyWeather()
         #expect(MiniAppValidator.issues(in: manifest).isEmpty)
         #expect(manifest.widgets.background == .gradient(.init(colors: [.hex(0x1E1E2E), .hex(0x181825)], direction: .vertical)))
         guard case .vstack(let medium)? = manifest.widgets.systemMedium?.content,

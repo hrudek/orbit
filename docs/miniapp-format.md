@@ -1217,8 +1217,14 @@ Orbit ships no apps; these examples are stored in Executor and reach the phone b
 Today's steps with the daily goal: [`examples/steps.miniapp.json`](examples/steps.miniapp.json).
 Today's water with +250/+500 ml quick logs and an undo: [`examples/water.miniapp.json`](examples/water.miniapp.json).
 Last night's sleep with stages and a weekly average: [`examples/sleep.miniapp.json`](examples/sleep.miniapp.json).
-A widget like the iOS Weather widget, with hourly columns, multicolor symbols and a dark gradient:
-[`examples/weather.miniapp.json`](examples/weather.miniapp.json). A minimal one:
+Widget recipes (revision 2.3), each with every family it suits, Lock Screen included:
+weather in Catppuccin Mocha with an hour strip [`examples/weather.miniapp.json`](examples/weather.miniapp.json),
+a step ring [`examples/steps-ring.miniapp.json`](examples/steps-ring.miniapp.json),
+an agenda [`examples/calendar-agenda.miniapp.json`](examples/calendar-agenda.miniapp.json),
+a birthday countdown [`examples/birthday-countdown.miniapp.json`](examples/birthday-countdown.miniapp.json)
+and a Lock Screen set [`examples/lock-screen.miniapp.json`](examples/lock-screen.miniapp.json).
+How to lay out widgets (canvas, height budget, type scale, alignment, colors) is in the Orbit skill's
+[Widgets](../integrations/executor-orbit/skills/orbit-app/SKILL.md#widgets) section. A minimal app:
 
 ```json
 {

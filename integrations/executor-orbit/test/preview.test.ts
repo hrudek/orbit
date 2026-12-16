@@ -8,7 +8,7 @@ import { layout } from "../preview/layout.js";
 import { reference } from "./reference.js";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
-const weather = read("../../docs/examples/weather.miniapp.json");
+const weather = read("../../docs/fixtures/weather-legacy.json");
 const steps = read("../../docs/examples/steps.miniapp.json");
 
 test("preview renders each requested family to a 2x PNG, including medium fallback for large", () => {

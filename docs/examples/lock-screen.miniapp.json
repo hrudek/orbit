@@ -1,0 +1,48 @@
+{
+  "formatVersion": 2,
+  "id": "lock-screen",
+  "name": "Sperrbildschirm",
+  "symbol": "lock.fill",
+  "tint": "white",
+  "version": 1,
+  "summary": "Lock Screen set: a step gauge, the next event and the weather in one line (revision 2.3).",
+  "dataBindings": [
+    "health.steps.today",
+    "health.steps.goal",
+    "calendar.next.start",
+    "calendar.next.title",
+    "calendar.next.location",
+    "weather.symbol",
+    "weather.temperature",
+    "weather.high",
+    "weather.low"
+  ],
+  "widgets": {
+    "accessoryCircular": {"type": "gauge", "value": "health.steps.today", "goal": "health.steps.goal", "symbol": "figure.walk"},
+    "accessoryRectangular": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 4,
+          "children": [
+            {"type": "icon", "name": "calendar-blank", "weight": "fill", "size": 15},
+            {"type": "text", "text": "{calendar.next.start:weekday} {calendar.next.start:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.8}
+          ]
+        },
+        {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.8},
+        {"type": "text", "text": "{calendar.next.location}", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "minScale": 0.8}
+      ]
+    },
+    "accessoryInline": {
+      "type": "hstack",
+      "children": [
+        {"type": "symbol", "name": "{weather.symbol}", "fallback": "cloud"},
+        {"type": "text", "text": "{weather.temperature:number}° · H: {weather.high:number}° T: {weather.low:number}°"}
+      ]
+    }
+  }
+}

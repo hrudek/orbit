@@ -1,6 +1,6 @@
 ---
 name: orbit-app
-description: Build an app, dashboard or widget for Orbit, the owner's iPhone app ("build an app / a dashboard / a widget for Orbit or my iPhone"). An Orbit app is its own Executor app named "Orbit · <Name>" with orbit.json and ui/index.html; the phone downloads it and runs it offline. The package layout, creating, committing and deploying it with the Executor CLI or tools.executor.appManagement, the manifest (layouts, widgets, data keys, actions, state), the window.orbit bridge, design rules for the iPhone and the unfolded iPhone Duo, a test harness with a mock bridge, validation with tools.orbit.validate, and how to report back.
+description: Build an app, dashboard or widget for Orbit, the owner's iPhone app ("build an app / a dashboard / a widget for Orbit or my iPhone"). An Orbit app is its own Executor app named "Orbit · <Name>" with orbit.json and ui/index.html; the phone downloads it and runs it offline. The package layout, creating, committing and deploying it with the Executor CLI or tools.executor.appManagement, the manifest (layouts, widgets, data keys, actions, state), the window.orbit bridge, design rules for the iPhone and the unfolded iPhone Duo, a test harness with a mock bridge, validation with tools.orbit.validate, widget craft (canvas, height budget, type scale, alignment, colors, recipes) with a mandatory tools.orbit.preview loop, and how to report back.
 ---
 
 # Build an Orbit app
@@ -134,7 +134,8 @@ program → `commit` with `expected: source.revision.commit` → `deploy` with t
 **Validate before every deploy:** `tools.orbit.validate({ files })` with every file of the package as
 `{ path, content }` assembles it as the phone does and returns `{ valid, issues, designIssues, publicPaths }`.
 Fix every issue and every design `error`. Deploy only a valid package: the phone skips an invalid one and
-keeps the last working version.
+keeps the last working version. A package with widgets also goes through the [widget build loop](#build-loop-mandatory)
+with `tools.orbit.preview` before it is deployed.
 
 ## 3. The page
 
@@ -390,7 +391,8 @@ does: the page must still start and show a calm hint where online data would be.
 file that does not exist fails every run.
 
 A package without `web` (a formatVersion 1 layout or a widget-only item) has no page: the harness checks
-`orbit.json`, prints `NO PAGE` and exits 0 without a browser. Check such a package with `tools.orbit.validate`.
+`orbit.json`, prints `NO PAGE` and exits 0 without a browser. Check such a package with `tools.orbit.validate`
+and its widgets with the [widget build loop](#build-loop-mandatory).
 
 `harness.mjs`:
 
@@ -715,8 +717,292 @@ End with a short message the owner reads:
 - the Executor app name and id, and the version you deployed;
 - what you tested (harness on all five runs, or only validation because it printed
   `NOT TESTED`) and what passed, plus any design warnings you kept and why;
+- for widgets: the families you built, that the preview showed no findings (or which you kept and why), and
+  the acceptance checklist's result;
 - anything that does not work yet or needs the network, and any Orbit change the app would need (new
   bridge call, data source, native feature), one line each.
+
+## Widgets
+
+Home and Lock Screen widgets are declarative ([Components](#components)), never HTML. Build every widget
+with the loop below and start from the closest [recipe](#recipes); do not deploy a widget you have not
+looked at in the preview.
+
+### Build loop (mandatory)
+
+1. **Plan** one idea per family (see [What each family shows](#what-each-family-shows)) and write the
+   [height budget](#height-budget) for each family down before you write JSON.
+2. **Write** the widgets, starting from a recipe. Translate every label into the language of the request.
+3. **Validate:** `tools.orbit.validate({ files })`; fix every issue.
+4. **Preview:** `tools.orbit.preview({ files, data })` returns `{ issues, previews }`, one entry per
+   declared family with `family`, `width`, `height`, `image` (a 2× PNG) and `findings`. Return the
+   images from `execute` intact so you see them, and **look at every PNG**. Pass `data` (key → string,
+   number or `null` for missing) with the longest realistic values in the request's language: a long
+   place or event name, `-12` degrees, five-digit step counts, a missing optional key. Fix every
+   finding: `text-truncated`, `widget-overflow`, `sibling-overlap`, `misaligned-row`, `widget-mask`,
+   `tiny-text`, `low-contrast`. `sf-symbol-approximate` only says the preview draws an SF Symbol as a
+   neutral box: prefer `icon` for colored glyphs, so the preview shows the real shape and colors. The
+   preview is a layout estimate (Inter for SF Pro, dark appearance), close but not pixel-exact. Repeat
+   from 2 until it is clean.
+5. **Check** the [acceptance list](#acceptance-checklist): every answer must be yes.
+6. **Deploy** ([2. Create, change and deploy](#2-create-change-and-deploy)).
+
+If `tools.orbit.preview` does not exist yet, check the budget and alignment rules by hand and say in your
+report that the widgets were not previewed.
+
+### Canvas
+
+Sizes in points; the system adds a 16 pt margin on each side of Home Screen widgets. The preview renders
+the large phones; on 6.1-inch phones every family is about 7 % smaller, so keep about 8 pt of slack.
+
+| Family | Large phones | 6.1-inch phones | Content area (large phones) |
+|---|---|---|---|
+| `systemSmall` | 170 × 170 | 158 × 158 | 138 × 138 |
+| `systemMedium` | 364 × 170 | 338 × 158 | 332 × 138 |
+| `systemLarge` | 364 × 382 | 338 × 354 | 332 × 350 |
+| `accessoryCircular` | 76 × 76 | 72 × 72 | the whole circle, no margin |
+| `accessoryRectangular` | 172 × 76 | 160 × 72 | the whole box, no margin |
+| `accessoryInline` | one line, about 25 characters | | |
+
+The recipes add `padding: 4` on the root (20 pt from the edge in all), like Apple's own widgets.
+
+### Height budget
+
+Sum the fixed heights of every row plus every stack spacing; the sum must fit the content height with
+slack. A text line is about 1.2 × its size: 11 → 13, 13 → 16, 15 → 18, 17 → 20, 22 → 26, 28 → 34,
+34 → 41, 48 → 57 pt. Icons take their `size`; fixed `frame` heights count as written. Example for the
+weather medium widget (content 138 − 8 padding = 130):
+
+```
+head: place 18 + temperature 34              = 52
+strip: time 16 + 2 + glyph row 21 + 2 + temp 16 = 57 (frame height 57)
+fixed total 109 ≤ 130 → 21 pt left for the Spacer between head and strip
+```
+
+When the sum does not fit, drop a row or a family's detail; never shrink text below 11 pt.
+
+### Type scale
+
+| Role | Size | Weight | Color |
+|---|---|---|---|
+| Hero number (temperature, count, days) | 28–48 | `regular` (`semibold` with `design: "rounded"` for counts) | text |
+| Title, name, place | 15 | `semibold` | text |
+| Label, column header, meta | 13 | `semibold` | muted |
+| Smallest allowed | 11 | `semibold` | muted |
+| Lock Screen rectangular lines | 15 | first line `semibold`, others `regular` | `secondary` for the last |
+
+Never `ultraLight`, `thin` or `light` for heroes: they fade on the Home Screen's tinted and clear styles.
+Set `size` explicitly in widgets (fixed points, predictable layout) instead of `style`.
+
+### Alignment and layout rules
+
+- **Pin the root.** The system centers widget content, and `expand: true` centers too. Give the root stack
+  `"frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" }` and
+  `"alignment": "leading"`. Pin a column inside a row the same way with `frame` and `alignment`, never with
+  `expand`.
+- **One leading edge.** Everything in the left column starts at the same x; do not mix centered and leading
+  text in one column.
+- **Columns flush left and right.** Repeated columns (hours, days) go in an `hstack` with `spacing: 0` and
+  `expand: "horizontal"`, with `{ "type": "spacer", "minLength": 0 }` *between* columns only: none before
+  the first and none after the last, so the first column is flush left and the last flush right. Give
+  every text in a column `fixedSize: true`; never `expand` a column.
+- **Fixed-height rows.** Put every glyph of a repeated row in a `zstack` with `frame: { "height": 21 }` (for
+  17 pt glyphs) and fix the strip's height (`frame: { "height": 57 }`), so rows stay aligned even when a
+  glyph is missing or smaller.
+- **A Spacer takes a share before text does.** In `text + spacer + text`, SwiftUI offers each flexible
+  child an equal share first, so a long label truncates although the row has room. Give short constant
+  texts `fixedSize: "horizontal"` and the important text `layoutPriority: 1`; when both sides hold
+  variable text (place and condition), give both columns `layoutPriority: 1`, so only the spacer
+  shrinks. The same holds vertically: a multi-line text in a column with a `spacer` needs
+  `layoutPriority: 1` to keep its lines.
+- **Spacers expand.** Several spacers in one stack split the free space. Use stack `spacing` for fixed
+  gaps and exactly one `spacer` where the slack should go.
+- **Numbers.** `monospacedDigit: true` on every number that changes, so columns and widths stay put.
+- **One line.** `lineLimit: 1` on every text, plus `minScale` 0.8–0.87 on names and conditions that vary
+  in length. A deliberate two-line title is the only exception.
+- **Baselines.** Stacks align frames, not baselines. For a big number next to a small unit, use
+  `alignment: "bottom"` and lift the small text by about 0.24 × the difference in drawn size:
+  `offset: { "y": -8 }` for 15 pt next to 48 pt.
+- **Heroes keep their size.** `number` (and text with `minScale`) also shrinks to fit a short height, down
+  to its `minScale` (0.5 for `number`), and a stack squeezes it against a `spacer`. Give the hero
+  `layoutPriority: 1` (or `minScale: 1` when it is short) and budget its full height.
+
+### Color rules
+
+- A widget with its own `widgets.background` sets the palette's text color as `color` on the root, and
+  every muted text uses the palette's muted color: never rely on `primary` or `secondary` on a custom fill.
+- Color glyphs by meaning (role), not decoration: sun and sunrise yellow, sunset peach, moon lavender,
+  rain sapphire, clouds in the text color, one accent per widget for its subject (steps green, birthdays
+  pink, calendar red/blue).
+- Text below 18 pt needs 4.5:1 contrast to its background, larger text 3:1.
+- Theme palettes ([Catppuccin](https://catppuccin.com/palette), MIT) as exact hexes:
+
+| Role | Mocha (dark) | Latte (light) |
+|---|---|---|
+| background (base) | `#1E1E2E` | `#EFF1F5` |
+| deeper background (mantle, crust) | `#181825`, `#11111B` | `#E6E9EF`, `#DCE0E8` |
+| text | `#CDD6F4` | `#4C4F69` |
+| muted text | `#A6ADC8` (subtext0) | `#5C5F77` (subtext1; subtext0 fails 4.5:1) |
+| separators, tracks (surface0) | `#313244` | `#CCD0DA` |
+| yellow / peach / red | `#F9E2AF` / `#FAB387` / `#F38BA8` | `#DF8E1D` / `#FE640B` / `#D20F39` |
+| green / sapphire / blue | `#A6E3A1` / `#74C7EC` / `#89B4FA` | `#40A02B` / `#209FB5` / `#1E66F5` |
+| lavender / mauve / pink | `#B4BEFE` / `#CBA6F7` / `#F5C2E7` | `#7287FD` / `#8839EF` / `#EA76CB` |
+
+Without a requested theme, leave `widgets.background` out (the system background follows light and dark
+mode) and use `primary`, `secondary` and the app's `tint`.
+
+### What each family shows
+
+- **Small:** one idea. A label row, the hero value, one or two meta lines. No lists.
+- **Medium:** the idea plus a strip or a second column: hourly columns, a ring, the next three items.
+- **Large:** the medium content plus a list or detail rows (icon, label, trailing value).
+- **Lock Screen** (`accessory*`): monochrome. iOS draws it in one tone over the wallpaper: colors turn
+  into shades of white and `widgets.background` is not drawn. A stack `background` is drawn, but as a
+  white or gray block, so leave backgrounds out; build hierarchy with weight and `secondary`.
+  Circular: a `gauge`, or an icon over one short number. Rectangular: up to three lines, first one
+  `semibold`. Inline: one short line; only the first SF `symbol` and the text show.
+
+**Missing data:** a missing value shows as `–`, both when there is nothing (a count of 0) and when the
+key is missing (no permission yet, no data). Plan an empty state for both. `switch` on the count key and
+show a short message for `0` ("Keine Geburtstage in 30 Tagen"), and hide list rows beyond the count with
+cases for the small counts. A `switch` draws its `default` for a missing key, so it cannot tell a
+missing key from other values yet: write labels that still read well with `–`, and say in your report
+which keys have no empty state.
+
+Declare every family the idea suits (Lock Screen too, where a glance is useful); large falls back to
+medium and medium to small, so a missing large shows the medium layout stretched.
+
+### Icons
+
+Use `icon` for glyphs: Orbit's weather glyphs (`weather.partly-day`, …, with role colors) and the
+Phosphor set (`footprints`, `drop`, `cake`, `calendar-blank`, `sun-horizon`, `umbrella`, `clock`,
+`navigation-arrow`, …; weights `regular`, `fill`, `bold`). Use `weight: "fill"` at small sizes. Use an
+SF `symbol` only where only SF Symbols work: `accessoryInline` and a `gauge`'s `symbol`.
+
+### Anti-patterns
+
+- `expand: true` on the root or a column (centers it) instead of a pinned `frame`.
+- `expand` on hour or day columns, or spacers around columns that also expand: uneven gaps, edges not flush.
+- A spacer before the first or after the last column.
+- `text + spacer + text` without `fixedSize` or `layoutPriority`: truncated labels with room to spare.
+- Several spacers for fixed gaps: the layout floats apart in large.
+- Thin, ultraLight or light weights for heroes; text under 11 pt; sizes from `style` in widgets.
+- A hero `number` next to a `spacer` without `layoutPriority: 1`: it can shrink down to half its size.
+- Glyph rows without a fixed height; symbols in an unbounded row; colored glyphs with SF `symbol`.
+- `primary` text on a custom dark or light fill; muted colors under 4.5:1.
+- Colors or more than three lines on the Lock Screen; any stack `background` there, light ones above all
+  (they turn into a white block).
+- English labels ("High", "Steps") in a German request, or the other way round; recipe labels left
+  untranslated.
+- More than one idea in a small widget, or a large widget that only scales the medium one up.
+
+### Acceptance checklist
+
+Answer each with yes before you deploy; fix and preview again on any no.
+
+1. Did you write a height budget per family, and does it fit with slack?
+2. Does `tools.orbit.validate` report no issues?
+3. Did you look at every family's PNG from `tools.orbit.preview`, with long sample values and with empty and
+   missing data? The preview draws the large phones only: does each row also fit the smallest canvases
+   (158 × 158 small, 338 × 158 medium)? That is 12 pt narrower for small and 26 pt narrower for medium.
+4. Are there zero findings except `sf-symbol-approximate`?
+5. Is the root pinned top leading, with one leading edge in each column?
+6. Are repeated columns flush left and right, with aligned rows?
+7. Is every text one line (or a deliberate two), at least 11 pt, with monospaced digits for changing numbers?
+8. Is every glyph colored by its role, and does every text reach 4.5:1 (3:1 from 18 pt)?
+9. Does each family show one idea at its size, and are the Lock Screen families monochrome without backgrounds?
+10. Is every label in the language of the request?
+
+### Recipes
+
+Complete, validated items in the Orbit repository (MIT), checked with `tools.orbit.preview`. Fetch the one
+you need, keep its structure and change data, labels (they are German) and colors:
+`https://raw.githubusercontent.com/hrudek/orbit/main/docs/examples/<file>`.
+
+| File | Kind | Families |
+|---|---|---|
+| `weather.miniapp.json` | Weather, Catppuccin Mocha, hour strip with sunset column | small, medium, large, circular, rectangular, inline |
+| `steps-ring.miniapp.json` | Single stat with progress ring | small, medium, circular gauge, rectangular, inline |
+| `calendar-agenda.miniapp.json` | List / agenda, Catppuccin Latte | small, medium, large, rectangular, inline |
+| `birthday-countdown.miniapp.json` | Countdown with `switch` for today / tomorrow and an empty state | small, medium, circular, rectangular, inline |
+| `lock-screen.miniapp.json` | Lock Screen set: gauge, 3-line event, one-line weather | circular, rectangular, inline |
+
+The weather medium widget, the reference layout. `G(key)` stands for the glyph
+`{ "type": "icon", "name": "{key}", "fallback": "weather.cloud", "size": 17, "colors": C }` with
+`C = { "cloud": "#CDD6F4", "sun": "#F9E2AF", "moon": "#B4BEFE", "rain": "#74C7EC", "snow": "#CDD6F4",
+"fog": "#A6ADC8", "bolt": "#F9E2AF", "sunrise": "#F9E2AF", "sunset": "#FAB387" }`; write it out in full.
+
+```json
+"background": "#1E1E2E",
+"systemMedium": { "type": "vstack", "alignment": "leading", "spacing": 0, "padding": 4, "color": "#CDD6F4",
+  "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" }, "children": [
+  { "type": "hstack", "alignment": "top", "spacing": 0, "children": [
+    { "type": "vstack", "alignment": "leading", "spacing": 0, "layoutPriority": 1, "children": [
+      { "type": "hstack", "spacing": 4, "children": [
+        { "type": "text", "text": "{location.place}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.87 },
+        { "type": "icon", "name": "navigation-arrow", "weight": "fill", "size": 17 } ] },
+      { "type": "text", "text": "{weather.temperature:number}°", "size": 28, "weight": "regular", "lineLimit": 1, "monospacedDigit": true } ] },
+    { "type": "spacer", "minLength": 8 },
+    { "type": "vstack", "alignment": "trailing", "spacing": 6, "layoutPriority": 1, "children": [
+      { "type": "hstack", "spacing": 4, "frame": { "height": 21 }, "children": [ G(weather.icon),
+        { "type": "text", "text": "{weather.condition}", "size": 13, "weight": "semibold", "lineLimit": 1, "minScale": 0.8 } ] },
+      { "type": "text", "text": "H: {weather.high:number}° T: {weather.low:number}°", "size": 13, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true } ] } ] },
+  { "type": "spacer", "minLength": 0 },
+  { "type": "hstack", "spacing": 0, "expand": "horizontal", "frame": { "height": 57 }, "children": [
+    { "type": "vstack", "spacing": 2, "children": [
+      { "type": "text", "text": "{weather.hour1.time}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "fixedSize": true },
+      { "type": "zstack", "frame": { "height": 21 }, "children": [ G(weather.hour1.icon) ] },
+      { "type": "text", "text": "{weather.hour1.temperature:number}°", "size": 13, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true, "fixedSize": true } ] },
+    { "type": "spacer", "minLength": 0 },
+    "… the same column for hour2, then a spacer, … up to hour6 (no spacer after it)"
+  ] } ] }
+```
+
+`weather.hour1` is the current hour; Orbit inserts sunrise and sunset as their own columns (time `16:25`,
+glyph `weather.sunset`). In English, write `H: … L: …`.
+
+A row with a fixed-width trailing value (large widgets, lists):
+
+```json
+{ "type": "hstack", "spacing": 8, "frame": { "height": 30 }, "children": [
+  { "type": "icon", "name": "sun-horizon", "weight": "fill", "size": 17, "color": "#FAB387" },
+  { "type": "text", "text": "Sonnenuntergang", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "layoutPriority": 1 },
+  { "type": "spacer", "minLength": 8 },
+  { "type": "text", "text": "{weather.sunset:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true } ] }
+```
+
+A ring with a centered value (`ring` draws its own track in a faint tone of its color):
+
+```json
+{ "type": "zstack", "frame": { "width": 110, "height": 110 }, "children": [
+  { "type": "ring", "value": "health.steps.today", "goal": "health.steps.goal", "lineWidth": 12, "size": 110, "color": "#A6E3A1" },
+  { "type": "vstack", "spacing": 0, "children": [
+    { "type": "text", "text": "{health.steps.progress:percent}", "size": 22, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true },
+    { "type": "text", "text": "geschafft", "size": 11, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8" } ] } ] }
+```
+
+A value that reads differently for special cases (`switch` on the number as text):
+
+```json
+{ "type": "switch", "value": "contacts.birthdays.next.days",
+  "cases": { "0": { "type": "text", "text": "Heute", "size": 15, "weight": "semibold", "lineLimit": 1 },
+             "1": { "type": "text", "text": "Morgen", "size": 15, "weight": "semibold", "lineLimit": 1 } },
+  "default": { "type": "text", "text": "in {contacts.birthdays.next.days:number} Tagen", "size": 15, "weight": "semibold", "lineLimit": 1 } }
+```
+
+A Lock Screen set (no `background`, no colors):
+
+```json
+"accessoryCircular": { "type": "gauge", "value": "health.steps.today", "goal": "health.steps.goal", "symbol": "figure.walk" },
+"accessoryRectangular": { "type": "vstack", "alignment": "leading", "spacing": 0,
+  "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" }, "children": [
+  { "type": "text", "text": "{calendar.next.start:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true },
+  { "type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.8 },
+  { "type": "text", "text": "{calendar.next.location}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.8, "color": "secondary" } ] },
+"accessoryInline": { "type": "hstack", "children": [
+  { "type": "symbol", "name": "{weather.symbol}", "fallback": "cloud" },
+  { "type": "text", "text": "{weather.temperature:number}° · H: {weather.high:number}° T: {weather.low:number}°" } ] }
+```
 
 ## Manifest
 
@@ -742,22 +1028,31 @@ All fields except `summary`, `state` and `web` are required. `layout` is require
   makes the widget look transparent: it shows the Home Screen wallpaper behind it once the user has
   calibrated it in Orbit, and `fallback` (or the default background) until then. Use white text on it.
 
-No other fields are allowed, in the manifest or in a component.
+No other fields are allowed, in the manifest or in a component. A layout or widget may nest at most 12
+levels deep and hold at most 400 components.
 
 ## Components
 
-Every component has `type`, and may set `padding` (points), `color` and `expand` (`true` fills
-the space).
+Every component has `type`, and may set `padding` (points), `color`, `expand` (`true`,
+`"horizontal"` or `"vertical"`: fill that space, centered) and the layout options `frame` (`{ width,
+height, minWidth, maxWidth, minHeight, maxHeight, alignment }`, `maxWidth`/`maxHeight` also
+`"infinity"`), `fixedSize` (`true`, `"horizontal"`, `"vertical"`: ideal size, never truncated there),
+`layoutPriority` (-10 to 10), `offset` (`{ x, y }`, draws moved without changing the layout) and
+`opacity` (0 to 1), applied like SwiftUI modifiers in this order: fixedSize, padding, expand, frame,
+background, color, offset, opacity, layoutPriority.
 
 | `type` | Fields (required in bold) |
 |---|---|
-| `vstack`, `hstack`, `zstack` | **`children`**, `spacing`, `alignment`, `background` (a fill), `cornerRadius` |
-| `text` | **`text`** (a template), `style`, `weight`, `alignment`, `lineLimit`, `size` (6–120 points, overrides `style`) |
-| `number` | **`value`** (operand), `format`, `style`, `weight` |
+| `vstack`, `hstack`, `zstack` | **`children`**, `spacing` (down to -40), `alignment`, `background` (a fill), `cornerRadius` |
+| `text` | **`text`** (a template), `style`, `weight`, `alignment`, `lineLimit`, `size` (6–120 points, overrides `style`), `minScale` (0.3–1), `monospacedDigit`, `design` (`default`, `rounded`, `monospaced`, `serif`) |
+| `number` | **`value`** (operand), `format`, `style`, `weight`, `size`, `minScale`, `monospacedDigit`, `design` |
 | `ring` | **`value`**, **`goal`** (operands), `lineWidth`, `size` |
 | `progress` | **`value`**, **`goal`** |
 | `gauge` | **`value`**, **`goal`**, `text`, `symbol`: the lock screen gauge |
 | `symbol` | **`name`**, `style`, `size`, `renderingMode`, `colors`, `fallback` |
+| `icon` | **`name`**, `weight`, `size` (default 17), `colors` (layer role → color), `fallback` (default `question`) |
+| `shape` | **`shape`** (`rectangle`, `roundedRectangle`, `capsule`, `circle`), `fill`, `stroke`, `lineWidth`, `cornerRadius`: fills its space, size it with `frame` |
+| `switch` | **`value`** (a data key or `state.<name>`, no braces), **`cases`** (text → component), `default` |
 | `spacer` | `minLength` |
 | `divider` | – |
 
@@ -769,6 +1064,15 @@ the space).
   `fallback` (default `questionmark`) is drawn while the key has no value. `renderingMode`: `monochrome`
   (default, in `color`), `hierarchical`, `multicolor` (the symbol's own colors, such as a yellow sun), or
   `palette` with `colors`: 1 to 3 colors for its layers.
+- Icon `name`: one of Orbit's weather glyphs (`weather.clear-day`, `weather.clear-night`, `weather.partly-day`,
+  `weather.partly-night`, `weather.cloud`, `weather.fog`, `weather.drizzle`, `weather.rain`, `weather.snow`,
+  `weather.storm`, `weather.sunrise`, `weather.sunset`; weight `fill` only; layer roles `cloud`, `sun`,
+  `moon`, `rain`, `snow`, `fog`, `bolt`, `sunrise`, `sunset`), a [Phosphor](https://phosphoricons.com)
+  icon name (role `main`; weights `regular`, `bold`, `fill`), or exactly `{key}`
+  for a key marked "icon" (`{weather.icon}`, `{weather.hour1.icon}`). A role without an entry in `colors`
+  draws in `color`.
+- `switch` reads its value as text (whole numbers without decimals, flags as `1`/`0`) and draws the matching
+  case, else `default`, else nothing.
 - `alignment`: `leading`, `center`, `trailing`, `top`, `bottom`, `topLeading`, `topTrailing`, `bottomLeading`, `bottomTrailing`.
 
 Interactive components (in `layout` only, never in `widgets`):
@@ -791,35 +1095,6 @@ A fill (`widgets.background`, a stack's `background`) is a color, or a gradient
 `{ "colors": ["#1E1E2E", "#181825"], "direction": "vertical" }` with 2 to 4 colors and `direction`
 `vertical` (default), `horizontal` or `diagonal`. On a dark fill, set `"color": "white"` on the root
 stack so text stays readable in light mode.
-
-An iOS-Weather-style medium widget (the whole item is `docs/examples/weather.miniapp.json` in the Orbit
-repo): place and a thin 42-point temperature top left, the condition symbol top right, six hourly
-columns below.
-
-```json
-"widgets": {
-  "background": { "colors": ["#1E1E2E", "#181825"] },
-  "systemMedium": { "type": "vstack", "spacing": 8, "color": "white", "children": [
-    { "type": "hstack", "alignment": "top", "children": [
-      { "type": "vstack", "alignment": "leading", "spacing": 0, "children": [
-        { "type": "text", "text": "{location.place}", "style": "subheadline", "weight": "semibold" },
-        { "type": "text", "text": "{weather.temperature:number}°", "size": 42, "weight": "thin" } ] },
-      { "type": "spacer" },
-      { "type": "vstack", "alignment": "trailing", "spacing": 2, "children": [
-        { "type": "symbol", "name": "{weather.symbol}", "fallback": "cloud", "renderingMode": "multicolor", "size": 18 },
-        { "type": "text", "text": "{weather.condition}", "style": "caption", "weight": "semibold" },
-        { "type": "text", "text": "H: {weather.high:number}° T: {weather.low:number}°", "style": "caption", "weight": "semibold" } ] } ] },
-    { "type": "hstack", "spacing": 0, "children": [
-      { "type": "vstack", "spacing": 6, "expand": true, "children": [
-        { "type": "text", "text": "{weather.hour1.time}", "style": "caption2", "weight": "semibold" },
-        { "type": "symbol", "name": "{weather.hour1.symbol}", "fallback": "cloud", "renderingMode": "multicolor", "size": 17 },
-        { "type": "text", "text": "{weather.hour1.temperature:number}°", "style": "subheadline", "weight": "semibold" } ] }
-    ] } ] }
-}
-```
-
-The bottom row repeats the column for `weather.hour2` … `weather.hour6`. A sunset or sunrise in the
-next hours takes a column of its own (`sunset.fill`, time `16:26`), as in the iOS widget.
 
 ## Templates
 
