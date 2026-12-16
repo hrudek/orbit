@@ -741,8 +741,9 @@ looked at in the preview.
    number or `null` for missing) with the longest realistic values in the request's language: a long
    place or event name, `-12` degrees, five-digit step counts, a missing optional key. Preview a second
    time with every key in `dataBindings` set to `null` (no permission yet) and, for lists, a third time with
-   the count keys at `0`. Fix every
-   finding: `text-truncated`, `widget-overflow`, `sibling-overlap`, `misaligned-row`, `widget-mask`,
+   the count keys at `0`. For a widget that changes by date, pass `now` (an ISO date) to see its special
+   days: `tools.orbit.preview({ files, now: "2026-12-24T09:00:00+01:00" })` for "Heute" and
+   `now: "2026-12-25T09:00:00+01:00"` for "Frohes Fest". Fix every finding: `text-truncated`, `widget-overflow`, `sibling-overlap`, `misaligned-row`, `widget-mask`,
    `tiny-text`, `low-contrast`. `sf-symbol-approximate` only says the preview draws an SF Symbol as a
    neutral box: prefer `icon` for colored glyphs, so the preview shows the real shape and colors. The
    preview is a layout estimate (Inter for SF Pro, dark appearance), close but not pixel-exact. Repeat
@@ -763,8 +764,10 @@ Decide these before you write JSON, and start from the closest [recipe](#recipes
    and sits at the bottom left of a small widget, under a 13 pt label row with an icon in the subject's
    accent. Everything else is meta (13–15 pt, muted).
 2. **The second idea for medium and large.** What a glance at a wider canvas adds: the advent doors, the
-   week strip, the next three events, the hourly strip. Medium puts the hero column on the left (about
-   100 pt wide) and the second idea on the right; large adds a list or detail rows below. Repeated cells
+   week strip, the next three events, the hourly strip. Medium puts the hero column on the left and the
+   second idea on the right. Make the hero column as wide as its longest line at its size (the label row
+   with its icon, the date line) plus a few points, then check in the preview that nothing truncates:
+   German labels such as "Bis Heiligabend" need 115–125 pt (the advent example uses 124); large adds a list or detail rows below. Repeated cells
    come from a [`repeat`](#computed-values-and-repetition), not from copies.
 3. **The height budget.** Content height is 130 pt for small and medium (138 minus the root's padding)
    and 342 pt for large. Label row 16 + hero 57 (48 pt) + one meta line 16 = 89 leaves 41 pt for the
@@ -777,7 +780,7 @@ Decide these before you write JSON, and start from the closest [recipe](#recipes
    (accent vs surface0), today by an outline or a pill, never by color alone at low contrast.
 5. **The Lock Screen variants.** The same hero, monochrome: circular a `gauge` or an icon over the
    number (`8`), rectangular three lines (label `semibold`, the hero, a date in `secondary`), inline one
-   short line under 25 characters (`Heiligabend: 8 Tage`, `Mi, 16. Dez · KW 51`).
+   short line of about 20 characters, so it fits at the largest text size (`Noch 8 Tage`, `Mi, 16. Dez · KW 51`).
 6. **The special days and the empty state.** What the widget shows on the day itself (`Heute`), the day
    after (`Frohes Fest`), at 0 and without data or permission ([Missing data](#what-each-family-shows)).
 
@@ -897,7 +900,9 @@ mode) and use `primary`, `secondary` and the app's `tint`.
   `semibold`. Inline: one short line; only the first SF `symbol` and the text show.
 
 **Missing data:** a template shows a missing value as `–`, so a widget without permission or data
-reads "in – Tagen". Plan two empty states, and never let a `–` reach the screen:
+reads "in – Tagen". Plan three empty states, and never let a `–` reach the screen in a sentence or a
+row. The only exception is the circular Lock Screen widget, where a lone `–` under the icon is the
+placeholder for the number:
 
 - *No permission or no data yet:* give the top-level `switch` a `missing` component that says what to
   do ("Kontakte in Orbit freigeben"), or show a hint with `"when": "=not has('calendar.today.count')"`.
@@ -918,7 +923,8 @@ open. Write an [expression](#expressions) after `=` in an operand, a switch `val
 and as `{=…}` in a template:
 
 - Countdown: `"value": "=daysUntil(nextDate(12, 24))"`; date line `{=day()}. {=monthName(month())}`;
-  `KW {=week()}`; plural `{=n == 1 ? 'Tag' : 'Tage'}`; fallback `x ?? 0`.
+  `KW {=week()}`; plural `{=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'}`; fallback
+  `"value": "=health.steps.today ?? 0"`.
 - Special days with `when`: `"when": "=daysUntil(nextDate(12, 24)) == 0"` for "Heute ist Heiligabend",
   `"=month() == 12 and day() > 24"` for "Frohes Fest". A component whose `when` is false takes no space.
 - Repeated cells: a `repeat` draws its `item` `count` times (1 to 60) as a row, a column
@@ -933,7 +939,8 @@ and as `{=…}` in a template:
   shape's `fill` or `stroke`:
   `"fill": "=index + 1 < day() ? '#CBA6F7' : index + 1 == 24 ? '#F38BA8' : '#313244'"` (past doors mauve,
   the 24th red, future ones surface0; the advent example also checks `month() == 12`),
-  `"stroke": "=index + 1 == day() ? '#CDD6F4' : '#313244'"` (today outlined),
+  `"stroke": "=index + 1 == day() ? '#CDD6F4' : '#313244'"` (today outlined; the other doors get an outline
+  in their own fill color, because an expression must return a color and cannot return "no outline"),
   `"background": "=index + 1 == weekday() ? '#CBA6F7' : '#1E1E2E'"` (today's pill),
   `"color": "=index == 6 ? '#F38BA8' : '#CDD6F4'"` (red Sunday). Return only color names or `#RRGGBB`;
   anything else draws the default.
@@ -984,8 +991,8 @@ Answer each with yes before you deploy; fix and preview again on any no.
 8. Is every glyph colored by its role, and does every text reach 4.5:1 (3:1 from 18 pt)?
 9. Does each family show one idea at its size, and are the Lock Screen families monochrome without backgrounds?
 10. Is every label in the language of the request?
-11. Does every family show a real empty state (a `missing` component, `has()` or a `0` case), never a `–`
-    in a sentence or a row of dashes?
+11. Does every family show a real empty state (a `missing` component, `has()` or a `0` case), with no `–`
+    except a lone placeholder number in `accessoryCircular`?
 
 ### Recipes
 
@@ -1076,7 +1083,8 @@ A Lock Screen set (no `background`, no colors):
   "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" }, "children": [
   { "type": "text", "text": "{calendar.next.start:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true },
   { "type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.8 },
-  { "type": "text", "text": "{calendar.next.location}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.8, "color": "secondary" } ] },
+  { "type": "text", "text": "{calendar.next.location}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.8, "color": "secondary",
+    "when": "=has('calendar.next.location')" } ] },
 "accessoryInline": { "type": "hstack", "children": [
   { "type": "symbol", "name": "{weather.symbol}", "fallback": "cloud" },
   { "type": "text", "text": "{weather.temperature:number}° · H: {weather.high:number}° T: {weather.low:number}°" } ] }
