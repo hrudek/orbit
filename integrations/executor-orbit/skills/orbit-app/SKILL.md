@@ -730,15 +730,18 @@ looked at in the preview.
 
 ### Build loop (mandatory)
 
-1. **Plan** one idea per family (see [What each family shows](#what-each-family-shows)) and write the
-   [height budget](#height-budget) for each family down before you write JSON.
+1. **Plan** one idea per family ([Design from a description](#design-from-a-description),
+   [What each family shows](#what-each-family-shows)) and write the [height budget](#height-budget) for each
+   family down before you write JSON.
 2. **Write** the widgets, starting from a recipe. Translate every label into the language of the request.
 3. **Validate:** `tools.orbit.validate({ files })`; fix every issue.
 4. **Preview:** `tools.orbit.preview({ files, data })` returns `{ issues, previews }`, one entry per
    declared family with `family`, `width`, `height`, `image` (a 2× PNG) and `findings`. Return the
    images from `execute` intact so you see them, and **look at every PNG**. Pass `data` (key → string,
    number or `null` for missing) with the longest realistic values in the request's language: a long
-   place or event name, `-12` degrees, five-digit step counts, a missing optional key. Fix every
+   place or event name, `-12` degrees, five-digit step counts, a missing optional key. Preview a second
+   time with every key in `dataBindings` set to `null` (no permission yet) and, for lists, a third time with
+   the count keys at `0`. Fix every
    finding: `text-truncated`, `widget-overflow`, `sibling-overlap`, `misaligned-row`, `widget-mask`,
    `tiny-text`, `low-contrast`. `sf-symbol-approximate` only says the preview draws an SF Symbol as a
    neutral box: prefer `icon` for colored glyphs, so the preview shows the real shape and colors. The
@@ -749,6 +752,37 @@ looked at in the preview.
 
 If `tools.orbit.preview` does not exist yet, check the budget and alignment rules by hand and say in your
 report that the widgets were not previewed.
+
+### Design from a description
+
+A request names a subject ("Weihnachts-Countdown", "Kalenderblatt", "Schritte heute"), rarely a layout.
+Decide these before you write JSON, and start from the closest [recipe](#recipes):
+
+1. **The hero value.** The one thing the owner reads from across the room: the days left, today's date,
+   the step count, the temperature. It gets the largest text (34–48 pt, `regular` or rounded `semibold`)
+   and sits at the bottom left of a small widget, under a 13 pt label row with an icon in the subject's
+   accent. Everything else is meta (13–15 pt, muted).
+2. **The second idea for medium and large.** What a glance at a wider canvas adds: the advent doors, the
+   week strip, the next three events, the hourly strip. Medium puts the hero column on the left (about
+   100 pt wide) and the second idea on the right; large adds a list or detail rows below. Repeated cells
+   come from a [`repeat`](#computed-values-and-repetition), not from copies.
+3. **The height budget.** Content height is 130 pt for small and medium (138 minus the root's padding)
+   and 342 pt for large. Label row 16 + hero 57 (48 pt) + one meta line 16 = 89 leaves 41 pt for the
+   spacer in small; a 4-row grid of 28 pt cells with 6 pt gaps takes 130 pt, a whole medium column.
+   Write the sums down ([Height budget](#height-budget)).
+4. **The palette.** One background, one text color, one muted color and one accent that means the
+   subject (Christmas: green tree, red for the 24th; calendar: red weekday, mauve for today; steps:
+   green). Take them from the [Catppuccin table](#color-rules); a dark theme (Mocha) suits
+   evening and festive subjects, a light one (Latte) agendas. Past and future items differ by fill
+   (accent vs surface0), today by an outline or a pill, never by color alone at low contrast.
+5. **The Lock Screen variants.** The same hero, monochrome: circular a `gauge` or an icon over the
+   number (`8`), rectangular three lines (label `semibold`, the hero, a date in `secondary`), inline one
+   short line under 25 characters (`Heiligabend: 8 Tage`, `Mi, 16. Dez · KW 51`).
+6. **The special days and the empty state.** What the widget shows on the day itself (`Heute`), the day
+   after (`Frohes Fest`), at 0 and without data or permission ([Missing data](#what-each-family-shows)).
+
+The [advent calendar](#recipes) and the [Kalenderblatt](#recipes) are worked answers to the two example
+requests: open them before you design a countdown or a date widget.
 
 ### Canvas
 
@@ -862,15 +896,52 @@ mode) and use `primary`, `secondary` and the app's `tint`.
   Circular: a `gauge`, or an icon over one short number. Rectangular: up to three lines, first one
   `semibold`. Inline: one short line; only the first SF `symbol` and the text show.
 
-**Missing data:** a missing value shows as `–`, both when there is nothing (a count of 0) and when the
-key is missing (no permission yet, no data). Plan an empty state for both. `switch` on the count key and
-show a short message for `0` ("Keine Geburtstage in 30 Tagen"), and hide list rows beyond the count with
-cases for the small counts. A `switch` draws its `default` for a missing key, so it cannot tell a
-missing key from other values yet: write labels that still read well with `–`, and say in your report
-which keys have no empty state.
+**Missing data:** a template shows a missing value as `–`, so a widget without permission or data
+reads "in – Tagen". Plan two empty states, and never let a `–` reach the screen:
+
+- *No permission or no data yet:* give the top-level `switch` a `missing` component that says what to
+  do ("Kontakte in Orbit freigeben"), or show a hint with `"when": "=not has('calendar.today.count')"`.
+- *Nothing there* (a count of `0`): a case `"0"` with a short message ("Keine Geburtstage in 30 Tagen").
+- *Fewer items than rows:* hide each row with `"when": "=has('calendar.next2.title')"`, and an optional
+  line such as a location with `"when": "=has('calendar.next.location')"`.
+
+The [birthday](#recipes) and [agenda](#recipes) recipes show all three.
 
 Declare every family the idea suits (Lock Screen too, where a glance is useful); large falls back to
 medium and medium to small, so a missing large shows the medium layout stretched.
+
+### Computed values and repetition
+
+Compute a value on the phone when it follows from the date, a data key or `state`, so the widget stays
+right offline and without a data key: days until a date, the week number, a week strip, which doors are
+open. Write an [expression](#expressions) after `=` in an operand, a switch `value`, a `color` or `when`,
+and as `{=…}` in a template:
+
+- Countdown: `"value": "=daysUntil(nextDate(12, 24))"`; date line `{=day()}. {=monthName(month())}`;
+  `KW {=week()}`; plural `{=n == 1 ? 'Tag' : 'Tage'}`; fallback `x ?? 0`.
+- Special days with `when`: `"when": "=daysUntil(nextDate(12, 24)) == 0"` for "Heute ist Heiligabend",
+  `"=month() == 12 and day() > 24"` for "Frohes Fest". A component whose `when` is false takes no space.
+- Repeated cells: a `repeat` draws its `item` `count` times (1 to 60) as a row, a column
+  (`"direction": "vertical"`) or a grid (`"columns": 6`, `rowSpacing`); expressions in the item read
+  `index` from 0. A grid of 24 doors is `"count": 24, "columns": 6`. The item counts once per cell toward
+  the 400 components, so a 6-component cell in a 24-cell grid costs 144; a computed count counts as 60.
+  No interactive components inside.
+- Week strip from Monday: `"count": 7`, the name `{=weekdayName(index + 1, 'short')}`, the date
+  `{=day(addDays(today(), index + 1 - weekday()))}`, today where `index + 1 == weekday()` (`weekday()` is
+  1 for Monday to 7 for Sunday).
+- Per-item looks: a computed color instead of a `switch` per cell, on `color`, a stack's `background`, a
+  shape's `fill` or `stroke`:
+  `"fill": "=index + 1 < day() ? '#CBA6F7' : index + 1 == 24 ? '#F38BA8' : '#313244'"` (past doors mauve,
+  the 24th red, future ones surface0; the advent example also checks `month() == 12`),
+  `"stroke": "=index + 1 == day() ? '#CDD6F4' : '#313244'"` (today outlined),
+  `"background": "=index + 1 == weekday() ? '#CBA6F7' : '#1E1E2E'"` (today's pill),
+  `"color": "=index == 6 ? '#F38BA8' : '#CDD6F4'"` (red Sunday). Return only color names or `#RRGGBB`;
+  anything else draws the default.
+- Data present or not: `has('key')` is true while a key has data (also for 0); pair it with `when` and a
+  switch's `missing` ([Missing data](#what-each-family-shows)).
+
+Keep expressions short (500 characters at most) and repeat the same subexpression rather than building
+long chains. The [advent calendar](#recipes) and the [Kalenderblatt](#recipes) use all of the above.
 
 ### Icons
 
@@ -902,9 +973,10 @@ Answer each with yes before you deploy; fix and preview again on any no.
 
 1. Did you write a height budget per family, and does it fit with slack?
 2. Does `tools.orbit.validate` report no issues?
-3. Did you look at every family's PNG from `tools.orbit.preview`, with long sample values and with empty and
-   missing data? The preview draws the large phones only: does each row also fit the smallest canvases
-   (158 × 158 small, 338 × 158 medium)? That is 12 pt narrower for small and 26 pt narrower for medium.
+3. Did you look at every family's PNG from `tools.orbit.preview`, with long sample values, with every key
+   `null` and with counts at `0`? The preview draws the large phones only: does each row also fit the
+   smallest canvases (158 × 158 small, 338 × 158 medium)? That is 12 pt narrower for small and 26 pt
+   narrower for medium.
 4. Are there zero findings except `sf-symbol-approximate`?
 5. Is the root pinned top leading, with one leading edge in each column?
 6. Are repeated columns flush left and right, with aligned rows?
@@ -912,6 +984,8 @@ Answer each with yes before you deploy; fix and preview again on any no.
 8. Is every glyph colored by its role, and does every text reach 4.5:1 (3:1 from 18 pt)?
 9. Does each family show one idea at its size, and are the Lock Screen families monochrome without backgrounds?
 10. Is every label in the language of the request?
+11. Does every family show a real empty state (a `missing` component, `has()` or a `0` case), never a `–`
+    in a sentence or a row of dashes?
 
 ### Recipes
 
@@ -923,8 +997,10 @@ you need, keep its structure and change data, labels (they are German) and color
 |---|---|---|
 | `weather.miniapp.json` | Weather, Catppuccin Mocha, hour strip with sunset column | small, medium, large, circular, rectangular, inline |
 | `steps-ring.miniapp.json` | Single stat with progress ring | small, medium, circular gauge, rectangular, inline |
-| `calendar-agenda.miniapp.json` | List / agenda, Catppuccin Latte | small, medium, large, rectangular, inline |
-| `birthday-countdown.miniapp.json` | Countdown with `switch` for today / tomorrow and an empty state | small, medium, circular, rectangular, inline |
+| `calendar-agenda.miniapp.json` | List / agenda, Catppuccin Latte; rows hidden with `has()`, empty states without access or events | small, medium, large, rectangular, inline |
+| `birthday-countdown.miniapp.json` | Countdown with `switch` for today / tomorrow, a `0` case and a `missing` state | small, medium, circular, rectangular, inline |
+| `advent-countdown.miniapp.json` | Countdown computed from the date, 24-door `repeat` grid with computed colors | small, medium, circular, rectangular, inline |
+| `kalenderblatt.miniapp.json` | Date page: week number, week strip from Monday, today on a pill, Sunday red | small, medium, circular, rectangular, inline |
 | `lock-screen.miniapp.json` | Lock Screen set: gauge, 3-line event, one-line weather | circular, rectangular, inline |
 
 The weather medium widget, the reference layout. `G(key)` stands for the glyph
@@ -981,13 +1057,15 @@ A ring with a centered value (`ring` draws its own track in a faint tone of its 
     { "type": "text", "text": "geschafft", "size": 11, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8" } ] } ] }
 ```
 
-A value that reads differently for special cases (`switch` on the number as text):
+A value that reads differently for special cases (`switch` on the number as text, `missing` without
+permission or data):
 
 ```json
 { "type": "switch", "value": "contacts.birthdays.next.days",
   "cases": { "0": { "type": "text", "text": "Heute", "size": 15, "weight": "semibold", "lineLimit": 1 },
              "1": { "type": "text", "text": "Morgen", "size": 15, "weight": "semibold", "lineLimit": 1 } },
-  "default": { "type": "text", "text": "in {contacts.birthdays.next.days:number} Tagen", "size": 15, "weight": "semibold", "lineLimit": 1 } }
+  "default": { "type": "text", "text": "in {contacts.birthdays.next.days:number} Tagen", "size": 15, "weight": "semibold", "lineLimit": 1 },
+  "missing": { "type": "text", "text": "Kontakte in Orbit freigeben", "size": 15, "weight": "semibold", "lineLimit": 2, "color": "#A6ADC8" } }
 ```
 
 A Lock Screen set (no `background`, no colors):
@@ -1039,7 +1117,8 @@ height, minWidth, maxWidth, minHeight, maxHeight, alignment }`, `maxWidth`/`maxH
 `"infinity"`), `fixedSize` (`true`, `"horizontal"`, `"vertical"`: ideal size, never truncated there),
 `layoutPriority` (-10 to 10), `offset` (`{ x, y }`, draws moved without changing the layout) and
 `opacity` (0 to 1), applied like SwiftUI modifiers in this order: fixedSize, padding, expand, frame,
-background, color, offset, opacity, layoutPriority.
+background, color, offset, opacity, layoutPriority. `when` (an [expression](#expressions)) hides the
+component and its space while it is false or has no value: `"when": "=has('calendar.next2.title')"`.
 
 | `type` | Fields (required in bold) |
 |---|---|
@@ -1052,11 +1131,13 @@ background, color, offset, opacity, layoutPriority.
 | `symbol` | **`name`**, `style`, `size`, `renderingMode`, `colors`, `fallback` |
 | `icon` | **`name`**, `weight`, `size` (default 17), `colors` (layer role → color), `fallback` (default `question`) |
 | `shape` | **`shape`** (`rectangle`, `roundedRectangle`, `capsule`, `circle`), `fill`, `stroke`, `lineWidth`, `cornerRadius`: fills its space, size it with `frame` |
-| `switch` | **`value`** (a data key or `state.<name>`, no braces), **`cases`** (text → component), `default` |
+| `switch` | **`value`** (a data key, `state.<name>` or an expression, no braces), **`cases`** (text → component), `default`, `missing` |
+| `repeat` | **`count`** (1–60 or an expression), **`item`**, `columns`, `direction` (`horizontal`, `vertical`), `spacing`, `rowSpacing`, `alignment` |
 | `spacer` | `minLength` |
 | `divider` | – |
 
-- Operand: a number is a constant; a string is a numeric data key, such as `"health.steps.today"`.
+- Operand: a number is a constant; a string is a numeric data key, such as `"health.steps.today"`, or an
+  expression such as `"=dayOfYear()"`.
 - `style`: `largeTitle`, `title`, `title2`, `title3`, `headline`, `subheadline`, `body`, `callout`, `footnote`, `caption`, `caption2`.
 - `weight`: `ultraLight`, `thin`, `light`, `regular`, `medium`, `semibold`, `bold`, `heavy`, `black`.
 - Symbol `name`: an SF Symbol name, or exactly `{key}` for a key marked "SF Symbol" under [Data keys](#data-keys)
@@ -1072,7 +1153,10 @@ background, color, offset, opacity, layoutPriority.
   for a key marked "icon" (`{weather.icon}`, `{weather.hour1.icon}`). A role without an entry in `colors`
   draws in `color`.
 - `switch` reads its value as text (whole numbers without decimals, flags as `1`/`0`) and draws the matching
-  case, else `default`, else nothing.
+  case, else `default`, else nothing. While the value has no data (no permission, nothing recorded, `state`
+  not set) it draws `missing` instead, if set.
+- `repeat` draws `item` once per `index` from 0 to `count` − 1: a row, a column with `"direction": "vertical"`,
+  or a grid with `columns` where every cell keeps its place.
 - `alignment`: `leading`, `center`, `trailing`, `top`, `bottom`, `topLeading`, `topTrailing`, `bottomLeading`, `bottomTrailing`.
 
 Interactive components (in `layout` only, never in `widgets`):
@@ -1096,10 +1180,14 @@ A fill (`widgets.background`, a stack's `background`) is a color, or a gradient
 `vertical` (default), `horizontal` or `diagonal`. On a dark fill, set `"color": "white"` on the root
 stack so text stays readable in light mode.
 
+A component's `color`, a stack's `background` and a shape's `fill` and `stroke` can be computed: an
+expression whose value is a color above, `"=index + 1 == weekday() ? '#CBA6F7' : '#1E1E2E'"`. A value that
+is no color draws the default. `tint`, gradients, symbol and icon `colors` and `widgets.background` stay fixed.
+
 ## Templates
 
-A template is literal text with `{key}` or `{key:format}` placeholders; `{{` and `}}` are literal
-braces. Formats: `plain` (default), `number` (`6,843`), `decimal` (`4.2`), `percent` (for 0…1:
+A template is literal text with `{key}` or `{key:format}` placeholders, and `{=expression}` or
+`{=expression:format}` for a computed value; `{{` and `}}` are literal braces. Formats: `plain` (default), `number` (`6,843`), `decimal` (`4.2`), `percent` (for 0…1:
 `68%`), `time` (`2:05 PM`), `date` (`12/12/2026`), `weekday` (`Saturday`), `duration` (seconds:
 `7 hr, 32 min`), `unit` (the key's display in the phone's units: `2.61 mi`, `97.9°F`). Numbers,
 dates and units follow the phone's region settings; the examples are for a US region. Use
@@ -1108,6 +1196,29 @@ dates and units follow the phone's region settings; the examples are for a US re
 Write all text in the language of the user's request. When an app needs data no key below provides (calendar, weather,
 location, …), it needs native code: say so in your report, naming the source `docs/data-bindings.json`
 would need.
+
+## Expressions
+
+An expression computes a value on the phone, offline: after `=` in an operand, a switch `value`, a repeat
+`count`, a color and `when` (there the `=` is optional), and as `{=…}` in a template. At most 500
+characters and 32 levels deep.
+
+- Names: data keys (listed in `dataBindings`, except `date.now`), `state.<name>`, `now`, `index` inside a
+  repeat. Literals: numbers, `'text'` or `"text"`, `true`, `false`.
+- Operators: `-x`; `* / %`; `+ -` (`+` joins text); `== != < <= > >=` (one per comparison); `not`/`!`;
+  `and`/`&&`; `or`/`||`; `a ?? b` (`a` unless it has no value); `c ? a : b`. A key without data, `1 / 0`
+  or wrong kinds give no value; `when` and `and`/`or` treat it as false.
+- Numbers: `min`, `max`, `abs`, `floor`, `ceil`, `round(x, digits)`, `clamp(x, low, high)`.
+- Dates (device time zone): `day(d)`, `month(d)`, `year(d)`, `hour(d)`, `minute(d)` (without `d`: now),
+  `weekday(d)` (1 Monday … 7 Sunday), `week(d)`, `weekYear(d)` (ISO), `dayOfYear(d)`, `daysInYear(d)`,
+  `daysInMonth(d)`, `today()`, `date(y, m, d)`, `nextDate(m, d)` (this year's, or next year's once past;
+  today counts), `daysUntil(d)`, `daysBetween(a, b)`, `addDays(d, n)`.
+- Text: `weekdayName(n, style)`, `monthName(n, style)` (`long`, `short`, `narrow`; device language),
+  `format(x, 'number')` (any [template format](#templates)), `text(x)`, `pad(n, width)`.
+- `has('key')`: whether the key or `state.<name>` has data (true for 0); the key goes into `dataBindings`.
+
+A widget that reads the date redraws at midnight, with `hour()` every hour, with `minute()` every minute.
+`tools.orbit.validate` reports unknown functions and keys, wrong kinds and `index` outside a repeat.
 
 ## State and actions
 
