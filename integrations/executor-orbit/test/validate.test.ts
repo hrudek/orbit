@@ -226,6 +226,9 @@ test("revision 2.3: accepts the Catppuccin weather widget, checks icons and swit
   assert.deepEqual(widget({ type: "icon", name: "clowd" }), [
     { path: "widgets.systemSmall.name", message: 'unknown icon "clowd"; see docs/icons/icons.json' },
   ]);
+  // thin, light and duotone are no longer in icons.json: accepted and drawn as the default weight.
+  assert.deepEqual(widget({ type: "icon", name: "weather.rain", weight: "thin" }), []);
+  assert.deepEqual(widget({ type: "icon", name: "sun", weight: "bold" }), []);
   assert.deepEqual(widget({ type: "icon", name: "weather.rain", weight: "regular" }), [
     { path: "widgets.systemSmall.weight", message: "weather.rain has no weight regular; it has fill" },
   ]);

@@ -100,6 +100,9 @@ struct FormatRevision23Tests {
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "clowd"}"#) == [
             "widgets.systemSmall.name: unknown icon \"clowd\"; see docs/icons/icons.json",
         ])
+        // thin, light and duotone are no longer in icons.json: accepted and drawn as the default weight.
+        #expect(try Self.issues(widget: #"{"type": "icon", "name": "weather.rain", "weight": "thin"}"#).isEmpty)
+        #expect(try Self.issues(widget: #"{"type": "icon", "name": "sun", "weight": "bold"}"#).isEmpty)
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "weather.rain", "weight": "regular"}"#) == [
             "widgets.systemSmall.weight: weather.rain has no weight regular; it has fill",
         ])
@@ -182,7 +185,9 @@ struct FormatRevision23Tests {
         #expect(MiniAppNode.Icon(name: "{weather.hour2.icon}").resolvedName(in: context) == MiniAppNode.Icon.defaultFallback)
         #expect(MiniAppIcons.weight(of: "weather.rain", requested: nil) == .fill)
         #expect(MiniAppIcons.weight(of: "sun", requested: nil) == .regular)
-        #expect(MiniAppIcons.weight(of: "sun", requested: .duotone) == .duotone)
+        #expect(MiniAppIcons.weight(of: "sun", requested: .bold) == .bold)
+        #expect(MiniAppIcons.weight(of: "sun", requested: .duotone) == .regular)
+        #expect(MiniAppIcons.weight(of: "weather.rain", requested: .thin) == .fill)
         #expect(MiniAppIcons.weight(of: "weather.rain", requested: .bold) == .fill)
     }
 
@@ -206,7 +211,8 @@ struct FormatRevision23Tests {
                 }
             }
         }
-        #expect(Self.icons.layers("cloud-sun", weight: .duotone)?.map(\.opacity) == [0.2, 1])
+        #expect(MiniAppIcons.weights(of: "cloud-sun") == [.regular, .fill, .bold])
+        #expect(Self.icons.layers("cloud-sun", weight: .duotone) == nil)
         #expect(Self.icons.layers("weather.partly-day", weight: .fill)?.map(\.role) == ["sun", "cloud"])
         #expect(Self.icons.layers("weather.rain", weight: .regular) == nil)
         #expect(Self.icons.layers("no-such-icon", weight: .regular) == nil)

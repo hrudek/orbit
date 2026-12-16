@@ -667,7 +667,7 @@
           "description": "An icon name, or {key} for a data key that holds one (see iconKey).",
           "anyOf": [{ "$ref": "#/$defs/iconName" }, { "type": "string", "pattern": "^\\{[^{}:]+\\}$" }]
         },
-        "weight": { "enum": ["thin", "light", "regular", "bold", "fill", "duotone"], "description": "Phosphor icons: default regular. Orbit glyphs (weather.*) have only fill." },
+        "weight": { "enum": ["regular", "bold", "fill", "thin", "light", "duotone"], "description": "Phosphor icons: regular (default), bold or fill; thin, light and duotone are accepted for older apps and drawn as regular. Orbit glyphs (weather.*) have only fill." },
         "size": { "type": "number", "minimum": 1, "maximum": 2000, "description": "Points, default 17." },
         "colors": {
           "description": "Layer role to color; a layer whose role has none draws in color. Phosphor icons have the one role main.",

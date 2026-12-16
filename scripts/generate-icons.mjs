@@ -12,7 +12,10 @@ const phosphor = {
   version: "2.1.1",
   integrity: "sha512-v4ARvrip4qBCImOE5rmPUylOEK4iiED9ZyKjcvzuezqMaiRASCHKcRIuvvxL/twvLpkfnEODCOJp5dM4eZilxQ==",
 };
-const weights = ["regular", "fill", "bold", "thin", "light", "duotone"];
+// Phosphor also has thin, light and duotone; validators accept them for older manifests and Orbit draws them as
+// regular, which keeps the file that every app and widget target bundles small.
+const weights = ["regular", "fill", "bold"];
+const legacyWeights = ["thin", "light", "duotone"];
 const roles = ["main", "cloud", "sun", "moon", "rain", "snow", "fog", "bolt", "sunrise", "sunset"];
 
 const path = (relative) => fileURLToPath(new URL(`../${relative}`, import.meta.url));
@@ -282,6 +285,7 @@ const generated = "Generated from docs/icons/icons.json by scripts/generate-icon
 const swift = `// ${generated}
 extension MiniAppIcons {
     static let weights: [String] = ${JSON.stringify(weights).replace(/,/g, ", ")}
+    static let legacyWeights: [String] = ${JSON.stringify(legacyWeights).replace(/,/g, ", ")}
     static let roles: [String] = ${JSON.stringify(roles).replace(/,/g, ", ")}
     static let glyphNames: Set<String> = [
 ${glyphNames.map((name) => `        ${JSON.stringify(name)},`).join("\n")}
@@ -291,6 +295,7 @@ ${glyphNames.map((name) => `        ${JSON.stringify(name)},`).join("\n")}
 `;
 const typescript = `// ${generated}
 export const iconWeights = ${JSON.stringify(weights)};
+export const legacyIconWeights = ${JSON.stringify(legacyWeights)};
 export const glyphNames: ReadonlySet<string> = new Set(${JSON.stringify(glyphNames)});
 export const phosphorNames: ReadonlySet<string> = new Set("${phosphorNames}".split(" "));
 `;

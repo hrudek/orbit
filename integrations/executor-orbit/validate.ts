@@ -1,5 +1,5 @@
 import { Validator, type OutputUnit, type Schema } from "@cfworker/json-schema";
-import { glyphNames, iconWeights, phosphorNames } from "./icons.js";
+import { glyphNames, iconWeights, legacyIconWeights, phosphorNames } from "./icons.js";
 import { manifestSchema } from "./schema.js";
 
 export type Issue = { path: string; message: string };
@@ -350,7 +350,8 @@ function checkIcon(component: Record<string, unknown>, path: string, binding: (k
     else if (iconKeys.includes(key)) binding(key, "name", false);
     else if (!key.startsWith("state.") && !isDataKey(key)) issues.push({ path: `${path}.name`, message: unknownKey(key) });
     else issues.push({ path: `${path}.name`, message: `"${key}" does not hold an icon name${iconKeys.length ? `; use an icon key such as ${iconKeys.slice(0, 3).join(", ")}` : ""}` });
-  } else if (typeof name === "string" && name && known(name, "name") && typeof weight === "string" && !iconWeightsOf(name).includes(weight)) {
+  } else if (typeof name === "string" && name && known(name, "name") && typeof weight === "string" &&
+    !legacyIconWeights.includes(weight) && !iconWeightsOf(name).includes(weight)) {
     issues.push({ path: `${path}.weight`, message: `${name} has no weight ${weight}; it has ${iconWeightsOf(name).join(", ")}` });
   }
   if (typeof fallback === "string" && fallback && !/[{}]/.test(fallback)) known(fallback, "fallback");
