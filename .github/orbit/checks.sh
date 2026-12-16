@@ -2,6 +2,7 @@
 set -euo pipefail
 python3 -m unittest discover -s .github/orbit/tests -v
 node scripts/generate-bindings.mjs --check
+node scripts/generate-icons.mjs --check
 node integrations/executor-orbit/scripts/sync-schema.mjs --check
 python3 .github/orbit/check_app_links.py
 python3 .github/orbit/check_test_sources.py

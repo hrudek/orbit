@@ -200,8 +200,13 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     public var content: Content
     public var padding: Double?
     public var color: MiniAppColor?
-    public var expand: Bool?
-    /// 2.2 options that were present but could not be read, so the validator can report them.
+    public var expand: MiniAppAxes?
+    public var frame: MiniAppFrame?
+    public var fixedSize: MiniAppAxes?
+    public var layoutPriority: Double?
+    public var offset: MiniAppOffset?
+    public var opacity: Double?
+    /// Options of revision 2.2 and later that were present but could not be read, so the validator can report them.
     public var unreadable: [String] = []
 
     public indirect enum Content: Hashable, Sendable {
@@ -214,6 +219,9 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case gauge(Gauge)
         case progress(Meter)
         case symbol(Symbol)
+        case icon(Icon)
+        case shape(Shape)
+        case `switch`(Switch)
         case spacer(Spacer)
         case divider
         case button(Button)
@@ -236,6 +244,9 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
             case .gauge: "gauge"
             case .progress: "progress"
             case .symbol: "symbol"
+            case .icon: "icon"
+            case .shape: "shape"
+            case .switch: "switch"
             case .spacer: "spacer"
             case .divider: "divider"
             case .button: "button"
@@ -311,6 +322,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
 
     public struct Text: Codable, Hashable, Sendable {
         public static let sizeRange: ClosedRange<Double> = 6...120
+        public static let minScaleRange: ClosedRange<Double> = 0.3...1
 
         public var text: String
         public var style: MiniAppTextStyle?
@@ -318,6 +330,9 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         public var alignment: MiniAppAlignment?
         public var lineLimit: Int?
         public var size: Double?
+        public var minScale: Double?
+        public var monospacedDigit: Bool?
+        public var design: MiniAppFontDesign?
     }
 
     public struct Number: Codable, Hashable, Sendable {
@@ -325,7 +340,10 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         public var format: MiniAppValueFormat?
         public var style: MiniAppTextStyle?
         public var weight: MiniAppFontWeight?
-
+        public var size: Double?
+        public var minScale: Double?
+        public var monospacedDigit: Bool?
+        public var design: MiniAppFontDesign?
     }
 
     public struct Meter: Codable, Hashable, Sendable {
@@ -365,6 +383,56 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         }
     }
 
+    /// A Phosphor icon or an Orbit glyph from docs/icons/icons.json, drawn from its vector layers (revision 2.3).
+    public struct Icon: Codable, Hashable, Sendable {
+        public static let defaultSize = 17.0
+        public static let defaultFallback = "question"
+        public static let sizeRange: ClosedRange<Double> = 1...2000
+
+        public var name: String
+        public var weight: MiniAppIconWeight?
+        public var size: Double?
+        /// Layer role to color; a layer whose role has none draws in the inherited color.
+        public var colors: [String: MiniAppColor]?
+        public var fallback: String?
+
+        /// The data key of a dynamic name such as `{weather.icon}`, nil for a fixed icon name.
+        public var templateKey: String? {
+            guard name.hasPrefix("{"), name.hasSuffix("}"), name.count > 2 else { return nil }
+            return String(name.dropFirst().dropLast())
+        }
+
+        public var isTemplate: Bool {
+            name.contains("{") || name.contains("}")
+        }
+    }
+
+    public struct Shape: Codable, Hashable, Sendable {
+        public var shape: MiniAppShapeKind
+        public var fill: MiniAppFill?
+        public var stroke: MiniAppColor?
+        public var lineWidth: Double?
+        public var cornerRadius: Double?
+    }
+
+    /// Draws the case whose text equals the value of a data key or state, else `default`, else nothing.
+    public struct Switch: Codable, Hashable, Sendable {
+        public var value: String
+        public var cases: [String: MiniAppNode]
+        public var fallback: MiniAppNode?
+
+        enum CodingKeys: String, CodingKey {
+            case value, cases
+            case fallback = "default"
+        }
+
+        public init(value: String, cases: [String: MiniAppNode], fallback: MiniAppNode? = nil) {
+            self.value = value
+            self.cases = cases
+            self.fallback = fallback
+        }
+    }
+
     public struct Spacer: Codable, Hashable, Sendable {
         public var minLength: Double?
 
@@ -372,7 +440,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
 
     public static let empty = MiniAppNode(content: .vstack(Stack(children: [])))
 
-    public init(content: Content, padding: Double? = nil, color: MiniAppColor? = nil, expand: Bool? = nil) {
+    public init(content: Content, padding: Double? = nil, color: MiniAppColor? = nil, expand: MiniAppAxes? = nil) {
         self.content = content
         self.padding = padding
         self.color = color
@@ -380,11 +448,13 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case type, padding, color, expand
+        case type, padding, color, expand, frame, fixedSize, layoutPriority, offset, opacity
     }
 
     private enum OptionKeys: String, CodingKey {
-        case background, cornerRadius, size, renderingMode, colors, fallback
+        case expand, frame, fixedSize, layoutPriority, offset, opacity
+        case background, cornerRadius, size, renderingMode, colors, fallback, minScale, monospacedDigit, design
+        case weight, fill, stroke, lineWidth, `default`
     }
 
     public init(from decoder: any Decoder) throws {
@@ -400,32 +470,42 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         }
         padding = container.lenient(Double.self, forKey: .padding)
         color = container.lenient(MiniAppColor.self, forKey: .color)
-        expand = container.lenient(Bool.self, forKey: .expand)
+        expand = container.lenient(MiniAppAxes.self, forKey: .expand)
+        frame = container.lenient(MiniAppFrame.self, forKey: .frame)
+        fixedSize = container.lenient(MiniAppAxes.self, forKey: .fixedSize)
+        layoutPriority = container.lenient(Double.self, forKey: .layoutPriority)
+        offset = container.lenient(MiniAppOffset.self, forKey: .offset)
+        opacity = container.lenient(Double.self, forKey: .opacity)
         unreadable = Self.unreadableOptions(of: content, in: decoder)
     }
 
     private static func unreadableOptions(of content: Content, in decoder: any Decoder) -> [String] {
         guard let container = try? decoder.container(keyedBy: OptionKeys.self) else { return [] }
-        let keys: [OptionKeys] = switch content {
-        case .vstack, .hstack, .zstack: [.background, .cornerRadius]
-        case .text: [.size]
-        case .symbol: [.renderingMode, .colors, .fallback]
+        let common: [(OptionKeys, any Decodable.Type)] = [
+            (.expand, MiniAppAxes.self), (.frame, MiniAppFrame.self), (.fixedSize, MiniAppAxes.self),
+            (.layoutPriority, Double.self), (.offset, MiniAppOffset.self), (.opacity, Double.self),
+        ]
+        let typography: [(OptionKeys, any Decodable.Type)] = [
+            (.size, Double.self), (.minScale, Double.self), (.monospacedDigit, Bool.self), (.design, MiniAppFontDesign.self),
+        ]
+        let options: [(OptionKeys, any Decodable.Type)] = switch content {
+        case .vstack, .hstack, .zstack: [(.background, MiniAppFill.self), (.cornerRadius, Double.self)]
+        case .text, .number: typography
+        case .symbol: [(.renderingMode, MiniAppSymbolRendering.self), (.colors, [MiniAppColor].self), (.fallback, String.self)]
+        case .icon: [(.weight, MiniAppIconWeight.self), (.size, Double.self), (.colors, [String: MiniAppColor].self), (.fallback, String.self)]
+        case .shape: [(.fill, MiniAppFill.self), (.stroke, MiniAppColor.self), (.lineWidth, Double.self), (.cornerRadius, Double.self)]
+        case .switch: [(.default, MiniAppNode.self)]
         default: []
         }
-        return keys.filter { key in
+        func unreadable(_ type: any Decodable.Type, _ key: OptionKeys) -> Bool {
             do {
-                switch key {
-                case .background: _ = try container.decodeIfPresent(MiniAppFill.self, forKey: key)
-                case .cornerRadius, .size: _ = try container.decodeIfPresent(Double.self, forKey: key)
-                case .renderingMode: _ = try container.decodeIfPresent(MiniAppSymbolRendering.self, forKey: key)
-                case .colors: _ = try container.decodeIfPresent([MiniAppColor].self, forKey: key)
-                case .fallback: _ = try container.decodeIfPresent(String.self, forKey: key)
-                }
+                _ = try container.decodeIfPresent(type, forKey: key)
                 return false
             } catch {
                 return true
             }
-        }.map(\.stringValue)
+        }
+        return (common + options).filter { unreadable($0.1, $0.0) }.map(\.0.stringValue)
     }
 
     private static func content(type: String, from decoder: any Decoder) throws -> Content {
@@ -439,6 +519,9 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case "gauge": .gauge(try Gauge(from: decoder))
         case "progress": .progress(try Meter(from: decoder))
         case "symbol": .symbol(try Symbol(from: decoder))
+        case "icon": .icon(try Icon(from: decoder))
+        case "shape": .shape(try Shape(from: decoder))
+        case "switch": .switch(try Switch(from: decoder))
         case "spacer": .spacer(try Spacer(from: decoder))
         case "divider": .divider
         case "button": .button(try Button(from: decoder))
@@ -467,6 +550,11 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         try container.encodeIfPresent(padding, forKey: .padding)
         try container.encodeIfPresent(color, forKey: .color)
         try container.encodeIfPresent(expand, forKey: .expand)
+        try container.encodeIfPresent(frame, forKey: .frame)
+        try container.encodeIfPresent(fixedSize, forKey: .fixedSize)
+        try container.encodeIfPresent(layoutPriority, forKey: .layoutPriority)
+        try container.encodeIfPresent(offset, forKey: .offset)
+        try container.encodeIfPresent(opacity, forKey: .opacity)
         switch content {
         case .vstack(let stack), .hstack(let stack), .zstack(let stack): try stack.encode(to: encoder)
         case .text(let text): try text.encode(to: encoder)
@@ -474,6 +562,9 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .ring(let meter), .progress(let meter): try meter.encode(to: encoder)
         case .gauge(let gauge): try gauge.encode(to: encoder)
         case .symbol(let symbol): try symbol.encode(to: encoder)
+        case .icon(let icon): try icon.encode(to: encoder)
+        case .shape(let shape): try shape.encode(to: encoder)
+        case .switch(let choice): try choice.encode(to: encoder)
         case .spacer(let spacer): try spacer.encode(to: encoder)
         case .button(let button): try button.encode(to: encoder)
         case .quickLog(let quickLog): try quickLog.encode(to: encoder)
@@ -486,11 +577,25 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     }
 
     public var children: [MiniAppNode] {
+        nested.map(\.node)
+    }
+
+    /// The components directly inside this one, with their path relative to it: `children[0]`, `cases.rain`, `default`.
+    public var nested: [(path: String, node: MiniAppNode)] {
         switch content {
-        case .vstack(let stack), .hstack(let stack), .zstack(let stack): stack.children
-        case .form(let form): form.children
+        case .vstack(let stack), .hstack(let stack), .zstack(let stack): stack.children.enumerated().map { ("children[\($0.offset)]", $0.element) }
+        case .form(let form): form.children.enumerated().map { ("children[\($0.offset)]", $0.element) }
+        case .switch(let choice): choice.cases.sorted { $0.key < $1.key }.map { ("cases.\($0.key)", $0.value) } + (choice.fallback.map { [("default", $0)] } ?? [])
         default: []
         }
+    }
+
+    /// This component and the ones inside it that show with the given data: a switch contributes only its drawn case.
+    public func visibleNodes(in context: DataContext) -> [MiniAppNode] {
+        if case .switch(let choice) = content {
+            return choice.selected(in: context)?.visibleNodes(in: context) ?? []
+        }
+        return [self] + children.flatMap { $0.visibleNodes(in: context) }
     }
 
     public var allNodes: [MiniAppNode] {
@@ -571,7 +676,10 @@ extension MiniAppNode.Text {
             weight: container.lenient(MiniAppFontWeight.self, forKey: .weight),
             alignment: container.lenient(MiniAppAlignment.self, forKey: .alignment),
             lineLimit: container.lenient(Int.self, forKey: .lineLimit),
-            size: container.lenient(Double.self, forKey: .size)
+            size: container.lenient(Double.self, forKey: .size),
+            minScale: container.lenient(Double.self, forKey: .minScale),
+            monospacedDigit: container.lenient(Bool.self, forKey: .monospacedDigit),
+            design: container.lenient(MiniAppFontDesign.self, forKey: .design)
         )
     }
 }
@@ -583,7 +691,11 @@ extension MiniAppNode.Number {
             value: try container.decode(MiniAppOperand.self, forKey: .value),
             format: container.lenient(MiniAppValueFormat.self, forKey: .format),
             style: container.lenient(MiniAppTextStyle.self, forKey: .style),
-            weight: container.lenient(MiniAppFontWeight.self, forKey: .weight)
+            weight: container.lenient(MiniAppFontWeight.self, forKey: .weight),
+            size: container.lenient(Double.self, forKey: .size),
+            minScale: container.lenient(Double.self, forKey: .minScale),
+            monospacedDigit: container.lenient(Bool.self, forKey: .monospacedDigit),
+            design: container.lenient(MiniAppFontDesign.self, forKey: .design)
         )
     }
 }
@@ -632,6 +744,64 @@ extension MiniAppNode.Symbol {
         guard isTemplate else { return name }
         if let key = templateKey, case .text(let value)? = context.value(for: key), isSymbol(value) { return value }
         return fallback ?? Self.defaultFallback
+    }
+}
+
+extension MiniAppNode.Icon {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            name: try container.decode(String.self, forKey: .name),
+            weight: container.lenient(MiniAppIconWeight.self, forKey: .weight),
+            size: container.lenient(Double.self, forKey: .size),
+            colors: container.lenient([String: MiniAppColor].self, forKey: .colors),
+            fallback: container.lenient(String.self, forKey: .fallback)
+        )
+    }
+
+    /// The icon to draw: the fixed name, or the value of `{key}` when it names an icon, else the fallback.
+    public func resolvedName(in context: DataContext) -> String {
+        guard isTemplate else { return name }
+        if let key = templateKey, case .text(let value)? = context.value(for: key), MiniAppIcons.exists(value) { return value }
+        return fallback ?? Self.defaultFallback
+    }
+}
+
+extension MiniAppNode.Shape {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            shape: try container.decode(MiniAppShapeKind.self, forKey: .shape),
+            fill: container.lenient(MiniAppFill.self, forKey: .fill),
+            stroke: container.lenient(MiniAppColor.self, forKey: .stroke),
+            lineWidth: container.lenient(Double.self, forKey: .lineWidth),
+            cornerRadius: container.lenient(Double.self, forKey: .cornerRadius)
+        )
+    }
+}
+
+extension MiniAppNode.Switch {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            value: try container.decode(String.self, forKey: .value),
+            cases: try container.decode([String: MiniAppNode].self, forKey: .cases),
+            fallback: container.lenient(MiniAppNode.self, forKey: .fallback)
+        )
+    }
+
+    /// The value as text: text as is, a whole number without decimals, nil when there is none.
+    public func text(in context: DataContext) -> String? {
+        switch context.value(for: value) {
+        case .text(let text): text
+        case .number(let number): number == number.rounded() && abs(number) < 1e15 ? String(Int64(number)) : String(number)
+        case .date(let date): date.formatted(.iso8601)
+        case nil: nil
+        }
+    }
+
+    public func selected(in context: DataContext) -> MiniAppNode? {
+        text(in: context).flatMap { cases[$0] } ?? fallback
     }
 }
 
@@ -818,6 +988,112 @@ public enum MiniAppFontWeight: String, Codable, Sendable {
 
 public enum MiniAppSymbolRendering: String, Codable, Sendable {
     case monochrome, hierarchical, palette, multicolor
+}
+
+public enum MiniAppFontDesign: String, Codable, Sendable {
+    case `default`, rounded, monospaced, serif
+}
+
+public enum MiniAppShapeKind: String, Codable, Sendable {
+    case rectangle, roundedRectangle, capsule, circle
+}
+
+/// `true` for both axes, `"horizontal"` or `"vertical"` for one; `false` for none (revision 2.3, `expand` was a bool).
+public enum MiniAppAxes: Codable, Hashable, Sendable {
+    case none, horizontal, vertical, both
+
+    public var horizontal: Bool { self == .both || self == .horizontal }
+    public var vertical: Bool { self == .both || self == .vertical }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let flag = try? container.decode(Bool.self) {
+            self = flag ? .both : .none
+            return
+        }
+        switch try container.decode(String.self) {
+        case "horizontal": self = .horizontal
+        case "vertical": self = .vertical
+        case let other: throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid axes \"\(other)\"")
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .none: try container.encode(false)
+        case .both: try container.encode(true)
+        case .horizontal: try container.encode("horizontal")
+        case .vertical: try container.encode("vertical")
+        }
+    }
+}
+
+/// SwiftUI's `.frame(...)` (revision 2.3): fixed or minimum and maximum sizes, `"infinity"` to fill.
+public struct MiniAppFrame: Codable, Hashable, Sendable {
+    public static let range: ClosedRange<Double> = 0...2000
+
+    public var width: Double?
+    public var height: Double?
+    public var minWidth: Double?
+    public var maxWidth: MiniAppFrameLength?
+    public var minHeight: Double?
+    public var maxHeight: MiniAppFrameLength?
+    public var alignment: MiniAppAlignment?
+
+    public init(width: Double? = nil, height: Double? = nil, minWidth: Double? = nil, maxWidth: MiniAppFrameLength? = nil,
+                minHeight: Double? = nil, maxHeight: MiniAppFrameLength? = nil, alignment: MiniAppAlignment? = nil) {
+        self.width = width
+        self.height = height
+        self.minWidth = minWidth
+        self.maxWidth = maxWidth
+        self.minHeight = minHeight
+        self.maxHeight = maxHeight
+        self.alignment = alignment
+    }
+
+    /// The point values with their field names, for range checks.
+    public var lengths: [(field: String, value: Double)] {
+        let fixed: [(String, Double?)] = [("width", width), ("height", height), ("minWidth", minWidth), ("minHeight", minHeight)]
+        let maximums: [(String, MiniAppFrameLength?)] = [("maxWidth", maxWidth), ("maxHeight", maxHeight)]
+        return fixed.compactMap { field, value in value.map { (field, $0) } } + maximums.compactMap { field, value in
+            if case .points(let points)? = value { (field, points) } else { nil }
+        }
+    }
+}
+
+public enum MiniAppFrameLength: Codable, Hashable, Sendable {
+    case points(Double)
+    case infinity
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let points = try? container.decode(Double.self) {
+            self = .points(points)
+        } else if try container.decode(String.self) == "infinity" {
+            self = .infinity
+        } else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Expected a number or \"infinity\"")
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .points(let points): try container.encode(points)
+        case .infinity: try container.encode("infinity")
+        }
+    }
+}
+
+public struct MiniAppOffset: Codable, Hashable, Sendable {
+    public var x: Double?
+    public var y: Double?
+
+    public init(x: Double? = nil, y: Double? = nil) {
+        self.x = x
+        self.y = y
+    }
 }
 
 /// `widgets.background` as `{"wallpaper": true, "dim": 0.2, "fallback": <fill>}`: the widget shows the part of the

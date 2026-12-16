@@ -213,6 +213,37 @@ test("accepts only allowed link schemes, like the app", () => {
   }
 });
 
+test("revision 2.3: accepts the Catppuccin weather widget, checks icons and switches", () => {
+  assert.deepEqual(validateManifest(read("../../docs/examples/weather-catppuccin.miniapp.json")), []);
+  const widget = (systemSmall: Record<string, unknown>) => {
+    const manifest = hello();
+    manifest.dataBindings.push("weather.condition");
+    manifest.widgets = { systemSmall };
+    return validateManifest(manifest);
+  };
+  assert.deepEqual(widget({ type: "icon", name: "cloud-sun", weight: "duotone", colors: { main: "#F9E2AF" }, fallback: "question" }), []);
+  assert.deepEqual(widget({ type: "icon", name: "weather.storm", colors: { cloud: "white", bolt: "yellow" }, frame: { maxWidth: "infinity" } }), []);
+  assert.deepEqual(widget({ type: "icon", name: "clowd" }), [
+    { path: "widgets.systemSmall.name", message: 'unknown icon "clowd"; see docs/icons/icons.json' },
+  ]);
+  assert.deepEqual(widget({ type: "icon", name: "weather.rain", weight: "regular" }), [
+    { path: "widgets.systemSmall.weight", message: "weather.rain has no weight regular; it has fill" },
+  ]);
+  assert.deepEqual(widget({ type: "icon", name: "{weather.condition}", fallback: "nope" }), [
+    { path: "widgets.systemSmall.name", message: '"weather.condition" does not hold an icon name; use an icon key such as weather.icon, weather.hour1.icon, weather.hour2.icon' },
+    { path: "widgets.systemSmall.fallback", message: 'unknown icon "nope"; see docs/icons/icons.json' },
+  ]);
+  const choice = { type: "switch", value: "weather.condition", cases: { Rain: { type: "icon", name: "weather.rain" } } };
+  assert.deepEqual(widget({ ...choice, default: { type: "text", text: "{weather.condition}", minScale: 0.5 } }), []);
+  assert.deepEqual(widget({ ...choice, default: { type: "text", text: "{weather.high}" } }), [
+    { path: "widgets.systemSmall.default.text", message: '"weather.high" is missing from dataBindings' },
+  ]);
+  assert.deepEqual(widget({ ...choice, value: "state.mode" }), [{ path: "widgets.systemSmall.value", message: '"state.mode" is not declared in state' }]);
+  assert.deepEqual(widget({ ...choice, cases: { a: { type: "toggle", title: "T", state: "x" } } }).map((issue) => issue.path), [
+    "widgets.systemSmall.cases.a.type",
+  ]);
+});
+
 test("version 1 issues match main's validator exactly", () => {
   for (const { name, manifest, issues } of read("test/v1-issues.golden.json")) {
     assert.deepEqual(validateManifest(manifest), issues, name);

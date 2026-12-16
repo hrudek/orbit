@@ -1,0 +1,137 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-format-23",
+  "name": "Fixture",
+  "symbol": "cloud.sun.fill",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "weather.condition",
+    "weather.symbol",
+    "weather.temperature"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": -8,
+          "expand": "horizontal",
+          "frame": {
+            "height": 21,
+            "maxWidth": "infinity",
+            "alignment": "leading"
+          },
+          "children": [
+            {
+              "type": "icon",
+              "name": "navigation-arrow",
+              "weight": "fill",
+              "size": 17,
+              "layoutPriority": 1
+            },
+            {
+              "type": "icon",
+              "name": "weather.partly-day",
+              "colors": {
+                "cloud": "#CDD6F4",
+                "sun": "#F9E2AF"
+              },
+              "offset": {
+                "x": 2,
+                "y": -1
+              }
+            },
+            {
+              "type": "text",
+              "text": "{weather.condition}",
+              "size": 13,
+              "weight": "semibold",
+              "minScale": 0.8,
+              "lineLimit": 1,
+              "fixedSize": "horizontal"
+            },
+            {
+              "type": "spacer",
+              "minLength": 0
+            },
+            {
+              "type": "number",
+              "value": "weather.temperature",
+              "size": 28,
+              "design": "default",
+              "monospacedDigit": false,
+              "minScale": 0.7,
+              "fixedSize": true
+            }
+          ]
+        },
+        {
+          "type": "zstack",
+          "frame": {
+            "width": 40,
+            "height": 40
+          },
+          "children": [
+            {
+              "type": "shape",
+              "shape": "circle",
+              "fill": {
+                "colors": [
+                  "#313244",
+                  "#1E1E2E"
+                ]
+              },
+              "stroke": "#B4BEFE",
+              "lineWidth": 2
+            },
+            {
+              "type": "shape",
+              "shape": "roundedRectangle",
+              "cornerRadius": 6,
+              "opacity": 0.5,
+              "frame": {
+                "minWidth": 10,
+                "maxWidth": 20,
+                "minHeight": 10,
+                "maxHeight": 20
+              }
+            }
+          ]
+        },
+        {
+          "type": "switch",
+          "value": "weather.condition",
+          "cases": {
+            "Sunny": {
+              "type": "icon",
+              "name": "weather.clear-day"
+            },
+            "Cloudy": {
+              "type": "text",
+              "text": "{weather.symbol}",
+              "design": "rounded",
+              "monospacedDigit": true
+            }
+          },
+          "default": {
+            "type": "icon",
+            "name": "weather.cloud",
+            "fallback": "cloud"
+          }
+        },
+        {
+          "type": "text",
+          "text": "x",
+          "expand": true
+        },
+        {
+          "type": "text",
+          "text": "y",
+          "expand": false
+        }
+      ]
+    }
+  }
+}

@@ -47,7 +47,7 @@ struct ManifestTests {
         #expect(stack.children.map(\.content.type) == [
             "hstack", "zstack", "text", "number", "ring", "gauge", "progress", "symbol", "spacer", "divider",
         ])
-        #expect(stack.children[1].expand == true)
+        #expect(stack.children[1].expand == .both)
         #expect(stack.children[3].content == .number(.init(value: .binding("health.steps.today"), format: .decimal)))
         #expect(stack.children[4].content == .ring(.init(value: .constant(3), goal: .constant(4), lineWidth: 6, size: 40)))
         #expect(MiniAppValidator.issues(in: manifest) == [])

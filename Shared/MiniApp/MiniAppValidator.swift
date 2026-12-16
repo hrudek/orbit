@@ -67,6 +67,10 @@ public enum MiniAppValidator {
         return issues
     }
 
+    private static func plain(_ value: Double) -> String {
+        value == value.rounded() ? String(Int(value)) : String(value)
+    }
+
     static let unreadableMessage = "unreadable value: check its type, option names and colors (#RRGGBB)"
 
     private static func checkFill(_ fill: MiniAppFill?, path: String, into issues: inout [Issue]) {
@@ -170,8 +174,8 @@ public enum MiniAppValidator {
         case .toggle(let toggle): add(toggle.name, .bool)
         default: break
         }
-        for (index, child) in node.children.enumerated() {
-            collectInputs(child, path: "\(path).children[\(index)]", into: &inputs, issues: &issues)
+        for (relative, child) in node.nested {
+            collectInputs(child, path: "\(path).\(relative)", into: &inputs, issues: &issues)
         }
     }
 
@@ -207,6 +211,11 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).\(field)", message: "must be 0 or more"))
             }
         }
+        func within(_ value: Double?, _ range: ClosedRange<Double>, _ field: String, unit: String = "") {
+            if let value, !range.contains(value) {
+                issues.append(Issue(path: "\(path).\(field)", message: "must be \(plain(range.lowerBound)) to \(plain(range.upperBound))\(unit)"))
+            }
+        }
         func template(_ text: String, _ field: String) {
             do {
                 for key in try TextTemplate(text).keys { binding(key, field, numeric: false) }
@@ -229,6 +238,27 @@ public enum MiniAppValidator {
                 let keys = DataCatalog.symbolNameKeys.prefix(3).joined(separator: ", ")
                 issues.append(Issue(path: "\(path).name", message: "\"\(key)\" does not hold an SF Symbol name; use a symbol key such as \(keys)"))
             }
+        }
+
+        func iconTemplate(_ icon: MiniAppNode.Icon) {
+            guard let key = icon.templateKey, !key.contains("{"), !key.contains("}"), !key.contains(":") else {
+                issues.append(Issue(path: "\(path).name", message: "a dynamic icon name is exactly one {key}, e.g. {weather.icon}"))
+                return
+            }
+            let found = DataCatalog.binding(for: key)
+            if found?.isIconName == true {
+                binding(key, "name", numeric: false)
+            } else if found == nil, !key.hasPrefix("state.") {
+                issues.append(Issue(path: "\(path).name", message: "unknown data key \"\(key)\""))
+            } else {
+                let keys = DataCatalog.iconNameKeys.prefix(3).joined(separator: ", ")
+                issues.append(Issue(path: "\(path).name", message: "\"\(key)\" does not hold an icon name\(keys.isEmpty ? "" : "; use an icon key such as \(keys)")"))
+            }
+        }
+        func iconName(_ name: String, _ field: String) -> Bool {
+            if MiniAppIcons.exists(name) { return true }
+            issues.append(Issue(path: "\(path).\(field)", message: "unknown icon \"\(name)\"; see docs/icons/icons.json"))
+            return false
         }
 
         func nonEmpty(_ text: String?, _ field: String) {
@@ -267,9 +297,19 @@ public enum MiniAppValidator {
         for field in node.unreadable {
             issues.append(Issue(path: "\(path).\(field)", message: unreadableMessage))
         }
+        for (field, value) in node.frame?.lengths ?? [] {
+            within(value, MiniAppFrame.range, "frame.\(field)", unit: " points")
+        }
+        if node.fixedSize == MiniAppAxes.none {
+            issues.append(Issue(path: "\(path).fixedSize", message: "must be true, horizontal or vertical"))
+        }
+        within(node.layoutPriority, -10...10, "layoutPriority")
+        within(node.opacity, 0...1, "opacity")
         switch node.content {
         case .vstack(let stack), .hstack(let stack), .zstack(let stack):
-            length(stack.spacing, "spacing")
+            if let spacing = stack.spacing, spacing < -40 {
+                issues.append(Issue(path: "\(path).spacing", message: "must be -40 or more"))
+            }
             length(stack.cornerRadius, "cornerRadius")
             checkFill(stack.background, path: "\(path).background", into: &issues)
             for (index, child) in stack.children.enumerated() {
@@ -312,12 +352,12 @@ public enum MiniAppValidator {
             if let lineLimit = text.lineLimit, lineLimit < 1 {
                 issues.append(Issue(path: "\(path).lineLimit", message: "must be 1 or more"))
             }
-            if let size = text.size, !MiniAppNode.Text.sizeRange.contains(size) {
-                let range = MiniAppNode.Text.sizeRange
-                issues.append(Issue(path: "\(path).size", message: "must be \(Int(range.lowerBound)) to \(Int(range.upperBound)) points"))
-            }
+            within(text.size, MiniAppNode.Text.sizeRange, "size", unit: " points")
+            within(text.minScale, MiniAppNode.Text.minScaleRange, "minScale")
         case .number(let number):
             operand(number.value, "value")
+            within(number.size, MiniAppNode.Text.sizeRange, "size", unit: " points")
+            within(number.minScale, MiniAppNode.Text.minScaleRange, "minScale")
         case .ring(let meter), .progress(let meter):
             operand(meter.value, "value")
             operand(meter.goal, "goal")
@@ -341,6 +381,42 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).colors", message: "at most 3 colors"))
             }
             length(symbol.size, "size")
+        case .icon(let icon):
+            if icon.name.isEmpty {
+                issues.append(Issue(path: "\(path).name", message: "must not be empty"))
+            } else if icon.isTemplate {
+                iconTemplate(icon)
+            } else if iconName(icon.name, "name"), let weight = icon.weight, !MiniAppIcons.weights(of: icon.name).contains(weight) {
+                let weights = MiniAppIcons.weights(of: icon.name).map(\.rawValue).joined(separator: ", ")
+                issues.append(Issue(path: "\(path).weight", message: "\(icon.name) has no weight \(weight.rawValue); it has \(weights)"))
+            }
+            if let fallback = icon.fallback {
+                if fallback.isEmpty || fallback.contains("{") || fallback.contains("}") {
+                    issues.append(Issue(path: "\(path).fallback", message: "must be a fixed icon name"))
+                } else {
+                    _ = iconName(fallback, "fallback")
+                }
+            }
+            for role in (icon.colors ?? [:]).keys.sorted() where !MiniAppIcons.roles.contains(role) {
+                issues.append(Issue(path: "\(path).colors.\(role)", message: "unknown layer role; use \(MiniAppIcons.roles.joined(separator: ", "))"))
+            }
+            within(icon.size, MiniAppNode.Icon.sizeRange, "size", unit: " points")
+        case .shape(let shape):
+            checkFill(shape.fill, path: "\(path).fill", into: &issues)
+            length(shape.lineWidth, "lineWidth")
+            length(shape.cornerRadius, "cornerRadius")
+        case .switch(let choice):
+            if choice.value.contains("{") || choice.value.contains("}") {
+                issues.append(Issue(path: "\(path).value", message: "a data key or state.<name> without braces, e.g. weather.condition"))
+            } else {
+                binding(choice.value, "value", numeric: false)
+            }
+            if choice.cases.isEmpty {
+                issues.append(Issue(path: "\(path).cases", message: "needs at least one case"))
+            }
+            for (relative, child) in node.nested {
+                check(child, path: "\(path).\(relative)", scope: scope, interactive: interactive, into: &issues)
+            }
         case .spacer(let spacer):
             length(spacer.minLength, "minLength")
         case .divider:

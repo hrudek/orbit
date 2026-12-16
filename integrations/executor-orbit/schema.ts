@@ -3,7 +3,7 @@ export const manifestSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit app manifest",
-  "description": "formatVersion 1 and 2, revision 2.2. See docs/miniapp-format.md.",
+  "description": "formatVersion 1 and 2, revision 2.3. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -675,6 +675,97 @@ export const manifestSchema = {
       "type": "number",
       "minimum": 0
     },
+    "axes": {
+      "enum": [
+        true,
+        "horizontal",
+        "vertical"
+      ]
+    },
+    "expand": {
+      "description": "Fill the available space: true on both axes, or one axis (horizontal, vertical since revision 2.3).",
+      "enum": [
+        true,
+        false,
+        "horizontal",
+        "vertical"
+      ]
+    },
+    "frameLength": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2000
+    },
+    "frameMaximum": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/frameLength"
+        },
+        {
+          "const": "infinity"
+        }
+      ]
+    },
+    "frame": {
+      "description": "SwiftUI .frame after padding (revision 2.3): fixed width and height, or minimum and maximum sizes; infinity fills.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "$ref": "#/$defs/frameLength"
+        },
+        "height": {
+          "$ref": "#/$defs/frameLength"
+        },
+        "minWidth": {
+          "$ref": "#/$defs/frameLength"
+        },
+        "maxWidth": {
+          "$ref": "#/$defs/frameMaximum"
+        },
+        "minHeight": {
+          "$ref": "#/$defs/frameLength"
+        },
+        "maxHeight": {
+          "$ref": "#/$defs/frameMaximum"
+        },
+        "alignment": {
+          "$ref": "#/$defs/alignment"
+        }
+      }
+    },
+    "offset": {
+      "description": "Moves the drawn component by points without changing its layout (revision 2.3).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      }
+    },
+    "fontDesign": {
+      "enum": [
+        "default",
+        "rounded",
+        "monospaced",
+        "serif"
+      ]
+    },
+    "minScale": {
+      "type": "number",
+      "minimum": 0.3,
+      "maximum": 1,
+      "description": "Shrink to this fraction before truncating (revision 2.3)."
+    },
+    "iconName": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]*$",
+      "description": "An icon name from docs/icons/icons.json: a Phosphor name such as cloud-sun, or an Orbit glyph such as weather.rain."
+    },
     "node": {
       "oneOf": [
         {
@@ -694,6 +785,15 @@ export const manifestSchema = {
         },
         {
           "$ref": "#/$defs/symbol"
+        },
+        {
+          "$ref": "#/$defs/icon"
+        },
+        {
+          "$ref": "#/$defs/shape"
+        },
+        {
+          "$ref": "#/$defs/switch"
         },
         {
           "$ref": "#/$defs/spacer"
@@ -743,7 +843,9 @@ export const manifestSchema = {
           }
         },
         "spacing": {
-          "$ref": "#/$defs/length"
+          "type": "number",
+          "minimum": -40,
+          "description": "Negative spacing overlaps children (revision 2.3)."
         },
         "alignment": {
           "$ref": "#/$defs/alignment"
@@ -761,7 +863,28 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -798,6 +921,15 @@ export const manifestSchema = {
           "maximum": 120,
           "description": "Font size in points; overrides style."
         },
+        "minScale": {
+          "$ref": "#/$defs/minScale"
+        },
+        "monospacedDigit": {
+          "type": "boolean"
+        },
+        "design": {
+          "$ref": "#/$defs/fontDesign"
+        },
         "padding": {
           "$ref": "#/$defs/length"
         },
@@ -805,7 +937,28 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -832,6 +985,24 @@ export const manifestSchema = {
         "weight": {
           "$ref": "#/$defs/weight"
         },
+        "size": {
+          "type": "number",
+          "minimum": 6,
+          "maximum": 120,
+          "description": "Font size in points; overrides style (revision 2.3)."
+        },
+        "minScale": {
+          "$ref": "#/$defs/minScale",
+          "description": "Default 0.5."
+        },
+        "monospacedDigit": {
+          "type": "boolean",
+          "description": "Default true."
+        },
+        "design": {
+          "$ref": "#/$defs/fontDesign",
+          "description": "Default rounded."
+        },
         "padding": {
           "$ref": "#/$defs/length"
         },
@@ -839,7 +1010,28 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -879,7 +1071,28 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -914,7 +1127,28 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -992,7 +1226,276 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "icon": {
+      "description": "An icon from docs/icons/icons.json drawn in a size x size square (revision 2.3).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "name"
+      ],
+      "properties": {
+        "type": {
+          "const": "icon"
+        },
+        "name": {
+          "description": "An icon name, or {key} for a data key that holds one (see iconKey).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/iconName"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\{[^{}:]+\\}$"
+            }
+          ]
+        },
+        "weight": {
+          "enum": [
+            "thin",
+            "light",
+            "regular",
+            "bold",
+            "fill",
+            "duotone"
+          ],
+          "description": "Phosphor icons: default regular. Orbit glyphs (weather.*) have only fill."
+        },
+        "size": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 2000,
+          "description": "Points, default 17."
+        },
+        "colors": {
+          "description": "Layer role to color; a layer whose role has none draws in color. Phosphor icons have the one role main.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "main": {
+              "$ref": "#/$defs/color"
+            },
+            "cloud": {
+              "$ref": "#/$defs/color"
+            },
+            "sun": {
+              "$ref": "#/$defs/color"
+            },
+            "moon": {
+              "$ref": "#/$defs/color"
+            },
+            "rain": {
+              "$ref": "#/$defs/color"
+            },
+            "snow": {
+              "$ref": "#/$defs/color"
+            },
+            "fog": {
+              "$ref": "#/$defs/color"
+            },
+            "bolt": {
+              "$ref": "#/$defs/color"
+            },
+            "sunrise": {
+              "$ref": "#/$defs/color"
+            },
+            "sunset": {
+              "$ref": "#/$defs/color"
+            }
+          }
+        },
+        "fallback": {
+          "$ref": "#/$defs/iconName",
+          "description": "Drawn when {key} has no value or names no icon. Default question."
+        },
+        "padding": {
+          "$ref": "#/$defs/length"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "expand": {
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "shape": {
+      "description": "A shape that fills its proposed space; size it with frame (revision 2.3).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "shape"
+      ],
+      "properties": {
+        "type": {
+          "const": "shape"
+        },
+        "shape": {
+          "enum": [
+            "rectangle",
+            "roundedRectangle",
+            "capsule",
+            "circle"
+          ]
+        },
+        "fill": {
+          "$ref": "#/$defs/fill",
+          "description": "Default color."
+        },
+        "stroke": {
+          "$ref": "#/$defs/color",
+          "description": "An outline inside the shape."
+        },
+        "lineWidth": {
+          "$ref": "#/$defs/length",
+          "description": "Of the stroke, default 1."
+        },
+        "cornerRadius": {
+          "$ref": "#/$defs/length",
+          "description": "roundedRectangle only."
+        },
+        "padding": {
+          "$ref": "#/$defs/length"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "expand": {
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "switch": {
+      "description": "Draws the case whose name equals the value (text; whole numbers without decimals), else default, else nothing (revision 2.3).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "value",
+        "cases"
+      ],
+      "properties": {
+        "type": {
+          "const": "switch"
+        },
+        "value": {
+          "description": "A data key or state.<name>, without braces.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/dataKey"
+            },
+            {
+              "$ref": "#/$defs/stateKey"
+            }
+          ]
+        },
+        "cases": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "default": {
+          "$ref": "#/$defs/node"
+        },
+        "padding": {
+          "$ref": "#/$defs/length"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "expand": {
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -1016,7 +1519,28 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -1037,7 +1561,28 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -1088,7 +1633,28 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -1130,7 +1696,28 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -1184,7 +1771,28 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -1228,7 +1836,28 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -1266,7 +1895,28 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -1310,7 +1960,28 @@ export const manifestSchema = {
           "$ref": "#/$defs/color"
         },
         "expand": {
-          "type": "boolean"
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
