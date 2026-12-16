@@ -49,6 +49,22 @@ struct WebClipProfileTests {
         }
     }
 
+    @Test @MainActor func prefersSafariAndFallsBackOnlyIfNeeded() async {
+        let download = WebClipDownload(profile: icon)
+        let endpoint = "127.0.0.1:49152\(download.path)"
+        for acceptedScheme in ["x-safari-http", "http", "neither"] {
+            var attempts: [String] = []
+            let opened = await download.open(port: 49152) { url in
+                attempts.append(url.absoluteString)
+                return url.scheme == acceptedScheme
+            }
+            #expect(opened == (acceptedScheme != "neither"))
+            var expected = ["x-safari-http://\(endpoint)"]
+            if acceptedScheme != "x-safari-http" { expected.append("http://\(endpoint)") }
+            #expect(attempts == expected)
+        }
+    }
+
     @Test func servesOnlyTheFirstMatchingRequest() throws {
         let profile = try WebClipProfile.data(id: "water", label: "Water", icon: icon)
         var download = WebClipDownload(profile: profile)

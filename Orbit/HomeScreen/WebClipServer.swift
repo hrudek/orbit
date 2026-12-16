@@ -6,6 +6,8 @@ final class WebClipServer {
     private let listener: NWListener
     private var download: WebClipDownload
     private var connections: [NWConnection] = []
+    private var backgroundTask = UIBackgroundTaskIdentifier.invalid
+    private var timeout: Task<Void, Never>?
     private var result: CheckedContinuation<Bool, Never>?
 
     init(profile: Data) throws {
@@ -16,22 +18,15 @@ final class WebClipServer {
     }
 
     func install() async -> Bool {
-        let application = UIApplication.shared
-        let task = application.beginBackgroundTask(withName: "Home Screen icon") { [weak self] in
-            MainActor.assumeIsolated { self?.finish(false) }
-        }
-        let timeout = Task {
-            try? await Task.sleep(for: .seconds(120))
-            if !Task.isCancelled { finish(false) }
-        }
-        defer {
-            timeout.cancel()
-            listener.cancel()
-            connections.forEach { $0.cancel() }
-            if task != .invalid { application.endBackgroundTask(task) }
-        }
-        return await withCheckedContinuation { continuation in
+        await withCheckedContinuation { continuation in
             result = continuation
+            backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Home Screen icon") { [weak self] in
+                MainActor.assumeIsolated { self?.finish(false) }
+            }
+            timeout = Task {
+                try? await Task.sleep(for: .seconds(25))
+                if !Task.isCancelled { finish(false) }
+            }
             listener.stateUpdateHandler = { [weak self] state in
                 MainActor.assumeIsolated {
                     switch state {
@@ -54,10 +49,13 @@ final class WebClipServer {
     }
 
     private func openURL() {
-        guard let port = listener.port,
-              let url = URL(string: "http://127.0.0.1:\(port.rawValue)\(download.path)") else { return finish(false) }
-        UIApplication.shared.open(url) { [weak self] opened in
-            if !opened { self?.finish(false) }
+        guard let port = listener.port else { return finish(false) }
+        Task {
+            let opened = await download.open(port: port.rawValue) { url in
+                guard result != nil else { return false }
+                return await UIApplication.shared.open(url)
+            }
+            if !opened { finish(false) }
         }
     }
 
@@ -86,7 +84,17 @@ final class WebClipServer {
     }
 
     private func finish(_ success: Bool) {
-        result?.resume(returning: success)
-        result = nil
+        guard let result else { return }
+        self.result = nil
+        timeout?.cancel()
+        timeout = nil
+        listener.cancel()
+        connections.forEach { $0.cancel() }
+        connections.removeAll()
+        if backgroundTask != .invalid {
+            UIApplication.shared.endBackgroundTask(backgroundTask)
+            backgroundTask = .invalid
+        }
+        result.resume(returning: success)
     }
 }
