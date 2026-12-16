@@ -21,7 +21,6 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
   const canvas = raster(bounds.w, bounds.h);
   const corner = circular ? bounds.w / 2 : accessory ? 0 : 22;
   const visible = (x: number, y: number) => inside(bounds, corner, x, y);
-  // Text and icons cut by the widget's rounded or circular mask.
   function masked(box: Box, ink: { covered: number; hidden: number }) {
     if (ink.hidden / Math.max(1, ink.covered) > 0.01) findings.push({
       rule: "widget-mask", severity: "warning", path: box.path, maskedPixels: ink.hidden, inkPixels: ink.covered,

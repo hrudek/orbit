@@ -35,7 +35,6 @@ function baseline(box: Box) {
   return box.content.y + (text ? text.lineHeight / 2 + text.font.size * 0.36 : box.content.h / 2);
 }
 
-// Columns count as repeated when they share types, order, text styles and icon sizes.
 function signature(box: Box): string {
   const { type, style, size, weight, design } = box.node;
   return [type, style, size, weight, design].join(":") + "(" + box.children.map(signature).join(",") + ")";
@@ -60,7 +59,6 @@ function checkRows(children: Box[], findings: Finding[]) {
   }
 }
 
-// What a subtree draws: text, icons, shapes and stack backgrounds, at their offset positions.
 function ink(box: Box): Rect[] {
   if (box.node.type === "spacer" || box.node.opacity === 0) return [];
   const own = box.node.background ? [box] : box.children.length ? [] : [box.content];

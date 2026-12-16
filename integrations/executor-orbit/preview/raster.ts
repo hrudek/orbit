@@ -42,7 +42,6 @@ export function raster(width: number, height: number) {
     }
   }
 
-  // Returns how many subpixels the path covers and how many of them fall outside `visible`.
   function path(d: string, left: number, top: number, sx: number, sy: number, color: RGB, opacity: number,
                 visible?: (x: number, y: number) => boolean) {
     let covered = 0, hidden = 0;
