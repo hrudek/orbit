@@ -440,10 +440,50 @@ test("the examples preview without findings on both canvases, apart from inline 
     for (const now of ["2026-12-16T16:05:00+01:00", "2026-12-24T09:00:00+01:00", "2026-12-25T09:00:00+01:00", "2027-01-10T09:00:00+01:00"]) {
       for (const device of ["max", "standard"]) {
         for (const { family, findings } of preview({ manifest, device, now }).previews) {
-          const left = findings.filter(f => f.rule !== "sf-symbol-approximate"
-            && !(family === "accessoryInline" && f.rule === "text-truncated" && f.dynamicType === "xxxLarge"));
+          const left = findings.filter(f => f.rule !== "sf-symbol-approximate");
           assert.deepEqual(left, [], `${file} ${now} ${device} ${family}`);
         }
+      }
+    }
+  }
+});
+
+const names = ["Garmisch-Partenkirchen", "Elternabend der Klasse 4b in der Aula", "Jahresgespräch mit der Abteilungsleitung",
+  "Weihnachtsfeier des Sportvereins", "Gemeindezentrum Elmsted, Großer Saal", "Verwaltungsgebäude, Raum 3.142",
+  "Vereinsheim am Sportplatz", "Maximiliane Hohenberger-Schulz", "Konstantin von Wartenberg", "Anna-Katharina Lindqvist"];
+const long: Record<string, string | number> = {
+  "location.place": names[0], "weather.condition": "Schneeschauer", "weather.temperature": -12, "weather.high": -8, "weather.low": -15,
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(n => [`weather.hour${n}.temperature`, -11 - n])),
+  "calendar.next.title": names[1], "calendar.next2.title": names[2], "calendar.next3.title": names[3],
+  "calendar.next.location": names[4], "calendar.next2.location": names[5], "calendar.next3.location": names[6],
+  "calendar.today.count": 12, "calendar.today.remaining": 11, "calendar.tomorrow.count": 10, "reminders.open.count": 23,
+  "contacts.birthdays.count": 12, "contacts.birthdays.next.name": names[7], "contacts.birthdays.next.days": 28,
+  "contacts.birthdays.next2.name": names[8], "contacts.birthdays.next2.days": 29, "contacts.birthdays.next3.name": names[9], "contacts.birthdays.next3.days": 30,
+  "health.steps.today": 23456, "health.steps.goal": 12000, "health.steps.progress": 1.9547, "health.dietaryWater.today": 12500,
+  "health.sleep.asleep": 38700, "health.sleep.inBed": 40500, "health.sleep.deep": 7000, "health.sleep.asleepAvg7d": 37900,
+};
+const examples = readdirSync("../../docs/examples/").filter(name => name.endsWith(".json"))
+  .map(file => ({ file, manifest: read("../../docs/examples/" + file) }));
+
+test("the examples pass the long-value preview on both canvases", () => {
+  for (const { file, manifest } of examples) {
+    for (const device of ["max", "standard"]) {
+      for (const { family, findings } of preview({ manifest, device, data: long, now: "2026-12-16T16:05:00+01:00" }).previews) {
+        const left = findings.filter(f => f.rule !== "sf-symbol-approximate"
+          && !(f.rule === "text-scaled" && (f.severity === "info" || Number(f.requested) >= 28))
+          && !(f.rule === "text-truncated" && names.some(name => String(f.text).includes(name))));
+        assert.deepEqual(left, [], `${file} ${device} ${family}`);
+      }
+    }
+  }
+});
+
+test("the examples preview without findings when their data is missing", () => {
+  for (const { file, manifest } of examples) {
+    const data = Object.fromEntries(manifest.dataBindings.map((key: string) => [key, null]));
+    for (const device of ["max", "standard"]) {
+      for (const { family, findings } of preview({ manifest, device, data, now: "2026-12-16T16:05:00+01:00" }).previews) {
+        assert.deepEqual(findings.filter(f => f.rule !== "sf-symbol-approximate"), [], `${file} ${device} ${family}`);
       }
     }
   }

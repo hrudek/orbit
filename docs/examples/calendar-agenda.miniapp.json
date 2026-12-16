@@ -39,7 +39,7 @@
           "spacing": 0,
           "children": [
             {"type": "text", "text": "{date.now:weekday}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#D20F39"},
-            {"type": "text", "text": "{date.now:date}", "size": 20, "weight": "bold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.7}
+            {"type": "text", "text": "{date.now:date}", "size": 20, "weight": "bold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9}
           ],
           "layoutPriority": 1
         },
@@ -59,7 +59,7 @@
               "spacing": 1,
               "frame": {"maxWidth": "infinity", "alignment": "leading"},
               "children": [
-                {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9},
                 {
                   "type": "text",
                   "text": "{calendar.next.start:time} – {calendar.next.end:time}",
@@ -68,7 +68,7 @@
                   "lineLimit": 1,
                   "color": "#5C5F77",
                   "monospacedDigit": true,
-                  "minScale": 0.85
+                  "minScale": 0.9
                 }
               ]
             }
@@ -103,7 +103,7 @@
                   "spacing": 0,
                   "children": [
                     {"type": "text", "text": "{date.now:weekday}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#D20F39"},
-                    {"type": "text", "text": "{date.now:date}", "size": 16, "weight": "bold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.7}
+                    {"type": "text", "text": "{date.now:date}", "size": 16, "weight": "bold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9}
                   ],
                   "layoutPriority": 1
                 },
@@ -130,7 +130,7 @@
                       "spacing": 1,
                       "frame": {"maxWidth": "infinity", "alignment": "leading"},
                       "children": [
-                        {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                        {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9},
                         {
                           "type": "text",
                           "text": "{calendar.next.start:weekday}, {calendar.next.start:time} – {calendar.next.end:time}",
@@ -139,7 +139,7 @@
                           "lineLimit": 1,
                           "color": "#5C5F77",
                           "monospacedDigit": true,
-                          "minScale": 0.85
+                          "minScale": 0.9
                         }
                       ]
                     }
@@ -158,7 +158,7 @@
                       "spacing": 1,
                       "frame": {"maxWidth": "infinity", "alignment": "leading"},
                       "children": [
-                        {"type": "text", "text": "{calendar.next2.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                        {"type": "text", "text": "{calendar.next2.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9},
                         {
                           "type": "text",
                           "text": "{calendar.next2.start:weekday}, {calendar.next2.start:time} – {calendar.next2.end:time}",
@@ -167,7 +167,7 @@
                           "lineLimit": 1,
                           "color": "#5C5F77",
                           "monospacedDigit": true,
-                          "minScale": 0.85
+                          "minScale": 0.9
                         }
                       ]
                     }
@@ -186,7 +186,7 @@
                       "spacing": 1,
                       "frame": {"maxWidth": "infinity", "alignment": "leading"},
                       "children": [
-                        {"type": "text", "text": "{calendar.next3.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                        {"type": "text", "text": "{calendar.next3.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9},
                         {
                           "type": "text",
                           "text": "{calendar.next3.start:weekday}, {calendar.next3.start:time} – {calendar.next3.end:time}",
@@ -195,7 +195,7 @@
                           "lineLimit": 1,
                           "color": "#5C5F77",
                           "monospacedDigit": true,
-                          "minScale": 0.85
+                          "minScale": 0.9
                         }
                       ]
                     }
@@ -273,7 +273,7 @@
                   "spacing": 1,
                   "frame": {"maxWidth": "infinity", "alignment": "leading"},
                   "children": [
-                    {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                    {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9},
                     {
                       "type": "text",
                       "text": "{calendar.next.start:weekday}, {calendar.next.start:time} – {calendar.next.end:time}",
@@ -282,9 +282,9 @@
                       "lineLimit": 1,
                       "color": "#5C5F77",
                       "monospacedDigit": true,
-                      "minScale": 0.85
+                      "minScale": 0.9
                     },
-                    {"type": "text", "text": "{calendar.next.location}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "minScale": 0.85, "when": "=has('calendar.next.location')"}
+                    {"type": "text", "text": "{calendar.next.location}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "minScale": 0.9, "when": "=has('calendar.next.location')"}
                   ]
                 }
               ]
@@ -302,7 +302,7 @@
                   "spacing": 1,
                   "frame": {"maxWidth": "infinity", "alignment": "leading"},
                   "children": [
-                    {"type": "text", "text": "{calendar.next2.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                    {"type": "text", "text": "{calendar.next2.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9},
                     {
                       "type": "text",
                       "text": "{calendar.next2.start:weekday}, {calendar.next2.start:time} – {calendar.next2.end:time}",
@@ -311,9 +311,9 @@
                       "lineLimit": 1,
                       "color": "#5C5F77",
                       "monospacedDigit": true,
-                      "minScale": 0.85
+                      "minScale": 0.9
                     },
-                    {"type": "text", "text": "{calendar.next2.location}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "minScale": 0.85, "when": "=has('calendar.next2.location')"}
+                    {"type": "text", "text": "{calendar.next2.location}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "minScale": 0.9, "when": "=has('calendar.next2.location')"}
                   ]
                 }
               ]
@@ -331,7 +331,7 @@
                   "spacing": 1,
                   "frame": {"maxWidth": "infinity", "alignment": "leading"},
                   "children": [
-                    {"type": "text", "text": "{calendar.next3.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                    {"type": "text", "text": "{calendar.next3.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9},
                     {
                       "type": "text",
                       "text": "{calendar.next3.start:weekday}, {calendar.next3.start:time} – {calendar.next3.end:time}",
@@ -340,9 +340,9 @@
                       "lineLimit": 1,
                       "color": "#5C5F77",
                       "monospacedDigit": true,
-                      "minScale": 0.85
+                      "minScale": 0.9
                     },
-                    {"type": "text", "text": "{calendar.next3.location}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "minScale": 0.85, "when": "=has('calendar.next3.location')"}
+                    {"type": "text", "text": "{calendar.next3.location}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "minScale": 0.9, "when": "=has('calendar.next3.location')"}
                   ]
                 }
               ]
@@ -377,9 +377,9 @@
       "spacing": 0,
       "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
       "children": [
-        {"type": "text", "text": "{calendar.next.start:weekday} {calendar.next.start:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.8, "when": "=has('calendar.next.title')"},
-        {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.8, "when": "=has('calendar.next.title')"},
-        {"type": "text", "text": "{calendar.next.location}", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "minScale": 0.8, "when": "=has('calendar.next.location')"},
+        {"type": "text", "text": "{calendar.next.start:weekday} {calendar.next.start:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9, "when": "=has('calendar.next.title')"},
+        {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.9, "when": "=has('calendar.next.title')"},
+        {"type": "text", "text": "{calendar.next.location}", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "minScale": 0.9, "when": "=has('calendar.next.location')"},
         {"type": "text", "text": "Keine Termine", "size": 15, "weight": "semibold", "lineLimit": 1, "when": "=has('calendar.today.count') and not has('calendar.next.title')"},
         {"type": "text", "text": "Kalender", "size": 15, "weight": "semibold", "lineLimit": 1, "when": "=not has('calendar.today.count')"},
         {"type": "text", "text": "bis morgen", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "when": "=has('calendar.today.count') and not has('calendar.next.title')"},

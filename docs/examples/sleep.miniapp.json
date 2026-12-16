@@ -58,8 +58,8 @@
       "children": [
         { "type": "symbol", "name": "bed.double.fill", "style": "title3", "color": "tint" },
         { "type": "spacer" },
-        { "type": "number", "value": "health.sleep.asleep", "format": "duration", "style": "headline", "weight": "bold" },
-        { "type": "text", "text": "Avg {health.sleep.asleepAvg7d:duration}", "style": "caption", "color": "secondary", "lineLimit": 1, "minScale": 0.6 }
+        { "type": "number", "value": "health.sleep.asleep", "format": "duration", "size": 17, "weight": "bold", "monospacedDigit": true },
+        { "type": "text", "text": "Avg {health.sleep.asleepAvg7d:duration}", "size": 13, "weight": "semibold", "color": "secondary", "lineLimit": 1, "minScale": 0.9 }
       ]
     },
     "accessoryRectangular": {
@@ -67,9 +67,9 @@
       "alignment": "leading",
       "spacing": 2,
       "children": [
-        { "type": "text", "text": "Sleep", "style": "headline" },
-        { "type": "text", "text": "{health.sleep.asleep:duration}" },
-        { "type": "text", "text": "Deep {health.sleep.deep:duration}", "style": "caption", "lineLimit": 1, "minScale": 0.8 }
+        { "type": "text", "text": "Sleep", "size": 15, "weight": "semibold", "lineLimit": 1 },
+        { "type": "text", "text": "{health.sleep.asleep:duration}", "size": 15, "lineLimit": 1, "monospacedDigit": true },
+        { "type": "text", "text": "Deep {health.sleep.deep:duration}", "size": 15, "color": "secondary", "monospacedDigit": true, "lineLimit": 1 }
       ]
     },
     "accessoryInline": { "type": "text", "text": "Sleep {health.sleep.asleep:duration}" }

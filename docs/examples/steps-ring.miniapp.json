@@ -109,7 +109,7 @@
           "spacing": 4,
           "children": [{"type": "icon", "name": "footprints", "weight": "fill", "size": 15}, {"type": "text", "text": "Schritte", "size": 15, "weight": "semibold", "lineLimit": 1}]
         },
-        {"type": "text", "text": "{health.steps.today:number} von {health.steps.goal:number}", "size": 15, "weight": "regular", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.8},
+        {"type": "text", "text": "{health.steps.today:number} von {health.steps.goal:number}", "size": 15, "weight": "regular", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9},
         {"type": "progress", "value": "health.steps.today", "goal": "health.steps.goal", "frame": {"maxWidth": "infinity"}}
       ]
     },

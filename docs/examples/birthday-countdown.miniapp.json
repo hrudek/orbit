@@ -101,7 +101,7 @@
                   ]
                 }
               },
-              {"type": "text", "text": "{contacts.birthdays.next.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.8},
+              {"type": "text", "text": "{contacts.birthdays.next.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9},
               {"type": "text", "text": "{contacts.birthdays.next.date:date}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "monospacedDigit": true}
             ]
           }
@@ -196,7 +196,7 @@
                       ]
                     }
                   },
-                  {"type": "text", "text": "{contacts.birthdays.next.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.8},
+                  {"type": "text", "text": "{contacts.birthdays.next.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9},
                   {"type": "text", "text": "{contacts.birthdays.next.date:date}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "monospacedDigit": true}
                 ]
               },
@@ -225,7 +225,7 @@
                         "alignment": "leading",
                         "spacing": 0,
                         "children": [
-                          {"type": "text", "text": "{contacts.birthdays.next2.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.8},
+                          {"type": "text", "text": "{contacts.birthdays.next2.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9},
                           {
                             "type": "switch",
                             "value": "contacts.birthdays.next2.days",
@@ -251,7 +251,7 @@
                       "alignment": "leading",
                       "spacing": 0,
                       "children": [
-                        {"type": "text", "text": "{contacts.birthdays.next2.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.8},
+                        {"type": "text", "text": "{contacts.birthdays.next2.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9},
                         {
                           "type": "switch",
                           "value": "contacts.birthdays.next2.days",
@@ -268,7 +268,7 @@
                       "alignment": "leading",
                       "spacing": 0,
                       "children": [
-                        {"type": "text", "text": "{contacts.birthdays.next3.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.8},
+                        {"type": "text", "text": "{contacts.birthdays.next3.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9},
                         {
                           "type": "switch",
                           "value": "contacts.birthdays.next3.days",
@@ -347,7 +347,7 @@
             "spacing": 4,
             "children": [
               {"type": "icon", "name": "cake", "weight": "fill", "size": 15},
-              {"type": "text", "text": "{contacts.birthdays.next.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.8}
+              {"type": "text", "text": "{contacts.birthdays.next.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9}
             ]
           },
           {

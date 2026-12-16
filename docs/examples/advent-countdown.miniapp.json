@@ -32,7 +32,7 @@
               "weight": "semibold",
               "color": "#A6ADC8",
               "lineLimit": 1,
-              "minScale": 0.8
+              "minScale": 0.9
             }
           ]
         },
@@ -118,7 +118,7 @@
           "design": "rounded",
           "color": "#A6E3A1",
           "lineLimit": 1,
-          "minScale": 0.6
+          "minScale": 0.9
         },
         {
           "type": "text",
@@ -127,7 +127,7 @@
           "weight": "semibold",
           "color": "#A6ADC8",
           "lineLimit": 1,
-          "minScale": 0.8
+          "minScale": 0.9
         }
       ],
       "frame": {
@@ -168,7 +168,7 @@
                   "weight": "semibold",
                   "color": "#A6ADC8",
                   "lineLimit": 1,
-                  "minScale": 0.8
+                  "minScale": 0.9
                 }
               ]
             },
@@ -254,7 +254,7 @@
               "design": "rounded",
               "color": "#A6E3A1",
               "lineLimit": 1,
-              "minScale": 0.6
+              "minScale": 0.9
             },
             {
               "type": "text",
@@ -263,7 +263,7 @@
               "weight": "semibold",
               "color": "#A6ADC8",
               "lineLimit": 1,
-              "minScale": 0.8
+              "minScale": 0.9
             }
           ],
           "frame": {
@@ -335,7 +335,7 @@
           "weight": "bold",
           "design": "rounded",
           "lineLimit": 1,
-          "minScale": 0.6,
+          "minScale": 0.9,
           "when": "=not (month() == 12 and day() > 24) and daysUntil(nextDate(12, 24)) > 0"
         },
         {
