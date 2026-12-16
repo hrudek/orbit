@@ -133,9 +133,7 @@ struct FormatRevision23Tests {
         ])
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "weather.rain", "weight": "thin"}"#).isEmpty)
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "sun", "weight": "bold"}"#).isEmpty)
-        #expect(try Self.issues(widget: #"{"type": "icon", "name": "weather.rain", "weight": "regular"}"#) == [
-            "widgets.systemSmall.weight: weather.rain has no weight regular; it has fill",
-        ])
+        #expect(try Self.issues(widget: #"{"type": "icon", "name": "weather.rain", "weight": "regular"}"#).isEmpty)
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "sun", "colors": {"sky": "blue"}}"#) == [
             "widgets.systemSmall.colors.sky: unknown layer role; use \(MiniAppIcons.roles.joined(separator: ", "))",
         ])
@@ -219,6 +217,7 @@ struct FormatRevision23Tests {
         #expect(MiniAppIcons.weight(of: "sun", requested: .duotone) == .regular)
         #expect(MiniAppIcons.weight(of: "weather.rain", requested: .thin) == .fill)
         #expect(MiniAppIcons.weight(of: "weather.rain", requested: .bold) == .fill)
+        #expect(MiniAppIcons.weight(of: "weather.rain", requested: .regular) == .fill)
     }
 
     @Test func theIconsFileHasEveryListedIconAndEveryPathParses() throws {

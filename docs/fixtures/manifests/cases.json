@@ -224,9 +224,8 @@
     },
     {
       "file": "v2-icon-glyph-weight.json",
-      "valid": false,
-      "path": "widgets.systemSmall.children[0].weight",
-      "note": "2.3: Orbit glyphs have only weight fill"
+      "valid": true,
+      "note": "2.3: Orbit glyphs draw every weight as fill"
     },
     {
       "file": "v2-icon-unknown-role.json",

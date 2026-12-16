@@ -2,9 +2,6 @@ import Foundation
 
 public enum MiniAppIconWeight: String, Codable, Sendable {
     case thin, light, regular, bold, fill, duotone
-
-    /// Weights icons.json no longer has: accepted for older manifests and drawn as the icon's default weight.
-    public var isLegacy: Bool { MiniAppIcons.legacyWeights.contains(rawValue) }
 }
 
 /// The icons of docs/icons/icons.json: Phosphor icons in regular, fill and bold, and Orbit's weather glyphs (only
