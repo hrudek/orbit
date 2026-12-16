@@ -60,6 +60,7 @@
               "type": "vstack",
               "alignment": "leading",
               "spacing": 0,
+              "layoutPriority": 1,
               "frame": {"maxHeight": "infinity", "alignment": "topLeading"},
               "children": [
                 {

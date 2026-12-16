@@ -862,9 +862,12 @@ mode) and use `primary`, `secondary` and the app's `tint`.
   Circular: a `gauge`, or an icon over one short number. Rectangular: up to three lines, first one
   `semibold`. Inline: one short line; only the first SF `symbol` and the text show.
 
-**Missing data:** a missing value shows as `–`. When a count key says there is nothing (no birthdays, no
-events), `switch` on it and show a short message instead ("Keine Geburtstage in 30 Tagen"); show only
-as many list rows as the count allows.
+**Missing data:** a missing value shows as `–`, both when there is nothing (a count of 0) and when the
+key is missing (no permission yet, no data). Plan an empty state for both. `switch` on the count key and
+show a short message for `0` ("Keine Geburtstage in 30 Tagen"), and hide list rows beyond the count with
+cases for the small counts. A `switch` draws its `default` for a missing key, so it cannot tell a
+missing key from other values yet: write labels that still read well with `–`, and say in your report
+which keys have no empty state.
 
 Declare every family the idea suits (Lock Screen too, where a glance is useful); large falls back to
 medium and medium to small, so a missing large shows the medium layout stretched.
@@ -899,7 +902,9 @@ Answer each with yes before you deploy; fix and preview again on any no.
 
 1. Did you write a height budget per family, and does it fit with slack?
 2. Does `tools.orbit.validate` report no issues?
-3. Did you look at every family's PNG from `tools.orbit.preview`, with long sample values and with empty data?
+3. Did you look at every family's PNG from `tools.orbit.preview`, with long sample values and with empty and
+   missing data? The preview draws the large phones only: does each row also fit the smallest canvases
+   (158 × 158 small, 338 × 158 medium), 12 pt narrower?
 4. Are there zero findings except `sf-symbol-approximate`?
 5. Is the root pinned top leading, with one leading edge in each column?
 6. Are repeated columns flush left and right, with aligned rows?

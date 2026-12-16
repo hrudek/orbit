@@ -51,10 +51,7 @@
         {
           "type": "hstack",
           "spacing": 4,
-          "children": [
-            {"type": "text", "text": "{location.place}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.87},
-            {"type": "icon", "name": "navigation-arrow", "weight": "fill", "size": 17}
-          ]
+          "children": [{"type": "text", "text": "{location.place}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.8}, {"type": "icon", "name": "navigation-arrow", "weight": "fill", "size": 17}]
         },
         {"type": "text", "text": "{weather.temperature:number}°", "size": 34, "weight": "regular", "lineLimit": 1, "monospacedDigit": true},
         {"type": "spacer", "minLength": 0},
