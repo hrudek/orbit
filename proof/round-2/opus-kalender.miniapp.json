@@ -1,0 +1,547 @@
+{
+  "id": "proof-r2-opus-kalender",
+  "formatVersion": 2,
+  "name": "Kalenderblatt",
+  "symbol": "calendar",
+  "tint": "#CBA6F7",
+  "version": 1,
+  "summary": "Kalenderblatt im Catppuccin-Mocha-Stil: Monat, Kalenderwoche, großer Tag, Wochentag und die Woche von Montag bis Sonntag mit dem heutigen Tag auf einer Mauve-Pille; groß zusätzlich der ganze Monat.",
+  "dataBindings": [],
+  "widgets": {
+    "background": "#1E1E2E",
+    "systemSmall": {
+      "type": "vstack",
+      "spacing": 2,
+      "padding": 0,
+      "color": "#CDD6F4",
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 4,
+          "padding": 6,
+          "background": "#CBA6F7",
+          "cornerRadius": 8,
+          "color": "#1E1E2E",
+          "children": [
+            {
+              "type": "text",
+              "text": "{=monthName(month(), 'short')} {=year()}",
+              "size": 13,
+              "weight": "bold",
+              "lineLimit": 1,
+              "minScale": 0.9,
+              "layoutPriority": 1
+            },
+            {
+              "type": "spacer",
+              "minLength": 2
+            },
+            {
+              "type": "text",
+              "text": "KW {=week()}",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "fixedSize": true
+            }
+          ]
+        },
+        {
+          "type": "spacer",
+          "minLength": 0,
+          "layoutPriority": -1
+        },
+        {
+          "type": "text",
+          "text": "{=day()}",
+          "size": 34,
+          "weight": "bold",
+          "lineLimit": 1,
+          "design": "rounded",
+          "monospacedDigit": true,
+          "minScale": 0.6,
+          "color": "=weekday() == 7 ? '#F38BA8' : '#CDD6F4'"
+        },
+        {
+          "type": "text",
+          "text": "{=weekdayName(weekday())}",
+          "size": 15,
+          "weight": "semibold",
+          "lineLimit": 1,
+          "color": "#A6ADC8",
+          "minScale": 0.9
+        },
+        {
+          "type": "spacer",
+          "minLength": 0,
+          "layoutPriority": -1
+        },
+        {
+          "type": "repeat",
+          "count": 7,
+          "spacing": 0,
+          "item": {
+            "type": "vstack",
+            "spacing": 1,
+            "padding": 0,
+            "cornerRadius": 8,
+            "background": "=index + 1 == weekday() ? '#CBA6F7' : '#1E1E2E'",
+            "color": "=index + 1 == weekday() ? '#1E1E2E' : index == 6 ? '#F38BA8' : '#CDD6F4'",
+            "frame": {
+              "maxWidth": "infinity"
+            },
+            "children": [
+              {
+                "type": "text",
+                "text": "{=weekdayName(index + 1, 'narrow')}",
+                "size": 11,
+                "weight": "semibold",
+                "lineLimit": 1
+              },
+              {
+                "type": "text",
+                "text": "{=day(addDays(today(), index + 1 - weekday()))}",
+                "size": 12,
+                "weight": "bold",
+                "lineLimit": 1,
+                "design": "rounded",
+                "monospacedDigit": true
+              }
+            ]
+          }
+        }
+      ],
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity"
+      }
+    },
+    "systemMedium": {
+      "type": "vstack",
+      "spacing": 6,
+      "padding": 2,
+      "color": "#CDD6F4",
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 4,
+          "padding": 6,
+          "background": "#CBA6F7",
+          "cornerRadius": 8,
+          "color": "#1E1E2E",
+          "children": [
+            {
+              "type": "text",
+              "text": "{=monthName(month())} {=year()}",
+              "size": 13,
+              "weight": "bold",
+              "lineLimit": 1,
+              "minScale": 0.9,
+              "layoutPriority": 1
+            },
+            {
+              "type": "spacer",
+              "minLength": 4
+            },
+            {
+              "type": "text",
+              "text": "KW {=week()}",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "fixedSize": true
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 10,
+          "children": [
+            {
+              "type": "vstack",
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "{=day()}",
+                  "size": 48,
+                  "weight": "bold",
+                  "lineLimit": 1,
+                  "design": "rounded",
+                  "monospacedDigit": true,
+                  "minScale": 0.6,
+                  "color": "=weekday() == 7 ? '#F38BA8' : '#CDD6F4'",
+                  "layoutPriority": 1
+                },
+                {
+                  "type": "text",
+                  "text": "{=weekdayName(weekday())}",
+                  "size": 15,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "color": "#A6ADC8",
+                  "minScale": 0.9
+                }
+              ],
+              "frame": {
+                "width": 88
+              }
+            },
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "repeat",
+                  "count": 7,
+                  "spacing": 2,
+                  "item": {
+                    "type": "vstack",
+                    "spacing": 1,
+                    "padding": 3,
+                    "cornerRadius": 8,
+                    "background": "=index + 1 == weekday() ? '#CBA6F7' : '#1E1E2E'",
+                    "color": "=index + 1 == weekday() ? '#1E1E2E' : index == 6 ? '#F38BA8' : '#CDD6F4'",
+                    "frame": {
+                      "maxWidth": "infinity"
+                    },
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "{=weekdayName(index + 1, 'short')}",
+                        "size": 11,
+                        "weight": "semibold",
+                        "lineLimit": 1
+                      },
+                      {
+                        "type": "text",
+                        "text": "{=day(addDays(today(), index + 1 - weekday()))}",
+                        "size": 15,
+                        "weight": "bold",
+                        "lineLimit": 1,
+                        "design": "rounded",
+                        "monospacedDigit": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 6,
+                  "children": [
+                    {
+                      "type": "progress",
+                      "value": "=dayOfYear()",
+                      "goal": "=daysInYear()",
+                      "color": "#CBA6F7"
+                    },
+                    {
+                      "type": "text",
+                      "text": "Tag {=dayOfYear()}/{=daysInYear()}",
+                      "size": 11,
+                      "weight": "medium",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true,
+                      "monospacedDigit": true
+                    }
+                  ]
+                }
+              ],
+              "frame": {
+                "maxWidth": "infinity"
+              }
+            }
+          ]
+        }
+      ],
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity"
+      }
+    },
+    "systemLarge": {
+      "type": "vstack",
+      "spacing": 8,
+      "padding": 2,
+      "color": "#CDD6F4",
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 4,
+          "padding": 6,
+          "background": "#CBA6F7",
+          "cornerRadius": 8,
+          "color": "#1E1E2E",
+          "children": [
+            {
+              "type": "text",
+              "text": "{=monthName(month())} {=year()}",
+              "size": 13,
+              "weight": "bold",
+              "lineLimit": 1,
+              "minScale": 0.9,
+              "layoutPriority": 1
+            },
+            {
+              "type": "spacer",
+              "minLength": 4
+            },
+            {
+              "type": "text",
+              "text": "KW {=week()}",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "fixedSize": true
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 10,
+          "children": [
+            {
+              "type": "vstack",
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "{=day()}",
+                  "size": 48,
+                  "weight": "bold",
+                  "lineLimit": 1,
+                  "design": "rounded",
+                  "monospacedDigit": true,
+                  "minScale": 0.6,
+                  "color": "=weekday() == 7 ? '#F38BA8' : '#CDD6F4'",
+                  "layoutPriority": 1
+                },
+                {
+                  "type": "text",
+                  "text": "{=weekdayName(weekday())}",
+                  "size": 15,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "color": "#A6ADC8",
+                  "minScale": 0.9
+                }
+              ],
+              "frame": {
+                "width": 88
+              }
+            },
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "repeat",
+                  "count": 7,
+                  "spacing": 2,
+                  "item": {
+                    "type": "vstack",
+                    "spacing": 1,
+                    "padding": 3,
+                    "cornerRadius": 8,
+                    "background": "=index + 1 == weekday() ? '#CBA6F7' : '#1E1E2E'",
+                    "color": "=index + 1 == weekday() ? '#1E1E2E' : index == 6 ? '#F38BA8' : '#CDD6F4'",
+                    "frame": {
+                      "maxWidth": "infinity"
+                    },
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "{=weekdayName(index + 1, 'short')}",
+                        "size": 11,
+                        "weight": "semibold",
+                        "lineLimit": 1
+                      },
+                      {
+                        "type": "text",
+                        "text": "{=day(addDays(today(), index + 1 - weekday()))}",
+                        "size": 15,
+                        "weight": "bold",
+                        "lineLimit": 1,
+                        "design": "rounded",
+                        "monospacedDigit": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 6,
+                  "children": [
+                    {
+                      "type": "progress",
+                      "value": "=dayOfYear()",
+                      "goal": "=daysInYear()",
+                      "color": "#CBA6F7"
+                    },
+                    {
+                      "type": "text",
+                      "text": "Tag {=dayOfYear()}/{=daysInYear()}",
+                      "size": 11,
+                      "weight": "medium",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true,
+                      "monospacedDigit": true
+                    }
+                  ]
+                }
+              ],
+              "frame": {
+                "maxWidth": "infinity"
+              }
+            }
+          ]
+        },
+        {
+          "type": "divider"
+        },
+        {
+          "type": "repeat",
+          "count": 7,
+          "spacing": 0,
+          "item": {
+            "type": "vstack",
+            "frame": {
+              "maxWidth": "infinity"
+            },
+            "color": "=index == 6 ? '#F38BA8' : '#A6ADC8'",
+            "children": [
+              {
+                "type": "text",
+                "text": "{=weekdayName(index + 1, 'short')}",
+                "size": 11,
+                "weight": "semibold",
+                "lineLimit": 1
+              }
+            ]
+          }
+        },
+        {
+          "type": "repeat",
+          "count": 42,
+          "columns": 7,
+          "spacing": 2,
+          "rowSpacing": 2,
+          "item": {
+            "type": "vstack",
+            "cornerRadius": 6,
+            "frame": {
+              "maxWidth": "infinity",
+              "height": 24
+            },
+            "background": "=daysBetween(today(), addDays(date(year(), month(), 1), index + 1 - weekday(date(year(), month(), 1)))) == 0 ? '#CBA6F7' : '#1E1E2E'",
+            "color": "=daysBetween(today(), addDays(date(year(), month(), 1), index + 1 - weekday(date(year(), month(), 1)))) == 0 ? '#1E1E2E' : not (month(addDays(date(year(), month(), 1), index + 1 - weekday(date(year(), month(), 1)))) == month()) ? '#A6ADC8' : index % 7 == 6 ? '#F38BA8' : '#CDD6F4'",
+            "children": [
+              {
+                "type": "text",
+                "text": "{=day(addDays(date(year(), month(), 1), index + 1 - weekday(date(year(), month(), 1))))}",
+                "size": 13,
+                "weight": "semibold",
+                "lineLimit": 1,
+                "design": "rounded",
+                "monospacedDigit": true
+              }
+            ]
+          }
+        }
+      ],
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "top"
+      }
+    },
+    "accessoryCircular": {
+      "type": "vstack",
+      "spacing": -2,
+      "children": [
+        {
+          "type": "text",
+          "text": "{=weekdayName(weekday(), 'short')}",
+          "size": 12,
+          "weight": "semibold",
+          "lineLimit": 1
+        },
+        {
+          "type": "text",
+          "text": "{=day()}",
+          "size": 26,
+          "weight": "bold",
+          "lineLimit": 1,
+          "design": "rounded",
+          "monospacedDigit": true,
+          "minScale": 0.9
+        }
+      ]
+    },
+    "accessoryRectangular": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 1,
+      "expand": "horizontal",
+      "children": [
+        {
+          "type": "text",
+          "text": "{=weekdayName(weekday())}, {=day()}. {=monthName(month())}",
+          "size": 13,
+          "weight": "semibold",
+          "lineLimit": 1,
+          "minScale": 0.9
+        },
+        {
+          "type": "text",
+          "text": "KW {=week()} · Tag {=dayOfYear()}",
+          "style": "caption",
+          "lineLimit": 1
+        },
+        {
+          "type": "repeat",
+          "count": 7,
+          "spacing": 1,
+          "item": {
+            "type": "vstack",
+            "children": [
+              {
+                "type": "text",
+                "text": "{=day(addDays(today(), index + 1 - weekday()))}",
+                "size": 11,
+                "weight": "bold",
+                "lineLimit": 1,
+                "design": "rounded",
+                "monospacedDigit": true
+              }
+            ],
+            "background": "=index + 1 == weekday() ? 'white' : 'black'",
+            "cornerRadius": 4,
+            "color": "=index + 1 == weekday() ? 'black' : 'white'",
+            "frame": {
+              "maxWidth": "infinity"
+            },
+            "padding": 1
+          }
+        }
+      ]
+    },
+    "accessoryInline": {
+      "type": "hstack",
+      "children": [
+        {
+          "type": "symbol",
+          "name": "calendar"
+        },
+        {
+          "type": "text",
+          "text": "{=weekdayName(weekday(), 'short')}, {=day()}. {=monthName(month(), 'short')} · KW {=week()}"
+        }
+      ]
+    }
+  }
+}
