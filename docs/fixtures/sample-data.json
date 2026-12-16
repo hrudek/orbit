@@ -132,16 +132,16 @@
       "number": 0
     },
     "weather.hour2.time": {
-      "text": "17"
+      "text": "16:25"
     },
     "weather.hour2.temperature": {
       "number": 9
     },
     "weather.hour2.symbol": {
-      "text": "cloud.moon.fill"
+      "text": "sunset.fill"
     },
     "weather.hour2.icon": {
-      "text": "weather.partly-night"
+      "text": "weather.sunset"
     },
     "weather.hour2.condition": {
       "text": "Meist klar"
