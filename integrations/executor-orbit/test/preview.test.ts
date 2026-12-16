@@ -488,3 +488,16 @@ test("the examples preview without findings when their data is missing", () => {
     }
   }
 });
+
+test("an inline line of 19 characters fits beside its symbol at xxxLarge and 20 do not, as the skill states", () => {
+  const cut = (text: string, device: string) => preview({ device, manifest: {
+    formatVersion: 2, id: "inline", name: "Inline", symbol: "star", tint: "#CBA6F7", version: 1, dataBindings: [],
+    widgets: { accessoryInline: { type: "hstack", children: [{ type: "symbol", name: "calendar" }, { type: "text", text }] } },
+  } }).previews[0].findings.some(f => f.rule === "text-truncated");
+  for (const device of ["max", "standard"]) {
+    assert.equal(cut("abcdefghijklmnopqrs", device), false, device);
+    assert.equal(cut("-12° Schneeschauer", device), false, device);
+    assert.equal(cut("abcdefghijklmnopqrst", device), true, device);
+  }
+  assert.match(readFileSync("skills/orbit-app/SKILL.md", "utf8"), /`accessoryInline` \| one line, at most 19 characters/);
+});

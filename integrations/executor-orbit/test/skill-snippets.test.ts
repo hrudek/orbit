@@ -47,8 +47,7 @@ for (const [index, fence] of fences.entries()) {
     const widgets = "type" in parsed ? { systemLarge: parsed } : parsed;
     for (const device of ["max", "standard"]) {
       for (const { family, findings } of preview({ manifest: manifestFor(widgets, text), device, now: "2026-12-16T16:05:00+01:00" }).previews) {
-        const left = findings.filter((f) => f.rule !== "sf-symbol-approximate"
-          && !(family === "accessoryInline" && f.rule === "text-truncated" && f.dynamicType === "xxxLarge"));
+        const left = findings.filter((f) => f.rule !== "sf-symbol-approximate");
         assert.deepEqual(left, [], `${device} ${family}`);
       }
     }

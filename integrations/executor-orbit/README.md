@@ -153,7 +153,8 @@ organization. It is private (only the owner can call it), not published to Explo
 
 `scripts/deploy-files.mjs` prints the deployable files as `[{ path, content }]`: `index.ts` and
 every local module it imports, license files beside them, the README, migrations and skills (no
-tests, scripts or dev dependencies). Write them into a directory and deploy it with the signed-in `executor` CLI
+tests, scripts or dev dependencies). Every `docs/examples/<name>.miniapp.json` ships unchanged as the
+skill's reference file `recipes/<name>.json`, so agents read the recipes without the repository. Write them into a directory and deploy it with the signed-in `executor` CLI
 (`npm i -g executor@beta`, `executor login`):
 
 ```sh

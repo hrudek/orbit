@@ -4,7 +4,8 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // The deploy set is index.ts and every local module it imports, the license files beside them, the
-// README, migrations and skills. Following imports keeps new modules from being left out.
+// README, migrations, skills and the docs/examples widget recipes as the orbit-app skill's recipes/<name>.json.
+// Following imports keeps new modules from being left out.
 const root = fileURLToPath(new URL("..", import.meta.url));
 const walk = (path) =>
   readdirSync(path, { withFileTypes: true }).flatMap((entry) =>
@@ -25,9 +26,17 @@ while (pending.length) {
 const licenses = [...new Set([...modules].map(dirname))]
   .flatMap((dir) => readdirSync(dir).filter((name) => /LICENSE/.test(name)).map((name) => join(dir, name)));
 const paths = [...modules, ...licenses, join(root, "README.md"), ...walk(join(root, "migrations")), ...walk(join(root, "skills"))];
+const examples = join(root, "../../docs/examples");
+const recipes = readdirSync(examples).filter((name) => name.endsWith(".miniapp.json")).map((name) => ({
+  path: `skills/orbit-app/recipes/${name.replace(/\.miniapp\.json$/, ".json")}`,
+  content: readFileSync(join(examples, name), "utf8"),
+}));
 const files = [...new Set(paths)]
   .map((path) => ({ path: relative(root, path), content: readFileSync(path, "utf8") }))
+  .concat(recipes)
   .sort((a, b) => a.path.localeCompare(b.path));
+const duplicate = files.find((file, i) => i > 0 && files[i - 1].path === file.path);
+if (duplicate) throw new Error(`${duplicate.path} is in the deploy set twice`);
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 delete pkg.devDependencies;
 delete pkg.scripts;
