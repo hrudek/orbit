@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { decode } from "fast-png";
 import { bindings, format, samples, template } from "../preview/data.js";
 import { preview, render, sizes } from "../preview/index.js";
+import { layout } from "../preview/layout.js";
 import { reference } from "./reference.js";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
@@ -37,14 +38,41 @@ test("preview accepts packages and reports invalid inputs before rendering", () 
   }
 });
 
-test("weather equal columns lose the sunset minutes at larger type and shift with symbol bounds", () => {
-  const { previews } = preview({ manifest: weather });
-  const medium = previews.find(p => p.family === "systemMedium")!;
-  const cut = medium.findings.find(f => f.rule === "text-truncated" && f.text === "16:25")!;
-  assert.equal(cut.path, "widgets.systemMedium.children[1].children[1].children[0]");
-  assert.equal(cut.rendered, "16:…");
-  assert.equal(cut.dynamicTypeScale, 2);
-  assert.ok(cut.required > cut.available);
+test("a strip of columns between spacers cuts the sunset time at default size, like the device", () => {
+  // The device screenshot: intrinsic columns flush with both edges, equal gaps, "16:25" cut to "16:…".
+  // SwiftUI offers each child of the HStack an equal share of what is left, least flexible first, so the
+  // spacers take as much as the text column, and the default 8 pt spacing sits beside every spacer.
+  const columns: object[] = [];
+  for (let i = 1; i <= 6; i++) {
+    const hour = "weather.hour" + i;
+    if (i > 1) columns.push({ type: "spacer", minLength: 0 });
+    columns.push({ type: "vstack", spacing: 6, children: [
+      { type: "text", text: `{${hour}.time}`, size: 13, weight: "semibold", lineLimit: 1 },
+      { type: "symbol", name: `{${hour}.symbol}`, fallback: "cloud", renderingMode: "multicolor", size: 17 },
+      { type: "text", text: `{${hour}.temperature:number}°`, size: 13, weight: "semibold", lineLimit: 1 },
+    ] });
+  }
+  const medium = structuredClone(weather.widgets.systemMedium);
+  medium.children[1] = { type: "hstack", children: columns };
+  const data = samples({}, { "weather.hour1.time": "16:25", "weather.hour1.symbol": "sunset.fill", "weather.hour2.time": "17" });
+  const result = render({ ...weather, widgets: { ...weather.widgets, systemMedium: medium } }, "systemMedium", data);
+  const cut = result.findings.find(f => f.rule === "text-truncated" && f.text === "16:25")!;
+  assert.equal(cut.dynamicType, "large");
+  assert.equal(cut.path, "widgets.systemMedium.children[1].children[0].children[0]");
+  assert.ok(cut.available < cut.required);
+
+  const strip = layout(medium.children[1], "strip", data, { w: 332, h: 60 });
+  const [first, ...rest] = strip.children.filter(c => c.node.type === "vstack");
+  const gaps = strip.children.filter(c => c.node.type === "spacer").map(c => c.w);
+  assert.equal(first.x, 0);
+  assert.equal(Math.round(rest.at(-1)!.x + rest.at(-1)!.w), 332);
+  assert.ok(gaps.every(gap => Math.abs(gap - first.w) < 0.01));
+});
+
+test("the equal-width example columns keep 16:25 at default size and shift with symbol bounds", () => {
+  const data = samples({}, { "weather.hour2.time": "16:25", "weather.hour2.symbol": "sunset.fill" });
+  const medium = render(weather, "systemMedium", data);
+  assert.ok(!medium.findings.some(f => f.rule === "text-truncated" && f.text === "16:25"));
   assert.ok(medium.findings.some(f => f.rule === "misaligned-row" && f.baseline !== f.referenceBaseline));
 });
 
@@ -59,7 +87,7 @@ test("fixed labels, flexible gaps and equal icon rows fit the reference", () => 
 test("sample values cover the catalog and honor state, clock, missing values and overrides", () => {
   const data = samples({ goal: { initial: 42 } }, { "calendar.next.title": null, "location.place": "Paris" }, "2026-03-07T08:13:00Z");
   for (const key of Object.keys(bindings)) assert.ok(key in data && data[key] !== undefined, key);
-  assert.equal(template(data, "{{{location.place}}} {date.now:time} {state.goal} {calendar.next.title}"), "{Paris} 08:13 42 –");
+  assert.equal(template(data, "{{{location.place}}} {date.now:time} {state.goal} {calendar.next.title}"), "{Paris} 09:13 42 –");
   assert.equal(samples()["location.place"], "Elmsted");
   assert.equal(format({ "health.dietaryWater.today": 1500 }, "health.dietaryWater.today", "unit"), "1.5\u00a0l");
 });
@@ -73,7 +101,7 @@ test("offset and negative spacing affect visible bounds, opacity affects contras
       { type: "icon", name: "question", offset: { x: 120 } },
     ] },
   ] } } }, "systemSmall", samples());
-  assert.deepEqual(result.findings.map(f => f.rule).sort(), ["low-contrast", "sibling-overlap", "tiny-text", "widget-overflow"]);
+  assert.deepEqual(result.findings.map(f => f.rule).sort(), ["low-contrast", "tiny-text", "widget-overflow"]);
 });
 
 test("switch selects numeric cases, null selects default, zstack overlap is intentional", () => {
@@ -103,4 +131,69 @@ test("contrast uses the local gradient, stack fill and large text threshold", ()
     ["low-contrast", "widgets.systemSmall.children[2].children[0]", 4.5],
     ["low-contrast", "widgets.systemSmall.children[3]", 4.5],
   ]);
+});
+
+const widget = (systemSmall: object, state?: object) => render({ ...reference, state, widgets: { systemSmall } } as never, "systemSmall",
+  samples(state as never));
+const rules = (result: ReturnType<typeof render>) => result.findings.map(f => f.rule);
+
+test("state samples read like the app: flags as 1 or 0, numbers within min, list counts, switch on a flag", () => {
+  const state = { on: { kind: "flag", initial: true }, n: { kind: "number", min: 10 }, items: { kind: "list" } };
+  const data = samples(state as never);
+  assert.equal(template(data, "{state.on} {state.n} {state.items.count}"), "1 10 0");
+  const result = widget({ type: "switch", value: "state.on", cases: { "1": { type: "text", text: "on", size: 9 }, "0": { type: "text", text: "off" } } }, state);
+  assert.deepEqual(result.findings.map(f => f.path), ["widgets.systemSmall.cases.1"]);
+});
+
+test("dates follow the sample clock's time zone", () => {
+  assert.equal(template(samples({}, { "weather.sunset": "2026-12-16T15:25:00Z" }), "{weather.sunset:time} {date.now:date}"), "16:25 16/12/2026");
+});
+
+test("rows are compared only across three or more repeated columns", () => {
+  const head = { type: "hstack", children: [
+    { type: "vstack", children: [{ type: "text", text: "Rain", size: 13 }, { type: "icon", name: "question", size: 17 }] },
+    { type: "vstack", children: [{ type: "icon", name: "question", size: 17 }, { type: "text", text: "Rain", size: 13 }] },
+  ] };
+  const stats = { type: "hstack", children: [
+    { type: "vstack", alignment: "leading", children: [{ type: "text", text: "Steps", style: "caption" }, { type: "text", text: "6,843", style: "largeTitle" }] },
+    { type: "spacer" },
+    { type: "vstack", alignment: "trailing", children: [{ type: "text", text: "Goal", style: "caption" }, { type: "text", text: "10,000", style: "headline" }] },
+  ] };
+  assert.ok(!rules(widget(head)).includes("misaligned-row"));
+  assert.ok(!rules(widget(stats)).includes("misaligned-row"));
+});
+
+test("negative spacing may overlap neighbours, offsets and circular masks may not", () => {
+  const tight = { type: "hstack", spacing: -6, children: [{ type: "shape", frame: { width: 20, height: 20 } }, { type: "shape", frame: { width: 20, height: 20 } }] };
+  assert.ok(!rules(widget(tight)).includes("sibling-overlap"));
+  const nested = { type: "vstack", spacing: 14, children: [
+    { type: "text", text: "Title", size: 13 },
+    { type: "hstack", children: [{ type: "text", text: "Title", size: 13, offset: { y: -30 } }] },
+  ] };
+  assert.ok(rules(widget(nested)).includes("sibling-overlap"));
+  const circular = render({ ...reference, widgets: { accessoryCircular: { type: "vstack", children: [
+    { type: "text", text: "Rain later", size: 13 }, { type: "spacer" },
+  ] } } } as never,
+    "accessoryCircular", samples());
+  assert.ok(rules(circular).includes("widget-mask"));
+});
+
+test("a truncation at larger type is reported even when a dynamic sibling causes it", () => {
+  const result = widget({ type: "hstack", spacing: 4, children: [
+    { type: "text", text: "Wednesday", size: 13, lineLimit: 1 },
+    { type: "text", text: "Sunny", style: "body", lineLimit: 1, layoutPriority: 1 },
+  ] });
+  const cut = result.findings.find(f => f.rule === "text-truncated" && f.text === "Wednesday");
+  assert.equal(cut?.dynamicType, "xxxLarge");
+});
+
+test("deep or huge trees fail fast with an issue", () => {
+  let node: object = { type: "text", text: "Hi" };
+  for (let i = 0; i < 400; i++) node = { type: "vstack", children: [node] };
+  const started = Date.now();
+  const deep = preview({ manifest: { ...reference, widgets: { systemSmall: node } } });
+  assert.match(deep.issues[0].message, /deeper than 12/);
+  const wide = preview({ manifest: { ...reference, widgets: { systemSmall: { type: "vstack", children: Array.from({ length: 500 }, () => ({ type: "spacer" })) } } } });
+  assert.match(wide.issues[0].message, /more than 400/);
+  assert.ok(Date.now() - started < 1000);
 });

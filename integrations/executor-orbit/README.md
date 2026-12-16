@@ -51,17 +51,24 @@ The tool uses synthetic values for every binding in `docs/data-bindings.json` an
 state initializers. The catalog builder uses `docs/fixtures/sample-data.json` when available.
 The preview scene includes a 16:25 sunset in fictional Elmsted. It reads no device data. Override any sample
 with a string, number or `null` for missing data. `now` sets the clock used by `date.now`. Dates
-use UTC, units are metric and the hour strip stays fixed unless overridden.
+use the sample time zone (Europe/Berlin), units are metric and the hour strip stays fixed unless
+overridden. State starts like the app's: numbers at 0 within `min` and `max`, flags as 1 or 0 and
+lists empty with a `.count` of 0. A `switch` matches its value as that text.
 
-Validation errors populate `issues` and prevent rendering. Each entry in `previews` has `family`,
+Validation errors populate `issues` and prevent rendering. A widget nested deeper than 12 levels or
+with more than 400 components is rejected before validation. Each entry in `previews` has `family`,
 `width`, `height`, `image` and `findings`. Each finding has a rule, severity, element path and
 measurements in points, scale factors or contrast ratios. Check the following before publishing.
 
 - `text-truncated` includes the rendered string, available and required widths and minimum scale.
-  A second pass doubles style-based type to check accessibility. Findings with `dynamicTypeScale: 2`
-  apply to that stress test alone. Explicit point sizes stay fixed. The image shows the default size.
+  A second pass lays the widget out at the xxxLarge Dynamic Type size, where each text style grows
+  by Apple's table (caption2 11 → 17 pt, large title 34 → 40 pt). Findings with `dynamicType: "xxxLarge"`
+  apply to that pass alone. Explicit point sizes stay fixed but can be squeezed by growing siblings.
+  The image shows the default size.
 - `widget-overflow`, `sibling-overlap` and `misaligned-row` identify edges, sibling intersections
-  and uneven baselines or heights in repeated columns. ZStack layering is intentional.
+  (including offset descendants) and uneven baselines or heights across three or more repeated
+  columns. ZStack layering and overlap up to a negative stack spacing are intentional.
+- `widget-mask` reports text or icons whose ink the rounded corners or the circular accessory cut.
 - `tiny-text` uses the scaled size below 11 pt. `low-contrast` checks the background under the text
   against 4.5:1 or 3:1 for large text (18 pt, or bold at 14 pt).
 - `sf-symbol-approximate` is informational. Neutral boxes estimate symbol bounds. Use `icon`
@@ -127,8 +134,9 @@ The app is "Orbit" (slug `orbit`, id `app_f9bf8f54-459c-42c0-8bfb-5014618b0f41`)
 organization. It is private (only the owner can call it), not published to Explore and keeps no data;
 [`migrations/`](migrations) drops the table an earlier version used.
 
-`scripts/deploy-files.mjs` prints the deployable files (no tests, scripts or dev dependencies) as
-`[{ path, content }]`. Write them into a directory and deploy it with the signed-in `executor` CLI
+`scripts/deploy-files.mjs` prints the deployable files as `[{ path, content }]`: `index.ts` and
+every local module it imports, license files beside them, the README, migrations and skills (no
+tests, scripts or dev dependencies). Write them into a directory and deploy it with the signed-in `executor` CLI
 (`npm i -g executor@beta`, `executor login`):
 
 ```sh
