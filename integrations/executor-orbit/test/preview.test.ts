@@ -60,7 +60,8 @@ test("sample values cover the catalog and honor state, clock, missing values and
   const data = samples({ goal: { initial: 42 } }, { "calendar.next.title": null, "location.place": "Paris" }, "2026-03-07T08:13:00Z");
   for (const key of Object.keys(bindings)) assert.ok(key in data && data[key] !== undefined, key);
   assert.equal(template(data, "{{{location.place}}} {date.now:time} {state.goal} {calendar.next.title}"), "{Paris} 08:13 42 –");
-  assert.equal(format(data, "health.dietaryWater.today", "unit"), "1.5\u00a0l");
+  assert.equal(samples()["location.place"], "Elmsted");
+  assert.equal(format({ "health.dietaryWater.today": 1500 }, "health.dietaryWater.today", "unit"), "1.5\u00a0l");
 });
 
 test("offset and negative spacing affect visible bounds, opacity affects contrast on a shape", () => {

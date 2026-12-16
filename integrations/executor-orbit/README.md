@@ -47,8 +47,9 @@ The iPhone 17-class profile follows the point sizes in `Orbit/MiniAppScreen.swif
 | accessoryRectangular | 172 | 76 | 0 |
 | accessoryInline | 257 | 26 | 0 |
 
-The tool uses synthetic samples from `docs/data-bindings.json`, the manifest's state initializers
-and a fixed afternoon in Elmsted with a 16:25 sunset. It reads no device data. Override any sample
+The tool uses synthetic values for every binding in `docs/data-bindings.json` and the manifest's
+state initializers. The catalog builder uses `docs/fixtures/sample-data.json` when available.
+The preview scene includes a 16:25 sunset in fictional Elmsted. It reads no device data. Override any sample
 with a string, number or `null` for missing data. `now` sets the clock used by `date.now`. Dates
 use UTC, units are metric and the hour strip stays fixed unless overridden.
 

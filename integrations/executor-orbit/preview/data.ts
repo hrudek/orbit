@@ -5,51 +5,10 @@ export const bindings: Record<string, Binding> = catalog.bindings;
 export type Data = Record<string, string | number | null>;
 type State = Record<string, { initial?: string | number }>;
 
-const examples: Record<string, number> = {
-  count: 3, decimal: 23.4, percent: 0.97, duration: 27120, distance: 4200, height: 1.8,
-  length: 0.74, weight: 72.5, energy: 420, temperature: 36.6, speed: 1.44, water: 1500,
-  swimDistance: 1500, depth: 12.5, symbol: 62,
-};
-
-const scene: Data = {
-  "health.steps.today": 6843, "health.steps.goal": 10000, "health.steps.progress": 0.6843,
-  "weather.sunrise": "2026-12-16T08:30:00Z", "weather.sunset": "2026-12-16T16:25:00Z",
-  "location.place": "Elmsted", "location.name": "Elmsted", "weather.temperature": 10,
-  "weather.condition": "Meist sonnig", "weather.code": 1, "weather.symbol": "cloud.sun.fill",
-  "weather.icon": "weather.partly-day", "weather.high": 11, "weather.low": 7,
-  "weather.precipitation": 0.1, "device.battery.state": "Charging", "device.battery.charging": 1,
-  "motion.activity": "Walking", "motion.activity.symbol": "figure.walk",
-};
-
-[
-  ["16", 10, "partly-day", "cloud.sun", "Meist sonnig"],
-  ["16:25", 10, "sunset", "sunset", "Sonnenuntergang"],
-  ["17", 9, "cloud", "cloud", "Bewölkt"],
-  ["18", 8, "cloud", "cloud", "Bewölkt"],
-  ["19", 7, "partly-night", "cloud.moon", "Teils bewölkt"],
-  ["20", 7, "cloud", "cloud", "Bewölkt"],
-].forEach(([time, temperature, icon, symbol, condition], i) => {
-  const hour = `weather.hour${i + 1}.`;
-  scene[hour + "time"] = time;
-  scene[hour + "temperature"] = temperature;
-  scene[hour + "icon"] = "weather." + icon;
-  scene[hour + "symbol"] = symbol + ".fill";
-  scene[hour + "condition"] = condition;
-  scene[hour + "precipitation"] = 0.1;
-});
-
-export function samples(state: State = {}, overrides: Data = {}, now = "2026-12-16T16:00:00Z"): Data {
-  const data: Data = {};
-  for (const [key, { kind, display }] of Object.entries(bindings)) {
-    if (kind === "date") data[key] = now;
-    else if (kind === "number") data[key] = examples[display ?? "count"];
-    else if (key.endsWith(".title")) data[key] = key.startsWith("calendar") ? "Team meeting" : "Buy groceries";
-    else if (key.endsWith(".name")) data[key] = "Alex";
-    else if (key.endsWith(".color")) data[key] = "#007AFF";
-    else data[key] = "Sample";
-  }
-  for (const [name, field] of Object.entries(state)) data["state." + name] = field.initial ?? null;
-  return { ...data, ...scene, ...overrides, "date.now": now };
+export function samples(state: State = {}, overrides: Data = {}, now = catalog.now): Data {
+  const values: Data = { ...catalog.samples };
+  for (const [name, field] of Object.entries(state)) values["state." + name] = field.initial ?? null;
+  return { ...values, ...overrides, "date.now": now };
 }
 
 function numeric(value: number, style: string, unit?: Binding): string {
