@@ -184,6 +184,16 @@ test("weather glyph ink that leaves its square counts for sibling overlap", () =
   assert.ok(draw(row(0)).includes("sibling-overlap"));
   assert.ok(!draw(row(4)).includes("sibling-overlap"));
   assert.ok(!rules(widget({ ...row(0), children: [{ type: "icon", name: "drop", size: 17 }, { type: "text", text: "Rain", size: 13 }] })).includes("sibling-overlap"));
+  const speaker = (weight: string) => rules(widget({ type: "hstack", spacing: 0, children: [
+    { type: "icon", name: "speaker-simple-x", weight, size: 64 }, { type: "text", text: "Mute", size: 13 },
+  ] }));
+  assert.ok(!speaker("regular").includes("sibling-overlap"));
+  assert.ok(!speaker("fill").includes("sibling-overlap"));
+  assert.ok(speaker("bold").includes("sibling-overlap"));
+  const edge = render({ ...reference, widgets: { accessoryRectangular: { type: "hstack", children: [
+    { type: "icon", name: "weather.partly-day", size: 17 }, { type: "spacer" },
+  ] } } } as never, "accessoryRectangular", samples());
+  assert.ok(rules(edge).includes("widget-overflow"));
 });
 
 test("a truncation at larger type is reported even when a dynamic sibling causes it", () => {

@@ -93,8 +93,10 @@ function inkBox(layers) {
 }
 const ink = {};
 for (const [name, weights] of Object.entries(icons)) {
-  const box = inkBox(Object.values(weights).flat());
-  if (box[0] < 0 || box[1] < 0 || box[2] > grid || box[3] > grid) ink[name] = box;
+  for (const [weight, layers] of Object.entries(weights)) {
+    const box = inkBox(layers);
+    if (box[0] < 0 || box[1] < 0 || box[2] > grid || box[3] > grid) (ink[name] ??= {})[weight] = box;
+  }
 }
 for (const name in icons) icons[name] = deflateSync(JSON.stringify(icons[name])).toString("base64");
 writeFileSync(new URL("../preview/catalog.json", import.meta.url), JSON.stringify({ bindings, grid, icons, ink, license, samples, now, timeZone, locale }));

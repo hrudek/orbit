@@ -59,10 +59,11 @@ function checkRows(children: Box[], findings: Finding[]) {
   }
 }
 
+const inkRect = ({ content: c, ink: i }: Box): Rect => i ? { x: c.x + i.x, y: c.y + i.y, w: i.w, h: i.h } : c;
+
 function ink(box: Box): Rect[] {
   if (box.node.type === "spacer" || box.node.opacity === 0) return [];
-  const { content: c, ink: i } = box;
-  const own = box.node.background ? [box] : box.children.length ? [] : [i ? { x: c.x + i.x, y: c.y + i.y, w: i.w, h: i.h } : c];
+  const own = box.node.background ? [box] : box.children.length ? [] : [inkRect(box)];
   return [...own, ...box.children.flatMap(ink)].filter(r => r.w > 0 && r.h > 0);
 }
 
@@ -99,7 +100,7 @@ export function geometry(box: Box, bounds: Rect, findings: Finding[]) {
   }
   if (node.type === "symbol") findings.push({ rule: "sf-symbol-approximate", path, severity: "info", width: r.w, height: r.h });
   if (!box.children.length || node.background) {
-    const rect = node.background ? box : r;
+    const rect = node.background ? box : inkRect(box);
     const left = Math.max(0, -rect.x), top = Math.max(0, -rect.y);
     const right = Math.max(0, rect.x + rect.w - bounds.w), bottom = Math.max(0, rect.y + rect.h - bounds.h);
     if (Math.max(left, right, top, bottom) > 0.01) warn("widget-overflow", { left, top, right, bottom });

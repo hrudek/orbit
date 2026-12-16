@@ -2,6 +2,7 @@ import catalog from "./catalog.json" with { type: "json" };
 import { fit, pointSize, type Category, type TextOptions } from "./font.js";
 import { colorValue, plainText } from "../expression.js";
 import { defaultTimeZone, format, formatOperand, operand, shown, template, withIndex, type Data } from "./data.js";
+import { glyphNames } from "../icons.js";
 
 export type Fill = string | { colors: string[]; direction?: string };
 type Axes = boolean | "horizontal" | "vertical";
@@ -73,7 +74,7 @@ function dimension(node: Node, axis: Axis, offered: number) {
   };
 }
 
-const inks: Record<string, number[]> = catalog.ink;
+const inks: Record<string, Record<string, number[]>> = catalog.ink;
 
 // SF Symbol frame heights in em, measured from simulator renders (17 pt in an hour strip, 18 pt in a header).
 const symbolHeights: [RegExp, number][] = [
@@ -256,7 +257,10 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
         case "icon": {
           cw = ch = node.size ?? 17;
           const name = template(data, node.name ?? "");
-          const box = inks[Object.hasOwn(catalog.icons, name) ? name : node.fallback ?? "question"];
+          const drawn = Object.hasOwn(catalog.icons, name) ? name : node.fallback ?? "question";
+          const requested = node.weight ?? "regular";
+          const weight = glyphNames.has(drawn) ? "fill" : ["regular", "fill", "bold"].includes(requested) ? requested : "regular";
+          const box = inks[drawn]?.[weight];
           const scale = cw / catalog.grid;
           if (box) ink = { x: box[0] * scale, y: box[1] * scale, w: (box[2] - box[0]) * scale, h: (box[3] - box[1]) * scale };
           break;

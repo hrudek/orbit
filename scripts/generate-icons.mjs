@@ -303,8 +303,12 @@ const glyphs = Object.fromEntries(Object.entries(drawn).map(([name, { fill }]) =
 const preview = process.argv.indexOf("--preview");
 if (preview > 0) {
   const colors = { cloud: "#CDD6F4", sun: "#F9E2AF", moon: "#B4BEFE", rain: "#74C7EC", snow: "#CDD6F4", fog: "#A6ADC8", bolt: "#F9E2AF", sunrise: "#F9E2AF", sunset: "#FAB387" };
-  const svg = (layers, size, colored) => `<svg width="${size}" height="${size}" viewBox="0 0 256 256" overflow="visible">${layers.map((l) =>
-    `<path d="${l.d}" fill="${colored ? colors[l.role] : "#CDD6F4"}" opacity="${l.opacity}"/>`).join("")}</svg>`;
+  const svg = (layers, size, colored) => {
+    const [x0, y0, x1, y1] = inkBox(layers);
+    const margin = Math.ceil(Math.max(0, -x0, -y0, x1 - 256, y1 - 256) * size / 256);
+    return `<svg width="${size}" height="${size}" viewBox="0 0 256 256" overflow="visible" style="margin:${margin}px">${layers.map((l) =>
+      `<path d="${l.d}" fill="${colored ? colors[l.role] : "#CDD6F4"}" opacity="${l.opacity}"/>`).join("")}</svg>`;
+  };
   const rows = Object.entries(glyphs).map(([name, { fill }]) =>
     `<div style="display:flex;gap:16px;align-items:center;color:#A6ADC8;font:13px sans-serif">${svg(fill, 128, true)}${svg(fill, 128, false)}` +
     `${svg(fill, 17, true)}${svg(fill, 17, false)}${svg(fill, 34, true)}<span>${name}</span></div>`).join("");
