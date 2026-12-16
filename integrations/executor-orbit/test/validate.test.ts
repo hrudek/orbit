@@ -228,9 +228,7 @@ test("revision 2.3: accepts the Catppuccin weather widget, checks icons and swit
   ]);
   assert.deepEqual(widget({ type: "icon", name: "weather.rain", weight: "thin" }), []);
   assert.deepEqual(widget({ type: "icon", name: "sun", weight: "bold" }), []);
-  assert.deepEqual(widget({ type: "icon", name: "weather.rain", weight: "regular" }), [
-    { path: "widgets.systemSmall.weight", message: "weather.rain has no weight regular; it has fill" },
-  ]);
+  assert.deepEqual(widget({ type: "icon", name: "weather.rain", weight: "regular" }), []);
   assert.deepEqual(widget({ type: "icon", name: "{weather.condition}", fallback: "nope" }), [
     { path: "widgets.systemSmall.name", message: '"weather.condition" does not hold an icon name; use an icon key such as weather.icon, weather.hour1.icon, weather.hour2.icon' },
     { path: "widgets.systemSmall.fallback", message: 'unknown icon "nope"; see docs/icons/icons.json' },

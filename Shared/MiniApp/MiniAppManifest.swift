@@ -454,7 +454,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     private enum OptionKeys: String, CodingKey {
         case expand, frame, fixedSize, layoutPriority, offset, opacity
         case background, cornerRadius, size, renderingMode, colors, fallback, minScale, monospacedDigit, design
-        case weight, fill, stroke, lineWidth, `default`
+        case weight, fill, stroke, lineWidth
     }
 
     public init(from decoder: any Decoder) throws {
@@ -494,7 +494,6 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .symbol: [(.renderingMode, MiniAppSymbolRendering.self), (.colors, [MiniAppColor].self), (.fallback, String.self)]
         case .icon: [(.weight, MiniAppIconWeight.self), (.size, Double.self), (.colors, [String: MiniAppColor].self), (.fallback, String.self)]
         case .shape: [(.fill, MiniAppFill.self), (.stroke, MiniAppColor.self), (.lineWidth, Double.self), (.cornerRadius, Double.self)]
-        case .switch: [(.default, MiniAppNode.self)]
         default: []
         }
         func unreadable(_ type: any Decodable.Type, _ key: OptionKeys) -> String? {

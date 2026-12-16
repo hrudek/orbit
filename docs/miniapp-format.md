@@ -261,8 +261,8 @@ take separate colors.
   `weather.icon` and `weather.hour1.icon` … `weather.hour6.icon` (the [Data keys](#data-keys) tables mark
   them "text (icon)"); the key goes into `dataBindings`.
 - `weight`: `regular` (default), `bold` or `fill` for Phosphor icons. `thin`, `light` and `duotone`
-  are accepted for older apps and drawn as `regular`. Weather glyphs have only `fill`, which they use
-  without asking.
+  are accepted for older apps and drawn as `regular`. Weather glyphs have only `fill` and draw every
+  weight as `fill`.
 - `colors`: layer role to [color](#colors). Phosphor icons have one role, `main`. Weather glyph layers have the roles `cloud`, `sun`, `moon`,
   `rain`, `snow`, `fog`, `bolt`, `sunrise` and `sunset`. A layer whose role has no entry draws in the
   component's `color`, else the inherited one.

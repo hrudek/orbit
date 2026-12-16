@@ -1,7 +1,6 @@
 // Generated from docs/icons/icons.json by scripts/generate-icons.mjs. Do not edit.
 extension MiniAppIcons {
     static let weights: [String] = ["regular", "fill", "bold"]
-    static let legacyWeights: [String] = ["thin", "light", "duotone"]
     static let roles: [String] = ["main", "cloud", "sun", "moon", "rain", "snow", "fog", "bolt", "sunrise", "sunset"]
     static let glyphNames: Set<String> = [
         "weather.clear-day",

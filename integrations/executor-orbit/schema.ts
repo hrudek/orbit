@@ -1284,7 +1284,7 @@ export const manifestSchema = {
             "light",
             "duotone"
           ],
-          "description": "Phosphor icons: regular (default), bold or fill; thin, light and duotone are accepted for older apps and drawn as regular. Orbit glyphs (weather.*) have only fill."
+          "description": "Phosphor icons: regular (default), bold or fill; thin, light and duotone are accepted for older apps and drawn as regular. Orbit glyphs (weather.*) draw every weight as fill."
         },
         "size": {
           "type": "number",

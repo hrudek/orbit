@@ -1,5 +1,5 @@
 import { Validator, type OutputUnit, type Schema } from "@cfworker/json-schema";
-import { glyphNames, iconWeights, legacyIconWeights, phosphorNames } from "./icons.js";
+import { glyphNames, phosphorNames } from "./icons.js";
 import { manifestSchema } from "./schema.js";
 
 export type Issue = { path: string; message: string };
@@ -70,7 +70,6 @@ const dataKeyValidator = definitionValidator("dataKey");
 const numericKeyValidator = definitionValidator("numericKey");
 const symbolKeys = schema.$defs.symbolKey.enum ?? [];
 const iconKeys = schema.$defs.iconKey.enum ?? [];
-const iconWeightsOf = (name: string): readonly string[] => glyphNames.has(name) ? ["fill"] : phosphorNames.has(name) ? iconWeights : [];
 const fillValidator = definitionValidator("fill");
 const isDataKey = (key: unknown) => dataKeyValidator.validate(key).valid;
 const unknownKey = (key: string) => `unknown data key "${key}"; see "Data keys" in the orbit-app skill`;
@@ -233,11 +232,9 @@ function nested(component: Record<string, unknown>): [string, unknown][] {
   return found;
 }
 
-// The same limits as the widget preview: a component tree (the layout or one widget family) nests at most 12 levels
-// and holds at most 400 components.
-export const treeLimits = { depth: 12, nodes: 400 };
+const treeLimits = { depth: 12, nodes: 400 };
 
-export function oversized(root: unknown, path: string): Issue | undefined {
+function oversized(root: unknown, path: string): Issue | undefined {
   const pending: [unknown, string, number][] = [[root, path, 1]];
   let nodes = 0;
   while (pending.length) {
@@ -385,16 +382,15 @@ function checkIcon(component: Record<string, unknown>, path: string, binding: (k
     issues.push({ path: `${path}.${field}`, message: `unknown icon "${name}"; see docs/icons/icons.json` });
     return false;
   };
-  const { name, weight, fallback } = component;
+  const { name, fallback } = component;
   if (typeof name === "string" && /[{}]/.test(name)) {
     const key = /^\{([^{}:]+)\}$/.exec(name)?.[1];
     if (key === undefined) issues.push({ path: `${path}.name`, message: "a dynamic icon name is exactly one {key}, e.g. {weather.icon}" });
     else if (iconKeys.includes(key)) binding(key, "name", false);
     else if (!key.startsWith("state.") && !isDataKey(key)) issues.push({ path: `${path}.name`, message: unknownKey(key) });
     else issues.push({ path: `${path}.name`, message: `"${key}" does not hold an icon name${iconKeys.length ? `; use an icon key such as ${iconKeys.slice(0, 3).join(", ")}` : ""}` });
-  } else if (typeof name === "string" && name && known(name, "name") && typeof weight === "string" &&
-    !legacyIconWeights.includes(weight) && !iconWeightsOf(name).includes(weight)) {
-    issues.push({ path: `${path}.weight`, message: `${name} has no weight ${weight}; it has ${iconWeightsOf(name).join(", ")}` });
+  } else if (typeof name === "string" && name) {
+    known(name, "name");
   }
   if (typeof fallback === "string" && fallback && !/[{}]/.test(fallback)) known(fallback, "fallback");
 }

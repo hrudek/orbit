@@ -113,6 +113,12 @@ struct FormatRevision23Tests {
         let start = Date()
         #expect(try Self.issues(widget: Self.nested(depth: 30)).count == 1)
         #expect(Date().timeIntervalSince(start) < 1)
+        let defaults = (1..<20).reduce(#"{"type": "text", "text": "x"}"#) { inner, _ in
+            #"{"type": "switch", "value": "weather.condition", "cases": {"a": {"type": "spacer"}}, "default": \#(inner)}"#
+        }
+        let decoded = Date()
+        #expect(try Self.issues(widget: defaults).count == 1)
+        #expect(Date().timeIntervalSince(decoded) < 0.1)
         func texts(_ count: Int) -> String { Array(repeating: #"{"type": "text", "text": "x"}"#, count: count).joined(separator: ",") }
         #expect(try Self.issues(widget: #"{"type": "vstack", "children": [\#(texts(399))]}"#).isEmpty)
         #expect(try Self.issues(widget: #"{"type": "vstack", "children": [\#(texts(400))]}"#) == ["widgets.systemSmall: has more than 400 components"])
@@ -127,9 +133,7 @@ struct FormatRevision23Tests {
         ])
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "weather.rain", "weight": "thin"}"#).isEmpty)
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "sun", "weight": "bold"}"#).isEmpty)
-        #expect(try Self.issues(widget: #"{"type": "icon", "name": "weather.rain", "weight": "regular"}"#) == [
-            "widgets.systemSmall.weight: weather.rain has no weight regular; it has fill",
-        ])
+        #expect(try Self.issues(widget: #"{"type": "icon", "name": "weather.rain", "weight": "regular"}"#).isEmpty)
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "sun", "colors": {"sky": "blue"}}"#) == [
             "widgets.systemSmall.colors.sky: unknown layer role; use \(MiniAppIcons.roles.joined(separator: ", "))",
         ])
@@ -213,6 +217,7 @@ struct FormatRevision23Tests {
         #expect(MiniAppIcons.weight(of: "sun", requested: .duotone) == .regular)
         #expect(MiniAppIcons.weight(of: "weather.rain", requested: .thin) == .fill)
         #expect(MiniAppIcons.weight(of: "weather.rain", requested: .bold) == .fill)
+        #expect(MiniAppIcons.weight(of: "weather.rain", requested: .regular) == .fill)
     }
 
     @Test func theIconsFileHasEveryListedIconAndEveryPathParses() throws {

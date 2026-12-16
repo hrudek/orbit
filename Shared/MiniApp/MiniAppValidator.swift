@@ -418,10 +418,8 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).name", message: "must not be empty"))
             } else if icon.isTemplate {
                 iconTemplate(icon)
-            } else if iconName(icon.name, "name"), let weight = icon.weight, !weight.isLegacy,
-                      !MiniAppIcons.weights(of: icon.name).contains(weight) {
-                let weights = MiniAppIcons.weights(of: icon.name).map(\.rawValue).joined(separator: ", ")
-                issues.append(Issue(path: "\(path).weight", message: "\(icon.name) has no weight \(weight.rawValue); it has \(weights)"))
+            } else {
+                _ = iconName(icon.name, "name")
             }
             if let fallback = icon.fallback {
                 if fallback.isEmpty || fallback.contains("{") || fallback.contains("}") {
