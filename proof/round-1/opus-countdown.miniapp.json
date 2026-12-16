@@ -1,687 +1,682 @@
 {
-  "package": {
-    "formatVersion": 1
-  },
-  "manifest": {
-    "formatVersion": 2,
-    "name": "Weihnachts-Countdown",
-    "symbol": "gift.fill",
-    "tint": "#A6E3A1",
-    "version": 1,
-    "summary": "Tage bis Heiligabend, mit Adventstürchen",
-    "dataBindings": [],
-    "widgets": {
-      "background": "#1E1E2E",
-      "systemSmall": {
-        "type": "zstack",
-        "alignment": "topLeading",
-        "padding": 4,
-        "color": "#CDD6F4",
-        "frame": {
-          "maxWidth": "infinity",
-          "maxHeight": "infinity",
-          "alignment": "topLeading"
-        },
-        "children": [
-          {
-            "type": "vstack",
-            "alignment": "leading",
-            "spacing": 0,
-            "frame": {
-              "maxWidth": "infinity",
-              "maxHeight": "infinity",
-              "alignment": "topLeading"
-            },
-            "children": [
-              {
-                "type": "hstack",
-                "spacing": 4,
-                "children": [
-                  {
-                    "type": "icon",
-                    "name": "tree-evergreen",
-                    "weight": "fill",
-                    "size": 13,
-                    "color": "#A6E3A1"
-                  },
-                  {
-                    "type": "text",
-                    "text": "Bis Heiligabend",
-                    "size": 13,
-                    "weight": "semibold",
-                    "lineLimit": 1,
-                    "color": "#A6ADC8",
-                    "fixedSize": "horizontal"
-                  }
-                ]
-              },
-              {
-                "type": "spacer",
-                "minLength": 0,
-                "layoutPriority": -1
-              },
-              {
-                "type": "text",
-                "text": "{=daysUntil(nextDate(12, 24))}",
-                "size": 48,
-                "weight": "semibold",
-                "lineLimit": 1,
-                "design": "rounded",
-                "monospacedDigit": true,
-                "layoutPriority": 1,
-                "minScale": 1
-              },
-              {
-                "type": "text",
-                "text": "{=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'} · {=weekdayName(weekday(nextDate(12, 24)), 'short')}, 24.12.",
-                "size": 13,
-                "weight": "semibold",
-                "lineLimit": 1,
-                "color": "#A6ADC8",
-                "monospacedDigit": true
-              }
-            ],
-            "when": "=daysUntil(nextDate(12, 24)) > 0 and not (month() == 12 and day() > 24)"
-          },
-          {
-            "type": "vstack",
-            "alignment": "leading",
-            "spacing": 0,
-            "frame": {
-              "maxWidth": "infinity",
-              "maxHeight": "infinity",
-              "alignment": "topLeading"
-            },
-            "children": [
-              {
-                "type": "hstack",
-                "spacing": 4,
-                "children": [
-                  {
-                    "type": "icon",
-                    "name": "tree-evergreen",
-                    "weight": "fill",
-                    "size": 13,
-                    "color": "#F38BA8"
-                  },
-                  {
-                    "type": "text",
-                    "text": "Heiligabend",
-                    "size": 13,
-                    "weight": "semibold",
-                    "lineLimit": 1,
-                    "color": "#A6ADC8",
-                    "fixedSize": "horizontal"
-                  }
-                ]
-              },
-              {
-                "type": "spacer",
-                "minLength": 0,
-                "layoutPriority": -1
-              },
-              {
-                "type": "text",
-                "text": "Heute",
-                "size": 34,
-                "weight": "semibold",
-                "lineLimit": 1,
-                "design": "rounded",
-                "layoutPriority": 1,
-                "minScale": 1
-              },
-              {
-                "type": "text",
-                "text": "Frohe Weihnacht",
-                "size": 13,
-                "weight": "semibold",
-                "lineLimit": 1,
-                "color": "#A6ADC8"
-              }
-            ],
-            "when": "=daysUntil(nextDate(12, 24)) == 0"
-          },
-          {
-            "type": "vstack",
-            "alignment": "leading",
-            "spacing": 0,
-            "frame": {
-              "maxWidth": "infinity",
-              "maxHeight": "infinity",
-              "alignment": "topLeading"
-            },
-            "children": [
-              {
-                "type": "hstack",
-                "spacing": 4,
-                "children": [
-                  {
-                    "type": "icon",
-                    "name": "gift",
-                    "weight": "fill",
-                    "size": 13,
-                    "color": "#F38BA8"
-                  },
-                  {
-                    "type": "text",
-                    "text": "Weihnachten",
-                    "size": 13,
-                    "weight": "semibold",
-                    "lineLimit": 1,
-                    "color": "#A6ADC8",
-                    "fixedSize": "horizontal"
-                  }
-                ]
-              },
-              {
-                "type": "spacer",
-                "minLength": 0,
-                "layoutPriority": -1
-              },
-              {
-                "type": "text",
-                "text": "Frohes Fest",
-                "size": 28,
-                "weight": "semibold",
-                "lineLimit": 2,
-                "design": "rounded",
-                "layoutPriority": 1
-              },
-              {
-                "type": "text",
-                "text": "Schöne Feiertage",
-                "size": 13,
-                "weight": "semibold",
-                "lineLimit": 1,
-                "color": "#A6ADC8"
-              }
-            ],
-            "when": "=month() == 12 and day() > 24"
-          }
-        ]
+  "formatVersion": 2,
+  "name": "Weihnachts-Countdown",
+  "symbol": "gift.fill",
+  "tint": "#A6E3A1",
+  "version": 1,
+  "summary": "Tage bis Heiligabend, mit Adventstürchen",
+  "dataBindings": [],
+  "widgets": {
+    "background": "#1E1E2E",
+    "systemSmall": {
+      "type": "zstack",
+      "alignment": "topLeading",
+      "padding": 4,
+      "color": "#CDD6F4",
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
       },
-      "systemMedium": {
-        "type": "hstack",
-        "alignment": "top",
-        "spacing": 0,
-        "padding": 4,
-        "color": "#CDD6F4",
-        "frame": {
-          "maxWidth": "infinity",
-          "maxHeight": "infinity",
-          "alignment": "topLeading"
+      "children": [
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
+          },
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "icon",
+                  "name": "tree-evergreen",
+                  "weight": "fill",
+                  "size": 13,
+                  "color": "#A6E3A1"
+                },
+                {
+                  "type": "text",
+                  "text": "Bis Heiligabend",
+                  "size": 13,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "color": "#A6ADC8",
+                  "fixedSize": "horizontal"
+                }
+              ]
+            },
+            {
+              "type": "spacer",
+              "minLength": 0,
+              "layoutPriority": -1
+            },
+            {
+              "type": "text",
+              "text": "{=daysUntil(nextDate(12, 24))}",
+              "size": 48,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "design": "rounded",
+              "monospacedDigit": true,
+              "layoutPriority": 1,
+              "minScale": 1
+            },
+            {
+              "type": "text",
+              "text": "{=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'} · {=weekdayName(weekday(nextDate(12, 24)), 'short')}, 24.12.",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "color": "#A6ADC8",
+              "monospacedDigit": true
+            }
+          ],
+          "when": "=daysUntil(nextDate(12, 24)) > 0 and not (month() == 12 and day() > 24)"
         },
-        "children": [
-          {
-            "type": "zstack",
-            "alignment": "topLeading",
-            "layoutPriority": 1,
-            "frame": {
-              "width": 118,
-              "maxHeight": "infinity",
-              "alignment": "topLeading"
-            },
-            "children": [
-              {
-                "type": "vstack",
-                "alignment": "leading",
-                "spacing": 0,
-                "frame": {
-                  "maxWidth": "infinity",
-                  "maxHeight": "infinity",
-                  "alignment": "topLeading"
-                },
-                "children": [
-                  {
-                    "type": "hstack",
-                    "spacing": 4,
-                    "children": [
-                      {
-                        "type": "icon",
-                        "name": "tree-evergreen",
-                        "weight": "fill",
-                        "size": 13,
-                        "color": "#A6E3A1"
-                      },
-                      {
-                        "type": "text",
-                        "text": "Bis Heiligabend",
-                        "size": 13,
-                        "weight": "semibold",
-                        "lineLimit": 1,
-                        "color": "#A6ADC8",
-                        "fixedSize": "horizontal"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "spacer",
-                    "minLength": 0,
-                    "layoutPriority": -1
-                  },
-                  {
-                    "type": "text",
-                    "text": "{=daysUntil(nextDate(12, 24))}",
-                    "size": 48,
-                    "weight": "semibold",
-                    "lineLimit": 1,
-                    "design": "rounded",
-                    "monospacedDigit": true,
-                    "layoutPriority": 1,
-                    "minScale": 1
-                  },
-                  {
-                    "type": "text",
-                    "text": "{=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'} · {=weekdayName(weekday(nextDate(12, 24)), 'short')}, 24.12.",
-                    "size": 13,
-                    "weight": "semibold",
-                    "lineLimit": 1,
-                    "color": "#A6ADC8",
-                    "monospacedDigit": true
-                  }
-                ],
-                "when": "=daysUntil(nextDate(12, 24)) > 0 and not (month() == 12 and day() > 24)"
-              },
-              {
-                "type": "vstack",
-                "alignment": "leading",
-                "spacing": 0,
-                "frame": {
-                  "maxWidth": "infinity",
-                  "maxHeight": "infinity",
-                  "alignment": "topLeading"
-                },
-                "children": [
-                  {
-                    "type": "hstack",
-                    "spacing": 4,
-                    "children": [
-                      {
-                        "type": "icon",
-                        "name": "tree-evergreen",
-                        "weight": "fill",
-                        "size": 13,
-                        "color": "#F38BA8"
-                      },
-                      {
-                        "type": "text",
-                        "text": "Heiligabend",
-                        "size": 13,
-                        "weight": "semibold",
-                        "lineLimit": 1,
-                        "color": "#A6ADC8",
-                        "fixedSize": "horizontal"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "spacer",
-                    "minLength": 0,
-                    "layoutPriority": -1
-                  },
-                  {
-                    "type": "text",
-                    "text": "Heute",
-                    "size": 34,
-                    "weight": "semibold",
-                    "lineLimit": 1,
-                    "design": "rounded",
-                    "layoutPriority": 1,
-                    "minScale": 1
-                  },
-                  {
-                    "type": "text",
-                    "text": "Frohe Weihnacht",
-                    "size": 13,
-                    "weight": "semibold",
-                    "lineLimit": 1,
-                    "color": "#A6ADC8"
-                  }
-                ],
-                "when": "=daysUntil(nextDate(12, 24)) == 0"
-              },
-              {
-                "type": "vstack",
-                "alignment": "leading",
-                "spacing": 0,
-                "frame": {
-                  "maxWidth": "infinity",
-                  "maxHeight": "infinity",
-                  "alignment": "topLeading"
-                },
-                "children": [
-                  {
-                    "type": "hstack",
-                    "spacing": 4,
-                    "children": [
-                      {
-                        "type": "icon",
-                        "name": "gift",
-                        "weight": "fill",
-                        "size": 13,
-                        "color": "#F38BA8"
-                      },
-                      {
-                        "type": "text",
-                        "text": "Weihnachten",
-                        "size": 13,
-                        "weight": "semibold",
-                        "lineLimit": 1,
-                        "color": "#A6ADC8",
-                        "fixedSize": "horizontal"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "spacer",
-                    "minLength": 0,
-                    "layoutPriority": -1
-                  },
-                  {
-                    "type": "text",
-                    "text": "Frohes Fest",
-                    "size": 28,
-                    "weight": "semibold",
-                    "lineLimit": 2,
-                    "design": "rounded",
-                    "layoutPriority": 1
-                  },
-                  {
-                    "type": "text",
-                    "text": "Schöne Feiertage",
-                    "size": 13,
-                    "weight": "semibold",
-                    "lineLimit": 1,
-                    "color": "#A6ADC8"
-                  }
-                ],
-                "when": "=month() == 12 and day() > 24"
-              }
-            ]
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
           },
-          {
-            "type": "spacer",
-            "minLength": 8,
-            "layoutPriority": -1
-          },
-          {
-            "type": "vstack",
-            "spacing": 0,
-            "frame": {
-              "maxHeight": "infinity",
-              "alignment": "center"
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "icon",
+                  "name": "tree-evergreen",
+                  "weight": "fill",
+                  "size": 13,
+                  "color": "#F38BA8"
+                },
+                {
+                  "type": "text",
+                  "text": "Heiligabend",
+                  "size": 13,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "color": "#A6ADC8",
+                  "fixedSize": "horizontal"
+                }
+              ]
             },
-            "children": [
-              {
-                "type": "repeat",
-                "count": 24,
-                "columns": 6,
-                "spacing": 4,
-                "rowSpacing": 5,
-                "item": {
-                  "type": "zstack",
-                  "frame": {
-                    "width": 24,
-                    "height": 26
-                  },
+            {
+              "type": "spacer",
+              "minLength": 0,
+              "layoutPriority": -1
+            },
+            {
+              "type": "text",
+              "text": "Heute",
+              "size": 34,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "design": "rounded",
+              "layoutPriority": 1,
+              "minScale": 1
+            },
+            {
+              "type": "text",
+              "text": "Frohe Weihnacht",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "color": "#A6ADC8"
+            }
+          ],
+          "when": "=daysUntil(nextDate(12, 24)) == 0"
+        },
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
+          },
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "icon",
+                  "name": "gift",
+                  "weight": "fill",
+                  "size": 13,
+                  "color": "#F38BA8"
+                },
+                {
+                  "type": "text",
+                  "text": "Weihnachten",
+                  "size": 13,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "color": "#A6ADC8",
+                  "fixedSize": "horizontal"
+                }
+              ]
+            },
+            {
+              "type": "spacer",
+              "minLength": 0,
+              "layoutPriority": -1
+            },
+            {
+              "type": "text",
+              "text": "Frohes Fest",
+              "size": 28,
+              "weight": "semibold",
+              "lineLimit": 2,
+              "design": "rounded",
+              "layoutPriority": 1
+            },
+            {
+              "type": "text",
+              "text": "Schöne Feiertage",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "color": "#A6ADC8"
+            }
+          ],
+          "when": "=month() == 12 and day() > 24"
+        }
+      ]
+    },
+    "systemMedium": {
+      "type": "hstack",
+      "alignment": "top",
+      "spacing": 0,
+      "padding": 4,
+      "color": "#CDD6F4",
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "type": "zstack",
+          "alignment": "topLeading",
+          "layoutPriority": 1,
+          "frame": {
+            "width": 118,
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
+          },
+          "children": [
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 0,
+              "frame": {
+                "maxWidth": "infinity",
+                "maxHeight": "infinity",
+                "alignment": "topLeading"
+              },
+              "children": [
+                {
+                  "type": "hstack",
+                  "spacing": 4,
                   "children": [
                     {
-                      "type": "shape",
-                      "shape": "roundedRectangle",
-                      "cornerRadius": 6,
-                      "lineWidth": 1.5,
-                      "fill": "=index + 1 == 24 ? '#F38BA8' : month() == 12 and index + 1 < day() ? '#A6E3A1' : month() == 12 and index + 1 == day() ? '#F9E2AF' : '#313244'",
-                      "stroke": "=month() == 12 and index + 1 == day() ? '#CDD6F4' : index + 1 == 24 ? '#F38BA8' : month() == 12 and index + 1 < day() ? '#A6E3A1' : '#313244'"
+                      "type": "icon",
+                      "name": "tree-evergreen",
+                      "weight": "fill",
+                      "size": 13,
+                      "color": "#A6E3A1"
                     },
                     {
                       "type": "text",
-                      "text": "{=index + 1}",
-                      "size": 11,
+                      "text": "Bis Heiligabend",
+                      "size": 13,
                       "weight": "semibold",
                       "lineLimit": 1,
-                      "color": "=index + 1 == 24 or (month() == 12 and index + 1 <= day()) ? '#1E1E2E' : '#CDD6F4'",
-                      "monospacedDigit": true,
-                      "fixedSize": true
+                      "color": "#A6ADC8",
+                      "fixedSize": "horizontal"
                     }
                   ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 0,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "text",
+                  "text": "{=daysUntil(nextDate(12, 24))}",
+                  "size": 48,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "design": "rounded",
+                  "monospacedDigit": true,
+                  "layoutPriority": 1,
+                  "minScale": 1
+                },
+                {
+                  "type": "text",
+                  "text": "{=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'} · {=weekdayName(weekday(nextDate(12, 24)), 'short')}, 24.12.",
+                  "size": 13,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "color": "#A6ADC8",
+                  "monospacedDigit": true
                 }
-              }
-            ]
-          }
-        ]
-      },
-      "accessoryCircular": {
-        "type": "zstack",
-        "expand": true,
-        "children": [
-          {
-            "type": "vstack",
-            "spacing": 1,
-            "when": "=daysUntil(nextDate(12, 24)) > 0 and not (month() == 12 and day() > 24)",
-            "expand": true,
-            "children": [
-              {
-                "type": "icon",
-                "name": "tree-evergreen",
-                "weight": "fill",
-                "size": 18
+              ],
+              "when": "=daysUntil(nextDate(12, 24)) > 0 and not (month() == 12 and day() > 24)"
+            },
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 0,
+              "frame": {
+                "maxWidth": "infinity",
+                "maxHeight": "infinity",
+                "alignment": "topLeading"
               },
-              {
-                "type": "text",
-                "text": "{=daysUntil(nextDate(12, 24))}",
-                "size": 24,
-                "weight": "semibold",
-                "lineLimit": 1,
-                "design": "rounded",
-                "monospacedDigit": true,
-                "minScale": 0.7
-              }
-            ]
-          },
-          {
-            "type": "vstack",
-            "spacing": 1,
-            "when": "=daysUntil(nextDate(12, 24)) == 0",
-            "expand": true,
-            "children": [
-              {
-                "type": "icon",
-                "name": "tree-evergreen",
-                "weight": "fill",
-                "size": 18
+              "children": [
+                {
+                  "type": "hstack",
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "type": "icon",
+                      "name": "tree-evergreen",
+                      "weight": "fill",
+                      "size": 13,
+                      "color": "#F38BA8"
+                    },
+                    {
+                      "type": "text",
+                      "text": "Heiligabend",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": "horizontal"
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 0,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "text",
+                  "text": "Heute",
+                  "size": 34,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "design": "rounded",
+                  "layoutPriority": 1,
+                  "minScale": 1
+                },
+                {
+                  "type": "text",
+                  "text": "Frohe Weihnacht",
+                  "size": 13,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "color": "#A6ADC8"
+                }
+              ],
+              "when": "=daysUntil(nextDate(12, 24)) == 0"
+            },
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 0,
+              "frame": {
+                "maxWidth": "infinity",
+                "maxHeight": "infinity",
+                "alignment": "topLeading"
               },
-              {
-                "type": "text",
-                "text": "Heute",
-                "size": 15,
-                "weight": "semibold",
-                "lineLimit": 1,
-                "design": "rounded",
-                "monospacedDigit": true,
-                "minScale": 0.7
-              }
-            ]
-          },
-          {
-            "type": "vstack",
-            "spacing": 1,
-            "when": "=month() == 12 and day() > 24",
-            "expand": true,
-            "children": [
-              {
-                "type": "icon",
-                "name": "gift",
-                "weight": "fill",
-                "size": 18
-              },
-              {
-                "type": "text",
-                "text": "Fest",
-                "size": 15,
-                "weight": "semibold",
-                "lineLimit": 1,
-                "design": "rounded",
-                "monospacedDigit": true,
-                "minScale": 0.7
-              }
-            ]
-          }
-        ]
-      },
-      "accessoryRectangular": {
-        "type": "zstack",
-        "alignment": "topLeading",
-        "frame": {
-          "maxWidth": "infinity",
-          "maxHeight": "infinity",
-          "alignment": "topLeading"
+              "children": [
+                {
+                  "type": "hstack",
+                  "spacing": 4,
+                  "children": [
+                    {
+                      "type": "icon",
+                      "name": "gift",
+                      "weight": "fill",
+                      "size": 13,
+                      "color": "#F38BA8"
+                    },
+                    {
+                      "type": "text",
+                      "text": "Weihnachten",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": "horizontal"
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 0,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "text",
+                  "text": "Frohes Fest",
+                  "size": 28,
+                  "weight": "semibold",
+                  "lineLimit": 2,
+                  "design": "rounded",
+                  "layoutPriority": 1
+                },
+                {
+                  "type": "text",
+                  "text": "Schöne Feiertage",
+                  "size": 13,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "color": "#A6ADC8"
+                }
+              ],
+              "when": "=month() == 12 and day() > 24"
+            }
+          ]
         },
-        "children": [
-          {
-            "type": "vstack",
-            "alignment": "leading",
-            "spacing": 0,
-            "when": "=daysUntil(nextDate(12, 24)) > 0 and not (month() == 12 and day() > 24)",
-            "frame": {
-              "maxWidth": "infinity",
-              "maxHeight": "infinity",
-              "alignment": "topLeading"
-            },
-            "children": [
-              {
-                "type": "text",
-                "text": "Heiligabend",
-                "size": 15,
-                "weight": "semibold",
-                "lineLimit": 1
-              },
-              {
-                "type": "text",
-                "text": "Noch {=daysUntil(nextDate(12, 24))} {=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'}",
-                "size": 15,
-                "weight": "regular",
-                "lineLimit": 1,
-                "monospacedDigit": true
-              },
-              {
-                "type": "text",
-                "text": "{=weekdayName(weekday(nextDate(12, 24)), 'short')}, 24. Dezember",
-                "size": 15,
-                "weight": "regular",
-                "lineLimit": 1,
-                "color": "secondary",
-                "minScale": 0.8
-              }
-            ]
+        {
+          "type": "spacer",
+          "minLength": 8,
+          "layoutPriority": -1
+        },
+        {
+          "type": "vstack",
+          "spacing": 0,
+          "frame": {
+            "maxHeight": "infinity",
+            "alignment": "center"
           },
-          {
-            "type": "vstack",
-            "alignment": "leading",
-            "spacing": 0,
-            "when": "=daysUntil(nextDate(12, 24)) == 0",
-            "frame": {
-              "maxWidth": "infinity",
-              "maxHeight": "infinity",
-              "alignment": "topLeading"
-            },
-            "children": [
-              {
-                "type": "text",
-                "text": "Heiligabend",
-                "size": 15,
-                "weight": "semibold",
-                "lineLimit": 1
-              },
-              {
-                "type": "text",
-                "text": "Heute ist es so weit",
-                "size": 15,
-                "weight": "regular",
-                "lineLimit": 1,
-                "minScale": 0.8
-              },
-              {
-                "type": "text",
-                "text": "Frohe Weihnachten!",
-                "size": 15,
-                "weight": "regular",
-                "lineLimit": 1,
-                "color": "secondary",
-                "minScale": 0.8
+          "children": [
+            {
+              "type": "repeat",
+              "count": 24,
+              "columns": 6,
+              "spacing": 4,
+              "rowSpacing": 5,
+              "item": {
+                "type": "zstack",
+                "frame": {
+                  "width": 24,
+                  "height": 26
+                },
+                "children": [
+                  {
+                    "type": "shape",
+                    "shape": "roundedRectangle",
+                    "cornerRadius": 6,
+                    "lineWidth": 1.5,
+                    "fill": "=index + 1 == 24 ? '#F38BA8' : month() == 12 and index + 1 < day() ? '#A6E3A1' : month() == 12 and index + 1 == day() ? '#F9E2AF' : '#313244'",
+                    "stroke": "=month() == 12 and index + 1 == day() ? '#CDD6F4' : index + 1 == 24 ? '#F38BA8' : month() == 12 and index + 1 < day() ? '#A6E3A1' : '#313244'"
+                  },
+                  {
+                    "type": "text",
+                    "text": "{=index + 1}",
+                    "size": 11,
+                    "weight": "semibold",
+                    "lineLimit": 1,
+                    "color": "=index + 1 == 24 or (month() == 12 and index + 1 <= day()) ? '#1E1E2E' : '#CDD6F4'",
+                    "monospacedDigit": true,
+                    "fixedSize": true
+                  }
+                ]
               }
-            ]
-          },
-          {
-            "type": "vstack",
-            "alignment": "leading",
-            "spacing": 0,
-            "when": "=month() == 12 and day() > 24",
-            "frame": {
-              "maxWidth": "infinity",
-              "maxHeight": "infinity",
-              "alignment": "topLeading"
+            }
+          ]
+        }
+      ]
+    },
+    "accessoryCircular": {
+      "type": "zstack",
+      "expand": true,
+      "children": [
+        {
+          "type": "vstack",
+          "spacing": 1,
+          "when": "=daysUntil(nextDate(12, 24)) > 0 and not (month() == 12 and day() > 24)",
+          "expand": true,
+          "children": [
+            {
+              "type": "icon",
+              "name": "tree-evergreen",
+              "weight": "fill",
+              "size": 18
             },
-            "children": [
-              {
-                "type": "text",
-                "text": "Weihnachten",
-                "size": 15,
-                "weight": "semibold",
-                "lineLimit": 1
-              },
-              {
-                "type": "text",
-                "text": "Frohes Fest!",
-                "size": 15,
-                "weight": "regular",
-                "lineLimit": 1
-              },
-              {
-                "type": "text",
-                "text": "Schöne Feiertage",
-                "size": 15,
-                "weight": "regular",
-                "lineLimit": 1,
-                "color": "secondary",
-                "minScale": 0.8
-              }
-            ]
-          }
-        ]
+            {
+              "type": "text",
+              "text": "{=daysUntil(nextDate(12, 24))}",
+              "size": 24,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "design": "rounded",
+              "monospacedDigit": true,
+              "minScale": 0.7
+            }
+          ]
+        },
+        {
+          "type": "vstack",
+          "spacing": 1,
+          "when": "=daysUntil(nextDate(12, 24)) == 0",
+          "expand": true,
+          "children": [
+            {
+              "type": "icon",
+              "name": "tree-evergreen",
+              "weight": "fill",
+              "size": 18
+            },
+            {
+              "type": "text",
+              "text": "Heute",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "design": "rounded",
+              "monospacedDigit": true,
+              "minScale": 0.7
+            }
+          ]
+        },
+        {
+          "type": "vstack",
+          "spacing": 1,
+          "when": "=month() == 12 and day() > 24",
+          "expand": true,
+          "children": [
+            {
+              "type": "icon",
+              "name": "gift",
+              "weight": "fill",
+              "size": 18
+            },
+            {
+              "type": "text",
+              "text": "Fest",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "design": "rounded",
+              "monospacedDigit": true,
+              "minScale": 0.7
+            }
+          ]
+        }
+      ]
+    },
+    "accessoryRectangular": {
+      "type": "zstack",
+      "alignment": "topLeading",
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
       },
-      "accessoryInline": {
-        "type": "hstack",
-        "children": [
-          {
-            "type": "symbol",
-            "name": "gift.fill"
+      "children": [
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "when": "=daysUntil(nextDate(12, 24)) > 0 and not (month() == 12 and day() > 24)",
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
           },
-          {
-            "type": "text",
-            "text": "Noch {=daysUntil(nextDate(12, 24))} {=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'}",
-            "size": 15,
-            "weight": "regular",
-            "lineLimit": 1,
-            "when": "=daysUntil(nextDate(12, 24)) > 0 and not (month() == 12 and day() > 24)"
+          "children": [
+            {
+              "type": "text",
+              "text": "Heiligabend",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1
+            },
+            {
+              "type": "text",
+              "text": "Noch {=daysUntil(nextDate(12, 24))} {=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'}",
+              "size": 15,
+              "weight": "regular",
+              "lineLimit": 1,
+              "monospacedDigit": true
+            },
+            {
+              "type": "text",
+              "text": "{=weekdayName(weekday(nextDate(12, 24)), 'short')}, 24. Dezember",
+              "size": 15,
+              "weight": "regular",
+              "lineLimit": 1,
+              "color": "secondary",
+              "minScale": 0.8
+            }
+          ]
+        },
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "when": "=daysUntil(nextDate(12, 24)) == 0",
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
           },
-          {
-            "type": "text",
-            "text": "Heute: Heiligabend",
-            "size": 15,
-            "weight": "regular",
-            "lineLimit": 1,
-            "when": "=daysUntil(nextDate(12, 24)) == 0"
+          "children": [
+            {
+              "type": "text",
+              "text": "Heiligabend",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1
+            },
+            {
+              "type": "text",
+              "text": "Heute ist es so weit",
+              "size": 15,
+              "weight": "regular",
+              "lineLimit": 1,
+              "minScale": 0.8
+            },
+            {
+              "type": "text",
+              "text": "Frohe Weihnachten!",
+              "size": 15,
+              "weight": "regular",
+              "lineLimit": 1,
+              "color": "secondary",
+              "minScale": 0.8
+            }
+          ]
+        },
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "when": "=month() == 12 and day() > 24",
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
           },
-          {
-            "type": "text",
-            "text": "Frohes Fest!",
-            "size": 15,
-            "weight": "regular",
-            "lineLimit": 1,
-            "when": "=month() == 12 and day() > 24"
-          }
-        ]
-      }
+          "children": [
+            {
+              "type": "text",
+              "text": "Weihnachten",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1
+            },
+            {
+              "type": "text",
+              "text": "Frohes Fest!",
+              "size": 15,
+              "weight": "regular",
+              "lineLimit": 1
+            },
+            {
+              "type": "text",
+              "text": "Schöne Feiertage",
+              "size": 15,
+              "weight": "regular",
+              "lineLimit": 1,
+              "color": "secondary",
+              "minScale": 0.8
+            }
+          ]
+        }
+      ]
+    },
+    "accessoryInline": {
+      "type": "hstack",
+      "children": [
+        {
+          "type": "symbol",
+          "name": "gift.fill"
+        },
+        {
+          "type": "text",
+          "text": "Noch {=daysUntil(nextDate(12, 24))} {=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'}",
+          "size": 15,
+          "weight": "regular",
+          "lineLimit": 1,
+          "when": "=daysUntil(nextDate(12, 24)) > 0 and not (month() == 12 and day() > 24)"
+        },
+        {
+          "type": "text",
+          "text": "Heute: Heiligabend",
+          "size": 15,
+          "weight": "regular",
+          "lineLimit": 1,
+          "when": "=daysUntil(nextDate(12, 24)) == 0"
+        },
+        {
+          "type": "text",
+          "text": "Frohes Fest!",
+          "size": 15,
+          "weight": "regular",
+          "lineLimit": 1,
+          "when": "=month() == 12 and day() > 24"
+        }
+      ]
     }
   }
 }

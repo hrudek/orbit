@@ -1,1 +1,299 @@
-{"package":{"formatVersion":1},"manifest":{"formatVersion":2,"name":"Kalenderblatt","symbol":"calendar","tint":"#CBA6F7","version":1,"summary":"Monat, Kalenderwoche, Tag und Wochenleiste","dataBindings":[],"widgets":{"background":"#1E1E2E","systemSmall":{"type":"vstack","alignment":"leading","spacing":0,"padding":4,"color":"#CDD6F4","frame":{"maxWidth":"infinity","maxHeight":"infinity","alignment":"topLeading"},"children":[{"type":"hstack","spacing":4,"children":[{"type":"icon","name":"calendar-blank","weight":"fill","size":15,"color":"#F38BA8"},{"type":"text","text":"{=monthName(month())}","size":13,"weight":"semibold","lineLimit":1,"color":"#A6ADC8","layoutPriority":1}]},{"type":"spacer","minLength":0,"layoutPriority":-1},{"type":"text","text":"{=day()}","size":48,"weight":"regular","lineLimit":1,"monospacedDigit":true,"minScale":1,"layoutPriority":1},{"type":"text","text":"{=weekdayName(weekday())}","size":15,"weight":"semibold","lineLimit":1,"color":"#F38BA8"},{"type":"text","text":"KW {=week()}","size":13,"weight":"semibold","lineLimit":1,"monospacedDigit":true,"color":"#A6ADC8"}]},"systemMedium":{"type":"hstack","alignment":"top","spacing":12,"padding":4,"color":"#CDD6F4","frame":{"maxWidth":"infinity","maxHeight":"infinity","alignment":"topLeading"},"children":[{"type":"vstack","alignment":"leading","spacing":0,"frame":{"width":100,"maxHeight":"infinity","alignment":"topLeading"},"children":[{"type":"hstack","spacing":4,"children":[{"type":"icon","name":"calendar-blank","weight":"fill","size":15,"color":"#F38BA8"},{"type":"text","text":"{=monthName(month())}","size":13,"weight":"semibold","lineLimit":1,"color":"#A6ADC8","layoutPriority":1}]},{"type":"spacer","minLength":0,"layoutPriority":-1},{"type":"text","text":"{=day()}","size":48,"weight":"regular","lineLimit":1,"monospacedDigit":true,"minScale":1,"layoutPriority":1},{"type":"text","text":"{=weekdayName(weekday())}","size":15,"weight":"semibold","lineLimit":1,"color":"#F38BA8"},{"type":"text","text":"KW {=week()}","size":13,"weight":"semibold","lineLimit":1,"monospacedDigit":true,"color":"#A6ADC8"}]},{"type":"vstack","alignment":"leading","spacing":0,"frame":{"maxWidth":"infinity","maxHeight":"infinity","alignment":"bottomLeading"},"children":[{"type":"spacer","minLength":0,"layoutPriority":-1},{"type":"repeat","count":7,"spacing":0,"frame":{"maxWidth":"infinity","alignment":"leading"},"item":{"type":"vstack","spacing":4,"frame":{"maxWidth":"infinity"},"children":[{"type":"text","text":"{=weekdayName(index + 1, 'short')}","size":13,"weight":"semibold","lineLimit":1,"fixedSize":true,"color":"=index == 6 ? '#F38BA8' : '#A6ADC8'"},{"type":"zstack","frame":{"width":28,"height":28},"children":[{"type":"shape","shape":"circle","fill":"=index + 1 == weekday() ? '#CBA6F7' : '#1E1E2E'"},{"type":"text","text":"{=day(addDays(today(), index + 1 - weekday()))}","size":15,"weight":"semibold","lineLimit":1,"monospacedDigit":true,"fixedSize":true,"color":"=index + 1 == weekday() ? '#1E1E2E' : index == 6 ? '#F38BA8' : '#CDD6F4'"}]}]}}]}]},"accessoryCircular":{"type":"vstack","spacing":0,"children":[{"type":"text","text":"{=weekdayName(weekday(), 'short')}","size":12,"weight":"semibold","lineLimit":1},{"type":"text","text":"{=day()}","size":28,"weight":"semibold","design":"rounded","lineLimit":1,"monospacedDigit":true}]},"accessoryRectangular":{"type":"vstack","alignment":"leading","spacing":0,"frame":{"maxWidth":"infinity","maxHeight":"infinity","alignment":"topLeading"},"children":[{"type":"text","text":"{=weekdayName(weekday())}","size":15,"weight":"semibold","lineLimit":1},{"type":"text","text":"{=day()}. {=monthName(month())}","size":15,"weight":"regular","lineLimit":1,"minScale":0.87},{"type":"text","text":"KW {=week()} · {=year()}","size":15,"weight":"regular","lineLimit":1,"color":"secondary","monospacedDigit":true}]},"accessoryInline":{"type":"hstack","children":[{"type":"symbol","name":"calendar"},{"type":"text","text":"{=weekdayName(weekday(), 'short')} {=day()}. {=monthName(month(), 'short')} · KW {=week()}"}]}}}}
+{
+  "formatVersion": 2,
+  "name": "Kalenderblatt",
+  "symbol": "calendar",
+  "tint": "#CBA6F7",
+  "version": 1,
+  "summary": "Monat, Kalenderwoche, Tag und Wochenleiste",
+  "dataBindings": [],
+  "widgets": {
+    "background": "#1E1E2E",
+    "systemSmall": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "padding": 4,
+      "color": "#CDD6F4",
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "icon",
+              "name": "calendar-blank",
+              "weight": "fill",
+              "size": 15,
+              "color": "#F38BA8"
+            },
+            {
+              "type": "text",
+              "text": "{=monthName(month())}",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "color": "#A6ADC8",
+              "layoutPriority": 1
+            }
+          ]
+        },
+        {
+          "type": "spacer",
+          "minLength": 0,
+          "layoutPriority": -1
+        },
+        {
+          "type": "text",
+          "text": "{=day()}",
+          "size": 48,
+          "weight": "regular",
+          "lineLimit": 1,
+          "monospacedDigit": true,
+          "minScale": 1,
+          "layoutPriority": 1
+        },
+        {
+          "type": "text",
+          "text": "{=weekdayName(weekday())}",
+          "size": 15,
+          "weight": "semibold",
+          "lineLimit": 1,
+          "color": "#F38BA8"
+        },
+        {
+          "type": "text",
+          "text": "KW {=week()}",
+          "size": 13,
+          "weight": "semibold",
+          "lineLimit": 1,
+          "monospacedDigit": true,
+          "color": "#A6ADC8"
+        }
+      ]
+    },
+    "systemMedium": {
+      "type": "hstack",
+      "alignment": "top",
+      "spacing": 12,
+      "padding": 4,
+      "color": "#CDD6F4",
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "frame": {
+            "width": 100,
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
+          },
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "icon",
+                  "name": "calendar-blank",
+                  "weight": "fill",
+                  "size": 15,
+                  "color": "#F38BA8"
+                },
+                {
+                  "type": "text",
+                  "text": "{=monthName(month())}",
+                  "size": 13,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "color": "#A6ADC8",
+                  "layoutPriority": 1
+                }
+              ]
+            },
+            {
+              "type": "spacer",
+              "minLength": 0,
+              "layoutPriority": -1
+            },
+            {
+              "type": "text",
+              "text": "{=day()}",
+              "size": 48,
+              "weight": "regular",
+              "lineLimit": 1,
+              "monospacedDigit": true,
+              "minScale": 1,
+              "layoutPriority": 1
+            },
+            {
+              "type": "text",
+              "text": "{=weekdayName(weekday())}",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "color": "#F38BA8"
+            },
+            {
+              "type": "text",
+              "text": "KW {=week()}",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "monospacedDigit": true,
+              "color": "#A6ADC8"
+            }
+          ]
+        },
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "bottomLeading"
+          },
+          "children": [
+            {
+              "type": "spacer",
+              "minLength": 0,
+              "layoutPriority": -1
+            },
+            {
+              "type": "repeat",
+              "count": 7,
+              "spacing": 0,
+              "frame": {
+                "maxWidth": "infinity",
+                "alignment": "leading"
+              },
+              "item": {
+                "type": "vstack",
+                "spacing": 4,
+                "frame": {
+                  "maxWidth": "infinity"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "{=weekdayName(index + 1, 'short')}",
+                    "size": 13,
+                    "weight": "semibold",
+                    "lineLimit": 1,
+                    "fixedSize": true,
+                    "color": "=index == 6 ? '#F38BA8' : '#A6ADC8'"
+                  },
+                  {
+                    "type": "zstack",
+                    "frame": {
+                      "width": 28,
+                      "height": 28
+                    },
+                    "children": [
+                      {
+                        "type": "shape",
+                        "shape": "circle",
+                        "fill": "=index + 1 == weekday() ? '#CBA6F7' : '#1E1E2E'"
+                      },
+                      {
+                        "type": "text",
+                        "text": "{=day(addDays(today(), index + 1 - weekday()))}",
+                        "size": 15,
+                        "weight": "semibold",
+                        "lineLimit": 1,
+                        "monospacedDigit": true,
+                        "fixedSize": true,
+                        "color": "=index + 1 == weekday() ? '#1E1E2E' : index == 6 ? '#F38BA8' : '#CDD6F4'"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "accessoryCircular": {
+      "type": "vstack",
+      "spacing": 0,
+      "children": [
+        {
+          "type": "text",
+          "text": "{=weekdayName(weekday(), 'short')}",
+          "size": 12,
+          "weight": "semibold",
+          "lineLimit": 1
+        },
+        {
+          "type": "text",
+          "text": "{=day()}",
+          "size": 28,
+          "weight": "semibold",
+          "design": "rounded",
+          "lineLimit": 1,
+          "monospacedDigit": true
+        }
+      ]
+    },
+    "accessoryRectangular": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "type": "text",
+          "text": "{=weekdayName(weekday())}",
+          "size": 15,
+          "weight": "semibold",
+          "lineLimit": 1
+        },
+        {
+          "type": "text",
+          "text": "{=day()}. {=monthName(month())}",
+          "size": 15,
+          "weight": "regular",
+          "lineLimit": 1,
+          "minScale": 0.87
+        },
+        {
+          "type": "text",
+          "text": "KW {=week()} · {=year()}",
+          "size": 15,
+          "weight": "regular",
+          "lineLimit": 1,
+          "color": "secondary",
+          "monospacedDigit": true
+        }
+      ]
+    },
+    "accessoryInline": {
+      "type": "hstack",
+      "children": [
+        {
+          "type": "symbol",
+          "name": "calendar"
+        },
+        {
+          "type": "text",
+          "text": "{=weekdayName(weekday(), 'short')} {=day()}. {=monthName(month(), 'short')} · KW {=week()}"
+        }
+      ]
+    }
+  }
+}
