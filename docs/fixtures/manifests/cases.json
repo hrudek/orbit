@@ -281,6 +281,60 @@
       "valid": false,
       "path": "widgets.systemSmall.children[0].cases.Sunny.type",
       "note": "2.3: cases in widgets are read-only too"
+    },
+    {
+      "file": "v2-frame-bad-alignment.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].frame.alignment",
+      "note": "2.3: frame alignment is one of the stack alignments"
+    },
+    {
+      "file": "v2-frame-min-above-max.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].frame.minWidth",
+      "note": "2.3: a frame minimum must not be above its maximum"
+    },
+    {
+      "file": "v2-offset-bad-value.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].offset.x",
+      "note": "2.3: offset x and y are numbers"
+    },
+    {
+      "file": "v2-icon-bad-color.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].colors.main",
+      "note": "2.3: icon layer colors are colors"
+    },
+    {
+      "file": "v2-icon-unknown-fallback.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].fallback",
+      "note": "2.3: an icon fallback must be in docs/icons/icons.json"
+    },
+    {
+      "file": "v2-shape-bad-fill.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].fill",
+      "note": "2.3: a shape fill is a fill"
+    },
+    {
+      "file": "v2-shape-bad-stroke.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].stroke",
+      "note": "2.3: a shape stroke is a color"
+    },
+    {
+      "file": "v2-shape-negative-corner-radius.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].cornerRadius",
+      "note": "2.3: cornerRadius is 0 or more"
+    },
+    {
+      "file": "v2-switch-bad-default.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].default",
+      "note": "2.3: a switch default is checked like a case"
     }
   ],
   "generated": [

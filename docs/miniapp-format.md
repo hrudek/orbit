@@ -21,6 +21,8 @@ values the decoder ignored are only caught by the schema, except the options sin
 (`background`, `cornerRadius`, text and number `size`, symbol `renderingMode`, `colors` and `fallback`,
 `expand`, `frame`, `fixedSize`, `layoutPriority`, `offset`, `opacity`, `minScale`, `monospacedDigit`,
 `design`, and the `icon`, `shape` and `switch` options): the validator reports those as unreadable.
+A component tree, the `layout` or one widget family, nests at most 12 levels and holds at most 400
+components; both validators and the widget preview reject larger ones.
 
 ## Manifest
 
@@ -203,9 +205,9 @@ Revision 2.3 adds SwiftUI's layout modifiers to every component. All are optiona
 | Field | Values | |
 |---|---|---|
 | `expand` | `true`, `false`, `"horizontal"`, `"vertical"` | Fill the available width and height, or one of them (the axes since 2.3). |
-| `frame` | `{ "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "alignment" }` | SwiftUI `.frame`: 0 to 2000 points each; `maxWidth` and `maxHeight` also `"infinity"`. `alignment` places the content in the frame (default `center`). |
+| `frame` | `{ "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "alignment" }` | SwiftUI `.frame`: 0 to 2000 points each; `maxWidth` and `maxHeight` also `"infinity"`; a minimum must not be above its maximum. `alignment` places the content in the frame (default `center`). |
 | `fixedSize` | `true`, `"horizontal"`, `"vertical"` | Take the ideal size on that axis instead of the offered one: text never truncates or wraps there. |
-| `layoutPriority` | -10 to 10 | Siblings with a higher priority get their space first (default 0). |
+| `layoutPriority` | -10 to 10 | Siblings with a higher priority get their space first (default 0). A `switch` without its own passes on the priority of its drawn case. |
 | `offset` | `{ "x", "y" }` | Move the drawn component by points without changing the layout. |
 | `opacity` | 0 to 1 | |
 
