@@ -11,15 +11,17 @@ public struct DataBinding: Hashable, Sendable {
     public var symbol: String?
     /// The text values are SF Symbol names, so a `symbol` component can show them as `{key}`.
     public var isSymbolName: Bool
+    public var isIconName: Bool
     public var source: DataSource
 
     public init(key: String, kind: DataKey.Kind, display: DataDisplay?, symbol: String? = nil, isSymbolName: Bool = false,
-                source: DataSource) {
+                isIconName: Bool = false, source: DataSource) {
         self.key = key
         self.kind = kind
         self.display = display
         self.symbol = symbol
         self.isSymbolName = isSymbolName
+        self.isIconName = isIconName
         self.source = source
     }
 }

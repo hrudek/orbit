@@ -125,10 +125,11 @@ public enum WeatherData {
             let end = hour.start.addingTimeInterval(3600)
             temperature("weather.temperature", hour.temperature, expiresAt: end)
             if let code = hour.code {
-                let condition = WeatherCondition(code: code)
+                let condition = WeatherCondition(code: code).presentation(isDay: hour.isDay, locale: locale)
                 points["weather.code"] = DataPoint(.number(Double(code)), updatedAt: report.fetchedAt, expiresAt: end)
                 points["weather.condition"] = DataPoint(.text(condition.text), updatedAt: report.fetchedAt, expiresAt: end)
-                points["weather.symbol"] = DataPoint(.text(condition.symbol(isDay: hour.isDay)), updatedAt: report.fetchedAt, expiresAt: end)
+                points["weather.icon"] = DataPoint(.text(condition.icon), updatedAt: report.fetchedAt, expiresAt: end)
+                points["weather.symbol"] = DataPoint(.text(condition.symbol), updatedAt: report.fetchedAt, expiresAt: end)
             }
         }
         if let index = report.days.lastIndex(where: { $0.start <= date }) {
@@ -151,48 +152,57 @@ public enum WeatherData {
     private struct Column {
         var start: Date
         var hour: WeatherReport.Hour
-        var sun: (text: String, symbol: String)?
+        var sun: SunEvent?
     }
 
-    /// `weather.hour1` … `weather.hour6`: the full hours after the current one, with sunrise and sunset columns
-    /// that fall before the last of them, as the iOS Weather widget shows them.
+    private enum SunEvent: String {
+        case sunrise, sunset
+
+        func text(locale: Locale) -> String {
+            let german = locale.language.languageCode == "de"
+            return switch self {
+            case .sunrise: german ? "Sonnenaufgang" : "Sunrise"
+            case .sunset: german ? "Sonnenuntergang" : "Sunset"
+            }
+        }
+    }
+
     static func hourlyPoints(_ report: WeatherReport, at date: Date, timeZone: TimeZone, locale: Locale) -> [String: DataPoint] {
-        let hours = report.hours.filter { $0.start > date }.prefix(forecastColumns)
-        guard let last = hours.last else { return [:] }
-        let sunEvents = report.days.flatMap { day in
-            [day.sunrise.map { ($0, "Sunrise", "sunrise.fill") }, day.sunset.map { ($0, "Sunset", "sunset.fill") }].compactMap { $0 }
-        }.filter { $0.0 > date && $0.0 <= last.start }
+        let hours = report.hours.drop(while: { $0.start.addingTimeInterval(3600) <= date }).prefix(forecastColumns)
+        guard let current = hours.first, current.start <= date, let last = hours.last else { return [:] }
         var columns = hours.map { Column(start: $0.start, hour: $0, sun: nil) }
-        for (time, text, symbol) in sunEvents {
-            guard let hour = report.hours.last(where: { $0.start <= time }) else { continue }
-            columns.append(Column(start: time, hour: hour, sun: (text, symbol)))
+        var expiry = current.start.addingTimeInterval(3600)
+        for day in report.days {
+            for (event, time) in [(SunEvent.sunrise, day.sunrise), (.sunset, day.sunset)] {
+                guard let time, time > date, time < last.start, let hour = hours.last(where: { $0.start <= time }) else { continue }
+                columns.append(Column(start: time, hour: hour, sun: event))
+                expiry = min(expiry, time)
+            }
         }
         columns.sort { ($0.start, $0.sun == nil ? 0 : 1) < ($1.start, $1.sun == nil ? 0 : 1) }
 
-        var hourFormat = Date.FormatStyle.dateTime.hour()
-        hourFormat.timeZone = timeZone
-        hourFormat.locale = locale
-        var minuteFormat = Date.FormatStyle.dateTime.hour().minute()
-        minuteFormat.timeZone = timeZone
-        minuteFormat.locale = locale
-        let currentHourEnd = report.hours.last { $0.start <= date }.map { $0.start.addingTimeInterval(3600) } ?? hours[hours.startIndex].start
-        let expiry = ([currentHourEnd] + sunEvents.map(\.0)).min()
-
+        let twelveHour = locale.hourCycle == .oneToTwelve || locale.hourCycle == .zeroToEleven
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
         var values: [String: DataValue] = [:]
         for (index, column) in columns.prefix(forecastColumns).enumerated() {
             let slot = "weather.hour\(index + 1)"
-            let condition = column.hour.code.map(WeatherCondition.init(code:))
             if let sun = column.sun {
-                values["\(slot).time"] = .text(column.start.formatted(minuteFormat))
-                values["\(slot).symbol"] = .text(sun.symbol)
-                values["\(slot).condition"] = .text(sun.text)
+                formatter.dateFormat = twelveHour ? "h:mm a" : "HH:mm"
+                values["\(slot).symbol"] = .text("\(sun.rawValue).fill")
+                values["\(slot).icon"] = .text("weather.\(sun.rawValue)")
+                values["\(slot).condition"] = .text(sun.text(locale: locale))
             } else {
-                values["\(slot).time"] = .text(column.start.formatted(hourFormat))
-                if let condition {
-                    values["\(slot).symbol"] = .text(condition.symbol(isDay: column.hour.isDay))
+                formatter.dateFormat = twelveHour ? "h a" : "HH"
+                if let code = column.hour.code {
+                    let condition = WeatherCondition(code: code).presentation(isDay: column.hour.isDay, locale: locale)
+                    values["\(slot).symbol"] = .text(condition.symbol)
+                    values["\(slot).icon"] = .text(condition.icon)
                     values["\(slot).condition"] = .text(condition.text)
                 }
             }
+            values["\(slot).time"] = .text(formatter.string(from: column.start))
             if let temperature = column.hour.temperature { values["\(slot).temperature"] = .number(temperature) }
             if let precipitation = column.hour.precipitation { values["\(slot).precipitation"] = .number(precipitation / 100) }
         }
@@ -202,46 +212,35 @@ public enum WeatherData {
 
 public struct WeatherCondition: Hashable, Sendable {
     public let code: Int
-    public let text: String
-    private let daySymbol: String
-    private let nightSymbol: String
 
     public init(code: Int) {
         self.code = code
-        let (text, day, night): (String, String, String?) = switch code {
-        case 0: ("Clear", "sun.max.fill", "moon.stars.fill")
-        case 1: ("Mostly clear", "sun.max.fill", "moon.fill")
-        case 2: ("Partly cloudy", "cloud.sun.fill", "cloud.moon.fill")
-        case 3: ("Overcast", "cloud.fill", nil)
-        case 45: ("Fog", "cloud.fog.fill", nil)
-        case 48: ("Rime fog", "cloud.fog.fill", nil)
-        case 51: ("Light drizzle", "cloud.drizzle.fill", nil)
-        case 53: ("Drizzle", "cloud.drizzle.fill", nil)
-        case 55: ("Heavy drizzle", "cloud.drizzle.fill", nil)
-        case 56, 57: ("Freezing drizzle", "cloud.sleet.fill", nil)
-        case 61: ("Light rain", "cloud.rain.fill", nil)
-        case 63: ("Rain", "cloud.rain.fill", nil)
-        case 65: ("Heavy rain", "cloud.heavyrain.fill", nil)
-        case 66, 67: ("Freezing rain", "cloud.sleet.fill", nil)
-        case 71: ("Light snow", "cloud.snow.fill", nil)
-        case 73: ("Snow", "cloud.snow.fill", nil)
-        case 75: ("Heavy snow", "snowflake", nil)
-        case 77: ("Snow grains", "cloud.snow.fill", nil)
-        case 80: ("Light showers", "cloud.sun.rain.fill", "cloud.moon.rain.fill")
-        case 81: ("Showers", "cloud.rain.fill", nil)
-        case 82: ("Heavy showers", "cloud.heavyrain.fill", nil)
-        case 85: ("Light snow showers", "cloud.snow.fill", nil)
-        case 86: ("Snow showers", "cloud.snow.fill", nil)
-        case 95: ("Thunderstorm", "cloud.bolt.fill", nil)
-        case 96, 99: ("Thunderstorm with hail", "cloud.bolt.rain.fill", nil)
-        default: ("Unknown", "cloud.fill", nil)
-        }
-        self.text = text
-        daySymbol = day
-        nightSymbol = night ?? day
     }
 
+    public var text: String { presentation(isDay: true, locale: .autoupdatingCurrent).text }
+
     public func symbol(isDay: Bool) -> String {
-        isDay ? daySymbol : nightSymbol
+        presentation(isDay: isDay, locale: .autoupdatingCurrent).symbol
+    }
+
+    func presentation(isDay: Bool, locale: Locale) -> (text: String, symbol: String, icon: String) {
+        let german = locale.language.languageCode == "de"
+        let (english, deutsch, symbol, icon): (String, String, String, String) = switch code {
+        case 0 where isDay: ("Sunny", "Sonnig", "sun.max.fill", "clear-day")
+        case 0: ("Clear", "Klar", "moon.stars.fill", "clear-night")
+        case 1 where isDay: ("Mostly sunny", "Meist sonnig", "cloud.sun.fill", "partly-day")
+        case 1: ("Mostly clear", "Meist klar", "cloud.moon.fill", "partly-night")
+        case 2: ("Partly cloudy", "Teils bewölkt", isDay ? "cloud.sun.fill" : "cloud.moon.fill", isDay ? "partly-day" : "partly-night")
+        case 3: ("Cloudy", "Bewölkt", "cloud.fill", "cloud")
+        case 45...48: ("Fog", "Nebel", "cloud.fog.fill", "fog")
+        case 51...57: ("Drizzle", "Nieselregen", "cloud.drizzle.fill", "drizzle")
+        case 61...67: ("Rain", "Regen", "cloud.rain.fill", "rain")
+        case 71...77: ("Snow", "Schnee", "cloud.snow.fill", "snow")
+        case 80...82: ("Showers", "Schauer", "cloud.rain.fill", "rain")
+        case 85...86: ("Snow showers", "Schneeschauer", "cloud.snow.fill", "snow")
+        case 95...: ("Thunderstorm", "Gewitter", "cloud.bolt.fill", "storm")
+        default: ("Unknown", "Unbekannt", "cloud.fill", "cloud")
+        }
+        return (german ? deutsch : english, symbol, "weather.\(icon)")
     }
 }

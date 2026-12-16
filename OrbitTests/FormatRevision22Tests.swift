@@ -52,6 +52,17 @@ struct FormatRevision22Tests {
         """).isEmpty)
     }
 
+    @Test func weatherIconsAreTextBindingsDistinctFromSFSymbols() throws {
+        let keys = ["weather.icon"] + (1...6).map { "weather.hour\($0).icon" }
+        for key in keys {
+            let binding = try #require(DataCatalog.binding(for: key))
+            #expect(binding.kind == .text && binding.isIconName && !binding.isSymbolName)
+            #expect(binding.source == .system(.weather))
+        }
+        let issues = try Self.issues(widget: #"{"type":"symbol","name":"{weather.icon}"}"#, bindings: keys)
+        #expect(issues.first?.contains("does not hold an SF Symbol name") == true)
+    }
+
     @Test func rejectsSymbolTemplatesOnOtherKeys() throws {
         #expect(try Self.issues(widget: #"{"type": "symbol", "name": "{weather.condition}"}"#) == [
             "widgets.systemSmall.name: \"weather.condition\" does not hold an SF Symbol name; use a symbol key such as weather.symbol, weather.hour1.symbol, weather.hour2.symbol",
