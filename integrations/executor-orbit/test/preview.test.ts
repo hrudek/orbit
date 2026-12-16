@@ -250,13 +250,13 @@ test("a valid tree near the limits previews every family quickly", () => {
     : { type: depth % 2 ? "hstack" : "vstack", children: [branch(depth - 1), { type: "spacer" }, branch(depth - 1)] };
   const tree = branch(7);
   // CPU time of this process, so parallel test files on a busy runner do not count; an exponential layout
-  // would take minutes, this tree takes 1.5 to 2.3 s.
+  // would take minutes. This tree takes 1.5 to 2.3 s warm and up to 3.9 s on a cold first run at load 20.
   const started = process.cpuUsage();
   const result = preview({ manifest: { ...reference, widgets: Object.fromEntries(Object.keys(sizes).map(f => [f, tree])) } });
   const { user, system } = process.cpuUsage(started);
   assert.deepEqual(result.issues, []);
   assert.equal(result.previews.length, 6);
-  assert.ok(user + system < 3e6, `${(user + system) / 1000} ms CPU`);
+  assert.ok(user + system < 5e6, `${(user + system) / 1000} ms CPU`);
 });
 
 test("undeclared families fall back like MiniAppWidgets.layout(for:): large to medium to small, the rest to a placeholder", () => {
