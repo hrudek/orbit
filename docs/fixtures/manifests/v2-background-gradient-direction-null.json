@@ -1,0 +1,30 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-background-gradient-direction-null",
+  "name": "Fixture",
+  "symbol": "cloud.sun.fill",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "weather.symbol",
+    "weather.condition"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "symbol",
+          "name": "{weather.symbol}"
+        }
+      ]
+    },
+    "background": {
+      "colors": [
+        "#112233",
+        "#445566"
+      ],
+      "direction": null
+    }
+  }
+}

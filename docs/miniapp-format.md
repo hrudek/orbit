@@ -18,7 +18,7 @@ only when it is not JSON, has a newer `formatVersion`, or lacks `id`, `name`, `s
 or `layout` (version 1). `MiniAppValidator` reports what the schema rejects on the decoded manifest: ids,
 names, data keys and their kinds, templates, number ranges, unknown and invalid components. Option
 values the decoder ignored are only caught by the schema, except the options since revision 2.2
-(`background`, `cornerRadius`, text and number `size`, symbol `renderingMode`, `colors` and `fallback`,
+(`widgets.background` and a stack's `background`, `cornerRadius`, text and number `size`, symbol `renderingMode`, `colors` and `fallback`,
 `expand`, `frame`, `fixedSize`, `layoutPriority`, `offset`, `opacity`, `minScale`, `monospacedDigit`,
 `design`, and the `icon`, `shape` and `switch` options): the validator reports those as unreadable,
 and also a `null` anywhere in them or as a switch `default`, which the schema never allows either.

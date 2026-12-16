@@ -457,7 +457,6 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case weight, fill, stroke, lineWidth
     }
 
-    /// Any JSON value; decoding throws at its first null, which `decodeIfPresent` would read as a missing option.
     private struct NonNull: Decodable {
         private struct Key: CodingKey {
             var stringValue: String
@@ -517,16 +516,27 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         default: []
         }
         func unreadable(_ type: any Decodable.Type, _ key: OptionKeys) -> String? {
+            if let null = nullField(in: container, forKey: key) { return null }
             do {
-                if container.contains(key), try container.decodeNil(forKey: key) { return key.stringValue }
                 _ = try container.decodeIfPresent(type, forKey: key)
-                _ = try container.decodeIfPresent(NonNull.self, forKey: key)
                 return nil
             } catch {
                 return field(of: error, below: container.codingPath.count) ?? key.stringValue
             }
         }
         return (common + options).compactMap { unreadable($0.1, $0.0) }
+    }
+
+    /// The first null in the option at `key`, such as `frame.width`, which `decodeIfPresent` would read as no option.
+    static func nullField<Key>(in container: KeyedDecodingContainer<Key>, forKey key: Key) -> String? {
+        guard container.contains(key) else { return nil }
+        if (try? container.decodeNil(forKey: key)) == true { return key.stringValue }
+        do {
+            _ = try container.decode(NonNull.self, forKey: key)
+            return nil
+        } catch {
+            return field(of: error, below: container.codingPath.count) ?? key.stringValue
+        }
     }
 
     /// The unreadable field inside an option, such as `frame.alignment` or `colors.main`, from the decoding error.
@@ -680,6 +690,9 @@ extension MiniAppWidgets {
             } else {
                 unreadable = MiniAppWallpaper.unreadableFields(in: container, forKey: .background)
             }
+        }
+        if unreadable.isEmpty, let null = MiniAppNode.nullField(in: container, forKey: .background) {
+            unreadable = [wallpaper == nil ? "background" : null.split(separator: ".").prefix(2).joined(separator: ".")]
         }
     }
 
