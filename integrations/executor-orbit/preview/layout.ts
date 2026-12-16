@@ -66,6 +66,11 @@ function dimension(node: Node, axis: Axis, offered: number) {
   };
 }
 
+// SF Symbol frame heights in em, measured from simulator renders (17 pt in an hour strip, 18 pt in a header).
+const symbolHeights: [RegExp, number][] = [
+  [/^cloud(\.fill)?$/, 0.9], [/^cloud\.sun/, 1.16], [/^cloud\.moon/, 1.01], [/^(sunset|sunrise)(\.fill)?$/, 1.26],
+];
+
 const priority = (node: Node, i: number) => node.children?.[i]?.layoutPriority ?? 0;
 // Like SwiftUI, only the children with the highest layout priority size a ZStack.
 const sizing = (node: Node, count: number) => {
@@ -189,7 +194,7 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
           const name = template(data, node.name ?? "");
           const size = pointSize(node, category);
           cw = size;
-          ch = /^(cloud|sunset|sunrise)(\.fill)?$/.test(name) ? size * 0.75 : size;
+          ch = size * (symbolHeights.find(([pattern]) => pattern.test(name))?.[1] ?? 1);
           break;
         }
       }
