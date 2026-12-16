@@ -497,15 +497,33 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .switch: [(.default, MiniAppNode.self)]
         default: []
         }
-        func unreadable(_ type: any Decodable.Type, _ key: OptionKeys) -> Bool {
+        func unreadable(_ type: any Decodable.Type, _ key: OptionKeys) -> String? {
             do {
                 _ = try container.decodeIfPresent(type, forKey: key)
-                return false
+                return nil
             } catch {
-                return true
+                return field(of: error, below: container.codingPath.count) ?? key.stringValue
             }
         }
-        return (common + options).filter { unreadable($0.1, $0.0) }.map(\.0.stringValue)
+        return (common + options).compactMap { unreadable($0.1, $0.0) }
+    }
+
+    /// The unreadable field inside an option, such as `frame.alignment` or `colors.main`, from the decoding error.
+    private static func field(of error: any Error, below depth: Int) -> String? {
+        let path: [any CodingKey]
+        switch error {
+        case DecodingError.typeMismatch(_, let context), DecodingError.valueNotFound(_, let context), DecodingError.dataCorrupted(let context):
+            path = context.codingPath
+        case DecodingError.keyNotFound(let key, let context):
+            path = context.codingPath + [key]
+        default:
+            return nil
+        }
+        guard path.count > depth else { return nil }
+        return path.dropFirst(depth).enumerated().map { index, key in
+            if let position = key.intValue, key.stringValue == "Index \(position)" { return "[\(position)]" }
+            return index == 0 ? key.stringValue : ".\(key.stringValue)"
+        }.joined()
     }
 
     private static func content(type: String, from decoder: any Decoder) throws -> Content {
@@ -599,7 +617,13 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     }
 
     public var allNodes: [MiniAppNode] {
-        [self] + children.flatMap(\.allNodes)
+        var nodes: [MiniAppNode] = []
+        func add(_ node: MiniAppNode) {
+            nodes.append(node)
+            node.children.forEach(add)
+        }
+        add(self)
+        return nodes
     }
 
     public var invocations: [MiniAppInvocation] {

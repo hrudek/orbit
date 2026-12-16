@@ -330,3 +330,54 @@ test("shared manifest fixtures", () => {
     else assert.equal(issues[0]?.path, path, name);
   }
 });
+
+test("frame: a minimum must not be above its maximum", () => {
+  const widget = (frame: Record<string, unknown>) => {
+    const manifest = hello();
+    manifest.widgets = { systemSmall: { type: "text", text: "x", frame } };
+    return validateManifest(manifest);
+  };
+  assert.deepEqual(widget({ minWidth: 80, maxWidth: 40, minHeight: 20, maxHeight: 20 }), [
+    { path: "widgets.systemSmall.frame.minWidth", message: "must not be above maxWidth" },
+  ]);
+  assert.deepEqual(widget({ minWidth: 80, maxWidth: "infinity", minHeight: 30, maxHeight: 10 }), [
+    { path: "widgets.systemSmall.frame.minHeight", message: "must not be above maxHeight" },
+  ]);
+});
+
+test("a component tree nests at most 12 levels and holds at most 400 components, checked in linear time", () => {
+  const nested = (depth: number) => {
+    let node: Record<string, unknown> = { type: "text", text: "x" };
+    for (let level = 1; level < depth; level++) {
+      node = level % 3 === 0 ? { type: "switch", value: "weather.condition", cases: { a: node } }
+        : level % 3 === 1 ? { type: "vstack", children: [node] } : { type: "hstack", children: [node] };
+    }
+    return node;
+  };
+  const check = (tree: unknown, at: "layout" | "widgets") => {
+    const manifest = hello();
+    manifest.dataBindings.push("weather.condition");
+    if (at === "layout") manifest.layout = tree;
+    else manifest.widgets = { systemSmall: tree };
+    return validateManifest(manifest);
+  };
+  const timed = (run: () => unknown) => {
+    const start = performance.now();
+    run();
+    return performance.now() - start;
+  };
+  assert.deepEqual(check(nested(12), "layout"), []);
+  // Only stacks: the schema's oneOf walked their children twice per level, about 300 ms at this depth.
+  let stacks: Record<string, unknown> = { type: "text", text: "x" };
+  for (let level = 1; level < 12; level++) stacks = { type: level % 2 ? "vstack" : "hstack", children: [stacks] };
+  assert.ok(timed(() => assert.deepEqual(check(stacks, "widgets"), [])) < 100);
+  const deep = check(nested(13), "layout");
+  assert.equal(deep.length, 1);
+  assert.equal(deep[0].path, `layout${".cases.a.children[0].children[0]".repeat(4)}`);
+  assert.equal(deep[0].message, "nests deeper than 12 levels; flatten the layout");
+  assert.ok(timed(() => assert.equal(check(nested(30), "widgets").length, 1)) < 1000);
+  assert.ok(timed(() => assert.equal(check(nested(5000), "widgets").length, 1)) < 1000);
+  const texts = (count: number) => ({ type: "vstack", children: Array.from({ length: count }, () => ({ type: "text", text: "x" })) });
+  assert.deepEqual(check(texts(399), "widgets"), []);
+  assert.deepEqual(check(texts(400), "widgets"), [{ path: "widgets.systemSmall", message: "has more than 400 components" }]);
+});
