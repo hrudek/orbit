@@ -56,25 +56,16 @@ struct MiniAppScreen: View {
     }
 
     private var layoutContent: some View {
-        TimelineView(.everyMinute) { timeline in
-            ScrollView {
-                if let healthNotice {
-                    HealthNoticeView(notice: healthNotice, requestAccess: { perform(.requestHealth) },
-                                     requestRecords: { perform(.requestHealthRecords) })
-                        .padding()
-                }
-                renderer(date: timeline.date)
-                    .frame(maxWidth: 560)
-                    .frame(maxWidth: .infinity)
-                if !app.widgets.families.isEmpty {
-                    widgetsRow
-                }
-                if let slug {
-                    Label("Executor · \(slug)", systemImage: "arrow.triangle.2.circlepath")
-                        .font(.footnote)
-                        .foregroundStyle(theme.secondary)
-                        .padding()
-                }
+        MiniAppLayout(app: app, snapshot: snapshot, healthNotice: healthNotice, actions: actions,
+                      requestAccess: { perform(.requestHealth) }, requestRecords: { perform(.requestHealthRecords) }) {
+            if !app.widgets.families.isEmpty {
+                widgetsRow
+            }
+            if let slug {
+                Label("Executor · \(slug)", systemImage: "arrow.triangle.2.circlepath")
+                    .font(.footnote)
+                    .foregroundStyle(theme.secondary)
+                    .padding()
             }
         }
     }
@@ -100,11 +91,6 @@ struct MiniAppScreen: View {
                 .padding()
             }
         }
-    }
-
-    private func renderer(date: Date) -> some View {
-        MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: date), tint: app.tintColor)
-            .environment(\.miniAppActions, actions.handler(for: app) { [snapshot = self.snapshot] in DataContext(snapshot: snapshot) })
     }
 
     private var bar: some View {
@@ -244,7 +230,7 @@ struct MiniAppScreen: View {
                 Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
             }
             if !app.isWidgetOnly {
-                PinMenuItems(isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
+                PinMenuItems(app: .miniApp(app), isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
             }
             if !app.actionIDs.isEmpty {
                 Button("Action Permissions", systemImage: "hand.raised") { grantsShown = true }
@@ -417,5 +403,36 @@ private struct HealthNoticeView: View {
             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
         }
         .buttonStyle(.bordered)
+    }
+}
+
+struct MiniAppLayout<Footer: View>: View {
+    let app: MiniAppManifest
+    let snapshot: DataSnapshot
+    let healthNotice: HealthNotice?
+    let actions: ActionRunner
+    let requestAccess: () -> Void
+    let requestRecords: () -> Void
+    @ViewBuilder let footer: () -> Footer
+
+    var body: some View {
+        TimelineView(.everyMinute) { timeline in
+            ScrollView {
+                if let healthNotice {
+                    HealthNoticeView(notice: healthNotice, requestAccess: requestAccess,
+                                     requestRecords: requestRecords)
+                        .padding()
+                }
+                renderer(date: timeline.date)
+                    .frame(maxWidth: 560)
+                    .frame(maxWidth: .infinity)
+                footer()
+            }
+        }
+    }
+
+    private func renderer(date: Date) -> some View {
+        MiniAppView(node: app.layout, context: DataContext(snapshot: snapshot, date: date), tint: app.tintColor)
+            .environment(\.miniAppActions, actions.handler(for: app) { [snapshot = self.snapshot] in DataContext(snapshot: snapshot) })
     }
 }

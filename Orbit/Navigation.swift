@@ -58,6 +58,7 @@ enum OrbitDestination: Hashable {
 
 struct OrbitRoute: Equatable {
     var destination: OrbitDestination
+    private(set) var standaloneAppID: String?
     var widgetPreview: String?
     var drawer = false
     var prompt = false
@@ -94,6 +95,10 @@ struct OrbitRoute: Equatable {
         case ("logs", nil): self.init(destination: .logs)
         case ("apps", nil): self.init(destination: .apps)
         case ("settings", nil): self.init(destination: .settings)
+        case ("app", let id?):
+            guard MiniAppValidator.isValidID(id), url.path(percentEncoded: false) == "/\(id)" else { return nil }
+            self.init(destination: .overview)
+            standaloneAppID = id
         case ("miniapp", let id?): self.init(destination: .miniApp(id))
         case ("widgets", let id?): self.init(destination: .miniApp(id), widgetPreview: id)
         case (let name, nil):
@@ -113,5 +118,35 @@ struct OrbitRoute: Equatable {
         let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         if question.isEmpty || typed.contains(question) { return draft }
         return typed.isEmpty ? question : typed + " " + question
+    }
+}
+
+struct OrbitLaunch: Equatable {
+    private(set) var appID: String?
+    var pendingURL: URL?
+
+    init(connectionURL: URL? = nil) {
+        appID = connectionURL.flatMap { OrbitRoute(url: $0)?.standaloneAppID }
+    }
+
+    mutating func open(_ url: URL) {
+        if let route = OrbitRoute(url: url) {
+            appID = route.standaloneAppID
+        } else if url.isFileURL {
+            appID = nil
+        } else {
+            return
+        }
+        pendingURL = appID == nil ? url : nil
+    }
+
+    mutating func openApp(_ id: String) {
+        guard MiniAppValidator.isValidID(id) else { return }
+        appID = id
+        pendingURL = nil
+    }
+
+    func app(in installed: [MiniAppManifest]) -> MiniAppManifest? {
+        installed.first { $0.id == appID && !$0.isWidgetOnly }
     }
 }

@@ -93,7 +93,7 @@ struct OrbitSidebar: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(app.accessibilityName)
                 .accessibilityAddTraits(app.destination != nil && content.current == app.destination ? .isSelected : [])
-                .unpinMenu(from: .sidebar) { content.unpin(app.ref) }
+                .unpinMenu(for: app, from: .sidebar) { content.unpin(app.ref) }
             }
         }
     }

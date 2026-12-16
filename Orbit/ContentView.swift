@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ContentView: View {
     let model: OrbitModel
+    @Binding var pendingURL: URL?
+    let initialLaunch: Bool
     @State private var path: [OrbitDestination] = []
     @State private var drawerOpen = false
     @State private var drawerPull: CGFloat?
@@ -16,6 +18,7 @@ struct ContentView: View {
     @State private var prompt = ""
     @AppStorage(Appearance.wallpaperKey) private var wallpaper = WallpaperChoice.automatic
     @AppStorage("OrbitSidebarCollapsed") private var sidebarCollapsed = false
+    @State private var homeScreenApp: MiniAppManifest?
     @State private var widgetPreview: MiniAppManifest?
     @State private var composer: MiniAppComposer?
     @State private var chat: ChatSession?
@@ -99,6 +102,10 @@ struct ContentView: View {
         .environment(\.orbitSystemColumn, hasSystemColumn)
         .environment(\.orbitSystemColumnWidth, systemColumnWidth)
         .tint(theme.accent)
+        .environment(\.homeScreenApp, $homeScreenApp)
+        .sheet(item: $homeScreenApp) { app in
+            HomeScreenSheet(app: app)
+        }
         .sheet(item: $widgetPreview) { app in
             NavigationStack {
                 WidgetGallery(app: app, snapshot: model.snapshot)
@@ -227,7 +234,9 @@ struct ContentView: View {
         } message: {
             Text(failure ?? "")
         }
-        .onOpenURL { url in
+        .onChange(of: pendingURL, initial: true) { _, url in
+            guard let url else { return }
+            pendingURL = nil
             if url.isFileURL {
                 logsShown = true
                 Task { await LogsModel.shared.importFiles([url]) }
@@ -236,6 +245,7 @@ struct ContentView: View {
             }
         }
         .task {
+            guard initialLaunch else { return }
             offerDataAccess = DataAccessOnboarding.isDue && !model.demoMode
             if let route = UserDefaults.standard.string(forKey: "OrbitRoute").flatMap(OrbitRoute.init(route:)) {
                 open(route)
@@ -923,7 +933,7 @@ struct ContentView: View {
 
     private var sheetShown: Bool {
         composer != nil || chat != nil || buildsShown || widgetPreview != nil || agentBuild != nil || logsShown
-            || shortcutEditor != nil || offerDataAccess
+            || shortcutEditor != nil || offerDataAccess || homeScreenApp != nil
     }
 
     private func showNewFailure() {

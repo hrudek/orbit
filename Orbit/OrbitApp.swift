@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -8,7 +9,7 @@ struct OrbitApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(model: .shared)
+            OrbitRoot(model: .shared)
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
@@ -26,5 +27,20 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         OrbitModel.shared.launched()
         MetricKitCollector.shared.start()
         return true
+    }
+
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
+        if session.role == .windowApplication { configuration.delegateClass = OrbitSceneDelegate.self }
+        return configuration
+    }
+}
+
+final class OrbitSceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
+    @Published var launch = OrbitLaunch()
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        launch = OrbitLaunch(connectionURL: options.urlContexts.first?.url)
     }
 }

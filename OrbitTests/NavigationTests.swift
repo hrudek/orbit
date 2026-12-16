@@ -25,6 +25,48 @@ struct NavigationTests {
         #expect(OrbitShared.miniAppID(in: URL(string: "https://miniapp/sleep")!) == nil)
     }
 
+    @Test func launchesAtTheRootFromConnectionOrWhileRunning() throws {
+        let steps = try Fixtures.stepsManifest()
+        let url = URL(string: "orbit://app/steps")!
+        var launch = OrbitLaunch(connectionURL: url)
+        #expect(launch.app(in: [steps]) == steps)
+        #expect(launch.pendingURL == nil)
+        let widget = OrbitShared.miniAppURL(id: steps.id)
+        launch.open(widget)
+        #expect(launch.appID == nil)
+        #expect(launch.pendingURL == widget)
+        launch.open(url)
+        #expect(launch.app(in: [steps]) == steps)
+        #expect(launch.pendingURL == nil)
+        launch.openApp("water")
+        #expect(launch.appID == "water")
+        launch.open(url)
+        #expect(launch.appID == steps.id)
+    }
+
+    @Test(arguments: ["app", "app/", "app/steps/", "app//steps", "app/a/b", "app/a%2Fb", "app/-bad", "app/Steps"])
+    func rejectsMalformedAppLinks(_ route: String) {
+        let url = URL(string: "orbit://\(route)")!
+        #expect(OrbitRoute(url: url) == nil)
+        var launch = OrbitLaunch(connectionURL: url)
+        #expect(launch.appID == nil)
+        launch.openApp("water")
+        launch.open(url)
+        #expect(launch.appID == "water")
+    }
+
+    @Test func missingAndWidgetOnlyStayOnTheUnavailableScreen() throws {
+        var app = try Fixtures.stepsManifest()
+        app.formatVersion = 2
+        let launch = OrbitLaunch(connectionURL: URL(string: "orbit://app/steps"))
+        #expect(launch.appID == "steps")
+        #expect(launch.app(in: [app]) == nil)
+        app.web = MiniAppWeb(html: "<p>Today</p>")
+        #expect(launch.app(in: [app]) == app)
+        #expect(launch.app(in: []) == nil)
+        #expect(launch.appID == "steps")
+    }
+
     @Test func parsesShellRoutes() {
         #expect(OrbitRoute(route: "home") == OrbitRoute(destination: .overview))
         #expect(OrbitRoute(route: "drawer") == OrbitRoute(destination: .overview, drawer: true))
