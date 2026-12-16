@@ -30,6 +30,7 @@ for (const { keys } of source.sources) {
     if (binding.display && !displays.includes(binding.display)) fail(`${binding.key}: unknown display ${binding.display}`);
     if (binding.kind === "number" && !binding.display) fail(`${binding.key}: a number needs a display`);
     if ((binding.display === "symbol") !== Boolean(binding.symbol)) fail(`${binding.key}: a symbol goes with display "symbol" only`);
+    if (binding.sfSymbol && binding.kind !== "text") fail(`${binding.key}: only text keys hold SF Symbol names`);
   }
 }
 const seenTypes = new Set(fixedSegments());
@@ -161,7 +162,7 @@ extension DataCatalog {
     static let sourceKeys: [DataBinding] = [
 ${source.sources.flatMap((entry) => entry.keys.map((binding) =>
   `        DataBinding(key: ${swiftString(binding.key)}, kind: .${binding.kind}, display: ${binding.display ? `.${binding.display}` : "nil"}, ` +
-  `${binding.symbol ? `symbol: ${swiftString(binding.symbol)}, ` : ""}source: ${swiftSource(entry, binding)}),`)).join("\n")}
+  `${binding.symbol ? `symbol: ${swiftString(binding.symbol)}, ` : ""}${binding.sfSymbol ? "isSymbolName: true, " : ""}source: ${swiftSource(entry, binding)}),`)).join("\n")}
     ]
 
     static let sourceTitles: [String: SourceTitle] = ${swiftDictionary(source.sources.map((entry) =>
@@ -248,6 +249,10 @@ const keyDefinitions = {
     description: "A data key that holds a number.",
     anyOf: [{ enum: fixedKeys.filter((binding) => binding.kind === "number").map((binding) => binding.key) }, ...patterns(true)],
   },
+  symbolKey: {
+    description: "A data key whose text is an SF Symbol name, for a symbol component's name {key}.",
+    enum: fixedKeys.filter((binding) => binding.sfSymbol).map((binding) => binding.key),
+  },
 };
 
 const schemaPath = path("docs/miniapp.schema.json");
@@ -265,7 +270,7 @@ const code = (text) => `\`${text}\``;
 const cell = (text) => text.replace(/\|/g, "\\|");
 function keyTable(keys) {
   return ["| Key | Kind | Display | |", "|---|---|---|---|",
-    ...keys.map((binding) => `| ${code(binding.key)} | ${binding.kind} | ${binding.display ?? "–"} | ${cell(binding.summary)} |`)].join("\n");
+    ...keys.map((binding) => `| ${code(binding.key)} | ${binding.kind}${binding.sfSymbol ? " (SF Symbol)" : ""} | ${binding.display ?? "–"} | ${cell(binding.summary)} |`)].join("\n");
 }
 function aggregationTable(name) {
   return ["| Aggregation | Kind | |", "|---|---|---|",

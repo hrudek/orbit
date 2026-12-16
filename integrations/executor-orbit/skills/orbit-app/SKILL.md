@@ -736,7 +736,8 @@ All fields except `summary`, `state` and `web` are required. `layout` is require
 - `widgets`: `{}` or components for `systemSmall`, `systemMedium`, `systemLarge`,
   `accessoryCircular`, `accessoryRectangular`, `accessoryInline`. Large falls back to medium,
   medium to small; lock screen families have no fallback. `accessoryInline` shows one line: the
-  first symbol and the text of all `text` and `number` components.
+  first symbol and the text of all `text` and `number` components. `widgets.background` (a
+  [fill](#colors)) replaces the default tinted background of the Home Screen families.
 
 No other fields are allowed, in the manifest or in a component.
 
@@ -747,19 +748,24 @@ the space).
 
 | `type` | Fields (required in bold) |
 |---|---|
-| `vstack`, `hstack`, `zstack` | **`children`**, `spacing`, `alignment` |
-| `text` | **`text`** (a template), `style`, `weight`, `alignment`, `lineLimit` |
+| `vstack`, `hstack`, `zstack` | **`children`**, `spacing`, `alignment`, `background` (a fill), `cornerRadius` |
+| `text` | **`text`** (a template), `style`, `weight`, `alignment`, `lineLimit`, `size` (6–120 points, overrides `style`) |
 | `number` | **`value`** (operand), `format`, `style`, `weight` |
 | `ring` | **`value`**, **`goal`** (operands), `lineWidth`, `size` |
 | `progress` | **`value`**, **`goal`** |
 | `gauge` | **`value`**, **`goal`**, `text`, `symbol`: the lock screen gauge |
-| `symbol` | **`name`**, `style`, `size` |
+| `symbol` | **`name`**, `style`, `size`, `renderingMode`, `colors`, `fallback` |
 | `spacer` | `minLength` |
 | `divider` | – |
 
 - Operand: a number is a constant; a string is a numeric data key, such as `"health.steps.today"`.
 - `style`: `largeTitle`, `title`, `title2`, `title3`, `headline`, `subheadline`, `body`, `callout`, `footnote`, `caption`, `caption2`.
-- `weight`: `regular`, `medium`, `semibold`, `bold`, `heavy`, `black`.
+- `weight`: `ultraLight`, `thin`, `light`, `regular`, `medium`, `semibold`, `bold`, `heavy`, `black`.
+- Symbol `name`: an SF Symbol name, or exactly `{key}` for a key marked "SF Symbol" under [Data keys](#data-keys)
+  (`{weather.symbol}`, `{weather.hour1.symbol}`, `{motion.activity.symbol}`); list the key in `dataBindings`.
+  `fallback` (default `questionmark`) is drawn while the key has no value. `renderingMode`: `monochrome`
+  (default, in `color`), `hierarchical`, `multicolor` (the symbol's own colors, such as a yellow sun), or
+  `palette` with `colors`: 1 to 3 colors for its layers.
 - `alignment`: `leading`, `center`, `trailing`, `top`, `bottom`, `topLeading`, `topTrailing`, `bottomLeading`, `bottomTrailing`.
 
 Interactive components (in `layout` only, never in `widgets`):
@@ -777,6 +783,40 @@ Interactive components (in `layout` only, never in `widgets`):
 
 `tint`, `primary`, `secondary`, `tertiary`, `red`, `orange`, `yellow`, `green`, `mint`, `teal`,
 `cyan`, `blue`, `indigo`, `purple`, `pink`, `brown`, `gray`, `white`, `black`, or `#RRGGBB`.
+
+A fill (`widgets.background`, a stack's `background`) is a color, or a gradient
+`{ "colors": ["#1E1E2E", "#181825"], "direction": "vertical" }` with 2 to 4 colors and `direction`
+`vertical` (default), `horizontal` or `diagonal`. On a dark fill, set `"color": "white"` on the root
+stack so text stays readable in light mode.
+
+An iOS-Weather-style medium widget (the whole item is `docs/examples/weather.miniapp.json` in the Orbit
+repo): place and a thin 42-point temperature top left, the condition symbol top right, six hourly
+columns below.
+
+```json
+"widgets": {
+  "background": { "colors": ["#1E1E2E", "#181825"] },
+  "systemMedium": { "type": "vstack", "spacing": 8, "color": "white", "children": [
+    { "type": "hstack", "alignment": "top", "children": [
+      { "type": "vstack", "alignment": "leading", "spacing": 0, "children": [
+        { "type": "text", "text": "{location.place}", "style": "subheadline", "weight": "semibold" },
+        { "type": "text", "text": "{weather.temperature:number}°", "size": 42, "weight": "thin" } ] },
+      { "type": "spacer" },
+      { "type": "vstack", "alignment": "trailing", "spacing": 2, "children": [
+        { "type": "symbol", "name": "{weather.symbol}", "fallback": "cloud", "renderingMode": "multicolor", "size": 18 },
+        { "type": "text", "text": "{weather.condition}", "style": "caption", "weight": "semibold" },
+        { "type": "text", "text": "H: {weather.high:number}° T: {weather.low:number}°", "style": "caption", "weight": "semibold" } ] } ] },
+    { "type": "hstack", "spacing": 0, "children": [
+      { "type": "vstack", "spacing": 6, "expand": true, "children": [
+        { "type": "text", "text": "{weather.hour1.time}", "style": "caption2", "weight": "semibold" },
+        { "type": "symbol", "name": "{weather.hour1.symbol}", "fallback": "cloud", "renderingMode": "multicolor", "size": 17 },
+        { "type": "text", "text": "{weather.hour1.temperature:number}°", "style": "subheadline", "weight": "semibold" } ] }
+    ] } ] }
+}
+```
+
+The bottom row repeats the column for `weather.hour2` … `weather.hour6`. A sunset or sunrise in the
+next hours takes a column of its own (`sunset.fill`, time `16:26`), as in the iOS widget.
 
 ## Templates
 
@@ -1181,19 +1221,49 @@ The device location while the app is open (when-in-use access), reverse-geocoded
 
 ### Weather
 
-A 2-day Open-Meteo forecast for the last known location (rounded to about 1 km), fetched at most every 30 minutes by the app or a widget. Values follow the hour and day of the view's date.
+A 2-day Open-Meteo forecast for the last known location (rounded to about 1 km), fetched at most every 30 minutes by the app or a widget. Values follow the hour and day of the view's date. `weather.hour1` … `weather.hour6` are the columns of an hourly forecast like the iOS Weather widget: the full hours after the current one, with a column for a sunrise or sunset that falls before the sixth of those hours, in time order.
 
 | Key | Kind | Display | |
 |---|---|---|---|
 | `weather.temperature` | number | temperature | Temperature this hour. |
 | `weather.condition` | text | – | The condition, e.g. `Light rain`. |
-| `weather.symbol` | text | – | An SF Symbol name for the condition (night variants at night). |
+| `weather.symbol` | text (SF Symbol) | – | An SF Symbol name for the condition (night variants at night). |
 | `weather.code` | number | count | The WMO weather code. |
 | `weather.high` | number | temperature | Today's high. |
 | `weather.low` | number | temperature | Today's low. |
 | `weather.precipitation` | number | percent | Today's highest chance of precipitation. |
 | `weather.sunrise` | date | – | Today's sunrise. |
 | `weather.sunset` | date | – | Today's sunset. |
+| `weather.hour1.time` | text | – | Column 1 of the hourly forecast: its time, e.g. `3 PM` (`15 Uhr` in German); a sunrise or sunset column shows the minute, e.g. `4:26 PM`. |
+| `weather.hour1.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
+| `weather.hour1.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
+| `weather.hour1.condition` | text | – | Its condition, e.g. `Light rain`, or `Sunrise` or `Sunset`. |
+| `weather.hour1.precipitation` | number | percent | Its chance of precipitation. |
+| `weather.hour2.time` | text | – | Column 2 of the hourly forecast: its time, e.g. `3 PM` (`15 Uhr` in German); a sunrise or sunset column shows the minute, e.g. `4:26 PM`. |
+| `weather.hour2.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
+| `weather.hour2.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
+| `weather.hour2.condition` | text | – | Its condition, e.g. `Light rain`, or `Sunrise` or `Sunset`. |
+| `weather.hour2.precipitation` | number | percent | Its chance of precipitation. |
+| `weather.hour3.time` | text | – | Column 3 of the hourly forecast: its time, e.g. `3 PM` (`15 Uhr` in German); a sunrise or sunset column shows the minute, e.g. `4:26 PM`. |
+| `weather.hour3.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
+| `weather.hour3.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
+| `weather.hour3.condition` | text | – | Its condition, e.g. `Light rain`, or `Sunrise` or `Sunset`. |
+| `weather.hour3.precipitation` | number | percent | Its chance of precipitation. |
+| `weather.hour4.time` | text | – | Column 4 of the hourly forecast: its time, e.g. `3 PM` (`15 Uhr` in German); a sunrise or sunset column shows the minute, e.g. `4:26 PM`. |
+| `weather.hour4.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
+| `weather.hour4.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
+| `weather.hour4.condition` | text | – | Its condition, e.g. `Light rain`, or `Sunrise` or `Sunset`. |
+| `weather.hour4.precipitation` | number | percent | Its chance of precipitation. |
+| `weather.hour5.time` | text | – | Column 5 of the hourly forecast: its time, e.g. `3 PM` (`15 Uhr` in German); a sunrise or sunset column shows the minute, e.g. `4:26 PM`. |
+| `weather.hour5.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
+| `weather.hour5.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
+| `weather.hour5.condition` | text | – | Its condition, e.g. `Light rain`, or `Sunrise` or `Sunset`. |
+| `weather.hour5.precipitation` | number | percent | Its chance of precipitation. |
+| `weather.hour6.time` | text | – | Column 6 of the hourly forecast: its time, e.g. `3 PM` (`15 Uhr` in German); a sunrise or sunset column shows the minute, e.g. `4:26 PM`. |
+| `weather.hour6.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
+| `weather.hour6.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
+| `weather.hour6.condition` | text | – | Its condition, e.g. `Light rain`, or `Sunrise` or `Sunset`. |
+| `weather.hour6.precipitation` | number | percent | Its chance of precipitation. |
 | `weather.updated` | date | – | When the forecast was fetched. |
 
 ### Motion
@@ -1203,7 +1273,7 @@ Core Motion's activity detection while the app is open.
 | Key | Kind | Display | |
 |---|---|---|---|
 | `motion.activity` | text | – | The current activity: `Still`, `Walking`, `Running`, `Cycling`, `Driving` or `Unknown`. Missing 30 minutes after the app last saw it. |
-| `motion.activity.symbol` | text | – | An SF Symbol name for it. |
+| `motion.activity.symbol` | text (SF Symbol) | – | An SF Symbol name for it. |
 | `motion.updated` | date | – | When the activity was detected. |
 
 ### Battery

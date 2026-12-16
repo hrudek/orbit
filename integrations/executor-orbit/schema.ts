@@ -3,7 +3,7 @@ export const manifestSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit app manifest",
-  "description": "formatVersion 1 and 2, revision 2.0. See docs/miniapp-format.md.",
+  "description": "formatVersion 1 and 2, revision 2.2. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -131,6 +131,10 @@ export const manifestSchema = {
         },
         "accessoryInline": {
           "$ref": "#/$defs/node"
+        },
+        "background": {
+          "$ref": "#/$defs/fill",
+          "description": "Background of the Home Screen families (revision 2.2); lock screen families keep the system's."
         }
       }
     }
@@ -309,6 +313,36 @@ export const manifestSchema = {
             "weather.precipitation",
             "weather.sunrise",
             "weather.sunset",
+            "weather.hour1.time",
+            "weather.hour1.temperature",
+            "weather.hour1.symbol",
+            "weather.hour1.condition",
+            "weather.hour1.precipitation",
+            "weather.hour2.time",
+            "weather.hour2.temperature",
+            "weather.hour2.symbol",
+            "weather.hour2.condition",
+            "weather.hour2.precipitation",
+            "weather.hour3.time",
+            "weather.hour3.temperature",
+            "weather.hour3.symbol",
+            "weather.hour3.condition",
+            "weather.hour3.precipitation",
+            "weather.hour4.time",
+            "weather.hour4.temperature",
+            "weather.hour4.symbol",
+            "weather.hour4.condition",
+            "weather.hour4.precipitation",
+            "weather.hour5.time",
+            "weather.hour5.temperature",
+            "weather.hour5.symbol",
+            "weather.hour5.condition",
+            "weather.hour5.precipitation",
+            "weather.hour6.time",
+            "weather.hour6.temperature",
+            "weather.hour6.symbol",
+            "weather.hour6.condition",
+            "weather.hour6.precipitation",
             "weather.updated",
             "motion.activity",
             "motion.activity.symbol",
@@ -401,6 +435,18 @@ export const manifestSchema = {
             "weather.high",
             "weather.low",
             "weather.precipitation",
+            "weather.hour1.temperature",
+            "weather.hour1.precipitation",
+            "weather.hour2.temperature",
+            "weather.hour2.precipitation",
+            "weather.hour3.temperature",
+            "weather.hour3.precipitation",
+            "weather.hour4.temperature",
+            "weather.hour4.precipitation",
+            "weather.hour5.temperature",
+            "weather.hour5.precipitation",
+            "weather.hour6.temperature",
+            "weather.hour6.precipitation",
             "device.battery.level",
             "device.battery.charging"
           ]
@@ -417,6 +463,19 @@ export const manifestSchema = {
           "type": "string",
           "pattern": "^health\\.(appleStandHour|mindfulSession|handwashingEvent|toothbrushingEvent|highHeartRateEvent|lowHeartRateEvent|irregularHeartRhythmEvent|lowCardioFitnessEvent|appleWalkingSteadinessEvent|environmentalAudioExposureEvent|headphoneAudioExposureEvent|sleepApneaEvent|hypertensionEvent|menstrualFlow|intermenstrualBleeding|infrequentMenstrualCycles|irregularMenstrualCycles|persistentIntermenstrualBleeding|prolongedMenstrualPeriods|ovulationTestResult|pregnancyTestResult|progesteroneTestResult|cervicalMucusQuality|sexualActivity|contraceptive|pregnancy|lactation|bleedingAfterPregnancy|bleedingDuringPregnancy|menopausalState|bleedingAfterMenopause|abdominalCramps|acne|appetiteChanges|bladderIncontinence|bloating|breastPain|chestTightnessOrPain|chills|constipation|coughing|diarrhea|dizziness|drySkin|fainting|fatigue|fever|generalizedBodyAche|hairLoss|headache|heartburn|hotFlashes|lossOfSmell|lossOfTaste|lowerBackPain|memoryLapse|moodChanges|nausea|nightSweats|pelvicPain|rapidPoundingOrFlutteringHeartbeat|runnyNose|shortnessOfBreath|sinusCongestion|skippedHeartbeat|sleepChanges|soreThroat|vaginalDryness|vomiting|wheezing)\\.(countToday|count7d|durationToday|duration7d)$"
         }
+      ]
+    },
+    "symbolKey": {
+      "description": "A data key whose text is an SF Symbol name, for a symbol component's name {key}.",
+      "enum": [
+        "weather.symbol",
+        "weather.hour1.symbol",
+        "weather.hour2.symbol",
+        "weather.hour3.symbol",
+        "weather.hour4.symbol",
+        "weather.hour5.symbol",
+        "weather.hour6.symbol",
+        "motion.activity.symbol"
       ]
     },
     "operand": {
@@ -478,6 +537,38 @@ export const manifestSchema = {
         }
       ]
     },
+    "fill": {
+      "description": "A color, or a linear gradient of 2 to 4 colors (direction vertical by default).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/color"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "colors"
+          ],
+          "properties": {
+            "colors": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/color"
+              }
+            },
+            "direction": {
+              "enum": [
+                "vertical",
+                "horizontal",
+                "diagonal"
+              ]
+            }
+          }
+        }
+      ]
+    },
     "format": {
       "enum": [
         "plain",
@@ -508,6 +599,9 @@ export const manifestSchema = {
     },
     "weight": {
       "enum": [
+        "ultraLight",
+        "thin",
+        "light",
         "regular",
         "medium",
         "semibold",
@@ -606,6 +700,12 @@ export const manifestSchema = {
         "alignment": {
           "$ref": "#/$defs/alignment"
         },
+        "background": {
+          "$ref": "#/$defs/fill"
+        },
+        "cornerRadius": {
+          "$ref": "#/$defs/length"
+        },
         "padding": {
           "$ref": "#/$defs/length"
         },
@@ -643,6 +743,12 @@ export const manifestSchema = {
         "lineLimit": {
           "type": "integer",
           "minimum": 1
+        },
+        "size": {
+          "type": "number",
+          "minimum": 6,
+          "maximum": 120,
+          "description": "Font size in points; overrides style."
         },
         "padding": {
           "$ref": "#/$defs/length"
@@ -771,12 +877,59 @@ export const manifestSchema = {
         "type",
         "name"
       ],
+      "if": {
+        "required": [
+          "renderingMode"
+        ],
+        "properties": {
+          "renderingMode": {
+            "const": "palette"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "colors"
+        ]
+      },
       "properties": {
         "type": {
           "const": "symbol"
         },
         "name": {
-          "$ref": "#/$defs/symbolName"
+          "description": "An SF Symbol name, or {key} for a data key that holds one (see symbolKey).",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^{}]+$"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\{[^{}:]+\\}$"
+            }
+          ]
+        },
+        "fallback": {
+          "$ref": "#/$defs/symbolName",
+          "description": "Drawn when {key} has no value or names no SF Symbol. Default questionmark."
+        },
+        "renderingMode": {
+          "enum": [
+            "monochrome",
+            "hierarchical",
+            "palette",
+            "multicolor"
+          ]
+        },
+        "colors": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/color"
+          },
+          "description": "The palette layers."
         },
         "style": {
           "$ref": "#/$defs/textStyle"

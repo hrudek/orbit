@@ -215,6 +215,70 @@ struct WeatherDataTests {
         #expect(cache.weatherIsStale(at: fetched.addingTimeInterval(600), latitude: 48.14, longitude: 11.58))
         #expect(SystemDataCache().weatherIsStale(at: fetched, latitude: 0, longitude: 0))
     }
+
+    /// 48 hours from midnight, Berlin, 2026-12-16: hour i is i °C and i % rain, day from 8:00 to 16:00,
+    /// sunrise 8:10 and sunset 16:26.
+    static func hourlyReport() -> WeatherReport {
+        let midnight = Fixtures.date("2026-12-15T23:00:00Z")
+        let hours = (0..<48).map { index in
+            WeatherReport.Hour(start: midnight.addingTimeInterval(Double(index) * 3600), temperature: Double(index), code: 0,
+                               isDay: (8..<16).contains(index % 24), precipitation: Double(index))
+        }
+        let days = (0..<2).map { index in
+            let start = midnight.addingTimeInterval(Double(index) * 86_400)
+            return WeatherReport.Day(start: start, high: 9, low: 2, precipitation: 40,
+                                     sunrise: start.addingTimeInterval(8 * 3600 + 600), sunset: start.addingTimeInterval(16 * 3600 + 1560))
+        }
+        return WeatherReport(latitude: 52.52, longitude: 13.42, fetchedAt: midnight, hours: hours, days: days)
+    }
+
+    static func columns(at local: String, locale: Locale = Fixtures.german) -> [String: DataPoint] {
+        WeatherData.points(hourlyReport(), at: Fixtures.date(local), timeZone: Fixtures.berlin, locale: locale)
+            .filter { $0.key.hasPrefix("weather.hour") }
+    }
+
+    static func texts(_ points: [String: DataPoint], _ field: String) -> [String] {
+        (1...6).map { index in
+            if case .text(let text)? = points["weather.hour\(index).\(field)"]?.value { text } else { "–" }
+        }
+    }
+
+    @Test func hourlyColumnsInsertTheSunset() {
+        let points = Self.columns(at: "2026-12-16T14:30:00+01:00")
+        #expect(Self.texts(points, "time") == ["15 Uhr", "16 Uhr", "16:26", "17 Uhr", "18 Uhr", "19 Uhr"])
+        #expect(Self.texts(points, "symbol") == ["sun.max.fill", "moon.stars.fill", "sunset.fill", "moon.stars.fill", "moon.stars.fill", "moon.stars.fill"])
+        #expect(Self.texts(points, "condition")[1...2] == ["Clear", "Sunset"])
+        #expect(points["weather.hour3.temperature"]?.value == .number(16))
+        #expect(points["weather.hour6.temperature"]?.value == .number(19))
+        #expect(points["weather.hour1.precipitation"]?.value == .number(0.15))
+        #expect(Set(points.values.map(\.expiresAt)) == [Fixtures.date("2026-12-16T15:00:00+01:00")])
+        #expect(points.count == 30)
+    }
+
+    @Test func hourlyColumnsRollOverMidnight() {
+        let points = Self.columns(at: "2026-12-16T22:30:00+01:00")
+        #expect(Self.texts(points, "time") == ["23 Uhr", "00 Uhr", "01 Uhr", "02 Uhr", "03 Uhr", "04 Uhr"])
+        #expect(points["weather.hour2.temperature"]?.value == .number(24))
+        let english = Self.columns(at: "2026-12-16T22:30:00+01:00", locale: Locale(identifier: "en_US"))
+        #expect(Self.texts(english, "time")[0...1].map { $0.replacingOccurrences(of: "\u{202F}", with: " ") } == ["11 PM", "12 AM"])
+    }
+
+    @Test func aSunEventBeforeTheNextHourComesFirstAndEndsTheEntry() {
+        let points = Self.columns(at: "2026-12-16T16:10:00+01:00")
+        #expect(Self.texts(points, "time") == ["16:26", "17 Uhr", "18 Uhr", "19 Uhr", "20 Uhr", "21 Uhr"])
+        #expect(points["weather.hour1.temperature"]?.value == .number(16))
+        #expect(Set(points.values.map(\.expiresAt)) == [Fixtures.date("2026-12-16T16:26:00+01:00")])
+        let morning = Self.columns(at: "2026-12-17T06:30:00+01:00")
+        #expect(Self.texts(morning, "time") == ["07 Uhr", "08 Uhr", "08:10", "09 Uhr", "10 Uhr", "11 Uhr"])
+        #expect(Self.texts(morning, "condition")[2] == "Sunrise")
+        #expect(Self.texts(morning, "symbol")[2] == "sunrise.fill")
+    }
+
+    @Test func hourlyColumnsEndWithTheForecast() {
+        #expect(Self.columns(at: "2026-12-17T23:30:00+01:00").isEmpty)
+        let lastTwo = Self.columns(at: "2026-12-17T21:30:00+01:00")
+        #expect(Self.texts(lastTwo, "time") == ["22 Uhr", "23 Uhr", "–", "–", "–", "–"])
+    }
 }
 
 struct DeviceDataTests {
@@ -274,7 +338,8 @@ struct SystemRegistryTests {
             .reminders: ReminderData.points(reminders, at: now, calendar: calendar),
             .contacts: BirthdayData.points(birthdays, at: now, timeZone: Fixtures.berlin),
             .location: Place(latitude: 1, longitude: 2, locality: "A", name: "B", updatedAt: now).points,
-            .weather: WeatherData.points(try WeatherData.decode(Data(WeatherDataTests.json.utf8), fetchedAt: now), at: now),
+            .weather: WeatherData.points(try WeatherData.decode(Data(WeatherDataTests.json.utf8), fetchedAt: now), at: now)
+                .merging(WeatherDataTests.columns(at: "2026-12-16T14:30:00+01:00")) { new, _ in new },
             .motion: MotionActivity.walking.points(at: now),
             .battery: BatteryStatus(level: 0.5, state: .charging).points(at: now),
         ]

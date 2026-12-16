@@ -34,6 +34,30 @@
       "note": "a widget-only item needs at least one widget family"
     },
     {
+      "file": "v2-symbol-template-text-key.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].name",
+      "note": "2.2: a symbol {key} must hold SF Symbol names; weather.condition is plain text"
+    },
+    {
+      "file": "v2-symbol-palette-without-colors.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0]",
+      "note": "2.2: renderingMode palette needs colors"
+    },
+    {
+      "file": "v2-background-bad-hex.json",
+      "valid": false,
+      "path": "widgets.background",
+      "note": "2.2: a background gradient color must be #RRGGBB"
+    },
+    {
+      "file": "v2-text-size-out-of-range.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].size",
+      "note": "2.2: text size is 6 to 120 points"
+    },
+    {
       "file": "v1-with-web.json",
       "valid": false,
       "path": "web",

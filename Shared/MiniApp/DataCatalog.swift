@@ -9,13 +9,17 @@ public struct DataBinding: Hashable, Sendable {
     public var kind: DataKey.Kind
     public var display: DataDisplay?
     public var symbol: String?
+    /// The text values are SF Symbol names, so a `symbol` component can show them as `{key}`.
+    public var isSymbolName: Bool
     public var source: DataSource
 
-    public init(key: String, kind: DataKey.Kind, display: DataDisplay?, symbol: String? = nil, source: DataSource) {
+    public init(key: String, kind: DataKey.Kind, display: DataDisplay?, symbol: String? = nil, isSymbolName: Bool = false,
+                source: DataSource) {
         self.key = key
         self.kind = kind
         self.display = display
         self.symbol = symbol
+        self.isSymbolName = isSymbolName
         self.source = source
     }
 }
@@ -129,6 +133,8 @@ public enum DataCatalog {
         return DataBinding(key: key, kind: spec.kind, display: display, symbol: display == .symbol ? type.symbol : nil,
                            source: .health(.sample(type, spec.aggregation)))
     }
+
+    public static let symbolNameKeys = sourceKeys.filter(\.isSymbolName).map(\.key)
 
     public static func healthType(id: String) -> HealthType? {
         typesByID[id]

@@ -1,4 +1,4 @@
-# App format (formatVersion 1 and 2, revision 2.1)
+# App format (formatVersion 1 and 2, revision 2.2)
 
 An app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
 (`group.dev.rudek.orbit`, folder `MiniApps/<id>.json`) and draws them with one SwiftUI renderer in
@@ -17,7 +17,9 @@ with an unknown `type` or missing required fields draws nothing. A manifest is s
 only when it is not JSON, has a newer `formatVersion`, or lacks `id`, `name`, `symbol`, `version`
 or `layout` (version 1). `MiniAppValidator` reports what the schema rejects on the decoded manifest: ids,
 names, data keys and their kinds, templates, number ranges, unknown and invalid components. Option
-values the decoder ignored are only caught by the schema.
+values the decoder ignored are only caught by the schema, except the revision 2.2 options (`background`,
+`cornerRadius`, text `size`, symbol `renderingMode`, `colors` and `fallback`): the validator reports
+those as unreadable.
 
 ## Manifest
 
@@ -33,11 +35,16 @@ values the decoder ignored are only caught by the schema.
 | `dataBindings` | data keys | Every key the layouts read (see [Data keys](#data-keys)). |
 | `state` | object | Optional values the app keeps on the device (see [State](#state)). |
 | `layout` | component | The full-screen app. |
-| `widgets` | object | One optional component per family: `systemSmall`, `systemMedium`, `systemLarge`, `accessoryCircular`, `accessoryRectangular`, `accessoryInline`. |
+| `widgets` | object | One optional component per family: `systemSmall`, `systemMedium`, `systemLarge`, `accessoryCircular`, `accessoryRectangular`, `accessoryInline`; and `background`. |
 
 A widget family without a layout falls back to the next smaller home screen layout (large → medium →
 small); lock screen families have no fallback. `accessoryInline` shows one line: the first symbol and
 the text of all `text` and `number` components.
+
+`widgets.background` (revision 2.2) is a [fill](#colors) for the Home Screen families (small, medium,
+large) and their preview in the app, in place of the default background tinted with `tint`. Lock
+screen families and the watch keep the system's background. A fill does not change the text color:
+on a dark fill set `"color": "white"` on the root component.
 
 ## Web apps
 
@@ -157,13 +164,13 @@ Every component is an object with a `type`. All components also take `padding` (
 
 | `type` | Fields | Notes |
 |---|---|---|
-| `vstack`, `hstack`, `zstack` | `children` (required), `spacing`, `alignment` | `alignment`: `leading`, `center`, `trailing`, `top`, `bottom`, `topLeading`, `topTrailing`, `bottomLeading`, `bottomTrailing`. |
-| `text` | `text` (required), `style`, `weight`, `alignment`, `lineLimit` | `text` is a [template](#templates). |
+| `vstack`, `hstack`, `zstack` | `children` (required), `spacing`, `alignment`, `background`, `cornerRadius` | `alignment`: `leading`, `center`, `trailing`, `top`, `bottom`, `topLeading`, `topTrailing`, `bottomLeading`, `bottomTrailing`. `background` is a [fill](#colors) behind the stack and its padding, with rounded corners of `cornerRadius` points, for tiles. |
+| `text` | `text` (required), `style`, `weight`, `alignment`, `lineLimit`, `size` | `text` is a [template](#templates). `size`: 6 to 120 points, overrides `style` (fixed, not scaled with Dynamic Type). |
 | `number` | `value` (required), `format`, `style`, `weight` | One large value, rounded monospaced digits. Default format `number`, style `title`. |
 | `ring` | `value`, `goal` (required), `lineWidth`, `size` | Circular progress `value / goal`. Without `size` it fills its space. |
 | `progress` | `value`, `goal` (required) | Linear progress bar. |
 | `gauge` | `value`, `goal` (required), `text`, `symbol` | The system lock screen gauge; center shows `symbol` and/or `text`. |
-| `symbol` | `name` (required), `style`, `size` | SF Symbol; `size` in points overrides `style`. |
+| `symbol` | `name` (required), `style`, `size`, `renderingMode`, `colors`, `fallback` | SF Symbol; `size` in points overrides `style`. See [Symbols](#symbols). |
 | `spacer` | `minLength` | Flexible space. |
 | `divider` | – | A thin line. |
 
@@ -171,9 +178,32 @@ Every component is an object with a `type`. All components also take `padding` (
 (`"value": "health.steps.today"`, `"goal": 10000`).
 
 `style`: `largeTitle`, `title`, `title2`, `title3`, `headline`, `subheadline`, `body`, `callout`,
-`footnote`, `caption`, `caption2`. `weight`: `regular`, `medium`, `semibold`, `bold`, `heavy`, `black`.
+`footnote`, `caption`, `caption2`. `weight`: `ultraLight`, `thin`, `light`, `regular`, `medium`, `semibold`,
+`bold`, `heavy`, `black` (the first three since revision 2.2; older apps draw them regular).
 
 Rings and progress bars draw in the component's `color`, else the tint.
+
+### Symbols
+
+`name` is an SF Symbol name, or (revision 2.2) exactly `{key}` for a data key whose values are SF Symbol
+names; the [Data keys](#data-keys) tables mark them "text (SF Symbol)": `weather.symbol`,
+`weather.hour1.symbol` … `weather.hour6.symbol` and `motion.activity.symbol`. The key goes into
+`dataBindings` like any other. Other keys, `state.*` and text around the placeholder are rejected.
+While the key has no value, or its value is no SF Symbol on the device, the symbol draws `fallback`
+(a fixed name, default `questionmark`).
+
+`renderingMode` (revision 2.2):
+
+| Value | |
+|---|---|
+| `monochrome` (default) | One color: the component's `color`, else the inherited one. |
+| `hierarchical` | One color in layered opacities. |
+| `palette` | `colors` (required, 1 to 3 [colors](#colors)) for the symbol's layers in order. |
+| `multicolor` | The symbol's own colors (a yellow sun, a blue rain drop); uncolored parts use `color`. |
+
+```json
+{ "type": "symbol", "name": "{weather.hour1.symbol}", "fallback": "cloud", "renderingMode": "multicolor", "size": 17 }
+```
 
 ### Interactive components
 
@@ -233,6 +263,11 @@ with a `stepper` or `toggle` bound to `state`, or with the `state.*` actions.
 
 `tint`, `primary`, `secondary`, `tertiary`, `red`, `orange`, `yellow`, `green`, `mint`, `teal`,
 `cyan`, `blue`, `indigo`, `purple`, `pink`, `brown`, `gray`, `white`, `black`, or `#RRGGBB`.
+
+A *fill* (revision 2.2; `widgets.background` and a stack's `background`) is a color, or a linear gradient of
+2 to 4 colors: `{ "colors": ["#1E1E2E", "#181825"], "direction": "vertical" }`. `direction`:
+`vertical` (top to bottom, default), `horizontal` (leading to trailing), `diagonal` (top leading to
+bottom trailing).
 
 ## Templates
 
@@ -520,19 +555,49 @@ The device location while the app is open (when-in-use access), reverse-geocoded
 
 ### Weather
 
-A 2-day Open-Meteo forecast for the last known location (rounded to about 1 km), fetched at most every 30 minutes by the app or a widget. Values follow the hour and day of the view's date.
+A 2-day Open-Meteo forecast for the last known location (rounded to about 1 km), fetched at most every 30 minutes by the app or a widget. Values follow the hour and day of the view's date. `weather.hour1` … `weather.hour6` are the columns of an hourly forecast like the iOS Weather widget: the full hours after the current one, with a column for a sunrise or sunset that falls before the sixth of those hours, in time order.
 
 | Key | Kind | Display | |
 |---|---|---|---|
 | `weather.temperature` | number | temperature | Temperature this hour. |
 | `weather.condition` | text | – | The condition, e.g. `Light rain`. |
-| `weather.symbol` | text | – | An SF Symbol name for the condition (night variants at night). |
+| `weather.symbol` | text (SF Symbol) | – | An SF Symbol name for the condition (night variants at night). |
 | `weather.code` | number | count | The WMO weather code. |
 | `weather.high` | number | temperature | Today's high. |
 | `weather.low` | number | temperature | Today's low. |
 | `weather.precipitation` | number | percent | Today's highest chance of precipitation. |
 | `weather.sunrise` | date | – | Today's sunrise. |
 | `weather.sunset` | date | – | Today's sunset. |
+| `weather.hour1.time` | text | – | Column 1 of the hourly forecast: its time, e.g. `3 PM` (`15 Uhr` in German); a sunrise or sunset column shows the minute, e.g. `4:26 PM`. |
+| `weather.hour1.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
+| `weather.hour1.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
+| `weather.hour1.condition` | text | – | Its condition, e.g. `Light rain`, or `Sunrise` or `Sunset`. |
+| `weather.hour1.precipitation` | number | percent | Its chance of precipitation. |
+| `weather.hour2.time` | text | – | Column 2 of the hourly forecast: its time, e.g. `3 PM` (`15 Uhr` in German); a sunrise or sunset column shows the minute, e.g. `4:26 PM`. |
+| `weather.hour2.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
+| `weather.hour2.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
+| `weather.hour2.condition` | text | – | Its condition, e.g. `Light rain`, or `Sunrise` or `Sunset`. |
+| `weather.hour2.precipitation` | number | percent | Its chance of precipitation. |
+| `weather.hour3.time` | text | – | Column 3 of the hourly forecast: its time, e.g. `3 PM` (`15 Uhr` in German); a sunrise or sunset column shows the minute, e.g. `4:26 PM`. |
+| `weather.hour3.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
+| `weather.hour3.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
+| `weather.hour3.condition` | text | – | Its condition, e.g. `Light rain`, or `Sunrise` or `Sunset`. |
+| `weather.hour3.precipitation` | number | percent | Its chance of precipitation. |
+| `weather.hour4.time` | text | – | Column 4 of the hourly forecast: its time, e.g. `3 PM` (`15 Uhr` in German); a sunrise or sunset column shows the minute, e.g. `4:26 PM`. |
+| `weather.hour4.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
+| `weather.hour4.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
+| `weather.hour4.condition` | text | – | Its condition, e.g. `Light rain`, or `Sunrise` or `Sunset`. |
+| `weather.hour4.precipitation` | number | percent | Its chance of precipitation. |
+| `weather.hour5.time` | text | – | Column 5 of the hourly forecast: its time, e.g. `3 PM` (`15 Uhr` in German); a sunrise or sunset column shows the minute, e.g. `4:26 PM`. |
+| `weather.hour5.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
+| `weather.hour5.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
+| `weather.hour5.condition` | text | – | Its condition, e.g. `Light rain`, or `Sunrise` or `Sunset`. |
+| `weather.hour5.precipitation` | number | percent | Its chance of precipitation. |
+| `weather.hour6.time` | text | – | Column 6 of the hourly forecast: its time, e.g. `3 PM` (`15 Uhr` in German); a sunrise or sunset column shows the minute, e.g. `4:26 PM`. |
+| `weather.hour6.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
+| `weather.hour6.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
+| `weather.hour6.condition` | text | – | Its condition, e.g. `Light rain`, or `Sunrise` or `Sunset`. |
+| `weather.hour6.precipitation` | number | percent | Its chance of precipitation. |
 | `weather.updated` | date | – | When the forecast was fetched. |
 
 ### Motion
@@ -542,7 +607,7 @@ Core Motion's activity detection while the app is open.
 | Key | Kind | Display | |
 |---|---|---|---|
 | `motion.activity` | text | – | The current activity: `Still`, `Walking`, `Running`, `Cycling`, `Driving` or `Unknown`. Missing 30 minutes after the app last saw it. |
-| `motion.activity.symbol` | text | – | An SF Symbol name for it. |
+| `motion.activity.symbol` | text (SF Symbol) | – | An SF Symbol name for it. |
 | `motion.updated` | date | – | When the activity was detected. |
 
 ### Battery
@@ -995,6 +1060,7 @@ Long value lists:
 (new data keys, formats, optional fields) raise the revision in the title instead and keep
 `formatVersion`. An older app shows a key it does not know as `–` and an unknown format as `plain`.
 
+- 2.2: hourly forecast keys `weather.hour1` … `weather.hour6`; symbol names from data keys (`{weather.symbol}`) with `fallback`; symbol `renderingMode` and `colors`; text `size`; the weights `ultraLight`, `thin` and `light`; fills: `widgets.background` and a stack's `background` and `cornerRadius`. Older apps ignore these fields: they draw a dynamic symbol name as a missing symbol, the default widget background, `style` instead of `size` and regular instead of the new weights.
 - 2.1: widget-only items: `formatVersion` 2 without `web` and `layout` (see [Widget-only items](#widget-only-items)).
 - 2.0: `formatVersion` 2 for web apps (see [Web apps](#web-apps)); older apps skip such manifests.
 - 1.2: actions, interactive components (`button`, `quickLog`, `stepper`, `toggle`, `field`, `form`)
@@ -1048,7 +1114,9 @@ parts stay. An edit that changes nothing this way ("swap the order") asks for an
 Orbit ships no apps; these examples are stored in Executor and reach the phone by sync.
 Today's steps with the daily goal: [`examples/steps.miniapp.json`](examples/steps.miniapp.json).
 Today's water with +250/+500 ml quick logs and an undo: [`examples/water.miniapp.json`](examples/water.miniapp.json).
-Last night's sleep with stages and a weekly average: [`examples/sleep.miniapp.json`](examples/sleep.miniapp.json). A minimal one:
+Last night's sleep with stages and a weekly average: [`examples/sleep.miniapp.json`](examples/sleep.miniapp.json).
+A widget like the iOS Weather widget, with hourly columns, multicolor symbols and a dark gradient:
+[`examples/weather.miniapp.json`](examples/weather.miniapp.json). A minimal one:
 
 ```json
 {

@@ -165,6 +165,9 @@ public struct MiniAppWidgets: Codable, Hashable, Sendable {
     public var accessoryCircular: MiniAppNode?
     public var accessoryRectangular: MiniAppNode?
     public var accessoryInline: MiniAppNode?
+    /// Home Screen widget background (revision 2.2); lock screen families keep the system's.
+    public var background: MiniAppFill?
+    public var unreadable: [String] = []
 
     public subscript(family: MiniAppWidgetFamily) -> MiniAppNode? {
         switch family {
@@ -195,6 +198,8 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     public var padding: Double?
     public var color: MiniAppColor?
     public var expand: Bool?
+    /// 2.2 options that were present but could not be read, so the validator can report them.
+    public var unreadable: [String] = []
 
     public indirect enum Content: Hashable, Sendable {
         case vstack(Stack)
@@ -297,16 +302,19 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         public var children: [MiniAppNode]
         public var spacing: Double?
         public var alignment: MiniAppAlignment?
-
+        public var background: MiniAppFill?
+        public var cornerRadius: Double?
     }
 
     public struct Text: Codable, Hashable, Sendable {
+        public static let sizeRange: ClosedRange<Double> = 6...120
+
         public var text: String
         public var style: MiniAppTextStyle?
         public var weight: MiniAppFontWeight?
         public var alignment: MiniAppAlignment?
         public var lineLimit: Int?
-
+        public var size: Double?
     }
 
     public struct Number: Codable, Hashable, Sendable {
@@ -334,10 +342,24 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     }
 
     public struct Symbol: Codable, Hashable, Sendable {
+        public static let defaultFallback = "questionmark"
+
         public var name: String
         public var style: MiniAppTextStyle?
         public var size: Double?
+        public var renderingMode: MiniAppSymbolRendering?
+        public var colors: [MiniAppColor]?
+        public var fallback: String?
 
+        /// The data key of a dynamic name such as `{weather.symbol}`, nil for a fixed SF Symbol name.
+        public var templateKey: String? {
+            guard name.hasPrefix("{"), name.hasSuffix("}"), name.count > 2 else { return nil }
+            return String(name.dropFirst().dropLast())
+        }
+
+        public var isTemplate: Bool {
+            name.contains("{") || name.contains("}")
+        }
     }
 
     public struct Spacer: Codable, Hashable, Sendable {
@@ -358,6 +380,10 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case type, padding, color, expand
     }
 
+    private enum OptionKeys: String, CodingKey {
+        case background, cornerRadius, size, renderingMode, colors, fallback
+    }
+
     public init(from decoder: any Decoder) throws {
         guard let container = try? decoder.container(keyedBy: CodingKeys.self) else {
             content = .invalid(type: "", reason: "not an object")
@@ -372,6 +398,31 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         padding = container.lenient(Double.self, forKey: .padding)
         color = container.lenient(MiniAppColor.self, forKey: .color)
         expand = container.lenient(Bool.self, forKey: .expand)
+        unreadable = Self.unreadableOptions(of: content, in: decoder)
+    }
+
+    private static func unreadableOptions(of content: Content, in decoder: any Decoder) -> [String] {
+        guard let container = try? decoder.container(keyedBy: OptionKeys.self) else { return [] }
+        let keys: [OptionKeys] = switch content {
+        case .vstack, .hstack, .zstack: [.background, .cornerRadius]
+        case .text: [.size]
+        case .symbol: [.renderingMode, .colors, .fallback]
+        default: []
+        }
+        return keys.filter { key in
+            do {
+                switch key {
+                case .background: _ = try container.decodeIfPresent(MiniAppFill.self, forKey: key)
+                case .cornerRadius, .size: _ = try container.decodeIfPresent(Double.self, forKey: key)
+                case .renderingMode: _ = try container.decodeIfPresent(MiniAppSymbolRendering.self, forKey: key)
+                case .colors: _ = try container.decodeIfPresent([MiniAppColor].self, forKey: key)
+                case .fallback: _ = try container.decodeIfPresent(String.self, forKey: key)
+                }
+                return false
+            } catch {
+                return true
+            }
+        }.map(\.stringValue)
     }
 
     private static func content(type: String, from decoder: any Decoder) throws -> Content {
@@ -455,7 +506,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
 
 extension MiniAppWidgets {
     enum CodingKeys: String, CodingKey {
-        case systemSmall, systemMedium, systemLarge, accessoryCircular, accessoryRectangular, accessoryInline
+        case systemSmall, systemMedium, systemLarge, accessoryCircular, accessoryRectangular, accessoryInline, background
     }
 
     public init(from decoder: any Decoder) throws {
@@ -466,8 +517,10 @@ extension MiniAppWidgets {
             systemLarge: container.lenient(MiniAppNode.self, forKey: .systemLarge),
             accessoryCircular: container.lenient(MiniAppNode.self, forKey: .accessoryCircular),
             accessoryRectangular: container.lenient(MiniAppNode.self, forKey: .accessoryRectangular),
-            accessoryInline: container.lenient(MiniAppNode.self, forKey: .accessoryInline)
+            accessoryInline: container.lenient(MiniAppNode.self, forKey: .accessoryInline),
+            background: container.lenient(MiniAppFill.self, forKey: .background)
         )
+        if container.contains(.background), background == nil { unreadable = ["background"] }
     }
 }
 
@@ -477,7 +530,9 @@ extension MiniAppNode.Stack {
         self.init(
             children: try container.decode([MiniAppNode].self, forKey: .children),
             spacing: container.lenient(Double.self, forKey: .spacing),
-            alignment: container.lenient(MiniAppAlignment.self, forKey: .alignment)
+            alignment: container.lenient(MiniAppAlignment.self, forKey: .alignment),
+            background: container.lenient(MiniAppFill.self, forKey: .background),
+            cornerRadius: container.lenient(Double.self, forKey: .cornerRadius)
         )
     }
 }
@@ -490,7 +545,8 @@ extension MiniAppNode.Text {
             style: container.lenient(MiniAppTextStyle.self, forKey: .style),
             weight: container.lenient(MiniAppFontWeight.self, forKey: .weight),
             alignment: container.lenient(MiniAppAlignment.self, forKey: .alignment),
-            lineLimit: container.lenient(Int.self, forKey: .lineLimit)
+            lineLimit: container.lenient(Int.self, forKey: .lineLimit),
+            size: container.lenient(Double.self, forKey: .size)
         )
     }
 }
@@ -537,8 +593,20 @@ extension MiniAppNode.Symbol {
         self.init(
             name: try container.decode(String.self, forKey: .name),
             style: container.lenient(MiniAppTextStyle.self, forKey: .style),
-            size: container.lenient(Double.self, forKey: .size)
+            size: container.lenient(Double.self, forKey: .size),
+            renderingMode: container.lenient(MiniAppSymbolRendering.self, forKey: .renderingMode),
+            colors: container.lenient([MiniAppColor].self, forKey: .colors),
+            fallback: container.lenient(String.self, forKey: .fallback)
         )
+    }
+}
+
+extension MiniAppNode.Symbol {
+    /// The SF Symbol to draw: the fixed name, or the value of `{key}` when `isSymbol` accepts it, else the fallback.
+    public func resolvedName(in context: DataContext, isSymbol: (String) -> Bool) -> String {
+        guard isTemplate else { return name }
+        if let key = templateKey, case .text(let value)? = context.value(for: key), isSymbol(value) { return value }
+        return fallback ?? Self.defaultFallback
     }
 }
 
@@ -720,7 +788,48 @@ public enum MiniAppTextStyle: String, Codable, Sendable {
 }
 
 public enum MiniAppFontWeight: String, Codable, Sendable {
-    case regular, medium, semibold, bold, heavy, black
+    case ultraLight, thin, light, regular, medium, semibold, bold, heavy, black
+}
+
+public enum MiniAppSymbolRendering: String, Codable, Sendable {
+    case monochrome, hierarchical, palette, multicolor
+}
+
+/// A solid color or a linear gradient, for widget and stack backgrounds (revision 2.2).
+public enum MiniAppFill: Codable, Hashable, Sendable {
+    case color(MiniAppColor)
+    case gradient(Gradient)
+
+    public static let gradientColors: ClosedRange<Int> = 2...4
+
+    public struct Gradient: Codable, Hashable, Sendable {
+        public var colors: [MiniAppColor]
+        public var direction: Direction?
+
+        public init(colors: [MiniAppColor], direction: Direction? = nil) {
+            self.colors = colors
+            self.direction = direction
+        }
+    }
+
+    public enum Direction: String, Codable, Sendable {
+        case vertical, horizontal, diagonal
+    }
+
+    public init(from decoder: any Decoder) throws {
+        if let color = try? MiniAppColor(from: decoder) {
+            self = .color(color)
+        } else {
+            self = .gradient(try Gradient(from: decoder))
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        switch self {
+        case .color(let color): try color.encode(to: encoder)
+        case .gradient(let gradient): try gradient.encode(to: encoder)
+        }
+    }
 }
 
 public enum MiniAppAlignment: String, Codable, Sendable {

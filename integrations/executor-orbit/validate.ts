@@ -48,6 +48,7 @@ const definitionValidator = (name: string) =>
   new Validator({ $id: schema.$id, $defs: schema.$defs, $ref: `#/$defs/${name}` } as Schema, "2020-12", false);
 const dataKeyValidator = definitionValidator("dataKey");
 const numericKeyValidator = definitionValidator("numericKey");
+const symbolKeys = schema.$defs.symbolKey.enum ?? [];
 const isDataKey = (key: unknown) => dataKeyValidator.validate(key).valid;
 const unknownKey = (key: string) => `unknown data key "${key}"; see "Data keys" in the orbit-app skill`;
 const byDefinition = new Map(
@@ -296,6 +297,12 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     if (typeof keys === "string") issues.push({ path: `${path}.${field}`, message: `invalid template: ${keys}` });
     else for (const key of keys) binding(key, field, false);
   }
+  const key = component.type === "symbol" && typeof component.name === "string" ? /^\{([^{}:]+)\}$/.exec(component.name)?.[1] : undefined;
+  if (key !== undefined) {
+    if (symbolKeys.includes(key)) binding(key, "name", false);
+    else if (!key.startsWith("state.") && !isDataKey(key)) issues.push({ path: `${path}.name`, message: unknownKey(key) });
+    else issues.push({ path: `${path}.name`, message: `"${key}" does not hold an SF Symbol name; use a symbol key such as ${symbolKeys.slice(0, 3).join(", ")}` });
+  }
   if ((component.type === "stepper" || component.type === "toggle") && typeof component.state === "string") {
     const wanted = component.type === "stepper" ? "number" : "flag";
     const kind = scope.state[component.state]?.kind;
@@ -380,7 +387,11 @@ export function validateManifest(manifest: unknown): Issue[] {
     checkNode(layout, "layout", scope, issues);
   }
   if (typeof widgets === "object" && widgets !== null) {
-    for (const [family, node] of Object.entries(widgets)) checkNode(node, `widgets.${family}`, scope, issues, false);
+    const families = Object.entries(widgets).filter(([family]) => family !== "background");
+    for (const [family, node] of families) checkNode(node, `widgets.${family}`, scope, issues, false);
+    if (web && record.web === undefined && record.layout === undefined && families.length === 0 && "background" in widgets) {
+      issues.push({ path: "widgets", message: "a widget-only manifest needs at least one widget family" });
+    }
   }
   if (issues.length === 0) {
     const strict = (web ? sharedFull : full).validate(manifest);
