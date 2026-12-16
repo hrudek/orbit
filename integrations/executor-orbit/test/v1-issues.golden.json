@@ -523,15 +523,15 @@
     "issues": []
   },
   {
-    "name": "hallo",
+    "name": "hello",
     "manifest": {
       "formatVersion": 1,
-      "id": "hallo-orbit",
-      "name": "Hallo Orbit",
+      "id": "hello-orbit",
+      "name": "Hello Orbit",
       "symbol": "sparkles",
       "tint": "indigo",
       "version": 1,
-      "summary": "Kam über Executor aufs Telefon.",
+      "summary": "Came to the phone through Executor.",
       "dataBindings": [
         "health.steps.today"
       ],
@@ -548,19 +548,19 @@
           },
           {
             "type": "text",
-            "text": "Hallo Orbit!",
+            "text": "Hello Orbit!",
             "style": "largeTitle",
             "weight": "bold"
           },
           {
             "type": "text",
-            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "text": "Today is {date.now:weekday}, {date.now:time}.",
             "style": "title3",
             "color": "secondary"
           },
           {
             "type": "text",
-            "text": "{health.steps.today:number} Schritte bisher.",
+            "text": "{health.steps.today:number} steps so far.",
             "style": "body"
           }
         ]
@@ -582,7 +582,7 @@
             },
             {
               "type": "text",
-              "text": "Hallo Orbit",
+              "text": "Hello Orbit",
               "style": "headline"
             },
             {
@@ -595,7 +595,7 @@
         },
         "accessoryInline": {
           "type": "text",
-          "text": "Hallo Orbit · {date.now:time}"
+          "text": "Hello Orbit · {date.now:time}"
         }
       }
     },
@@ -605,12 +605,12 @@
     "name": "without layout",
     "manifest": {
       "formatVersion": 1,
-      "id": "hallo-orbit",
-      "name": "Hallo Orbit",
+      "id": "hello-orbit",
+      "name": "Hello Orbit",
       "symbol": "sparkles",
       "tint": "indigo",
       "version": 1,
-      "summary": "Kam über Executor aufs Telefon.",
+      "summary": "Came to the phone through Executor.",
       "dataBindings": [
         "health.steps.today"
       ],
@@ -631,7 +631,7 @@
             },
             {
               "type": "text",
-              "text": "Hallo Orbit",
+              "text": "Hello Orbit",
               "style": "headline"
             },
             {
@@ -644,7 +644,7 @@
         },
         "accessoryInline": {
           "type": "text",
-          "text": "Hallo Orbit · {date.now:time}"
+          "text": "Hello Orbit · {date.now:time}"
         }
       }
     },
@@ -659,12 +659,12 @@
     "name": "without widgets",
     "manifest": {
       "formatVersion": 1,
-      "id": "hallo-orbit",
-      "name": "Hallo Orbit",
+      "id": "hello-orbit",
+      "name": "Hello Orbit",
       "symbol": "sparkles",
       "tint": "indigo",
       "version": 1,
-      "summary": "Kam über Executor aufs Telefon.",
+      "summary": "Came to the phone through Executor.",
       "dataBindings": [
         "health.steps.today"
       ],
@@ -681,19 +681,19 @@
           },
           {
             "type": "text",
-            "text": "Hallo Orbit!",
+            "text": "Hello Orbit!",
             "style": "largeTitle",
             "weight": "bold"
           },
           {
             "type": "text",
-            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "text": "Today is {date.now:weekday}, {date.now:time}.",
             "style": "title3",
             "color": "secondary"
           },
           {
             "type": "text",
-            "text": "{health.steps.today:number} Schritte bisher.",
+            "text": "{health.steps.today:number} steps so far.",
             "style": "body"
           }
         ]
@@ -709,12 +709,12 @@
   {
     "name": "without formatVersion",
     "manifest": {
-      "id": "hallo-orbit",
-      "name": "Hallo Orbit",
+      "id": "hello-orbit",
+      "name": "Hello Orbit",
       "symbol": "sparkles",
       "tint": "indigo",
       "version": 1,
-      "summary": "Kam über Executor aufs Telefon.",
+      "summary": "Came to the phone through Executor.",
       "dataBindings": [
         "health.steps.today"
       ],
@@ -731,19 +731,19 @@
           },
           {
             "type": "text",
-            "text": "Hallo Orbit!",
+            "text": "Hello Orbit!",
             "style": "largeTitle",
             "weight": "bold"
           },
           {
             "type": "text",
-            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "text": "Today is {date.now:weekday}, {date.now:time}.",
             "style": "title3",
             "color": "secondary"
           },
           {
             "type": "text",
-            "text": "{health.steps.today:number} Schritte bisher.",
+            "text": "{health.steps.today:number} steps so far.",
             "style": "body"
           }
         ]
@@ -765,7 +765,7 @@
             },
             {
               "type": "text",
-              "text": "Hallo Orbit",
+              "text": "Hello Orbit",
               "style": "headline"
             },
             {
@@ -778,7 +778,7 @@
         },
         "accessoryInline": {
           "type": "text",
-          "text": "Hallo Orbit · {date.now:time}"
+          "text": "Hello Orbit · {date.now:time}"
         }
       }
     },
@@ -793,12 +793,12 @@
     "name": "formatVersion 3",
     "manifest": {
       "formatVersion": 3,
-      "id": "hallo-orbit",
-      "name": "Hallo Orbit",
+      "id": "hello-orbit",
+      "name": "Hello Orbit",
       "symbol": "sparkles",
       "tint": "indigo",
       "version": 1,
-      "summary": "Kam über Executor aufs Telefon.",
+      "summary": "Came to the phone through Executor.",
       "dataBindings": [
         "health.steps.today"
       ],
@@ -815,19 +815,19 @@
           },
           {
             "type": "text",
-            "text": "Hallo Orbit!",
+            "text": "Hello Orbit!",
             "style": "largeTitle",
             "weight": "bold"
           },
           {
             "type": "text",
-            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "text": "Today is {date.now:weekday}, {date.now:time}.",
             "style": "title3",
             "color": "secondary"
           },
           {
             "type": "text",
-            "text": "{health.steps.today:number} Schritte bisher.",
+            "text": "{health.steps.today:number} steps so far.",
             "style": "body"
           }
         ]
@@ -849,7 +849,7 @@
             },
             {
               "type": "text",
-              "text": "Hallo Orbit",
+              "text": "Hello Orbit",
               "style": "headline"
             },
             {
@@ -862,7 +862,7 @@
         },
         "accessoryInline": {
           "type": "text",
-          "text": "Hallo Orbit · {date.now:time}"
+          "text": "Hello Orbit · {date.now:time}"
         }
       }
     },
@@ -877,12 +877,12 @@
     "name": "formatVersion string",
     "manifest": {
       "formatVersion": "1",
-      "id": "hallo-orbit",
-      "name": "Hallo Orbit",
+      "id": "hello-orbit",
+      "name": "Hello Orbit",
       "symbol": "sparkles",
       "tint": "indigo",
       "version": 1,
-      "summary": "Kam über Executor aufs Telefon.",
+      "summary": "Came to the phone through Executor.",
       "dataBindings": [
         "health.steps.today"
       ],
@@ -899,19 +899,19 @@
           },
           {
             "type": "text",
-            "text": "Hallo Orbit!",
+            "text": "Hello Orbit!",
             "style": "largeTitle",
             "weight": "bold"
           },
           {
             "type": "text",
-            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "text": "Today is {date.now:weekday}, {date.now:time}.",
             "style": "title3",
             "color": "secondary"
           },
           {
             "type": "text",
-            "text": "{health.steps.today:number} Schritte bisher.",
+            "text": "{health.steps.today:number} steps so far.",
             "style": "body"
           }
         ]
@@ -933,7 +933,7 @@
             },
             {
               "type": "text",
-              "text": "Hallo Orbit",
+              "text": "Hello Orbit",
               "style": "headline"
             },
             {
@@ -946,7 +946,7 @@
         },
         "accessoryInline": {
           "type": "text",
-          "text": "Hallo Orbit · {date.now:time}"
+          "text": "Hello Orbit · {date.now:time}"
         }
       }
     },
@@ -961,12 +961,12 @@
     "name": "v1 with web",
     "manifest": {
       "formatVersion": 1,
-      "id": "hallo-orbit",
-      "name": "Hallo Orbit",
+      "id": "hello-orbit",
+      "name": "Hello Orbit",
       "symbol": "sparkles",
       "tint": "indigo",
       "version": 1,
-      "summary": "Kam über Executor aufs Telefon.",
+      "summary": "Came to the phone through Executor.",
       "dataBindings": [
         "health.steps.today"
       ],
@@ -983,19 +983,19 @@
           },
           {
             "type": "text",
-            "text": "Hallo Orbit!",
+            "text": "Hello Orbit!",
             "style": "largeTitle",
             "weight": "bold"
           },
           {
             "type": "text",
-            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "text": "Today is {date.now:weekday}, {date.now:time}.",
             "style": "title3",
             "color": "secondary"
           },
           {
             "type": "text",
-            "text": "{health.steps.today:number} Schritte bisher.",
+            "text": "{health.steps.today:number} steps so far.",
             "style": "body"
           }
         ]
@@ -1017,7 +1017,7 @@
             },
             {
               "type": "text",
-              "text": "Hallo Orbit",
+              "text": "Hello Orbit",
               "style": "headline"
             },
             {
@@ -1030,7 +1030,7 @@
         },
         "accessoryInline": {
           "type": "text",
-          "text": "Hallo Orbit · {date.now:time}"
+          "text": "Hello Orbit · {date.now:time}"
         }
       },
       "web": {
@@ -1049,12 +1049,12 @@
     "name": "unknown field",
     "manifest": {
       "formatVersion": 1,
-      "id": "hallo-orbit",
-      "name": "Hallo Orbit",
+      "id": "hello-orbit",
+      "name": "Hello Orbit",
       "symbol": "sparkles",
       "tint": "indigo",
       "version": 1,
-      "summary": "Kam über Executor aufs Telefon.",
+      "summary": "Came to the phone through Executor.",
       "dataBindings": [
         "health.steps.today"
       ],
@@ -1071,19 +1071,19 @@
           },
           {
             "type": "text",
-            "text": "Hallo Orbit!",
+            "text": "Hello Orbit!",
             "style": "largeTitle",
             "weight": "bold"
           },
           {
             "type": "text",
-            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "text": "Today is {date.now:weekday}, {date.now:time}.",
             "style": "title3",
             "color": "secondary"
           },
           {
             "type": "text",
-            "text": "{health.steps.today:number} Schritte bisher.",
+            "text": "{health.steps.today:number} steps so far.",
             "style": "body"
           }
         ]
@@ -1105,7 +1105,7 @@
             },
             {
               "type": "text",
-              "text": "Hallo Orbit",
+              "text": "Hello Orbit",
               "style": "headline"
             },
             {
@@ -1118,7 +1118,7 @@
         },
         "accessoryInline": {
           "type": "text",
-          "text": "Hallo Orbit · {date.now:time}"
+          "text": "Hello Orbit · {date.now:time}"
         }
       },
       "extra": true
@@ -1135,11 +1135,11 @@
     "manifest": {
       "formatVersion": 1,
       "id": "Bad ID",
-      "name": "Hallo Orbit",
+      "name": "Hello Orbit",
       "symbol": "sparkles",
       "tint": "indigo",
       "version": 1,
-      "summary": "Kam über Executor aufs Telefon.",
+      "summary": "Came to the phone through Executor.",
       "dataBindings": [
         "health.steps.today"
       ],
@@ -1156,19 +1156,19 @@
           },
           {
             "type": "text",
-            "text": "Hallo Orbit!",
+            "text": "Hello Orbit!",
             "style": "largeTitle",
             "weight": "bold"
           },
           {
             "type": "text",
-            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "text": "Today is {date.now:weekday}, {date.now:time}.",
             "style": "title3",
             "color": "secondary"
           },
           {
             "type": "text",
-            "text": "{health.steps.today:number} Schritte bisher.",
+            "text": "{health.steps.today:number} steps so far.",
             "style": "body"
           }
         ]
@@ -1190,7 +1190,7 @@
             },
             {
               "type": "text",
-              "text": "Hallo Orbit",
+              "text": "Hello Orbit",
               "style": "headline"
             },
             {
@@ -1203,7 +1203,7 @@
         },
         "accessoryInline": {
           "type": "text",
-          "text": "Hallo Orbit · {date.now:time}"
+          "text": "Hello Orbit · {date.now:time}"
         }
       }
     },
@@ -1218,12 +1218,12 @@
     "name": "unknown data key",
     "manifest": {
       "formatVersion": 1,
-      "id": "hallo-orbit",
-      "name": "Hallo Orbit",
+      "id": "hello-orbit",
+      "name": "Hello Orbit",
       "symbol": "sparkles",
       "tint": "indigo",
       "version": 1,
-      "summary": "Kam über Executor aufs Telefon.",
+      "summary": "Came to the phone through Executor.",
       "dataBindings": [
         "health.nope.today"
       ],
@@ -1240,19 +1240,19 @@
           },
           {
             "type": "text",
-            "text": "Hallo Orbit!",
+            "text": "Hello Orbit!",
             "style": "largeTitle",
             "weight": "bold"
           },
           {
             "type": "text",
-            "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.",
+            "text": "Today is {date.now:weekday}, {date.now:time}.",
             "style": "title3",
             "color": "secondary"
           },
           {
             "type": "text",
-            "text": "{health.steps.today:number} Schritte bisher.",
+            "text": "{health.steps.today:number} steps so far.",
             "style": "body"
           }
         ]
@@ -1274,7 +1274,7 @@
             },
             {
               "type": "text",
-              "text": "Hallo Orbit",
+              "text": "Hello Orbit",
               "style": "headline"
             },
             {
@@ -1287,7 +1287,7 @@
         },
         "accessoryInline": {
           "type": "text",
-          "text": "Hallo Orbit · {date.now:time}"
+          "text": "Hello Orbit · {date.now:time}"
         }
       }
     },
@@ -1306,12 +1306,12 @@
     "name": "layout not an object",
     "manifest": {
       "formatVersion": 1,
-      "id": "hallo-orbit",
-      "name": "Hallo Orbit",
+      "id": "hello-orbit",
+      "name": "Hello Orbit",
       "symbol": "sparkles",
       "tint": "indigo",
       "version": 1,
-      "summary": "Kam über Executor aufs Telefon.",
+      "summary": "Came to the phone through Executor.",
       "dataBindings": [
         "health.steps.today"
       ],
@@ -1333,7 +1333,7 @@
             },
             {
               "type": "text",
-              "text": "Hallo Orbit",
+              "text": "Hello Orbit",
               "style": "headline"
             },
             {
@@ -1346,7 +1346,7 @@
         },
         "accessoryInline": {
           "type": "text",
-          "text": "Hallo Orbit · {date.now:time}"
+          "text": "Hello Orbit · {date.now:time}"
         }
       }
     },
@@ -1365,12 +1365,12 @@
     "name": "unknown component",
     "manifest": {
       "formatVersion": 1,
-      "id": "hallo-orbit",
-      "name": "Hallo Orbit",
+      "id": "hello-orbit",
+      "name": "Hello Orbit",
       "symbol": "sparkles",
       "tint": "indigo",
       "version": 1,
-      "summary": "Kam über Executor aufs Telefon.",
+      "summary": "Came to the phone through Executor.",
       "dataBindings": [
         "health.steps.today"
       ],
@@ -1394,7 +1394,7 @@
             },
             {
               "type": "text",
-              "text": "Hallo Orbit",
+              "text": "Hello Orbit",
               "style": "headline"
             },
             {
@@ -1407,7 +1407,7 @@
         },
         "accessoryInline": {
           "type": "text",
-          "text": "Hallo Orbit · {date.now:time}"
+          "text": "Hello Orbit · {date.now:time}"
         }
       }
     },

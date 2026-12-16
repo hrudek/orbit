@@ -215,7 +215,7 @@ private struct DraftRow: View {
             }
             HStack {
                 if !otherAccount {
-                    Button(executor.isUnbound(draft) ? "Speichern" : "Try again") { retry() }
+                    Button(executor.isUnbound(draft) ? "Save" : "Try again") { retry() }
                         .orbitHitTarget()
                 }
                 Button(executor.isUnbound(draft) ? "Verwerfen" : "Discard", role: .destructive) { executor.discardDraft(draft.id) }

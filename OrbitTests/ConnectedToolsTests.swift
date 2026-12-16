@@ -48,7 +48,7 @@ struct ConnectedToolsTests {
     }
 
     @Test func keepsAtMostSixToolsWithinTheByteCap() {
-        let long = String(repeating: "wort ", count: 200)
+        let long = String(repeating: "word ", count: 200)
         let items: [JSONValue] = (0..<20).map { index in
             ["path": .string("tools.app.tool\(index)"), "description": .string(long),
              "input": .string("{ \(long): string }")]
@@ -100,7 +100,7 @@ struct ConnectedToolsTests {
     @Test func searchesWithTheRequestTextOnly() async {
         let browser = FakeBrowser()
         browser.result = Self.mailSearch
-        let instruction = "  Zeig meine letzten 5 Mails \(String(repeating: "x", count: 400)) "
+        let instruction = "  Show my last 5 emails \(String(repeating: "x", count: 400)) "
         let section = await ConnectedTools.section(for: instruction, browser: browser)
         #expect(section.contains("tools.gmail.search"))
         let query = String(instruction.trimmingCharacters(in: .whitespaces).prefix(ConnectedTools.maxQueryLength))
@@ -130,7 +130,7 @@ struct ConnectedToolsTests {
         let provider = FakeProvider([WebAppGenerationTests.webApp(), WebAppGenerationTests.webApp(), AIFixtures.manifestJSON])
         let prompt = MiniAppPrompt(formatDocument: "FORMAT", schema: ["type": "object"])
         let generator = MiniAppGenerator(provider: provider, prompt: prompt, webApps: true, executorTools: browser)
-        _ = try await generator.generate(MiniAppRequest(instruction: "Zeig meine letzten 5 Mails", target: .new(existingIDs: [])))
+        _ = try await generator.generate(MiniAppRequest(instruction: "Show my last 5 mails", target: .new(existingIDs: [])))
         let web = provider.conversations[0].system
         #expect(web.contains(ConnectedTools.heading) && web.contains("- tools.gmail.search"))
         #expect(web.hasPrefix(prompt.webSystem))
@@ -138,12 +138,12 @@ struct ConnectedToolsTests {
         #expect(!web.contains(ConnectedTools.editNote))
 
         let current = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/v2-web-full.json")))
-        _ = try await generator.generate(MiniAppRequest(instruction: "Mach den Button blau", current: current,
+        _ = try await generator.generate(MiniAppRequest(instruction: "Make the button blue", current: current,
                                                         target: .replace(id: current.id, version: current.version)))
         #expect(provider.conversations[1].system.contains(ConnectedTools.editNote))
         #expect(browser.searches.count == 2)
 
-        _ = try await generator.generate(MiniAppRequest(instruction: "Eine App mit Widget für meine Schritte", target: .new(existingIDs: [])))
+        _ = try await generator.generate(MiniAppRequest(instruction: "An app with a widget for my steps", target: .new(existingIDs: [])))
         #expect(!provider.conversations[2].system.contains(ConnectedTools.heading))
         #expect(browser.searches.count == 2)
     }
@@ -152,7 +152,7 @@ struct ConnectedToolsTests {
         let provider = FakeProvider([WebAppGenerationTests.webApp()])
         let prompt = MiniAppPrompt(formatDocument: "FORMAT", schema: ["type": "object"])
         _ = try await MiniAppGenerator(provider: provider, prompt: prompt, webApps: true)
-            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+            .generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
         #expect(provider.conversations[0].system.hasSuffix("Orbit has no Executor connection right now. \(ConnectedTools.fallbackHint)"))
     }
 

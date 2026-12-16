@@ -83,4 +83,12 @@ struct AppPinsTests {
         #expect(store.load(migrating: apps + [try app("f")]) == AppPins(dock: refs("e"), sidebar: refs("a")))
         #expect(AppPinStore(defaults: defaults()).load(migrating: []) == AppPins())
     }
+
+    @Test func loadingRemovesStoredWidgetPins() throws {
+        let store = AppPinStore(defaults: defaults())
+        let widget = try WidgetOnlyTests.fixture()
+        store.save(AppPins(dock: refs("a", widget.id), sidebar: refs(widget.id)))
+        #expect(store.load(migrating: [widget]) == AppPins(dock: refs("a"), sidebar: []))
+        #expect(store.load(migrating: []) == AppPins(dock: refs("a"), sidebar: []))
+    }
 }

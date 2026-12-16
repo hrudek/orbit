@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
-  "id": "hallo-orbit",
-  "name": "Hallo Orbit",
+  "id": "hello-orbit",
+  "name": "Hello Orbit",
   "symbol": "sparkles",
   "tint": "indigo",
   "version": 1,
-  "summary": "Kam über Executor aufs Telefon.",
+  "summary": "Came to the phone through Executor.",
   "dataBindings": ["health.steps.today"],
   "layout": {
     "type": "vstack",
@@ -13,9 +13,9 @@
     "padding": 24,
     "children": [
       { "type": "symbol", "name": "sparkles", "size": 48, "color": "tint" },
-      { "type": "text", "text": "Hallo Orbit!", "style": "largeTitle", "weight": "bold" },
-      { "type": "text", "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.", "style": "title3", "color": "secondary" },
-      { "type": "text", "text": "{health.steps.today:number} Schritte bisher.", "style": "body" }
+      { "type": "text", "text": "Hello Orbit!", "style": "largeTitle", "weight": "bold" },
+      { "type": "text", "text": "Today is {date.now:weekday}, {date.now:time}.", "style": "title3", "color": "secondary" },
+      { "type": "text", "text": "{health.steps.today:number} steps so far.", "style": "body" }
     ]
   },
   "widgets": {
@@ -26,10 +26,10 @@
       "children": [
         { "type": "symbol", "name": "sparkles", "style": "title2", "color": "tint" },
         { "type": "spacer" },
-        { "type": "text", "text": "Hallo Orbit", "style": "headline" },
+        { "type": "text", "text": "Hello Orbit", "style": "headline" },
         { "type": "text", "text": "{date.now:weekday}", "style": "caption", "color": "secondary" }
       ]
     },
-    "accessoryInline": { "type": "text", "text": "Hallo Orbit · {date.now:time}" }
+    "accessoryInline": { "type": "text", "text": "Hello Orbit · {date.now:time}" }
   }
 }

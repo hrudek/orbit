@@ -4,16 +4,16 @@ import { test } from "node:test";
 import { hasDocumentTag, maxWebHtmlBytes, templateKeys, validateManifest } from "../validate.js";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
-const hallo = () => read("examples/hallo-orbit.json");
+const hello = () => read("examples/hello-orbit.json");
 
-test("accepts the steps example and the Hallo Orbit example", () => {
+test("accepts the steps example and the Hello Orbit example", () => {
   assert.deepEqual(validateManifest(read("../../docs/examples/steps.miniapp.json")), []);
-  assert.deepEqual(validateManifest(hallo()), []);
+  assert.deepEqual(validateManifest(hello()), []);
 });
 
 test("accepts the sleep example and generic Health keys", () => {
   assert.deepEqual(validateManifest(read("../../docs/examples/sleep.miniapp.json")), []);
-  const manifest = hallo();
+  const manifest = hello();
   manifest.dataBindings.push("health.restingHeartRate.latest", "health.activity.move", "health.activity.moveGoal",
     "health.stateOfMind.latest.feeling", "health.gad7.score", "health.menopausalState.latestDate",
     "health.menopausalState.latestValue", "health.ecg.latest.classification", "health.medications.today.taken");
@@ -29,7 +29,7 @@ test("accepts the sleep example and generic Health keys", () => {
 });
 
 test("accepts calendar, reminder, birthday, weather, motion and battery keys", () => {
-  const manifest = hallo();
+  const manifest = hello();
   manifest.dataBindings.push("calendar.next.title", "calendar.next.start", "reminders.overdue.count", "contacts.birthdays.next.name",
     "weather.temperature", "weather.precipitation", "motion.activity", "device.battery.level");
   manifest.layout.children.push(
@@ -42,7 +42,7 @@ test("accepts calendar, reminder, birthday, weather, motion and battery keys", (
 });
 
 test("explains unknown and non-numeric Health keys", () => {
-  const manifest = hallo();
+  const manifest = hello();
   manifest.dataBindings = ["health.heartRate.today", "health.workout.last.type"];
   manifest.layout.children.push({ type: "number", value: "health.workout.last.type" });
   const messages = validateManifest(manifest).map((issue) => `${issue.path}: ${issue.message}`);
@@ -54,7 +54,7 @@ test("explains unknown and non-numeric Health keys", () => {
 });
 
 test("names the field of a wrong option", () => {
-  const manifest = hallo();
+  const manifest = hello();
   manifest.layout.children[1].style = "huge";
   manifest.tint = "rainbow";
   const paths = validateManifest(manifest).map((issue) => issue.path);
@@ -63,7 +63,7 @@ test("names the field of a wrong option", () => {
 });
 
 test("reports unknown components and missing required fields", () => {
-  const manifest = hallo();
+  const manifest = hello();
   manifest.layout.children.push({ type: "slider", label: "Hi" }, { type: "ring", value: 1 });
   delete manifest.name;
   const issues = validateManifest(manifest);
@@ -73,7 +73,7 @@ test("reports unknown components and missing required fields", () => {
 });
 
 test("checks bindings and templates like MiniAppValidator", () => {
-  const manifest = hallo();
+  const manifest = hello();
   manifest.dataBindings = [];
   manifest.layout.children.push({ type: "text", text: "{weather.temp}" }, { type: "text", text: "{date.now:fancy}" });
   manifest.layout.children.push({ type: "progress", value: "health.steps.today", goal: 10000 });
@@ -85,7 +85,7 @@ test("checks bindings and templates like MiniAppValidator", () => {
 });
 
 test("rejects a whitespace-only name like MiniAppValidator", () => {
-  const manifest = hallo();
+  const manifest = hello();
   manifest.name = "  \t";
   assert.deepEqual(validateManifest(manifest), [{ path: "name", message: "must not be only whitespace" }]);
 });
@@ -97,11 +97,11 @@ test("parses templates like TextTemplate.swift", () => {
   assert.match(templateKeys("{ }") as string, /empty/);
 });
 
-test("the skill's example is examples/hallo-orbit.json as orbit.json", () => {
+test("the skill's example is examples/hello-orbit.json as orbit.json", () => {
   const skill = readFileSync("skills/orbit-app/SKILL.md", "utf8");
   const example = JSON.parse(skill.match(/## Example\n[\s\S]*?```json\n([\s\S]*?)```/)![1]);
   assert.deepEqual(example.package, { formatVersion: 1 });
-  assert.deepEqual({ ...example.manifest, id: "hallo-orbit" }, hallo());
+  assert.deepEqual({ ...example.manifest, id: "hello-orbit" }, hello());
 });
 
 test("accepts the water example with actions, a form and state", () => {
@@ -109,7 +109,7 @@ test("accepts the water example with actions, a form and state", () => {
 });
 
 const withActions = (node: Record<string, unknown>, extra: Record<string, unknown> = {}) => {
-  const manifest = { ...hallo(), ...extra };
+  const manifest = { ...hello(), ...extra };
   manifest.layout.children.push(node);
   return validateManifest(manifest);
 };
@@ -154,7 +154,7 @@ test("checks inputs, data references and state names", () => {
 });
 
 test("keeps widgets read-only and requires declared state", () => {
-  const manifest = hallo();
+  const manifest = hello();
   manifest.widgets.systemSmall = { type: "button", title: "Log", actions: [{ action: "system.haptic" }] };
   manifest.layout.children.push({ type: "number", value: "state.glasses" }, { type: "stepper", title: "x", state: "glasses" });
   const issues = validateManifest(manifest);
@@ -187,16 +187,16 @@ const firstPath = (manifest: unknown) => validateManifest(manifest)[0]?.path;
 test("accepts web apps with or without layout, and the example", () => {
   assert.deepEqual(validateManifest(read("examples/web-hello.json")), []);
   assert.deepEqual(validateManifest(webApp()), []);
-  assert.deepEqual(validateManifest({ ...hallo(), formatVersion: 2, web: webApp().web }), []);
+  assert.deepEqual(validateManifest({ ...hello(), formatVersion: 2, web: webApp().web }), []);
   assert.deepEqual(validateManifest(webApp(undefined, { actions: ["health.logWater"], baseStyle: false })), []);
 });
 
 test("formatVersion 2 requires web with a layout and a supported bridge; formatVersion 1 forbids web", () => {
   const { web, ...noWeb } = webApp();
-  assert.equal(firstPath({ ...noWeb, layout: hallo().layout }), "web");
+  assert.equal(firstPath({ ...noWeb, layout: hello().layout }), "web");
   assert.equal(firstPath(noWeb), "widgets");
-  assert.deepEqual(validateManifest({ ...noWeb, dataBindings: hallo().dataBindings, widgets: { systemSmall: hallo().layout } }), []);
-  assert.equal(firstPath({ ...hallo(), web: webApp().web }), "web");
+  assert.deepEqual(validateManifest({ ...noWeb, dataBindings: hello().dataBindings, widgets: { systemSmall: hello().layout } }), []);
+  assert.equal(firstPath({ ...hello(), web: webApp().web }), "web");
   assert.equal(firstPath(webApp(undefined, { bridgeVersion: 2 })), "web.bridgeVersion");
   assert.equal(firstPath({ ...webApp(), web: { bridgeVersion: 1 } }), "web");
 });

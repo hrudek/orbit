@@ -78,7 +78,7 @@ struct ShortcutStoreTests {
         let store = store()
         #expect(store.all().isEmpty)
         let t3 = AppShortcut(id: "t3-code", name: "T3 Code", target: .url("t3code://"), catalogID: "t3-code")
-        let run = AppShortcut(id: "bank", name: "Bank", icon: "🏦", tint: .hex(0x112233), target: .shortcut("Bank öffnen"))
+        let run = AppShortcut(id: "bank", name: "Bank", icon: "🏦", tint: .hex(0x112233), target: .shortcut("Open Bank"))
         try store.save(t3)
         try store.save(run)
         #expect(store.all() == [run, t3])
@@ -86,7 +86,7 @@ struct ShortcutStoreTests {
         renamed.name = "Code"
         try store.save(renamed)
         #expect(store.all().map(\.name) == ["Bank", "Code"])
-        #expect(store.shortcut(id: "bank")?.target == .shortcut("Bank öffnen"))
+        #expect(store.shortcut(id: "bank")?.target == .shortcut("Open Bank"))
         try store.delete(id: "bank")
         #expect(store.all() == [renamed])
     }
@@ -128,6 +128,7 @@ struct ShortcutCatalogTests {
         #expect(ShortcutCatalog.closest(to: "Datein") == ["Dateien"])
         #expect(ShortcutCatalog.closest(to: "Fles") == ["Files"])
         #expect(ShortcutCatalog.closest(to: "Erinerungn") == ["Erinnerungen"])
+        #expect(ShortcutCatalog.closest(to: "SMS und Nachrichten") == ["Nachrichten"])
         #expect(ShortcutCatalog.closest(to: "Zzyzx Planner").isEmpty)
         #expect(ShortcutCatalog.closest(to: "Acme Bank").isEmpty)
     }
@@ -347,7 +348,7 @@ struct ShortcutChatTests {
     }
 
     @Test func pinningAWidgetSaysWhyAndSavesNothing() throws {
-        let json = WidgetOnlyTests.widgetJSON.replacingOccurrences(of: "\"id\": \"steps-widget\", \"name\": \"Schritte\"",
+        let json = WidgetOnlyTests.widgetJSON.replacingOccurrences(of: "\"id\": \"steps-widget\", \"name\": \"Steps\"",
                                                                    with: "\"id\": \"sleep\", \"name\": \"Sleep\"")
         let widget = try MiniAppManifest.decode(Data(json.utf8))
         #expect(widget.id == "sleep" && widget.isWidgetOnly)
@@ -585,11 +586,11 @@ struct ShortcutChatTests {
                 throw AIError.badRequest(.anthropic, "model: not found")
             }
         }
-        let main = ScriptedChatModel([ChatModelReply(text: "Hallo.")])
+        let main = ScriptedChatModel([ChatModelReply(text: "Hello.")])
         let chat = session(ToolChatEngine(model: main, data: data), Recorder(), fast: { ToolChatEngine(model: UnknownModel(), data: self.data) })
-        await chat.send("Wie war mein Schlaf?")?.value
+        await chat.send("How did I sleep?")?.value
         #expect(main.requests.count == 1)
-        #expect(chat.messages.last?.text == "Hallo.")
+        #expect(chat.messages.last?.text == "Hello.")
     }
 
     @Test func withoutAProviderTheRuleRouterDecides() {

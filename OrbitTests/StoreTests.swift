@@ -101,7 +101,7 @@ struct StoreTests {
         let snapshot = DataSnapshot(points: [
             DataKey.stepsToday: DataPoint(.number(6843), updatedAt: now, expiresAt: Fixtures.date("2026-12-12T23:00:00Z")),
             DataKey.stepsUpdated: DataPoint(.date(now), updatedAt: now),
-            "note": DataPoint(.text("hallo"), updatedAt: now),
+            "note": DataPoint(.text("hello"), updatedAt: now),
         ])
         try snapshots.save(snapshot)
         #expect(snapshots.load() == snapshot)

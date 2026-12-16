@@ -265,7 +265,7 @@ struct MiniAppPrompt: Sendable {
     static let webGuide = """
     # The page (web.html)
 
-    - One complete document: <!doctype html><html lang="de"><head>…</head><body>…</body></html>.
+    - One complete document: <!doctype html><html lang="…"><head>…</head><body>…</body></html>, lang set to the language of the request.
     - Self-contained: CSS in <style>, JavaScript in <script>, icons as inline SVG. Load a well-known library (above \
     all for charts) from a CDN by absolute https URL, e.g. <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>. \
     Plain http is blocked, and relative URLs load nothing.
@@ -291,7 +291,7 @@ struct MiniAppPrompt: Sendable {
     - await orbit.data.get({source: 'reminders'}) resolves to {source, access, counts: {open, today, overdue}, items, \
     lists}. items holds every open reminder, soonest due first (no due date last): {id, title, notes, due, dueHasTime, \
     priority (0 none, 1 high, 5 medium, 9 low), list, color, completed, completedAt}. Optional {includeCompleted: true} \
-    adds completed ones after them, {list: 'Einkauf'} reads one list. lists is [{title, color, default}].
+    adds completed ones after them, {list: 'Groceries'} reads one list. lists is [{title, color, default}].
     - await orbit.data.get({source: 'calendar', from, to}) resolves to {source, access, today: {count, remaining}, \
     tomorrow: {count}, busyUntil, freeUntil, events, calendars}. events holds every event overlapping from…to (default: \
     today and the next 6 days; at most 400 days), by start: {id, title, start, end, allDay, location, notes, calendar, \
@@ -336,7 +336,7 @@ struct MiniAppPrompt: Sendable {
     looks native (headings, top-level ul/ol, button, input incl. date and range, select, textarea, progress, details, \
     dialog): write that plus the kit below, and page CSS only for what the kit lacks (a chart, a ring), with the \
     --orbit-* variables.
-    - No website chrome (logo header, nav bar, footer, "Willkommen bei …", hero): Orbit shows the app's name; start \
+    - No website chrome (logo header, nav bar, footer, "Welcome to …", hero): Orbit shows the app's name; start \
     with the content (a headline number, today's list).
     - Native patterns: grouped lists under section headers, actions as visible buttons (no swipe, hover-only UI or \
     right-click menus), a sheet or a subpage for adding and details.

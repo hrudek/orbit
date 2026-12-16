@@ -128,7 +128,10 @@ struct AppPinStore {
     }
 
     func load(migrating apps: [MiniAppManifest]) -> AppPins {
-        if let data = defaults.data(forKey: Self.key), let pins = try? JSONDecoder().decode(AppPins.self, from: data) {
+        if let data = defaults.data(forKey: Self.key), let stored = try? JSONDecoder().decode(AppPins.self, from: data) {
+            var pins = stored
+            pins.removeWidgetOnly(apps)
+            if pins != stored { save(pins) }
             return pins
         }
         let pins = AppPins(dock: apps.filter { !$0.isWidgetOnly }.prefix(AppPins.dockLimit).map { .miniApp($0.id) })

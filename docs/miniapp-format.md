@@ -857,7 +857,7 @@ not asked for yet, and when one of its Health sources has no data at all.
 Medications and vision prescriptions are not part of that sheet: iOS shares them one by one.
 Settings › Health › "Allow medications & vision prescriptions" shows a sheet per type where the owner
 picks what Orbit may read. Until then, and for anything not picked, their keys are missing, and an
-app that reads them offers that step ("Keine Medikamente freigegeben"), from the first launch on.
+app that reads them offers that step ("No medications shared"), from the first launch on.
 
 ## Actions
 
@@ -1054,12 +1054,12 @@ Last night's sleep with stages and a weekly average: [`examples/sleep.miniapp.js
 {
   "formatVersion": 1,
   "id": "hello",
-  "name": "Hallo",
+  "name": "Hello",
   "symbol": "hand.wave",
   "tint": "orange",
   "version": 1,
   "dataBindings": ["date.now"],
-  "layout": { "type": "text", "text": "Hallo, heute ist {date.now:weekday}.", "style": "title" },
+  "layout": { "type": "text", "text": "Hello, today is {date.now:weekday}.", "style": "title" },
   "widgets": {
     "systemSmall": { "type": "text", "text": "{date.now:weekday}", "style": "headline" }
   }

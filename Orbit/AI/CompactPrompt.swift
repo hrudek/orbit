@@ -92,7 +92,7 @@ struct CompactPrompt: Sendable {
     }
 
     func plan(for request: String, types picked: [String]) -> Plan {
-        let words = Set(Self.words(in: request).map { Self.fieldWords[$0] ?? $0 })
+        let words = Set(Self.words(in: request).map { Self.germanFieldWords[$0] ?? $0 })
         var chosen: [CompactBinding] = []
         let groups = picked.prefix(Self.maxTypes).map { type in
             bindings.filter { $0.type == type }.enumerated().sorted { a, b in
@@ -141,7 +141,7 @@ struct CompactPrompt: Sendable {
             .map(String.init)
     }
 
-    static let fieldWords = ["heute": "today", "gestern": "yesterday", "zuletzt": "latest", "letzte": "latest", "letzter": "latest"]
+    static let germanFieldWords = ["heute": "today", "gestern": "yesterday", "zuletzt": "latest", "letzte": "latest", "letzter": "latest"]
 
     static let genericWords: Set<String> = ["dietary", "apple", "event", "number", "count", "rate", "total", "test", "result",
                                             "time", "sports", "percentage", "average", "index", "body"]

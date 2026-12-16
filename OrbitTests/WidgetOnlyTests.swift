@@ -7,7 +7,7 @@ struct WidgetOnlyTests {
     }
 
     static let widgetJSON = """
-    {"formatVersion": 2, "id": "steps-widget", "name": "Schritte", "symbol": "figure.walk", "tint": "green", "version": 1,
+    {"formatVersion": 2, "id": "steps-widget", "name": "Steps", "symbol": "figure.walk", "tint": "green", "version": 1,
      "dataBindings": ["health.steps.today"],
      "widgets": {"systemSmall": {"type": "number", "value": "health.steps.today", "format": "number"}}}
     """

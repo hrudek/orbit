@@ -143,7 +143,7 @@ struct WebRuntimeTests {
                 WebEvent(id: "x|1", title: "Standup", start: Fixtures.date("2026-12-14T10:00:00Z"), end: Fixtures.date("2026-12-14T10:15:00Z"),
                          allDay: false, calendar: "Work", color: "#3366FF", recurring: true),
                 WebEvent(id: "y|2", title: "Trip", start: Fixtures.date("2026-12-20T08:00:00Z"), end: Fixtures.date("2026-12-20T12:00:00Z"),
-                         allDay: false, location: "Bahnhof", calendar: "Work", recurring: false),
+                         allDay: false, location: "Station", calendar: "Work", recurring: false),
             ])
     }
 
@@ -341,8 +341,8 @@ struct WebRuntimeTests {
         let bridge = try Self.bridge(system) { answers.questions.append($0); return true }
         let done = try await Self.reply(bridge, "reminders.update", ["id": "a", "patch": ["completed": true]]).get()
         #expect(done["completed"] == .bool(true))
-        let created = try await Self.reply(bridge, "reminders.create", ["title": "Brot", "due": "2026-12-15", "priority": 5]).get()
-        #expect(created["title"] == .string("Brot"))
+        let created = try await Self.reply(bridge, "reminders.create", ["title": "Bread", "due": "2026-12-15", "priority": 5]).get()
+        #expect(created["title"] == .string("Bread"))
         #expect(created["due"] == .string("2026-12-15T00:00:00+01:00"))
         #expect(created["dueHasTime"] == .bool(false))
         let event = try await Self.reply(bridge, "calendar.create", ["title": "Lunch", "start": "2026-12-14T12:00:00+01:00"]).get()

@@ -4,11 +4,14 @@ struct ShortcutCatalogEntry: Hashable, Sendable, Identifiable {
     let id: String
     let name: String
     var aliases: [String] = []
+    var germanAliases: [String] = []
     let url: String
     let symbol: String
     let tint: MiniAppColor
     var appStoreID: Int?
     var verified = true
+
+    var allAliases: [String] { aliases + germanAliases }
 
     var scheme: String {
         String(url.prefix { $0 != ":" }).lowercased()
@@ -24,36 +27,36 @@ enum ShortcutCatalog {
     static let maxQuerySchemes = 50
 
     static let entries: [ShortcutCatalogEntry] = [
-        .init(id: "shortcuts", name: "Shortcuts", aliases: ["Kurzbefehle"], url: "shortcuts://",
+        .init(id: "shortcuts", name: "Shortcuts", germanAliases: ["Kurzbefehle"], url: "shortcuts://",
               symbol: "square.stack.3d.up.fill", tint: .named(.indigo), appStoreID: 1462947752),
         .init(id: "mail", name: "Mail", aliases: ["E-Mail", "Email"], url: "message://",
               symbol: "envelope.fill", tint: .named(.blue), appStoreID: 1108187098),
-        .init(id: "messages", name: "Messages", aliases: ["Nachrichten", "iMessage", "SMS"], url: "sms:",
+        .init(id: "messages", name: "Messages", aliases: ["iMessage", "SMS"], germanAliases: ["Nachrichten"], url: "sms:",
               symbol: "message.fill", tint: .named(.green), appStoreID: 1146560473),
-        .init(id: "maps", name: "Maps", aliases: ["Karten", "Apple Maps"], url: "maps://",
+        .init(id: "maps", name: "Maps", aliases: ["Apple Maps"], germanAliases: ["Karten"], url: "maps://",
               symbol: "map.fill", tint: .named(.green), appStoreID: 915056765),
-        .init(id: "music", name: "Music", aliases: ["Musik", "Apple Music"], url: "music://",
+        .init(id: "music", name: "Music", aliases: ["Apple Music"], germanAliases: ["Musik"], url: "music://",
               symbol: "music.note", tint: .named(.red), appStoreID: 1108187390),
         .init(id: "podcasts", name: "Podcasts", url: "podcasts://",
               symbol: "antenna.radiowaves.left.and.right", tint: .named(.purple), appStoreID: 525463029),
-        .init(id: "photos", name: "Photos", aliases: ["Fotos"], url: "photos-redirect://", symbol: "photo.on.rectangle",
+        .init(id: "photos", name: "Photos", germanAliases: ["Fotos"], url: "photos-redirect://", symbol: "photo.on.rectangle",
               tint: .named(.orange), appStoreID: 1584215428),
-        .init(id: "calendar", name: "Calendar", aliases: ["Kalender"], url: "calshow://",
+        .init(id: "calendar", name: "Calendar", germanAliases: ["Kalender"], url: "calshow://",
               symbol: "calendar", tint: .named(.red), appStoreID: 1108185179),
-        .init(id: "reminders", name: "Reminders", aliases: ["Erinnerungen"], url: "x-apple-reminderkit://",
+        .init(id: "reminders", name: "Reminders", germanAliases: ["Erinnerungen"], url: "x-apple-reminderkit://",
               symbol: "checklist", tint: .named(.orange), appStoreID: 1108187841),
-        .init(id: "notes", name: "Notes", aliases: ["Notizen"], url: "mobilenotes://",
+        .init(id: "notes", name: "Notes", germanAliases: ["Notizen"], url: "mobilenotes://",
               symbol: "note.text", tint: .named(.yellow), appStoreID: 1110145109),
-        .init(id: "files", name: "Files", aliases: ["Dateien"], url: "shareddocuments://",
+        .init(id: "files", name: "Files", germanAliases: ["Dateien"], url: "shareddocuments://",
               symbol: "folder.fill", tint: .named(.blue), appStoreID: 1232058109),
-        .init(id: "health", name: "Health", aliases: ["Health-App", "Gesundheit"], url: "x-apple-health://",
+        .init(id: "health", name: "Health", aliases: ["Health-App"], germanAliases: ["Gesundheit"], url: "x-apple-health://",
               symbol: "heart.fill", tint: .named(.pink), appStoreID: 1242545199),
         .init(id: "wallet", name: "Wallet", url: "shoebox://",
               symbol: "creditcard.fill", tint: .named(.gray), appStoreID: 1160481993),
-        .init(id: "home", name: "Home", aliases: ["Home-App", "Zuhause"], url: "com.apple.home://", symbol: "house.fill",
+        .init(id: "home", name: "Home", aliases: ["Home-App"], germanAliases: ["Zuhause"], url: "com.apple.home://", symbol: "house.fill",
               tint: .named(.orange), appStoreID: 1110145103),
         .init(id: "app-store", name: "App Store", url: "itms-apps://", symbol: "arrow.down.app.fill", tint: .named(.blue)),
-        .init(id: "books", name: "Books", aliases: ["Bücher"], url: "ibooks://",
+        .init(id: "books", name: "Books", germanAliases: ["Bücher"], url: "ibooks://",
               symbol: "book.fill", tint: .named(.orange), appStoreID: 364709193),
         // From pingdotgg/t3code `apps/mobile/app.config.ts`.
         .init(id: "t3-code", name: "T3 Code", aliases: ["T3", "T3Code"], url: "t3code://",
@@ -155,7 +158,7 @@ enum ShortcutCatalog {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return entries.filter { $0.id != "shortcuts" } }
         return entries.filter { entry in
-            ([entry.name] + entry.aliases).contains { $0.localizedStandardContains(query) }
+            ([entry.name] + entry.allAliases).contains { $0.localizedStandardContains(query) }
         }
     }
 
@@ -166,7 +169,7 @@ enum ShortcutCatalog {
         var found: [(name: String, distance: Int)] = []
         for entry in entries {
             var best: (name: String, distance: Int)?
-            for label in [entry.name] + entry.aliases {
+            for label in [entry.name] + entry.germanAliases + entry.aliases {
                 let name = key(label)
                 for query in queries {
                     let distance = MiniAppResolver.distance(query, name)
@@ -184,10 +187,10 @@ enum ShortcutCatalog {
         PromptWords(text).all.filter { !ignored.contains($0) }.joined()
     }
 
-    private static let ignored: Set<String> = ["app", "apps", "the", "a", "an", "my", "die", "der", "das", "den", "dem", "des",
-                                               "meine", "meiner", "meinen", "mein", "ios", "ipados", "iphone", "ipad"]
+    private static let ignored = Set(["app", "apps", "the", "a", "an", "my", "ios", "ipados", "iphone", "ipad"]).union(germanIgnored)
+    private static let germanIgnored: Set<String> = ["die", "der", "das", "den", "dem", "des", "meine", "meiner", "meinen", "mein"]
 
     private static func keys(_ entry: ShortcutCatalogEntry) -> [String] {
-        ([entry.name] + entry.aliases).map(key)
+        ([entry.name] + entry.allAliases).map(key)
     }
 }

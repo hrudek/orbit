@@ -48,7 +48,7 @@ struct BuildQueueTests {
         await queue.task(of: build)?.value
         #expect(build.state == .done)
         #expect(build.state.stepNumber == 4)
-        #expect(build.title == "Hallo")
+        #expect(build.title == "Hello")
         #expect(build.manifest?.id == "hello")
         #expect(build.missingAccess == [.health])
         #expect(recorder.saved.count == 1)
@@ -98,14 +98,14 @@ struct BuildQueueTests {
     @Test func missingDataFailsWithTheExplanation() async {
         let recorder = Recorder()
         let queue = queue(recorder)
-        let provider = FakeProvider([#"{"missingData": {"data": "Wetter", "reason": "", "suggestedKey": ""}}"#])
+        let provider = FakeProvider([#"{"missingData": {"data": "Weather", "reason": "", "suggestedKey": ""}}"#])
         let build = queue.enqueue(request(), original: nil, generator: generator(provider), observer: nil)
         await queue.task(of: build)?.value
-        #expect(build.failure?.contains("Wetter") == true)
-        #expect(build.missingData?.data == "Wetter")
+        #expect(build.failure?.contains("Weather") == true)
+        #expect(build.missingData?.data == "Weather")
 
         let composer = MiniAppComposer(failed: build, queue: queue, existingIDs: []) { throw AIError.refused }
-        #expect(composer.phase == .missingData(MissingData(data: "Wetter", reason: "", suggestedKey: nil)))
+        #expect(composer.phase == .missingData(MissingData(data: "Weather", reason: "", suggestedKey: nil)))
         #expect(composer.instruction == "A greeting")
         #expect(queue.builds.isEmpty)
     }
@@ -174,7 +174,7 @@ struct BuildQueueTests {
         #expect(queue.background.count == 1)
         await task?.value
         #expect(queue.background.first?.state == .done)
-        #expect(recorder.saved.first?.0.name == "Hallo")
+        #expect(recorder.saved.first?.0.name == "Hello")
         #expect(composer.phase == .prompting)
     }
 

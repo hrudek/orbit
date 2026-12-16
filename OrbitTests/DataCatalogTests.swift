@@ -104,7 +104,7 @@ struct UnitFormatterTests {
         "health.restingHeartRate.latest": .number(58),
         "health.dietaryWater.today": .number(1500),
         "health.walkingSpeed.latest": .number(1.25),
-        "health.workout.last.type": .text("Laufen"),
+        "health.workout.last.type": .text("Running"),
         "health.distanceSwimming.today": .number(1500),
         "health.underwaterDepth.latest": .number(12.5),
     ]
@@ -126,7 +126,7 @@ struct UnitFormatterTests {
         #expect(render("de_DE", "{health.restingHeartRate.latest:unit}") == "58 /min")
         #expect(render("de_DE", "{health.dietaryWater.today:unit}") == "1,5 l")
         #expect(render("de_DE", "{health.walkingSpeed.latest:unit}") == "4,5 km/h")
-        #expect(render("de_DE", "{health.workout.last.type}") == "Laufen")
+        #expect(render("de_DE", "{health.workout.last.type}") == "Running")
         #expect(render("de_DE", "{health.distanceSwimming.today:unit}") == "1.500 m")
         #expect(render("de_DE", "{health.underwaterDepth.latest:unit}") == "12,5 m")
         #expect(render("de_DE", "{health.distanceWalkingRunning.today:number}") == "4.200")

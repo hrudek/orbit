@@ -13,12 +13,12 @@
 </style>
 </head>
 <body>
-  <header class="site-header"><img src="https://example.com/logo.png" alt="Logo"> Mein Budget</header>
-  <nav><a href="#a">Start</a> <a href="#b">Statistik</a></nav>
-  <main><button class="button" id="add">Neu</button><p id="today"></p></main>
-  <footer>© 2026 Mein Budget</footer>
+  <header class="site-header"><img src="https://example.com/logo.png" alt="Logo"> My Budget</header>
+  <nav><a href="#a">Home</a> <a href="#b">Statistics</a></nav>
+  <main><button class="button" id="add">New</button><p id="today"></p></main>
+  <footer>© 2026 My Budget</footer>
 <script>
-  today.textContent = new Date().toLocaleDateString("de-DE", { weekday: "long" });
+  today.textContent = new Date().toLocaleDateString("en-US", { weekday: "long" });
   add.addEventListener("click", () => orbit.haptic("light"));
   orbit.data.get({ source: "calendar" });
 </script>

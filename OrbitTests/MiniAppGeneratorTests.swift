@@ -50,17 +50,17 @@ struct MiniAppGeneratorTests {
     @Test func returnsAValidManifestRightAway() async throws {
         let provider = FakeProvider([AIFixtures.manifestJSON])
         let generator = MiniAppGenerator(provider: provider, prompt: prompt)
-        let manifest = try await generator.generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))
+        let manifest = try await generator.generate(MiniAppRequest(instruction: "Hello", target: .new(existingIDs: [])))
         #expect(manifest.id == "hello")
         #expect(provider.conversations.count == 1)
-        #expect(provider.conversations[0].turns == [.user("Create a new app:\nHallo")])
+        #expect(provider.conversations[0].turns == [.user("Create a new app:\nHello")])
     }
 
     @Test func sendsValidationErrorsBackUntilTheManifestIsValid() async throws {
         let provider = FakeProvider([invalid, "```json\n\(AIFixtures.manifestJSON)\n```"])
         let manifest = try await MiniAppGenerator(provider: provider, prompt: prompt)
-            .generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))
-        #expect(manifest.name == "Hallo")
+            .generate(MiniAppRequest(instruction: "Hello", target: .new(existingIDs: [])))
+        #expect(manifest.name == "Hello")
         #expect(provider.conversations.count == 2)
         let repair = provider.conversations[1].turns
         #expect(repair.count == 3)
@@ -72,10 +72,10 @@ struct MiniAppGeneratorTests {
     }
 
     @Test func givesUpAfterTwoRepairs() async throws {
-        let provider = FakeProvider([invalid, "kein JSON", invalid, AIFixtures.manifestJSON])
+        let provider = FakeProvider([invalid, "not JSON", invalid, AIFixtures.manifestJSON])
         await #expect(throws: AIError.invalidOutput(["layout.text: unknown data key \"weather.today\""])) {
             try await MiniAppGenerator(provider: provider, prompt: prompt)
-                .generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))
+                .generate(MiniAppRequest(instruction: "Hello", target: .new(existingIDs: [])))
         }
         #expect(provider.conversations.count == 3)
     }
@@ -84,7 +84,7 @@ struct MiniAppGeneratorTests {
         let noWidgets = AIFixtures.manifestJSON.replacingOccurrences(of: "\"widgets\"", with: "\"unused\"")
         let provider = FakeProvider([noWidgets, AIFixtures.manifestJSON])
         _ = try await MiniAppGenerator(provider: provider, prompt: prompt)
-            .generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))
+            .generate(MiniAppRequest(instruction: "Hello", target: .new(existingIDs: [])))
         #expect(provider.conversations.count == 2)
     }
 
@@ -115,7 +115,7 @@ struct MiniAppGeneratorTests {
         let provider = FakeProvider([AIFixtures.manifestJSON])
         provider.delay = .seconds(30)
         let generator = MiniAppGenerator(provider: provider, prompt: prompt)
-        let task = Task { try await generator.generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: []))) }
+        let task = Task { try await generator.generate(MiniAppRequest(instruction: "Hello", target: .new(existingIDs: []))) }
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
     }
@@ -221,14 +221,14 @@ struct WebAppGenerationTests {
         var web: [String: JSONValue] = ["bridgeVersion": 1, "html": .string(html)]
         if let actions { web["actions"] = .array(actions.map(JSONValue.string)) }
         let manifest: JSONValue = [
-            "formatVersion": 2, "id": "termine", "name": "Termine", "symbol": "calendar", "tint": "blue", "version": 1,
+            "formatVersion": 2, "id": "events", "name": "Events", "symbol": "calendar", "tint": "blue", "version": 1,
             "dataBindings": ["calendar.today.count"], "widgets": [:], "web": .object(web),
         ]
         return String(decoding: try! manifest.encoded(), as: UTF8.self)
     }
 
     static let page = """
-    <!doctype html><html lang="de"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\
+    <!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\
     <style>body{padding:env(safe-area-inset-top) 16px}</style></head><body><ul id="list"></ul><script>
     orbit.data.get({source: 'calendar'}).then(calendar => {
       list.innerHTML = calendar.events.map(e => `<li>${e.title}</li>`).join('')
@@ -307,7 +307,7 @@ struct WebAppGenerationTests {
     @Test func returnsAValidWebAppRightAway() async throws {
         let provider = FakeProvider([Self.webApp()])
         let manifest = try await generator(provider)
-            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+            .generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
         #expect(manifest.formatVersion == 2)
         #expect(manifest.web?.html == Self.page)
         #expect(provider.conversations.count == 1)
@@ -316,9 +316,9 @@ struct WebAppGenerationTests {
     }
 
     @Test func sendsTheValidatorErrorBackOnce() async throws {
-        let provider = FakeProvider([Self.webApp(html: "<div>Termine</div>"), Self.webApp()])
+        let provider = FakeProvider([Self.webApp(html: "<div>Events</div>"), Self.webApp()])
         let manifest = try await generator(provider)
-            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+            .generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
         #expect(manifest.web?.html == Self.page)
         #expect(provider.conversations.count == 2)
         guard case .repair(let feedback)? = provider.conversations[1].turns.last else {
@@ -333,7 +333,7 @@ struct WebAppGenerationTests {
         let http = Self.page.replacingOccurrences(of: "</head>", with: "<script src=\"http://cdn.example/chart.js\"></script></head>")
         let provider = FakeProvider([Self.webApp(html: http), Self.webApp(html: http), Self.webApp()])
         await #expect(throws: AIError.invalidOutput(["web.html: plain http is blocked; load files over https"])) {
-            try await generator(provider).generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+            try await generator(provider).generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
         }
         #expect(provider.conversations.count == 2)
     }
@@ -345,7 +345,7 @@ struct WebAppGenerationTests {
         let http = Self.tinyPage.replacingOccurrences(of: "</head>", with: "<script src=\"http://cdn.example/chart.js\"></script></head>")
         let provider = FakeProvider([Self.webApp(html: http), Self.webApp()])
         let manifest = try await generator(provider)
-            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+            .generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
         #expect(manifest.web?.html == Self.page)
         guard case .repair(let feedback)? = provider.conversations[1].turns.last else {
             Issue.record("no repair turn")
@@ -364,7 +364,7 @@ struct WebAppGenerationTests {
         let provider = FakeProvider(replies)
         if let failsAfter { provider.failsAfter = failsAfter }
         let manifest = try await generator(provider)
-            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+            .generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
         #expect(manifest.web?.html == Self.tinyPage)
         #expect(provider.conversations.count == 2)
     }
@@ -382,7 +382,7 @@ struct WebAppGenerationTests {
         let provider = FakeProvider([Self.webApp(html: broken), Self.webApp()])
         let probe = FakeRenderProbe([.reports([Self.throwing])])
         let manifest = try await probing(provider, probe)
-            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+            .generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
         #expect(manifest.web?.html == Self.page)
         #expect(probe.renders == 1)
         guard case .repair(let feedback)? = provider.conversations[1].turns.last else {
@@ -395,7 +395,7 @@ struct WebAppGenerationTests {
     @Test func renderFailuresShareTheRepairWithDesignErrors() async throws {
         let provider = FakeProvider([Self.webApp(html: Self.tinyPage), Self.webApp()])
         let probe = FakeRenderProbe([.reports([Self.throwing])])
-        _ = try await probing(provider, probe).generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        _ = try await probing(provider, probe).generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
         #expect(provider.conversations.count == 2)
         guard case .repair(let feedback)? = provider.conversations[1].turns.last else {
             Issue.record("no repair turn")
@@ -409,7 +409,7 @@ struct WebAppGenerationTests {
         let provider = FakeProvider([Self.webApp(), "Sorry, no JSON this time."])
         let probe = FakeRenderProbe([.reports([Self.throwing])])
         let manifest = try await probing(provider, probe)
-            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+            .generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
         #expect(manifest.web?.html == Self.page)
         #expect(provider.conversations.count == 2)
     }
@@ -420,7 +420,7 @@ struct WebAppGenerationTests {
             let provider = FakeProvider([Self.webApp()])
             let probe = FakeRenderProbe([behavior])
             let manifest = try await probing(provider, probe)
-                .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+                .generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
             #expect(manifest.web?.html == Self.page)
             #expect(provider.conversations.count == 1)
             #expect(probe.renders == 1)
@@ -431,7 +431,7 @@ struct WebAppGenerationTests {
         let provider = FakeProvider([Self.webApp()])
         var generator = probing(provider, FakeRenderProbe([.hangs]))
         generator.renderProbeTimeout = .milliseconds(50)
-        let manifest = try await generator.generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        let manifest = try await generator.generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
         #expect(manifest.web?.html == Self.page)
         #expect(provider.conversations.count == 1)
     }
@@ -440,7 +440,7 @@ struct WebAppGenerationTests {
         let provider = FakeProvider([Self.webApp()])
         let probe = FakeRenderProbe([.hangs])
         let generator = probing(provider, probe)
-        let task = Task { try await generator.generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: []))) }
+        let task = Task { try await generator.generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: []))) }
         while probe.renders == 0 { await Task.yield() }
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
@@ -451,20 +451,20 @@ struct WebAppGenerationTests {
         let probe = FakeRenderProbe([.reports([Self.throwing])])
         var generator = probing(provider, probe)
         generator.webApps = false
-        _ = try await generator.generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))
+        _ = try await generator.generate(MiniAppRequest(instruction: "Hello", target: .new(existingIDs: [])))
         #expect(probe.renders == 0)
     }
 
     @Test func designWarningsAreNotSentBack() async throws {
         let provider = FakeProvider([Self.webApp()])
-        _ = try await generator(provider).generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+        _ = try await generator(provider).generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
         #expect(MiniAppDesign.issues(inPage: Self.page).map(\.rule) == ["viewport"])
         #expect(provider.conversations.count == 1)
     }
 
     @Test func aLayoutReplyIsSentBackAsAWebApp() async throws {
         let provider = FakeProvider([AIFixtures.manifestJSON, Self.webApp()])
-        let manifest = try await generator(provider).generate(MiniAppRequest(instruction: "Hallo", target: .new(existingIDs: [])))
+        let manifest = try await generator(provider).generate(MiniAppRequest(instruction: "Hello", target: .new(existingIDs: [])))
         #expect(manifest.isWebApp)
         guard case .repair(let feedback)? = provider.conversations[1].turns.last else {
             Issue.record("no repair turn")
@@ -486,7 +486,7 @@ struct WebAppGenerationTests {
         let provider = FakeProvider([AIFixtures.manifestJSON])
         await #expect(throws: AIError.webAppOnDevice) {
             try await generator(provider, webApps: false)
-                .generate(MiniAppRequest(instruction: "Mach es blau", current: current,
+                .generate(MiniAppRequest(instruction: "Make it blue", current: current,
                                          target: .replace(id: current.id, version: current.version)))
         }
         #expect(provider.conversations.isEmpty)
@@ -580,11 +580,11 @@ struct MiniAppComposerTests {
     }
 
     @Test func missingDataShowsTheExplanationAndKeepsTheInstruction() async throws {
-        let provider = FakeProvider([#"{"missingData": {"data": "Wetter", "reason": "", "suggestedKey": ""}}"#])
+        let provider = FakeProvider([#"{"missingData": {"data": "Weather", "reason": "", "suggestedKey": ""}}"#])
         let composer = composer(provider)
         composer.instruction = "The weather today"
         await composer.submit()?.value
-        #expect(composer.phase == .missingData(MissingData(data: "Wetter", reason: "", suggestedKey: nil)))
+        #expect(composer.phase == .missingData(MissingData(data: "Weather", reason: "", suggestedKey: nil)))
         composer.back()
         #expect(composer.phase == .prompting)
         #expect(composer.instruction == "The weather today")
@@ -605,10 +605,10 @@ struct MiniAppComposerTests {
         provider.delay = .seconds(30)
         provider.ignoresCancellation = true
         let composer = composer(provider)
-        composer.instruction = "Alt"
+        composer.instruction = "Old"
         let first = composer.submit()
         composer.cancel()
-        composer.instruction = "Neu"
+        composer.instruction = "New"
         let second = composer.submit()
         await first?.value
         #expect(composer.phase == .generating)

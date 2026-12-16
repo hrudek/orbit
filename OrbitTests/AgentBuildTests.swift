@@ -25,7 +25,7 @@ struct BuildRouterTests {
         for (text, signal) in cases {
             #expect(route(text) == BuildDecision(route: .agent, reason: .bigRequest(signal)), "\(text)")
         }
-        let long = Array(repeating: "wort", count: 90).joined(separator: " ")
+        let long = Array(repeating: "word", count: 90).joined(separator: " ")
         #expect(route(long).route == .agent)
     }
 
@@ -66,12 +66,12 @@ struct AgentBuildRequestTests {
         let build = UUID()
         let source = AgentBuildPrompt.source(buildID: build)
         #expect(source == build.uuidString.lowercased())
-        let prompt = AgentBuildPrompt.prompt(instruction: "Mach es blau", app: app, slug: "orbit-hallo", source: source)
-        #expect(prompt.contains("Mach es blau"))
+        let prompt = AgentBuildPrompt.prompt(instruction: "Make it blue", app: app, slug: "orbit-hello", source: source)
+        #expect(prompt.contains("Make it blue"))
         #expect(prompt.contains(#"skills({ app: "orbit", name: "orbit-app" })"#))
         #expect(prompt.contains("`package.build`"))
         #expect(prompt.contains(#""\#(source)""#))
-        #expect(prompt.contains("orbit-hallo"))
+        #expect(prompt.contains("orbit-hello"))
         #expect(prompt.contains("current Executor Git source"))
         #expect(prompt.contains("executor apps deploy"))
         #expect(prompt.contains("tools.executor.appManagement"))
@@ -188,16 +188,16 @@ struct AgentBuildQueueTests {
         let finished = Finished()
         let queue = queue(t3, record: finished)
         let provider = FakeProvider([AIFixtures.manifestJSON])
-        let build = queue.enqueue(request("Bau mir ein Kartenspiel"), original: nil, generator: generator(provider), observer: nil)
+        let build = queue.enqueue(request("Build me a card game"), original: nil, generator: generator(provider), observer: nil)
         #expect(build.state == .handedOff)
         #expect(build.route == .agent)
         await wait { build.agentTask != nil }
-        #expect(t3.launched.map(\.instruction) == ["Bau mir ein Kartenspiel"])
+        #expect(t3.launched.map(\.instruction) == ["Build me a card game"])
         #expect(build.agentTask?.status == "running" || build.agentTask?.status == "starting")
         t3.publishes = try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
         await wait { build.state == .done }
         #expect(build.state == .done)
-        #expect(build.title == "Hallo")
+        #expect(build.title == "Hello")
         #expect(build.manifest?.id == "hello")
         #expect(finished.builds.map(\.id) == [build.id])
         #expect(provider.conversations.isEmpty)
@@ -378,7 +378,7 @@ struct AgentBuildQueueTests {
         let queue = queue(t3)
         let slow = FakeProvider([AIFixtures.manifestJSON])
         slow.delay = .seconds(30)
-        let build = queue.enqueue(request("Zeig meine Schritte"), original: nil, generator: generator(slow), observer: nil)
+        let build = queue.enqueue(request("Show my steps"), original: nil, generator: generator(slow), observer: nil)
         #expect(build.route == .orbit)
         #expect(!queue.canSwitch(build))
         queue.switchRoute(build)
@@ -391,7 +391,7 @@ struct AgentBuildQueueTests {
         let t3 = FakeAgent()
         let queue = queue(t3)
         let provider = FakeProvider([#"{"handOff": {"reason": "Needs several screens."}}"#])
-        let build = queue.enqueue(request("Ein Rezeptbuch"), original: nil, generator: generator(provider), observer: nil)
+        let build = queue.enqueue(request("A recipe book"), original: nil, generator: generator(provider), observer: nil)
         await wait { build.agentTask != nil }
         #expect(build.route == .agent)
         #expect(build.decision?.reason == .model("Needs several screens."))
@@ -415,7 +415,7 @@ struct AgentBuildQueueTests {
         t3.agentApps = ["hello"]
         let queue = queue(t3)
         let app = try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
-        let build = queue.enqueue(MiniAppRequest(instruction: "Mach es blau", current: app, target: .replace(id: "hello", version: 1)),
+        let build = queue.enqueue(MiniAppRequest(instruction: "Make it blue", current: app, target: .replace(id: "hello", version: 1)),
                                   original: app, generator: generator(FakeProvider([])), observer: nil)
         #expect(build.route == .agent)
         await wait { !t3.launched.isEmpty }
@@ -472,7 +472,7 @@ struct AgentComposerTests {
         let composer = MiniAppComposer(original: app, existingIDs: ["hello"], queue: queue) {
             MiniAppGenerator(provider: FakeProvider([]), prompt: prompt)
         }
-        composer.instruction = "Mach es blau"
+        composer.instruction = "Make it blue"
         composer.submit()
         #expect(composer.phase == .handedOff)
         #expect(composer.build == nil)

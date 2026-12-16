@@ -2,8 +2,8 @@ import Foundation
 import Testing
 
 private let sleep = MiniAppRef(id: "sleep", name: "Sleep")
-private let steps = MiniAppRef(id: "steps", name: "Schritte")
-private let apps = [sleep, steps]
+private let germanNamedSteps = MiniAppRef(id: "steps", name: "Schritte")
+private let apps = [sleep, germanNamedSteps]
 private let germanNamedSleep = MiniAppRef(id: "schlaf", name: "Schlaf")
 
 @Suite("Prompt routing")
@@ -68,15 +68,15 @@ struct PromptRouterTests {
 
     @Test func changesNameAnExistingMiniApp() {
         #expect(PromptRouter.intent(of: "Change Sleep to show deep sleep", apps: apps) == .change(sleep))
-        #expect(PromptRouter.intent(of: "Ändere Schritte: zeig einen Balken", apps: apps) == .change(steps))
+        #expect(PromptRouter.intent(of: "Ändere Schritte: zeig einen Balken", apps: apps) == .change(germanNamedSteps))
         #expect(PromptRouter.intent(of: "Change the weather", apps: apps) == .answer)
     }
 
     @Test func changesAcrossLanguages() {
-        #expect(PromptRouter.intent(of: "change the Sleep app to show deep sleep", apps: [germanNamedSleep, steps]) == .change(germanNamedSleep))
+        #expect(PromptRouter.intent(of: "change the Sleep app to show deep sleep", apps: [germanNamedSleep, germanNamedSteps]) == .change(germanNamedSleep))
         #expect(PromptRouter.intent(of: "Ändere die Schlaf-App: zeig den Tiefschlaf", apps: apps) == .change(sleep))
-        #expect(PromptRouter.intent(of: "change Sleep to show deep sleep", apps: [germanNamedSleep, steps]) == .answer)
-        #expect(PromptRouter.intent(of: "change Steps to show a bar", apps: [germanNamedSleep, steps]) == .change(steps))
+        #expect(PromptRouter.intent(of: "change Sleep to show deep sleep", apps: [germanNamedSleep, germanNamedSteps]) == .answer)
+        #expect(PromptRouter.intent(of: "change Steps to show a bar", apps: [germanNamedSleep, germanNamedSteps]) == .change(germanNamedSteps))
     }
 
     @Test("Deleting data is not deleting a mini-app", arguments: [
@@ -94,20 +94,20 @@ struct PromptRouterTests {
     ])
     func compoundDataWordsAreAnswered(_ prompt: String) {
         let kalender = MiniAppRef(id: "kalender", name: "Kalender")
-        #expect(PromptRouter.intent(of: prompt, apps: [germanNamedSleep, steps, kalender]) == .reply(.healthData), "\(prompt)")
+        #expect(PromptRouter.intent(of: prompt, apps: [germanNamedSleep, germanNamedSteps, kalender]) == .reply(.healthData), "\(prompt)")
     }
 
     @Test func deleteNamesTheAppWithOrWithoutMini() {
-        #expect(PromptRouter.intent(of: "lösche die App Schritte", apps: apps) == .manage(.delete, .one(steps)))
-        #expect(PromptRouter.intent(of: "Lösche die Mini-App Schritte", apps: apps) == .manage(.delete, .one(steps)))
+        #expect(PromptRouter.intent(of: "lösche die App Schritte", apps: apps) == .manage(.delete, .one(germanNamedSteps)))
+        #expect(PromptRouter.intent(of: "Lösche die Mini-App Schritte", apps: apps) == .manage(.delete, .one(germanNamedSteps)))
         #expect(PromptRouter.intent(of: "delete the app Sleep", apps: apps) == .manage(.delete, .one(sleep)))
         #expect(PromptRouter.intent(of: "delete the mini-app Sleep", apps: apps) == .manage(.delete, .one(sleep)))
     }
 
     @Test func inflectionsStillFindTheApp() {
         let kalender = MiniAppRef(id: "kalender", name: "Kalender")
-        #expect(PromptRouter.intent(of: "Lösche die Schlaf-App", apps: [germanNamedSleep, steps, kalender]) == .manage(.delete, .one(germanNamedSleep)))
-        #expect(PromptRouter.intent(of: "Lösche den Kalender", apps: [germanNamedSleep, steps, kalender]) == .manage(.delete, .one(kalender)))
+        #expect(PromptRouter.intent(of: "Lösche die Schlaf-App", apps: [germanNamedSleep, germanNamedSteps, kalender]) == .manage(.delete, .one(germanNamedSleep)))
+        #expect(PromptRouter.intent(of: "Lösche den Kalender", apps: [germanNamedSleep, germanNamedSteps, kalender]) == .manage(.delete, .one(kalender)))
     }
 
     @Test func deleteNothingOrEverything() {
@@ -121,13 +121,13 @@ struct PromptRouterTests {
 
     @Test func deleteAcrossLanguagesNeedsAnAppWord() {
         #expect(PromptRouter.intent(of: "Lösche die Schlaf-App", apps: apps) == .manage(.delete, .one(sleep)))
-        #expect(PromptRouter.intent(of: "delete the sleep app", apps: [germanNamedSleep, steps]) == .manage(.delete, .one(germanNamedSleep)))
+        #expect(PromptRouter.intent(of: "delete the sleep app", apps: [germanNamedSleep, germanNamedSteps]) == .manage(.delete, .one(germanNamedSleep)))
         let counter = MiniAppRef(id: "schrittzahler", name: "Schrittzähler")
         #expect(PromptRouter.intent(of: "remove the Steps widget", apps: [sleep, counter]) == .manage(.delete, .one(counter)))
         #expect(PromptRouter.intent(of: "Entferne das Schritte-Widget", apps: [sleep, MiniAppRef(id: "step-count", name: "Steps")])
                 == .manage(.delete, .one(MiniAppRef(id: "step-count", name: "Steps"))))
         #expect(PromptRouter.intent(of: "lösche Schlaf", apps: apps) == .manage(.delete, .none("schlaf")))
-        #expect(PromptRouter.intent(of: "delete sleep", apps: [germanNamedSleep, steps]) == .manage(.delete, .none("sleep")))
+        #expect(PromptRouter.intent(of: "delete sleep", apps: [germanNamedSleep, germanNamedSteps]) == .manage(.delete, .none("sleep")))
         #expect(PromptRouter.intent(of: "Lösche meine Schlafdaten-App", apps: apps) == .reply(.healthData))
         #expect(PromptRouter.intent(of: "delete the sleep data app", apps: [germanNamedSleep]) == .reply(.healthData))
         #expect(PromptRouter.intent(of: "Öffne Schlaf", apps: apps) == .manage(.open, .one(sleep)))
@@ -136,12 +136,12 @@ struct PromptRouterTests {
     @Test("Delete commands, English and German", arguments: [
         ("delete the Sleep app", sleep),
         ("Delete Sleep", sleep),
-        ("remove Steps", steps),
-        ("Please remove the steps widget", steps),
+        ("remove Steps", germanNamedSteps),
+        ("Please remove the steps widget", germanNamedSteps),
         ("Lösche die Schlaf-App", germanNamedSleep),
-        ("Bitte lösche Schritte", steps),
+        ("Bitte lösche Schritte", germanNamedSteps),
         ("Kannst du die Schlaf-App löschen?", germanNamedSleep),
-        ("Entferne Schritte", steps),
+        ("Entferne Schritte", germanNamedSteps),
         ("get rid of the sleep app", sleep),
     ])
     func deletes(_ prompt: String, _ app: MiniAppRef) {
@@ -150,8 +150,8 @@ struct PromptRouterTests {
 
     @Test func opens() {
         #expect(PromptRouter.intent(of: "open Sleep", apps: apps) == .manage(.open, .one(sleep)))
-        #expect(PromptRouter.intent(of: "Öffne Schritte", apps: apps) == .manage(.open, .one(steps)))
-        #expect(PromptRouter.intent(of: "Schritte öffnen", apps: apps) == .manage(.open, .one(steps)))
+        #expect(PromptRouter.intent(of: "Öffne Schritte", apps: apps) == .manage(.open, .one(germanNamedSteps)))
+        #expect(PromptRouter.intent(of: "Schritte öffnen", apps: apps) == .manage(.open, .one(germanNamedSteps)))
     }
 
     @Test func deleteWithoutMatchNamesTheRequest() {
@@ -171,16 +171,16 @@ struct PromptRouterTests {
 struct MiniAppResolverTests {
     @Test func exactNameOrID() {
         #expect(MiniAppResolver.resolve("Sleep", in: apps) == .one(sleep))
-        #expect(MiniAppResolver.resolve("schritte", in: apps) == .one(steps))
-        #expect(MiniAppResolver.resolve("steps", in: apps) == .one(steps))
+        #expect(MiniAppResolver.resolve("schritte", in: apps) == .one(germanNamedSteps))
+        #expect(MiniAppResolver.resolve("steps", in: apps) == .one(germanNamedSteps))
         #expect(MiniAppResolver.resolve("the Sleep app", in: apps) == .one(sleep))
     }
 
     @Test func fuzzy() {
-        #expect(MiniAppResolver.resolve("Schrite", in: apps) == .one(steps))
+        #expect(MiniAppResolver.resolve("Schrite", in: apps) == .one(germanNamedSteps))
         #expect(MiniAppResolver.resolve("Slep", in: [sleep, MiniAppRef(id: "water", name: "Wasser")]) == .none("Slep"))
         #expect(MiniAppResolver.resolve("Schlaf", in: apps) == .one(sleep))
-        #expect(MiniAppResolver.resolve("step", in: apps) == .one(steps))
+        #expect(MiniAppResolver.resolve("step", in: apps) == .one(germanNamedSteps))
         let resting = MiniAppRef(id: "resting-heart-rate", name: "Ruhepuls")
         #expect(MiniAppResolver.resolve("resting heart rate", in: apps + [resting]) == .one(resting))
     }
@@ -199,8 +199,8 @@ struct MiniAppResolverTests {
     @Test func ambiguous() {
         let week = MiniAppRef(id: "sleep-week", name: "Sleep week")
         let score = MiniAppRef(id: "sleep-score", name: "Sleep score")
-        #expect(MiniAppResolver.resolve("sleep", in: [week, score, steps]) == .several([week, score]))
-        #expect(MiniAppResolver.resolve("Schlaf", in: [week, score, steps]) == .several([week, score]))
+        #expect(MiniAppResolver.resolve("sleep", in: [week, score, germanNamedSteps]) == .several([week, score]))
+        #expect(MiniAppResolver.resolve("Schlaf", in: [week, score, germanNamedSteps]) == .several([week, score]))
         #expect(MiniAppResolver.resolve("sleep", in: [week, score, sleep]) == .one(sleep))
         #expect(MiniAppResolver.resolve("sleep score", in: [week, score]) == .one(score))
     }
@@ -539,6 +539,6 @@ struct ChatSessionTests {
         let recorder = Recorder()
         let chat = session(DemoChat.engine(data: data), recorder: recorder)
         chat.send("öffne Schritte")
-        #expect(recorder.opened == [steps])
+        #expect(recorder.opened == [germanNamedSteps])
     }
 }

@@ -72,13 +72,13 @@ struct SystemDataProviderTests {
 
     @Test func readsOnlyAllowedSources() async {
         readers.access = [.calendar: .granted, .reminders: .denied, .contacts: .limited]
-        readers.events = [CalendarEvent(title: "Arzt", start: now.addingTimeInterval(3600), end: now.addingTimeInterval(7200), calendar: "Privat")]
-        readers.reminders = [ReminderItem(title: "Geheim", due: nil, dueHasTime: false, list: "Privat")]
+        readers.events = [CalendarEvent(title: "Doctor", start: now.addingTimeInterval(3600), end: now.addingTimeInterval(7200), calendar: "Personal")]
+        readers.reminders = [ReminderItem(title: "Secret", due: nil, dueHasTime: false, list: "Personal")]
         readers.birthdayList = [Birthday(name: "Ada", month: 12, day: 13)]
         let (provider, snapshot) = provider()
         await provider.refresh()
         let points = snapshot().points
-        #expect(points["calendar.next.title"]?.value == .text("Arzt"))
+        #expect(points["calendar.next.title"]?.value == .text("Doctor"))
         #expect(points["reminders.open.count"] == nil)
         #expect(points["contacts.birthdays.count"] != nil)
         #expect(points["device.battery.level"]?.value == .number(0.5))
@@ -87,7 +87,7 @@ struct SystemDataProviderTests {
 
     @Test func revokedAccessClearsTheKeys() async {
         readers.access = [.calendar: .granted]
-        readers.events = [CalendarEvent(title: "Arzt", start: now.addingTimeInterval(3600), end: now.addingTimeInterval(7200), calendar: "Privat")]
+        readers.events = [CalendarEvent(title: "Doctor", start: now.addingTimeInterval(3600), end: now.addingTimeInterval(7200), calendar: "Personal")]
         let (provider, snapshot) = provider()
         await provider.refresh()
         #expect(snapshot().points["calendar.next.title"] != nil)

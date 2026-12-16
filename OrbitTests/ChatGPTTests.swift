@@ -352,8 +352,8 @@ struct ChatGPTProviderTests {
     @Test func chatMapsToolsAndToolResultsToFunctionCalls() throws {
         let tool = ChatTool(name: "read_data", description: "Reads data", parameters: ["type": "object"])
         let call = ChatToolCall(id: "call_1", name: "read_data", arguments: ["keys": ["steps"]])
-        let body = try provider(FakeHTTP([])).chatBody(for: ChatModelRequest(system: "SYS", context: "Heute", items: [
-            .user("Wie viele Schritte?"),
+        let body = try provider(FakeHTTP([])).chatBody(for: ChatModelRequest(system: "SYS", context: "Today", items: [
+            .user("How many steps?"),
             .assistant(ChatModelReply(text: "", calls: [call])),
             .toolOutputs([ChatToolOutput(callID: "call_1", name: "read_data", content: "6843")]),
         ], tools: [tool]))
