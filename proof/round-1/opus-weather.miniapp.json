@@ -1,4 +1,5 @@
 {
+  "id": "proof-opus-weather",
   "formatVersion": 2,
   "name": "Wetter",
   "symbol": "cloud.sun.fill",
