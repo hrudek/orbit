@@ -52,3 +52,34 @@ test("vertical fixedSize preserves wrapped height while horizontal fixedSize req
   assert.deepEqual(measure({ ...text, fixedSize: "vertical" }, ideal, 10).text?.lines, ["AB", "AB"]);
   assert.deepEqual(measure({ ...text, fixedSize: "horizontal" }, ideal, 10).text?.lines, ["AB AB"]);
 });
+
+test("minScale counts the extra lines that smaller type fits into the height", () => {
+  const text = { type: "text", size: 10, minScale: 0.8, text: "word word word" };
+  const wide = width({ size: 10, weight: "regular" }, "word word");
+  const box = measure(text, wide * 0.85, 26);
+  assert.ok(box.text!.scale < 1 && box.text!.scale >= 0.8);
+  assert.equal(box.text!.truncated, false);
+  assert.equal(box.text!.lines.length, 2);
+});
+
+test("only the highest layout priority sizes a ZStack", () => {
+  const box = measure({ type: "zstack", children: [
+    { type: "shape", frame: { width: 120, height: 120 } },
+    { type: "shape", frame: { width: 20, height: 20 }, layoutPriority: 1 },
+  ] }, 300, 300);
+  assert.deepEqual([box.w, box.h], [20, 20]);
+});
+
+test("a fixedSize child wider than maxWidth overflows a frame capped at maxWidth", () => {
+  const box = measure({ ...label, text: "ABABABABAB", fixedSize: true, frame: { maxWidth: 20 } }, 100);
+  assert.equal(box.w, 20);
+  assert.ok(box.content.w > 20);
+});
+
+test("Dynamic Type grows large styles less than small ones", () => {
+  const at = (style: string, category: "large" | "xxxLarge") =>
+    layout({ type: "text", style, text: "A" }, "root", {}, { w: 500, h: 500 }, category).text!.font.size;
+  assert.equal(at("caption2", "xxxLarge") / at("caption2", "large"), 17 / 11);
+  assert.equal(at("largeTitle", "xxxLarge") / at("largeTitle", "large"), 40 / 34);
+  assert.equal(layout({ type: "text", size: 13, text: "A" }, "root", {}, { w: 500, h: 500 }, "xxxLarge").text!.font.size, 13);
+});

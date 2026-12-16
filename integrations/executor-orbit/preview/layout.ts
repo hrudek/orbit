@@ -1,4 +1,4 @@
-import { fit, pointSize, type TextOptions } from "./font.js";
+import { fit, pointSize, type Category, type TextOptions } from "./font.js";
 import { format, template, type Data } from "./data.js";
 
 export type Fill = string | { colors: string[]; direction?: string };
@@ -29,41 +29,67 @@ export function align(value: string | undefined, axis: Axis) {
   if (label.includes(axis === "w" ? "trailing" : "bottom")) return 1;
   return 0.5;
 }
+// SwiftUI's flexible frame on one axis: with both bounds it takes the clamped proposal, with only a
+// maximum it grows to the proposal (or a larger child) up to that maximum, with only a minimum it
+// keeps the child's size but at least the minimum.
+function flexible(proposal: number, child: number, min?: number, max?: number) {
+  const clamp = (n: number) => Math.min(max ?? Infinity, Math.max(min ?? 0, n));
+  if (min === undefined && max === undefined) return child;
+  if (min !== undefined && max !== undefined) return clamp(Number.isFinite(proposal) ? proposal : child);
+  if (max !== undefined) return Math.min(max, Number.isFinite(proposal) ? Math.max(proposal, child) : child);
+  return Math.max(min!, child);
+}
+
+// One axis of the app's modifier chain, innermost first: fixedSize, padding, the `expand` frame
+// (maxWidth/maxHeight infinity), frame(width:height:), frame(min…max). Both frames align by
+// `frame.alignment`.
 function dimension(node: Node, axis: Axis, offered: number) {
   const f = node.frame ?? {};
   const fixed = axis === "w" ? f.width : f.height;
   const min = axis === "w" ? f.minWidth : f.minHeight;
-  const max = axis === "w" ? f.maxWidth : f.maxHeight;
-  const upper = typeof max === "number" ? max : Infinity;
-  const clamp = (n: number) => Math.min(upper, Math.max(min ?? 0, n));
-  const flexible = clamp(offered);
-  const proposed = fixed ?? flexible;
+  const maxValue = axis === "w" ? f.maxWidth : f.maxHeight;
+  const max = maxValue === "infinity" ? Infinity : maxValue;
   const pad = node.padding ?? 0;
+  const alignment = align(f.alignment, axis);
+  const bounded = Number.isFinite(offered) && (min !== undefined || max !== undefined);
+  const proposed = fixed ?? (bounded ? Math.min(max ?? Infinity, Math.max(min ?? 0, offered)) : offered);
   return {
     inner: axes(node.fixedSize, axis) ? Infinity : Math.max(0, proposed - 2 * pad),
     place(size: number) {
       const padded = size + 2 * pad;
-      const expanded = axes(node.expand, axis) && Number.isFinite(proposed) ? Math.max(proposed, padded) : padded;
+      const expanded = axes(node.expand, axis) ? flexible(proposed, padded, undefined, Infinity) : padded;
       const framed = fixed ?? expanded;
-      let outer = framed;
-      if (!Number.isFinite(flexible)) outer = clamp(framed);
-      else if (max !== undefined) outer = min === undefined ? Math.max(flexible, framed) : flexible;
-      else if (min !== undefined) outer = Math.max(min, Math.min(framed, flexible));
-      const origin = pad + (expanded - padded) / 2 + align(f.alignment, axis) * (outer - expanded);
+      const outer = flexible(offered, framed, min, max);
+      const origin = pad + (expanded - padded) / 2 + alignment * (framed - expanded) + alignment * (outer - framed);
       return { outer, origin };
     },
   };
 }
 
+const priority = (node: Node, i: number) => node.children?.[i]?.layoutPriority ?? 0;
+// Like SwiftUI, only the children with the highest layout priority size a ZStack.
+const sizing = (node: Node, count: number) => {
+  const top = Math.max(...Array.from({ length: count }, (_, i) => priority(node, i)));
+  return (i: number) => priority(node, i) === top;
+};
+
 function stack(node: Node, proposal: Proposal, measures: Measure[]): Box[] {
-  if (node.type === "zstack" || node.type === "switch") return measures.map(measure => measure(proposal));
+  if (node.type === "zstack" || node.type === "switch") {
+    const leads = sizing(node, measures.length);
+    const boxes: Box[] = [];
+    measures.forEach((measure, i) => { if (leads(i)) boxes[i] = measure(proposal); });
+    const led = boxes.filter(Boolean);
+    const size = { w: Math.max(0, ...led.map(b => b.w)), h: Math.max(0, ...led.map(b => b.h)) };
+    measures.forEach((measure, i) => { if (!leads(i)) boxes[i] = measure(size); });
+    return boxes;
+  }
   const axis = node.type === "hstack" ? "w" : "h";
   if (!Number.isFinite(proposal[axis]) || measures.length === 1) return measures.map(measure => measure(proposal));
   const items = measures.map((measure, i) => {
     const offer = (n: number) => measure({ ...proposal, [axis]: n });
     const min = offer(0)[axis];
     const flexibility = offer(10000)[axis] - min;
-    return { offer, i, min, flexibility, priority: node.children![i].layoutPriority ?? 0 };
+    return { offer, i, min, flexibility, priority: priority(node, i) };
   }).sort((a, b) => b.priority - a.priority || a.flexibility - b.flexibility);
   let remaining = proposal[axis] - (node.spacing ?? 8) * (items.length - 1);
   const boxes: Box[] = [];
@@ -84,8 +110,9 @@ function stack(node: Node, proposal: Proposal, measures: Measure[]): Box[] {
 function position(node: Node, children: Box[], axis: Axis) {
   const along = node.type === (axis === "w" ? "hstack" : "vstack");
   const gap = node.spacing ?? 8;
+  const leads = sizing(node, children.length);
   const size = along ? children.reduce((n, c) => n + c[axis], 0) + gap * Math.max(0, children.length - 1)
-    : Math.max(0, ...children.map(c => c[axis]));
+    : Math.max(0, ...children.filter((_, i) => node.type !== "zstack" || leads(i)).map(c => c[axis]));
   let cursor = 0;
   for (const child of children) {
     child[axis === "w" ? "x" : "y"] = along ? cursor : align(node.alignment, axis) * (size - child[axis]);
@@ -95,14 +122,15 @@ function position(node: Node, children: Box[], axis: Axis) {
 }
 
 export function selected(node: Node, data: Data) {
-  const value = data[node.value!];
-  if (value != null && node.cases && Object.hasOwn(node.cases, value)) {
+  // The app reads the value as text: numbers in plain form, flags as 1 or 0.
+  const value = data[node.value!] == null ? undefined : format(data, node.value!);
+  if (value !== undefined && node.cases && Object.hasOwn(node.cases, value)) {
     return { child: node.cases[value], suffix: ".cases." + value };
   }
   return { child: node.default, suffix: ".default" };
 }
 
-export function layout(node: Node, path: string, data: Data, proposal: Proposal, dynamicScale = 1) {
+export function layout(node: Node, path: string, data: Data, proposal: Proposal, category: Category = "large") {
   function prepare(node: Node, path: string, parent: string): Measure {
     const children = (node.children ?? []).map((c, i) => prepare(c, path + ".children[" + i + "]", node.type));
     if (node.type === "switch") {
@@ -133,7 +161,7 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
           ch = position(node, boxes, "h");
           break;
         case "text": case "number":
-          text = fit(node, label, w, h, dynamicScale);
+          text = fit(node, label, w, h, category);
           cw = text.w; ch = text.h;
           break;
         case "spacer":
@@ -159,7 +187,7 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
         case "icon": cw = ch = node.size ?? 17; break;
         case "symbol": {
           const name = template(data, node.name ?? "");
-          const size = pointSize(node, dynamicScale);
+          const size = pointSize(node, category);
           cw = size;
           ch = /^(cloud|sunset|sunrise)(\.fill)?$/.test(name) ? size * 0.75 : size;
           break;
