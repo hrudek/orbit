@@ -7,7 +7,8 @@ finds it with `appManagement.list` and downloads it with `apps.source`. This app
 
 | Tool | Kind | |
 |---|---|---|
-| `validate({ files })` | query | `{ valid, issues, designIssues, publicPaths }` for an Orbit app package (files `{ path, content }`), assembled with a placeholder id; stores nothing. |
+| `validate({ files })` | query | `{ valid, issues, designIssues, publicPaths }` for an Orbit app package (files `{ path, content }`), assembled with a placeholder id. Stores nothing. |
+| `preview({ files, families?, data?, now? })` | query | Returns `{ issues, previews }` with one PNG and measured findings per family. Accepts a complete `manifest` in place of `files`. |
 
 Agents learn to build Orbit apps from the packaged skill
 [`skills/orbit-app/SKILL.md`](skills/orbit-app/SKILL.md), read with
@@ -17,6 +18,58 @@ the format, the `window.orbit` bridge, design rules for the iPhone and the unfol
 with a mock bridge, deploying and reporting. `validate({ files })` checks such a package as the phone
 assembles it, with the design lint ([`package.ts`](package.ts)). How the iOS app talks to Executor is in
 [IOS-CLIENT.md](IOS-CLIENT.md).
+
+## Widget previews
+
+Call `tools.orbit.preview` with the same files as `validate`, or pass a complete manifest with its
+`id`. Return the image blocks intact from Executor so the agent sees each PNG.
+
+```js
+return await tools.orbit.preview({
+  files,
+  families: ["systemSmall", "systemMedium"],
+  data: { "location.place": "Elmsted", "weather.temperature": 10 },
+  now: "2026-12-16T16:00:00Z"
+});
+```
+
+Omit `families` for all declared layouts. Explicit requests use Orbit's fallback order from large
+to medium to small, then the app symbol and name. Accessories use their own layout or the app
+symbol. Inline combines the first visible SF Symbol with the visible text and numbers on one line.
+The iPhone 17-class profile follows the point sizes in `Orbit/MiniAppScreen.swift`. PNGs are 2×.
+
+| Family | Width (pt) | Height (pt) | Content inset (pt) |
+|---|---:|---:|---:|
+| systemSmall | 170 | 170 | 16 |
+| systemMedium | 364 | 170 | 16 |
+| systemLarge | 364 | 382 | 16 |
+| accessoryCircular | 76 | 76 | 0 |
+| accessoryRectangular | 172 | 76 | 0 |
+| accessoryInline | 257 | 26 | 0 |
+
+The tool uses synthetic samples from `docs/data-bindings.json`, the manifest's state initializers
+and a fixed afternoon in Elmsted with a 16:25 sunset. It reads no device data. Override any sample
+with a string, number or `null` for missing data. `now` sets the clock used by `date.now`. Dates
+use UTC, units are metric and the hour strip stays fixed unless overridden.
+
+Validation errors populate `issues` and prevent rendering. Each entry in `previews` has `family`,
+`width`, `height`, `image` and `findings`. Each finding has a rule, severity, element path and
+measurements in points, scale factors or contrast ratios. Check the following before publishing.
+
+- `text-truncated` includes the rendered string, available and required widths and minimum scale.
+  A second pass doubles style-based type to check accessibility. Findings with `dynamicTypeScale: 2`
+  apply to that stress test alone. Explicit point sizes stay fixed. The image shows the default size.
+- `widget-overflow`, `sibling-overlap` and `misaligned-row` identify edges, sibling intersections
+  and uneven baselines or heights in repeated columns. ZStack layering is intentional.
+- `tiny-text` uses the scaled size below 11 pt. `low-contrast` checks the background under the text
+  against 4.5:1 or 3:1 for large text (18 pt, or bold at 14 pt).
+- `sf-symbol-approximate` is informational. Neutral boxes estimate symbol bounds. Use `icon`
+  for actual paths and layer colors from `docs/icons/icons.json`.
+
+This is a layout estimate in dark appearance. It uses Inter advances, an estimated 1.2× line
+height, 8 pt default stack spacing and the wallpaper fallback. Rounded and serif designs use Inter.
+The rasterizer draws Latin and common punctuation, with a question mark for unsupported outlines.
+Confirm exact system typography, symbol bounds and system controls on the simulator or device.
 
 ## Validation
 
@@ -56,6 +109,15 @@ Then deploy the app again so the server accepts what the phone accepts.
 cd integrations/executor-orbit
 npm install --no-package-lock
 npm run check   # schema in sync, type check, node tests
+```
+
+The check and deploy scripts build `preview/catalog.json` from the binding and icon catalogs.
+To regenerate the advance tables and compressed outlines with [Inter 4.1](https://github.com/rsms/inter/releases/tag/v4.1)
+([SIL Open Font License](preview/INTER-LICENSE.txt)), run the following in this directory.
+
+```sh
+curl -fLO https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip
+uv run --with fonttools==4.61.1 scripts/inter.py Inter-4.1.zip
 ```
 
 ## Deploy
