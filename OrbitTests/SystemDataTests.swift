@@ -183,6 +183,47 @@ struct WeatherDataTests {
         #expect(points["weather.high"]?.expiresAt == Date(timeIntervalSince1970: 1_765_580_400))
     }
 
+    @Test func dailyExtremesFollowLocalMidnightOnAPhoneInAnotherZone() async throws {
+        let json = """
+        {"latitude":50.12,"longitude":10.34,"timezone":"Europe/Berlin","utc_offset_seconds":3600,
+         "hourly":{"time":[1770303600],"temperature_2m":[10],"weather_code":[1],"is_day":[1]},
+         "daily":{"time":[1770246000,1770332400],"temperature_2m_max":[11,9],"temperature_2m_min":[7,6],
+                  "precipitation_probability_max":[20,35],"sunrise":[1770276000,1770362400],"sunset":[1770305100,1770391500]}}
+        """
+        let now = Fixtures.date("2026-02-05T16:10:00+01:00")
+        let midnight = Fixtures.date("2026-02-06T00:00:00+01:00")
+        let client = WeatherClient { _ in Data(json.utf8) }
+        let report = try await client.report(latitude: 50.12, longitude: 10.34, at: now)
+        let zone = try #require(TimeZone(identifier: "America/New_York"))
+        let today = WeatherData.points(report, at: now, timeZone: zone)
+        #expect(today["weather.high"]?.value == .number(11))
+        #expect(today["weather.low"]?.value == .number(7))
+        #expect(today["weather.low"]?.expiresAt == midnight)
+        let tomorrow = WeatherData.points(report, at: midnight, timeZone: zone)
+        #expect(tomorrow["weather.high"]?.value == .number(9))
+        #expect(tomorrow["weather.low"]?.value == .number(6))
+    }
+
+    @Test func dailyForecastUsesLocalMidnightWhenTheOffsetChanges() throws {
+        let json = """
+        {"latitude":50.12,"longitude":10.34,"timezone":"Europe/Berlin","utc_offset_seconds":3600,
+         "hourly":{"time":[],"temperature_2m":[],"weather_code":[],"is_day":[]},
+         "daily":{"time":[1774738800,1774825200],"temperature_2m_max":[11,9],"temperature_2m_min":[7,6],
+                  "precipitation_probability_max":[20,35],"sunrise":[null,null],"sunset":[null,null]}}
+        """
+        let now = Fixtures.date("2026-03-29T00:00:00+01:00")
+        let midnight = Fixtures.date("2026-03-30T00:00:00+02:00")
+        var report = try WeatherData.decode(Data(json.utf8), fetchedAt: now)
+        let before = WeatherData.points(report, at: midnight.addingTimeInterval(-1))
+        #expect(before["weather.low"]?.value == .number(7))
+        #expect(before["weather.high"]?.expiresAt == midnight)
+        let after = WeatherData.points(report, at: midnight)
+        #expect(after["weather.high"]?.value == .number(9))
+        #expect(after["weather.low"]?.value == .number(6))
+        report.days.removeLast()
+        #expect(WeatherData.points(report, at: midnight)["weather.low"] == nil)
+    }
+
     @Test func missingValuesAndDatesOutsideTheReport() throws {
         let report = try report()
         let lastHour = WeatherData.points(report, at: Date(timeIntervalSince1970: 1_765_537_300), locale: Locale(identifier: "en_US"))
@@ -230,6 +271,8 @@ struct WeatherDataTests {
     @Test func roundsCoordinatesInTheRequest() {
         let url = WeatherData.forecastURL(latitude: 52.520_8, longitude: 13.409_5).absoluteString
         #expect(url.contains("latitude=52.52&longitude=13.41"))
+        #expect(url.contains("timezone=auto"))
+        #expect(url.contains("temperature_2m_max,temperature_2m_min"))
         #expect(url.hasPrefix("https://api.open-meteo.com/v1/forecast?"))
     }
 

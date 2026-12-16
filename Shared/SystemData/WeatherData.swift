@@ -16,6 +16,7 @@ public struct WeatherReport: Codable, Hashable, Sendable {
         public var precipitation: Double?
         public var sunrise: Date?
         public var sunset: Date?
+        var end: Date?
     }
 
     public var latitude: Double
@@ -84,6 +85,13 @@ public enum WeatherData {
         var longitude: Double
         var hourly: Hourly
         var daily: Daily
+        var timezone: String?
+        var utcOffsetSeconds: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case latitude, longitude, hourly, daily, timezone
+            case utcOffsetSeconds = "utc_offset_seconds"
+        }
     }
 
     public static func decode(_ data: Data, fetchedAt: Date) throws -> WeatherReport {
@@ -98,13 +106,23 @@ public enum WeatherData {
                                isDay: at(hourly.isDay, index) != 0,
                                precipitation: at(hourly.precipitationProbability ?? [], index))
         }
+        // Open-Meteo uses the request's fixed UTC offset for every daily timestamp, even across a DST change.
+        let offset = response.utcOffsetSeconds.flatMap(TimeZone.init(secondsFromGMT:))
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = response.timezone.flatMap(TimeZone.init(identifier:)) ?? offset ?? .gmt
+        var api = local
+        api.timeZone = offset ?? local.timeZone
         let days = daily.time.indices.map { index in
-            WeatherReport.Day(start: Date(timeIntervalSince1970: daily.time[index]),
-                              high: at(daily.temperature2mMax, index),
-                              low: at(daily.temperature2mMin, index),
-                              precipitation: at(daily.precipitationProbabilityMax, index),
-                              sunrise: at(daily.sunrise, index).map(Date.init(timeIntervalSince1970:)),
-                              sunset: at(daily.sunset, index).map(Date.init(timeIntervalSince1970:)))
+            let timestamp = Date(timeIntervalSince1970: daily.time[index])
+            let date = api.dateComponents([.year, .month, .day], from: timestamp)
+            let start = local.date(from: date) ?? timestamp
+            return WeatherReport.Day(start: start,
+                                     high: at(daily.temperature2mMax, index),
+                                     low: at(daily.temperature2mMin, index),
+                                     precipitation: at(daily.precipitationProbabilityMax, index),
+                                     sunrise: at(daily.sunrise, index).map(Date.init(timeIntervalSince1970:)),
+                                     sunset: at(daily.sunset, index).map(Date.init(timeIntervalSince1970:)),
+                                     end: local.dateInterval(of: .day, for: start)?.end)
         }
         return WeatherReport(latitude: response.latitude, longitude: response.longitude, fetchedAt: fetchedAt,
                              hours: hours, days: days)
@@ -134,7 +152,7 @@ public enum WeatherData {
         }
         if let index = report.days.lastIndex(where: { $0.start <= date }) {
             let day = report.days[index]
-            let end = index + 1 < report.days.count ? report.days[index + 1].start : day.start.addingTimeInterval(86_400)
+            let end = index + 1 < report.days.count ? report.days[index + 1].start : day.end ?? day.start.addingTimeInterval(86_400)
             if date < end {
                 temperature("weather.high", day.high, expiresAt: end)
                 temperature("weather.low", day.low, expiresAt: end)
