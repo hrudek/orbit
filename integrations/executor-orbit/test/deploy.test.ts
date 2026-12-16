@@ -42,3 +42,18 @@ test("the deploy set ships every widget recipe unchanged, and the skill lists ea
   for (const [, file] of skill.matchAll(/file: "(recipes\/[\w-]+\.json)"/g)) assert.ok(recipes.some(f => f.path.endsWith(file)), file);
   assert.ok(!skill.includes("docs/examples"), "the skill points at the repository instead of its reference files");
 });
+
+test("the skill's reference files ship, are each named in SKILL.md and fit one tool response", () => {
+  const files: { path: string; content: string }[] = JSON.parse(execFileSync(process.execPath, ["scripts/deploy-files.mjs"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+  const skill = readFileSync("skills/orbit-app/SKILL.md", "utf8");
+  const references = files.filter(f => f.path.startsWith("skills/orbit-app/references/"));
+  assert.deepEqual(references.map(f => f.path.split("/").at(-1)).sort(), ["actions.md", "data-keys.md", "harness.md", "web-page.md"]);
+  for (const { path, content } of references) {
+    const name = path.replace("skills/orbit-app/", "");
+    assert.ok(skill.includes(`| \`${name}\` |`), `${name} is missing from the reference table`);
+    assert.ok(skill.includes(`file: "${name}"`), `${name} has no skills() call`);
+    assert.ok(content.length < 50_000, `${name} has ${content.length} characters`);
+  }
+  for (const [, file] of skill.matchAll(/file: "(references\/[\w-]+\.md)"/g)) assert.ok(references.some(f => f.path.endsWith(file)), file);
+  assert.ok(skill.length < 75_000, `SKILL.md has ${skill.length} characters`);
+});

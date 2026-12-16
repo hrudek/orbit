@@ -15,7 +15,9 @@ Agents learn to build Orbit apps from the packaged skill
 `skills({ app: "orbit", name: "orbit-app" })`: an Orbit app is its own Executor app named
 `Orbit · <Name>` with `orbit.json` and `ui/index.html` (the package section of `docs/miniapp-format.md`),
 the format, the `window.orbit` bridge, design rules for the iPhone and the unfolded Duo, a test harness
-with a mock bridge, deploying and reporting. `validate({ files })` checks such a package as the phone
+with a mock bridge, deploying and reporting. The page, harness, data-key and action references ship as
+`skills/orbit-app/references/*.md` and the widget recipes as `skills/orbit-app/recipes/*.json`, read with
+the `skills` tool's `file`. `validate({ files })` checks such a package as the phone
 assembles it, with the design lint ([`package.ts`](package.ts)). How the iOS app talks to Executor is in
 [IOS-CLIENT.md](IOS-CLIENT.md).
 

@@ -154,12 +154,25 @@ test("the Kalenderblatt example shows this week from Monday with today on a pill
     }
   }
   const medium = layout(kalender.widgets.systemMedium, "m", samples({}, {}, "2027-01-01T10:00:00+01:00"), { w: 332, h: 138 });
-  const strip = medium.children[1].children[1].children[0];
+  const strip = medium.children[2].children[1].children[0];
   assert.deepEqual(strip.children.map((cell) => texts(cell).join(" ")), ["Mo 28", "Di 29", "Mi 30", "Do 31", "Fr 1", "Sa 2", "So 3"]);
   assert.deepEqual(strip.children.map((cell) => `${cell.node.background} ${cell.node.color}`).filter((_, i) => [3, 4, 6].includes(i)), [
     "#1E1E2E #CDD6F4", "#CBA6F7 #1E1E2E", "#1E1E2E #F38BA8",
   ]);
   assert.deepEqual(texts(medium.children[0]), ["Januar 2027", "KW 53"]);
+});
+
+test("the Kalenderblatt's month grid starts on the Monday before the 1st and mutes the neighbouring months", () => {
+  const kalender = JSON.parse(readFileSync("../../docs/examples/kalenderblatt.miniapp.json", "utf8"));
+  // Friday, January 1, 2027: the grid opens on Monday, December 28, and ends on Sunday, February 7.
+  const large = layout(kalender.widgets.systemLarge, "l", samples({}, {}, "2027-01-01T10:00:00+01:00"), { w: 332, h: 350 });
+  const cells = large.children[2].children.flatMap((row) => row.children);
+  assert.equal(cells.length, 42);
+  assert.deepEqual(cells.slice(0, 7).map((cell) => texts(cell).join(" ")), ["28", "29", "30", "31", "1", "2", "3"]);
+  assert.deepEqual(texts(cells[41]), ["7"]);
+  const color = (i: number) => cells[i].children.at(-1)!.node.color;
+  assert.deepEqual([0, 3, 4, 5, 6, 41].map(color), ["#7F849C", "#7F849C", "#1E1E2E", "#CDD6F4", "#F38BA8", "#7F849C"]);
+  assert.deepEqual(cells.map((cell, i) => cell.children.length === 2 ? i : -1).filter((i) => i >= 0), [4]);
 });
 
 test("a switch draws missing when its value has no data, and default as before without one", () => {
