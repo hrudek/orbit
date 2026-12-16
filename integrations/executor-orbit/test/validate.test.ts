@@ -226,7 +226,6 @@ test("revision 2.3: accepts the Catppuccin weather widget, checks icons and swit
   assert.deepEqual(widget({ type: "icon", name: "clowd" }), [
     { path: "widgets.systemSmall.name", message: 'unknown icon "clowd"; see docs/icons/icons.json' },
   ]);
-  // thin, light and duotone are no longer in icons.json: accepted and drawn as the default weight.
   assert.deepEqual(widget({ type: "icon", name: "weather.rain", weight: "thin" }), []);
   assert.deepEqual(widget({ type: "icon", name: "sun", weight: "bold" }), []);
   assert.deepEqual(widget({ type: "icon", name: "weather.rain", weight: "regular" }), [
@@ -367,7 +366,6 @@ test("a component tree nests at most 12 levels and holds at most 400 components,
     return performance.now() - start;
   };
   assert.deepEqual(check(nested(12), "layout"), []);
-  // Only stacks: the schema's oneOf walked their children twice per level, about 300 ms at this depth.
   let stacks: Record<string, unknown> = { type: "text", text: "x" };
   for (let level = 1; level < 12; level++) stacks = { type: level % 2 ? "vstack" : "hstack", children: [stacks] };
   assert.ok(timed(() => assert.deepEqual(check(stacks, "widgets"), [])) < 100);

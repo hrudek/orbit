@@ -38,9 +38,8 @@ for (const { $ref } of (schema.$defs.node as { oneOf: { $ref: string }[] }).oneO
 
 const shallow = structuredClone(schema);
 shallow.$defs.node = { type: "object", required: ["type"], properties: { type: { type: "string" } } };
-// The schema's node is a oneOf, and without short-circuiting the validator walks a stack's children for every
-// branch that has children (stack and form), which doubles the work per level. Picking the definition by type walks
-// each child once.
+// Without short-circuiting, @cfworker/json-schema validates every oneOf branch of node, and stack and form both walk
+// children: twice the work per level. Picking the definition by type walks each child once.
 const byType = (root: ManifestSchema): ManifestSchema => {
   const copy = structuredClone(root);
   copy.$defs.node = {

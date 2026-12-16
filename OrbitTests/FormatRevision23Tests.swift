@@ -125,7 +125,6 @@ struct FormatRevision23Tests {
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "clowd"}"#) == [
             "widgets.systemSmall.name: unknown icon \"clowd\"; see docs/icons/icons.json",
         ])
-        // thin, light and duotone are no longer in icons.json: accepted and drawn as the default weight.
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "weather.rain", "weight": "thin"}"#).isEmpty)
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "sun", "weight": "bold"}"#).isEmpty)
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "weather.rain", "weight": "regular"}"#) == [

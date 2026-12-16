@@ -6,7 +6,6 @@ import Testing
 /// Apple-only: needs SwiftUI to lay out views (project.yml's OrbitTests target).
 @MainActor
 struct MiniAppRendererTests {
-    /// Records the layout priority SwiftUI reports for each subview.
     private final class Priorities: @unchecked Sendable {
         var values: [Double] = []
     }
