@@ -47,9 +47,7 @@ final class OrbitModel {
         let stored = miniAppStore.all()
         miniApps = stored
         shortcuts = shortcutStore.all()
-        var pins = demoMode ? AppPinStore.demo : AppPinStore().load(migrating: stored)
-        pins.removeWidgetOnly(stored)
-        self.pins = pins
+        pins = demoMode ? AppPinStore.demo : AppPinStore().load(migrating: stored)
         snapshot = snapshotStore.load()
         executor = ExecutorService(store: KeychainExecutorCredentialStore(), clientVersion: Bundle.main.marketingVersion)
         let live = LiveSystemDataReaders(health: health)
@@ -151,6 +149,9 @@ final class OrbitModel {
 
     private func miniAppsChanged() {
         miniApps = miniAppStore.all()
+        let pinned = pins
+        pins.removeWidgetOnly(miniApps)
+        if pins != pinned { savePins() }
         actions.prune(keeping: Set(miniApps.map(\.id)))
         WidgetCenter.shared.reloadAllTimelines()
         sendToWatch()

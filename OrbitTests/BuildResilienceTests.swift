@@ -249,7 +249,7 @@ struct BuildResilienceTests {
         t3.synced = try app()
         await queue.checkArrivals()
         #expect(build.state == .done)
-        #expect(build.title == "Hallo")
+        #expect(build.title == "Hello")
     }
 
     @Test func aDroppedConnectionInTheBackgroundPausesAndResumesWhenActive() async {
@@ -328,7 +328,7 @@ struct BuildResilienceTests {
     @Test func theFileStoreRoundTrips() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("builds-\(UUID().uuidString).json")
         let store = BuildFileStore(url: url)
-        let record = BuildRecord(id: UUID(), instruction: "x", original: try app(), title: "Hallo", route: .agent,
+        let record = BuildRecord(id: UUID(), instruction: "x", original: try app(), title: "Hello", route: .agent,
                                  agentTask: AgentTask(threadID: "t", title: "t", link: nil, status: "running", createdAt: .now),
                                  startedAt: Date(timeIntervalSince1970: 1_000))
         store.save([record])

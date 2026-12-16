@@ -10,6 +10,6 @@
   "widgets": {},
   "web": {
     "bridgeVersion": 1,
-    "html": "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>body{font:20px system-ui;text-align:center;padding:48px}</style></head><body><h1>Hallo Web</h1><p id=\"t\"></p><script>document.getElementById('t').textContent=new Date().toLocaleTimeString();</script></body></html>"
+    "html": "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>body{font:20px system-ui;text-align:center;padding:48px}</style></head><body><h1>Hello Web</h1><p id=\"t\"></p><script>document.getElementById('t').textContent=new Date().toLocaleTimeString();</script></body></html>"
   }
 }

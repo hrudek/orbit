@@ -24,7 +24,7 @@ struct ManifestTests {
          "layout": {"type": "vstack", "spacing": 4, "alignment": "leading", "padding": 8, "color": "secondary", "children": [
            {"type": "hstack", "children": []},
            {"type": "zstack", "expand": true, "children": []},
-           {"type": "text", "text": "Hallo", "style": "title", "weight": "bold", "lineLimit": 1},
+           {"type": "text", "text": "Hello", "style": "title", "weight": "bold", "lineLimit": 1},
            {"type": "number", "value": "health.steps.today", "format": "decimal"},
            {"type": "ring", "value": 3, "goal": 4, "lineWidth": 6, "size": 40},
            {"type": "gauge", "value": "health.steps.today", "goal": 100, "text": "x", "symbol": "star"},
@@ -147,7 +147,7 @@ struct ManifestTests {
         {"formatVersion": 1, "id": "x", "name": "X", "symbol": "star", "tint": "nope", "version": 1,
          "summary": 3, "dataBindings": "health.steps.today",
          "layout": {"type": "vstack", "spacing": "wide", "alignment": "middle", "color": "chartreuse", "children": [
-           {"type": "text", "text": "Hallo", "style": "huge", "weight": "light", "lineLimit": "two"},
+           {"type": "text", "text": "Hello", "style": "huge", "weight": "light", "lineLimit": "two"},
            {"type": "number", "value": 3, "format": "fancy"},
            {"type": "sparkline", "values": [1, 2]},
            {"type": "text", "style": "body"},
@@ -167,7 +167,7 @@ struct ManifestTests {
         }
         #expect(stack.spacing == nil && stack.alignment == nil)
         #expect(stack.children.map(\.content) == [
-            .text(.init(text: "Hallo")),
+            .text(.init(text: "Hello")),
             .number(.init(value: .constant(3))),
             .unknown("sparkline"),
             .invalid(type: "text", reason: "missing text"),

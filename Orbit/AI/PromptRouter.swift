@@ -105,7 +105,7 @@ enum PromptRouter {
     }
 
     static func namesExactly(_ words: [String], _ refs: [MiniAppRef]) -> Bool {
-        let articles: Set<String> = ["the", "a", "an", "my", "die", "der", "das", "den", "dem", "des", "mein", "meine", "meinen"]
+        let articles = Set(["the", "a", "an", "my"]).union(germanArticles)
         let bare = words.filter { !articles.contains($0) }
         return refs.contains { PromptWords($0.name).all == bare }
     }
@@ -185,6 +185,8 @@ enum PromptRouter {
         let lead = words.all.prefix { politeWords.contains($0) }.count
         return !(lead < words.all.count && buildVerbs.contains(words.all[lead]))
     }
+
+    static let germanArticles: Set<String> = ["die", "der", "das", "den", "dem", "des", "mein", "meine", "meinen"]
 
     static let modalWords: Set<String> = Set(["can", "could", "would", "will"]).union(germanModalWords)
 

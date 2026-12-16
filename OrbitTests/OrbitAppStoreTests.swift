@@ -7,7 +7,7 @@ private enum Apps {
     static let otherExecutorID = "app_0b7d1c3e-5a2f-4e6b-8c9d-1a2b3c4d5e6f"
     static let otherID = "0b7d1c3e-5a2f-4e6b-8c9d-1a2b3c4d5e6f"
 
-    static func files(script: String = "n.textContent = 1", name: String = "Wasser") -> [ExecutorSourceFile] {
+    static func files(script: String = "n.textContent = 1", name: String = "Water") -> [ExecutorSourceFile] {
         let manifest: JSONValue = [
             "formatVersion": 2, "name": .string(name), "symbol": "drop", "tint": "blue", "version": 1,
             "dataBindings": [], "widgets": [:], "web": ["bridgeVersion": 1],
@@ -15,7 +15,7 @@ private enum Apps {
         let orbit: JSONValue = ["package": ["formatVersion": 1], "manifest": manifest]
         return [
             .text(path: "index.ts", content: OrbitPackage.defaultIndex),
-            .text(path: "package.json", content: #"{"name":"orbit-wasser","private":true}"#),
+            .text(path: "package.json", content: #"{"name":"orbit-water","private":true}"#),
             .text(path: "orbit.json", content: String(decoding: try! orbit.encoded(), as: UTF8.self)),
             .text(path: "ui/index.html", content: #"<!DOCTYPE html><html><body><p id="n"></p><script src="/app.js"></script></body></html>"#),
             .text(path: "ui/public/app.js", content: script),
@@ -32,7 +32,7 @@ private enum Apps {
     }
 
     static func install(_ deployment: String, app: String = executorID) -> OrbitInstall {
-        OrbitInstall(organization: "hrudek", executorAppID: app, slug: "orbit-wasser", deploymentID: deployment, sourceCommit: "c-\(deployment)")
+        OrbitInstall(organization: "hrudek", executorAppID: app, slug: "orbit-water", deploymentID: deployment, sourceCommit: "c-\(deployment)")
     }
 }
 
@@ -143,12 +143,12 @@ struct OrbitAppStoreTests {
         #expect(throws: OrbitAppStore.Failure.invalidDeploymentID("../dpl_2")) {
             try box.store.install(Apps.files(), as: Apps.install("../dpl_2"))
         }
-        #expect(throws: OrbitAppStore.Failure.invalidAppID("app_wasser")) {
-            try box.store.install(Apps.files(), as: Apps.install("dpl_2", app: "app_wasser"))
+        #expect(throws: OrbitAppStore.Failure.invalidAppID("app_water")) {
+            try box.store.install(Apps.files(), as: Apps.install("dpl_2", app: "app_water"))
         }
         #expect(box.packages() == ["current.json", "dpl_1.pkg"])
         #expect(box.store.current(Apps.id) == live)
-        #expect(box.store.manifests.manifest(id: Apps.id)?.name == "Wasser")
+        #expect(box.store.manifests.manifest(id: Apps.id)?.name == "Water")
     }
 
     @Test func theSameDeploymentWithOtherContentDoesNotOverwriteTheLivePackage() throws {
@@ -188,7 +188,7 @@ struct OrbitAppStoreTests {
         let staged = try box.store.stage(Apps.files(name: "Neu"), as: Apps.install("dpl_2"))
         try box.store.writeRecord(staged)
         #expect(box.store.current(Apps.id) == staged.app)
-        #expect(box.store.manifests.manifest(id: Apps.id)?.name == "Wasser")
+        #expect(box.store.manifests.manifest(id: Apps.id)?.name == "Water")
         box.store.reconcile()
         #expect(box.store.manifests.manifest(id: Apps.id) == staged.app.manifest)
         #expect(box.files() == ["current.json", staged.packageName])

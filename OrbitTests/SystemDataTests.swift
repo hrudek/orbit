@@ -10,7 +10,7 @@ struct CalendarDataTests {
 
     func event(_ title: String, _ start: String, _ end: String, allDay: Bool = false) -> CalendarEvent {
         CalendarEvent(title: title, start: Fixtures.date(start), end: Fixtures.date(end), isAllDay: allDay,
-                      location: title == "Arzt" ? "Praxis" : nil, calendar: "Privat", color: "#FF2D55")
+                      location: title == "Doctor" ? "Practice" : nil, calendar: "Personal", color: "#FF2D55")
     }
 
     func values(_ events: [CalendarEvent], at date: String) -> [String: DataValue] {
@@ -19,18 +19,18 @@ struct CalendarDataTests {
 
     @Test func nextEventsSkipEndedAndAllDayEvents() {
         let events = [
-            event("Frühstück", "2026-12-12T07:00:00Z", "2026-12-12T08:00:00Z"),
-            event("Urlaub", "2026-12-11T23:00:00Z", "2026-12-12T23:00:00Z", allDay: true),
-            event("Arzt", "2026-12-12T15:00:00Z", "2026-12-12T16:00:00Z"),
-            event("Kino", "2026-12-12T19:00:00Z", "2026-12-12T21:00:00Z"),
+            event("Breakfast", "2026-12-12T07:00:00Z", "2026-12-12T08:00:00Z"),
+            event("Vacation", "2026-12-11T23:00:00Z", "2026-12-12T23:00:00Z", allDay: true),
+            event("Doctor", "2026-12-12T15:00:00Z", "2026-12-12T16:00:00Z"),
+            event("Cinema", "2026-12-12T19:00:00Z", "2026-12-12T21:00:00Z"),
             event("Sport", "2026-12-13T09:00:00Z", "2026-12-13T10:00:00Z"),
-            event("Später", "2026-12-14T09:00:00Z", "2026-12-14T10:00:00Z"),
+            event("Later", "2026-12-14T09:00:00Z", "2026-12-14T10:00:00Z"),
         ]
         let values = values(events, at: "2026-12-12T13:05:00Z")
-        #expect(values["calendar.next.title"] == .text("Arzt"))
-        #expect(values["calendar.next.location"] == .text("Praxis"))
+        #expect(values["calendar.next.title"] == .text("Doctor"))
+        #expect(values["calendar.next.location"] == .text("Practice"))
         #expect(values["calendar.next.color"] == .text("#FF2D55"))
-        #expect(values["calendar.next2.title"] == .text("Kino"))
+        #expect(values["calendar.next2.title"] == .text("Cinema"))
         #expect(values["calendar.next3.title"] == .text("Sport"))
         #expect(values["calendar.next2.location"] == nil)
         #expect(values["calendar.today.count"] == .number(4))
@@ -65,7 +65,7 @@ struct CalendarDataTests {
     }
 
     @Test func valuesExpireAtTheNextChange() {
-        let events = [event("Arzt", "2026-12-12T15:00:00Z", "2026-12-12T16:00:00Z")]
+        let events = [event("Doctor", "2026-12-12T15:00:00Z", "2026-12-12T16:00:00Z")]
         let points = CalendarData.points(events, at: Fixtures.date("2026-12-12T13:00:00Z"), calendar: calendar)
         #expect(points["calendar.next.title"]?.expiresAt == Fixtures.date("2026-12-12T15:00:00Z"))
         let evening = CalendarData.points(events, at: Fixtures.date("2026-12-12T20:00:00Z"), calendar: calendar)
@@ -84,22 +84,22 @@ struct ReminderDataTests {
 
     @Test func overdueAndTodayCounts() {
         let reminders = [
-            ReminderItem(title: "Gestern", due: Fixtures.date("2026-12-10T23:00:00Z"), dueHasTime: false, list: "Privat"),
-            ReminderItem(title: "Heute ohne Zeit", due: Fixtures.date("2026-12-11T23:00:00Z"), dueHasTime: false, list: "Privat"),
-            ReminderItem(title: "Heute früh", due: Fixtures.date("2026-12-12T08:00:00Z"), dueHasTime: true, list: "Arbeit"),
-            ReminderItem(title: "Heute abend", due: Fixtures.date("2026-12-12T18:00:00Z"), dueHasTime: true, list: "Arbeit"),
-            ReminderItem(title: "Morgen", due: Fixtures.date("2026-12-13T08:00:00Z"), dueHasTime: true, list: "Arbeit"),
-            ReminderItem(title: "Irgendwann", due: nil, dueHasTime: false, list: "Privat"),
+            ReminderItem(title: "Yesterday", due: Fixtures.date("2026-12-10T23:00:00Z"), dueHasTime: false, list: "Personal"),
+            ReminderItem(title: "Today without time", due: Fixtures.date("2026-12-11T23:00:00Z"), dueHasTime: false, list: "Personal"),
+            ReminderItem(title: "Early today", due: Fixtures.date("2026-12-12T08:00:00Z"), dueHasTime: true, list: "Work"),
+            ReminderItem(title: "Tonight", due: Fixtures.date("2026-12-12T18:00:00Z"), dueHasTime: true, list: "Work"),
+            ReminderItem(title: "Tomorrow", due: Fixtures.date("2026-12-13T08:00:00Z"), dueHasTime: true, list: "Work"),
+            ReminderItem(title: "Someday", due: nil, dueHasTime: false, list: "Personal"),
         ]
         let points = ReminderData.points(reminders, at: now, calendar: calendar)
         let values = points.mapValues(\.value)
         #expect(values["reminders.open.count"] == .number(6))
         #expect(values["reminders.today.count"] == .number(4))
         #expect(values["reminders.overdue.count"] == .number(2))
-        #expect(values["reminders.next.title"] == .text("Gestern"))
-        #expect(values["reminders.next2.title"] == .text("Heute ohne Zeit"))
-        #expect(values["reminders.next3.title"] == .text("Heute früh"))
-        #expect(values["reminders.next3.list"] == .text("Arbeit"))
+        #expect(values["reminders.next.title"] == .text("Yesterday"))
+        #expect(values["reminders.next2.title"] == .text("Today without time"))
+        #expect(values["reminders.next3.title"] == .text("Early today"))
+        #expect(values["reminders.next3.list"] == .text("Work"))
         #expect(points["reminders.overdue.count"]?.expiresAt == Fixtures.date("2026-12-12T18:00:00Z"))
     }
 
@@ -120,7 +120,7 @@ struct BirthdayDataTests {
         let birthdays = [
             Birthday(name: "Neujahr", month: 1, day: 2, year: 1990),
             Birthday(name: "Silvester", month: 12, day: 31),
-            Birthday(name: "Gestern", month: 12, day: 19, year: 1980),
+            Birthday(name: "Yesterday", month: 12, day: 19, year: 1980),
             Birthday(name: "Februar", month: 2, day: 1),
         ]
         let result = upcoming(birthdays, at: "2026-12-20T10:00:00Z")
@@ -131,7 +131,7 @@ struct BirthdayDataTests {
     }
 
     @Test func todayCountsAndUsesTheLocalDay() {
-        let result = upcoming([Birthday(name: "Heute", month: 12, day: 20, year: 2000)], at: "2026-12-19T23:30:00Z")
+        let result = upcoming([Birthday(name: "Today", month: 12, day: 20, year: 2000)], at: "2026-12-19T23:30:00Z")
         #expect(result.first?.days == 0)
         #expect(result.first?.age == 26)
     }
@@ -143,7 +143,7 @@ struct BirthdayDataTests {
         #expect(common.first?.age == 27)
         let leap = upcoming(leapling, at: "2028-02-20T10:00:00Z")
         #expect(leap.first?.date == Fixtures.date("2028-02-28T23:00:00Z"))
-        #expect(upcoming([Birthday(name: "Ungültig", month: 4, day: 31)], at: "2027-04-20T10:00:00Z").isEmpty)
+        #expect(upcoming([Birthday(name: "Invalid", month: 4, day: 31)], at: "2027-04-20T10:00:00Z").isEmpty)
     }
 
     @Test func pointsListTheFirstThree() {
@@ -264,8 +264,8 @@ struct SystemRegistryTests {
         let calendar = Calendar(identifier: .gregorian)
         let events = (0..<4).map {
             CalendarEvent(title: "E\($0)", start: now.addingTimeInterval(Double($0) * 3600 - 1800),
-                          end: now.addingTimeInterval(Double($0) * 3600 + 1800), location: "Ort", calendar: "Privat", color: "#FFFFFF")
-        } + [CalendarEvent(title: "Später", start: now.addingTimeInterval(7200), end: now.addingTimeInterval(9000), calendar: "Privat")]
+                          end: now.addingTimeInterval(Double($0) * 3600 + 1800), location: "Place", calendar: "Personal", color: "#FFFFFF")
+        } + [CalendarEvent(title: "Later", start: now.addingTimeInterval(7200), end: now.addingTimeInterval(9000), calendar: "Personal")]
         let reminders = (0..<4).map { ReminderItem(title: "R\($0)", due: now.addingTimeInterval(Double($0) * 3600), dueHasTime: true, list: "L") }
         let birthdays = (1...4).map { Birthday(name: "B\($0)", month: 12, day: 13 + $0, year: 1990) }
         let sources: [SystemDataKey.Source: [String: DataPoint]] = [

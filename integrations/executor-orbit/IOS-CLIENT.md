@@ -155,7 +155,7 @@ The result (the JSON in the MCP result's content) wraps the tool's value:
 { "status": "completed",
   "execution": { "ok": true,
     "value": { "path": "tools.executor.appManagement.list", "ok": true,
-      "value": [ { "id": "app_fec556c2-…", "slug": "orbit-wasser", "name": "Orbit · Wasser", "activeVersion": "…" } ] } } }
+      "value": [ { "id": "app_fec556c2-…", "slug": "orbit-water", "name": "Orbit · Water", "activeVersion": "…" } ] } } }
 ```
 
 Read `execution.value.ok`; on `false` the call failed and `execution.value.error.response` has

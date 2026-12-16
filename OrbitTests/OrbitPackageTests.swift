@@ -12,7 +12,7 @@ private enum Packages {
     }
 
     static let webManifest: JSONValue = [
-        "formatVersion": 2, "name": "Wasser", "symbol": "drop", "tint": "blue", "version": 1,
+        "formatVersion": 2, "name": "Water", "symbol": "drop", "tint": "blue", "version": 1,
         "dataBindings": [], "widgets": [:], "web": ["bridgeVersion": 1],
     ]
 
@@ -36,9 +36,9 @@ struct OrbitPackageIdentityTests {
     @Test func orbitIDIsTheExecutorUUID() {
         #expect(OrbitPackage.orbitID(executorAppID: "app_FEC556C2-2b1d-4a8e-9a43-3f0c2d7e5b11") == Packages.id)
         #expect(MiniAppValidator.isValidID(Packages.id))
-        #expect(OrbitPackage.orbitID(executorAppID: "app_wasser") == nil)
+        #expect(OrbitPackage.orbitID(executorAppID: "app_water") == nil)
         #expect(OrbitPackage.orbitID(executorAppID: Packages.id) == nil)
-        #expect(OrbitPackage.isOrbitSlug("orbit-wasser"))
+        #expect(OrbitPackage.isOrbitSlug("orbit-water"))
         #expect(!OrbitPackage.isOrbitSlug("orbit"))
     }
 }
@@ -69,7 +69,7 @@ struct OrbitPackageAssemblyTests {
         let assembled = try OrbitPackage.assemble(Packages.web(), id: Packages.id)
         #expect(assembled.manifest.id == Packages.id)
         #expect(assembled.manifest.web?.html == Packages.html)
-        #expect(assembled.manifest.name == "Wasser")
+        #expect(assembled.manifest.name == "Water")
         #expect(assembled.metadata == OrbitPackage.Metadata(build: Packages.build))
         #expect(assembled.publicFiles == [
             "/app.js": .init(data: Data("document.getElementById('n').textContent = 1".utf8), mimeType: "text/javascript; charset=utf-8"),
@@ -98,13 +98,13 @@ struct OrbitPackageAssemblyTests {
 
     @Test func splitWritesTheExecutorAppAroundTheManifest() throws {
         let manifest = try OrbitPackage.assemble(Packages.web(), id: Packages.id).manifest
-        let files = try OrbitPackage.split(manifest, packageName: "orbit-wasser", frameworkVersion: "0.0.1-beta.153",
+        let files = try OrbitPackage.split(manifest, packageName: "orbit-water", frameworkVersion: "0.0.1-beta.153",
                                            extraFiles: [.text(path: "ui/public/app.js", content: "1")])
         #expect(files.map(\.path) == ["index.ts", "package.json", "orbit.json", "ui/index.html", "ui/public/app.js"])
         #expect(files[0] == .text(path: "index.ts", content: OrbitPackage.defaultIndex))
         let (packageJSON, orbitJSON, html) = (files[1].content, files[2].content, files[3].content)
         #expect(try JSONValue.decode(Data(packageJSON.utf8)) == [
-            "name": "orbit-wasser", "private": true, "type": "module", "dependencies": ["apps": "0.0.1-beta.153"],
+            "name": "orbit-water", "private": true, "type": "module", "dependencies": ["apps": "0.0.1-beta.153"],
         ])
         let orbit = try JSONValue.decode(Data(orbitJSON.utf8))
         #expect(orbit["package"] == ["formatVersion": 1])
@@ -112,7 +112,7 @@ struct OrbitPackageAssemblyTests {
         #expect(orbit["manifest"]?["web"]?["html"] == nil)
         #expect(html == Packages.html)
 
-        let tools = try OrbitPackage.split(manifest, packageName: "orbit-wasser", frameworkVersion: "1",
+        let tools = try OrbitPackage.split(manifest, packageName: "orbit-water", frameworkVersion: "1",
                                            extraFiles: [.text(path: "index.ts", content: "tools"), .text(path: "package.json", content: "{}")])
         #expect(tools.first { $0.path == "index.ts" } == .text(path: "index.ts", content: "tools"))
         #expect(tools.first { $0.path == "package.json" } == .text(path: "package.json", content: "{}"))
@@ -122,7 +122,7 @@ struct OrbitPackageAssemblyTests {
         let manifest = try OrbitPackage.assemble(Packages.web(), id: Packages.id).manifest
         func split(_ extra: [ExecutorSourceFile]) -> OrbitPackage.Rejection? {
             do {
-                _ = try OrbitPackage.split(manifest, packageName: "orbit-wasser", frameworkVersion: "1", extraFiles: extra)
+                _ = try OrbitPackage.split(manifest, packageName: "orbit-water", frameworkVersion: "1", extraFiles: extra)
                 return nil
             } catch {
                 return error as? OrbitPackage.Rejection
@@ -175,7 +175,7 @@ struct OrbitPackageAssemblyTests {
     }
 
     @Test func rejectsIDOrHTMLInsideTheManifest() {
-        #expect(rejection(withManifest { $0["id"] = "wasser" }) == .manifestHasID)
+        #expect(rejection(withManifest { $0["id"] = "water" }) == .manifestHasID)
         #expect(rejection(withManifest { $0["web"] = ["bridgeVersion": 1, "html": "<html></html>"] }) == .manifestHasHTML)
     }
 

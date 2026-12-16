@@ -41,11 +41,11 @@ ui/public/**      optional text files the page loads: JS, CSS, JSON, SVG, …
   "package": { "formatVersion": 1 },
   "manifest": {
     "formatVersion": 2,
-    "name": "Packliste",
+    "name": "Packing List",
     "symbol": "suitcase",
     "tint": "teal",
     "version": 1,
-    "summary": "Was für die Reise noch fehlt",
+    "summary": "Still to pack for the trip",
     "dataBindings": [],
     "web": { "bridgeVersion": 1 },
     "widgets": {}
@@ -85,10 +85,10 @@ online: show a calm "Offline" hint when they fail, and keep the rest of the app 
 
 ### Names
 
-Name the Executor app `Orbit · <Name>`, such as `Orbit · Packliste`; Executor derives the slug
+Name the Executor app `Orbit · <Name>`, such as `Orbit · Packing List`; Executor derives the slug
 `orbit-packliste` from it, and only slugs starting with `orbit-` reach the phone. `<Name>` is the name
 the owner sees; keep `manifest.name` the same. `AppNameTaken` means the name is in use: if that app is
-the one you are asked to change, edit it (below); otherwise pick another name, such as `Orbit · Packliste 2`.
+the one you are asked to change, edit it (below); otherwise pick another name, such as `Orbit · Packing List 2`.
 
 ## 2. Create, change and deploy
 
@@ -101,7 +101,7 @@ Find the app first: `executor apps list` (or `tools.executor.appManagement.list`
 ```sh
 # New app: one directory per package, e.g. apps/packliste/app
 version="$(executor apps framework | jq -er .version)"   # the apps version for package.json
-executor apps create --name "Orbit · Packliste" --files ./app   # prints the app with its id
+executor apps create --name "Orbit · Packing List" --files ./app   # prints the app with its id
 executor apps source --app <app-id> | jq -r .revision.commit
 executor apps deploy --app <app-id> --commit <commit>
 
@@ -118,7 +118,7 @@ The CLI sends the whole directory: keep the harness, screenshots and other scrat
 
 **Without the CLI**, through `execute`: discover `context.get`, `framework.release` and
 `appManagement.create`, `source`, `commit`, `deploy` with `tools.search` and `tools.search.describe` first,
-then `tools.executor.appManagement.create({ path: { organization }, body: { name: "Orbit · Packliste", files } })`
+then `tools.executor.appManagement.create({ path: { organization }, body: { name: "Orbit · Packing List", files } })`
 and `deploy` with the same files; for a change, `appManagement.source` → edit the `files` in the same
 program → `commit` with `expected: source.revision.commit` → `deploy` with the new `revision.commit`.
 
@@ -238,7 +238,7 @@ own breakpoints.
 <!-- Form in a sheet: rows with fields, the action last and visible above the keyboard. -->
 <dialog class="orbit-sheet" id="add"><form method="dialog" class="orbit-stack">
   <div class="orbit-list"><label class="orbit-row">Titel <input class="orbit-input" name="title" required></label></div>
-  <button class="orbit-button">Hinzufügen</button>
+  <button class="orbit-button">Add</button>
 </form></dialog>
 ```
 
@@ -262,8 +262,8 @@ A compact reference, after the bundled Agenda app (`docs/examples/agenda.miniapp
 
 ```html
 <h1 class="orbit-title">Heute</h1>
-<h2 class="orbit-section-header">Erinnerungen</h2>
-<div class="orbit-list" id="reminders"><p class="orbit-row orbit-loading">Lädt …</p></div>
+<h2 class="orbit-section-header">Reminders</h2>
+<div class="orbit-list" id="reminders"><p class="orbit-row orbit-loading">Loading …</p></div>
 <script>
   const list = document.getElementById("reminders");
   const el = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text ?? "" });
@@ -280,8 +280,8 @@ A compact reference, after the bundled Agenda app (`docs/examples/agenda.miniapp
     try {
       const data = await orbit.data.get({ source: "reminders" });
       list.replaceChildren(...(data.items.length ? data.items.map(row)
-        : [el("div", "orbit-empty", data.access === "denied" ? "Erlaube Orbit den Zugriff in den Einstellungen." : "Alles erledigt.")]));
-    } catch { list.replaceChildren(el("div", "orbit-empty", "Gerade nicht erreichbar.")); }
+        : [el("div", "orbit-empty", data.access === "denied" ? "Allow Orbit access in Settings." : "All done.")]));
+    } catch { list.replaceChildren(el("div", "orbit-empty", "Not reachable right now.")); }
   }
   load(); orbit.data.subscribe(load);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
@@ -445,20 +445,20 @@ const mock = `
     "--orbit-safe-top": duo ? "24px" : "59px", "--orbit-safe-right": duo ? "56px" : "0px", "--orbit-safe-bottom": duo ? "20px" : "34px", "--orbit-safe-left": "0px" };
   for (const [k, v] of Object.entries(css)) document.documentElement.style.setProperty(k, v);
   document.documentElement.style.background = colors.background;
-  const calendars = [{ title: "Privat", color: "#34c759", default: true }, { title: "Arbeit", color: "#007aff", default: false }];
-  const lists = [{ title: "Erinnerungen", color: "#ff9500", default: true }, { title: "Einkauf", color: "#af52de", default: false }];
+  const calendars = [{ title: "Personal", color: "#34c759", default: true }, { title: "Work", color: "#007aff", default: false }];
+  const lists = [{ title: "Reminders", color: "#ff9500", default: true }, { title: "Groceries", color: "#af52de", default: false }];
   let nextId = 100;
   const events = [
-    { id: "e1", title: "Standup", start: iso(day(0, 9)), end: iso(day(0, 9, 15)), allDay: false, location: null, notes: null, calendar: "Arbeit", color: "#007aff", recurring: true },
-    { id: "e2", title: "Mittagessen mit Alex", start: iso(day(0, 12, 30)), end: iso(day(0, 13, 30)), allDay: false, location: "Café Mitte", notes: null, calendar: "Privat", color: "#34c759", recurring: false },
-    { id: "e3", title: "Zahnarzt", start: iso(day(1, 8)), end: iso(day(1, 9)), allDay: false, location: null, notes: "Karte mitnehmen", calendar: "Privat", color: "#34c759", recurring: false },
-    { id: "e4", title: "Urlaub", start: iso(day(3)), end: iso(day(5)), allDay: true, location: null, notes: null, calendar: "Privat", color: "#34c759", recurring: false },
+    { id: "e1", title: "Standup", start: iso(day(0, 9)), end: iso(day(0, 9, 15)), allDay: false, location: null, notes: null, calendar: "Work", color: "#007aff", recurring: true },
+    { id: "e2", title: "Lunch with Alex", start: iso(day(0, 12, 30)), end: iso(day(0, 13, 30)), allDay: false, location: "Corner Café", notes: null, calendar: "Personal", color: "#34c759", recurring: false },
+    { id: "e3", title: "Dentist", start: iso(day(1, 8)), end: iso(day(1, 9)), allDay: false, location: null, notes: "Bring the card", calendar: "Personal", color: "#34c759", recurring: false },
+    { id: "e4", title: "Urlaub", start: iso(day(3)), end: iso(day(5)), allDay: true, location: null, notes: null, calendar: "Personal", color: "#34c759", recurring: false },
   ];
   const reminders = [
-    { id: "r1", title: "Milch kaufen", notes: null, due: iso(day(0)), dueHasTime: false, priority: 0, list: "Einkauf", color: "#af52de", completed: false, completedAt: null },
-    { id: "r2", title: "Steuer abgeben", notes: "Belege im Ordner", due: iso(day(-1, 18)), dueHasTime: true, priority: 1, list: "Erinnerungen", color: "#ff9500", completed: false, completedAt: null },
-    { id: "r3", title: "Pflanzen gießen", notes: null, due: null, dueHasTime: null, priority: 0, list: "Erinnerungen", color: "#ff9500", completed: false, completedAt: null },
-    { id: "r4", title: "Paket abholen", notes: null, due: iso(day(-2)), dueHasTime: false, priority: 0, list: "Erinnerungen", color: "#ff9500", completed: true, completedAt: iso(day(-1, 10)) },
+    { id: "r1", title: "Buy milk", notes: null, due: iso(day(0)), dueHasTime: false, priority: 0, list: "Groceries", color: "#af52de", completed: false, completedAt: null },
+    { id: "r2", title: "File taxes", notes: "Receipts in the folder", due: iso(day(-1, 18)), dueHasTime: true, priority: 1, list: "Reminders", color: "#ff9500", completed: false, completedAt: null },
+    { id: "r3", title: "Water the plants", notes: null, due: null, dueHasTime: null, priority: 0, list: "Reminders", color: "#ff9500", completed: false, completedAt: null },
+    { id: "r4", title: "Pick up parcel", notes: null, due: iso(day(-2)), dueHasTime: false, priority: 0, list: "Reminders", color: "#ff9500", completed: true, completedAt: iso(day(-1, 10)) },
   ];
   const health = { "health.steps.today": 6843, "health.steps.goal": 10000, "health.steps.progress": 0.6843, "health.sleep.asleep": 26520, "health.heartRate.latest": 64, "health.restingHeartRate.latest": 56, "health.activeEnergyBurned.today": 412, "health.bodyMass.latest": 72.5 };
   const state = { access: { calendar: "granted", reminders: "granted", health: "requested" }, confirmDeletes: true, writes: [], closed: false, executor: {} };
@@ -507,7 +507,7 @@ const mock = `
   const remindersApi = {
     create(fields) {
       if (!fields || !fields.title) return fail("invalid_params", "title is required");
-      const list = lists.find((l) => l.title === (fields.list ?? "Erinnerungen"));
+      const list = lists.find((l) => l.title === (fields.list ?? "Reminders"));
       if (!list) return fail("not_found", "no such list");
       const r = { id: "r" + nextId++, title: fields.title, notes: fields.notes ?? null, due: toIso(fields.due ?? null),
         dueHasTime: fields.due ? !isDay(fields.due) : null, priority: fields.priority ?? 0, list: list.title, color: list.color,
@@ -533,7 +533,7 @@ const mock = `
   const calendarApi = {
     create(fields) {
       if (!fields || !fields.title || !fields.start) return fail("invalid_params", "title and start are required");
-      const cal = calendars.find((c) => c.title === (fields.calendar ?? "Privat"));
+      const cal = calendars.find((c) => c.title === (fields.calendar ?? "Personal"));
       if (!cal) return fail("not_found", "no such calendar");
       const allDay = fields.allDay ?? isDay(fields.start);
       const start = new Date(isDay(fields.start) ? fields.start + "T00:00:00" : fields.start);
@@ -696,10 +696,10 @@ process.exit(failed ? 1 : 0);
 to fail. For example:
 
 ```js
-await page.getByRole("button", { name: "Hinzufügen" }).click();
-await page.getByRole("textbox").fill("Zahnbürste");
+await page.getByRole("button", { name: "Add" }).click();
+await page.getByRole("textbox").fill("Toothbrush");
 await page.keyboard.press("Enter");
-if (!(await page.getByText("Zahnbürste").isVisible())) throw new Error("new item not shown");
+if (!(await page.getByText("Toothbrush").isVisible())) throw new Error("new item not shown");
 const writes = await page.evaluate(() => window.__orbitMock.writes);
 // Denied access must show an empty state, not an error:
 await page.evaluate(() => window.__orbitMock.setAccess("reminders", "denied"));
@@ -1512,19 +1512,19 @@ A declarative app (formatVersion 1) as `orbit.json`:
   "package": { "formatVersion": 1 },
   "manifest": {
     "formatVersion": 1,
-    "name": "Hallo Orbit",
+    "name": "Hello Orbit",
     "symbol": "sparkles",
     "tint": "indigo",
     "version": 1,
-    "summary": "Kam über Executor aufs Telefon.",
+    "summary": "Came to the phone through Executor.",
     "dataBindings": ["health.steps.today"],
     "layout": {
       "type": "vstack", "spacing": 16, "padding": 24,
       "children": [
         { "type": "symbol", "name": "sparkles", "size": 48, "color": "tint" },
-        { "type": "text", "text": "Hallo Orbit!", "style": "largeTitle", "weight": "bold" },
-        { "type": "text", "text": "Heute ist {date.now:weekday}, {date.now:time} Uhr.", "style": "title3", "color": "secondary" },
-        { "type": "text", "text": "{health.steps.today:number} Schritte bisher.", "style": "body" }
+        { "type": "text", "text": "Hello Orbit!", "style": "largeTitle", "weight": "bold" },
+        { "type": "text", "text": "Today is {date.now:weekday}, {date.now:time}.", "style": "title3", "color": "secondary" },
+        { "type": "text", "text": "{health.steps.today:number} steps so far.", "style": "body" }
       ]
     },
     "widgets": {
@@ -1533,11 +1533,11 @@ A declarative app (formatVersion 1) as `orbit.json`:
         "children": [
           { "type": "symbol", "name": "sparkles", "style": "title2", "color": "tint" },
           { "type": "spacer" },
-          { "type": "text", "text": "Hallo Orbit", "style": "headline" },
+          { "type": "text", "text": "Hello Orbit", "style": "headline" },
           { "type": "text", "text": "{date.now:weekday}", "style": "caption", "color": "secondary" }
         ]
       },
-      "accessoryInline": { "type": "text", "text": "Hallo Orbit · {date.now:time}" }
+      "accessoryInline": { "type": "text", "text": "Hello Orbit · {date.now:time}" }
     }
   }
 }

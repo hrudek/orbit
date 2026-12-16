@@ -9,6 +9,6 @@
   },
   {
     "path": "orbit.json",
-    "content": "{\n  \"package\": {\n    \"formatVersion\": 1\n  },\n  \"manifest\": {\n    \"formatVersion\": 2,\n    \"name\": \"Packliste\",\n    \"symbol\": \"suitcase\",\n    \"tint\": \"teal\",\n    \"version\": 1,\n    \"summary\": \"Was für die Reise noch fehlt\",\n    \"dataBindings\": [],\n    \"web\": {\n      \"bridgeVersion\": 1\n    },\n    \"widgets\": {}\n  }\n}\n"
+    "content": "{\n  \"package\": {\n    \"formatVersion\": 1\n  },\n  \"manifest\": {\n    \"formatVersion\": 2,\n    \"name\": \"Packing List\",\n    \"symbol\": \"suitcase\",\n    \"tint\": \"teal\",\n    \"version\": 1,\n    \"summary\": \"Still to pack for the trip\",\n    \"dataBindings\": [],\n    \"web\": {\n      \"bridgeVersion\": 1\n    },\n    \"widgets\": {}\n  }\n}\n"
   }
 ]

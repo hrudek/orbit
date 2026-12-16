@@ -48,7 +48,7 @@ struct BuildQueueTests {
         await queue.task(of: build)?.value
         #expect(build.state == .done)
         #expect(build.state.stepNumber == 4)
-        #expect(build.title == "Hallo")
+        #expect(build.title == "Hello")
         #expect(build.manifest?.id == "hello")
         #expect(build.missingAccess == [.health])
         #expect(recorder.saved.count == 1)
@@ -174,7 +174,7 @@ struct BuildQueueTests {
         #expect(queue.background.count == 1)
         await task?.value
         #expect(queue.background.first?.state == .done)
-        #expect(recorder.saved.first?.0.name == "Hallo")
+        #expect(recorder.saved.first?.0.name == "Hello")
         #expect(composer.phase == .prompting)
     }
 

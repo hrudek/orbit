@@ -33,22 +33,22 @@ final class FakeOnDeviceModel: OnDeviceLanguageModel, @unchecked Sendable {
 
 enum OnDeviceFixtures {
     static let stepsDraft = """
-    {"name": "Schritte heute", "symbol": "figure.walk", "tint": "green", "summary": "Dein Tagesziel",
-     "blocks": [{"kind": "title", "text": "Heute", "key": "none"},
-                {"kind": "ring", "text": "Schritte", "key": "health.steps.today"},
+    {"name": "Steps today", "symbol": "figure.walk", "tint": "green", "summary": "Your daily goal",
+     "blocks": [{"kind": "title", "text": "Today", "key": "none"},
+                {"kind": "ring", "text": "Steps", "key": "health.steps.today"},
                 {"kind": "value", "text": "Wochentag", "key": "date.now"}]}
     """
 
     static let fiveWidgets = """
-    {"formatVersion": 1, "id": "schritte", "name": "Schritte", "symbol": "figure.walk", "tint": "green", "version": 3,
+    {"formatVersion": 1, "id": "steps", "name": "Steps", "symbol": "figure.walk", "tint": "green", "version": 3,
      "dataBindings": ["health.steps.today", "health.steps.goal"],
      "layout": {"type": "vstack", "children": [{"type": "ring", "value": "health.steps.today", "goal": "health.steps.goal"},
-                                               {"type": "text", "text": "{health.steps.today:number} Schritte"}]},
+                                               {"type": "text", "text": "{health.steps.today:number} steps"}]},
      "widgets": {"systemSmall": {"type": "ring", "value": "health.steps.today", "goal": "health.steps.goal"},
-                 "systemMedium": {"type": "text", "text": "{health.steps.today:number} Schritte"},
-                 "systemLarge": {"type": "text", "text": "Heute {health.steps.today:number}"},
+                 "systemMedium": {"type": "text", "text": "{health.steps.today:number} steps"},
+                 "systemLarge": {"type": "text", "text": "Today {health.steps.today:number}"},
                  "accessoryCircular": {"type": "gauge", "value": "health.steps.today", "goal": "health.steps.goal"},
-                 "accessoryRectangular": {"type": "text", "text": "{health.steps.today:number} Schritte"}}}
+                 "accessoryRectangular": {"type": "text", "text": "{health.steps.today:number} steps"}}}
     """
 }
 
@@ -178,7 +178,7 @@ struct OnDeviceProviderTests {
         let model = FakeOnDeviceModel([OnDeviceFixtures.stepsDraft])
         let generator = MiniAppGenerator(provider: OnDeviceProvider(model: model, prompt: compact), prompt: prompt, maxRepairs: 1)
         let manifest = try await generator.generate(MiniAppRequest(instruction: "Meine Schritte als Ring", target: .new(existingIDs: [])))
-        #expect(manifest.id == "schritte-heute")
+        #expect(manifest.id == "steps-today")
         #expect(manifest.dataBindings == [DataKey.stepsToday, DataKey.dateNow, DataKey.stepsGoal])
         #expect(manifest.widgets.families.count == 2)
         #expect(model.calls.count == 1)
@@ -188,21 +188,21 @@ struct OnDeviceProviderTests {
     }
 
     @Test func repairSendsTheLastDraftAndItsProblems() async throws {
-        let broken = OnDeviceFixtures.stepsDraft.replacingOccurrences(of: #""text": "Heute""#, with: #""text": "Heute {weather.today}""#)
+        let broken = OnDeviceFixtures.stepsDraft.replacingOccurrences(of: #""text": "Today""#, with: #""text": "Today {weather.today}""#)
         let model = FakeOnDeviceModel([broken, OnDeviceFixtures.stepsDraft])
         let generator = MiniAppGenerator(provider: OnDeviceProvider(model: model, prompt: compact), prompt: prompt, maxRepairs: 1)
-        _ = try await generator.generate(MiniAppRequest(instruction: "Schritte", target: .new(existingIDs: [])))
+        _ = try await generator.generate(MiniAppRequest(instruction: "Steps", target: .new(existingIDs: [])))
         #expect(model.calls.count == 2)
         #expect(model.calls[1].prompt.contains("Your previous draft"))
         #expect(model.calls[1].prompt.contains("weather.today"))
     }
 
     @Test func givesUpAfterOneRepair() async {
-        let broken = OnDeviceFixtures.stepsDraft.replacingOccurrences(of: #""text": "Heute""#, with: #""text": "Heute {weather.today}""#)
+        let broken = OnDeviceFixtures.stepsDraft.replacingOccurrences(of: #""text": "Today""#, with: #""text": "Today {weather.today}""#)
         let model = FakeOnDeviceModel([broken, broken, OnDeviceFixtures.stepsDraft])
         let generator = MiniAppGenerator(provider: OnDeviceProvider(model: model, prompt: compact), prompt: prompt, maxRepairs: 1)
         await #expect(throws: AIError.self) {
-            try await generator.generate(MiniAppRequest(instruction: "Schritte", target: .new(existingIDs: [])))
+            try await generator.generate(MiniAppRequest(instruction: "Steps", target: .new(existingIDs: [])))
         }
         #expect(model.calls.count == 2)
     }
@@ -210,17 +210,17 @@ struct OnDeviceProviderTests {
     @Test func refusesWhenUnavailable() async {
         let provider = OnDeviceProvider(model: FakeOnDeviceModel(availability: .modelNotReady), prompt: compact)
         await #expect(throws: AIError.onDeviceUnavailable(.modelNotReady)) {
-            try await provider.reply(to: AIConversation(system: "", turns: [.user("Schritte")],
-                                                        request: MiniAppRequest(instruction: "Schritte", target: .new(existingIDs: []))))
+            try await provider.reply(to: AIConversation(system: "", turns: [.user("Steps")],
+                                                        request: MiniAppRequest(instruction: "Steps", target: .new(existingIDs: []))))
         }
         await #expect(throws: AIError.onDeviceUnavailable(.modelNotReady)) { try await provider.testConnection() }
     }
 
     @Test func unitValuesAndGoalsFollowTheCatalog() throws {
         let draft = """
-        {"name": "Aktivität", "symbol": "flame", "tint": "red", "summary": "",
+        {"name": "Activity", "symbol": "flame", "tint": "red", "summary": "",
          "blocks": [{"kind": "ring", "text": "Bewegen", "key": "health.activity.move"},
-                    {"kind": "value", "text": "Schlaf", "key": "health.sleep.asleep"},
+                    {"kind": "value", "text": "Sleep", "key": "health.sleep.asleep"},
                     {"kind": "ring", "text": "Ruhepuls", "key": "health.restingHeartRate.latest"}]}
         """
         let bindings = Dictionary(compact.bindings.map { ($0.key, $0) }) { a, _ in a }
@@ -271,7 +271,7 @@ struct OnDeviceProviderTests {
 
     @Test func editKeepsEveryWidgetAndPart() async throws {
         let original = try ManifestExtractor.manifest(from: OnDeviceFixtures.fiveWidgets).get()
-        let blue = #"{"name": "Schritte", "symbol": "figure.walk", "tint": "blue", "summary": "", "blocks": []}"#
+        let blue = #"{"name": "Steps", "symbol": "figure.walk", "tint": "blue", "summary": "", "blocks": []}"#
         let model = FakeOnDeviceModel([blue])
         let generator = MiniAppGenerator(provider: OnDeviceProvider(model: model, prompt: compact), prompt: prompt, maxRepairs: 1)
         let manifest = try await generator.generate(MiniAppRequest(instruction: "Mach es blau", current: original,
@@ -288,9 +288,9 @@ struct OnDeviceProviderTests {
     @Test func editAddsOnlyNewParts() async throws {
         let original = try ManifestExtractor.manifest(from: OnDeviceFixtures.fiveWidgets).get()
         let draft = """
-        {"name": "Schritte", "symbol": "figure.walk", "tint": "green", "summary": "",
-         "blocks": [{"kind": "ring", "text": "Schritte", "key": "health.steps.today"},
-                    {"kind": "value", "text": "Schlaf", "key": "health.sleep.asleep"}]}
+        {"name": "Steps", "symbol": "figure.walk", "tint": "green", "summary": "",
+         "blocks": [{"kind": "ring", "text": "Steps", "key": "health.steps.today"},
+                    {"kind": "value", "text": "Sleep", "key": "health.sleep.asleep"}]}
         """
         let model = FakeOnDeviceModel([draft], picks: ["sleep"])
         let generator = MiniAppGenerator(provider: OnDeviceProvider(model: model, prompt: compact), prompt: prompt, maxRepairs: 1)
@@ -304,7 +304,7 @@ struct OnDeviceProviderTests {
 
     @Test func refusesAnEditItCannotApply() async throws {
         let original = try ManifestExtractor.manifest(from: OnDeviceFixtures.fiveWidgets).get()
-        let same = #"{"name": "Schritte", "symbol": "figure.walk", "tint": "green", "summary": "", "blocks": []}"#
+        let same = #"{"name": "Steps", "symbol": "figure.walk", "tint": "green", "summary": "", "blocks": []}"#
         let generator = MiniAppGenerator(provider: OnDeviceProvider(model: FakeOnDeviceModel([same]), prompt: compact),
                                          prompt: prompt, maxRepairs: 1)
         await #expect(throws: AIError.tooComplexOnDevice) {
@@ -315,11 +315,11 @@ struct OnDeviceProviderTests {
 
     @Test func budgetCountsTheRepairRound() async throws {
         let broken = OnDeviceFixtures.stepsDraft.replacingOccurrences(
-            of: #""text": "Heute""#, with: "\"text\": \"\(String(repeating: "x", count: CompactPrompt.maxPromptCharacters)) {weather.today}\"")
+            of: #""text": "Today""#, with: "\"text\": \"\(String(repeating: "x", count: CompactPrompt.maxPromptCharacters)) {weather.today}\"")
         let model = FakeOnDeviceModel([broken, OnDeviceFixtures.stepsDraft])
         let generator = MiniAppGenerator(provider: OnDeviceProvider(model: model, prompt: compact), prompt: prompt, maxRepairs: 1)
         await #expect(throws: AIError.contextTooLong) {
-            try await generator.generate(MiniAppRequest(instruction: "Schritte", target: .new(existingIDs: [])))
+            try await generator.generate(MiniAppRequest(instruction: "Steps", target: .new(existingIDs: [])))
         }
         #expect(model.calls.count == 1)
     }

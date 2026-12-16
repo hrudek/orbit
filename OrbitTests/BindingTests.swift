@@ -27,8 +27,8 @@ struct BindingTests {
     }
 
     @Test func staticTextAndEscapes() throws {
-        #expect(TextTemplate.render("Schritte", in: context) == "Schritte")
-        #expect(TextTemplate.render("{{wörtlich}} {health.steps.goal:number}", in: context) == "{wörtlich} 10.000")
+        #expect(TextTemplate.render("Steps", in: context) == "Steps")
+        #expect(TextTemplate.render("{{literal}} {health.steps.goal:number}", in: context) == "{literal} 10.000")
         #expect(throws: TextTemplate.ParseError.unmatchedClosingBrace) { try TextTemplate("a } b") }
         #expect(throws: TextTemplate.ParseError.emptyKey) { try TextTemplate("{ :number}") }
         #expect(try TextTemplate("a{x:time}b").parts == [.literal("a"), .value(key: "x", format: .time), .literal("b")])
@@ -39,7 +39,7 @@ struct BindingTests {
         tomorrow.date = midnight
         #expect(tomorrow.value(for: DataKey.stepsToday) == nil)
         #expect(tomorrow.value(for: DataKey.stepsGoal) == .number(10_000))
-        #expect(TextTemplate.render("{health.steps.today:number} Schritte", in: tomorrow) == "– Schritte")
+        #expect(TextTemplate.render("{health.steps.today:number} steps", in: tomorrow) == "– steps")
         #expect(TextTemplate.render("{weather.now}", in: context) == "–")
         #expect(context.format(.binding("weather.now"), as: .number) == "–")
     }
@@ -65,7 +65,7 @@ struct BindingTests {
         var tomorrow = DataContext(snapshot: DataSnapshot(points: DataSnapshot.steps(6_843, at: now)),
                                    date: now, locale: Fixtures.german, timeZone: Fixtures.berlin)
         tomorrow.date = now.addingTimeInterval(86_400)
-        #expect(TextTemplate.render("{health.steps.today:number} Schritte", in: tomorrow) == "0 Schritte")
+        #expect(TextTemplate.render("{health.steps.today:number} steps", in: tomorrow) == "0 steps")
         #expect(tomorrow.fraction(value: .binding(DataKey.stepsToday), goal: .binding(DataKey.stepsGoal)) == 0)
         #expect(TextTemplate.render("{health.steps.progress:percent}", in: tomorrow) == "0\u{00A0}%")
     }

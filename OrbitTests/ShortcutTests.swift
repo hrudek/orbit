@@ -347,7 +347,7 @@ struct ShortcutChatTests {
     }
 
     @Test func pinningAWidgetSaysWhyAndSavesNothing() throws {
-        let json = WidgetOnlyTests.widgetJSON.replacingOccurrences(of: "\"id\": \"steps-widget\", \"name\": \"Schritte\"",
+        let json = WidgetOnlyTests.widgetJSON.replacingOccurrences(of: "\"id\": \"steps-widget\", \"name\": \"Steps\"",
                                                                    with: "\"id\": \"sleep\", \"name\": \"Sleep\"")
         let widget = try MiniAppManifest.decode(Data(json.utf8))
         #expect(widget.id == "sleep" && widget.isWidgetOnly)
@@ -585,11 +585,11 @@ struct ShortcutChatTests {
                 throw AIError.badRequest(.anthropic, "model: not found")
             }
         }
-        let main = ScriptedChatModel([ChatModelReply(text: "Hallo.")])
+        let main = ScriptedChatModel([ChatModelReply(text: "Hello.")])
         let chat = session(ToolChatEngine(model: main, data: data), Recorder(), fast: { ToolChatEngine(model: UnknownModel(), data: self.data) })
         await chat.send("Wie war mein Schlaf?")?.value
         #expect(main.requests.count == 1)
-        #expect(chat.messages.last?.text == "Hallo.")
+        #expect(chat.messages.last?.text == "Hello.")
     }
 
     @Test func withoutAProviderTheRuleRouterDecides() {

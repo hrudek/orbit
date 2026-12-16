@@ -62,10 +62,10 @@ struct NavigationTests {
     }
 
     @Test func askLinkKeepsTheTypedDraft() {
-        #expect(OrbitRoute.draft("", adding: "Wie viele Schritte?") == "Wie viele Schritte?")
-        #expect(OrbitRoute.draft("Baue eine Wasser-App ", adding: "Wie viele Schritte?")
-            == "Baue eine Wasser-App Wie viele Schritte?")
-        #expect(OrbitRoute.draft("Baue eine Wasser-App", adding: "") == "Baue eine Wasser-App")
-        #expect(OrbitRoute.draft("Wie viele Schritte?", adding: "Wie viele Schritte?") == "Wie viele Schritte?")
+        #expect(OrbitRoute.draft("", adding: "How many steps?") == "How many steps?")
+        #expect(OrbitRoute.draft("Build a water app ", adding: "How many steps?")
+            == "Build a water app How many steps?")
+        #expect(OrbitRoute.draft("Build a water app", adding: "") == "Build a water app")
+        #expect(OrbitRoute.draft("How many steps?", adding: "How many steps?") == "How many steps?")
     }
 }

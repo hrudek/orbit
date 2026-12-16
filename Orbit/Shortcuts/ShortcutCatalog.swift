@@ -184,8 +184,8 @@ enum ShortcutCatalog {
         PromptWords(text).all.filter { !ignored.contains($0) }.joined()
     }
 
-    private static let ignored: Set<String> = ["app", "apps", "the", "a", "an", "my", "die", "der", "das", "den", "dem", "des",
-                                               "meine", "meiner", "meinen", "mein", "ios", "ipados", "iphone", "ipad"]
+    private static let ignored = Set(["app", "apps", "the", "a", "an", "my", "ios", "ipados", "iphone", "ipad"]).union(germanIgnored)
+    private static let germanIgnored: Set<String> = ["die", "der", "das", "den", "dem", "des", "meine", "meiner", "meinen", "mein"]
 
     private static func keys(_ entry: ShortcutCatalogEntry) -> [String] {
         ([entry.name] + entry.aliases).map(key)

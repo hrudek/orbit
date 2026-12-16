@@ -26,9 +26,9 @@ final class FakeHTTP: HTTPClient, @unchecked Sendable {
 
 enum AIFixtures {
     static let manifestJSON = """
-    {"formatVersion": 1, "id": "hello", "name": "Hallo", "symbol": "hand.wave", "tint": "orange", "version": 1,
+    {"formatVersion": 1, "id": "hello", "name": "Hello", "symbol": "hand.wave", "tint": "orange", "version": 1,
      "dataBindings": ["date.now"],
-     "layout": {"type": "text", "text": "Hallo, heute ist {date.now:weekday}.", "style": "title"},
+     "layout": {"type": "text", "text": "Hello, today is {date.now:weekday}.", "style": "title"},
      "widgets": {"systemSmall": {"type": "text", "text": "{date.now:weekday}", "style": "headline"}}}
     """
 
@@ -182,7 +182,7 @@ struct AIResponseTests {
         ]]
         let reply = try AnthropicProvider.reply(from: response.encoded())
         #expect(reply.toolUseID == nil)
-        #expect(try ManifestExtractor.manifest(from: reply.text).get().name == "Hallo")
+        #expect(try ManifestExtractor.manifest(from: reply.text).get().name == "Hello")
     }
 
     @Test func anthropicStopReasonsBecomeErrors() throws {

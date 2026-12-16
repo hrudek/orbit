@@ -429,7 +429,7 @@
     },
     {
       "id": "settings",
-      "name": "Einstellungen (Settings)",
+      "name": "Settings",
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.Preferences",
@@ -475,7 +475,7 @@
     },
     {
       "id": "shortcuts",
-      "name": "Kurzbefehle (Shortcuts)",
+      "name": "Shortcuts",
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.shortcuts",
@@ -578,7 +578,7 @@
     },
     {
       "id": "calendar",
-      "name": "Kalender (Calendar)",
+      "name": "Calendar",
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.mobilecal",
@@ -601,7 +601,7 @@
           "url": "webcal://{host}/{path}"
         }
       ],
-      "shortcutsFallback": "'Open App' > Kalender; or 'Add New Event' actions.",
+      "shortcutsFallback": "'Open App' > Calendar; or 'Add New Event' actions.",
       "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
@@ -611,7 +611,7 @@
     },
     {
       "id": "reminders",
-      "name": "Erinnerungen (Reminders)",
+      "name": "Reminders",
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.reminders",
@@ -626,7 +626,7 @@
           "url": "x-apple-reminderkit://"
         }
       ],
-      "shortcutsFallback": "'Open App' > Erinnerungen; Shortcuts also has 'Add New Reminder'.",
+      "shortcutsFallback": "'Open App' > Reminders; Shortcuts also has 'Add New Reminder'.",
       "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
@@ -636,7 +636,7 @@
     },
     {
       "id": "notes",
-      "name": "Notizen (Notes)",
+      "name": "Notes",
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.mobilenotes",
@@ -651,7 +651,7 @@
           "url": "mobilenotes://"
         }
       ],
-      "shortcutsFallback": "'Open App' > Notizen; Shortcuts also has 'Create Note'.",
+      "shortcutsFallback": "'Open App' > Notes; Shortcuts also has 'Create Note'.",
       "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
@@ -695,7 +695,7 @@
     },
     {
       "id": "messages",
-      "name": "Nachrichten (Messages)",
+      "name": "Messages",
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.MobileSMS",
@@ -718,7 +718,7 @@
           "url": "sms:"
         }
       ],
-      "shortcutsFallback": "'Open App' > Nachrichten.",
+      "shortcutsFallback": "'Open App' > Messages.",
       "confidence": "high",
       "sources": [
         "https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/SMSLinks/SMSLinks.html"
@@ -727,7 +727,7 @@
     },
     {
       "id": "phone",
-      "name": "Telefon (Phone)",
+      "name": "Phone",
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.mobilephone",
@@ -745,7 +745,7 @@
           }
         }
       ],
-      "shortcutsFallback": "'Open App' > Telefon; 'Call' action takes a contact.",
+      "shortcutsFallback": "'Open App' > Phone; 'Call' action takes a contact.",
       "confidence": "high",
       "sources": [
         "https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/PhoneLinks/PhoneLinks.html"
@@ -785,7 +785,7 @@
     },
     {
       "id": "maps",
-      "name": "Karten (Maps)",
+      "name": "Maps",
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.Maps",
@@ -817,7 +817,7 @@
           "url": "maps://"
         }
       ],
-      "shortcutsFallback": "'Open App' > Karten.",
+      "shortcutsFallback": "'Open App' > Maps.",
       "confidence": "high",
       "sources": [
         "https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/MapLinks/MapLinks.html"
@@ -827,7 +827,7 @@
     },
     {
       "id": "music",
-      "name": "Musik (Music)",
+      "name": "Music",
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.Music",
@@ -849,7 +849,7 @@
           "url": "https://music.apple.com/{storefront}/{kind}/{slug}/{id}"
         }
       ],
-      "shortcutsFallback": "'Open App' > Musik; 'Play Music' actions.",
+      "shortcutsFallback": "'Open App' > Music; 'Play Music' actions.",
       "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170",
@@ -860,7 +860,7 @@
     },
     {
       "id": "photos",
-      "name": "Fotos (Photos)",
+      "name": "Photos",
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.mobileslideshow",
@@ -875,7 +875,7 @@
           "url": "photos-redirect://"
         }
       ],
-      "shortcutsFallback": "'Open App' > Fotos.",
+      "shortcutsFallback": "'Open App' > Photos.",
       "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
@@ -903,7 +903,7 @@
     },
     {
       "id": "files",
-      "name": "Dateien (Files)",
+      "name": "Files",
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.DocumentsApp",
@@ -918,7 +918,7 @@
           "url": "shareddocuments://"
         }
       ],
-      "shortcutsFallback": "'Open App' > Dateien.",
+      "shortcutsFallback": "'Open App' > Files.",
       "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"
@@ -978,7 +978,7 @@
     },
     {
       "id": "weather",
-      "name": "Wetter (Weather)",
+      "name": "Weather",
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.weather",
@@ -986,7 +986,7 @@
       "unverifiedSchemes": [],
       "universalLinkDomains": [],
       "deepLinks": [],
-      "shortcutsFallback": "'Open App' > Wetter.",
+      "shortcutsFallback": "'Open App' > Weather.",
       "confidence": "low",
       "sources": [
         "https://support.apple.com/guide/shortcuts/welcome/ios"
@@ -996,7 +996,7 @@
     },
     {
       "id": "clock",
-      "name": "Uhr (Clock)",
+      "name": "Clock",
       "category": "system",
       "hasIosApp": true,
       "bundleId": "com.apple.mobiletimer",
@@ -1021,7 +1021,7 @@
           "url": "clock-sleep-alarm://"
         }
       ],
-      "shortcutsFallback": "'Open App' > Uhr; 'Set Timer' action.",
+      "shortcutsFallback": "'Open App' > Clock; 'Set Timer' action.",
       "confidence": "low",
       "sources": [
         "https://gist.github.com/roachhd/c5d9c9dee45c73568daff94b343f5170"

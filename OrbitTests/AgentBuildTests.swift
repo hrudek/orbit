@@ -197,7 +197,7 @@ struct AgentBuildQueueTests {
         t3.publishes = try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
         await wait { build.state == .done }
         #expect(build.state == .done)
-        #expect(build.title == "Hallo")
+        #expect(build.title == "Hello")
         #expect(build.manifest?.id == "hello")
         #expect(finished.builds.map(\.id) == [build.id])
         #expect(provider.conversations.isEmpty)
@@ -378,7 +378,7 @@ struct AgentBuildQueueTests {
         let queue = queue(t3)
         let slow = FakeProvider([AIFixtures.manifestJSON])
         slow.delay = .seconds(30)
-        let build = queue.enqueue(request("Zeig meine Schritte"), original: nil, generator: generator(slow), observer: nil)
+        let build = queue.enqueue(request("Show my steps"), original: nil, generator: generator(slow), observer: nil)
         #expect(build.route == .orbit)
         #expect(!queue.canSwitch(build))
         queue.switchRoute(build)

@@ -57,7 +57,7 @@ test("assembly puts the page into web.html and keeps every other manifest field"
   const page = (read(`${dir}/web-public.json`) as File[]).find((file) => file.path === "ui/index.html")!.content;
   assert.equal(result.manifest?.id, "fec556c2-1111-4222-8333-444455556666");
   assert.deepEqual(result.manifest?.web, { bridgeVersion: 1, html: page });
-  assert.equal(result.manifest?.name, "Packliste");
+  assert.equal(result.manifest?.name, "Packing List");
   assert.equal("package" in result.manifest!, false);
 });
 

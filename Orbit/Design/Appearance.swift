@@ -9,7 +9,7 @@ enum OrbitWallpaper: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .bergsee: "Bergsee"
+        case .bergsee: "Mountain Lake"
         case .orbit: "Orbit"
         case .dunes: "Dunes"
         case .coast: "Coast"

@@ -158,17 +158,17 @@ struct StateOfMindAndActivityTests {
     }
 
     func mood(_ day: String, _ valence: Double, labels: [String] = []) -> MoodEntry {
-        MoodEntry(date: Fixtures.date("2026-12-\(day):00+01:00"), valence: valence, feeling: "angenehm", kind: "Gefühl",
+        MoodEntry(date: Fixtures.date("2026-12-\(day):00+01:00"), valence: valence, feeling: "Pleasant", kind: "Emotion",
                   labels: labels, associations: [])
     }
 
     @Test func stateOfMindShowsTheLatestEntryAndTheWeekBeforeToday() {
-        let latest = mood("12T08:00", 0.5, labels: ["Ruhig", "Dankbar"])
+        let latest = mood("12T08:00", 0.5, labels: ["Calm", "Grateful"])
         let week = [mood("05T09:00", -0.25), mood("10T21:00", 0.75), mood("04T23:00", 1)]
         let points = HealthAggregates.stateOfMind(latest: latest, week: week + [latest], windows: windows)
         #expect(points["health.stateOfMind.latest.valence"]?.value == .number(0.5))
-        #expect(points["health.stateOfMind.latest.feeling"]?.value == .text("angenehm"))
-        #expect(points["health.stateOfMind.latest.labels"]?.value == .text("Ruhig, Dankbar"))
+        #expect(points["health.stateOfMind.latest.feeling"]?.value == .text("Pleasant"))
+        #expect(points["health.stateOfMind.latest.labels"]?.value == .text("Calm, Grateful"))
         #expect(points["health.stateOfMind.latest.associations"] == nil)
         #expect(points["health.stateOfMind.count7d"]?.value == .number(2))
         #expect(points["health.stateOfMind.valenceAvg7d"]?.value == .number(0.25))

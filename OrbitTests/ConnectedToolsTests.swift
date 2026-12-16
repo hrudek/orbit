@@ -138,12 +138,12 @@ struct ConnectedToolsTests {
         #expect(!web.contains(ConnectedTools.editNote))
 
         let current = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/manifests/v2-web-full.json")))
-        _ = try await generator.generate(MiniAppRequest(instruction: "Mach den Button blau", current: current,
+        _ = try await generator.generate(MiniAppRequest(instruction: "Make the button blue", current: current,
                                                         target: .replace(id: current.id, version: current.version)))
         #expect(provider.conversations[1].system.contains(ConnectedTools.editNote))
         #expect(browser.searches.count == 2)
 
-        _ = try await generator.generate(MiniAppRequest(instruction: "Eine App mit Widget für meine Schritte", target: .new(existingIDs: [])))
+        _ = try await generator.generate(MiniAppRequest(instruction: "An app with a widget for my steps", target: .new(existingIDs: [])))
         #expect(!provider.conversations[2].system.contains(ConnectedTools.heading))
         #expect(browser.searches.count == 2)
     }
@@ -152,7 +152,7 @@ struct ConnectedToolsTests {
         let provider = FakeProvider([WebAppGenerationTests.webApp()])
         let prompt = MiniAppPrompt(formatDocument: "FORMAT", schema: ["type": "object"])
         _ = try await MiniAppGenerator(provider: provider, prompt: prompt, webApps: true)
-            .generate(MiniAppRequest(instruction: "Meine Termine", target: .new(existingIDs: [])))
+            .generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
         #expect(provider.conversations[0].system.hasSuffix("Orbit has no Executor connection right now. \(ConnectedTools.fallbackHint)"))
     }
 
