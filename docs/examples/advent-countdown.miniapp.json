@@ -311,7 +311,7 @@
         },
         {
           "type": "text",
-          "text": "{=month() == 12 and day() > 24 ? 'Frohe Weihnachten' : daysUntil(nextDate(12, 24)) + ' ' + (daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage') + ' bis Heiligabend'}"
+          "text": "{=month() == 12 and day() > 24 ? 'Frohe Weihnachten' : daysUntil(nextDate(12, 24)) == 0 ? 'Heute: Heiligabend' : 'Noch ' + daysUntil(nextDate(12, 24)) + (daysUntil(nextDate(12, 24)) == 1 ? ' Tag' : ' Tage')}"
         }
       ]
     }
