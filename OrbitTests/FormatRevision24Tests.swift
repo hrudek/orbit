@@ -50,7 +50,7 @@ struct FormatRevision24Tests {
         let inline = manifest.widgets.accessoryInline!.visibleNodes(in: context).compactMap { node, context -> String? in
             if case .text(let text) = node.content { TextTemplate.render(text.text, in: context) } else { nil }
         }
-        #expect(inline == ["8 Tage bis Heiligabend"])
+        #expect(inline == ["Noch 8 Tage"])
     }
 
     @Test func operandsTakeExpressionsAndKeepNumbersAndKeys() throws {
