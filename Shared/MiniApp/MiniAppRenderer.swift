@@ -187,7 +187,7 @@ extension MiniAppColor {
     }
 }
 
-private struct NodeView: View {
+struct NodeView: View {
     let node: MiniAppNode
     let context: DataContext
     @Environment(\.miniAppTint) private var tint
@@ -402,7 +402,7 @@ private struct NodeModifiers: ViewModifier {
             .foregroundStyle(optional: node.color?.color(tint: tint))
             .offset(x: CGFloat(node.offset?.x ?? 0), y: CGFloat(node.offset?.y ?? 0))
             .opacity(node.opacity ?? 1)
-            .layoutPriority(node.layoutPriority ?? 0)
+            .layoutPriority(optional: node.layoutPriority)
     }
 
     private var stack: MiniAppNode.Stack? {
@@ -484,6 +484,11 @@ extension View {
 
     @ViewBuilder fileprivate func foregroundStyle(optional color: Color?) -> some View {
         if let color { foregroundStyle(color) } else { self }
+    }
+
+    /// Only a set priority: a default of 0 would hide the priority of the view inside, such as a switch's case.
+    @ViewBuilder fileprivate func layoutPriority(optional priority: Double?) -> some View {
+        if let priority { layoutPriority(priority) } else { self }
     }
 
     @ViewBuilder fileprivate func monospacedDigit(_ enabled: Bool) -> some View {

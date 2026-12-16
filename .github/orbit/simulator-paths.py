@@ -18,6 +18,7 @@ SIMULATOR_FILES = {
 EXTENDED_FILES = {
     'OrbitTests/HealthKitTests.swift',
     'OrbitTests/PermissionMappingTests.swift',
+    'OrbitTests/MiniAppRendererTests.swift',
     '.github/workflows/orbit-extended.yml',
     '.github/orbit/extended.sh',
     '.github/orbit/extended-issue.sh',
