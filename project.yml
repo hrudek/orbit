@@ -170,6 +170,33 @@ targets:
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
+  OrbitRenderHost:
+    type: application
+    platform: iOS
+    sources:
+      - OrbitRenderHost
+      - path: docs/icons/icons.json
+        buildPhase: resources
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1"
+  OrbitWidgetRenders:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - OrbitWidgetRenders
+      - Shared
+      - Orbit/Health
+    dependencies:
+      - target: OrbitRenderHost
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/OrbitRenderHost.app/OrbitRenderHost
+        BUNDLE_LOADER: $(TEST_HOST)
   OrbitWidgets:
     type: app-extension
     platform: iOS
@@ -276,3 +303,10 @@ schemes:
     test:
       targets:
         - OrbitTests
+  OrbitWidgetRenders:
+    build:
+      targets:
+        OrbitWidgetRenders: [test]
+    test:
+      targets:
+        - OrbitWidgetRenders

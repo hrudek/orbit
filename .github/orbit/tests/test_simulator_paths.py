@@ -25,7 +25,8 @@ class SimulatorPathTests(unittest.TestCase):
 
     def test_docs_integrations_and_linux_only_changes_skip_it(self):
         for path in (
-            'README.md', 'Orbit/NOTES.md', 'OrbitTests/StoreTests.swift', 'docs/miniapp.schema.json', 'docs/design/home.png',
+            'README.md', 'Orbit/NOTES.md', 'OrbitTests/StoreTests.swift', 'OrbitWidgetRenders/WidgetRenderTests.swift',
+            'OrbitRenderHost/RenderHostApp.swift', 'docs/miniapp.schema.json', 'docs/design/home.png',
             'integrations/executor-orbit/src/index.ts', 'Package.swift', '.github/orbit/linux-test.sh',
             '.github/workflows/orbit-checks.yml', '.github/orbit/checks.sh', '.gitignore', 'Orbit.xcodeproj',
         ):

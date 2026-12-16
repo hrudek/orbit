@@ -9,6 +9,7 @@ from urllib.parse import quote
 WORKFLOWS = {
     '.github/workflows/orbit-ci.yml',
     '.github/workflows/orbit-simulator.yml',
+    '.github/workflows/orbit-widget-renders.yml',
 }
 DELAYS = (300, 600, 1200)
 HOSTED_MACOS_LABELS = ('macos-', 'xcode-')

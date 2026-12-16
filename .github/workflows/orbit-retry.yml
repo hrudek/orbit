@@ -3,7 +3,7 @@ run-name: "Runner retry · ${{ github.event.workflow_run.head_branch }} · attem
 
 on:
   workflow_run:
-    workflows: ["TestFlight", "Simulator"]
+    workflows: ["TestFlight", "Simulator", "Widget renders"]
     types: [completed]
 
 permissions:
@@ -20,7 +20,8 @@ jobs:
       && github.event.workflow_run.repository.full_name == github.repository
       && github.event.workflow_run.head_repository.full_name == github.repository
       && (github.event.workflow_run.path == '.github/workflows/orbit-ci.yml'
-          || github.event.workflow_run.path == '.github/workflows/orbit-simulator.yml')
+          || github.event.workflow_run.path == '.github/workflows/orbit-simulator.yml'
+          || github.event.workflow_run.path == '.github/workflows/orbit-widget-renders.yml')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:

@@ -43,6 +43,11 @@ swift test                    # with a local Swift 6.4 toolchain
 CI (`.github/workflows/orbit-*.yml`) runs these checks on every PR and on `main`, a simulator smoke test on
 PRs that touch the app, extended simulator tests after merges, and the TestFlight upload from `main`.
 
+The `Widget renders` workflow (manual, and on PRs that touch `docs/examples`, `Shared/MiniApp` or the harness)
+draws every manifest in a directory for every widget family with the app's renderer on a simulator, at @3x with
+the fixed data in `docs/fixtures/sample-data.json`, and uploads the PNGs as the artifact `widget-renders`. Lock
+Screen PNGs show the vibrant mode (luminance as white on black); `-fullColor` PNGs keep the colors.
+
 ## Docs
 
 - [Mini-app format](docs/miniapp-format.md), its [JSON Schema](docs/miniapp.schema.json) and the
