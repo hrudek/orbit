@@ -26,7 +26,8 @@ const examples = {
 
 const sampleFile = new URL("fixtures/sample-data.json", docs);
 const shared = existsSync(sampleFile) ? read(sampleFile) : undefined;
-const now = shared?.now ?? "2026-12-16T16:00:00Z";
+const now = shared?.now ?? "2026-12-16T16:00:00+01:00";
+const timeZone = shared?.timeZone ?? "Europe/Berlin";
 const defaults = shared?.defaults ?? { number: examples, date: now, symbolName: "star.fill", text: "Sample" };
 const samples = {};
 for (const [key, { kind, display, sfSymbol }] of Object.entries(bindings)) {
@@ -34,7 +35,7 @@ for (const [key, { kind, display, sfSymbol }] of Object.entries(bindings)) {
 }
 const scene = shared ? {} : {
   "health.steps.today": 6843, "health.steps.goal": 10000, "health.steps.progress": 0.6843,
-  "weather.sunrise": "2026-12-16T08:30:00Z", "weather.sunset": "2026-12-16T16:25:00Z",
+  "weather.sunrise": "2026-12-16T08:30:00+01:00", "weather.sunset": "2026-12-16T16:25:00+01:00",
   "weather.temperature": 10,
   "weather.condition": "Meist sonnig", "weather.code": 1, "weather.symbol": "cloud.sun.fill",
   "weather.icon": "weather.partly-day", "weather.high": 11, "weather.low": 7,
@@ -72,4 +73,4 @@ const fixture = !existsSync(file);
 const { grid, icons } = read(fixture ? new URL("../test/icons.json", import.meta.url) : file);
 const license = fixture ? undefined : readFileSync(new URL("icons/PHOSPHOR-LICENSE.txt", docs), "utf8");
 for (const name in icons) icons[name] = deflateSync(JSON.stringify(icons[name])).toString("base64");
-writeFileSync(new URL("../preview/catalog.json", import.meta.url), JSON.stringify({ bindings, grid, icons, license, samples, now }));
+writeFileSync(new URL("../preview/catalog.json", import.meta.url), JSON.stringify({ bindings, grid, icons, license, samples, now, timeZone }));

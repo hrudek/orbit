@@ -3,11 +3,22 @@ import catalog from "./catalog.json" with { type: "json" };
 type Binding = { kind: string; display?: string; symbol?: string };
 export const bindings: Record<string, Binding> = catalog.bindings;
 export type Data = Record<string, string | number | null>;
-type State = Record<string, { initial?: string | number }>;
+type State = Record<string, { kind?: string; initial?: string | number | boolean; min?: number; max?: number }>;
+const timeZone: string = catalog.timeZone;
 
+// State reads like the app's MiniAppState: numbers start at 0 within min and max, flags read as 1 or 0,
+// lists start empty and expose their count.
 export function samples(state: State = {}, overrides: Data = {}, now = catalog.now): Data {
   const values: Data = { ...catalog.samples };
-  for (const [name, field] of Object.entries(state)) values["state." + name] = field.initial ?? null;
+  for (const [name, { kind, initial, min, max }] of Object.entries(state)) {
+    const key = "state." + name;
+    if (kind === "flag") values[key] = initial === true ? 1 : 0;
+    else if (kind === "list") {
+      values[key] = "";
+      values[key + ".count"] = 0;
+    } else if (kind === "text") values[key] = typeof initial === "string" ? initial : "";
+    else values[key] = Math.min(max ?? Infinity, Math.max(min ?? -Infinity, typeof initial === "number" ? initial : 0));
+  }
   return { ...values, ...overrides, "date.now": now };
 }
 
@@ -48,10 +59,10 @@ export function format(data: Data, key: number | string, style = "plain"): strin
   if (binding?.kind !== "date") return value;
   const date = new Date(value);
   if (!Number.isFinite(date.valueOf())) return "–";
-  const iso = date.toISOString();
-  if (style === "weekday") return date.toLocaleString("en-GB", { weekday: "long", timeZone: "UTC" });
-  const day = iso.slice(0, 10).split("-").reverse().join("/");
-  const time = iso.slice(11, 16);
+  const part = (options: Intl.DateTimeFormatOptions) => date.toLocaleString("en-GB", { timeZone, ...options });
+  if (style === "weekday") return part({ weekday: "long" });
+  const day = part({ day: "2-digit", month: "2-digit", year: "numeric" });
+  const time = part({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   return style === "date" ? day : style === "time" ? time : day + ", " + time;
 }
 
