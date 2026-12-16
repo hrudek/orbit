@@ -30,8 +30,10 @@ test("preview accepts packages and reports invalid inputs before rendering", () 
   const files = [{ path: "orbit.json", content: JSON.stringify({ package: { formatVersion: 1 }, manifest }) }];
   const families = ["systemSmall"];
   assert.deepEqual(preview({ files, families }), preview({ manifest: weather, families }));
+  // null is the signature's "no filter": every declared family, as when families is left out.
+  assert.deepEqual(preview({ files, families: null }), preview({ files }));
   for (const input of [{}, { files: [] }, { files, manifest }, { manifest }, { files, now: "invalid" },
-    { files, data: { x: {} } }, { files, families: ["constructor"] }]) {
+    { files, data: { x: {} } }, { files, families: ["constructor"] }, { files, families: "systemSmall" }, { files, families: [1] }]) {
     const result = preview(input);
     assert.ok(result.issues.length);
     assert.deepEqual(result.previews, []);
