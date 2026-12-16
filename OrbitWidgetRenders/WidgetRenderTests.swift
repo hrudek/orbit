@@ -1,0 +1,260 @@
+import Foundation
+import SwiftUI
+import Testing
+import UIKit
+
+/// Renders each manifest's widget families with the app's own renderer to PNG, with the sample data in
+/// docs/fixtures/sample-data.json. Run by .github/orbit/widget-renders.sh, which passes the paths through
+/// `TEST_RUNNER_ORBIT_RENDER_INPUT` and `TEST_RUNNER_ORBIT_RENDER_OUTPUT`.
+@MainActor
+struct WidgetRenderTests {
+    static let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+
+    @Test func renderManifests() throws {
+        let environment = ProcessInfo.processInfo.environment
+        let input = URL(fileURLWithPath: environment["ORBIT_RENDER_INPUT"] ?? "docs/examples", relativeTo: Self.repo)
+        let output = URL(fileURLWithPath: try #require(environment["ORBIT_RENDER_OUTPUT"], "ORBIT_RENDER_OUTPUT is not set"))
+        let fixture = try SampleFixture.load(Self.repo.appending(path: "docs/fixtures/sample-data.json"))
+        let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
+                                 "The host app has no window scene")
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+
+        let files = try FileManager.default.contentsOfDirectory(at: input, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        try #require(!files.isEmpty, "No manifests in \(input.path)")
+
+        var rows: [ContactSheet.Row] = []
+        for file in files {
+            let name = file.lastPathComponent.replacingOccurrences(of: ".miniapp.json", with: "")
+                .replacingOccurrences(of: ".json", with: "")
+            let manifest: MiniAppManifest
+            do {
+                manifest = try MiniAppManifest.decode(Data(contentsOf: file))
+            } catch {
+                Issue.record("\(file.lastPathComponent) is no manifest: \(error)")
+                continue
+            }
+            let context = try fixture.context(for: manifest)
+            var images: [UIImage] = []
+            for family in MiniAppWidgetFamily.allCases {
+                let size = try fixture.family(family)
+                let view = RenderedWidget(manifest: manifest, family: family, context: context, fixture: fixture, size: size)
+                let drawn = render(view, size: CGSize(width: size.width, height: size.height), scale: fixture.scale, in: scene)
+                #expect(!drawn.isBlank, "\(name) \(family.rawValue) drew nothing")
+                let image: UIImage
+                if family.isAccessory {
+                    let backdrop = UIColor(fixture.lockScreenBackground.color(tint: manifest.tintColor))
+                    image = drawn.lockScreen(on: backdrop, vibrant: true)
+                    try write(drawn.lockScreen(on: backdrop, vibrant: false), to: output.appending(path: "\(name)-\(family.rawValue)-fullColor.png"))
+                } else {
+                    image = drawn
+                }
+                try write(image, to: output.appending(path: "\(name)-\(family.rawValue).png"))
+                images.append(image)
+            }
+            rows.append(ContactSheet.Row(name: name, images: images))
+        }
+
+        let sheet = ImageRenderer(content: ContactSheet(rows: rows))
+        sheet.scale = 2
+        try write(try #require(sheet.uiImage), to: output.appending(path: "contact-sheet.png"))
+    }
+
+    /// Draws through a window like the system does, so UIKit-backed views (progress bars, toggles) appear,
+    /// which `ImageRenderer` replaces with a placeholder.
+    private func render(_ view: some View, size: CGSize, scale: CGFloat, in scene: UIWindowScene) -> UIImage {
+        let host = UIHostingController(rootView: view)
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.backgroundColor = .clear
+        window.rootViewController = host
+        window.isHidden = false
+        host.view.frame = window.bounds
+        host.view.layoutIfNeeded()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = false
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        window.isHidden = true
+        return image
+    }
+
+    private func write(_ image: UIImage, to url: URL) throws {
+        try #require(image.pngData()).write(to: url)
+    }
+}
+
+struct SampleFixture: Decodable {
+    struct Family: Decodable {
+        var width: Double
+        var height: Double
+        var margin: Double
+        var cornerRadius: Double
+    }
+
+    struct Defaults: Decodable {
+        var text: String
+        var symbolName: String
+        var date: Date
+        var number: [String: Double]
+    }
+
+    struct Missing: Error, CustomStringConvertible {
+        var description: String
+    }
+
+    var now: Date
+    var timeZone: String
+    var locale: String
+    var colorScheme: String
+    var scale: Double
+    var families: [String: Family]
+    var lockScreenBackground: MiniAppColor
+    var defaults: Defaults
+    var values: [String: DataValue]
+
+    static func load(_ url: URL) throws -> SampleFixture {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(SampleFixture.self, from: Data(contentsOf: url))
+    }
+
+    func family(_ family: MiniAppWidgetFamily) throws -> Family {
+        guard let size = families[family.rawValue] else { throw Missing(description: "sample-data.json has no size for \(family.rawValue)") }
+        return size
+    }
+
+    func context(for manifest: MiniAppManifest) throws -> DataContext {
+        var points = values.mapValues { DataPoint($0, updatedAt: now) }
+        for key in manifest.dataBindings where points[key] == nil {
+            if let value = try sampleValue(for: key) {
+                points[key] = DataPoint(value, updatedAt: now)
+            }
+        }
+        guard let zone = TimeZone(identifier: timeZone) else { throw Missing(description: "Unknown time zone \(timeZone)") }
+        return DataContext(snapshot: DataSnapshot(points: points), date: now, locale: Locale(identifier: locale), timeZone: zone)
+    }
+
+    private func sampleValue(for key: String) throws -> DataValue? {
+        guard let binding = DataCatalog.binding(for: key) else { return nil }
+        switch binding.kind {
+        case .number:
+            let display = binding.display?.rawValue ?? "plain"
+            guard let number = defaults.number[display] else {
+                throw Missing(description: "sample-data.json has no default number for display \(display) (\(key))")
+            }
+            return .number(number)
+        case .date: return .date(defaults.date)
+        case .text: return .text(binding.isSymbolName ? defaults.symbolName : defaults.text)
+        }
+    }
+}
+
+/// The widget as the extension draws it (OrbitWidgets/MiniAppWidget.swift): content inside the system content
+/// margins on the container background, which the Lock Screen families do not have.
+struct RenderedWidget: View {
+    let manifest: MiniAppManifest
+    let family: MiniAppWidgetFamily
+    let context: DataContext
+    let fixture: SampleFixture
+    let size: SampleFixture.Family
+
+    var body: some View {
+        MiniAppWidgetContent(manifest: manifest, family: family, context: context)
+            .padding(size.margin)
+            .frame(width: size.width, height: size.height)
+            .background {
+                if !family.isAccessory {
+                    MiniAppWidgetBackground(tint: manifest.tintColor, fill: manifest.widgets.background)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous))
+            .environment(\.colorScheme, family.isAccessory || fixture.colorScheme == "dark" ? .dark : .light)
+            .environment(\.locale, Locale(identifier: fixture.locale))
+            .environment(\.timeZone, context.timeZone)
+    }
+}
+
+extension UIImage {
+    var isBlank: Bool {
+        rgba().allSatisfy { $0 == 0 }
+    }
+
+    /// The Lock Screen look on `backdrop`. Vibrant: each pixel's luminance becomes the opacity of white, as the
+    /// system's vibrant rendering mode draws accessory widgets; otherwise the colors as drawn.
+    func lockScreen(on backdrop: UIColor, vibrant: Bool) -> UIImage {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        backdrop.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        let back = [red, green, blue].map { Double($0) * 255 }
+        var bytes = rgba()
+        for index in stride(from: 0, to: bytes.count, by: 4) {
+            let color = (0..<3).map { Double(bytes[index + $0]) }
+            let coverage = Double(bytes[index + 3]) / 255
+            let white = (0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2]) / 255
+            for channel in 0..<3 {
+                let value = vibrant
+                    ? back[channel] * (1 - white) + 255 * white
+                    : back[channel] * (1 - coverage) + color[channel]
+                bytes[index + channel] = UInt8(min(max(value.rounded(), 0), 255))
+            }
+            bytes[index + 3] = 255
+        }
+        return UIImage(rgba: bytes, width: cgImage!.width, height: cgImage!.height, scale: scale)
+    }
+
+    /// Premultiplied RGBA bytes.
+    private func rgba() -> [UInt8] {
+        let image = cgImage!
+        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        bytes.withUnsafeMutableBytes { buffer in
+            Self.context(buffer.baseAddress, width: image.width, height: image.height)
+                .draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        return bytes
+    }
+
+    private convenience init(rgba bytes: [UInt8], width: Int, height: Int, scale: CGFloat) {
+        var bytes = bytes
+        let image = bytes.withUnsafeMutableBytes { Self.context($0.baseAddress, width: width, height: height).makeImage()! }
+        self.init(cgImage: image, scale: scale, orientation: .up)
+    }
+
+    private static func context(_ data: UnsafeMutableRawPointer?, width: Int, height: Int) -> CGContext {
+        CGContext(data: data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    }
+}
+
+struct ContactSheet: View {
+    struct Row {
+        var name: String
+        var images: [UIImage]
+    }
+
+    let rows: [Row]
+
+    var body: some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 24, verticalSpacing: 24) {
+            GridRow {
+                Text("")
+                ForEach(MiniAppWidgetFamily.allCases, id: \.self) { Text($0.rawValue).font(.caption.bold()) }
+            }
+            ForEach(rows, id: \.name) { row in
+                GridRow {
+                    Text(row.name).font(.headline)
+                    ForEach(row.images.indices, id: \.self) { index in
+                        Image(uiImage: row.images[index])
+                    }
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(24)
+        .background(Color(white: 0.35))
+    }
+}

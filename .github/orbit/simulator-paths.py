@@ -39,7 +39,7 @@ def project_paths(project_yml):
 def needs_simulator(path, project=frozenset()):
     if path in project:
         return True
-    if path.endswith('.md') or path in LINUX_ONLY or path.startswith('OrbitTests/'):
+    if path.endswith('.md') or path in LINUX_ONLY or path.startswith(('OrbitTests/', 'OrbitWidgetRenders/', 'OrbitRenderHost/')):
         return False
     top, _, rest = path.partition('/')
     name = path.rpartition('/')[2]
