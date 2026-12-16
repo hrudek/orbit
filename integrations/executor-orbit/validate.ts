@@ -462,7 +462,27 @@ function wallpaperIssues(background: unknown): Issue[] | undefined {
   return issues;
 }
 
+// Orbit's JSON parser (Foundation's JSONDecoder) rejects a document nested deeper than this.
+const maxJSONDepth = 512;
+
+/** The first component tree nested deeper than Orbit can read; its path ends at the tree, not inside it. */
+export function tooDeep(value: unknown): Issue | undefined {
+  const pending: [unknown, string, number, boolean][] = [[value, "", 1, false]];
+  while (pending.length) {
+    const [item, path, depth, inTree] = pending.pop()!;
+    if (typeof item !== "object" || item === null) continue;
+    if (depth > maxJSONDepth) return { path: path || "(manifest)", message: `nests deeper than ${maxJSONDepth} JSON levels, more than Orbit can read; flatten the layout` };
+    const tree = inTree || typeof (item as Record<string, unknown>).type === "string";
+    const at = (suffix: string) => (tree ? path : path + suffix);
+    if (Array.isArray(item)) item.forEach((child, index) => pending.push([child, at(`[${index}]`), depth + 1, tree]));
+    else for (const [key, child] of Object.entries(item)) pending.push([child, at(path ? `.${key}` : key), depth + 1, tree]);
+  }
+  return undefined;
+}
+
 export function validateManifest(manifest: unknown): Issue[] {
+  const deep = tooDeep(manifest);
+  if (deep) return [deep];
   const web = typeof manifest === "object" && manifest !== null && (manifest as Record<string, unknown>).formatVersion === 2;
   const result = (web ? sharedTop : top).validate(manifest);
   let issues = result.valid ? [] : schemaIssues(web ? sharedShallow : shallow, result.errors, "");
@@ -522,7 +542,9 @@ export function validateManifest(manifest: unknown): Issue[] {
       issues.push(...wallpaper);
     }
   }
-  if (issues.length === 0 && !(web ? sharedFullQuick : fullQuick).validate(manifest).valid) {
+  const trees = [layout, ...(typeof widgets === "object" && widgets !== null ? Object.values(widgets) : [])];
+  const recursionSafe = trees.every((tree) => !oversized(tree, "", true));
+  if (issues.length === 0 && recursionSafe && !(web ? sharedFullQuick : fullQuick).validate(manifest).valid) {
     const strict = (web ? sharedFull : full).validate(manifest);
     if (!strict.valid) issues.push(...schemaIssues(web ? sharedFullSchema : fullSchema, strict.errors, ""));
   }

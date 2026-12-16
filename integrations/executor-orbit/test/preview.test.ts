@@ -195,6 +195,15 @@ test("deep or huge trees fail fast with an issue", () => {
   assert.ok(Date.now() - started < 1000);
 });
 
+test("a deep pre-2.3 layout previews, one deeper than Orbit reads gives an issue", () => {
+  const fixture = (name: string) => JSON.parse(readFileSync(`../../docs/fixtures/manifests/${name}`, "utf8"));
+  const widgets = { systemSmall: { type: "text", text: "Hi" } };
+  const deep = preview({ manifest: { ...fixture("v1-deep-tree.json"), widgets } });
+  assert.deepEqual([deep.issues, deep.previews.length], [[], 1]);
+  const tooDeep = preview({ manifest: { ...fixture("v1-too-deep-tree.json"), widgets } });
+  assert.equal(tooDeep.issues[0].path, "layout");
+});
+
 test("the locale formats dates, numbers, durations and units like the device", () => {
   const values = { "date.now": "2026-12-16T15:25:00Z", "health.steps.today": 6843, "health.sleep.asleep": 27120,
     "health.steps.progress": 0.68, "health.workout.last.distance": 4200, "weather.temperature": 9.5 };

@@ -57,6 +57,11 @@ struct WebManifestTests {
         }
     }
 
+    @Test func aTreeDeeperThanJSONDecoderReadsIsRejectedWithoutACrash() throws {
+        let data = try Data(contentsOf: Fixtures.docURL("fixtures/manifests/v1-too-deep-tree.json"))
+        #expect(throws: DecodingError.self) { try MiniAppManifest.decode(data) }
+    }
+
     @Test(arguments: try cases())
     func sharedFixture(_ fixture: Case) throws {
         let data = try Data(contentsOf: Fixtures.docURL("fixtures/manifests/\(fixture.file)"))

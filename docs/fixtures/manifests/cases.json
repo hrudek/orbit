@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared by the Swift tests (OrbitTests/WebManifestTests.swift) and the Executor app's tests (integrations/executor-orbit/test/validate.test.ts). valid: decodes and passes MiniAppValidator / the Executor validator. Invalid cases name the first path a validator must report. generated: build each in the test from `from`, replacing web.html with prefix + repeat \u00d7 n + suffix so the page is exactly utf8Bytes UTF-8 bytes; they are not stored to keep the repo small.",
+  "$comment": "Shared by the Swift tests (OrbitTests/WebManifestTests.swift) and the Executor app's tests (integrations/executor-orbit/test/validate.test.ts). valid: decodes and passes MiniAppValidator / the Executor validator. Invalid cases name the first path a validator must report. v1-too-deep-tree.json (1000 levels, deeper than JSONDecoder reads) is not a case: Swift fails to decode it and the Executor validator reports layout; both tests check it on their own. generated: build each in the test from `from`, replacing web.html with prefix + repeat \u00d7 n + suffix so the page is exactly utf8Bytes UTF-8 bytes; they are not stored to keep the repo small.",
   "cases": [
     {
       "file": "v1-layout.json",
@@ -9,7 +9,7 @@
     {
       "file": "v1-deep-tree.json",
       "valid": true,
-      "note": "a tree without icon, shape or switch has no limits, as before 2.3: 14 levels"
+      "note": "a tree without icon, shape or switch has no limits, as before 2.3: 100 levels"
     },
     {
       "file": "v1-switch-input-same-case.json",

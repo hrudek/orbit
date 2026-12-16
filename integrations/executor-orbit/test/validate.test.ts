@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Validator, type Schema } from "@cfworker/json-schema";
 import { manifestSchema } from "../schema.js";
+import { assemblePackage } from "../package.js";
 import { hasDocumentTag, maxWebHtmlBytes, templateKeys, validateManifest } from "../validate.js";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
@@ -328,6 +329,15 @@ test("shared manifest fixtures", () => {
     if (valid) assert.deepEqual(issues, [], name);
     else assert.equal(issues[0]?.path, path, name);
   }
+});
+
+test("a tree deeper than Orbit can read gives an issue, never a stack overflow", () => {
+  const manifest = read("../../docs/fixtures/manifests/v1-too-deep-tree.json");
+  const message = "nests deeper than 512 JSON levels, more than Orbit can read; flatten the layout";
+  assert.deepEqual(validateManifest(manifest), [{ path: "layout", message }]);
+  delete manifest.id;
+  const { issues } = assemblePackage([{ path: "orbit.json", content: JSON.stringify({ package: { formatVersion: 1 }, manifest }) }]);
+  assert.deepEqual(issues, [{ path: "manifest.layout", message }]);
 });
 
 test("frame: a minimum must not be above its maximum", () => {

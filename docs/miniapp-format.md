@@ -25,7 +25,9 @@ and also a `null` anywhere in them or as a switch `default`, which the schema ne
 A component tree, the `layout` or one widget family, that contains an `icon`, `shape` or `switch` nests at
 most 12 levels and holds at most 400 components; both validators reject larger ones. A tree without these
 revision 2.3 components has no limit, so a manifest that was valid before 2.3 stays valid. The widget
-preview draws no family over these limits, whatever it contains.
+preview draws no family over these limits, whatever it contains. Orbit reads JSON nested at most 512
+levels deep (about 255 nested components); the Executor validator reports a deeper manifest or `orbit.json`
+instead of checking it.
 
 ## Manifest
 
