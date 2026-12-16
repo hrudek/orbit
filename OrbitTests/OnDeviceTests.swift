@@ -110,6 +110,24 @@ struct CompactPromptTests {
         #expect(Array(named.prefix(expected.count)) == expected, "\(request): \(named)")
     }
 
+    @Test(arguments: [
+        ("Zeig mir Atemstörungen im Schlaf und Umgebungslautstärke", ["sleep", "appleSleepingBreathingDisturbances", "environmentalAudioExposure", "sleepApneaEvent", "appleSleepingWristTemperature"]),
+        ("Herzfrequenz, Ruhepuls und HRV", ["heartRate", "restingHeartRate", "heartRateVariabilitySDNN", "highHeartRateEvent", "lowHeartRateEvent"]),
+        ("Mein Körperfettanteil und Taillenumfang", ["bodyFatPercentage", "waistCircumference"]),
+        ("Zeig meine Gehgeschwindigkeit und Schrittlänge", ["steps", "walkingSpeed", "walkingStepLength", "runningStrideLength"]),
+        ("Kopfschmerzen und Übelkeit diese Woche", ["headache", "nausea"]),
+        ("Wie viel Koffein und Zucker hatte ich?", ["dietaryCaffeine", "dietarySugar"]),
+        ("Blutdruck und Blutsauerstoff", ["bloodPressureSystolic", "bloodPressureDiastolic", "oxygenSaturation"]),
+        ("Zeit im Tageslicht und Stehzeit", ["timeInDaylight", "appleStandTime"]),
+        ("Bau mir eine Test-App für meinen Schlaf", ["sleep", "sleepApneaEvent", "appleSleepingWristTemperature", "appleSleepingBreathingDisturbances"]),
+        ("Falls vorhanden, zeig mir meine Schritte", ["steps", "stepCount"]),
+        ("Show my weight over time", ["bodyMass"]),
+        ("Show my headache and nausea", ["headache", "nausea"]),
+    ])
+    func namesTheSameTypesAsTheGermanTitlesDid(request: String, expected: [String]) {
+        #expect(prompt.namedTypes(in: request) == expected, "\(request)")
+    }
+
     @Test(arguments: ["Zeig mir bitte wie lange ich letzte Nacht geschlafen habe", "Gewicht und BMI im Verlauf",
                       "Etwas Schönes für meinen Tag"])
     func fillerWordsNameNothingElse(request: String) {

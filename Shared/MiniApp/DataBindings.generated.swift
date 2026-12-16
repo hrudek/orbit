@@ -546,7 +546,7 @@ extension DataCatalog {
                    sample: .category(countValues: [1, 2, 3, 4], ignoreValues: [], hasValueTexts: true), display: .count, symbol: nil),
         HealthType(id: "bleedingDuringPregnancy", identifier: "HKCategoryTypeIdentifierBleedingDuringPregnancy", title: "Bleeding during pregnancy", germanAlias: "Blutung in der Schwangerschaft",
                    sample: .category(countValues: [1, 2, 3, 4], ignoreValues: [], hasValueTexts: true), display: .count, symbol: nil),
-        HealthType(id: "menopausalState", identifier: "HKCategoryTypeIdentifierMenopausalState", title: "Menopause", germanAlias: nil,
+        HealthType(id: "menopausalState", identifier: "HKCategoryTypeIdentifierMenopausalState", title: "Menopause", germanAlias: "Menopause",
                    sample: .category(countValues: nil, ignoreValues: [], hasValueTexts: true), display: .count, symbol: nil),
         HealthType(id: "bleedingAfterMenopause", identifier: "HKCategoryTypeIdentifierBleedingAfterMenopause", title: "Bleeding after menopause", germanAlias: "Blutung nach der Menopause",
                    sample: .category(countValues: [1, 2, 3, 4], ignoreValues: [], hasValueTexts: true), display: .count, symbol: nil),

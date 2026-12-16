@@ -118,8 +118,8 @@
         { "key": "health.stateOfMind.latest.valence", "field": "latestValence", "kind": "number", "display": "decimal", "summary": "Valence of the latest entry, -1 to 1." },
         { "key": "health.stateOfMind.latest.feeling", "field": "latestFeeling", "kind": "text", "summary": "The latest entry's valence in words: `very unpleasant` to `very pleasant`." },
         { "key": "health.stateOfMind.latest.kind", "field": "latestKind", "kind": "text", "summary": "`Emotion` (a momentary emotion) or `Daily mood` (a daily mood)." },
-        { "key": "health.stateOfMind.latest.labels", "field": "latestLabels", "kind": "text", "summary": "The latest entry's labels, e.g. `Ruhig, Dankbar`; missing without labels." },
-        { "key": "health.stateOfMind.latest.associations", "field": "latestAssociations", "kind": "text", "summary": "What the latest entry relates to, e.g. `Arbeit, Familie`; missing without any." },
+        { "key": "health.stateOfMind.latest.labels", "field": "latestLabels", "kind": "text", "summary": "The latest entry's labels, e.g. `Calm, Grateful`; missing without labels." },
+        { "key": "health.stateOfMind.latest.associations", "field": "latestAssociations", "kind": "text", "summary": "What the latest entry relates to, e.g. `Work, Family`; missing without any." },
         { "key": "health.stateOfMind.latest.date", "field": "latestDate", "kind": "date", "summary": "When the latest entry was logged." },
         { "key": "health.stateOfMind.count7d", "field": "count7d", "kind": "number", "display": "count", "summary": "Entries in the 7 days before today." },
         { "key": "health.stateOfMind.valenceAvg7d", "field": "valenceAvg7d", "kind": "number", "display": "decimal", "summary": "Average valence of the entries in the 7 days before today." }
@@ -170,7 +170,7 @@
       "perObject": true,
       "title": "Medications", "germanAlias": "Medikamente",
       "noData": "No medications shared",
-      "summary": "Medications from the Health app and their logged doses. iOS shares them only after the separate step „Medikamente & Sehhilfen freigeben“, where the owner picks each medication; until then and for unshared medications these keys are missing. HealthKit does not share schedules, so there is no next-dose key.",
+      "summary": "Medications from the Health app and their logged doses. iOS shares them only after the separate step “Allow Medications & Vision”, where the owner picks each medication; until then and for unshared medications these keys are missing. HealthKit does not share schedules, so there is no next-dose key.",
       "keys": [
         { "key": "health.medications.active.count", "field": "activeCount", "kind": "number", "display": "count", "summary": "Shared medications that are not archived." },
         { "key": "health.medications.active.names", "field": "activeNames", "kind": "text", "summary": "Their names (the nickname when set), e.g. `Ibuprofen, Vitamin D`." },
@@ -188,7 +188,7 @@
       "perObject": true,
       "title": "Vision prescriptions", "germanAlias": "Sehhilfen",
       "noData": "No vision prescriptions shared",
-      "summary": "Glasses and contact lens prescriptions from the Health app. iOS shares them only after the step „Medikamente & Sehhilfen freigeben“, where the owner picks each prescription.",
+      "summary": "Glasses and contact lens prescriptions from the Health app. iOS shares them only after the step “Allow Medications & Vision”, where the owner picks each prescription.",
       "keys": [
         { "key": "health.visionPrescription.latest.type", "field": "latestType", "kind": "text", "summary": "`Glasses` or `Contact lenses`." },
         { "key": "health.visionPrescription.latest.issued", "field": "latestIssued", "kind": "date", "summary": "When the latest prescription was issued." },
@@ -581,7 +581,7 @@
       { "id": "lactation", "title": "Lactation", "germanAlias": "Stillzeit" },
       { "id": "bleedingAfterPregnancy", "values": "HKCategoryValueVaginalBleeding", "title": "Bleeding after pregnancy", "germanAlias": "Blutung nach der Schwangerschaft", "countValues": [1, 2, 3, 4] },
       { "id": "bleedingDuringPregnancy", "values": "HKCategoryValueVaginalBleeding", "title": "Bleeding during pregnancy", "germanAlias": "Blutung in der Schwangerschaft", "countValues": [1, 2, 3, 4] },
-      { "id": "menopausalState", "values": "HKCategoryValueMenopausalState", "title": "Menopause" },
+      { "id": "menopausalState", "values": "HKCategoryValueMenopausalState", "title": "Menopause", "germanAlias": "Menopause" },
       { "id": "bleedingAfterMenopause", "values": "HKCategoryValueVaginalBleeding", "title": "Bleeding after menopause", "germanAlias": "Blutung nach der Menopause", "countValues": [1, 2, 3, 4] }
     ] },
     { "group": "Symptoms", "summary": "Entries marked as not present are not counted.", "values": "HKCategoryValueSeverity", "types": [

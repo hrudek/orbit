@@ -78,15 +78,21 @@ struct CompactPrompt: Sendable {
             named += match.types
         }
         let content = Set(words.filter { $0.count >= 4 && !Self.stopwords.contains($0) })
-        let titles = Dictionary(bindings.map { ($0.type, [$0.title, $0.germanAlias ?? ""].joined(separator: " ")) }) { first, _ in first }
+        let aliases = Dictionary(bindings.map { ($0.type, $0.germanAlias ?? $0.title) }) { first, _ in first }
+        let titles = Dictionary(bindings.map { ($0.type, $0.title) }) { first, _ in first }
         let exact = types.compactMap { type -> (matched: Int, extra: Int, type: String)? in
-            let names = Set(Self.words(in: type)).subtracting(Self.genericWords).union(Self.words(in: titles[type] ?? ""))
+            let names = Set(Self.words(in: type)).subtracting(Self.genericWords).union(Self.words(in: aliases[type] ?? ""))
             let matched = names.intersection(content).count
             return matched > 0 ? (matched, names.count - matched, type) : nil
         }
         named += exact.enumerated().sorted { a, b in
             (a.element.matched, -a.element.extra, -a.offset) > (b.element.matched, -b.element.extra, -b.offset)
         }.map(\.element.type)
+        named += types.filter { type in
+            let required = Set(Self.words(in: titles[type] ?? "").filter { $0.count >= 4 })
+                .subtracting(Self.genericWords).subtracting(Self.titleStopwords)
+            return !required.isEmpty && required.isSubset(of: content)
+        }
         var seen = Set<String>()
         return named.filter { types.contains($0) && seen.insert($0).inserted }
     }
@@ -143,6 +149,8 @@ struct CompactPrompt: Sendable {
 
     static let fieldWords = ["heute": "today", "gestern": "yesterday", "zuletzt": "latest", "letzte": "latest", "letzter": "latest"]
 
+    static let titleStopwords: Set<String> = ["falls"]
+
     static let genericWords: Set<String> = ["dietary", "apple", "event", "number", "count", "rate", "total", "test", "result",
                                             "time", "sports", "percentage", "average", "index", "body"]
 
@@ -169,7 +177,7 @@ struct CompactPrompt: Sendable {
     kind text: a sentence (text). kind value: a label (text) and the current value of key. \
     kind ring or progress: a label (text) and key as progress toward its goal.
     - key: one of the data keys below, or none for title and text.
-    Write all text in English. Never write numbers or dates into text: pick a data key instead.
+    Write all text in the language of the request. Never write numbers or dates into text: pick a data key instead.
 
     Data keys:
 

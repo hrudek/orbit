@@ -275,14 +275,15 @@ function valueTexts(type, group) {
   const table = type.values ?? group.values;
   return table ? Object.values(source.healthKitNames[table]).map(code).join(", ") : "–";
 }
+const withAlias = (entry) => entry.germanAlias && entry.germanAlias !== entry.title ? `${entry.title} (German: ${entry.germanAlias})` : entry.title;
 function typeTable(groups, quantity) {
   return groups.map((group) => [
     `**${group.group}**${group.summary ? ` – ${group.summary}` : ""}`,
     "",
     quantity ? "| Type | | Aggregation | Display |\n|---|---|---|---|" : "| Type | | Value texts |\n|---|---|---|",
     ...group.types.map((type) => quantity
-      ? `| ${code(type.id)} | ${type.title} | ${type.aggregation} | ${type.display}${type.symbol ? ` (${cell(type.symbol)})` : ""} |`
-      : `| ${code(type.id)} | ${type.title} | ${valueTexts(type, group)} |`),
+      ? `| ${code(type.id)} | ${withAlias(type)} | ${type.aggregation} | ${type.display}${type.symbol ? ` (${cell(type.symbol)})` : ""} |`
+      : `| ${code(type.id)} | ${withAlias(type)} | ${valueTexts(type, group)} |`),
   ].join("\n")).join("\n\n");
 }
 
@@ -294,7 +295,7 @@ device's region, \`{key:duration}\` shows seconds as hours and minutes.
 |---|---|
 ${Object.entries(source.displays).map(([name, text]) => `| ${code(name)} | ${text} |`).join("\n")}
 
-${source.sources.map((entry) => `### ${entry.title}
+${source.sources.map((entry) => `### ${withAlias(entry)}
 
 ${entry.summary ? `${entry.summary}\n\n` : ""}${keyTable(entry.keys)}`).join("\n\n")}
 
