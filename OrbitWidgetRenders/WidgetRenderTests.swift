@@ -38,6 +38,7 @@ struct WidgetRenderTests {
             let context = try fixture.context(for: manifest)
             var images: [UIImage] = []
             for family in MiniAppWidgetFamily.allCases {
+                print("Rendering \(name) \(family.rawValue)")
                 let size = try fixture.family(family)
                 let frame = CGSize(width: size.width, height: size.height)
                 let view = RenderedWidget(manifest: manifest, family: family, context: context, fixture: fixture, size: size)
@@ -60,10 +61,18 @@ struct WidgetRenderTests {
             rows.append(ContactSheet.Row(name: name, images: images))
         }
 
-        let sheet = ImageRenderer(content: ContactSheet(rows: rows))
-        sheet.scale = 2
-        try write(try #require(sheet.uiImage), to: output.appending(path: "contact-sheet.png"))
+        // One sheet for all manifests outgrew what the PNG encoder writes (11 rows of 16-bit pixels at 2x are about
+        // 250 MB), so each sheet holds a few.
+        for (index, start) in stride(from: 0, to: rows.count, by: Self.rowsPerSheet).enumerated() {
+            let sheet = ImageRenderer(content: ContactSheet(rows: Array(rows[start..<min(start + Self.rowsPerSheet, rows.count)])))
+            sheet.scale = 2
+            let file = index == 0 ? "contact-sheet.png" : "contact-sheet-\(index + 1).png"
+            print("Rendering \(file)")
+            try write(try #require(sheet.uiImage, "\(file) did not render"), to: output.appending(path: file))
+        }
     }
+
+    static let rowsPerSheet = 4
 
     /// Draws through a window like the system does, so UIKit-backed views (progress bars, toggles) appear,
     /// which `ImageRenderer` replaces with a placeholder.
@@ -89,7 +98,8 @@ struct WidgetRenderTests {
     }
 
     private func write(_ image: UIImage, to url: URL) throws {
-        try #require(image.pngData()).write(to: url)
+        let data = try #require(image.pngData(), "\(url.lastPathComponent): no PNG data for a \(image.size.width)×\(image.size.height) image at scale \(image.scale)")
+        try data.write(to: url)
     }
 }
 

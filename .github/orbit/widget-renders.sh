@@ -35,7 +35,7 @@ xcodebuild test -project Orbit.xcodeproj -scheme OrbitWidgetRenders -configurati
 {
   echo "### Widget renders of \`$input\`"
   echo
-  echo "PNGs at @3x with docs/fixtures/sample-data.json, and \`contact-sheet.png\`, in the artifact \`widget-renders\`. Lock Screen families in the vibrant mode, \`-fullColor\` PNGs keep the colors:"
+  echo "PNGs at @3x with docs/fixtures/sample-data.json, and \`contact-sheet.png\` (\`contact-sheet-2.png\` and on for more than four manifests), in the artifact \`widget-renders\`. Lock Screen families in the vibrant mode, \`-fullColor\` PNGs keep the colors:"
   echo "\`gh run download ${GITHUB_RUN_ID:-<run id>} -n widget-renders\`"
   echo
   printf '| Manifest |'; printf ' %s |' "${families[@]}"; echo
