@@ -878,8 +878,10 @@ Use `icon` for glyphs: Orbit's weather glyphs (`weather.partly-day`, …, with r
 Phosphor set (`footprints`, `drop`, `cake`, `calendar-blank`, `sun-horizon`, `umbrella`, `clock`,
 `navigation-arrow`, …; weights `regular`, `fill`, `bold`). Use `weight: "fill"` at small sizes. Use an
 SF `symbol` only where only SF Symbols work: `accessoryInline` and a `gauge`'s `symbol`. Weather glyphs
-are as large as SF Symbols, so their ink reaches up to a fifth of `size` past their square: give them
-`spacing` 7 beside text at 17 pt, and a frame two fifths wider than `size` at a widget edge.
+are as large as SF Symbols, so their ink reaches up to a fifth of `size` past each side of their square,
+above and below as well as left and right: give them `spacing` 7 beside text at 17 pt, a frame a fifth
+taller than `size` (or that much `spacing`) above or below text, and a frame two fifths wider than
+`size` at a widget edge.
 
 ### Anti-patterns
 

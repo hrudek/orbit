@@ -282,7 +282,7 @@ take separate colors.
 The icon takes a `size` × `size` square in the layout. Weather glyphs are drawn as large as the matching
 SF Symbol at font size `size` (`weather.cloud` like `cloud.fill`, `weather.partly-day` like
 `cloud.sun.fill`), so their ink may reach up to a fifth of `size` past each side of the square, like a symbol's.
-Leave room for that beside text, e.g. stack `spacing` 4 at size 17.
+Leave room for that beside and below text, e.g. stack `spacing` 7 at size 17, or a `frame` a fifth taller than `size` above text.
 
 ```json
 { "type": "icon", "name": "weather.partly-day", "size": 17, "colors": { "cloud": "#CDD6F4", "sun": "#F9E2AF" } }

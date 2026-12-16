@@ -544,7 +544,7 @@
       "type": "vstack",
       "spacing": 0,
       "children": [
-        {"type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 24},
+        {"type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 24, "frame": {"height": 29}},
         {"type": "text", "text": "{weather.temperature:number}°", "size": 20, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true}
       ]
     },
