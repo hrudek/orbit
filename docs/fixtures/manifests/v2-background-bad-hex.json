@@ -1,0 +1,29 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-weather",
+  "name": "Fixture",
+  "symbol": "cloud.sun.fill",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "weather.symbol",
+    "weather.condition"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "symbol",
+          "name": "{weather.symbol}"
+        }
+      ]
+    },
+    "background": {
+      "colors": [
+        "#1e1e2e",
+        "#18182"
+      ]
+    }
+  }
+}

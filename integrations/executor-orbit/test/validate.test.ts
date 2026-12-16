@@ -11,6 +11,33 @@ test("accepts the steps example and the Hello Orbit example", () => {
   assert.deepEqual(validateManifest(hello()), []);
 });
 
+test("revision 2.2: accepts the weather widget, checks dynamic symbols, palettes, backgrounds and text sizes", () => {
+  const weather = read("../../docs/examples/weather.miniapp.json");
+  assert.deepEqual(validateManifest(weather), []);
+  const symbol = (fields: Record<string, unknown>) => {
+    const manifest = hello();
+    manifest.dataBindings.push("weather.symbol", "motion.activity.symbol", "weather.condition");
+    manifest.widgets = { systemSmall: { type: "symbol", name: "{weather.symbol}", ...fields } };
+    return validateManifest(manifest);
+  };
+  assert.deepEqual(symbol({ fallback: "cloud", renderingMode: "multicolor" }), []);
+  assert.deepEqual(symbol({ name: "{motion.activity.symbol}", renderingMode: "palette", colors: ["white", "#FFD60A"] }), []);
+  assert.deepEqual(symbol({ name: "{weather.condition}" }).map((issue) => issue.path), ["widgets.systemSmall.name"]);
+  assert.match(symbol({ name: "{weather.condition}" })[0].message, /does not hold an SF Symbol name/);
+  assert.deepEqual(symbol({ name: "{weather.hour1.symbol}" }), [
+    { path: "widgets.systemSmall.name", message: '"weather.hour1.symbol" is missing from dataBindings' },
+  ]);
+  assert.deepEqual(symbol({ name: "cloud.{weather.symbol}" }).map((issue) => issue.path), ["widgets.systemSmall.name"]);
+  assert.deepEqual(symbol({ colors: ["red", "green", "blue", "pink"] }).map((issue) => issue.path), ["widgets.systemSmall.colors"]);
+  weather.widgets.systemMedium.children[0].children[0].background = { colors: ["#1E1E2E"] };
+  weather.widgets.systemMedium.children[0].children[0].children[1].weight = "hairline";
+  assert.deepEqual(validateManifest(weather).map((issue) => issue.path), [
+    "widgets.systemMedium.children[0].children[0].background",
+    "widgets.systemMedium.children[0].children[0].background.colors",
+    "widgets.systemMedium.children[0].children[0].children[1].weight",
+  ]);
+});
+
 test("accepts the sleep example and generic Health keys", () => {
   assert.deepEqual(validateManifest(read("../../docs/examples/sleep.miniapp.json")), []);
   const manifest = hello();

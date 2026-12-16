@@ -25,7 +25,7 @@ public struct SystemDataCache: Codable, Hashable, Sendable {
         var points: [SystemDataKey.Source: [String: DataPoint]] = [:]
         if let birthdays { points[.contacts] = BirthdayData.points(birthdays, at: date, timeZone: timeZone) }
         if let place { points[.location] = place.points }
-        if let weather { points[.weather] = WeatherData.points(weather, at: date) }
+        if let weather { points[.weather] = WeatherData.points(weather, at: date, timeZone: timeZone) }
         return points
     }
 }

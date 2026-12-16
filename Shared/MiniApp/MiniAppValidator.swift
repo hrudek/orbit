@@ -40,6 +40,10 @@ public enum MiniAppValidator {
         var scope = Scope(declared: Set(manifest.dataBindings), state: state, inputs: [:])
         collectInputs(manifest.layout, path: "layout", into: &scope.inputs, issues: &issues)
         check(manifest.layout, path: "layout", scope: scope, interactive: true, into: &issues)
+        for field in manifest.widgets.unreadable {
+            issues.append(Issue(path: "widgets.\(field)", message: unreadableMessage))
+        }
+        checkFill(manifest.widgets.background, path: "widgets.background", into: &issues)
         for family in manifest.widgets.families {
             check(manifest.widgets[family]!, path: "widgets.\(family.rawValue)", scope: scope, interactive: false, into: &issues)
         }
@@ -54,6 +58,14 @@ public enum MiniAppValidator {
             }
         }
         return issues
+    }
+
+    static let unreadableMessage = "unreadable value: check its type, option names and colors (#RRGGBB)"
+
+    private static func checkFill(_ fill: MiniAppFill?, path: String, into issues: inout [Issue]) {
+        if case .gradient(let gradient)? = fill, !MiniAppFill.gradientColors.contains(gradient.colors.count) {
+            issues.append(Issue(path: "\(path).colors", message: "a gradient needs \(MiniAppFill.gradientColors.lowerBound) to \(MiniAppFill.gradientColors.upperBound) colors"))
+        }
     }
 
     static func hasDocumentTag(_ html: String) -> Bool {
@@ -196,6 +208,22 @@ public enum MiniAppValidator {
             }
         }
 
+        func symbolTemplate(_ symbol: MiniAppNode.Symbol) {
+            guard let key = symbol.templateKey, !key.contains("{"), !key.contains("}"), !key.contains(":") else {
+                issues.append(Issue(path: "\(path).name", message: "a dynamic symbol name is exactly one {key}, e.g. {weather.symbol}"))
+                return
+            }
+            let found = DataCatalog.binding(for: key)
+            if found?.isSymbolName == true {
+                binding(key, "name", numeric: false)
+            } else if found == nil, !key.hasPrefix("state.") {
+                issues.append(Issue(path: "\(path).name", message: "unknown data key \"\(key)\""))
+            } else {
+                let keys = DataCatalog.symbolNameKeys.prefix(3).joined(separator: ", ")
+                issues.append(Issue(path: "\(path).name", message: "\"\(key)\" does not hold an SF Symbol name; use a symbol key such as \(keys)"))
+            }
+        }
+
         func nonEmpty(_ text: String?, _ field: String) {
             if text?.trimmingCharacters(in: .whitespaces).isEmpty == true {
                 issues.append(Issue(path: "\(path).\(field)", message: "must not be empty"))
@@ -229,9 +257,14 @@ public enum MiniAppValidator {
             return
         }
         length(node.padding, "padding")
+        for field in node.unreadable {
+            issues.append(Issue(path: "\(path).\(field)", message: unreadableMessage))
+        }
         switch node.content {
         case .vstack(let stack), .hstack(let stack), .zstack(let stack):
             length(stack.spacing, "spacing")
+            length(stack.cornerRadius, "cornerRadius")
+            checkFill(stack.background, path: "\(path).background", into: &issues)
             for (index, child) in stack.children.enumerated() {
                 check(child, path: "\(path).children[\(index)]", scope: scope, interactive: interactive, into: &issues)
             }
@@ -272,6 +305,10 @@ public enum MiniAppValidator {
             if let lineLimit = text.lineLimit, lineLimit < 1 {
                 issues.append(Issue(path: "\(path).lineLimit", message: "must be 1 or more"))
             }
+            if let size = text.size, !MiniAppNode.Text.sizeRange.contains(size) {
+                let range = MiniAppNode.Text.sizeRange
+                issues.append(Issue(path: "\(path).size", message: "must be \(Int(range.lowerBound)) to \(Int(range.upperBound)) points"))
+            }
         case .number(let number):
             operand(number.value, "value")
         case .ring(let meter), .progress(let meter):
@@ -286,6 +323,16 @@ public enum MiniAppValidator {
             if gauge.symbol?.isEmpty == true { issues.append(Issue(path: "\(path).symbol", message: "must not be empty")) }
         case .symbol(let symbol):
             if symbol.name.isEmpty { issues.append(Issue(path: "\(path).name", message: "must not be empty")) }
+            if symbol.isTemplate { symbolTemplate(symbol) }
+            if let fallback = symbol.fallback, fallback.isEmpty || fallback.contains("{") || fallback.contains("}") {
+                issues.append(Issue(path: "\(path).fallback", message: "must be a fixed SF Symbol name"))
+            }
+            if symbol.renderingMode == .palette, symbol.colors?.isEmpty ?? true {
+                issues.append(Issue(path: path, message: "renderingMode palette needs colors (1 to 3)"))
+            }
+            if let colors = symbol.colors, colors.count > 3 {
+                issues.append(Issue(path: "\(path).colors", message: "at most 3 colors"))
+            }
             length(symbol.size, "size")
         case .spacer(let spacer):
             length(spacer.minLength, "minLength")

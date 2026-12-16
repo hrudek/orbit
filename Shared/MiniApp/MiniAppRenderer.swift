@@ -33,7 +33,7 @@ public struct MiniAppInlineView: View {
     public var body: some View {
         let nodes = node.allNodes
         let symbol = nodes.lazy.compactMap { node -> String? in
-            if case .symbol(let symbol) = node.content { symbol.name } else { nil }
+            if case .symbol(let symbol) = node.content { symbol.resolvedName(in: context, isSymbol: SFSymbols.exists) } else { nil }
         }.first
         let text = nodes.compactMap { node -> String? in
             switch node.content {
@@ -86,16 +86,64 @@ public struct MiniAppWidgetContent: View {
 
 public struct MiniAppWidgetBackground: View {
     let tint: Color
+    let fill: MiniAppFill?
 
-    public init(tint: Color) {
+    public init(tint: Color, fill: MiniAppFill? = nil) {
         self.tint = tint
+        self.fill = fill
     }
 
     public var body: some View {
-        ZStack {
-            Rectangle().fill(.background)
-            LinearGradient(colors: [tint.opacity(0.2), tint.opacity(0.05)], startPoint: .top, endPoint: .bottom)
+        if let fill {
+            Rectangle().fill(fill.style(tint: tint))
+        } else {
+            ZStack {
+                Rectangle().fill(.background)
+                LinearGradient(colors: [tint.opacity(0.2), tint.opacity(0.05)], startPoint: .top, endPoint: .bottom)
+            }
         }
+    }
+}
+
+extension MiniAppFill {
+    public func style(tint: Color) -> AnyShapeStyle {
+        switch self {
+        case .color(let color):
+            AnyShapeStyle(color.color(tint: tint))
+        case .gradient(let gradient):
+            AnyShapeStyle(LinearGradient(colors: gradient.colors.map { $0.color(tint: tint) },
+                                         startPoint: gradient.direction?.start ?? .top, endPoint: gradient.direction?.end ?? .bottom))
+        }
+    }
+}
+
+private extension MiniAppFill.Direction {
+    var start: UnitPoint {
+        switch self {
+        case .vertical: .top
+        case .horizontal: .leading
+        case .diagonal: .topLeading
+        }
+    }
+
+    var end: UnitPoint {
+        switch self {
+        case .vertical: .bottom
+        case .horizontal: .trailing
+        case .diagonal: .bottomTrailing
+        }
+    }
+}
+
+enum SFSymbols {
+    static func exists(_ name: String) -> Bool {
+        #if canImport(UIKit)
+        UIImage(systemName: name) != nil
+        #elseif canImport(AppKit)
+        NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+        #else
+        true
+        #endif
     }
 }
 
@@ -166,7 +214,7 @@ private struct NodeView: View {
             }
         case .text(let text):
             Text(TextTemplate.render(text.text, in: context))
-                .font(font(text.style, text.weight))
+                .font(text.size.map { Font.system(size: CGFloat($0), weight: text.weight?.weight) } ?? font(text.style, text.weight))
                 .multilineTextAlignment(text.alignment?.textAlignment ?? .leading)
                 .lineLimit(text.lineLimit)
         case .number(let number):
@@ -185,7 +233,7 @@ private struct NodeView: View {
             ProgressView(value: context.fraction(value: meter.value, goal: meter.goal))
                 .tint(accent)
         case .symbol(let symbol):
-            Image(systemName: symbol.name)
+            SymbolView(symbol: symbol, name: symbol.resolvedName(in: context, isSymbol: SFSymbols.exists), tint: tint)
                 .font(symbol.size.map { Font.system(size: CGFloat($0)) } ?? font(symbol.style, nil))
         case .spacer(let spacer):
             Spacer(minLength: spacer.minLength.map { CGFloat($0) })
@@ -228,6 +276,32 @@ private struct NodeView: View {
     }
 }
 
+private struct SymbolView: View {
+    let symbol: MiniAppNode.Symbol
+    let name: String
+    let tint: Color
+
+    var body: some View {
+        let image = Image(systemName: name)
+        switch symbol.renderingMode ?? .monochrome {
+        case .monochrome:
+            image
+        case .hierarchical:
+            image.symbolRenderingMode(.hierarchical)
+        case .multicolor:
+            image.symbolRenderingMode(.multicolor)
+        case .palette:
+            let colors = (symbol.colors ?? []).map { $0.color(tint: tint) }
+            switch colors.count {
+            case 0: image
+            case 1: image.symbolRenderingMode(.palette).foregroundStyle(colors[0])
+            case 2: image.symbolRenderingMode(.palette).foregroundStyle(colors[0], colors[1])
+            default: image.symbolRenderingMode(.palette).foregroundStyle(colors[0], colors[1], colors[2])
+            }
+        }
+    }
+}
+
 private struct NodeModifiers: ViewModifier {
     let node: MiniAppNode
     let tint: Color
@@ -236,7 +310,19 @@ private struct NodeModifiers: ViewModifier {
         content
             .padding(node.padding.map { CGFloat($0) } ?? 0)
             .frame(maxWidth: node.expand == true ? .infinity : nil, maxHeight: node.expand == true ? .infinity : nil)
+            .background {
+                if let stack, let fill = stack.background {
+                    RoundedRectangle(cornerRadius: CGFloat(stack.cornerRadius ?? 0)).fill(fill.style(tint: tint))
+                }
+            }
             .foregroundStyle(optional: node.color?.color(tint: tint))
+    }
+
+    private var stack: MiniAppNode.Stack? {
+        switch node.content {
+        case .vstack(let stack), .hstack(let stack), .zstack(let stack): stack
+        default: nil
+        }
     }
 }
 
@@ -326,6 +412,9 @@ private extension MiniAppTextStyle {
 private extension MiniAppFontWeight {
     var weight: Font.Weight {
         switch self {
+        case .ultraLight: .ultraLight
+        case .thin: .thin
+        case .light: .light
         case .regular: .regular
         case .medium: .medium
         case .semibold: .semibold

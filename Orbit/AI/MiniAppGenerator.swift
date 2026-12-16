@@ -112,7 +112,7 @@ struct MiniAppPrompt: Sendable {
 
     static func versionOne(_ document: String) -> String {
         var text = document
-            .replacingOccurrences(of: "(formatVersion 1 and 2, revision 2.1)", with: "(formatVersion 1, revision 1.2)")
+            .replacingOccurrences(of: "(formatVersion 1 and 2, revision 2.2)", with: "(formatVersion 1, revision 1.2)")
             .replacingOccurrences(of: "; `2` is described under [Web apps](#web-apps)", with: "")
             .split(separator: "\n", omittingEmptySubsequences: false)
             .filter { !$0.hasPrefix("- 2.") }
@@ -177,7 +177,7 @@ struct MiniAppPrompt: Sendable {
         with a field for other amounts, and a button with an undo action. Use only the actions in the Actions section.
         - Always include widget layouts: at least systemSmall, and accessoryRectangular when it fits.
         - Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
-        - If the request needs data no data key provides (for example calendar events, weather or location), do not \
+        - If the request needs data no data key provides (for example another app's data), do not \
         build a manifest. Report it instead: call the report_missing_data tool if it is available, otherwise reply with \
         {"missingData": {"data": "<what is missing>", "reason": "<one sentence why it is needed>", \
         "suggestedKey": "<a data key name that would provide it>"}}. If the available keys cover the request in a \
@@ -209,6 +209,9 @@ struct MiniAppPrompt: Sendable {
         - Write all user-visible text in the language of the request. Never hard-code numbers, units or dates that should follow the device: \
         use template formats such as {health.steps.today:number} or {date.now:weekday}.
         - Include systemSmall, and systemMedium, accessoryRectangular or accessoryCircular when they fit the data.
+        - For a designed look, widgets.background takes a color or gradient (then set color white on the root for \
+        contrast), text a size in points and thin weights, and a symbol a data key as its name ({weather.symbol}) with \
+        renderingMode multicolor. A weather widget like the iOS one shows weather.hour1 … weather.hour6 as columns.
         - Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
         - If the request needs data no data key provides, do not build a manifest. Report it instead: call the \
         report_missing_data tool if it is available, otherwise reply with {"missingData": {"data": "<what is missing>", \

@@ -321,7 +321,7 @@ private struct WidgetFrame: View {
             MiniAppWidgetContent(manifest: app, family: family, context: context)
                 .padding(16)
                 .frame(width: size.width, height: size.height)
-                .background { MiniAppWidgetBackground(tint: app.tintColor) }
+                .background { MiniAppWidgetBackground(tint: app.tintColor, fill: app.widgets.background) }
                 .clipShape(.rect(cornerRadius: 22))
                 .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
         }

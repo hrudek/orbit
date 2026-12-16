@@ -151,7 +151,7 @@ struct MiniAppWidgetView: View {
             MiniAppWidgetContent(manifest: manifest, family: family, context: DataContext(snapshot: entry.snapshot, date: entry.date))
                 .widgetURL(OrbitShared.miniAppURL(id: manifest.id))
                 .containerBackground(for: .widget) {
-                    MiniAppWidgetBackground(tint: manifest.tintColor)
+                    MiniAppWidgetBackground(tint: manifest.tintColor, fill: family.isAccessory ? nil : manifest.widgets.background)
                 }
         } else {
             MissingMiniApp(family: widgetFamily)
