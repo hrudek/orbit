@@ -1,9 +1,9 @@
 import { assemblePackage } from "../package.js";
 import { oversized, validateManifest, type Issue } from "../validate.js";
-import { format, samples, template, type Data } from "./data.js";
+import { formatOperand, samples, shown, template, withIndex, type Data } from "./data.js";
 import { draw } from "./draw.js";
 import { geometry, place, truncation, type Finding } from "./findings.js";
-import { layout, selected, type Box, type Fill, type Node } from "./layout.js";
+import { layout, repeatCount, selected, type Box, type Fill, type Node } from "./layout.js";
 
 export const sizes = {
   systemSmall: [170, 170], systemMedium: [364, 170], systemLarge: [364, 382],
@@ -18,17 +18,19 @@ type Manifest = {
 function inline(node: Node, data: Data): Node {
   let symbol: string | undefined;
   const labels: string[] = [];
-  function collect(n: Node) {
+  function collect(n: Node, data: Data) {
+    if (!shown(data, n.when)) return;
     if (n.type === "symbol") symbol ??= n.name;
     if (n.type === "text") labels.push(template(data, n.text!));
-    if (n.type === "number") labels.push(format(data, n.value!, n.format));
+    if (n.type === "number") labels.push(formatOperand(data, n.value, n.format));
     if (n.type === "switch") {
       const { child } = selected(n, data);
-      if (child) collect(child);
+      if (child) collect(child, data);
     }
-    n.children?.forEach(collect);
+    if (n.type === "repeat") for (let i = 0; i < repeatCount(n, data); i++) collect(n.item!, withIndex(data, i));
+    n.children?.forEach((child) => collect(child, data));
   }
-  collect(node);
+  collect(node, data);
   const text = labels.join(" ").replace(/[{}]/g, c => c + c);
   const label = { type: "text", text, lineLimit: 1 };
   return symbol ? { type: "hstack", spacing: 4, children: [{ type: "symbol", name: symbol }, label] } : label;
@@ -68,7 +70,7 @@ export function render(manifest: Manifest, family: Family, data: Data) {
   checkDynamicType(layout(node, path, data, proposal, "xxxLarge"));
   const bg = manifest.widgets.background;
   const fill = typeof bg === "object" && "wallpaper" in bg ? bg.fallback : bg;
-  const image = draw(root, bounds, fill, manifest.tint, data, findings, accessory, family === "accessoryCircular");
+  const image = draw(root, bounds, fill, manifest.tint, findings, accessory, family === "accessoryCircular");
   return { family, width, height, image, findings };
 }
 

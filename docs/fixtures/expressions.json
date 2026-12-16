@@ -1,0 +1,2005 @@
+{
+ "$comment": "Orbit expression conformance cases (format revision 2.4), run by OrbitTests/ExpressionConformanceTests.swift and integrations/executor-orbit/test/expression.test.ts so the Swift and TypeScript evaluators cannot drift. A case has expr (an operand such as \"=1 + 2\") template (a text template) or color (a color or computed color, whose expected text is the color it draws, null for the default); data (key to {number|text|date}, dates as ISO 8601), index, now, timeZone and locale default to the values in defaults. expected is {number|text|bool|date} or null for no value; error: true means the source must not parse.",
+ "defaults": {
+  "now": "2026-12-16T16:05:00+01:00",
+  "timeZone": "Europe/Berlin",
+  "locale": "de-DE"
+ },
+ "cases": [
+  {
+   "expr": "=12",
+   "expected": {
+    "number": 12
+   }
+  },
+  {
+   "expr": "=2.5",
+   "expected": {
+    "number": 2.5
+   }
+  },
+  {
+   "expr": "='text'",
+   "expected": {
+    "text": "text"
+   }
+  },
+  {
+   "expr": "=\"it\\\"s\"",
+   "expected": {
+    "text": "it\"s"
+   }
+  },
+  {
+   "expr": "='it\\'s'",
+   "expected": {
+    "text": "it's"
+   }
+  },
+  {
+   "expr": "=true",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=1 + 2 * 3",
+   "expected": {
+    "number": 7
+   }
+  },
+  {
+   "expr": "=(1 + 2) * 3",
+   "expected": {
+    "number": 9
+   }
+  },
+  {
+   "expr": "=7 / 2",
+   "expected": {
+    "number": 3.5
+   }
+  },
+  {
+   "expr": "=1 / 0",
+   "expected": null
+  },
+  {
+   "expr": "=-7 % 3",
+   "expected": {
+    "number": 2
+   }
+  },
+  {
+   "expr": "=7 % -3",
+   "expected": {
+    "number": -2
+   }
+  },
+  {
+   "expr": "=7.5 % 2",
+   "expected": {
+    "number": 1.5
+   }
+  },
+  {
+   "expr": "=5 % 0",
+   "expected": null
+  },
+  {
+   "expr": "=2 - -3",
+   "expected": {
+    "number": 5
+   }
+  },
+  {
+   "expr": "=0.1 + 0.2 == 0.3",
+   "expected": {
+    "bool": false
+   }
+  },
+  {
+   "expr": "=10 - 2 - 3",
+   "expected": {
+    "number": 5
+   }
+  },
+  {
+   "expr": "=2 * 3 % 4",
+   "expected": {
+    "number": 2
+   }
+  },
+  {
+   "expr": "='Tag ' + 3",
+   "expected": {
+    "text": "Tag 3"
+   }
+  },
+  {
+   "expr": "='a' + 1.5",
+   "expected": {
+    "text": "a1.5"
+   }
+  },
+  {
+   "expr": "='x' + true",
+   "expected": {
+    "text": "xtrue"
+   }
+  },
+  {
+   "expr": "='ä' + 'ö'",
+   "expected": {
+    "text": "äö"
+   }
+  },
+  {
+   "expr": "='a' * 2",
+   "expected": null
+  },
+  {
+   "expr": "=text(1 / 3)",
+   "expected": {
+    "text": "0.333333"
+   }
+  },
+  {
+   "expr": "=text(-2.5)",
+   "expected": {
+    "text": "-2.5"
+   }
+  },
+  {
+   "expr": "=text(-0.0000004)",
+   "expected": {
+    "text": "0"
+   }
+  },
+  {
+   "expr": "=text(1000000)",
+   "expected": {
+    "text": "1000000"
+   }
+  },
+  {
+   "expr": "=text(true)",
+   "expected": {
+    "text": "true"
+   }
+  },
+  {
+   "expr": "=text(date(2026, 12, 24))",
+   "expected": {
+    "text": "2026-12-24"
+   }
+  },
+  {
+   "expr": "=text(now)",
+   "expected": {
+    "text": "2026-12-16"
+   }
+  },
+  {
+   "expr": "=pad(5, 2)",
+   "expected": {
+    "text": "05"
+   }
+  },
+  {
+   "expr": "=pad(-5, 3)",
+   "expected": {
+    "text": "-005"
+   }
+  },
+  {
+   "expr": "=pad(123, 2)",
+   "expected": {
+    "text": "123"
+   }
+  },
+  {
+   "expr": "=pad(1.5, 2)",
+   "expected": null
+  },
+  {
+   "expr": "=3 == 3.0",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "='3' == 3",
+   "expected": {
+    "bool": false
+   }
+  },
+  {
+   "expr": "=1 != 2",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "='a' < 'b'",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "='Z' < 'a'",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "='ä' > 'z'",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=true == true",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=today() < date(2026, 12, 24)",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=now > today()",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=now == date.now",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=true < false",
+   "expected": null
+  },
+  {
+   "expr": "=1 < 'a'",
+   "expected": null
+  },
+  {
+   "expr": "=true and false",
+   "expected": {
+    "bool": false
+   }
+  },
+  {
+   "expr": "=0 or ''",
+   "expected": {
+    "bool": false
+   }
+  },
+  {
+   "expr": "=not 0",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=!true",
+   "expected": {
+    "bool": false
+   }
+  },
+  {
+   "expr": "=1 && 2",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "='x' || false",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=weather.temperature and true",
+   "expected": {
+    "bool": false
+   }
+  },
+  {
+   "expr": "=not 1 == 2",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=weather.temperature ?? 5",
+   "expected": {
+    "number": 5
+   }
+  },
+  {
+   "expr": "=weather.temperature ?? 5",
+   "data": {
+    "weather.temperature": {
+     "number": 3
+    }
+   },
+   "expected": {
+    "number": 3
+   }
+  },
+  {
+   "expr": "=1 > 2 ? 'a' : 'b'",
+   "expected": {
+    "text": "b"
+   }
+  },
+  {
+   "expr": "=false ? 1 : true ? 2 : 3",
+   "expected": {
+    "number": 2
+   }
+  },
+  {
+   "expr": "=weather.temperature ? 'set' : 'none'",
+   "expected": {
+    "text": "none"
+   }
+  },
+  {
+   "expr": "=health.steps.today + 1",
+   "expected": null
+  },
+  {
+   "expr": "=health.steps.today + 1",
+   "data": {
+    "health.steps.today": {
+     "number": 6843
+    }
+   },
+   "expected": {
+    "number": 6844
+   }
+  },
+  {
+   "expr": "=text(health.steps.today)",
+   "data": {
+    "health.steps.today": {
+     "number": 6843
+    }
+   },
+   "expected": {
+    "text": "6843"
+   }
+  },
+  {
+   "expr": "=state.mood == 'gut'",
+   "data": {
+    "state.mood": {
+     "text": "gut"
+    }
+   },
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=min(3, 1, 2)",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=max(1)",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=abs(-2.5)",
+   "expected": {
+    "number": 2.5
+   }
+  },
+  {
+   "expr": "=round(2.5)",
+   "expected": {
+    "number": 3
+   }
+  },
+  {
+   "expr": "=round(-2.5)",
+   "expected": {
+    "number": -3
+   }
+  },
+  {
+   "expr": "=round(2.345, 2)",
+   "expected": {
+    "number": 2.35
+   }
+  },
+  {
+   "expr": "=round(1.25, 1)",
+   "expected": {
+    "number": 1.3
+   }
+  },
+  {
+   "expr": "=round(1, 7)",
+   "expected": null
+  },
+  {
+   "expr": "=floor(-1.5)",
+   "expected": {
+    "number": -2
+   }
+  },
+  {
+   "expr": "=ceil(-1.5)",
+   "expected": {
+    "number": -1
+   }
+  },
+  {
+   "expr": "=clamp(15, 0, 10)",
+   "expected": {
+    "number": 10
+   }
+  },
+  {
+   "expr": "=clamp(5, 10, 0)",
+   "expected": null
+  },
+  {
+   "expr": "=min(1, 'a')",
+   "expected": null
+  },
+  {
+   "expr": "=index * 2",
+   "index": 3,
+   "expected": {
+    "number": 6
+   }
+  },
+  {
+   "expr": "=index",
+   "expected": null
+  },
+  {
+   "expr": "=weekdayName(index + 1, 'short')",
+   "index": 0,
+   "expected": {
+    "text": "Mo"
+   }
+  },
+  {
+   "expr": "=weekday() == index + 1",
+   "index": 2,
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=day(addDays(today(), index + 1 - weekday()))",
+   "index": 0,
+   "expected": {
+    "number": 14
+   }
+  },
+  {
+   "expr": "=day(addDays(today(), index + 1 - weekday()))",
+   "index": 6,
+   "expected": {
+    "number": 20
+   }
+  },
+  {
+   "expr": "=day() > index + 1 ? 'past' : day() == index + 1 ? 'today' : 'future'",
+   "index": 5,
+   "expected": {
+    "text": "past"
+   }
+  },
+  {
+   "expr": "=day() > index + 1 ? 'past' : day() == index + 1 ? 'today' : 'future'",
+   "index": 15,
+   "expected": {
+    "text": "today"
+   }
+  },
+  {
+   "expr": "=day() > index + 1 ? 'past' : day() == index + 1 ? 'today' : 'future'",
+   "index": 20,
+   "expected": {
+    "text": "future"
+   }
+  },
+  {
+   "expr": "=day()",
+   "expected": {
+    "number": 16
+   }
+  },
+  {
+   "expr": "=month()",
+   "expected": {
+    "number": 12
+   }
+  },
+  {
+   "expr": "=year()",
+   "expected": {
+    "number": 2026
+   }
+  },
+  {
+   "expr": "=weekday()",
+   "expected": {
+    "number": 3
+   }
+  },
+  {
+   "expr": "=week()",
+   "expected": {
+    "number": 51
+   }
+  },
+  {
+   "expr": "=weekYear()",
+   "expected": {
+    "number": 2026
+   }
+  },
+  {
+   "expr": "=dayOfYear()",
+   "expected": {
+    "number": 350
+   }
+  },
+  {
+   "expr": "=daysInYear()",
+   "expected": {
+    "number": 365
+   }
+  },
+  {
+   "expr": "=daysInMonth()",
+   "expected": {
+    "number": 31
+   }
+  },
+  {
+   "expr": "=hour()",
+   "expected": {
+    "number": 16
+   }
+  },
+  {
+   "expr": "=minute()",
+   "expected": {
+    "number": 5
+   }
+  },
+  {
+   "expr": "=today()",
+   "expected": {
+    "date": "2026-12-16T00:00:00+01:00"
+   }
+  },
+  {
+   "expr": "=date(2026, 12, 24)",
+   "expected": {
+    "date": "2026-12-24T00:00:00+01:00"
+   }
+  },
+  {
+   "expr": "=daysUntil(nextDate(12, 24))",
+   "expected": {
+    "number": 8
+   }
+  },
+  {
+   "expr": "=daysUntil(nextDate(12, 24))",
+   "now": "2026-12-24T08:00:00+01:00",
+   "expected": {
+    "number": 0
+   }
+  },
+  {
+   "expr": "=daysUntil(nextDate(12, 24))",
+   "now": "2026-12-25T00:00:00+01:00",
+   "expected": {
+    "number": 364
+   }
+  },
+  {
+   "expr": "=nextDate(12, 24) == date(2026, 12, 24)",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=nextDate(2, 29)",
+   "expected": {
+    "date": "2027-03-01T00:00:00+01:00"
+   }
+  },
+  {
+   "expr": "=daysUntil(date(2026, 12, 1))",
+   "expected": {
+    "number": -15
+   }
+  },
+  {
+   "expr": "=date(2026, 13, 1)",
+   "expected": {
+    "date": "2027-01-01T00:00:00+01:00"
+   }
+  },
+  {
+   "expr": "=date(2026, 1, 0)",
+   "expected": {
+    "date": "2025-12-31T00:00:00+01:00"
+   }
+  },
+  {
+   "expr": "=date(2026, 0, 1)",
+   "expected": {
+    "date": "2025-12-01T00:00:00+01:00"
+   }
+  },
+  {
+   "expr": "=date(2026, 2, 29)",
+   "expected": {
+    "date": "2026-03-01T00:00:00+01:00"
+   }
+  },
+  {
+   "expr": "=date(2026, 1, 1.5)",
+   "expected": null
+  },
+  {
+   "expr": "=date(10000, 1, 1)",
+   "expected": null
+  },
+  {
+   "expr": "=weekday(date(2026, 12, 20))",
+   "expected": {
+    "number": 7
+   }
+  },
+  {
+   "expr": "=weekday(date(2026, 12, 21))",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=week(date(2026, 12, 31))",
+   "expected": {
+    "number": 53
+   }
+  },
+  {
+   "expr": "=week(date(2027, 1, 3))",
+   "expected": {
+    "number": 53
+   }
+  },
+  {
+   "expr": "=weekYear(date(2027, 1, 1))",
+   "expected": {
+    "number": 2026
+   }
+  },
+  {
+   "expr": "=week(date(2027, 1, 4))",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=week(date(2024, 12, 30))",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=weekYear(date(2024, 12, 30))",
+   "expected": {
+    "number": 2025
+   }
+  },
+  {
+   "expr": "=week(date(2021, 1, 1))",
+   "expected": {
+    "number": 53
+   }
+  },
+  {
+   "expr": "=week(date(2020, 12, 31))",
+   "expected": {
+    "number": 53
+   }
+  },
+  {
+   "expr": "=week(date(2015, 12, 31))",
+   "expected": {
+    "number": 53
+   }
+  },
+  {
+   "expr": "=week(date(2025, 12, 31))",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=weekYear(date(2025, 12, 31))",
+   "expected": {
+    "number": 2026
+   }
+  },
+  {
+   "expr": "=week(date(2026, 1, 1))",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=date(2024, 2, 29) == addDays(date(2024, 2, 28), 1)",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=month(addDays(date(2023, 2, 28), 1))",
+   "expected": {
+    "number": 3
+   }
+  },
+  {
+   "expr": "=daysInMonth(date(2024, 2, 1))",
+   "expected": {
+    "number": 29
+   }
+  },
+  {
+   "expr": "=daysInMonth(date(2100, 2, 1))",
+   "expected": {
+    "number": 28
+   }
+  },
+  {
+   "expr": "=daysInMonth(date(2000, 2, 1))",
+   "expected": {
+    "number": 29
+   }
+  },
+  {
+   "expr": "=daysInYear(date(2024, 6, 1))",
+   "expected": {
+    "number": 366
+   }
+  },
+  {
+   "expr": "=daysInYear(date(1900, 6, 1))",
+   "expected": {
+    "number": 365
+   }
+  },
+  {
+   "expr": "=dayOfYear(date(2024, 12, 31))",
+   "expected": {
+    "number": 366
+   }
+  },
+  {
+   "expr": "=daysBetween(date(2024, 1, 1), date(2025, 1, 1))",
+   "expected": {
+    "number": 366
+   }
+  },
+  {
+   "expr": "=daysBetween(date(2026, 1, 1), date(2027, 1, 1))",
+   "expected": {
+    "number": 365
+   }
+  },
+  {
+   "expr": "=day()",
+   "now": "2026-12-31T23:30:00+01:00",
+   "expected": {
+    "number": 31
+   }
+  },
+  {
+   "expr": "=dayOfYear()",
+   "now": "2026-12-31T23:30:00+01:00",
+   "expected": {
+    "number": 365
+   }
+  },
+  {
+   "expr": "=week()",
+   "now": "2026-12-31T23:30:00+01:00",
+   "expected": {
+    "number": 53
+   }
+  },
+  {
+   "expr": "=daysUntil(date(2027, 1, 1))",
+   "now": "2026-12-31T23:30:00+01:00",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=addDays(now, 1)",
+   "now": "2026-12-31T23:30:00+01:00",
+   "expected": {
+    "date": "2027-01-01T23:30:00+01:00"
+   }
+  },
+  {
+   "expr": "=year()",
+   "now": "2026-12-31T23:30:00Z",
+   "timeZone": "Asia/Tokyo",
+   "expected": {
+    "number": 2027
+   }
+  },
+  {
+   "expr": "=day()",
+   "now": "2026-12-31T23:30:00Z",
+   "timeZone": "Asia/Tokyo",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=weekday()",
+   "now": "2026-12-31T23:30:00Z",
+   "timeZone": "Asia/Tokyo",
+   "expected": {
+    "number": 5
+   }
+  },
+  {
+   "expr": "=week()",
+   "now": "2026-12-31T23:30:00Z",
+   "timeZone": "Asia/Tokyo",
+   "expected": {
+    "number": 53
+   }
+  },
+  {
+   "expr": "=weekYear()",
+   "now": "2026-12-31T23:30:00Z",
+   "timeZone": "Asia/Tokyo",
+   "expected": {
+    "number": 2026
+   }
+  },
+  {
+   "expr": "=hour()",
+   "now": "2026-12-31T23:30:00Z",
+   "timeZone": "Asia/Tokyo",
+   "expected": {
+    "number": 8
+   }
+  },
+  {
+   "expr": "=hour() * 100 + minute()",
+   "timeZone": "Asia/Kolkata",
+   "expected": {
+    "number": 2035
+   }
+  },
+  {
+   "expr": "=day() * 10000 + hour() * 100 + minute()",
+   "timeZone": "Pacific/Chatham",
+   "expected": {
+    "number": 170450
+   }
+  },
+  {
+   "expr": "=hour()",
+   "timeZone": "America/Los_Angeles",
+   "expected": {
+    "number": 7
+   }
+  },
+  {
+   "expr": "=today()",
+   "timeZone": "America/Los_Angeles",
+   "expected": {
+    "date": "2026-12-16T00:00:00-08:00"
+   }
+  },
+  {
+   "expr": "=daysUntil(date(2026, 3, 30))",
+   "now": "2026-03-28T12:00:00+01:00",
+   "expected": {
+    "number": 2
+   }
+  },
+  {
+   "expr": "=addDays(now, 1)",
+   "now": "2026-03-28T12:00:00+01:00",
+   "expected": {
+    "date": "2026-03-29T12:00:00+02:00"
+   }
+  },
+  {
+   "expr": "=addDays(now, 1)",
+   "now": "2026-03-28T02:30:00+01:00",
+   "expected": {
+    "date": "2026-03-29T03:30:00+02:00"
+   }
+  },
+  {
+   "expr": "=hour()",
+   "now": "2026-03-29T03:30:00+02:00",
+   "expected": {
+    "number": 3
+   }
+  },
+  {
+   "expr": "=hour()",
+   "now": "2026-03-29T01:30:00+01:00",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=hour()",
+   "now": "2026-10-25T02:30:00+01:00",
+   "expected": {
+    "number": 2
+   }
+  },
+  {
+   "expr": "=daysUntil(date(2026, 10, 26))",
+   "now": "2026-10-24T12:00:00+02:00",
+   "expected": {
+    "number": 2
+   }
+  },
+  {
+   "expr": "=addDays(now, 1)",
+   "now": "2026-10-24T12:00:00+02:00",
+   "expected": {
+    "date": "2026-10-25T12:00:00+01:00"
+   }
+  },
+  {
+   "expr": "=date(2026, 3, 29)",
+   "expected": {
+    "date": "2026-03-29T00:00:00+01:00"
+   }
+  },
+  {
+   "expr": "=daysBetween(date(2026, 3, 1), date(2026, 11, 1))",
+   "expected": {
+    "number": 245
+   }
+  },
+  {
+   "expr": "=addDays(now, 1)",
+   "now": "2026-03-07T23:30:00-05:00",
+   "timeZone": "America/New_York",
+   "expected": {
+    "date": "2026-03-08T23:30:00-04:00"
+   }
+  },
+  {
+   "expr": "=daysUntil(date(2026, 3, 9))",
+   "now": "2026-03-07T23:30:00-05:00",
+   "timeZone": "America/New_York",
+   "expected": {
+    "number": 2
+   }
+  },
+  {
+   "expr": "=hour()",
+   "now": "2026-11-01T01:30:00-04:00",
+   "timeZone": "America/New_York",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=addDays(now, 1)",
+   "now": "2026-04-04T12:00:00+11:00",
+   "timeZone": "Australia/Sydney",
+   "expected": {
+    "date": "2026-04-05T12:00:00+10:00"
+   }
+  },
+  {
+   "expr": "=daysUntil(calendar.next.start)",
+   "data": {
+    "calendar.next.start": {
+     "date": "2026-12-18T09:00:00+01:00"
+    }
+   },
+   "expected": {
+    "number": 2
+   }
+  },
+  {
+   "expr": "=hour(calendar.next.start)",
+   "data": {
+    "calendar.next.start": {
+     "date": "2026-12-18T09:00:00+01:00"
+    }
+   },
+   "expected": {
+    "number": 9
+   }
+  },
+  {
+   "expr": "=weekday(calendar.next.start)",
+   "data": {
+    "calendar.next.start": {
+     "date": "2026-12-18T09:00:00+01:00"
+    }
+   },
+   "expected": {
+    "number": 5
+   }
+  },
+  {
+   "expr": "=daysUntil(calendar.next.start)",
+   "expected": null
+  },
+  {
+   "expr": "=weekdayName(1)",
+   "expected": {
+    "text": "Montag"
+   }
+  },
+  {
+   "expr": "=weekdayName(1, 'short')",
+   "expected": {
+    "text": "Mo"
+   }
+  },
+  {
+   "expr": "=weekdayName(7, 'narrow')",
+   "expected": {
+    "text": "S"
+   }
+  },
+  {
+   "expr": "=weekdayName(3)",
+   "locale": "en-US",
+   "expected": {
+    "text": "Wednesday"
+   }
+  },
+  {
+   "expr": "=weekdayName(1, 'short')",
+   "locale": "en-US",
+   "expected": {
+    "text": "Mon"
+   }
+  },
+  {
+   "expr": "=monthName(12)",
+   "expected": {
+    "text": "Dezember"
+   }
+  },
+  {
+   "expr": "=monthName(3, 'short')",
+   "expected": {
+    "text": "Mär"
+   }
+  },
+  {
+   "expr": "=monthName(3, 'short')",
+   "locale": "en-US",
+   "expected": {
+    "text": "Mar"
+   }
+  },
+  {
+   "expr": "=monthName(month())",
+   "locale": "en-US",
+   "expected": {
+    "text": "December"
+   }
+  },
+  {
+   "expr": "=monthName(13)",
+   "expected": null
+  },
+  {
+   "expr": "=weekdayName(0)",
+   "expected": null
+  },
+  {
+   "expr": "=weekdayName(1.5)",
+   "expected": null
+  },
+  {
+   "expr": "=weekdayName(1, 'tiny')",
+   "expected": null
+  },
+  {
+   "expr": "=format(1234.4, 'number')",
+   "expected": {
+    "text": "1.234"
+   }
+  },
+  {
+   "expr": "=format(1234.4, 'number')",
+   "locale": "en-US",
+   "expected": {
+    "text": "1,234"
+   }
+  },
+  {
+   "expr": "=format(date(2026, 12, 24), 'date')",
+   "expected": {
+    "text": "24.12.2026"
+   }
+  },
+  {
+   "expr": "=format(date(2026, 12, 24), 'date')",
+   "locale": "en-US",
+   "expected": {
+    "text": "12/24/2026"
+   }
+  },
+  {
+   "expr": "=format(now, 'time')",
+   "expected": {
+    "text": "16:05"
+   }
+  },
+  {
+   "expr": "=format(date(2026, 12, 24), 'weekday')",
+   "expected": {
+    "text": "Donnerstag"
+   }
+  },
+  {
+   "expr": "=format('x', 'number')",
+   "expected": {
+    "text": "x"
+   }
+  },
+  {
+   "expr": "=format(now, 'bogus')",
+   "expected": null
+  },
+  {
+   "template": "Noch {=daysUntil(nextDate(12, 24))} Tage",
+   "expected": {
+    "text": "Noch 8 Tage"
+   }
+  },
+  {
+   "template": "{=today():date}",
+   "expected": {
+    "text": "16.12.2026"
+   }
+  },
+  {
+   "template": "{=1 > 0 ? 'ja' : 'nein'}",
+   "expected": {
+    "text": "ja"
+   }
+  },
+  {
+   "template": "{=now:time}",
+   "expected": {
+    "text": "16:05"
+   }
+  },
+  {
+   "template": "{=weather.temperature}",
+   "expected": {
+    "text": "–"
+   }
+  },
+  {
+   "template": "{{=1}}",
+   "expected": {
+    "text": "{=1}"
+   }
+  },
+  {
+   "template": "{=true ? 'a' : 'b':plain}",
+   "expected": {
+    "text": "a"
+   }
+  },
+  {
+   "template": "KW {=week()}",
+   "expected": {
+    "text": "KW 51"
+   }
+  },
+  {
+   "template": "{=pad(day(), 2)}.{=pad(month(), 2)}.",
+   "expected": {
+    "text": "16.12."
+   }
+  },
+  {
+   "template": "{=2.5}",
+   "expected": {
+    "text": "2,5"
+   }
+  },
+  {
+   "template": "{=2.5}",
+   "locale": "en-US",
+   "expected": {
+    "text": "2.5"
+   }
+  },
+  {
+   "template": "{=1234.4:number} Schritte",
+   "expected": {
+    "text": "1.234 Schritte"
+   }
+  },
+  {
+   "template": "{=' } '}",
+   "expected": {
+    "text": " } "
+   }
+  },
+  {
+   "template": "{=health.steps.today} / {health.steps.today}",
+   "data": {
+    "health.steps.today": {
+     "number": 6843
+    }
+   },
+   "expected": {
+    "text": "6843 / 6843"
+   }
+  },
+  {
+   "template": "{=1 +}",
+   "error": true
+  },
+  {
+   "template": "{=1",
+   "error": true
+  },
+  {
+   "template": "{=1:bogus}",
+   "error": true
+  },
+  {
+   "template": "{=1 2}",
+   "error": true
+  },
+  {
+   "template": "{=}",
+   "error": true
+  },
+  {
+   "expr": "=1 +",
+   "error": true
+  },
+  {
+   "expr": "=foo(1)",
+   "error": true
+  },
+  {
+   "expr": "=day(1, 2)",
+   "error": true
+  },
+  {
+   "expr": "=today(1)",
+   "error": true
+  },
+  {
+   "expr": "=1 = 2",
+   "error": true
+  },
+  {
+   "expr": "=(1",
+   "error": true
+  },
+  {
+   "expr": "=1 < 2 < 3",
+   "error": true
+  },
+  {
+   "expr": "='abc",
+   "error": true
+  },
+  {
+   "expr": "=and",
+   "error": true
+  },
+  {
+   "expr": "=1 2",
+   "error": true
+  },
+  {
+   "expr": "=",
+   "error": true
+  },
+  {
+   "expr": "=}",
+   "error": true
+  },
+  {
+   "expr": "=1 ,",
+   "error": true
+  },
+  {
+   "expr": "=min()",
+   "error": true
+  },
+  {
+   "expr": "=#",
+   "error": true
+  },
+  {
+   "expr": "=(((((((((((((((((((((((((((((((((1)))))))))))))))))))))))))))))))))",
+   "error": true
+  },
+  {
+   "expr": "=1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1",
+   "error": true
+  },
+  {
+   "expr": "=1000000000000000",
+   "error": true
+  },
+  {
+   "expr": "=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-1",
+   "error": true
+  },
+  {
+   "expr": "=((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=daysUntil(today())",
+   "now": "2026-09-06T12:00:00-03:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "number": 0
+   }
+  },
+  {
+   "expr": "=today()",
+   "now": "2026-09-06T12:00:00-03:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "date": "2026-09-06T01:00:00-03:00"
+   }
+  },
+  {
+   "expr": "=hour(today())",
+   "now": "2026-09-06T12:00:00-03:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=text(today())",
+   "now": "2026-09-06T12:00:00-03:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "text": "2026-09-06"
+   }
+  },
+  {
+   "expr": "=date(2026, 9, 6)",
+   "now": "2026-09-05T12:00:00-04:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "date": "2026-09-06T01:00:00-03:00"
+   }
+  },
+  {
+   "expr": "=daysUntil(date(2026, 9, 6))",
+   "now": "2026-09-05T12:00:00-04:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=daysUntil(nextDate(9, 6))",
+   "now": "2026-09-05T12:00:00-04:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=addDays(now, 1)",
+   "now": "2026-09-05T12:00:00-04:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "date": "2026-09-06T12:00:00-03:00"
+   }
+  },
+  {
+   "expr": "=day(addDays(today(), 1))",
+   "now": "2026-09-05T12:00:00-04:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "number": 6
+   }
+  },
+  {
+   "expr": "=daysBetween(today(), date(2026, 9, 7))",
+   "now": "2026-09-05T12:00:00-04:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "number": 2
+   }
+  },
+  {
+   "expr": "=weekday(today())",
+   "now": "2026-09-06T01:30:00-03:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "number": 7
+   }
+  },
+  {
+   "expr": "=date(2026, 4, 5)",
+   "now": "2026-04-04T12:00:00-03:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "date": "2026-04-05T00:00:00-04:00"
+   }
+  },
+  {
+   "expr": "=daysBetween(date(2026, 4, 4), date(2026, 4, 5))",
+   "now": "2026-04-04T12:00:00-03:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=day(now)",
+   "now": "2026-04-04T23:30:00-04:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "number": 4
+   }
+  },
+  {
+   "expr": "=addDays(date(2026, 4, 4), 1)",
+   "now": "2026-04-04T12:00:00-03:00",
+   "timeZone": "America/Santiago",
+   "expected": {
+    "date": "2026-04-05T00:00:00-04:00"
+   }
+  },
+  {
+   "expr": "=today()",
+   "now": "2026-03-29T10:00:00+03:00",
+   "timeZone": "Asia/Beirut",
+   "expected": {
+    "date": "2026-03-29T01:00:00+03:00"
+   }
+  },
+  {
+   "expr": "=daysUntil(today())",
+   "now": "2026-03-29T10:00:00+03:00",
+   "timeZone": "Asia/Beirut",
+   "expected": {
+    "number": 0
+   }
+  },
+  {
+   "expr": "=daysUntil(date(2026, 3, 29))",
+   "now": "2026-03-28T22:00:00+02:00",
+   "timeZone": "Asia/Beirut",
+   "expected": {
+    "number": 1
+   }
+  },
+  {
+   "expr": "=date(2026, 3, 8)",
+   "now": "2026-03-07T12:00:00-05:00",
+   "timeZone": "America/Havana",
+   "expected": {
+    "date": "2026-03-08T01:00:00-04:00"
+   }
+  },
+  {
+   "expr": "=dayOfYear(date(2026, 3, 8))",
+   "now": "2026-03-07T12:00:00-05:00",
+   "timeZone": "America/Havana",
+   "expected": {
+    "number": 67
+   }
+  },
+  {
+   "expr": "=today()",
+   "now": "2023-10-01T12:00:00-03:00",
+   "timeZone": "America/Asuncion",
+   "expected": {
+    "date": "2023-10-01T01:00:00-03:00"
+   }
+  },
+  {
+   "expr": "=daysUntil(today())",
+   "now": "2023-10-01T12:00:00-03:00",
+   "timeZone": "America/Asuncion",
+   "expected": {
+    "number": 0
+   }
+  },
+  {
+   "expr": "=addDays(date(2026, 3, 28) , 1) == date(2026, 3, 29)",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=hour(addDays(now, 1))",
+   "now": "2026-03-28T02:30:00+01:00",
+   "timeZone": "Europe/Berlin",
+   "expected": {
+    "number": 3
+   }
+  },
+  {
+   "expr": "=format(2.5, 'number')",
+   "expected": {
+    "text": "2"
+   }
+  },
+  {
+   "expr": "=format(3.5, 'number')",
+   "expected": {
+    "text": "4"
+   }
+  },
+  {
+   "expr": "=format(-2.5, 'number')",
+   "expected": {
+    "text": "-2"
+   }
+  },
+  {
+   "expr": "=format(0.25, 'decimal')",
+   "expected": {
+    "text": "0,2"
+   }
+  },
+  {
+   "expr": "=format(0.75, 'decimal')",
+   "expected": {
+    "text": "0,8"
+   }
+  },
+  {
+   "template": "{=2.5:number} / {=12.5:number}",
+   "expected": {
+    "text": "2 / 12"
+   }
+  },
+  {
+   "expr": "=monthName(2)",
+   "locale": "en-US",
+   "expected": {
+    "text": "February"
+   }
+  },
+  {
+   "expr": "=monthName(2)",
+   "locale": "fa-IR",
+   "expected": {
+    "text": "فوریه"
+   }
+  },
+  {
+   "expr": "=monthName(1)",
+   "locale": "en-US-u-ca-persian",
+   "expected": {
+    "text": "January"
+   }
+  },
+  {
+   "expr": "=weekdayName(1)",
+   "locale": "en-US-u-ca-islamic",
+   "expected": {
+    "text": "Monday"
+   }
+  },
+  {
+   "expr": "=monthName(12)",
+   "locale": "de-DE-u-ca-buddhist",
+   "expected": {
+    "text": "Dezember"
+   }
+  },
+  {
+   "expr": "=constructor()",
+   "error": true,
+   "expected": null
+  },
+  {
+   "expr": "=toString(1)",
+   "error": true,
+   "expected": null
+  },
+  {
+   "expr": "=__proto__()",
+   "error": true,
+   "expected": null
+  },
+  {
+   "expr": "=hasOwnProperty(1)",
+   "error": true,
+   "expected": null
+  },
+  {
+   "expr": "=constructor",
+   "expected": null
+  },
+  {
+   "expr": "=__proto__",
+   "expected": null
+  },
+  {
+   "expr": "=toString ?? 'none'",
+   "expected": {
+    "text": "none"
+   }
+  },
+  {
+   "template": "{=@}",
+   "error": true,
+   "expected": null
+  },
+  {
+   "template": "{=constructor()}",
+   "error": true,
+   "expected": null
+  },
+  {
+   "template": "a {=valueOf()} b",
+   "error": true,
+   "expected": null
+  },
+  {
+   "expr": "='é' == 'é'",
+   "expected": {
+    "bool": false
+   }
+  },
+  {
+   "expr": "='é' == 'é'",
+   "expected": {
+    "bool": false
+   }
+  },
+  {
+   "expr": "=text('é') + ''",
+   "expected": {
+    "text": "é"
+   }
+  },
+  {
+   "expr": "=text('é') + ''",
+   "expected": {
+    "text": "é"
+   }
+  },
+  {
+   "template": "{=1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1}",
+   "error": true,
+   "expected": null
+  },
+  {
+   "expr": "=1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1",
+   "error": true,
+   "expected": null
+  },
+  {
+   "color": "red",
+   "expected": {
+    "text": "red"
+   }
+  },
+  {
+   "color": "#cba6f7",
+   "expected": {
+    "text": "#CBA6F7"
+   }
+  },
+  {
+   "color": "=index == 3 ? '#CBA6F7' : '#313244'",
+   "index": 3,
+   "expected": {
+    "text": "#CBA6F7"
+   }
+  },
+  {
+   "color": "=index == 3 ? '#CBA6F7' : '#313244'",
+   "index": 4,
+   "expected": {
+    "text": "#313244"
+   }
+  },
+  {
+   "color": "=index < day() - 1 ? 'mauve' : 'tint'",
+   "index": 1,
+   "expected": null
+  },
+  {
+   "color": "=index < day() - 1 ? '#cba6f7' : 'tint'",
+   "index": 1,
+   "expected": {
+    "text": "#CBA6F7"
+   }
+  },
+  {
+   "color": "=index < day() - 1 ? '#cba6f7' : 'tint'",
+   "index": 20,
+   "expected": {
+    "text": "tint"
+   }
+  },
+  {
+   "color": "=weekday() == 7 ? 'red' : 'primary'",
+   "expected": {
+    "text": "primary"
+   }
+  },
+  {
+   "color": "=weekday(date(2026, 12, 20)) == 7 ? 'red' : 'primary'",
+   "expected": {
+    "text": "red"
+   }
+  },
+  {
+   "color": "='#' + pad(203, 2)",
+   "expected": null
+  },
+  {
+   "color": "='#CBA6F' + 7",
+   "expected": {
+    "text": "#CBA6F7"
+   }
+  },
+  {
+   "color": "=1",
+   "expected": null
+  },
+  {
+   "color": "=true",
+   "expected": null
+  },
+  {
+   "color": "=state.color ?? 'blue'",
+   "expected": {
+    "text": "blue"
+   }
+  },
+  {
+   "color": "=nothing",
+   "expected": null
+  },
+  {
+   "color": "=='red'",
+   "error": true,
+   "expected": null
+  },
+  {
+   "color": "=1 +",
+   "error": true,
+   "expected": null
+  },
+  {
+   "color": "mauve",
+   "error": true,
+   "expected": null
+  },
+  {
+   "color": "='=red'",
+   "expected": null
+  },
+  {
+   "expr": "=has('health.steps.today')",
+   "data": {
+    "health.steps.today": {
+     "number": 6843
+    }
+   },
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=has('health.steps.today')",
+   "data": {
+    "health.steps.today": {
+     "number": 0
+    }
+   },
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=has('health.steps.today')",
+   "expected": {
+    "bool": false
+   }
+  },
+  {
+   "expr": "=has(\"weather.condition\")",
+   "data": {
+    "weather.condition": {
+     "text": ""
+    }
+   },
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=not has('health.steps.today')",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=has('health.steps.today') ? health.steps.today : 'keine Daten'",
+   "expected": {
+    "text": "keine Daten"
+   }
+  },
+  {
+   "expr": "=has('health.steps.today') ? health.steps.today : 'keine Daten'",
+   "data": {
+    "health.steps.today": {
+     "number": 6843
+    }
+   },
+   "expected": {
+    "number": 6843
+   }
+  },
+  {
+   "expr": "=has('state.water')",
+   "expected": {
+    "bool": false
+   }
+  },
+  {
+   "expr": "=has('now')",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=has('date.now')",
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=has('constructor')",
+   "expected": {
+    "bool": false
+   }
+  },
+  {
+   "expr": "=has(health.steps.today)",
+   "error": true,
+   "data": {
+    "health.steps.today": {
+     "number": 6843
+    }
+   },
+   "expected": null
+  },
+  {
+   "expr": "=has('')",
+   "error": true,
+   "expected": null
+  },
+  {
+   "expr": "=has()",
+   "error": true,
+   "expected": null
+  },
+  {
+   "expr": "=has('a', 'b')",
+   "error": true,
+   "expected": null
+  },
+  {
+   "expr": "=has('a' + 'b')",
+   "error": true,
+   "expected": null
+  },
+  {
+   "template": "{=has('health.steps.today') ? 'ja' : 'nein'}",
+   "expected": {
+    "text": "nein"
+   }
+  },
+  {
+   "expr": "=has('index')",
+   "index": 3,
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=has('index')",
+   "index": 0,
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=has('index')",
+   "expected": {
+    "bool": false
+   }
+  },
+  {
+   "color": "#+12345",
+   "index": 1,
+   "expected": null,
+   "error": true
+  },
+  {
+   "color": "=index == 1 ? '#+12345' : 'red'",
+   "index": 1,
+   "expected": null
+  },
+  {
+   "color": "#-12345",
+   "index": 1,
+   "expected": null,
+   "error": true
+  },
+  {
+   "color": "# 12345",
+   "index": 1,
+   "expected": null,
+   "error": true
+  },
+  {
+   "color": "#0x1234",
+   "index": 1,
+   "expected": null,
+   "error": true
+  },
+  {
+   "color": "#12345G",
+   "index": 1,
+   "expected": null,
+   "error": true
+  }
+ ]
+}

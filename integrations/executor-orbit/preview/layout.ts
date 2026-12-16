@@ -1,5 +1,6 @@
 import { fit, pointSize, type Category, type TextOptions } from "./font.js";
-import { format, template, type Data } from "./data.js";
+import { colorValue, plainText } from "../expression.js";
+import { defaultTimeZone, format, formatOperand, operand, shown, template, withIndex, type Data } from "./data.js";
 
 export type Fill = string | { colors: string[]; direction?: string };
 type Axes = boolean | "horizontal" | "vertical";
@@ -11,13 +12,16 @@ export type Node = TextOptions & {
   children?: Node[]; color?: string; background?: Fill; padding?: number; expand?: Axes;
   frame?: Frame; fixedSize?: Axes; layoutPriority?: number; offset?: { x?: number; y?: number }; opacity?: number;
   alignment?: string; spacing?: number; minLength?: number; text?: string; value?: string | number;
-  goal?: string | number; format?: string; cases?: Record<string, Node>; default?: Node;
+  goal?: string | number; format?: string; cases?: Record<string, Node>; default?: Node; missing?: Node;
   name?: string; fallback?: string; colors?: Record<string, string> | string[]; symbol?: string;
   shape?: string; fill?: Fill; stroke?: string; lineWidth?: number; cornerRadius?: number;
+  when?: string; count?: number | string; columns?: number; direction?: string; rowSpacing?: number; item?: Node;
+  /** A repeat item's data (with its index) and path. */
+  scope?: Data; at?: string;
 };
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Box = Rect & {
-  node: Node; path: string; children: Box[]; content: Rect; text?: ReturnType<typeof fit>;
+  node: Node; path: string; children: Box[]; content: Rect; text?: ReturnType<typeof fit>; data: Data;
 };
 type Axis = "w" | "h";
 type Proposal = Pick<Rect, Axis>;
@@ -127,28 +131,83 @@ function position(node: Node, children: Box[], axis: Axis) {
 }
 
 export function selected(node: Node, data: Data) {
-  // The app reads the value as text: numbers in plain form, flags as 1 or 0.
-  const value = data[node.value!] == null ? undefined : format(data, node.value!);
+  // The app reads the value as text: numbers in plain form, flags as 1 or 0; a computed value as plain text.
+  const key = node.value;
+  let value: string | undefined;
+  if (typeof key === "string" && key.startsWith("=")) {
+    const found = operand(data, key);
+    value = found === undefined ? undefined : plainText(found, defaultTimeZone);
+  } else {
+    value = key === undefined || !Object.hasOwn(data, key) || data[key] == null ? undefined : format(data, key);
+  }
   if (value !== undefined && node.cases && Object.hasOwn(node.cases, value)) {
     return { child: node.cases[value], suffix: ".cases." + value };
   }
+  if (value === undefined && node.missing) return { child: node.missing, suffix: ".missing" };
   return { child: node.default, suffix: ".default" };
 }
 
+// Like the app's MiniAppNode.resolvingColors: a computed color, background, fill or stroke takes its value when that is a
+// color name or #RRGGBB, else the default.
+function colored(node: Node, data: Data): Node {
+  const computed = (value: unknown) => typeof value === "string" && value.startsWith("=");
+  if (![node.color, node.background, node.fill, node.stroke].some(computed)) return node;
+  const resolve = (value: string) => colorValue(operand(data, value));
+  const result = { ...node };
+  if (computed(node.color)) result.color = resolve(node.color!);
+  if (computed(node.background)) result.background = resolve(node.background as string);
+  if (computed(node.fill)) result.fill = resolve(node.fill as string);
+  if (computed(node.stroke)) result.stroke = resolve(node.stroke!);
+  return result;
+}
+
+export function repeatCount(node: Node, data: Data) {
+  const count = operand(data, node.count);
+  return typeof count === "number" ? Math.min(60, Math.max(0, Math.floor(count))) : 0;
+}
+
+// Like the app's RepeatView: a stack of the items, or a column of rows in which every cell keeps its place (cells
+// after the last item and items whose `when` is false are invisible).
+function expand(node: Node, path: string, data: Data): Node {
+  const count = repeatCount(node, data);
+  const item = (index: number): Node => ({ ...node.item!, scope: withIndex(data, index), at: `${path}.item[${index}]` });
+  const { item: _, count: __, columns: given, direction, rowSpacing, ...stack } = node;
+  // Like the app's Repeat.gridColumns: at most 60, none unless a whole number from 1.
+  const columns = Number.isInteger(given) && given! >= 1 ? Math.min(60, given!) : undefined;
+  if (!columns) {
+    const items = Array.from({ length: count }, (_, i) => item(i)).filter((n) => shown(n.scope!, n.when));
+    return { ...stack, type: direction === "vertical" ? "vstack" : "hstack", children: items };
+  }
+  const rows = Array.from({ length: Math.ceil(count / columns) }, (_, row): Node => ({
+    type: "hstack", spacing: node.spacing, alignment: node.alignment, at: path,
+    children: Array.from({ length: columns }, (_, column) => {
+      const cell = item(row * columns + column);
+      const visible = row * columns + column < count && shown(cell.scope!, cell.when);
+      return { ...cell, when: undefined, opacity: visible ? cell.opacity : 0 };
+    }),
+  }));
+  return { ...stack, type: "vstack", spacing: rowSpacing ?? node.spacing, children: rows };
+}
+
 export function layout(node: Node, path: string, data: Data, proposal: Proposal, category: Category = "large") {
-  function prepare(node: Node, path: string, parent: string): Measure {
-    const children = (node.children ?? []).map((c, i) => prepare(c, path + ".children[" + i + "]", node.type));
+  function prepare(original: Node, at: string, parent: string, inherited: Data): Measure {
+    const data = original.scope ?? inherited;
+    const path = original.at ?? at;
+    const expanded = original.type === "repeat" ? expand(original, path, data) : original;
+    const kept = (expanded.children ?? []).map((child, i) => ({ child, i })).filter(({ child }) => shown(child.scope ?? data, child.when));
+    const node = colored(expanded.children ? { ...expanded, children: kept.map(({ child }) => child) } : expanded, data);
+    const children = kept.map(({ child, i }) => prepare(child, path + ".children[" + i + "]", node.type, data));
     if (node.type === "switch") {
       const { child, suffix } = selected(node, data);
-      if (child) children.push(prepare(child, path + suffix, parent));
+      if (child && shown(data, child.when)) children.push(prepare(child, path + suffix, parent, data));
     }
     if (node.type === "gauge") {
       const labels: Node[] = [];
       if (node.symbol) labels.push({ type: "symbol", name: node.symbol });
       if (node.text) labels.push({ type: "text", text: node.text, minScale: 0.5 });
-      children.push(prepare({ type: "vstack", spacing: 0, children: labels }, path + ".label", node.type));
+      children.push(prepare({ type: "vstack", spacing: 0, children: labels }, path + ".label", node.type, data));
     }
-    const label = node.type === "number" ? format(data, node.value!, node.format ?? "number")
+    const label = node.type === "number" ? formatOperand(data, node.value, node.format ?? "number")
       : node.type === "text" ? template(data, node.text!) : "";
     const cache = new Map<string, Box>();
     return offered => {
@@ -200,12 +259,12 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
       }
       const x = horizontal.place(cw), y = vertical.place(ch);
       const content = { x: x.origin, y: y.origin, w: cw, h: ch };
-      const result = { x: 0, y: 0, w: x.outer, h: y.outer, content, text, node, path, children: boxes };
+      const result = { x: 0, y: 0, w: x.outer, h: y.outer, content, text, node, path, children: boxes, data };
       cache.set(key, result);
       return { ...result };
     };
   }
-  const root = prepare(node, path, "")(proposal);
+  const root = prepare(shown(data, node.when) ? node : { type: "vstack", children: [] }, path, "", data)(proposal);
   root.x = (proposal.w - root.w) / 2;
   root.y = (proposal.h - root.h) / 2;
   return root;

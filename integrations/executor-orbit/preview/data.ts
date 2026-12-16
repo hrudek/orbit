@@ -1,12 +1,16 @@
 import catalog from "./catalog.json" with { type: "json" };
+import { evaluate, parse, parseTemplate, plainText, truthy, type Environment, type Value } from "../expression.js";
 
 type Binding = { kind: string; display?: string; symbol?: string };
 export const bindings: Record<string, Binding> = catalog.bindings;
+/** The binding of a data key; only the catalog's own keys, never Object.prototype's. */
+export const binding = (key: string): Binding | undefined => (Object.hasOwn(bindings, key) ? bindings[key] : undefined);
 export type Data = Record<string, string | number | null>;
 type State = Record<string, { kind?: string; initial?: string | number | boolean; min?: number; max?: number }>;
-const timeZone: string = catalog.timeZone;
+export const defaultTimeZone: string = catalog.timeZone;
 export const defaultLocale: string = catalog.locale;
 const localeKey = "@locale";
+const indexKey = "@index";
 
 // State reads like the app's MiniAppState: numbers start at 0 within min and max, flags read as 1 or 0,
 // lists start empty and expose their count.
@@ -24,18 +28,20 @@ export function samples(state: State = {}, overrides: Data = {}, now = catalog.n
   return { ...values, ...overrides, "date.now": now, [localeKey]: locale };
 }
 
-// Number, unit and date text like the app's DataContext and UnitFormatter for the sample locale.
+// Number, unit and date text like the app's DataContext and UnitFormatter for the sample locale. Like Foundation's
+// NumberFormatter, the last digit rounds half to even: 2.5 reads 2, 3.5 reads 4.
+const halfEven = { roundingMode: "halfEven" } as Intl.NumberFormatOptions;
 function numeric(value: number, style: string, locale: string, unit?: Binding): string {
   const region = new Intl.Locale(locale).maximize().region ?? "";
   const us = ["US", "LR", "MM"].includes(region), imperial = us || region === "GB";
   const digits = (n: number, max = 0, min = max, grouping = true) =>
-    n.toLocaleString(locale, { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: grouping });
+    n.toLocaleString(locale, { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: grouping, ...halfEven });
   const withUnit = (n: number, symbol: string, max = 1, min = 0) => digits(n, max, min) + "\u00a0" + symbol;
   switch (unit?.display ?? style) {
     case "plain": return digits(value, 6, 0, false);
     case "count": return digits(value);
     case "decimal": return digits(value, 1);
-    case "percent": return value.toLocaleString(locale, { style: "percent", maximumFractionDigits: unit ? 1 : 0 });
+    case "percent": return value.toLocaleString(locale, { style: "percent", maximumFractionDigits: unit ? 1 : 0, ...halfEven });
     case "duration": {
       const minutes = Math.round(Math.max(0, value) / 60);
       const parts = minutes >= 60 ? { hours: Math.floor(minutes / 60), minutes: minutes % 60 } : { minutes };
@@ -72,20 +78,12 @@ function weatherDegrees(value: number, style: string, locale: string) {
   return style === "unit" ? text + "\u00a0" + (us ? "°F" : "°C") : text;
 }
 
-export function format(data: Data, key: number | string, style = "plain"): string {
-  const locale = String(data[localeKey] ?? defaultLocale);
-  const value = typeof key === "number" ? key : data[key];
-  if (value == null) return "–";
-  const binding = typeof key === "string" ? bindings[key] : undefined;
-  if (typeof value === "number") {
-    if (binding?.display === "temperature" && String(key).startsWith("weather.") && ["plain", "number", "unit"].includes(style)) {
-      return weatherDegrees(value, style, locale);
-    }
-    return numeric(value, style, locale, style === "unit" ? binding ?? { kind: "number", display: "count" } : undefined);
-  }
-  if (binding?.kind !== "date") return value;
-  const date = new Date(value);
-  if (!Number.isFinite(date.valueOf())) return "–";
+/** Text for a value like the app's DataContext.format; `unit` is the binding whose display `unit` uses. */
+export function formatValue(value: Value, style = "plain", locale = defaultLocale, timeZone = defaultTimeZone, unit?: Binding): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "boolean") return plainText(value, timeZone);
+  if (typeof value === "number") return numeric(value, style, locale, style === "unit" ? unit ?? { kind: "number", display: "count" } : undefined);
+  const date = new Date(value.date * 1000);
   const part = (options: Intl.DateTimeFormatOptions) => date.toLocaleString(locale, { timeZone, ...options });
   if (style === "weekday") return part({ weekday: "long" });
   const day = part({ day: "2-digit", month: "2-digit", year: "numeric" });
@@ -93,7 +91,76 @@ export function format(data: Data, key: number | string, style = "plain"): strin
   return style === "date" ? day : style === "time" ? time : day + ", " + time;
 }
 
+function dataValue(data: Data, key: string): Value | undefined {
+  const value = Object.hasOwn(data, key) ? data[key] : undefined;
+  if (value == null) return undefined;
+  if (typeof value === "number" || binding(key)?.kind !== "date") return value;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? { date: time / 1000 } : undefined;
+}
+
+export function format(data: Data, key: number | string, style = "plain"): string {
+  const locale = String(data[localeKey] ?? defaultLocale);
+  const value = typeof key === "number" ? key : dataValue(data, key);
+  if (value === undefined) return "–";
+  const found = typeof key === "string" ? binding(key) : undefined;
+  if (typeof value === "number" && found?.display === "temperature" && String(key).startsWith("weather.") && ["plain", "number", "unit"].includes(style)) {
+    return weatherDegrees(value, style, locale);
+  }
+  return formatValue(value, style, locale, defaultTimeZone, found);
+}
+
+/** The data with `index` set, for the items of a repeat. */
+export const withIndex = (data: Data, index: number): Data => ({ ...data, [indexKey]: index });
+
+export function environment(data: Data): Environment {
+  const locale = String(data[localeKey] ?? defaultLocale);
+  return {
+    value: (key) => dataValue(data, key),
+    now: Date.parse(String(data["date.now"])) / 1000,
+    timeZone: defaultTimeZone,
+    locale,
+    index: typeof data[indexKey] === "number" ? data[indexKey] : undefined,
+    format: (value, style) => formatValue(value, style, locale, defaultTimeZone),
+  };
+}
+
+/** The value of an operand: a number, a data key or an expression starting with "=". */
+export function operand(data: Data, value: number | string | undefined): Value | undefined {
+  if (typeof value === "number" || value === undefined) return value;
+  if (!value.startsWith("=")) return dataValue(data, value);
+  try {
+    return evaluate(parse(value), environment(data));
+  } catch {
+    return undefined;
+  }
+}
+
+/** An operand as text: a number or a computed value in the format, a data key like a template's {key:format}. */
+export function formatOperand(data: Data, value: number | string | undefined, style = "plain"): string {
+  if (typeof value !== "string" || !value.startsWith("=")) return value === undefined ? "–" : format(data, value, style);
+  const found = operand(data, value);
+  return found === undefined ? "–" : formatValue(found, style, String(data[localeKey] ?? defaultLocale), defaultTimeZone);
+}
+
+/** A component's `when`: shown without one, hidden when it is false, has no value or does not parse. */
+export function shown(data: Data, when: string | undefined): boolean {
+  if (when === undefined) return true;
+  try {
+    return truthy(evaluate(parse(when), environment(data)));
+  } catch {
+    return false;
+  }
+}
+
 export function template(data: Data, text: string) {
-  return text.replace(/{{|}}|{([^{}:]+)(?::([^{}]+))?}/g, (token, key, style) =>
-    key ? format(data, key.trim(), style?.trim()) : token[0]);
+  const parts = parseTemplate(text);
+  if (typeof parts === "string") return text;
+  const env = environment(data);
+  return parts.map((part) => {
+    if (typeof part === "string") return part;
+    if ("key" in part) return format(data, part.key, part.format);
+    const value = evaluate(part.expr, env);
+    return value === undefined ? "–" : env.format(value, part.format);
+  }).join("");
 }

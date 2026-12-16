@@ -1,0 +1,53 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-switch-missing",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "health.steps.today"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "switch",
+          "value": "health.steps.today",
+          "cases": {
+            "0": {
+              "type": "text",
+              "text": "Noch keine Schritte"
+            }
+          },
+          "default": {
+            "type": "number",
+            "value": "health.steps.today"
+          },
+          "missing": {
+            "type": "text",
+            "text": "Keine Daten – Zugriff auf Health erlauben"
+          }
+        },
+        {
+          "type": "text",
+          "text": "{health.steps.today} Schritte",
+          "when": "=has(\"health.steps.today\")"
+        },
+        {
+          "type": "switch",
+          "value": "=health.steps.today / 1000",
+          "cases": {
+            "1": {
+              "type": "divider"
+            }
+          },
+          "missing": {
+            "type": "divider"
+          }
+        }
+      ]
+    }
+  }
+}

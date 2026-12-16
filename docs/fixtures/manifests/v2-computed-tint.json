@@ -1,0 +1,15 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-computed-color",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "=weekday() == 7 ? 'red' : 'blue'",
+  "version": 1,
+  "dataBindings": [],
+  "widgets": {
+    "systemSmall": {
+      "type": "text",
+      "text": "x"
+    }
+  }
+}

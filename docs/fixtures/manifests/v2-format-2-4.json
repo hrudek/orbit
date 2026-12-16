@@ -1,0 +1,82 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-format-24",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "health.steps.today"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "text",
+          "text": "Noch {=daysUntil(nextDate(12, 24))} Tage, KW {=pad(week(), 2)}, {=today():date}"
+        },
+        {
+          "type": "number",
+          "value": "=health.steps.today / 1000",
+          "format": "decimal"
+        },
+        {
+          "type": "progress",
+          "value": "=dayOfYear()",
+          "goal": "=daysInYear()"
+        },
+        {
+          "type": "text",
+          "text": "Heute!",
+          "when": "=daysUntil(nextDate(12, 24)) == 0"
+        },
+        {
+          "type": "text",
+          "text": "Wochenende",
+          "when": "weekday() >= 6"
+        },
+        {
+          "type": "switch",
+          "value": "=weekday() >= 6 ? 'weekend' : 'workday'",
+          "cases": {
+            "weekend": {
+              "type": "icon",
+              "name": "sun"
+            },
+            "workday": {
+              "type": "icon",
+              "name": "briefcase"
+            }
+          }
+        },
+        {
+          "type": "repeat",
+          "count": 7,
+          "spacing": 4,
+          "item": {
+            "type": "text",
+            "text": "{=weekdayName(index + 1, 'short')}",
+            "when": "=index < 5 or health.steps.today > 0"
+          }
+        },
+        {
+          "type": "repeat",
+          "count": "=min(daysInMonth(), 31)",
+          "columns": 7,
+          "rowSpacing": 2,
+          "alignment": "topLeading",
+          "item": {
+            "type": "shape",
+            "shape": "circle",
+            "frame": {
+              "width": 6,
+              "height": 6
+            },
+            "opacity": 0.5
+          }
+        }
+      ]
+    }
+  }
+}

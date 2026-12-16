@@ -1,0 +1,15 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-format-24",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "widgets": {
+    "systemSmall": {
+      "type": "number",
+      "value": "=daysTill(nextDate(12, 24))"
+    }
+  }
+}

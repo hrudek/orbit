@@ -55,10 +55,11 @@ public enum MiniAppValidator {
             if let dim = wallpaper.dim, !MiniAppWallpaper.dimRange.contains(dim) {
                 issues.append(Issue(path: "widgets.background.dim", message: "must be 0 to 0.6"))
             }
-            checkFill(wallpaper.fallback, path: "widgets.background.fallback", into: &issues)
+            checkFill(wallpaper.fallback, path: "widgets.background.fallback", computed: false, into: &issues)
         } else {
-            checkFill(manifest.widgets.background, path: "widgets.background", into: &issues)
+            checkFill(manifest.widgets.background, path: "widgets.background", computed: false, into: &issues)
         }
+        if manifest.tint.isComputed { issues.append(Issue(path: "tint", message: MiniAppColor.computedOnly)) }
         for family in manifest.widgets.families where fits(manifest.widgets[family]!, "widgets.\(family.rawValue)") {
             check(manifest.widgets[family]!, path: "widgets.\(family.rawValue)", scope: scope, interactive: false, into: &issues)
         }
@@ -76,28 +77,37 @@ public enum MiniAppValidator {
     }
 
     /// The same limits as the Executor app's validator and widget preview: a component tree (the layout or one widget
-    /// family) with an icon, shape or switch nests at most 12 levels and holds at most 400 components. Trees without
+    /// family) with an icon, shape, switch or repeat nests at most 12 levels and holds at most 400 components. Trees without
     /// them could be valid before revision 2.3 at any size, so they have no limits.
     public static let treeLimits = (depth: 12, nodes: 400)
 
+    /// A repeat's item counts once per cell it can draw (60 items for a computed count); a grid's rows and the hidden
+    /// cells that fill its last row count too, and its rows add a level.
     static func oversized(_ root: MiniAppNode, path: String) -> Issue? {
-        var pending = [(node: root, path: path, depth: 1)]
+        var pending = [(node: root, path: path, depth: 1, copies: 1)]
         var nodes = 0
         var limited = false
         var issue: Issue?
-        while let (node, at, depth) = pending.popLast() {
+        while let (node, at, depth, copies) = pending.popLast() {
             switch node.content {
-            case .icon, .shape, .switch: limited = true
+            case .icon, .shape, .switch, .repeat: limited = true
             default: break
             }
+            var inner = copies, level = depth + 1
             if depth > treeLimits.depth {
                 issue = issue ?? Issue(path: at, message: "nests deeper than \(treeLimits.depth) levels; flatten the layout")
             } else {
-                nodes += 1
+                nodes += copies
+                if case .repeat(let repeated) = node.content {
+                    let layout = repeated.maximumLayout
+                    nodes += copies * layout.rows
+                    inner = copies * max(1, layout.cells)
+                    if layout.rows > 0 { level += 1 }
+                }
                 if nodes > treeLimits.nodes { issue = issue ?? Issue(path: path, message: "has more than \(treeLimits.nodes) components") }
             }
             if let issue, limited { return issue }
-            pending += node.nested.map { (node: $0.node, path: "\(at).\($0.path)", depth: depth + 1) }
+            pending += node.nested.map { (node: $0.node, path: "\(at).\($0.path)", depth: level, copies: inner) }
         }
         return nil
     }
@@ -108,9 +118,18 @@ public enum MiniAppValidator {
 
     static let unreadableMessage = "unreadable value: check its type, option names and colors (#RRGGBB)"
 
-    private static func checkFill(_ fill: MiniAppFill?, path: String, into issues: inout [Issue]) {
-        if case .gradient(let gradient)? = fill, !MiniAppFill.gradientColors.contains(gradient.colors.count) {
-            issues.append(Issue(path: "\(path).colors", message: "a gradient needs \(MiniAppFill.gradientColors.lowerBound) to \(MiniAppFill.gradientColors.upperBound) colors"))
+    /// `computed`: whether a solid fill may be a computed color (a stack's background and a shape's fill).
+    private static func checkFill(_ fill: MiniAppFill?, path: String, computed: Bool = true, into issues: inout [Issue]) {
+        switch fill {
+        case .gradient(let gradient)?:
+            if !MiniAppFill.gradientColors.contains(gradient.colors.count) {
+                issues.append(Issue(path: "\(path).colors", message: "a gradient needs \(MiniAppFill.gradientColors.lowerBound) to \(MiniAppFill.gradientColors.upperBound) colors"))
+            }
+            if gradient.colors.contains(where: \.isComputed) { issues.append(Issue(path: "\(path).colors", message: MiniAppColor.computedOnly)) }
+        case .color(let color)? where !computed && color.isComputed:
+            issues.append(Issue(path: path, message: MiniAppColor.computedOnly))
+        default:
+            break
         }
     }
 
@@ -165,6 +184,23 @@ public enum MiniAppValidator {
         var state: [String: MiniAppStateSpec]
         var inputs: [String: InputKind]
         var allInputs: [String: InputKind] = [:]
+        var inRepeat = false
+
+        /// The type of a name in an expression, and what is wrong with it.
+        func expressionType(_ key: String) -> (type: MiniAppExpression.ValueType, issue: String?) {
+            if key == "index" { return inRepeat ? (.number, nil) : (.any, "index is only defined inside a repeat item") }
+            if key.hasPrefix("state.") {
+                guard let kind = stateKind(key) else { return (.any, "\"\(key)\" is not declared in state") }
+                return (kind == .number ? .number : .text, nil)
+            }
+            guard let kind = DataCatalog.binding(for: key)?.kind else { return (.any, "unknown data key \"\(key)\"") }
+            let type: MiniAppExpression.ValueType = switch kind {
+            case .number: .number
+            case .date: .date
+            case .text: .text
+            }
+            return (type, declared.contains(key) || key == DataKey.dateNow ? nil : "\"\(key)\" is missing from dataBindings")
+        }
 
         func stateKind(_ key: String) -> DataKey.Kind? {
             let parts = key.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
@@ -252,8 +288,23 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).\(field)", message: "\"\(key)\" is not a number"))
             }
         }
+        func expression(_ expression: MiniAppExpression, _ field: String, number: Bool = false) {
+            if let error = expression.error {
+                issues.append(Issue(path: "\(path).\(field)", message: "invalid expression: \(error.message)"))
+                return
+            }
+            let (type, problems) = expression.check(name: scope.expressionType)
+            issues += problems.map { Issue(path: "\(path).\(field)", message: $0) }
+            if number, type != .number, type != .any {
+                issues.append(Issue(path: "\(path).\(field)", message: "must compute a number, not \(type == .bool ? "true or false" : type.rawValue)"))
+            }
+        }
         func operand(_ operand: MiniAppOperand, _ field: String) {
-            if case .binding(let key) = operand { binding(key, field, numeric: true) }
+            switch operand {
+            case .constant: break
+            case .binding(let key): binding(key, field, numeric: true)
+            case .expression(let computed): expression(computed, field, number: true)
+            }
         }
         func length(_ value: Double?, _ field: String) {
             if let value, value < 0 {
@@ -267,7 +318,15 @@ public enum MiniAppValidator {
         }
         func template(_ text: String, _ field: String) {
             do {
-                for key in try TextTemplate(text).keys { binding(key, field, numeric: false) }
+                for part in try TextTemplate(text).parts {
+                    switch part {
+                    case .literal: break
+                    case .value(let key, _): binding(key, field, numeric: false)
+                    case .expression(let computed, _): expression(computed, field)
+                    }
+                }
+            } catch TextTemplate.ParseError.invalidExpression(let message) {
+                issues.append(Issue(path: "\(path).\(field)", message: "invalid template: invalid expression: \(message)"))
             } catch {
                 issues.append(Issue(path: "\(path).\(field)", message: "invalid template: \(error)"))
             }
@@ -342,6 +401,11 @@ public enum MiniAppValidator {
             issues.append(Issue(path: "\(path).type", message: "\"\(node.content.type)\" only works in layout; widgets are read-only"))
             return
         }
+        if node.content.isInteractive, scope.inRepeat {
+            issues.append(Issue(path: "\(path).type", message: "\"\(node.content.type)\" cannot be inside a repeat"))
+            return
+        }
+        if let when = node.when { expression(when, "when") }
         length(node.padding, "padding")
         for field in node.unreadable {
             issues.append(Issue(path: "\(path).\(field)", message: unreadableMessage))
@@ -361,6 +425,23 @@ public enum MiniAppValidator {
         }
         within(node.layoutPriority, -10...10, "layoutPriority")
         within(node.opacity, 0...1, "opacity")
+        for (field, computed) in node.computedColors {
+            if let error = computed.error {
+                issues.append(Issue(path: "\(path).\(field)", message: "invalid expression: \(error.message)"))
+                continue
+            }
+            let (type, problems) = computed.check(name: scope.expressionType)
+            issues += problems.map { Issue(path: "\(path).\(field)", message: $0) }
+            if type != .text, type != .any {
+                issues.append(Issue(path: "\(path).\(field)", message: "must compute a color name or #RRGGBB, not \(type == .bool ? "true or false" : type.rawValue)"))
+            }
+            for text in computed.resultTexts where text.hasPrefix("=") || (try? MiniAppColor(string: text)) == nil {
+                issues.append(Issue(path: "\(path).\(field)", message: "\"\(text)\" is not a color; use a name such as red or #RRGGBB"))
+            }
+        }
+        func fixedColors(_ colors: [MiniAppColor], _ field: String) {
+            if colors.contains(where: \.isComputed) { issues.append(Issue(path: "\(path).\(field)", message: MiniAppColor.computedOnly)) }
+        }
         switch node.content {
         case .vstack(let stack), .hstack(let stack), .zstack(let stack):
             if let spacing = stack.spacing, spacing < -40 {
@@ -425,6 +506,7 @@ public enum MiniAppValidator {
             if let text = gauge.text { template(text, "text") }
             if gauge.symbol?.isEmpty == true { issues.append(Issue(path: "\(path).symbol", message: "must not be empty")) }
         case .symbol(let symbol):
+            fixedColors(symbol.colors ?? [], "colors")
             if symbol.name.isEmpty { issues.append(Issue(path: "\(path).name", message: "must not be empty")) }
             if symbol.isTemplate { symbolTemplate(symbol) }
             if let fallback = symbol.fallback, fallback.isEmpty || fallback.contains("{") || fallback.contains("}") {
@@ -438,6 +520,7 @@ public enum MiniAppValidator {
             }
             length(symbol.size, "size")
         case .icon(let icon):
+            for role in (icon.colors ?? [:]).keys.sorted() { fixedColors([icon.colors![role]!], "colors.\(role)") }
             if icon.name.isEmpty {
                 issues.append(Issue(path: "\(path).name", message: "must not be empty"))
             } else if icon.isTemplate {
@@ -461,7 +544,9 @@ public enum MiniAppValidator {
             length(shape.lineWidth, "lineWidth")
             length(shape.cornerRadius, "cornerRadius")
         case .switch(let choice):
-            if choice.value.contains("{") || choice.value.contains("}") {
+            if let computed = choice.expression {
+                expression(computed, "value")
+            } else if choice.value.contains("{") || choice.value.contains("}") {
                 issues.append(Issue(path: "\(path).value", message: "a data key or state.<name> without braces, e.g. weather.condition"))
             } else {
                 binding(choice.value, "value", numeric: false)
@@ -474,6 +559,26 @@ public enum MiniAppValidator {
                 inner.inputs.merge(drawnInputs(child, scope.allInputs)) { current, _ in current }
                 check(child, path: "\(path).\(relative)", scope: inner, interactive: interactive, into: &issues)
             }
+        case .repeat(let repeated):
+            switch repeated.count {
+            case .constant(let count):
+                if !(1...Double(MiniAppNode.Repeat.countRange.upperBound)).contains(count) || count.rounded() != count {
+                    issues.append(Issue(path: "\(path).count", message: "must be a whole number from 1 to 60, or an expression"))
+                }
+            case .expression:
+                operand(repeated.count, "count")
+            default:
+                issues.append(Issue(path: "\(path).count", message: "must be a whole number from 1 to 60, or an expression"))
+            }
+            if let columns = repeated.columns, !MiniAppNode.Repeat.countRange.contains(columns) {
+                issues.append(Issue(path: "\(path).columns", message: "must be 1 to 60"))
+            }
+            for (field, spacing) in [("spacing", repeated.spacing), ("rowSpacing", repeated.rowSpacing)] {
+                if let spacing, spacing < -40 { issues.append(Issue(path: "\(path).\(field)", message: "must be -40 or more")) }
+            }
+            var inner = scope
+            inner.inRepeat = true
+            check(repeated.item, path: "\(path).item", scope: inner, interactive: interactive, into: &issues)
         case .spacer(let spacer):
             length(spacer.minLength, "minLength")
         case .divider:

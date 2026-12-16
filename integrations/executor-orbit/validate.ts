@@ -1,5 +1,7 @@
 import { Validator, type OutputUnit, type Schema } from "@cfworker/json-schema";
+import { check as checkExpression, isColor, parse, parseTemplate, resultTexts, ExpressionError, type Type } from "./expression.js";
 import { glyphNames, phosphorNames } from "./icons.js";
+import { binding as catalogBinding } from "./preview/data.js";
 import { manifestSchema } from "./schema.js";
 
 export type Issue = { path: string; message: string };
@@ -26,7 +28,6 @@ export function versionOne(shared: unknown): ManifestSchema {
 
 const schema = versionOne(manifestSchema);
 
-const formats = new Set(schema.$defs.format.enum);
 const dateNow = "date.now";
 
 const definitionByType = new Map<string, string>();
@@ -146,39 +147,15 @@ function schemaIssues(root: Schema, errors: OutputUnit[], base: string): Issue[]
   return issues;
 }
 
+/** The data keys a template reads, or why it does not parse. */
 export function templateKeys(text: string): string[] | string {
-  const keys: string[] = [];
-  for (let index = 0; index < text.length; ) {
-    const character = text[index];
-    if (character === "{") {
-      if (text[index + 1] === "{") {
-        index += 2;
-        continue;
-      }
-      const close = text.indexOf("}", index + 1);
-      if (close < 0) return "unclosed placeholder: add the closing }";
-      const body = text.slice(index + 1, close);
-      const colon = body.indexOf(":");
-      const key = (colon < 0 ? body : body.slice(0, colon)).trim();
-      if (!key || key.includes("{")) return "empty placeholder: write {key} or {key:format}";
-      if (colon >= 0) {
-        const format = body.slice(colon + 1).trim();
-        if (!formats.has(format)) return `unknown format "${format}"; use one of ${[...formats].join(", ")}`;
-      }
-      keys.push(key);
-      index = close + 1;
-    } else if (character === "}") {
-      if (text[index + 1] !== "}") return "unmatched }: write }} for a literal brace";
-      index += 2;
-    } else {
-      index += 1;
-    }
-  }
-  return keys;
+  const parts = parseTemplate(text);
+  if (typeof parts === "string") return parts;
+  return parts.flatMap((part) => (typeof part === "object" && "key" in part ? [part.key] : []));
 }
 
 type InputKind = "text" | "number" | "bool";
-type Scope = { declared: Set<string>; state: Record<string, { kind?: unknown }>; inputs: Map<string, InputKind> };
+type Scope = { declared: Set<string>; state: Record<string, { kind?: unknown }>; inputs: Map<string, InputKind>; inRepeat?: boolean };
 type ParamSchema = { enum?: string[]; $ref?: string; $comment?: string; anyOf?: { type?: string }[] };
 
 const interactiveTypes = new Set(["button", "quickLog", "stepper", "toggle", "field", "form"]);
@@ -195,10 +172,12 @@ function paramKind(param: ParamSchema): "number" | "text" | "bool" | "choice" | 
   return type === "number" ? "number" : type === "boolean" ? "bool" : "text";
 }
 
+const declaredKind = (scope: Scope, name: string) => (Object.hasOwn(scope.state, name) ? scope.state[name]?.kind : undefined);
+
 function stateKind(key: string, scope: Scope): "number" | "text" | undefined {
   const parts = key.split(".");
   if (parts[0] !== "state" || parts.length < 2 || parts.length > 3) return undefined;
-  const kind = scope.state[parts[1]]?.kind;
+  const kind = declaredKind(scope, parts[1]);
   if (kind === undefined) return undefined;
   if (parts.length === 3) return parts[2] === "count" && kind === "list" ? "number" : undefined;
   return kind === "text" || kind === "list" ? "text" : "number";
@@ -240,27 +219,52 @@ function nested(component: Record<string, unknown>): [string, unknown][] {
       for (const name of Object.keys(cases).sort()) found.push([`cases.${name}`, (cases as Record<string, unknown>)[name]]);
     }
     if ("default" in component) found.push(["default", component.default]);
+    if ("missing" in component) found.push(["missing", component.missing]);
   }
+  if (component.type === "repeat" && "item" in component) found.push(["item", component.item]);
   return found;
 }
 
-const treeLimits = { depth: 12, nodes: 400 };
-const limitedTypes = new Set(["icon", "shape", "switch"]);
+/** The most cells a repeat can draw (a grid fills its last row with hidden cells; 60 items when computed) and its grid rows. */
+function maximumLayout(component: Record<string, unknown>) {
+  const items = typeof component.count === "number" ? Math.max(0, Math.min(60, Math.floor(component.count))) : 60;
+  if (typeof component.columns !== "number" || !Number.isInteger(component.columns) || component.columns < 1) return { cells: items, rows: 0 };
+  const columns = Math.min(60, component.columns);
+  const rows = Math.ceil(items / columns);
+  return { cells: rows * columns, rows };
+}
 
-/** A tree over the limits. Unless `always`, only a tree with an icon, shape or switch is limited, as older trees never were. */
+const treeLimits = { depth: 12, nodes: 400 };
+const limitedTypes = new Set(["icon", "shape", "switch", "repeat"]);
+
+/**
+ * A tree over the limits. Unless `always`, only a tree with an icon, shape, switch or repeat is limited, as older trees
+ * never were. A repeat's item counts once per cell it can draw; a grid's rows count too and add a level.
+ */
 export function oversized(root: unknown, path: string, always = false): Issue | undefined {
-  const pending: [unknown, string, number][] = [[root, path, 1]];
+  const pending: [unknown, string, number, number][] = [[root, path, 1, 1]];
   let nodes = 0;
   let limited = always;
   let issue: Issue | undefined;
   while (pending.length) {
-    const [node, at, depth] = pending.pop()!;
+    const [node, at, depth, copies] = pending.pop()!;
     if (typeof node !== "object" || node === null || Array.isArray(node)) continue;
-    limited ||= limitedTypes.has((node as Record<string, unknown>).type as string);
+    const component = node as Record<string, unknown>;
+    limited ||= limitedTypes.has(component.type as string);
+    let inner = copies, level = depth + 1;
     if (depth > treeLimits.depth) issue ??= { path: at, message: `nests deeper than ${treeLimits.depth} levels; flatten the layout` };
-    else if (++nodes > treeLimits.nodes) issue ??= { path, message: `has more than ${treeLimits.nodes} components` };
+    else {
+      nodes += copies;
+      if (component.type === "repeat") {
+        const { cells, rows } = maximumLayout(component);
+        nodes += copies * rows;
+        inner = copies * Math.max(1, cells);
+        if (rows > 0) level += 1;
+      }
+      if (nodes > treeLimits.nodes) issue ??= { path, message: `has more than ${treeLimits.nodes} components` };
+    }
     if (issue && limited) return issue;
-    for (const [relative, child] of nested(node as Record<string, unknown>)) pending.push([child, `${at}.${relative}`, depth + 1]);
+    for (const [relative, child] of nested(component)) pending.push([child, `${at}.${relative}`, level, inner]);
   }
   return undefined;
 }
@@ -276,7 +280,7 @@ function checkInvocation(invocation: unknown, path: string, scope: Scope, issues
     const kind = paramKind(spec);
     const field = `${path}.params.${name}`;
     if (kind === "state" && typeof value === "string") {
-      const declared = scope.state[value]?.kind;
+      const declared = declaredKind(scope, value);
       const allowed = (spec.$comment ?? "").replace("stateKinds:", "").split(",").map((entry) => entry.trim());
       if (declared === undefined) issues.push({ path: field, message: `"${value}" is not declared in state` });
       else if (!allowed.includes(String(declared))) issues.push({ path: field, message: `state "${value}" is a ${declared}, not ${allowed.join(" or ")}` });
@@ -327,12 +331,18 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     issues.push({ path: `${path}.type`, message: `"${component.type}" only works in layout; widgets are read-only` });
     return;
   }
+  if (scope.inRepeat && interactiveTypes.has(component.type as string)) {
+    issues.push({ path: `${path}.type`, message: `"${component.type}" cannot be inside a repeat` });
+    return;
+  }
   const { root, validator } = byDefinition.get(definition)!;
   const result = validator.validate(node);
   if (!result.valid) {
     const declared = (schema.$defs[definition] as { properties?: Record<string, unknown> }).properties ?? {};
-    const keyFields = new Set(["value", "goal"].filter((field) => field in declared && typeof component[field] === "string").map((field) => `${path}.${field}`));
+    const keyFields = new Set(["value", "goal", "when"].filter((field) => field in declared && typeof component[field] === "string").map((field) => `${path}.${field}`));
     if (component.type === "icon" && typeof component.name === "string" && /[{}]/.test(component.name)) keyFields.add(`${path}.name`);
+    if (component.type === "repeat") keyFields.add(`${path}.count`);
+    if (component.type === "repeat" && typeof component.columns === "number") keyFields.add(`${path}.columns`);
     issues.push(...schemaIssues(root, result.errors, path).filter((issue) => !keyFields.has(issue.path)));
   }
 
@@ -363,19 +373,77 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
       issues.push({ path: `${path}.${field}`, message: `"${key}" is not a number` });
     }
   };
-  for (const field of ["value", "goal"]) {
+  const nameType = (key: string): { type: Type; issue?: string } => {
+    if (key === "index") return scope.inRepeat ? { type: "number" } : { type: "any", issue: "index is only defined inside a repeat item" };
+    if (key.startsWith("state.")) {
+      const kind = stateKind(key, scope);
+      return kind ? { type: kind } : { type: "any", issue: `"${key}" is not declared in state` };
+    }
+    if (!isDataKey(key)) return { type: "any", issue: unknownKey(key) };
+    const type: Type = numericKeyValidator.validate(key).valid ? "number" : catalogBinding(key)?.kind === "date" ? "date" : "text";
+    return key === dateNow || declared.has(key) ? { type } : { type, issue: `"${key}" is missing from dataBindings` };
+  };
+  const expression = (source: string, field: string, number = false, color = false) => {
+    let checked: ReturnType<typeof checkExpression>;
+    let parsed: ReturnType<typeof parse>;
+    try {
+      parsed = parse(source);
+      checked = checkExpression(parsed, nameType);
+    } catch (error) {
+      if (!(error instanceof ExpressionError)) throw error;
+      issues.push({ path: `${path}.${field}`, message: `invalid expression: ${error.message}` });
+      return;
+    }
+    for (const message of checked.issues) issues.push({ path: `${path}.${field}`, message });
+    if (number && checked.type !== "number" && checked.type !== "any") {
+      issues.push({ path: `${path}.${field}`, message: `must compute a number, not ${checked.type === "bool" ? "true or false" : checked.type}` });
+    }
+    if (!color) return;
+    if (checked.type !== "text" && checked.type !== "any") {
+      issues.push({ path: `${path}.${field}`, message: `must compute a color name or #RRGGBB, not ${checked.type === "bool" ? "true or false" : checked.type}` });
+    }
+    for (const text of resultTexts(parsed)) {
+      if (!isColor(text)) issues.push({ path: `${path}.${field}`, message: `"${text}" is not a color; use a name such as red or #RRGGBB` });
+    }
+  };
+  const computedColor = (value: unknown, field: string) => {
+    if (typeof value === "string" && value.startsWith("=")) expression(value, field, false, true);
+  };
+  computedColor(component.color, "color");
+  if (["vstack", "hstack", "zstack"].includes(String(component.type))) computedColor(component.background, "background");
+  if (component.type === "shape") {
+    computedColor(component.fill, "fill");
+    computedColor(component.stroke, "stroke");
+  }
+  if (typeof component.when === "string" && component.when) expression(component.when, "when");
+  if (component.type === "repeat" && component.count !== undefined && !(typeof component.count === "string" && component.count.startsWith("=")) && !(Number.isInteger(component.count) && (component.count as number) >= 1 && (component.count as number) <= 60)) {
+    issues.push({ path: `${path}.count`, message: "must be a whole number from 1 to 60, or an expression" });
+  }
+  if (component.type === "repeat" && typeof component.columns === "number" && !(Number.isInteger(component.columns) && component.columns >= 1 && component.columns <= 60)) {
+    issues.push({ path: `${path}.columns`, message: "must be 1 to 60" });
+  }
+  for (const field of ["value", "goal", "count"]) {
     if (typeof component[field] !== "string") continue;
     const key = component[field] as string;
-    if (component.type !== "switch") binding(key, field, true);
+    if (key.startsWith("=")) expression(key, field, component.type !== "switch");
+    else if (component.type === "repeat") continue;
+    else if (component.type !== "switch") binding(key, field, true);
     else if (/[{}]/.test(key)) issues.push({ path: `${path}.value`, message: "a data key or state.<name> without braces, e.g. weather.condition" });
     else binding(key, field, false);
   }
   const templateFields = component.type === "text" || component.type === "gauge" ? ["text"] : ["title", "subtitle"];
   for (const field of templateFields) {
     if (typeof component[field] !== "string") continue;
-    const keys = templateKeys(component[field] as string);
-    if (typeof keys === "string") issues.push({ path: `${path}.${field}`, message: `invalid template: ${keys}` });
-    else for (const key of keys) binding(key, field, false);
+    const parts = parseTemplate(component[field] as string);
+    if (typeof parts === "string") {
+      issues.push({ path: `${path}.${field}`, message: `invalid template: ${parts}` });
+      continue;
+    }
+    for (const part of parts) {
+      if (typeof part === "string") continue;
+      if ("key" in part) binding(part.key, field, false);
+      else for (const message of checkExpression(part.expr, nameType).issues) issues.push({ path: `${path}.${field}`, message });
+    }
   }
   const key = component.type === "symbol" && typeof component.name === "string" ? /^\{([^{}:]+)\}$/.exec(component.name)?.[1] : undefined;
   if (key !== undefined) {
@@ -386,7 +454,7 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
   if (component.type === "icon") checkIcon(component, path, binding, issues);
   if ((component.type === "stepper" || component.type === "toggle") && typeof component.state === "string") {
     const wanted = component.type === "stepper" ? "number" : "flag";
-    const kind = scope.state[component.state]?.kind;
+    const kind = declaredKind(scope, component.state);
     if (kind === undefined) issues.push({ path: `${path}.state`, message: `"${component.state}" is not declared in state` });
     else if (kind !== wanted) issues.push({ path: `${path}.state`, message: `"${component.state}" is a ${kind} state, not ${wanted}` });
   }
@@ -394,7 +462,8 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     component.actions.forEach((invocation, index) => checkInvocation(invocation, `${path}.actions[${index}]`, scope, issues));
   }
   for (const [relative, child] of nested(component)) {
-    const inner = component.type === "switch" ? { ...scope, inputs: drawnInputs(child, new Map(scope.inputs)) } : scope;
+    let inner = component.type === "switch" ? { ...scope, inputs: drawnInputs(child, new Map(scope.inputs)) } : scope;
+    if (relative === "item") inner = { ...inner, inRepeat: true };
     checkNode(child, `${path}.${relative}`, inner, issues, interactive);
   }
 }

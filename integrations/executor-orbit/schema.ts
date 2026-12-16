@@ -3,7 +3,7 @@ export const manifestSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit app manifest",
-  "description": "formatVersion 1 and 2, revision 2.3. See docs/miniapp-format.md.",
+  "description": "formatVersion 1 and 2, revision 2.4. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -510,7 +510,7 @@ export const manifestSchema = {
       ]
     },
     "operand": {
-      "description": "A number is a constant, a string is a numeric data key or state.<name>.",
+      "description": "A number is a constant, a string is a numeric data key or state.<name>, or (revision 2.4) an expression starting with \"=\".",
       "oneOf": [
         {
           "type": "number"
@@ -520,8 +520,23 @@ export const manifestSchema = {
         },
         {
           "$ref": "#/$defs/stateKey"
+        },
+        {
+          "$ref": "#/$defs/expression"
         }
       ]
+    },
+    "expression": {
+      "description": "Revision 2.4: \"=\" and a formula over data keys, state.<name>, index, now and functions, such as \"=daysUntil(nextDate(12, 24))\". See Expressions in docs/miniapp-format.md.",
+      "type": "string",
+      "pattern": "^=",
+      "maxLength": 501
+    },
+    "condition": {
+      "description": "Revision 2.4: an expression (the leading \"=\" is optional); the component draws only while it is true. false, 0, empty text and no value are false.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 501
     },
     "stateKey": {
       "description": "A value declared in state: state.<name>, or state.<name>.count for a list.",
@@ -529,7 +544,7 @@ export const manifestSchema = {
       "pattern": "^state\\.[a-z][A-Za-z0-9]{0,31}(\\.count)?$"
     },
     "template": {
-      "description": "Literal text; {key} or {key:format} inserts a data value; {{ and }} are literal braces.",
+      "description": "Literal text; {key} or {key:format} inserts a data value, {=expression} or {=expression:format} a computed one (revision 2.4); {{ and }} are literal braces.",
       "type": "string"
     },
     "symbolName": {
@@ -597,6 +612,28 @@ export const manifestSchema = {
               ]
             }
           }
+        }
+      ]
+    },
+    "nodeColor": {
+      "description": "A color, or (revision 2.4) an expression that computes a color name or #RRGGBB, such as \"=index == 23 ? 'red' : '#313244'\"; one that computes anything else draws in the default color.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/color"
+        },
+        {
+          "$ref": "#/$defs/expression"
+        }
+      ]
+    },
+    "nodeFill": {
+      "description": "A fill, or (revision 2.4) an expression that computes a color name or #RRGGBB.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/fill"
+        },
+        {
+          "$ref": "#/$defs/expression"
         }
       ]
     },
@@ -808,6 +845,9 @@ export const manifestSchema = {
           "$ref": "#/$defs/switch"
         },
         {
+          "$ref": "#/$defs/repeat"
+        },
+        {
           "$ref": "#/$defs/spacer"
         },
         {
@@ -863,7 +903,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/alignment"
         },
         "background": {
-          "$ref": "#/$defs/fill"
+          "$ref": "#/$defs/nodeFill"
         },
         "cornerRadius": {
           "$ref": "#/$defs/length"
@@ -872,7 +912,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -897,6 +937,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -946,7 +989,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -971,6 +1014,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1019,7 +1065,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1044,6 +1090,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1080,7 +1129,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1105,6 +1154,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1136,7 +1188,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1161,6 +1213,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1235,7 +1290,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1260,6 +1315,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1348,7 +1406,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1373,6 +1431,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1397,11 +1458,11 @@ export const manifestSchema = {
           ]
         },
         "fill": {
-          "$ref": "#/$defs/fill",
+          "$ref": "#/$defs/nodeFill",
           "description": "Default color."
         },
         "stroke": {
-          "$ref": "#/$defs/color",
+          "$ref": "#/$defs/nodeColor",
           "description": "An outline inside the shape."
         },
         "lineWidth": {
@@ -1416,7 +1477,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1441,11 +1502,14 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
     "switch": {
-      "description": "Draws the case whose name equals the value (text; whole numbers without decimals), else default, else nothing (revision 2.3).",
+      "description": "Draws the case whose name equals the value (text; whole numbers without decimals), else default, else nothing (revision 2.3); missing instead when the value has no data (revision 2.4).",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1458,13 +1522,16 @@ export const manifestSchema = {
           "const": "switch"
         },
         "value": {
-          "description": "A data key or state.<name>, without braces.",
+          "description": "A data key or state.<name>, without braces, or (revision 2.4) an expression starting with \"=\".",
           "anyOf": [
             {
               "$ref": "#/$defs/dataKey"
             },
             {
               "$ref": "#/$defs/stateKey"
+            },
+            {
+              "$ref": "#/$defs/expression"
             }
           ]
         },
@@ -1478,11 +1545,15 @@ export const manifestSchema = {
         "default": {
           "$ref": "#/$defs/node"
         },
+        "missing": {
+          "$ref": "#/$defs/node",
+          "description": "Revision 2.4: drawn instead of default when the value has no data (no permission, nothing recorded, an expression without a value)."
+        },
         "padding": {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1507,6 +1578,98 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
+        }
+      }
+    },
+    "repeat": {
+      "description": "Draws item count times with index 0, 1, …: in a row, a column, or a grid of columns items per row (revision 2.4).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "count",
+        "item"
+      ],
+      "properties": {
+        "type": {
+          "const": "repeat"
+        },
+        "count": {
+          "description": "How many items: 1 to 60, or an expression whose value is rounded down and kept within 0 to 60.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            {
+              "$ref": "#/$defs/expression"
+            }
+          ]
+        },
+        "columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60,
+          "description": "Items per row of a grid; without it the items form one row or column."
+        },
+        "direction": {
+          "enum": [
+            "horizontal",
+            "vertical"
+          ],
+          "description": "Without columns: a row (default) or a column."
+        },
+        "spacing": {
+          "type": "number",
+          "minimum": -40,
+          "description": "Between items, and between rows unless rowSpacing is set."
+        },
+        "rowSpacing": {
+          "type": "number",
+          "minimum": -40
+        },
+        "alignment": {
+          "$ref": "#/$defs/alignment"
+        },
+        "item": {
+          "$ref": "#/$defs/node"
+        },
+        "padding": {
+          "$ref": "#/$defs/length"
+        },
+        "color": {
+          "$ref": "#/$defs/nodeColor"
+        },
+        "expand": {
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1527,7 +1690,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1552,6 +1715,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1569,7 +1735,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1594,6 +1760,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1641,7 +1810,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1666,6 +1835,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1704,7 +1876,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1729,6 +1901,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1779,7 +1954,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1804,6 +1979,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1844,7 +2022,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1869,6 +2047,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1903,7 +2084,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1928,6 +2109,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },
@@ -1968,7 +2152,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/length"
         },
         "color": {
-          "$ref": "#/$defs/color"
+          "$ref": "#/$defs/nodeColor"
         },
         "expand": {
           "$ref": "#/$defs/expand"
@@ -1993,6 +2177,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
         }
       }
     },

@@ -1,0 +1,20 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-format-24",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "text",
+          "text": "Noch {=daysUntil(nextDate(12, 24) Tage"
+        }
+      ]
+    }
+  }
+}

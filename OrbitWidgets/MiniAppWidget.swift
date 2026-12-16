@@ -137,16 +137,16 @@ struct MiniAppProvider: AppIntentTimelineProvider {
         let now = Date.now
         let manifest = MiniAppCatalog.manifest(for: configuration)
         let stored = await WidgetData.snapshot(for: manifest, stored: SnapshotStore.shared.load(), at: now)
-        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
+        let midnight = WidgetClock.nextDay(after: now, calendar: .current)
         let sources = WidgetSystemData.sources(of: manifest)
         let wallpaper = MiniAppCatalog.wallpaper(for: configuration, manifest: manifest, family: context.family)
-        var entries = await WidgetSystemData.entries(for: sources, stored: stored, at: now)
+        let clock = manifest.map { WidgetClock.clock(of: $0.widgets) } ?? .none
+        let clockDates = WidgetClock.dates(for: clock, after: now, before: midnight, calendar: .current) + [midnight]
+        let entries = WidgetClock.entries(await WidgetSystemData.entries(for: sources, stored: stored, at: now), adding: clockDates)
             .map { MiniAppEntry(date: $0.0, manifest: manifest, snapshot: $0.1, wallpaper: wallpaper) }
-        if let last = entries.last, last.date < midnight {
-            entries.append(MiniAppEntry(date: midnight, manifest: manifest, snapshot: last.snapshot, wallpaper: wallpaper))
-        }
         let hourly = WidgetData.readsHealth(manifest) || !sources.isEmpty
-        let refresh = hourly ? min(midnight, now.addingTimeInterval(60 * 60)) : midnight
+        let nextHour = Calendar.current.dateInterval(of: .hour, for: now)?.end ?? now.addingTimeInterval(60 * 60)
+        let refresh = clock == .minute ? min(midnight, nextHour) : hourly ? min(midnight, now.addingTimeInterval(60 * 60)) : midnight
         #if os(iOS)
         OrbitLog(source: .widgets, category: "timeline").info("Timeline for \(manifest?.id ?? "no app") (\(context.family))")
         #endif

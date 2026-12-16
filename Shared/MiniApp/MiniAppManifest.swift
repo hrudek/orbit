@@ -206,6 +206,8 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     public var layoutPriority: Double?
     public var offset: MiniAppOffset?
     public var opacity: Double?
+    /// Revision 2.4: the component draws only while this expression is true.
+    public var when: MiniAppExpression?
     /// Options of revision 2.2 and later that were present but could not be read, so the validator can report them.
     public var unreadable: [String] = []
 
@@ -222,6 +224,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case icon(Icon)
         case shape(Shape)
         case `switch`(Switch)
+        case `repeat`(Repeat)
         case spacer(Spacer)
         case divider
         case button(Button)
@@ -247,6 +250,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
             case .icon: "icon"
             case .shape: "shape"
             case .switch: "switch"
+            case .repeat: "repeat"
             case .spacer: "spacer"
             case .divider: "divider"
             case .button: "button"
@@ -415,21 +419,64 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         public var cornerRadius: Double?
     }
 
-    /// Draws the case whose text equals the value of a data key or state, else `default`, else nothing.
+    /// Draws the case whose text equals the value of a data key, state or (revision 2.4) expression, else `default`,
+    /// else nothing.
     public struct Switch: Codable, Hashable, Sendable {
         public var value: String
         public var cases: [String: MiniAppNode]
         public var fallback: MiniAppNode?
+        /// Revision 2.4: drawn when the value has no data (a key without data, an expression without a value);
+        /// without it `default` is.
+        public var missing: MiniAppNode?
+        /// The parsed `value` when it is an expression ("=…").
+        public let expression: MiniAppExpression?
 
         enum CodingKeys: String, CodingKey {
-            case value, cases
+            case value, cases, missing
             case fallback = "default"
         }
 
-        public init(value: String, cases: [String: MiniAppNode], fallback: MiniAppNode? = nil) {
+        public init(value: String, cases: [String: MiniAppNode], fallback: MiniAppNode? = nil, missing: MiniAppNode? = nil) {
             self.value = value
             self.cases = cases
             self.fallback = fallback
+            self.missing = missing
+            expression = value.hasPrefix("=") ? MiniAppExpression(parsing: value) : nil
+        }
+    }
+
+    /// Draws `item` `count` times with `index` 0, 1, …: in a row, a column or a grid of `columns` (revision 2.4).
+    public struct Repeat: Codable, Hashable, Sendable {
+        public static let countRange = 1...60
+
+        public var count: MiniAppOperand
+        public var columns: Int?
+        public var direction: MiniAppRepeatDirection?
+        public var spacing: Double?
+        public var rowSpacing: Double?
+        public var alignment: MiniAppAlignment?
+        public var item: MiniAppNode
+
+        /// The number of items to draw: the count, from 0 to 60, rounded down.
+        public func count(in context: DataContext) -> Int {
+            guard let value = context.number(count), value.isFinite else { return 0 }
+            return Int(min(Double(Self.countRange.upperBound), max(0, value.rounded(.down))))
+        }
+
+        /// The columns of a grid, at most 60 (the validator rejects more), nil for a row or column.
+        public var gridColumns: Int? {
+            guard let columns, columns > 0 else { return nil }
+            return min(columns, Self.countRange.upperBound)
+        }
+
+        /// The most cells any data can draw (a grid fills its last row with hidden cells) and the grid's rows, for the
+        /// size limits.
+        public var maximumLayout: (cells: Int, rows: Int) {
+            var items = Self.countRange.upperBound
+            if case .constant(let value) = count { items = Int(min(Double(items), max(0, value.rounded(.down)))) }
+            guard let columns = gridColumns else { return (items, 0) }
+            let rows = (items + columns - 1) / columns
+            return (rows * columns, rows)
         }
     }
 
@@ -448,13 +495,14 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case type, padding, color, expand, frame, fixedSize, layoutPriority, offset, opacity
+        case type, padding, color, expand, frame, fixedSize, layoutPriority, offset, opacity, when
     }
 
     private enum OptionKeys: String, CodingKey {
-        case expand, frame, fixedSize, layoutPriority, offset, opacity
+        case expand, frame, fixedSize, layoutPriority, offset, opacity, when
         case background, cornerRadius, size, renderingMode, colors, fallback, minScale, monospacedDigit, design
         case weight, fill, stroke, lineWidth
+        case columns, direction, spacing, rowSpacing, alignment
     }
 
     private struct NonNull: Decodable {
@@ -495,6 +543,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         layoutPriority = container.lenient(Double.self, forKey: .layoutPriority)
         offset = container.lenient(MiniAppOffset.self, forKey: .offset)
         opacity = container.lenient(Double.self, forKey: .opacity)
+        when = container.lenient(MiniAppExpression.self, forKey: .when)
         unreadable = Self.unreadableOptions(of: content, in: decoder)
     }
 
@@ -502,7 +551,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         guard let container = try? decoder.container(keyedBy: OptionKeys.self) else { return [] }
         let common: [(OptionKeys, any Decodable.Type)] = [
             (.expand, MiniAppAxes.self), (.frame, MiniAppFrame.self), (.fixedSize, MiniAppAxes.self),
-            (.layoutPriority, Double.self), (.offset, MiniAppOffset.self), (.opacity, Double.self),
+            (.layoutPriority, Double.self), (.offset, MiniAppOffset.self), (.opacity, Double.self), (.when, MiniAppExpression.self),
         ]
         let typography: [(OptionKeys, any Decodable.Type)] = [
             (.size, Double.self), (.minScale, Double.self), (.monospacedDigit, Bool.self), (.design, MiniAppFontDesign.self),
@@ -513,6 +562,8 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .symbol: [(.renderingMode, MiniAppSymbolRendering.self), (.colors, [MiniAppColor].self), (.fallback, String.self)]
         case .icon: [(.weight, MiniAppIconWeight.self), (.size, Double.self), (.colors, [String: MiniAppColor].self), (.fallback, String.self)]
         case .shape: [(.fill, MiniAppFill.self), (.stroke, MiniAppColor.self), (.lineWidth, Double.self), (.cornerRadius, Double.self)]
+        case .repeat: [(.columns, Int.self), (.direction, MiniAppRepeatDirection.self), (.spacing, Double.self), (.rowSpacing, Double.self),
+                       (.alignment, MiniAppAlignment.self)]
         default: []
         }
         func unreadable(_ type: any Decodable.Type, _ key: OptionKeys) -> String? {
@@ -571,6 +622,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case "icon": .icon(try Icon(from: decoder))
         case "shape": .shape(try Shape(from: decoder))
         case "switch": .switch(try Switch(from: decoder))
+        case "repeat": .repeat(try Repeat(from: decoder))
         case "spacer": .spacer(try Spacer(from: decoder))
         case "divider": .divider
         case "button": .button(try Button(from: decoder))
@@ -604,6 +656,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         try container.encodeIfPresent(layoutPriority, forKey: .layoutPriority)
         try container.encodeIfPresent(offset, forKey: .offset)
         try container.encodeIfPresent(opacity, forKey: .opacity)
+        try container.encodeIfPresent(when, forKey: .when)
         switch content {
         case .vstack(let stack), .hstack(let stack), .zstack(let stack): try stack.encode(to: encoder)
         case .text(let text): try text.encode(to: encoder)
@@ -614,6 +667,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .icon(let icon): try icon.encode(to: encoder)
         case .shape(let shape): try shape.encode(to: encoder)
         case .switch(let choice): try choice.encode(to: encoder)
+        case .repeat(let repeated): try repeated.encode(to: encoder)
         case .spacer(let spacer): try spacer.encode(to: encoder)
         case .button(let button): try button.encode(to: encoder)
         case .quickLog(let quickLog): try quickLog.encode(to: encoder)
@@ -634,17 +688,24 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         switch content {
         case .vstack(let stack), .hstack(let stack), .zstack(let stack): stack.children.enumerated().map { ("children[\($0.offset)]", $0.element) }
         case .form(let form): form.children.enumerated().map { ("children[\($0.offset)]", $0.element) }
-        case .switch(let choice): choice.cases.sorted { $0.key < $1.key }.map { ("cases.\($0.key)", $0.value) } + (choice.fallback.map { [("default", $0)] } ?? [])
+        case .switch(let choice): choice.nested
+        case .repeat(let repeated): [("item", repeated.item)]
         default: []
         }
     }
 
-    /// This component and the ones inside it that show with the given data: a switch contributes only its drawn case.
-    public func visibleNodes(in context: DataContext) -> [MiniAppNode] {
-        if case .switch(let choice) = content {
+    /// This component and the ones inside it that show with the given data, each with the data it draws with: a
+    /// switch contributes only its drawn case, a repeat its items, and a component whose `when` is false nothing.
+    public func visibleNodes(in context: DataContext) -> [(node: MiniAppNode, context: DataContext)] {
+        guard context.shows(when) else { return [] }
+        switch content {
+        case .switch(let choice):
             return choice.selected(in: context)?.visibleNodes(in: context) ?? []
+        case .repeat(let repeated):
+            return (0..<repeated.count(in: context)).flatMap { repeated.item.visibleNodes(in: context.with(index: $0)) }
+        default:
+            return [(self, context)] + children.flatMap { $0.visibleNodes(in: context) }
         }
-        return [self] + children.flatMap { $0.visibleNodes(in: context) }
     }
 
     public var allNodes: [MiniAppNode] {
@@ -655,6 +716,71 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         }
         add(self)
         return nodes
+    }
+
+    /// The expressions in this component's own fields (revision 2.4): `when`, operands, templates, a computed switch
+    /// value and repeat count.
+    public var expressions: [MiniAppExpression] {
+        var found = when.map { [$0] } ?? []
+        func add(_ operand: MiniAppOperand) {
+            if case .expression(let expression) = operand { found.append(expression) }
+        }
+        func add(_ text: String?) {
+            if let text, let template = TextTemplate.parsed(text) { found += template.expressions }
+        }
+        switch content {
+        case .text(let text): add(text.text)
+        case .number(let number): add(number.value)
+        case .ring(let meter), .progress(let meter): add(meter.value); add(meter.goal)
+        case .gauge(let gauge): add(gauge.value); add(gauge.goal); add(gauge.text)
+        case .switch(let choice): found += choice.expression.map { [$0] } ?? []
+        case .repeat(let repeated): add(repeated.count)
+        case .button(let button): add(button.title)
+        case .quickLog(let quickLog): add(quickLog.title); add(quickLog.subtitle)
+        case .stepper(let stepper): add(stepper.title)
+        case .toggle(let toggle): add(toggle.title)
+        default: break
+        }
+        return found + computedColors.map(\.expression)
+    }
+
+    /// The computed colors of `color`, a stack's `background` and a shape's `fill` and `stroke`, with their fields.
+    public var computedColors: [(field: String, expression: MiniAppExpression)] {
+        var found: [(String, MiniAppExpression)] = []
+        if case .computed(let expression)? = color { found.append(("color", expression)) }
+        switch content {
+        case .vstack(let stack), .hstack(let stack), .zstack(let stack):
+            if case .color(.computed(let expression))? = stack.background { found.append(("background", expression)) }
+        case .shape(let shape):
+            if case .color(.computed(let expression))? = shape.fill { found.append(("fill", expression)) }
+            if case .computed(let expression)? = shape.stroke { found.append(("stroke", expression)) }
+        default: break
+        }
+        return found
+    }
+
+    /// The node with its computed colors worked out; one that computes no color draws in the default color.
+    public func resolvingColors(in context: DataContext) -> MiniAppNode {
+        guard !computedColors.isEmpty else { return self }
+        var node = self
+        node.color = color?.resolved(in: context)
+        switch content {
+        case .vstack(var stack):
+            stack.background = stack.background?.resolved(in: context)
+            node.content = .vstack(stack)
+        case .hstack(var stack):
+            stack.background = stack.background?.resolved(in: context)
+            node.content = .hstack(stack)
+        case .zstack(var stack):
+            stack.background = stack.background?.resolved(in: context)
+            node.content = .zstack(stack)
+        case .shape(var shape):
+            shape.fill = shape.fill?.resolved(in: context)
+            shape.stroke = shape.stroke?.resolved(in: context)
+            node.content = .shape(shape)
+        default: break
+        }
+        return node
     }
 
     public var invocations: [MiniAppInvocation] {
@@ -846,13 +972,19 @@ extension MiniAppNode.Switch {
             cases: try container.decode([String: MiniAppNode].self, forKey: .cases),
             fallback: (try? container.decodeNil(forKey: .fallback)) == true
                 ? MiniAppNode(content: .invalid(type: "", reason: "not an object"))
-                : container.lenient(MiniAppNode.self, forKey: .fallback)
+                : container.lenient(MiniAppNode.self, forKey: .fallback),
+            missing: (try? container.decodeNil(forKey: .missing)) == true
+                ? MiniAppNode(content: .invalid(type: "", reason: "not an object"))
+                : container.lenient(MiniAppNode.self, forKey: .missing)
         )
     }
 
     /// The value as text: text as is, a whole number up to 2^53 in digits without decimals, nil when there is none.
     public func text(in context: DataContext) -> String? {
-        switch context.value(for: value) {
+        if let expression {
+            return expression.evaluate(in: context).map { MiniAppExpression.plainText($0, timeZone: context.timeZone) }
+        }
+        return switch context.value(for: value) {
         case .text(let text): text
         case .number(let number): if number.magnitude <= 0x1p53, let whole = Int64(exactly: number) { String(whole) } else { String(number) }
         case .date(let date): date.formatted(.iso8601)
@@ -860,9 +992,36 @@ extension MiniAppNode.Switch {
         }
     }
 
+    /// The matching case, else `default`; `missing` instead when there is no value and the switch has one.
     public func selected(in context: DataContext) -> MiniAppNode? {
-        text(in: context).flatMap { cases[$0] } ?? fallback
+        guard let text = text(in: context) else { return missing ?? fallback }
+        return cases[text] ?? fallback
     }
+
+    /// The cases, `default` and `missing` with their paths.
+    public var nested: [(String, MiniAppNode)] {
+        cases.sorted { $0.key < $1.key }.map { ("cases.\($0.key)", $0.value) } + (fallback.map { [("default", $0)] } ?? [])
+            + (missing.map { [("missing", $0)] } ?? [])
+    }
+}
+
+extension MiniAppNode.Repeat {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            count: try container.decode(MiniAppOperand.self, forKey: .count),
+            columns: container.lenient(Int.self, forKey: .columns),
+            direction: container.lenient(MiniAppRepeatDirection.self, forKey: .direction),
+            spacing: container.lenient(Double.self, forKey: .spacing),
+            rowSpacing: container.lenient(Double.self, forKey: .rowSpacing),
+            alignment: container.lenient(MiniAppAlignment.self, forKey: .alignment),
+            item: try container.decode(MiniAppNode.self, forKey: .item)
+        )
+    }
+}
+
+public enum MiniAppRepeatDirection: String, Codable, Sendable {
+    case horizontal, vertical
 }
 
 extension MiniAppNode.Spacer {
@@ -961,16 +1120,19 @@ extension KeyedDecodingContainer {
     }
 }
 
+/// A number, a data key, or (revision 2.4) an expression: a string starting with "=".
 public enum MiniAppOperand: Codable, Hashable, Sendable {
     case constant(Double)
     case binding(String)
+    case expression(MiniAppExpression)
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
         if let number = try? container.decode(Double.self) {
             self = .constant(number)
         } else {
-            self = .binding(try container.decode(String.self))
+            let text = try container.decode(String.self)
+            self = text.hasPrefix("=") ? .expression(MiniAppExpression(parsing: text)) : .binding(text)
         }
     }
 
@@ -979,11 +1141,12 @@ public enum MiniAppOperand: Codable, Hashable, Sendable {
         switch self {
         case .constant(let number): try container.encode(number)
         case .binding(let key): try container.encode(key)
+        case .expression(let expression): try container.encode(expression.source)
         }
     }
 }
 
-public enum MiniAppValueFormat: String, Codable, Sendable {
+public enum MiniAppValueFormat: String, Codable, CaseIterable, Sendable {
     case plain
     case number
     case decimal
@@ -998,6 +1161,11 @@ public enum MiniAppValueFormat: String, Codable, Sendable {
 public enum MiniAppColor: Codable, Hashable, Sendable {
     case named(Name)
     case hex(UInt32)
+    /// Revision 2.4: an expression that computes a color name or #RRGGBB, in `color`, a stack's `background` and a
+    /// shape's `fill` and `stroke`.
+    case computed(MiniAppExpression)
+
+    public static let computedOnly = "a computed color works only in color, a stack's background and a shape's fill and stroke"
 
     public enum Name: String, Sendable {
         case tint, primary, secondary, tertiary
@@ -1006,7 +1174,9 @@ public enum MiniAppColor: Codable, Hashable, Sendable {
     }
 
     public init(string: String) throws {
-        if let name = Name(rawValue: string) {
+        if string.hasPrefix("=") {
+            self = .computed(MiniAppExpression(parsing: string))
+        } else if let name = Name(rawValue: string) {
             self = .named(name)
         } else if string.count == 7, string.hasPrefix("#"), string.dropFirst().allSatisfy(\.isHexDigit), let value = UInt32(string.dropFirst(), radix: 16) {
             self = .hex(value)
@@ -1019,7 +1189,19 @@ public enum MiniAppColor: Codable, Hashable, Sendable {
         switch self {
         case .named(let name): name.rawValue
         case .hex(let value): "#" + String(format: "%06X", value)
+        case .computed(let expression): expression.source
         }
+    }
+
+    /// The color itself; a computed one's value when it is a color name or #RRGGBB, else nil (the default color).
+    public func resolved(in context: DataContext) -> MiniAppColor? {
+        guard case .computed(let expression) = self else { return self }
+        guard case .text(let text)? = expression.evaluate(in: context), !text.hasPrefix("=") else { return nil }
+        return try? MiniAppColor(string: text)
+    }
+
+    public var isComputed: Bool {
+        if case .computed = self { true } else { false }
     }
 
     public init(from decoder: any Decoder) throws {
@@ -1225,6 +1407,12 @@ public enum MiniAppFill: Codable, Hashable, Sendable {
         case .color(let color): try color.encode(to: encoder)
         case .gradient(let gradient): try gradient.encode(to: encoder)
         }
+    }
+
+    /// The fill with a computed color worked out; nil when it computes no color.
+    public func resolved(in context: DataContext) -> MiniAppFill? {
+        guard case .color(let color) = self, color.isComputed else { return self }
+        return color.resolved(in: context).map(MiniAppFill.color)
     }
 }
 

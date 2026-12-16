@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 public struct TextTemplate: Hashable, Sendable {
     public static let missing = "–"
@@ -6,6 +7,7 @@ public struct TextTemplate: Hashable, Sendable {
     public enum Part: Hashable, Sendable {
         case literal(String)
         case value(key: String, format: MiniAppValueFormat?)
+        case expression(MiniAppExpression, format: MiniAppValueFormat?)
     }
 
     public enum ParseError: Error, Equatable {
@@ -13,58 +15,98 @@ public struct TextTemplate: Hashable, Sendable {
         case unmatchedClosingBrace
         case emptyKey
         case unknownFormat(String)
+        case invalidExpression(String)
     }
 
     public let parts: [Part]
 
     public init(_ text: String) throws {
+        let units = Array(text.utf16)
+        func string(_ range: Range<Int>) -> String { String(decoding: units[range], as: UTF16.self) }
+        func format(_ range: Range<Int>) throws -> MiniAppValueFormat {
+            let name = string(range).trimmingCharacters(in: .whitespaces)
+            guard let known = MiniAppValueFormat(rawValue: name) else { throw ParseError.unknownFormat(name) }
+            return known
+        }
+        let open: UInt16 = 123, close: UInt16 = 125, colon: UInt16 = 58, equals: UInt16 = 61
         var parts: [Part] = []
-        var literal = ""
-        var index = text.startIndex
-        while index < text.endIndex {
-            let character = text[index]
-            let next = text.index(after: index)
-            if character == "{" {
-                if next < text.endIndex, text[next] == "{" {
-                    literal.append("{")
-                    index = text.index(after: next)
-                    continue
+        var literal: [UInt16] = []
+        func flush() {
+            if !literal.isEmpty { parts.append(.literal(String(decoding: literal, as: UTF16.self))) }
+            literal = []
+        }
+        var index = 0
+        while index < units.count {
+            let unit = units[index]
+            let next = index + 1 < units.count ? units[index + 1] : nil
+            if unit == open, next == open {
+                literal.append(open)
+                index += 2
+            } else if unit == open, next == equals {
+                let (expression, end) = try Self.expression(units, from: index + 2)
+                var style: MiniAppValueFormat?
+                var closing = end.at
+                if end.kind == .symbol, end.text == ":" {
+                    guard let found = units[end.at...].firstIndex(of: close) else { throw ParseError.unclosedPlaceholder }
+                    style = try format(end.at + 1..<found)
+                    closing = found
+                } else if end.kind == .end {
+                    throw ParseError.unclosedPlaceholder
+                } else if end.kind != .symbol || end.text != "}" {
+                    throw ParseError.invalidExpression("unexpected \"\(end.text)\"")
                 }
-                guard let close = text[next...].firstIndex(of: "}") else { throw ParseError.unclosedPlaceholder }
-                let body = text[next..<close]
-                let pieces = body.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
-                let key = pieces[0].trimmingCharacters(in: .whitespaces)
+                flush()
+                parts.append(.expression(expression, format: style))
+                index = closing + 1
+            } else if unit == open {
+                guard let found = units[(index + 1)...].firstIndex(of: close) else { throw ParseError.unclosedPlaceholder }
+                let body = units[(index + 1)..<found]
+                let separator = body.firstIndex(of: colon)
+                let key = string((index + 1)..<(separator ?? found)).trimmingCharacters(in: .whitespaces)
                 guard !key.isEmpty, !key.contains("{") else { throw ParseError.emptyKey }
-                var format: MiniAppValueFormat?
-                if pieces.count == 2 {
-                    let name = pieces[1].trimmingCharacters(in: .whitespaces)
-                    guard let known = MiniAppValueFormat(rawValue: name) else { throw ParseError.unknownFormat(name) }
-                    format = known
-                }
-                if !literal.isEmpty {
-                    parts.append(.literal(literal))
-                    literal = ""
-                }
-                parts.append(.value(key: key, format: format))
-                index = text.index(after: close)
-            } else if character == "}" {
-                guard next < text.endIndex, text[next] == "}" else { throw ParseError.unmatchedClosingBrace }
-                literal.append("}")
-                index = text.index(after: next)
+                let style = try separator.map { try format($0 + 1..<found) }
+                flush()
+                parts.append(.value(key: key, format: style))
+                index = found + 1
+            } else if unit == close {
+                guard next == close else { throw ParseError.unmatchedClosingBrace }
+                literal.append(close)
+                index += 2
             } else {
-                literal.append(character)
-                index = next
+                literal.append(unit)
+                index += 1
             }
         }
-        if !literal.isEmpty {
-            parts.append(.literal(literal))
-        }
+        flush()
         self.parts = parts
     }
 
+    private static func expression(_ units: [UInt16], from start: Int) throws(ParseError) -> (MiniAppExpression, MiniAppExpression.Token) {
+        do {
+            var parser = try MiniAppExpression.Parser(units, start: start)
+            let node = try parser.expression()
+            let end = parser.token
+            let body = String(decoding: units[start..<min(end.at, units.count)], as: UTF16.self)
+            let checked = try MiniAppExpression.finish(node, length: end.at - start, at: start)
+            return (MiniAppExpression(source: "=" + body, root: checked), end)
+        } catch {
+            throw ParseError.invalidExpression(error.message)
+        }
+    }
+
     public var keys: [String] {
+        parts.flatMap { part -> [String] in
+            switch part {
+            case .literal: []
+            case .value(let key, _): [key]
+            case .expression(let expression, _): expression.keys
+            }
+        }
+    }
+
+    public var expressions: [MiniAppExpression] {
         parts.compactMap { part in
-            if case .value(let key, _) = part { key } else { nil }
+            if case .expression(let expression, _) = part { expression } else { nil }
         }
     }
 
@@ -73,11 +115,26 @@ public struct TextTemplate: Hashable, Sendable {
             switch part {
             case .literal(let text): text
             case .value(let key, let format): context.format(key: key, as: format)
+            case .expression(let expression, let format): expression.evaluate(in: context).map { context.format($0, as: format) } ?? Self.missing
             }
         }.joined()
     }
 
+    private static let cache = Mutex<[[UInt8]: TextTemplate?]>([:])
+
+    /// The parsed template, once per text.
+    public static func parsed(_ text: String) -> TextTemplate? {
+        let key = Array(text.utf8)
+        if let found = cache.withLock({ $0[key] }) { return found }
+        let template = try? TextTemplate(text)
+        cache.withLock { cache in
+            if cache.count > 1000 { cache.removeAll() }
+            cache[key] = template
+        }
+        return template
+    }
+
     public static func render(_ text: String, in context: DataContext) -> String {
-        (try? TextTemplate(text).render(in: context)) ?? text
+        parsed(text)?.render(in: context) ?? text
     }
 }

@@ -1,4 +1,4 @@
-# App format (formatVersion 1 and 2, revision 2.3)
+# App format (formatVersion 1 and 2, revision 2.4)
 
 An app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
 (`group.dev.rudek.orbit`, folder `MiniApps/<id>.json`) and draws them with one SwiftUI renderer in
@@ -20,14 +20,15 @@ names, data keys and their kinds, templates, number ranges, unknown and invalid 
 values the decoder ignored are only caught by the schema, except the options since revision 2.2
 (`widgets.background` and a stack's `background`, `cornerRadius`, text and number `size`, symbol `renderingMode`, `colors` and `fallback`,
 `expand`, `frame`, `fixedSize`, `layoutPriority`, `offset`, `opacity`, `minScale`, `monospacedDigit`,
-`design`, and the `icon`, `shape` and `switch` options): the validator reports those as unreadable,
-and also a `null` anywhere in them or as a switch `default`, which the schema never allows either.
-A component tree, the `layout` or one widget family, that contains an `icon`, `shape` or `switch` nests at
-most 12 levels and holds at most 400 components; both validators reject larger ones. A tree without these
-revision 2.3 components has no limit, so a manifest that was valid before 2.3 stays valid. The widget
-preview draws no family over these limits, whatever it contains. Orbit reads JSON nested at most 512
-levels deep (about 255 nested components); the Executor validator reports a deeper manifest or `orbit.json`
-instead of checking it.
+`design`, the `icon`, `shape`, `switch` and `repeat` options, and `when`): the validator reports those as unreadable,
+and also a `null` anywhere in them or as a switch `default` or `missing`, which the schema never allows either.
+A component tree, the `layout` or one widget family, that contains an `icon`, `shape`, `switch` or `repeat`
+nests at most 12 levels and holds at most 400 components, a `repeat`'s item counted once per cell it can draw
+(60 items for a computed count; a grid's rows, and the hidden cells that fill its last row, count too, and its
+rows add a level); both validators reject larger ones. A tree without these revision 2.3 and 2.4 components
+has no limit, so a manifest that was valid before 2.3 stays valid. The widget preview draws no family over
+these limits, whatever it contains. Orbit reads JSON nested at most 512 levels deep (about 255 nested
+components); the Executor validator reports a deeper manifest or `orbit.json` instead of checking it.
 
 ## Manifest
 
@@ -176,8 +177,10 @@ and invalid cases.
 ## Components
 
 Every component is an object with a `type`. All components also take `padding` (points),
-`color` (foreground color for it and its children), `expand` (`true` fills the available space) and the
-[layout options](#layout-options) `frame`, `fixedSize`, `layoutPriority`, `offset` and `opacity`.
+`color` (foreground color for it and its children), `expand` (`true` fills the available space), the
+[layout options](#layout-options) `frame`, `fixedSize`, `layoutPriority`, `offset` and `opacity`, and (revision 2.4)
+`when`: an [expression](#expressions); while it is false or has no value the component is not drawn and takes no
+space, as if it were not there (`"when": "=daysUntil(nextDate(12, 24)) == 0"`).
 
 | `type` | Fields | Notes |
 |---|---|---|
@@ -190,12 +193,15 @@ Every component is an object with a `type`. All components also take `padding` (
 | `symbol` | `name` (required), `style`, `size`, `renderingMode`, `colors`, `fallback` | SF Symbol; `size` in points overrides `style`. See [Symbols](#symbols). |
 | `icon` | `name` (required), `weight`, `size`, `colors`, `fallback` | A vector icon from Orbit's icon set, drawn the same on every device (revision 2.3). See [Icons](#icons). |
 | `shape` | `shape` (required), `fill`, `stroke`, `lineWidth`, `cornerRadius` | `rectangle`, `roundedRectangle`, `capsule` or `circle`, filling its proposed space; size it with `frame` (revision 2.3). `fill` is a [fill](#colors), default `color`; `stroke` a color drawn inside the edge, `lineWidth` default 1; `cornerRadius` for `roundedRectangle`. |
-| `switch` | `value`, `cases` (required), `default` | Draws one of several components by a value (revision 2.3). See [Switch](#switch). |
+| `switch` | `value`, `cases` (required), `default`, `missing` | Draws one of several components by a value (revision 2.3). See [Switch](#switch). |
+| `repeat` | `count`, `item` (required), `columns`, `direction`, `spacing`, `rowSpacing`, `alignment` | Draws `item` `count` times in a row, a column or a grid (revision 2.4). See [Repeat](#repeat). |
 | `spacer` | `minLength` | Flexible space. |
 | `divider` | – | A thin line. |
 
 `value` and `goal` are *operands*: a JSON number is a constant, a string is a numeric data key
-(`"value": "health.steps.today"`, `"goal": 10000`).
+(`"value": "health.steps.today"`, `"goal": 10000`) or (revision 2.4) an [expression](#expressions) that
+computes a number (`"value": "=dayOfYear()"`, `"goal": "=daysInYear()"`). A `number` shows an expression's value
+in its `format`.
 
 `style`: `largeTitle`, `title`, `title2`, `title3`, `headline`, `subheadline`, `body`, `callout`,
 `footnote`, `caption`, `caption2`. `weight`: `ultraLight`, `thin`, `light`, `regular`, `medium`, `semibold`,
@@ -290,7 +296,16 @@ most 2^53 (9007199254740992) either way reads as its digits without decimals (`3
 `1000000000000000`; `-0` reads as `0`), a `flag` state as `1` or `0`. Other numbers read as Swift's
 `String(Double)` (`2.5`, `1e+16`); match those with `default` instead of a case. Keys inside cases count
 for `dataBindings` like any other. An input (`field`, `stepper` or `toggle`) inside a case is drawn
-only with its case, so only components in the same case can read it with `{"input": …}`.
+only with its case, so only components in the same case can read it with `{"input": …}`. Since revision 2.4
+`value` can be an [expression](#expressions); its value reads as with `text(…)`:
+`"=weekday() >= 6 ? 'weekend' : 'workday'"`.
+
+A value has no data when its key has none: Orbit lacks the permission, nothing was recorded, the source has
+not answered yet, or the `state` value is not set; an expression has none when it [has no value](#expressions).
+Without `missing` such a switch draws `default` like a value no case names, as before revision 2.4. With
+`missing` (revision 2.4) it draws that instead, so a widget can tell "no data" from a real value such as 0:
+`"missing": { "type": "text", "text": "Health-Zugriff erlauben" }`. Elsewhere `has("key")` is true while a key
+has data: `"when": "=not has('health.steps.today')"`.
 
 ```json
 { "type": "switch", "value": "weather.hour1.symbol",
@@ -298,6 +313,28 @@ only with its case, so only components in the same case can read it with `{"inpu
              "cloud.rain.fill": { "type": "icon", "name": "weather.rain" } },
   "default": { "type": "icon", "name": "weather.cloud" } }
 ```
+
+### Repeat
+
+A `repeat` (revision 2.4) draws `item` once per number from 0 to `count` − 1; inside `item`, expressions
+read that number as `index`. `count` is a whole number from 1 to 60, or an expression whose value is rounded
+down and kept within 0 to 60 (`"=daysInMonth()"`, `"=state.count"`; a bare data key is not a count). Without `columns` the items form a row, or a column with `"direction":
+"vertical"`, like a stack with `spacing` and `alignment`. With `columns` they form a grid: rows of `columns`
+items, `rowSpacing` (default `spacing`) between rows; every cell keeps its place, so items whose `when` is
+false and the cells after the last item stay empty. A repeat counts like its item drawn once per cell toward
+the 400 components; interactive components cannot be inside one. A [computed color](#colors) gives each item
+its own look:
+
+```json
+{ "type": "repeat", "count": 24, "columns": 6, "spacing": 5,
+  "item": { "type": "text", "text": "{=index + 1}",
+            "color": "=index + 1 < day() ? '#CBA6F7' : index + 1 == day() ? 'primary' : '#6C7086'" } }
+```
+
+A week strip from Monday: `"count": 7`, the day `{=day(addDays(today(), index + 1 - weekday()))}`, its name
+`{=weekdayName(index + 1, 'short')}`, today where `index + 1 == weekday()`. The
+[advent calendar](examples/advent-countdown.miniapp.json) and the
+[Kalenderblatt](examples/kalenderblatt.miniapp.json) examples use both.
 
 ### Interactive components
 
@@ -363,10 +400,18 @@ A *fill* (revision 2.2; `widgets.background` and a stack's `background`) is a co
 `vertical` (top to bottom, default), `horizontal` (leading to trailing), `diagonal` (top leading to
 bottom trailing).
 
+A component's `color`, a stack's `background` and a shape's `fill` and `stroke` can be computed (revision
+2.4): an [expression](#expressions) whose value is one of the colors above,
+`"=index + 1 == weekday() ? '#CBA6F7' : '#1E1E2E'"`. A value that is no color draws the default (the
+inherited color, no background, the default fill or no outline). The validators check that the expression
+computes text and that every color it returns as written (`'#CBA6F7'`, `'red'`) is one. `tint`, gradient
+colors, symbol and icon colors and `widgets.background` stay fixed.
+
 ## Templates
 
-Text is literal except for placeholders: `{key}` or `{key:format}` inserts a data value, `{{` and
-`}}` are literal braces. A missing value shows as `–`.
+Text is literal except for placeholders: `{key}` or `{key:format}` inserts a data value, `{=expression}` or
+`{=expression:format}` (revision 2.4) a computed one ([Expressions](#expressions)), `{{` and `}}` are literal
+braces. A missing value shows as `–`.
 
 `Today {health.steps.today:number} of {health.steps.goal:number} steps`
 
@@ -387,6 +432,59 @@ Numbers and dates follow the device's region settings; the examples are for a US
 Use `unit` for every key with a unit (distances, energy, temperatures, percentages, durations), so the
 value follows the region's units; `number` and `decimal` show the stored value (meters, kcal, °C).
 A constant formatted with `unit` shows as `number`.
+
+## Expressions
+
+Revision 2.4 computes values on the device, offline and the same on every device: days until a date, the
+week number, a week strip, the doors of an advent calendar. An expression is a string that starts with `=`
+in an operand (`value`, `goal`), a switch `value`, a repeat `count` and a [color](#colors); `{=…}` in a
+template; and `when` (there the `=` is optional). At most 500 characters (a longer one is invalid before it is
+read), nested at most 32 levels (a sum of more than about 30 terms nests deeper than that).
+
+`Noch {=daysUntil(nextDate(12, 24))} Tage` · `"when": "=weekday() >= 6"` · `"value": "=health.steps.today / 1000"`
+
+- Values: numbers, text, `true`/`false`, dates, or no value (a key without data, an impossible operation
+  such as `1 / 0`). Literals: `12`, `2.5`, `"text"` or `'text'` (a backslash escapes the next character),
+  `true`, `false`.
+- Names: data keys (`health.steps.today`, `calendar.next.start`), `state.<name>`, `now` (the same as
+  `date.now`: the time the view is drawn) and `index` inside a repeat's item. Keys go into `dataBindings`
+  except `date.now`.
+- Operators, from strongest binding: `-x`; `*`, `/`, `%`; `+`, `-`; `==`, `!=`, `<`, `<=`, `>`, `>=` (one per
+  comparison: write `a < b and b < c`); `not` (or `!`); `and` (or `&&`); `or` (or `||`); `a ?? b` (`a` unless it
+  has no value); `condition ? a : b`. Parentheses group.
+- `+` adds numbers and joins text when either side is text (`'KW ' + week()`). `%` is the remainder with
+  the sign of the divisor (`-1 % 7` is 6). `==` compares any two values (different kinds are unequal); `<`
+  and the others compare two numbers, texts (by UTF-16 code units) or dates. `and`, `or`, `not` and `when`
+  treat `false`, `0`, empty text and no value as false. An operation on no value, or on the wrong kinds,
+  has no value.
+
+| Function | Result |
+|---|---|
+| `min(a, b, …)`, `max(a, b, …)`, `abs(x)`, `floor(x)`, `ceil(x)` | Numbers. |
+| `round(x)`, `round(x, digits)` | Halves away from zero; `digits` 0 to 6. |
+| `clamp(x, low, high)` | `x` kept within `low` and `high`. |
+| `day(d)`, `month(d)`, `year(d)`, `hour(d)`, `minute(d)` | Parts of the date `d` in the device's time zone; without `d`, of now. |
+| `weekday(d)` | 1 (Monday) to 7 (Sunday). |
+| `week(d)`, `weekYear(d)` | ISO 8601 week (1 to 53) and the year it belongs to (`week(date(2027, 1, 1))` is 53 of 2026). |
+| `dayOfYear(d)`, `daysInYear(d)`, `daysInMonth(d)` | 1 to 366, 365 or 366, 28 to 31. |
+| `today()` | The start of today: midnight, or the first time of the day when the clock skips midnight (in Santiago on 6 September 2026 it starts at 01:00). |
+| `date(y, m, d)` | The start of that day; months and days roll over (`date(2026, 13, 1)` is 1 January 2027, day 0 the last day of the month before). |
+| `nextDate(m, d)` | This year's `date(year(), m, d)`, or next year's once it is past; today counts. |
+| `daysUntil(d)`, `daysBetween(a, b)` | Whole calendar days from today to `d` (0 today, negative before), from `a` to `b`, the same across daylight saving changes. |
+| `addDays(d, n)` | The same clock time `n` days later; a time the clock skips moves forward by the gap, a time it repeats is the first one. |
+| `weekdayName(n, style)`, `monthName(n, style)` | Name of weekday 1 to 7 (Monday first) or month 1 to 12 of the Gregorian calendar, in the device language whatever calendar the device uses; `style` `"long"` (default), `"short"` (`Mo`, `Mär`) or `"narrow"`. |
+| `format(x, "format")` | Text like `{x:format}` with a [format](#templates); the last digit rounds half to even (`format(2.5, 'number')` is `2`). |
+| `text(x)` | Plain text: numbers without grouping and with up to 6 decimals (`2.5`), dates as `2026-12-24`. |
+| `pad(n, width)` | A whole number with leading zeros: `pad(5, 2)` is `05`. |
+| `has("key")` | Whether the data key or `state.<name>` has data, written in quotes: `true` for 0 and empty text, `false` without permission or data. The key goes into `dataBindings`. `has("index")` is true inside a repeat's item. |
+
+Dates count whole days in the proleptic Gregorian calendar. Unknown functions, wrong argument counts and
+syntax errors make the expression invalid; both validators report them with unknown and undeclared keys,
+`index` outside a repeat and arguments or operands of the wrong kind, and an operand must compute a number. An
+invalid expression has no value on the device. A widget whose expressions read the date updates at midnight;
+with `hour()` every hour, with `minute()` every minute. Orbit and the Executor app's widget preview evaluate
+expressions with the same rules; [docs/fixtures/expressions.json](fixtures/expressions.json) holds the cases
+both are tested against.
 
 ## Data keys
 
@@ -1161,6 +1259,7 @@ Long value lists:
 (new data keys, formats, optional fields) raise the revision in the title instead and keep
 `formatVersion`. An older app shows a key it does not know as `–` and an unknown format as `plain`.
 
+- 2.4: [expressions](#expressions) in operands, switch values, templates (`{=…}`), [colors](#colors) and the new `when` on every component; the component `repeat` with `index`; a switch's `missing` and `has("key")` for keys without data. Older apps read an expression operand as an unknown key (`–`, 0 in rings), show a `{=…}` placeholder as `–` (the whole text as written when the expression holds a `:`), ignore `when` (they draw the component), draw a computed color as the default, draw nothing for `repeat` and draw `default` instead of a switch's `missing`.
 - 2.3: layout options on every component (`expand` axes, `frame`, `fixedSize`, `layoutPriority`, `offset`, `opacity`); negative stack `spacing`; text and number `minScale`, `monospacedDigit` and `design`, number `size`; the components `icon` (Orbit's icon set, [docs/icons/icons.json](icons/icons.json)), `shape` and `switch`; data keys of kind "text (icon)"; icons in `regular`, `bold` and `fill` (`thin`, `light` and `duotone` draw as `regular`). Older apps ignore the new fields, read `expand` axes as not expanding, and draw nothing for the new components.
 - 2.2: hourly forecast keys `weather.hour1` … `weather.hour6`; symbol names from data keys (`{weather.symbol}`) with `fallback`; symbol `renderingMode` and `colors`; text `size`; the weights `ultraLight`, `thin` and `light`; fills: `widgets.background` and a stack's `background` and `cornerRadius`; `widgets.background` as the wallpaper (`{"wallpaper": true}`). Older apps ignore these fields: they draw a dynamic symbol name as a missing symbol, the default widget background, `style` instead of `size` and regular instead of the new weights.
 - 2.1: widget-only items: `formatVersion` 2 without `web` and `layout` (see [Widget-only items](#widget-only-items)).
@@ -1223,6 +1322,9 @@ a step ring [`examples/steps-ring.miniapp.json`](examples/steps-ring.miniapp.jso
 an agenda [`examples/calendar-agenda.miniapp.json`](examples/calendar-agenda.miniapp.json),
 a birthday countdown [`examples/birthday-countdown.miniapp.json`](examples/birthday-countdown.miniapp.json)
 and a Lock Screen set [`examples/lock-screen.miniapp.json`](examples/lock-screen.miniapp.json).
+Computed on the device from the date (revision 2.4): an advent calendar
+[`examples/advent-countdown.miniapp.json`](examples/advent-countdown.miniapp.json) and a calendar page with this
+week [`examples/kalenderblatt.miniapp.json`](examples/kalenderblatt.miniapp.json).
 How to lay out widgets (canvas, height budget, type scale, alignment, colors) is in the Orbit skill's
 [Widgets](../integrations/executor-orbit/skills/orbit-app/SKILL.md#widgets) section. A minimal app:
 

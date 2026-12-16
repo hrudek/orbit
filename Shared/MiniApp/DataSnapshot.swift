@@ -92,6 +92,8 @@ public struct DataContext: Sendable {
     public var date: Date
     public var locale: Locale
     public var timeZone: TimeZone
+    /// The item a `repeat` draws, 0-based; `index` in expressions.
+    public var index: Int?
 
     public init(snapshot: DataSnapshot, date: Date = .now, locale: Locale = .autoupdatingCurrent,
                 timeZone: TimeZone = .autoupdatingCurrent) {
@@ -99,6 +101,12 @@ public struct DataContext: Sendable {
         self.date = date
         self.locale = locale
         self.timeZone = timeZone
+    }
+
+    public func with(index: Int) -> DataContext {
+        var context = self
+        context.index = index
+        return context
     }
 
     public func value(for key: String) -> DataValue? {
@@ -116,7 +124,13 @@ public struct DataContext: Sendable {
         switch operand {
         case .constant(let value): value
         case .binding(let key): value(for: key)?.number
+        case .expression(let expression): if case .number(let value)? = expression.evaluate(in: self) { value } else { nil }
         }
+    }
+
+    /// Whether a component with this `when` shows: always without one, never when it is false or has no value.
+    public func shows(_ when: MiniAppExpression?) -> Bool {
+        when.map { $0.evaluate(in: self)?.isTruthy == true } ?? true
     }
 
     public func fraction(value: MiniAppOperand, goal: MiniAppOperand) -> Double {
@@ -126,8 +140,18 @@ public struct DataContext: Sendable {
 
     public func format(_ operand: MiniAppOperand, as format: MiniAppValueFormat?) -> String {
         switch operand {
-        case .constant(let value): self.format(.number(value), as: format)
+        case .constant(let value): self.format(DataValue.number(value), as: format)
         case .binding(let key): self.format(key: key, as: format)
+        case .expression(let expression): expression.evaluate(in: self).map { self.format($0, as: format) } ?? TextTemplate.missing
+        }
+    }
+
+    public func format(_ value: MiniAppValue, as format: MiniAppValueFormat?) -> String {
+        switch value {
+        case .number(let number): self.format(DataValue.number(number), as: format)
+        case .text(let text): text
+        case .bool: MiniAppExpression.plainText(value, timeZone: timeZone)
+        case .date(let date): self.format(DataValue.date(date), as: format)
         }
     }
 

@@ -1,0 +1,45 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-format-24",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "widgets": {
+    "systemSmall": {
+      "type": "repeat",
+      "count": "=day()",
+      "columns": 6,
+      "item": {
+        "type": "zstack",
+        "children": [
+          {
+            "type": "shape",
+            "shape": "circle"
+          },
+          {
+            "type": "text",
+            "text": "{=index}"
+          },
+          {
+            "type": "text",
+            "text": "{=index}"
+          },
+          {
+            "type": "text",
+            "text": "{=index}"
+          },
+          {
+            "type": "text",
+            "text": "{=index}"
+          },
+          {
+            "type": "text",
+            "text": "{=index}"
+          }
+        ]
+      }
+    }
+  }
+}
