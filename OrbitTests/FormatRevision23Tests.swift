@@ -55,12 +55,12 @@ struct FormatRevision23Tests {
     }
 
     @Test func oldManifestsEncodeWithoutTheNewFields() throws {
-        let steps = try Fixtures.stepsManifest()
-        let text = String(decoding: try steps.encoded(), as: UTF8.self)
+        let legacy = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("fixtures/weather-legacy.json")))
+        let text = String(decoding: try legacy.encoded(), as: UTF8.self)
         for field in ["frame", "fixedSize", "layoutPriority", "offset", "opacity", "minScale", "monospacedDigit", "design"] {
             #expect(!text.contains("\"\(field)\""), "\(field)")
         }
-        #expect(try MiniAppManifest.decode(Data(text.utf8)) == steps)
+        #expect(try MiniAppManifest.decode(Data(text.utf8)) == legacy)
     }
 
     @Test func reportsUnreadableNewOptions() throws {
