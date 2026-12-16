@@ -1,5 +1,8 @@
 #if canImport(SwiftUI)
 import SwiftUI
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
 
 // Widgets use this view too, so it only uses views WidgetKit can archive (no scroll views).
 public struct MiniAppView: View {
@@ -235,6 +238,7 @@ private struct NodeView: View {
         case .symbol(let symbol):
             SymbolView(symbol: symbol, name: symbol.resolvedName(in: context, isSymbol: SFSymbols.exists), tint: tint)
                 .font(symbol.size.map { Font.system(size: CGFloat($0)) } ?? font(symbol.style, nil))
+                .accentable()
         case .spacer(let spacer):
             Spacer(minLength: spacer.minLength.map { CGFloat($0) })
         case .divider:
@@ -327,6 +331,15 @@ private struct NodeModifiers: ViewModifier {
 }
 
 extension View {
+    /// In the tinted and clear Home Screen styles, symbols take the accent color and text stays primary.
+    fileprivate func accentable() -> some View {
+        #if canImport(WidgetKit)
+        widgetAccentable()
+        #else
+        self
+        #endif
+    }
+
     @ViewBuilder fileprivate func ringSize(_ size: CGFloat?) -> some View {
         #if os(watchOS)
         frame(maxWidth: size, maxHeight: size)

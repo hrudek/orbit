@@ -1,5 +1,6 @@
 import AppIntents
 import SwiftUI
+import UIKit
 import WidgetKit
 
 struct MiniAppWidget: Widget {
@@ -30,6 +31,13 @@ struct SelectMiniAppIntent: WidgetConfigurationIntent {
 
     @Parameter(title: "App")
     var miniApp: MiniAppEntity?
+
+    #if os(iOS)
+    /// Where the widget is on the Home Screen, for an app with a wallpaper background (Settings → Widgets →
+    /// Transparent widgets in Orbit).
+    @Parameter(title: "Position")
+    var position: WallpaperSlotEntity?
+    #endif
 
     init() {}
 }
@@ -90,12 +98,22 @@ enum MiniAppCatalog {
     static func manifest(for configuration: SelectMiniAppIntent) -> MiniAppManifest? {
         MiniAppPicker.manifest(id: configuration.miniApp?.id, in: load())
     }
+
+    static func wallpaper(for configuration: SelectMiniAppIntent, manifest: MiniAppManifest?, family: WidgetFamily) -> WidgetWallpaperState {
+        #if os(iOS)
+        guard let family = MiniAppWidgetFamily(family) else { return .fallback }
+        return WidgetWallpaperStore.shared.state(slot: configuration.position?.id, family: family, wallpaper: manifest?.widgets.wallpaper)
+        #else
+        .fallback
+        #endif
+    }
 }
 
 struct MiniAppEntry: TimelineEntry {
     let date: Date
     let manifest: MiniAppManifest?
     let snapshot: DataSnapshot
+    var wallpaper: WidgetWallpaperState = .fallback
 }
 
 struct MiniAppProvider: AppIntentTimelineProvider {
@@ -111,7 +129,8 @@ struct MiniAppProvider: AppIntentTimelineProvider {
         if context.isPreview, snapshot.points.isEmpty {
             snapshot.merge(DataSnapshot.steps(6_843, at: now))
         }
-        return MiniAppEntry(date: now, manifest: manifest, snapshot: snapshot)
+        return MiniAppEntry(date: now, manifest: manifest, snapshot: snapshot,
+                            wallpaper: MiniAppCatalog.wallpaper(for: configuration, manifest: manifest, family: context.family))
     }
 
     func timeline(for configuration: SelectMiniAppIntent, in context: Context) async -> Timeline<MiniAppEntry> {
@@ -120,10 +139,11 @@ struct MiniAppProvider: AppIntentTimelineProvider {
         let stored = await WidgetData.snapshot(for: manifest, stored: SnapshotStore.shared.load(), at: now)
         let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
         let sources = WidgetSystemData.sources(of: manifest)
+        let wallpaper = MiniAppCatalog.wallpaper(for: configuration, manifest: manifest, family: context.family)
         var entries = await WidgetSystemData.entries(for: sources, stored: stored, at: now)
-            .map { MiniAppEntry(date: $0.0, manifest: manifest, snapshot: $0.1) }
+            .map { MiniAppEntry(date: $0.0, manifest: manifest, snapshot: $0.1, wallpaper: wallpaper) }
         if let last = entries.last, last.date < midnight {
-            entries.append(MiniAppEntry(date: midnight, manifest: manifest, snapshot: last.snapshot))
+            entries.append(MiniAppEntry(date: midnight, manifest: manifest, snapshot: last.snapshot, wallpaper: wallpaper))
         }
         let hourly = WidgetData.readsHealth(manifest) || !sources.isEmpty
         let refresh = hourly ? min(midnight, now.addingTimeInterval(60 * 60)) : midnight
@@ -145,17 +165,49 @@ struct MiniAppProvider: AppIntentTimelineProvider {
 struct MiniAppWidgetView: View {
     let entry: MiniAppEntry
     @Environment(\.widgetFamily) private var widgetFamily
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         if let manifest = entry.manifest, let family = MiniAppWidgetFamily(widgetFamily) {
-            MiniAppWidgetContent(manifest: manifest, family: family, context: DataContext(snapshot: entry.snapshot, date: entry.date))
-                .widgetURL(OrbitShared.miniAppURL(id: manifest.id))
-                .containerBackground(for: .widget) {
-                    MiniAppWidgetBackground(tint: manifest.tintColor, fill: family.isAccessory ? nil : manifest.widgets.background)
-                }
+            if entry.wallpaper == .calibrating, renderingMode == .fullColor, let marker = WallpaperMarker.color(for: family) {
+                Image(systemName: "viewfinder")
+                    .font(.title)
+                    .foregroundStyle(.white)
+                    .accessibilityLabel("Calibrating the transparent background")
+                    .containerBackground(Color(red: Double(marker.red) / 255, green: Double(marker.green) / 255,
+                                               blue: Double(marker.blue) / 255), for: .widget)
+            } else {
+                MiniAppWidgetContent(manifest: manifest, family: family, context: DataContext(snapshot: entry.snapshot, date: entry.date))
+                    .widgetURL(OrbitShared.miniAppURL(id: manifest.id))
+                    .containerBackground(for: .widget) {
+                        WidgetBackdrop(manifest: manifest, family: family, wallpaper: entry.wallpaper)
+                    }
+            }
         } else {
             MissingMiniApp(family: widgetFamily)
                 .containerBackground(.fill.tertiary, for: .widget)
+        }
+    }
+}
+
+/// The wallpaper crop behind the widget in the full-color Home Screen style; otherwise the fill or default
+/// background, which the tinted and clear styles replace with the system's glass.
+private struct WidgetBackdrop: View {
+    let manifest: MiniAppManifest
+    let family: MiniAppWidgetFamily
+    let wallpaper: WidgetWallpaperState
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    var body: some View {
+        if renderingMode == .fullColor, case .crop(let light, let dark) = wallpaper,
+           let image = UIImage(data: colorScheme == .dark ? dark ?? light : light) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .overlay(Color.black.opacity(manifest.widgets.wallpaper?.dim ?? 0))
+        } else {
+            MiniAppWidgetBackground(tint: manifest.tintColor, fill: family.isAccessory ? nil : manifest.widgets.background)
         }
     }
 }
