@@ -854,6 +854,9 @@ Set `size` explicitly in widgets (fixed points, predictable layout) instead of `
   `layoutPriority: 1` to keep its lines.
 - **Spacers expand.** Several spacers in one stack split the free space. Use stack `spacing` for fixed
   gaps and exactly one `spacer` where the slack should go.
+- **Spacers yield.** Flexible spacers between content get `layoutPriority: -1`, so content keeps its size:
+  a stack sizes the spacer last, and it takes only what the content leaves. Without it a `spacer` in a
+  column takes an equal share first and squeezes a name, a label or a hero with `minScale` below its size.
 - **Numbers.** `monospacedDigit: true` on every number that changes, so columns and widths stay put.
 - **One line.** `lineLimit: 1` on every text, plus `minScale` 0.8–0.87 on names and conditions that vary
   in length. A deliberate two-line title is the only exception.
@@ -970,6 +973,8 @@ taller than `size` (or that much `spacing`) above or below text, and a frame two
 - Several spacers for fixed gaps: the layout floats apart in large.
 - Thin, ultraLight or light weights for heroes; text under 11 pt; sizes from `style` in widgets.
 - A hero `number` next to a `spacer` without `layoutPriority: 1`: it can shrink down to half its size.
+- A flexible `spacer` between content without `layoutPriority: -1`: names and labels shrink although the
+  column has room.
 - Glyph rows without a fixed height; symbols in an unbounded row; colored glyphs with SF `symbol`.
 - `primary` text on a custom dark or light fill; muted colors under 4.5:1.
 - Colors or more than three lines on the Lock Screen; any stack `background` there, light ones above all
@@ -1034,7 +1039,7 @@ The weather medium widget, the reference layout. `G(key)` stands for the glyph
       { "type": "hstack", "spacing": 7, "frame": { "height": 21 }, "children": [ G(weather.icon),
         { "type": "text", "text": "{weather.condition}", "size": 13, "weight": "semibold", "lineLimit": 1, "minScale": 0.8 } ] },
       { "type": "text", "text": "H: {weather.high:number}° T: {weather.low:number}°", "size": 13, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true } ] } ] },
-  { "type": "spacer", "minLength": 0 },
+  { "type": "spacer", "minLength": 0, "layoutPriority": -1 },
   { "type": "hstack", "spacing": 0, "expand": "horizontal", "frame": { "height": 57 }, "children": [
     { "type": "vstack", "spacing": 2, "children": [
       { "type": "text", "text": "{weather.hour1.time}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "fixedSize": true },

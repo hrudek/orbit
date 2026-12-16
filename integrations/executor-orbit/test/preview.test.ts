@@ -436,11 +436,14 @@ test("the examples preview without findings on both canvases, apart from inline 
   const dir = "../../docs/examples/";
   for (const file of readdirSync(dir).filter(name => name.endsWith(".json"))) {
     const manifest = JSON.parse(readFileSync(dir + file, "utf8"));
-    for (const device of ["max", "standard"]) {
-      for (const { family, findings } of preview({ manifest, device, now: "2026-12-16T16:05:00+01:00" }).previews) {
-        const left = findings.filter(f => f.rule !== "sf-symbol-approximate"
-          && !(family === "accessoryInline" && f.rule === "text-truncated" && f.dynamicType === "xxxLarge"));
-        assert.deepEqual(left, [], `${file} ${device} ${family}`);
+    // Before, on and after Christmas Eve, and in January, so the advent and calendar states are all drawn.
+    for (const now of ["2026-12-16T16:05:00+01:00", "2026-12-24T09:00:00+01:00", "2026-12-25T09:00:00+01:00", "2027-01-10T09:00:00+01:00"]) {
+      for (const device of ["max", "standard"]) {
+        for (const { family, findings } of preview({ manifest, device, now }).previews) {
+          const left = findings.filter(f => f.rule !== "sf-symbol-approximate"
+            && !(family === "accessoryInline" && f.rule === "text-truncated" && f.dynamicType === "xxxLarge"));
+          assert.deepEqual(left, [], `${file} ${now} ${device} ${family}`);
+        }
       }
     }
   }

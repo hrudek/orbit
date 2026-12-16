@@ -292,7 +292,7 @@
         {
           "type": "text",
           "text": "{=weekdayName(weekday())}, {=day()}. {=monthName(month())}",
-          "size": 14,
+          "size": 13,
           "weight": "semibold",
           "lineLimit": 1,
           "minScale": 0.7

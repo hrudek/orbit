@@ -44,7 +44,7 @@
           "type": "hstack",
           "alignment": "bottom",
           "spacing": 6,
-          "when": "=not (month() == 12 and day() > 24) and daysUntil(nextDate(12, 24)) > 0",
+          "when": "=not (month() == 12 and day() > 24) and daysUntil(nextDate(12, 24)) > 0 and daysUntil(nextDate(12, 24)) < 100",
           "children": [
             {
               "type": "text",
@@ -70,6 +70,35 @@
           "layoutPriority": 1
         },
         {
+          "type": "hstack",
+          "alignment": "bottom",
+          "spacing": 6,
+          "when": "=not (month() == 12 and day() > 24) and daysUntil(nextDate(12, 24)) > 0 and daysUntil(nextDate(12, 24)) >= 100",
+          "children": [
+            {
+              "type": "text",
+              "text": "{=daysUntil(nextDate(12, 24))}",
+              "size": 35,
+              "weight": "bold",
+              "design": "rounded",
+              "monospacedDigit": true,
+              "lineLimit": 1,
+              "minScale": 0.6
+            },
+            {
+              "type": "text",
+              "text": "{=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'}",
+              "size": 17,
+              "weight": "semibold",
+              "offset": {
+                "y": -4
+              },
+              "lineLimit": 1
+            }
+          ],
+          "layoutPriority": 1
+        },
+        {
           "type": "text",
           "when": "=daysUntil(nextDate(12, 24)) == 0",
           "text": "Heute!",
@@ -84,7 +113,7 @@
           "type": "text",
           "when": "=month() == 12 and day() > 24",
           "text": "Frohes Fest",
-          "size": 32,
+          "size": 20,
           "weight": "bold",
           "design": "rounded",
           "color": "#A6E3A1",
@@ -151,7 +180,7 @@
               "type": "hstack",
               "alignment": "bottom",
               "spacing": 6,
-              "when": "=not (month() == 12 and day() > 24) and daysUntil(nextDate(12, 24)) > 0",
+              "when": "=not (month() == 12 and day() > 24) and daysUntil(nextDate(12, 24)) > 0 and daysUntil(nextDate(12, 24)) < 100",
               "children": [
                 {
                   "type": "text",
@@ -177,6 +206,35 @@
               "layoutPriority": 1
             },
             {
+              "type": "hstack",
+              "alignment": "bottom",
+              "spacing": 6,
+              "when": "=not (month() == 12 and day() > 24) and daysUntil(nextDate(12, 24)) > 0 and daysUntil(nextDate(12, 24)) >= 100",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "{=daysUntil(nextDate(12, 24))}",
+                  "size": 35,
+                  "weight": "bold",
+                  "design": "rounded",
+                  "monospacedDigit": true,
+                  "lineLimit": 1,
+                  "minScale": 0.6
+                },
+                {
+                  "type": "text",
+                  "text": "{=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'}",
+                  "size": 16,
+                  "weight": "semibold",
+                  "offset": {
+                    "y": -4
+                  },
+                  "lineLimit": 1
+                }
+              ],
+              "layoutPriority": 1
+            },
+            {
               "type": "text",
               "when": "=daysUntil(nextDate(12, 24)) == 0",
               "text": "Heute!",
@@ -191,7 +249,7 @@
               "type": "text",
               "when": "=month() == 12 and day() > 24",
               "text": "Frohes Fest",
-              "size": 30,
+              "size": 20,
               "weight": "bold",
               "design": "rounded",
               "color": "#A6E3A1",
