@@ -38,7 +38,8 @@
         },
         {
           "type": "spacer",
-          "minLength": 0
+          "minLength": 0,
+          "layoutPriority": -1
         },
         {
           "type": "hstack",
@@ -49,8 +50,8 @@
             {
               "type": "text",
               "text": "{=daysUntil(nextDate(12, 24))}",
-              "size": 52,
-              "weight": "bold",
+              "size": 48,
+              "weight": "semibold",
               "design": "rounded",
               "monospacedDigit": true,
               "lineLimit": 1,
@@ -79,7 +80,7 @@
               "type": "text",
               "text": "{=daysUntil(nextDate(12, 24))}",
               "size": 35,
-              "weight": "bold",
+              "weight": "semibold",
               "design": "rounded",
               "monospacedDigit": true,
               "lineLimit": 1,
@@ -103,7 +104,7 @@
           "when": "=daysUntil(nextDate(12, 24)) == 0",
           "text": "Heute!",
           "size": 32,
-          "weight": "bold",
+          "weight": "semibold",
           "design": "rounded",
           "color": "#F38BA8",
           "lineLimit": 1,
@@ -133,7 +134,7 @@
       "frame": {
         "maxWidth": "infinity",
         "maxHeight": "infinity",
-        "alignment": "leading"
+        "alignment": "topLeading"
       },
       "padding": 4,
       "color": "#CDD6F4"
@@ -174,7 +175,8 @@
             },
             {
               "type": "spacer",
-              "minLength": 0
+              "minLength": 0,
+              "layoutPriority": -1
             },
             {
               "type": "hstack",
@@ -186,7 +188,7 @@
                   "type": "text",
                   "text": "{=daysUntil(nextDate(12, 24))}",
                   "size": 44,
-                  "weight": "bold",
+                  "weight": "semibold",
                   "design": "rounded",
                   "monospacedDigit": true,
                   "lineLimit": 1,
@@ -215,7 +217,7 @@
                   "type": "text",
                   "text": "{=daysUntil(nextDate(12, 24))}",
                   "size": 35,
-                  "weight": "bold",
+                  "weight": "semibold",
                   "design": "rounded",
                   "monospacedDigit": true,
                   "lineLimit": 1,
@@ -239,7 +241,7 @@
               "when": "=daysUntil(nextDate(12, 24)) == 0",
               "text": "Heute!",
               "size": 30,
-              "weight": "bold",
+              "weight": "semibold",
               "design": "rounded",
               "color": "#F38BA8",
               "lineLimit": 1,
@@ -304,9 +306,17 @@
               }
             ]
           },
-          "expand": true
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity"
+          }
         }
-      ]
+      ],
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      }
     },
     "accessoryCircular": {
       "type": "gauge",
@@ -319,7 +329,6 @@
       "type": "vstack",
       "alignment": "leading",
       "spacing": 0,
-      "expand": "horizontal",
       "children": [
         {
           "type": "text",
@@ -357,10 +366,16 @@
         {
           "type": "text",
           "text": "{=weekdayName(weekday(nextDate(12, 24)), 'short')}, 24. {=monthName(12)}",
-          "style": "caption",
-          "lineLimit": 1
+          "lineLimit": 1,
+          "size": 13,
+          "weight": "semibold"
         }
-      ]
+      ],
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      }
     },
     "accessoryInline": {
       "type": "hstack",

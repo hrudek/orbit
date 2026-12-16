@@ -23,23 +23,30 @@
         {
           "type": "symbol",
           "name": "calendar.badge.clock",
-          "style": "title3",
-          "color": "tint"
+          "color": "tint",
+          "size": 20
         },
         {
           "type": "number",
           "value": "calendar.today.count",
           "format": "number",
-          "style": "largeTitle",
-          "weight": "bold"
+          "weight": "semibold",
+          "size": 34,
+          "design": "rounded",
+          "monospacedDigit": true
         },
         {
           "type": "text",
           "text": "events today · {reminders.open.count:number} reminders",
-          "style": "caption",
-          "color": "secondary"
+          "color": "secondary",
+          "size": 12
         }
-      ]
+      ],
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      }
     }
   }
 }
