@@ -1,6 +1,24 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var homeScreenApp: Binding<MiniAppManifest?> = .constant(nil)
+}
+
+struct AddToHomeScreenButton: View {
+    let app: LauncherApp
+    @Environment(\.homeScreenApp) private var selection
+
+    var body: some View {
+        if case .miniApp(let manifest) = app, !manifest.isWidgetOnly {
+            Button("Add to Home Screen", systemImage: "plus.app") {
+                selection.wrappedValue = manifest
+            }
+        }
+    }
+}
+
 struct PinMenuItems: View {
+    let app: LauncherApp
     let isPinned: (PinPlace) -> Bool
     let toggle: (PinPlace) -> Void
 
@@ -12,12 +30,14 @@ struct PinMenuItems: View {
                 toggle(place)
             }
         }
+        AddToHomeScreenButton(app: app)
     }
 }
 
 extension View {
-    func unpinMenu(from place: PinPlace, unpin: @escaping () -> Void) -> some View {
+    func unpinMenu(for app: LauncherApp, from place: PinPlace, unpin: @escaping () -> Void) -> some View {
         contextMenu {
+            AddToHomeScreenButton(app: app)
             Button("Unpin from \(place.title)", systemImage: "pin.slash", action: unpin)
         }
     }

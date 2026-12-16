@@ -219,7 +219,7 @@ private struct OrbitDock: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(app.accessibilityName)
-                .unpinMenu(from: .dock) { unpin(app.ref) }
+                .unpinMenu(for: app, from: .dock) { unpin(app.ref) }
             }
             if !apps.isEmpty {
                 Capsule()

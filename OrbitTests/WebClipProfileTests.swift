@@ -48,4 +48,22 @@ struct WebClipProfileTests {
             try WebClipProfile.data(id: id, label: "App", icon: icon)
         }
     }
+
+    @Test func servesOnlyTheFirstMatchingRequest() throws {
+        let profile = try WebClipProfile.data(id: "water", label: "Water", icon: icon)
+        var download = WebClipDownload(profile: profile)
+        let path = download.path
+        #expect(path != WebClipDownload(profile: profile).path)
+        func request(_ line: String) -> Data { Data("\(line) HTTP/1.1\r\nHost: localhost\r\n\r\n".utf8) }
+        #expect(download.response(to: request("GET /")) == nil)
+        #expect(download.response(to: request("POST \(path)")) == nil)
+        let data = download.response(to: request("GET \(path)"))
+        let response = try #require(data)
+        let split = try #require(response.range(of: Data("\r\n\r\n".utf8)))
+        let headers = String(decoding: response[..<split.lowerBound], as: UTF8.self)
+        #expect(headers.contains("Content-Type: application/x-apple-aspen-config"))
+        #expect(headers.contains("Content-Length: \(profile.count)"))
+        #expect(response[split.upperBound...] == profile)
+        #expect(download.response(to: request("GET \(path)")) == nil)
+    }
 }

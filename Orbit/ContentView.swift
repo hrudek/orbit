@@ -18,6 +18,7 @@ struct ContentView: View {
     @State private var prompt = ""
     @AppStorage(Appearance.wallpaperKey) private var wallpaper = WallpaperChoice.automatic
     @AppStorage("OrbitSidebarCollapsed") private var sidebarCollapsed = false
+    @State private var homeScreenApp: MiniAppManifest?
     @State private var widgetPreview: MiniAppManifest?
     @State private var composer: MiniAppComposer?
     @State private var chat: ChatSession?
@@ -101,6 +102,10 @@ struct ContentView: View {
         .environment(\.orbitSystemColumn, hasSystemColumn)
         .environment(\.orbitSystemColumnWidth, systemColumnWidth)
         .tint(theme.accent)
+        .environment(\.homeScreenApp, $homeScreenApp)
+        .sheet(item: $homeScreenApp) { app in
+            HomeScreenSheet(app: app)
+        }
         .sheet(item: $widgetPreview) { app in
             NavigationStack {
                 WidgetGallery(app: app, snapshot: model.snapshot)
@@ -928,7 +933,7 @@ struct ContentView: View {
 
     private var sheetShown: Bool {
         composer != nil || chat != nil || buildsShown || widgetPreview != nil || agentBuild != nil || logsShown
-            || shortcutEditor != nil || offerDataAccess
+            || shortcutEditor != nil || offerDataAccess || homeScreenApp != nil
     }
 
     private func showNewFailure() {
