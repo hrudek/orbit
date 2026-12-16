@@ -125,7 +125,6 @@ export function preview({ files, manifest, data, families, now, locale, device =
       issues.push({ path: "locale", message: "expected a BCP 47 locale such as de-DE" });
     }
   }
-  // null, like leaving families out, previews the declared families.
   const wanted = Array.isArray(families) ? families as unknown[] : undefined;
   if (families != null && !wanted?.every(f => typeof f === "string")) {
     issues.push({ path: "families", message: "expected an array of widget families or null" });

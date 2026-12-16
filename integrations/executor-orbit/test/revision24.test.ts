@@ -164,7 +164,6 @@ test("the Kalenderblatt example shows this week from Monday with today on a pill
 
 test("the Kalenderblatt's month grid starts on the Monday before the 1st and mutes the neighbouring months", () => {
   const kalender = JSON.parse(readFileSync("../../docs/examples/kalenderblatt.miniapp.json", "utf8"));
-  // Friday, January 1, 2027: the grid opens on Monday, December 28, and ends on Sunday, February 7.
   const large = layout(kalender.widgets.systemLarge, "l", samples({}, {}, "2027-01-01T10:00:00+01:00"), { w: 332, h: 350 });
   const cells = large.children[2].children.flatMap((row) => row.children);
   assert.equal(cells.length, 42);

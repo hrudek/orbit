@@ -58,7 +58,6 @@ for (const [index, fence] of fences.entries()) {
 for (const [index, fence] of fences.entries()) {
   test(`widget JSON snippet ${index + 1} follows the rules the recipe lint checks`, () => {
     const { parsed } = snippet(fence);
-    // A single component is a piece of a widget: only a whole family's root must be pinned.
     const problems = "type" in parsed ? lintWidget("systemLarge", parsed, { pinRoot: false }) : lintManifest({ widgets: parsed });
     assert.deepEqual(problems, []);
   });

@@ -1,5 +1,3 @@
-// The widget rules of the orbit-app skill that can be checked on the JSON alone. The recipes and the
-// skill's snippets must pass them, because agents copy both.
 type Node = Record<string, unknown> & { type?: string };
 
 const stacks = new Set(["vstack", "hstack", "zstack"]);
