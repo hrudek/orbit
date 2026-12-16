@@ -161,7 +161,7 @@ function rays(center, inner, outer, width, angles, clear = () => true) {
 }
 
 const every45 = [0, 45, 90, 135, 180, 225, 270, 315];
-const fullCloud = cloud([circle(68, 164, 44), circle(126, 112, 66), circle(190, 160, 48)], 208);
+const fullCloud = cloud([circle(68, 164, 44), circle(124, 124, 58), circle(190, 160, 48)], 208);
 const highCloud = cloud([circle(64, 128, 40), circle(120, 82, 60), circle(190, 124, 44)], 168);
 const smallCloud = cloud([circle(104, 182, 34), circle(150, 146, 50), circle(204, 178, 38)], 216);
 const smallNightCloud = cloud([circle(96, 180, 36), circle(146, 142, 52), circle(202, 176, 38)], 214);
@@ -171,10 +171,10 @@ function behind(base, front) {
 }
 
 const sun = circle(128, 128, 52);
-const partlySun = circle(92, 104, 40);
+const partlySun = circle(72, 112, 40);
 const moonCut = (c) => circle(c.cx + c.r * 0.62, c.cy - c.r * 0.5, c.r * 0.86);
 const moon = circle(120, 136, 88);
-const partlyMoon = circle(96, 106, 62);
+const partlyMoon = circle(80, 122, 62);
 
 function precipitation(kind) {
   switch (kind) {
@@ -209,7 +209,7 @@ function horizonGlyph(role, up) {
 }
 
 const layer = (role, d) => ({ d, role, opacity: 1 });
-const glyphs = {
+const drawn = {
   "weather.clear-day": { fill: [layer("sun", disc(sun) + rays(sun, 74, 104, 20, every45))] },
   "weather.clear-night": { fill: [layer("moon", difference(moon, [moonCut(moon)]))] },
   "weather.partly-day": {
@@ -235,11 +235,80 @@ const glyphs = {
   "weather.sunset": horizonGlyph("sunset", false),
 };
 
+// Ink boxes in points of the matching SF Symbols at font size 17, measured in a Widget renders run of
+// docs/fixtures/glyph-parity (anti-aliased edge included). Each glyph gets the same ink area, centered in the grid.
+const footprints = {
+  "weather.clear-day": [18, 18],
+  "weather.clear-night": [16.7, 17],
+  "weather.partly-day": [24.7, 17.3],
+  "weather.partly-night": [22, 14.3],
+  "weather.cloud": [20, 13.3],
+  "weather.fog": [19, 18.7],
+  "weather.drizzle": [19, 19.3],
+  "weather.rain": [19, 19.3],
+  "weather.snow": [19, 20],
+  "weather.storm": [19, 20],
+  "weather.sunrise": [21.7, 17.7],
+  "weather.sunset": [21.7, 17.7],
+};
+const antialiasedEdge = 0.4;
+
+const commands = (d) => [...d.matchAll(/([MLAZ])([^MLAZ]*)/g)].map(([, c, args]) => [c, args.trim() ? args.trim().split(/[\s,]+/).map(Number) : []]);
+
+function arcPoints(from, [r, , , large, sweep, x, y]) {
+  const [hx, hy] = [(from[0] - x) / 2, (from[1] - y) / 2];
+  const half = Math.hypot(hx, hy);
+  const radius = Math.max(r, half);
+  const k = (large !== sweep ? 1 : -1) * Math.sqrt(Math.max(0, radius * radius - half * half)) / half;
+  const [ox, oy] = [k * hy, -k * hx];
+  const [cx, cy] = [ox + (from[0] + x) / 2, oy + (from[1] + y) / 2];
+  const start = Math.atan2(hy - oy, hx - ox);
+  let span = Math.atan2(-hy - oy, -hx - ox) - start;
+  if (!sweep && span > 0) span -= 2 * Math.PI;
+  if (sweep && span < 0) span += 2 * Math.PI;
+  return Array.from({ length: 65 }, (_, i) => [cx + radius * Math.cos(start + span * i / 64), cy + radius * Math.sin(start + span * i / 64)]);
+}
+
+function inkBox(layers) {
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  const add = ([x, y]) => box.splice(0, 4, Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y));
+  for (const { d } of layers) {
+    let at = [0, 0];
+    for (const [c, args] of commands(d)) {
+      if (c === "Z") continue;
+      if (c === "A") arcPoints(at, args).forEach(add);
+      at = args.slice(-2);
+      add(at);
+    }
+  }
+  return box;
+}
+
+function fit(name, layers) {
+  const [x0, y0, x1, y1] = inkBox(layers);
+  const [width, height] = footprints[name].map((value) => (value - antialiasedEdge) * 256 / 17);
+  const scale = Math.sqrt(width * height / ((x1 - x0) * (y1 - y0)));
+  const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const move = (x, y) => point([128 + (x - cx) * scale, 128 + (y - cy) * scale]);
+  return layers.map(({ d, ...rest }) => ({
+    d: commands(d).map(([c, args]) => c === "Z" ? "Z" : c === "A"
+      ? `A${number(args[0] * scale)} ${number(args[1] * scale)} ${args[2]} ${args[3]} ${args[4]} ${move(args[5], args[6])}`
+      : `${c}${move(args[0], args[1])}`).join(""),
+    ...rest,
+  }));
+}
+
+const glyphs = Object.fromEntries(Object.entries(drawn).map(([name, { fill }]) => [name, { fill: fit(name, fill) }]));
+
 const preview = process.argv.indexOf("--preview");
 if (preview > 0) {
   const colors = { cloud: "#CDD6F4", sun: "#F9E2AF", moon: "#B4BEFE", rain: "#74C7EC", snow: "#CDD6F4", fog: "#A6ADC8", bolt: "#F9E2AF", sunrise: "#F9E2AF", sunset: "#FAB387" };
-  const svg = (layers, size, colored) => `<svg width="${size}" height="${size}" viewBox="0 0 256 256">${layers.map((l) =>
-    `<path d="${l.d}" fill="${colored ? colors[l.role] : "#CDD6F4"}" opacity="${l.opacity}"/>`).join("")}</svg>`;
+  const svg = (layers, size, colored) => {
+    const [x0, y0, x1, y1] = inkBox(layers);
+    const margin = Math.ceil(Math.max(0, -x0, -y0, x1 - 256, y1 - 256) * size / 256);
+    return `<svg width="${size}" height="${size}" viewBox="0 0 256 256" overflow="visible" style="margin:${margin}px">${layers.map((l) =>
+      `<path d="${l.d}" fill="${colored ? colors[l.role] : "#CDD6F4"}" opacity="${l.opacity}"/>`).join("")}</svg>`;
+  };
   const rows = Object.entries(glyphs).map(([name, { fill }]) =>
     `<div style="display:flex;gap:16px;align-items:center;color:#A6ADC8;font:13px sans-serif">${svg(fill, 128, true)}${svg(fill, 128, false)}` +
     `${svg(fill, 17, true)}${svg(fill, 17, false)}${svg(fill, 34, true)}<span>${name}</span></div>`).join("");

@@ -245,6 +245,7 @@ struct FormatRevision23Tests {
         #expect(Set(names) == MiniAppIcons.phosphorNames.union(MiniAppIcons.glyphNames))
         #expect(MiniAppIcons.phosphorNames.count > 1500 && MiniAppIcons.glyphNames.count == 12)
         for name in names {
+            let bounds = MiniAppIcons.glyphNames.contains(name) ? -64.0...320.0 : -1.0...257.0
             for weight in MiniAppIcons.weights(of: name) {
                 let layers = Self.icons.layers(name, weight: weight) ?? []
                 #expect(!layers.isEmpty, "\(name) \(weight)")
@@ -256,7 +257,7 @@ struct FormatRevision23Tests {
                         case .close: nil
                         }
                     }
-                    #expect(points.allSatisfy { (-1...257).contains($0.x) && (-1...257).contains($0.y) }, "\(name) \(weight)")
+                    #expect(points.allSatisfy { bounds.contains($0.x) && bounds.contains($0.y) }, "\(name) \(weight)")
                 }
             }
         }

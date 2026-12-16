@@ -279,6 +279,11 @@ take separate colors.
   component's `color`, else the inherited one.
 - `fallback`: a fixed icon name drawn while `{key}` has no value or names no icon (default `question`).
 
+The icon takes a `size` × `size` square in the layout. Weather glyphs are drawn as large as the matching
+SF Symbol at font size `size` (`weather.cloud` like `cloud.fill`, `weather.partly-day` like
+`cloud.sun.fill`), so their ink may reach up to a fifth of `size` past each side of the square, like a symbol's.
+Leave room for that beside and below text, e.g. stack `spacing` 7 at size 17, or a `frame` a fifth taller than `size` above text.
+
 ```json
 { "type": "icon", "name": "weather.partly-day", "size": 17, "colors": { "cloud": "#CDD6F4", "sun": "#F9E2AF" } }
 ```
@@ -286,7 +291,7 @@ take separate colors.
 icons.json is `{ "version": 1, "grid": 256, "license", "icons": { "<name>": { "<weight>": [ { "d", "role",
 "opacity" } ] } } }`: each layer is SVG path data in a 256 × 256 grid, filled with the nonzero rule,
 drawn in order. `scripts/generate-icons.mjs` builds it from the pinned npm package `@phosphor-icons/core`
-and the weather glyphs it draws itself; tools that preview widgets read the same file.
+and the weather glyphs it draws itself, which may leave the grid; tools that preview widgets read the same file.
 
 ### Switch
 

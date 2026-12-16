@@ -57,7 +57,7 @@
         {"type": "spacer", "minLength": 0},
         {
           "type": "zstack",
-          "frame": {"width": 21, "height": 21, "alignment": "leading"},
+          "frame": {"width": 24, "height": 21},
           "children": [
             {
               "type": "icon",
@@ -111,7 +111,7 @@
               "children": [
                 {
                   "type": "hstack",
-                  "spacing": 4,
+                  "spacing": 7,
                   "frame": {"height": 21},
                   "children": [
                     {
@@ -315,7 +315,7 @@
                   "children": [
                     {
                       "type": "hstack",
-                      "spacing": 4,
+                      "spacing": 7,
                       "frame": {"height": 21},
                       "children": [
                         {
@@ -544,7 +544,7 @@
       "type": "vstack",
       "spacing": 0,
       "children": [
-        {"type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 24},
+        {"type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 24, "frame": {"height": 29}},
         {"type": "text", "text": "{weather.temperature:number}°", "size": 20, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true}
       ]
     },
@@ -558,7 +558,7 @@
           "type": "hstack",
           "spacing": 4,
           "children": [
-            {"type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 15},
+            {"type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 15, "frame": {"width": 21}},
             {"type": "text", "text": "{location.place}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.8}
           ]
         },

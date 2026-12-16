@@ -1,6 +1,8 @@
+import catalog from "./catalog.json" with { type: "json" };
 import { fit, pointSize, type Category, type TextOptions } from "./font.js";
 import { colorValue, plainText } from "../expression.js";
 import { defaultTimeZone, format, formatOperand, operand, shown, template, withIndex, type Data } from "./data.js";
+import { glyphNames } from "../icons.js";
 
 export type Fill = string | { colors: string[]; direction?: string };
 type Axes = boolean | "horizontal" | "vertical";
@@ -22,6 +24,8 @@ export type Node = TextOptions & {
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Box = Rect & {
   node: Node; path: string; children: Box[]; content: Rect; text?: ReturnType<typeof fit>; data: Data;
+  /** An icon's ink when it leaves the icon's square, relative to `content`. */
+  ink?: Rect;
 };
 type Axis = "w" | "h";
 type Proposal = Pick<Rect, Axis>;
@@ -69,6 +73,8 @@ function dimension(node: Node, axis: Axis, offered: number) {
     },
   };
 }
+
+const inks: Record<string, Record<string, number[]>> = catalog.ink;
 
 // SF Symbol frame heights in em, measured from simulator renders (17 pt in an hour strip, 18 pt in a header).
 const symbolHeights: [RegExp, number][] = [
@@ -217,7 +223,7 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
       const cached = cache.get(key);
       if (cached) return { ...cached };
       const width = Number.isFinite(w) ? w : 10, height = Number.isFinite(h) ? h : 10;
-      let cw = 0, ch = 0, boxes: Box[] = [], text: Box["text"];
+      let cw = 0, ch = 0, boxes: Box[] = [], text: Box["text"], ink: Rect | undefined;
       switch (node.type) {
         case "vstack": case "hstack": case "zstack": case "switch":
           boxes = stack(node, { w, h }, children);
@@ -248,7 +254,17 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
           boxes = [label];
           break;
         }
-        case "icon": cw = ch = node.size ?? 17; break;
+        case "icon": {
+          cw = ch = node.size ?? 17;
+          const name = template(data, node.name ?? "");
+          const drawn = Object.hasOwn(catalog.icons, name) ? name : node.fallback ?? "question";
+          const requested = node.weight ?? "regular";
+          const weight = glyphNames.has(drawn) ? "fill" : ["regular", "fill", "bold"].includes(requested) ? requested : "regular";
+          const box = inks[drawn]?.[weight];
+          const scale = cw / catalog.grid;
+          if (box) ink = { x: box[0] * scale, y: box[1] * scale, w: (box[2] - box[0]) * scale, h: (box[3] - box[1]) * scale };
+          break;
+        }
         case "symbol": {
           const name = template(data, node.name ?? "");
           const size = pointSize(node, category);
@@ -259,7 +275,7 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
       }
       const x = horizontal.place(cw), y = vertical.place(ch);
       const content = { x: x.origin, y: y.origin, w: cw, h: ch };
-      const result = { x: 0, y: 0, w: x.outer, h: y.outer, content, text, node, path, children: boxes, data };
+      const result = { x: 0, y: 0, w: x.outer, h: y.outer, content, text, ink, node, path, children: boxes, data };
       cache.set(key, result);
       return { ...result };
     };
