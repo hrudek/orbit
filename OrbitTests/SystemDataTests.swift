@@ -41,12 +41,12 @@ struct CalendarDataTests {
     }
 
     @Test func eventAcrossMidnightCountsForBothDays() {
-        let party = event("Feier", "2026-12-12T22:00:00Z", "2026-12-13T01:00:00Z")
+        let party = event("Party", "2026-12-12T22:00:00Z", "2026-12-13T01:00:00Z")
         let before = values([party], at: "2026-12-12T20:00:00Z")
         #expect(before["calendar.today.count"] == .number(1))
         #expect(before["calendar.tomorrow.count"] == .number(1))
         let after = values([party], at: "2026-12-12T23:30:00Z")
-        #expect(after["calendar.next.title"] == .text("Feier"))
+        #expect(after["calendar.next.title"] == .text("Party"))
         #expect(after["calendar.today.count"] == .number(1))
         #expect(after["calendar.tomorrow.count"] == .number(0))
         #expect(after["calendar.busyUntil"] == .date(Fixtures.date("2026-12-13T01:00:00Z")))
@@ -118,13 +118,13 @@ struct BirthdayDataTests {
 
     @Test func wrapsAroundTheEndOfTheYear() {
         let birthdays = [
-            Birthday(name: "Neujahr", month: 1, day: 2, year: 1990),
-            Birthday(name: "Silvester", month: 12, day: 31),
+            Birthday(name: "New Year", month: 1, day: 2, year: 1990),
+            Birthday(name: "New Year's Eve", month: 12, day: 31),
             Birthday(name: "Yesterday", month: 12, day: 19, year: 1980),
-            Birthday(name: "Februar", month: 2, day: 1),
+            Birthday(name: "February", month: 2, day: 1),
         ]
         let result = upcoming(birthdays, at: "2026-12-20T10:00:00Z")
-        #expect(result.map(\.name) == ["Silvester", "Neujahr"])
+        #expect(result.map(\.name) == ["New Year's Eve", "New Year"])
         #expect(result.map(\.days) == [11, 13])
         #expect(result[1].age == 37)
         #expect(result[0].age == nil)
@@ -137,7 +137,7 @@ struct BirthdayDataTests {
     }
 
     @Test func leapDayFallsOnTheTwentyEighthInOtherYears() {
-        let leapling = [Birthday(name: "Schalttag", month: 2, day: 29, year: 2000)]
+        let leapling = [Birthday(name: "Leap day", month: 2, day: 29, year: 2000)]
         let common = upcoming(leapling, at: "2027-02-20T10:00:00Z")
         #expect(common.first?.date == Fixtures.date("2027-02-27T23:00:00Z"))
         #expect(common.first?.age == 27)

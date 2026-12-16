@@ -169,7 +169,7 @@ enum ShortcutCatalog {
         var found: [(name: String, distance: Int)] = []
         for entry in entries {
             var best: (name: String, distance: Int)?
-            for label in [entry.name] + entry.allAliases {
+            for label in [entry.name] + entry.germanAliases + entry.aliases {
                 let name = key(label)
                 for query in queries {
                     let distance = MiniAppResolver.distance(query, name)

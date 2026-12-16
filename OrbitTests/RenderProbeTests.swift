@@ -63,13 +63,13 @@ struct RenderProbeTests {
 
     @Test func smallTextAndTargetsOnlyWarn() {
         let result = RenderProbeResult([RenderProbeReport(viewport: Self.phone, problems: [
-            "text at 12 px (at least 13): span.note \"Hinweis\"",
-            "text at 9 px (at least 13): span.tiny \"klein\"",
+            "text at 12 px (at least 13): span.note \"Note\"",
+            "text at 9 px (at least 13): span.tiny \"small\"",
             "touch target 20×20 px (at least 44×44): button \"x\"",
         ])])
         #expect(result.failures.isEmpty)
         #expect(result.warnings == [
-            "web.html (rendered on the phone 393×852): text at 9 px: span.tiny \"klein\"",
+            "web.html (rendered on the phone 393×852): text at 9 px: span.tiny \"small\"",
             "web.html (rendered on the phone 393×852): touch target 20×20 px (at least 44×44): button \"x\"",
         ])
     }
@@ -130,8 +130,8 @@ struct RenderProbeTests {
         let calendar = try await WebRuntimeTests.reply(bridge, "data.get", ["source": "calendar"]).get()
         #expect(calendar["access"]?.string == "granted")
         #expect(calendar["events"]?.array == [])
-        let created = try await WebRuntimeTests.reply(bridge, "reminders.create", ["title": "Milch"]).get()
-        #expect(created["title"]?.string == "Milch")
+        let created = try await WebRuntimeTests.reply(bridge, "reminders.create", ["title": "Milk"]).get()
+        #expect(created["title"]?.string == "Milk")
         guard case .failure(let declined) = await WebRuntimeTests.reply(bridge, "reminders.delete", ["id": "probe-reminder"]) else {
             Issue.record("a delete in the probe ran")
             return

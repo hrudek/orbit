@@ -162,7 +162,7 @@ struct CompactPromptTests {
 
     @Test func staysUnderItsSizeBound() {
         let many = (0..<500).map { CompactBinding(key: "health.metric\($0 / 3).k\($0)", kind: .number, display: .count,
-                                                   title: String(repeating: "Gesundheit Messwert ", count: 10)) }
+                                                   title: String(repeating: "Health reading ", count: 10)) }
         let plan = CompactPrompt(bindings: many, fallbackKeys: []).plan(for: "", types: ["metric0", "metric1", "metric2"])
         #expect(plan.instructions.count <= CompactPrompt.maxCharacters)
         #expect(plan.bindings.count <= CompactPrompt.maxBindings)
@@ -219,9 +219,9 @@ struct OnDeviceProviderTests {
     @Test func unitValuesAndGoalsFollowTheCatalog() throws {
         let draft = """
         {"name": "Activity", "symbol": "flame", "tint": "red", "summary": "",
-         "blocks": [{"kind": "ring", "text": "Bewegen", "key": "health.activity.move"},
+         "blocks": [{"kind": "ring", "text": "Move", "key": "health.activity.move"},
                     {"kind": "value", "text": "Sleep", "key": "health.sleep.asleep"},
-                    {"kind": "ring", "text": "Ruhepuls", "key": "health.restingHeartRate.latest"}]}
+                    {"kind": "ring", "text": "Resting heart rate", "key": "health.restingHeartRate.latest"}]}
         """
         let bindings = Dictionary(compact.bindings.map { ($0.key, $0) }) { a, _ in a }
         let converted = OnDeviceDraft.manifest(from: try JSONValue.decode(Data(draft.utf8)), bindings: bindings)
@@ -237,9 +237,9 @@ struct OnDeviceProviderTests {
         let model = FakeOnDeviceModel([OnDeviceFixtures.stepsDraft])
         let generator = MiniAppGenerator(provider: OnDeviceProvider(model: model, prompt: compact), prompt: prompt, maxRepairs: 1)
         var large = try Fixtures.stepsManifest()
-        large.summary = String(repeating: "Viel Text ", count: CompactPrompt.maxPromptCharacters / 10)
+        large.summary = String(repeating: "Much text ", count: CompactPrompt.maxPromptCharacters / 10)
         await #expect(throws: AIError.tooLargeToEditOnDevice) {
-            try await generator.generate(MiniAppRequest(instruction: "Mach es blau", current: large, target: .replace(id: large.id, version: 1)))
+            try await generator.generate(MiniAppRequest(instruction: "Make it blue", current: large, target: .replace(id: large.id, version: 1)))
         }
         await #expect(throws: AIError.contextTooLong) {
             try await generator.generate(MiniAppRequest(instruction: String(repeating: "Schritte ", count: 1_000), target: .new(existingIDs: [])))
@@ -274,14 +274,14 @@ struct OnDeviceProviderTests {
         let blue = #"{"name": "Steps", "symbol": "figure.walk", "tint": "blue", "summary": "", "blocks": []}"#
         let model = FakeOnDeviceModel([blue])
         let generator = MiniAppGenerator(provider: OnDeviceProvider(model: model, prompt: compact), prompt: prompt, maxRepairs: 1)
-        let manifest = try await generator.generate(MiniAppRequest(instruction: "Mach es blau", current: original,
+        let manifest = try await generator.generate(MiniAppRequest(instruction: "Make it blue", current: original,
                                                                    target: .replace(id: original.id, version: original.version)))
         #expect(manifest.widgets == original.widgets)
         #expect(manifest.widgets.families.count == 5)
         #expect(manifest.layout == original.layout)
         #expect(manifest.tint != original.tint)
         #expect(model.calls[0].schema.minBlocks == 0)
-        #expect(model.calls[0].prompt.contains("Change: Mach es blau"))
+        #expect(model.calls[0].prompt.contains("Change: Make it blue"))
         #expect(!model.calls[0].prompt.contains("systemLarge"))
     }
 
@@ -308,7 +308,7 @@ struct OnDeviceProviderTests {
         let generator = MiniAppGenerator(provider: OnDeviceProvider(model: FakeOnDeviceModel([same]), prompt: compact),
                                          prompt: prompt, maxRepairs: 1)
         await #expect(throws: AIError.tooComplexOnDevice) {
-            try await generator.generate(MiniAppRequest(instruction: "Tausch die Reihenfolge", current: original,
+            try await generator.generate(MiniAppRequest(instruction: "Swap the order", current: original,
                                                         target: .replace(id: original.id, version: original.version)))
         }
     }

@@ -169,11 +169,11 @@ struct ExecutorClientTests {
 
         let paused: JSONValue = ["structuredContent": [
             "status": "approval-required", "requestId": "req-1",
-            "elicitation": ["message": "T3-Code-Thread starten?", "requestedSchema": [:]],
+            "elicitation": ["message": "Start a T3 Code thread?", "requestedSchema": [:]],
             "approvalUrl": "https://app.executor.sh/approve/req-1",
         ]]
         #expect(try ExecutorClient.toolResult(from: paused) == .approvalRequired(ExecutorApproval(
-            requestID: "req-1", message: "T3-Code-Thread starten?", approvalURL: URL(string: "https://app.executor.sh/approve/req-1"))))
+            requestID: "req-1", message: "Start a T3 Code thread?", approvalURL: URL(string: "https://app.executor.sh/approve/req-1"))))
 
         #expect(throws: ExecutorError.toolFailed("App not reachable")) {
             try ExecutorClient.toolResult(from: ["isError": true, "content": [["type": "text", "text": "App not reachable"]]])

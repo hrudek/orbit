@@ -203,9 +203,9 @@ struct OrbitAppSyncTests {
         }
         let remote = [
             ExecutorApp(id: a, slug: "orbit-new", name: "Orbit · New", activeVersion: "dpl_1"),
-            ExecutorApp(id: b, slug: "orbit-gleich", name: "Orbit · Gleich", activeVersion: "dpl_2"),
+            ExecutorApp(id: b, slug: "orbit-same", name: "Orbit · Same", activeVersion: "dpl_2"),
             ExecutorApp(id: "app_7f6e5d4c-2b1d-4a8e-9a43-3f0c2d7e5b11", slug: "notes", name: "Notes", activeVersion: "dpl_3"),
-            ExecutorApp(id: "app_6e5d4c3b-2b1d-4a8e-9a43-3f0c2d7e5b11", slug: "orbit-leer", name: "Orbit · Leer"),
+            ExecutorApp(id: "app_6e5d4c3b-2b1d-4a8e-9a43-3f0c2d7e5b11", slug: "orbit-empty", name: "Orbit · Empty"),
         ]
         let plan = OrbitAppSyncer.plan(remote: remote, installed: [
             OrbitPackage.orbitID(executorAppID: b)!: install(b, "dpl_2"),
@@ -214,7 +214,7 @@ struct OrbitAppSyncTests {
         #expect(plan.install.map(\.id) == [a])
         #expect(plan.remove == [OrbitPackage.orbitID(executorAppID: c)!])
 
-        let changed = OrbitAppSyncer.plan(remote: [ExecutorApp(id: b, slug: "orbit-gleich", name: "x", activeVersion: "dpl_5")],
+        let changed = OrbitAppSyncer.plan(remote: [ExecutorApp(id: b, slug: "orbit-same", name: "x", activeVersion: "dpl_5")],
                                           installed: [OrbitPackage.orbitID(executorAppID: b)!: install(b, "dpl_2")])
         #expect(changed.install.map(\.id) == [b])
     }

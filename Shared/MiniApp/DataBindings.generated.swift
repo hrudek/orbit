@@ -632,7 +632,7 @@ extension DataCatalog {
 
     static let characteristicValues: [CharacteristicField: [Int: String]] = [
         .biologicalSex: [1: "female", 2: "male", 3: "other"],
-        .bloodType: [1: "A+", 2: "A−", 3: "B+", 4: "B−", 5: "AB+", 6: "AB−", 7: "0+", 8: "0−"],
+        .bloodType: [1: "A+", 2: "A−", 3: "B+", 4: "B−", 5: "AB+", 6: "AB−", 7: "O+", 8: "O−"],
         .fitzpatrickSkinType: [1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI"],
         .wheelchairUse: [1: "no", 2: "yes"],
         .activityMoveMode: [1: "Active energy", 2: "Move time"],

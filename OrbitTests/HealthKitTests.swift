@@ -47,22 +47,22 @@ struct HealthKitTests {
 
     @Test func workoutNamesUseHealthKitsRawValues() {
         let names = DataCatalog.workoutActivityNames
-        #expect(names[HKWorkoutActivityType.running.rawValue] == "Laufen")
-        #expect(names[HKWorkoutActivityType.walking.rawValue] == "Gehen")
-        #expect(names[HKWorkoutActivityType.cycling.rawValue] == "Radfahren")
-        #expect(names[HKWorkoutActivityType.traditionalStrengthTraining.rawValue] == "Klassisches Krafttraining")
+        #expect(names[HKWorkoutActivityType.running.rawValue] == "Running")
+        #expect(names[HKWorkoutActivityType.walking.rawValue] == "Walking")
+        #expect(names[HKWorkoutActivityType.cycling.rawValue] == "Cycling")
+        #expect(names[HKWorkoutActivityType.traditionalStrengthTraining.rawValue] == "Traditional strength training")
         #expect(names[HKWorkoutActivityType.highIntensityIntervalTraining.rawValue] == "HIIT")
         #expect(names[HKWorkoutActivityType.yoga.rawValue] == "Yoga")
-        #expect(names[HKWorkoutActivityType.swimming.rawValue] == "Schwimmen")
-        #expect(names[HKWorkoutActivityType.other.rawValue] == "Training")
+        #expect(names[HKWorkoutActivityType.swimming.rawValue] == "Swimming")
+        #expect(names[HKWorkoutActivityType.other.rawValue] == "Workout")
     }
 
     @Test func characteristicTextsUseHealthKitsRawValues() {
         let values = DataCatalog.characteristicValues
-        #expect(values[.biologicalSex]?[HKBiologicalSex.female.rawValue] == "weiblich")
-        #expect(values[.bloodType]?[HKBloodType.oNegative.rawValue] == "0−")
-        #expect(values[.wheelchairUse]?[HKWheelchairUse.yes.rawValue] == "ja")
-        #expect(values[.activityMoveMode]?[HKActivityMoveMode.appleMoveTime.rawValue] == "Bewegungsminuten")
+        #expect(values[.biologicalSex]?[HKBiologicalSex.female.rawValue] == "female")
+        #expect(values[.bloodType]?[HKBloodType.oNegative.rawValue] == "O−")
+        #expect(values[.wheelchairUse]?[HKWheelchairUse.yes.rawValue] == "yes")
+        #expect(values[.activityMoveMode]?[HKActivityMoveMode.appleMoveTime.rawValue] == "Move time")
     }
 
     @Test func sleepStagesUseHealthKitsRawValues() {

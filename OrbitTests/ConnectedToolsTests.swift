@@ -48,7 +48,7 @@ struct ConnectedToolsTests {
     }
 
     @Test func keepsAtMostSixToolsWithinTheByteCap() {
-        let long = String(repeating: "wort ", count: 200)
+        let long = String(repeating: "word ", count: 200)
         let items: [JSONValue] = (0..<20).map { index in
             ["path": .string("tools.app.tool\(index)"), "description": .string(long),
              "input": .string("{ \(long): string }")]

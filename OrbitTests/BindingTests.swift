@@ -19,8 +19,8 @@ struct BindingTests {
 
     @Test func templateFormatsBoundValues() {
         #expect(TextTemplate.render("{health.steps.today:number} / {health.steps.goal:number}", in: context) == "6.843 / 10.000")
-        #expect(TextTemplate.render("{health.steps.progress:percent} vom Tagesziel", in: context) == "68\u{00A0}% vom Tagesziel")
-        #expect(TextTemplate.render("Stand {health.steps.updated:time}", in: context) == "Stand 15:05")
+        #expect(TextTemplate.render("{health.steps.progress:percent} of the daily goal", in: context) == "68\u{00A0}% of the daily goal")
+        #expect(TextTemplate.render("As of {health.steps.updated:time}", in: context) == "As of 15:05")
         #expect(TextTemplate.render("{date.now:weekday}, {date.now:date}", in: context) == "Samstag, 12.12.2026")
         #expect(TextTemplate.render("{health.steps.today}", in: context) == "6843")
         #expect(TextTemplate.render("{health.steps.progress:decimal}", in: context) == "0,7")

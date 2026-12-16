@@ -128,6 +128,7 @@ struct ShortcutCatalogTests {
         #expect(ShortcutCatalog.closest(to: "Datein") == ["Dateien"])
         #expect(ShortcutCatalog.closest(to: "Fles") == ["Files"])
         #expect(ShortcutCatalog.closest(to: "Erinerungn") == ["Erinnerungen"])
+        #expect(ShortcutCatalog.closest(to: "SMS und Nachrichten") == ["Nachrichten"])
         #expect(ShortcutCatalog.closest(to: "Zzyzx Planner").isEmpty)
         #expect(ShortcutCatalog.closest(to: "Acme Bank").isEmpty)
     }

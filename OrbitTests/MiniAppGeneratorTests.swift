@@ -72,7 +72,7 @@ struct MiniAppGeneratorTests {
     }
 
     @Test func givesUpAfterTwoRepairs() async throws {
-        let provider = FakeProvider([invalid, "kein JSON", invalid, AIFixtures.manifestJSON])
+        let provider = FakeProvider([invalid, "not JSON", invalid, AIFixtures.manifestJSON])
         await #expect(throws: AIError.invalidOutput(["layout.text: unknown data key \"weather.today\""])) {
             try await MiniAppGenerator(provider: provider, prompt: prompt)
                 .generate(MiniAppRequest(instruction: "Hello", target: .new(existingIDs: [])))
@@ -486,7 +486,7 @@ struct WebAppGenerationTests {
         let provider = FakeProvider([AIFixtures.manifestJSON])
         await #expect(throws: AIError.webAppOnDevice) {
             try await generator(provider, webApps: false)
-                .generate(MiniAppRequest(instruction: "Mach es blau", current: current,
+                .generate(MiniAppRequest(instruction: "Make it blue", current: current,
                                          target: .replace(id: current.id, version: current.version)))
         }
         #expect(provider.conversations.isEmpty)
@@ -580,11 +580,11 @@ struct MiniAppComposerTests {
     }
 
     @Test func missingDataShowsTheExplanationAndKeepsTheInstruction() async throws {
-        let provider = FakeProvider([#"{"missingData": {"data": "Wetter", "reason": "", "suggestedKey": ""}}"#])
+        let provider = FakeProvider([#"{"missingData": {"data": "Weather", "reason": "", "suggestedKey": ""}}"#])
         let composer = composer(provider)
         composer.instruction = "The weather today"
         await composer.submit()?.value
-        #expect(composer.phase == .missingData(MissingData(data: "Wetter", reason: "", suggestedKey: nil)))
+        #expect(composer.phase == .missingData(MissingData(data: "Weather", reason: "", suggestedKey: nil)))
         composer.back()
         #expect(composer.phase == .prompting)
         #expect(composer.instruction == "The weather today")
