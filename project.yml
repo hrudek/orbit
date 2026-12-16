@@ -25,6 +25,8 @@ targets:
         buildPhase: resources
       - path: docs/miniapp.schema.json
         buildPhase: resources
+      - path: docs/icons/icons.json
+        buildPhase: resources
     dependencies:
       - target: OrbitWidgets
         embed: true
@@ -174,6 +176,8 @@ targets:
     sources:
       - OrbitWidgets
       - Shared
+      - path: docs/icons/icons.json
+        buildPhase: resources
       - Orbit/Health
       - Orbit/SystemData/EventKitReader.swift
       - Orbit/SystemData/BatteryReader.swift
@@ -204,6 +208,8 @@ targets:
     sources:
       - OrbitWatch
       - Shared
+      - path: docs/icons/icons.json
+        buildPhase: resources
       - Orbit/Health
       - OrbitWidgets/WidgetData.swift
     dependencies:
@@ -233,6 +239,8 @@ targets:
     sources:
       - OrbitWatchWidgets
       - Shared
+      - path: docs/icons/icons.json
+        buildPhase: resources
       - Orbit/Health
       - OrbitWidgets/MiniAppWidget.swift
       - OrbitWidgets/WidgetData.swift
