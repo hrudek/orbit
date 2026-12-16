@@ -1,9 +1,10 @@
+import "./preview-catalog.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const include = ["index.ts", "design.ts", "package.ts", "validate.ts", "schema.ts", "README.md", "migrations", "skills"];
+const include = ["index.ts", "design.ts", "package.ts", "validate.ts", "schema.ts", "README.md", "preview", "migrations", "skills"];
 const walk = (path) =>
   readdirSync(path, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory() ? walk(join(path, entry.name)) : [join(path, entry.name)],

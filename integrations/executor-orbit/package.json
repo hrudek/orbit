@@ -5,11 +5,14 @@
   "description": "Checks Orbit app packages before they are deployed as Executor apps.",
   "scripts": {
     "sync-schema": "node scripts/sync-schema.mjs",
-    "check": "node scripts/sync-schema.mjs --check && tsc --ignoreConfig --strict --skipLibCheck --module nodenext --moduleResolution nodenext --target es2022 --types node --outDir .build index.ts test/validate.test.ts test/design.test.ts test/package.test.ts test/harness.test.ts && node --test .build/test/validate.test.js .build/test/design.test.js .build/test/package.test.js .build/test/harness.test.js"
+    "check": "node scripts/preview-catalog.mjs && node scripts/sync-schema.mjs --check && tsc --ignoreConfig --resolveJsonModule --strict --skipLibCheck --module nodenext --moduleResolution nodenext --target es2022 --types node --outDir .build index.ts test/*.test.ts && node --test .build/test/*.test.js"
   },
   "dependencies": {
     "@cfworker/json-schema": "4.1.8",
-    "apps": "0.0.1-beta.153"
+    "apps": "0.0.1-beta.153",
+    "fast-png": "8.0.0",
+    "fflate": "0.8.4",
+    "svgpath": "2.7.2"
   },
   "devDependencies": {
     "@types/node": "24.10.1",

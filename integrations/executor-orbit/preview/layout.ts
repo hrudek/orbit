@@ -1,0 +1,161 @@
+import { fit, pointSize, type TextOptions } from "./font.js";
+import { format, template, type Data } from "./data.js";
+
+export type Fill = string | { colors: string[]; direction?: string };
+type Axes = boolean | "horizontal" | "vertical";
+type Frame = {
+  width?: number; height?: number; minWidth?: number; minHeight?: number;
+  maxWidth?: number | "infinity"; maxHeight?: number | "infinity"; alignment?: string;
+};
+export type Node = TextOptions & {
+  children?: Node[]; color?: string; background?: Fill; padding?: number; expand?: Axes;
+  frame?: Frame; fixedSize?: Axes; layoutPriority?: number; offset?: { x?: number; y?: number }; opacity?: number;
+  alignment?: string; spacing?: number; minLength?: number; text?: string; value?: string | number;
+  goal?: string | number; format?: string; cases?: Record<string, Node>; default?: Node;
+  name?: string; fallback?: string; colors?: Record<string, string> | string[]; symbol?: string;
+  shape?: string; fill?: Fill; stroke?: string; lineWidth?: number; cornerRadius?: number;
+};
+export type Rect = { x: number; y: number; w: number; h: number };
+export type Box = Rect & {
+  node: Node; path: string; children: Box[]; content: Rect; text?: ReturnType<typeof fit>;
+};
+type Axis = "w" | "h";
+type Proposal = Pick<Rect, Axis>;
+type Measure = (proposal: Proposal) => Box;
+const axes = (value: Axes | undefined, axis: Axis) => value === true || value === (axis === "w" ? "horizontal" : "vertical");
+export function align(value: string | undefined, axis: Axis) {
+  const label = value?.toLowerCase() ?? "";
+  if (label.includes(axis === "w" ? "leading" : "top")) return 0;
+  if (label.includes(axis === "w" ? "trailing" : "bottom")) return 1;
+  return 0.5;
+}
+function dimension(node: Node, axis: Axis, offered: number) {
+  const f = node.frame ?? {};
+  const fixed = axis === "w" ? f.width : f.height;
+  const min = axis === "w" ? f.minWidth : f.minHeight;
+  const max = axis === "w" ? f.maxWidth : f.maxHeight;
+  const fill = max === "infinity" || axes(node.expand, axis);
+  const upper = typeof max === "number" ? max : Infinity;
+  const clamp = (n: number) => Math.min(upper, Math.max(min ?? 0, n));
+  const proposed = fixed ?? clamp(offered);
+  const padding = 2 * (node.padding ?? 0);
+  return {
+    inner: axes(node.fixedSize, axis) ? Infinity : Math.max(0, proposed - padding),
+    outer(size: number) {
+      if (fixed !== undefined) return fixed;
+      const ideal = size + padding;
+      if (!Number.isFinite(proposed)) return clamp(ideal);
+      if (max !== undefined || fill) return min === undefined ? Math.max(proposed, ideal) : proposed;
+      return min === undefined ? ideal : Math.max(min, Math.min(ideal, proposed));
+    },
+  };
+}
+
+function stack(node: Node, proposal: Proposal, measures: Measure[]): Box[] {
+  if (node.type === "zstack" || node.type === "switch") return measures.map(measure => measure(proposal));
+  const axis = node.type === "hstack" ? "w" : "h";
+  if (!Number.isFinite(proposal[axis]) || measures.length === 1) return measures.map(measure => measure(proposal));
+  const items = measures.map((measure, i) => {
+    const offer = (n: number) => measure({ ...proposal, [axis]: n });
+    const min = offer(0)[axis];
+    const flexibility = offer(10000)[axis] - min;
+    return { offer, i, min, flexibility, priority: node.children![i].layoutPriority ?? 0 };
+  }).sort((a, b) => b.priority - a.priority || a.flexibility - b.flexibility);
+  let remaining = proposal[axis] - (node.spacing ?? 8) * (items.length - 1);
+  const boxes: Box[] = [];
+  for (let start = 0; start < items.length;) {
+    let end = start + 1;
+    while (end < items.length && items[end].priority === items[start].priority) end++;
+    const reserve = items.slice(end).reduce((sum, item) => sum + item.min, 0);
+    for (; start < end; start++) {
+      const item = items[start];
+      const box = item.offer(Math.max(0, (remaining - reserve) / (end - start)));
+      boxes[item.i] = box;
+      remaining -= box[axis];
+    }
+  }
+  return boxes;
+}
+
+function position(node: Node, children: Box[], axis: Axis) {
+  const along = node.type === (axis === "w" ? "hstack" : "vstack");
+  const gap = node.spacing ?? 8;
+  const size = along ? children.reduce((n, c) => n + c[axis], 0) + gap * Math.max(0, children.length - 1)
+    : Math.max(0, ...children.map(c => c[axis]));
+  let cursor = 0;
+  for (const child of children) {
+    child[axis === "w" ? "x" : "y"] = along ? cursor : align(node.alignment, axis) * (size - child[axis]);
+    cursor += child[axis] + gap;
+  }
+  return Math.max(0, size);
+}
+
+export function selected(node: Node, data: Data) {
+  const value = data[node.value!];
+  if (value != null && node.cases && Object.hasOwn(node.cases, value)) {
+    return { child: node.cases[value], suffix: ".cases." + value };
+  }
+  return { child: node.default, suffix: ".default" };
+}
+
+export function layout(node: Node, path: string, data: Data, proposal: Proposal, dynamicScale = 1) {
+  function prepare(node: Node, path: string, parent: string): Measure {
+    const children = (node.children ?? []).map((c, i) => prepare(c, path + ".children[" + i + "]", node.type));
+    if (node.type === "switch") {
+      const { child, suffix } = selected(node, data);
+      if (child) children.push(prepare(child, path + suffix, parent));
+    }
+    const label = node.type === "number" ? format(data, node.value!, node.format ?? "number") : template(data, node.text ?? "");
+    const cache = new Map<string, Box>();
+    return offered => {
+      const horizontal = dimension(node, "w", offered.w), vertical = dimension(node, "h", offered.h);
+      const w = horizontal.inner, h = vertical.inner;
+      const key = offered.w + ":" + offered.h;
+      const cached = cache.get(key);
+      if (cached) return { ...cached };
+      const width = Number.isFinite(w) ? w : 10, height = Number.isFinite(h) ? h : 10;
+      let cw = 0, ch = 0, boxes: Box[] = [], text: Box["text"];
+      switch (node.type) {
+        case "vstack": case "hstack": case "zstack": case "switch":
+          boxes = stack(node, { w, h }, children);
+          cw = position(node, boxes, "w");
+          ch = position(node, boxes, "h");
+          break;
+        case "text": case "number":
+          text = fit(node, label, w, h, dynamicScale);
+          cw = text.w; ch = text.h;
+          break;
+        case "spacer":
+          if (parent !== "vstack") cw = Math.max(node.minLength ?? 8, Number.isFinite(w) ? w : 0);
+          if (parent !== "hstack") ch = Math.max(node.minLength ?? 8, Number.isFinite(h) ? h : 0);
+          break;
+        case "divider":
+          cw = parent === "hstack" ? 0.5 : width;
+          ch = parent === "hstack" ? height : 0.5;
+          break;
+        case "shape": cw = width; ch = height; break;
+        case "progress": cw = width; ch = 4; break;
+        case "gauge": case "ring": cw = ch = node.size ?? Math.min(width, height); break;
+        case "icon": cw = ch = node.size ?? 17; break;
+        case "symbol": {
+          const name = template(data, node.name ?? "");
+          const size = pointSize(node, dynamicScale);
+          cw = size;
+          ch = /^(cloud|sunset|sunrise)(\.fill)?$/.test(name) ? size * 0.75 : size;
+          break;
+        }
+      }
+      const outerW = horizontal.outer(cw), outerH = vertical.outer(ch);
+      const pad = node.padding ?? 0;
+      const start = (axis: Axis, delta: number) => pad + align(node.frame?.alignment, axis) * (delta - 2 * pad);
+      const content = { x: start("w", outerW - cw), y: start("h", outerH - ch), w: cw, h: ch };
+      const result = { x: 0, y: 0, w: outerW, h: outerH, content, text, node, path, children: boxes };
+      cache.set(key, result);
+      return { ...result };
+    };
+  }
+  const root = prepare(node, path, "")(proposal);
+  root.x = (proposal.w - root.w) / 2;
+  root.y = (proposal.h - root.h) / 2;
+  return root;
+}
