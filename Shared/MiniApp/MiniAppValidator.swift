@@ -44,7 +44,8 @@ public enum MiniAppValidator {
             return false
         }
         if fits(manifest.layout, "layout") {
-            collectInputs(manifest.layout, path: "layout", into: &scope.inputs, issues: &issues)
+            collectInputs(manifest.layout, path: "layout", into: &scope.allInputs, issues: &issues)
+            scope.inputs = drawnInputs(manifest.layout, scope.allInputs)
             check(manifest.layout, path: "layout", scope: scope, interactive: true, into: &issues)
         }
         for field in manifest.widgets.unreadable {
@@ -75,18 +76,27 @@ public enum MiniAppValidator {
     }
 
     /// The same limits as the Executor app's validator and widget preview: a component tree (the layout or one widget
-    /// family) nests at most 12 levels and holds at most 400 components.
+    /// family) with an icon, shape or switch nests at most 12 levels and holds at most 400 components. Trees without
+    /// them could be valid before revision 2.3 at any size, so they have no limits.
     public static let treeLimits = (depth: 12, nodes: 400)
 
     static func oversized(_ root: MiniAppNode, path: String) -> Issue? {
         var pending = [(node: root, path: path, depth: 1)]
         var nodes = 0
+        var limited = false
+        var issue: Issue?
         while let (node, at, depth) = pending.popLast() {
-            if depth > treeLimits.depth {
-                return Issue(path: at, message: "nests deeper than \(treeLimits.depth) levels; flatten the layout")
+            switch node.content {
+            case .icon, .shape, .switch: limited = true
+            default: break
             }
-            nodes += 1
-            if nodes > treeLimits.nodes { return Issue(path: path, message: "has more than \(treeLimits.nodes) components") }
+            if depth > treeLimits.depth {
+                issue = issue ?? Issue(path: at, message: "nests deeper than \(treeLimits.depth) levels; flatten the layout")
+            } else {
+                nodes += 1
+                if nodes > treeLimits.nodes { issue = issue ?? Issue(path: path, message: "has more than \(treeLimits.nodes) components") }
+            }
+            if let issue, limited { return issue }
             pending += node.nested.map { (node: $0.node, path: "\(at).\($0.path)", depth: depth + 1) }
         }
         return nil
@@ -154,6 +164,7 @@ public enum MiniAppValidator {
         var declared: Set<String>
         var state: [String: MiniAppStateSpec]
         var inputs: [String: InputKind]
+        var allInputs: [String: InputKind] = [:]
 
         func stateKind(_ key: String) -> DataKey.Kind? {
             let parts = key.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
@@ -182,9 +193,28 @@ public enum MiniAppValidator {
         }
     }
 
+    private static func inputKind(of node: MiniAppNode) -> (name: String, kind: InputKind)? {
+        switch node.content {
+        case .field(let field): (field.name, field.kind == .number ? .number : .text)
+        case .stepper(let stepper): stepper.name.map { ($0, .number) }
+        case .toggle(let toggle): toggle.name.map { ($0, .bool) }
+        default: nil
+        }
+    }
+
+    private static func drawnInputs(_ node: MiniAppNode, _ all: [String: InputKind]) -> [String: InputKind] {
+        var drawn: [String: InputKind] = [:]
+        var pending = [node]
+        while let node = pending.popLast() {
+            if let name = inputKind(of: node)?.name, let kind = all[name] { drawn[name] = kind }
+            if case .switch = node.content { continue }
+            pending += node.children
+        }
+        return drawn
+    }
+
     private static func collectInputs(_ node: MiniAppNode, path: String, into inputs: inout [String: InputKind], issues: inout [Issue]) {
-        func add(_ name: String?, _ kind: InputKind) {
-            guard let name else { return }
+        if let (name, kind) = inputKind(of: node) {
             if !isValidName(name) {
                 issues.append(Issue(path: "\(path).name", message: "must match ^[a-z][A-Za-z0-9]{0,31}$"))
             } else if inputs[name] != nil {
@@ -192,12 +222,6 @@ public enum MiniAppValidator {
             } else {
                 inputs[name] = kind
             }
-        }
-        switch node.content {
-        case .field(let field): add(field.name, field.kind == .number ? .number : .text)
-        case .stepper(let stepper): add(stepper.name, .number)
-        case .toggle(let toggle): add(toggle.name, .bool)
-        default: break
         }
         for (relative, child) in node.nested {
             collectInputs(child, path: "\(path).\(relative)", into: &inputs, issues: &issues)
@@ -446,7 +470,9 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).cases", message: "needs at least one case"))
             }
             for (relative, child) in node.nested {
-                check(child, path: "\(path).\(relative)", scope: scope, interactive: interactive, into: &issues)
+                var inner = scope
+                inner.inputs.merge(drawnInputs(child, scope.allInputs)) { current, _ in current }
+                check(child, path: "\(path).\(relative)", scope: inner, interactive: interactive, into: &issues)
             }
         case .spacer(let spacer):
             length(spacer.minLength, "minLength")

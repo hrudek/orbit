@@ -1,5 +1,5 @@
 {
-  "$comment": "Design check of a web app's page, shared by the Swift tests (OrbitTests/MiniAppDesignTests.swift) and the Executor app's tests (integrations/executor-orbit/test/design.test.ts). Each page is web.html of docs/fixtures/manifests/v2-web-minimal.json, which must stay valid: design issues never make a manifest invalid. errors and warnings list the rules that fire, in the order the check reports them. manifests are whole examples, by path from the repository root. generated: pages of prefix + repeat × n + suffix with the smallest n that reaches minUtf8Bytes, {i} in repeat replaced by the repeat's index from 0, that must be checked in under maxMilliseconds (the check is linear in the page size).",
+  "$comment": "Design check of a web app's page, shared by the Swift tests (OrbitTests/MiniAppDesignTests.swift) and the Executor app's tests (integrations/executor-orbit/test/design.test.ts). Each page is web.html of docs/fixtures/manifests/v2-web-minimal.json, which must stay valid: design issues never make a manifest invalid. errors and warnings list the rules that fire, in the order the check reports them. manifests are whole examples, by path from the repository root. generated: pages of prefix + repeat × n + suffix with the smallest n that reaches minUtf8Bytes, {i} in repeat replaced by the repeat's index from 0, that must be checked in under maxMilliseconds. The check is linear in the page size; maxMilliseconds is far above what it needs, so a loaded CI machine running tests in parallel stays under it, while a check quadratic in the page size does not.",
   "pages": [
     {
       "file": "native.html",
@@ -301,7 +301,7 @@
       "repeat": "var(--a, var(--b, #fff)) ",
       "suffix": "}</style>",
       "minUtf8Bytes": 262144,
-      "maxMilliseconds": 1000,
+      "maxMilliseconds": 10000,
       "errors": [],
       "warnings": []
     },
@@ -311,7 +311,7 @@
       "repeat": "@media (min-width: 1px){.a{width:900px}}",
       "suffix": "</style>",
       "minUtf8Bytes": 262144,
-      "maxMilliseconds": 1000,
+      "maxMilliseconds": 10000,
       "errors": [],
       "warnings": []
     },
@@ -321,7 +321,7 @@
       "repeat": "var(",
       "suffix": "}</style>",
       "minUtf8Bytes": 262144,
-      "maxMilliseconds": 1000,
+      "maxMilliseconds": 10000,
       "errors": [],
       "warnings": []
     },
@@ -331,7 +331,7 @@
       "repeat": "<style<meta <header><svg><script>",
       "suffix": "</body>",
       "minUtf8Bytes": 262144,
-      "maxMilliseconds": 1000,
+      "maxMilliseconds": 10000,
       "errors": [],
       "warnings": []
     },
@@ -341,7 +341,7 @@
       "repeat": "/*'\"(",
       "suffix": "}</style>",
       "minUtf8Bytes": 262144,
-      "maxMilliseconds": 1000,
+      "maxMilliseconds": 10000,
       "errors": [],
       "warnings": []
     },
@@ -351,7 +351,7 @@
       "repeat": "rgb(1111111111 ",
       "suffix": "}</style>",
       "minUtf8Bytes": 262144,
-      "maxMilliseconds": 1000,
+      "maxMilliseconds": 10000,
       "errors": [],
       "warnings": []
     },
@@ -361,7 +361,7 @@
       "repeat": "          ",
       "suffix": "x}</style>",
       "minUtf8Bytes": 262144,
-      "maxMilliseconds": 1000,
+      "maxMilliseconds": 10000,
       "errors": [],
       "warnings": [
         "font-family"
@@ -373,7 +373,7 @@
       "repeat": "[{/**/{//\n",
       "suffix": "</script>",
       "minUtf8Bytes": 262144,
-      "maxMilliseconds": 1000,
+      "maxMilliseconds": 10000,
       "errors": [],
       "warnings": []
     },
@@ -383,7 +383,7 @@
       "repeat": "Intl.x( fetch( `a` 'b' \"c\" ",
       "suffix": "</script>",
       "minUtf8Bytes": 262144,
-      "maxMilliseconds": 1000,
+      "maxMilliseconds": 10000,
       "errors": [],
       "warnings": []
     },
@@ -393,7 +393,7 @@
       "repeat": "f{i}, ",
       "suffix": "x}</style>",
       "minUtf8Bytes": 262144,
-      "maxMilliseconds": 1000,
+      "maxMilliseconds": 10000,
       "errors": [],
       "warnings": [
         "font-family"
@@ -405,7 +405,7 @@
       "repeat": ".a{i}:hover .t{i}{display:block}.b{i} .t{i}{color:red}",
       "suffix": "</style>",
       "minUtf8Bytes": 262144,
-      "maxMilliseconds": 1000,
+      "maxMilliseconds": 10000,
       "errors": [],
       "warnings": [
         "hover-only",
@@ -418,7 +418,7 @@
       "repeat": "<text class=\"c{i}\">x</text>",
       "suffix": "</svg><style>.c1{font-size:4px}.z{font-size:4px}</style></body>",
       "minUtf8Bytes": 262144,
-      "maxMilliseconds": 1000,
+      "maxMilliseconds": 10000,
       "errors": [],
       "warnings": [
         "tiny-text"

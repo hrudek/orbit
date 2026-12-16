@@ -1,0 +1,23 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-shape-signed-hex-fill",
+  "name": "Fixture",
+  "symbol": "cloud.sun.fill",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "weather.condition"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "shape",
+          "shape": "circle",
+          "fill": "#+12345"
+        }
+      ]
+    }
+  }
+}

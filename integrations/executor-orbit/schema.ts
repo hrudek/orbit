@@ -484,6 +484,18 @@ export const manifestSchema = {
         "weather.hour6.icon"
       ]
     },
+    "iconTemplate": {
+      "description": "A dynamic icon name: {key} of an iconKey.",
+      "enum": [
+        "{weather.icon}",
+        "{weather.hour1.icon}",
+        "{weather.hour2.icon}",
+        "{weather.hour3.icon}",
+        "{weather.hour4.icon}",
+        "{weather.hour5.icon}",
+        "{weather.hour6.icon}"
+      ]
+    },
     "symbolKey": {
       "description": "A data key whose text is an SF Symbol name, for a symbol component's name {key}.",
       "enum": [
@@ -1270,8 +1282,7 @@ export const manifestSchema = {
               "$ref": "#/$defs/iconName"
             },
             {
-              "type": "string",
-              "pattern": "^\\{[^{}:]+\\}$"
+              "$ref": "#/$defs/iconTemplate"
             }
           ]
         },

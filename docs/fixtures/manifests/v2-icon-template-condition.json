@@ -1,0 +1,22 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-icon-template-condition",
+  "name": "Fixture",
+  "symbol": "cloud.sun.fill",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "weather.condition"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "icon",
+          "name": "{weather.condition}"
+        }
+      ]
+    }
+  }
+}

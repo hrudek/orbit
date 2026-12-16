@@ -1,10 +1,32 @@
 {
-  "$comment": "Shared by the Swift tests (OrbitTests/WebManifestTests.swift) and the Executor app's tests (integrations/executor-orbit/test/validate.test.ts). valid: decodes and passes MiniAppValidator / the Executor validator. Invalid cases name the first path a validator must report. generated: build each in the test from `from`, replacing web.html with prefix + repeat \u00d7 n + suffix so the page is exactly utf8Bytes UTF-8 bytes; they are not stored to keep the repo small.",
+  "$comment": "Shared by the Swift tests (OrbitTests/WebManifestTests.swift) and the Executor app's tests (integrations/executor-orbit/test/validate.test.ts). valid: decodes and passes MiniAppValidator / the Executor validator. Invalid cases name the first path a validator must report. v1-too-deep-tree.json (1000 levels, deeper than JSONDecoder reads) is not a case: Swift fails to decode it and the Executor validator reports layout; both tests check it on their own. generated: build each in the test from `from`, replacing web.html with prefix + repeat \u00d7 n + suffix so the page is exactly utf8Bytes UTF-8 bytes; they are not stored to keep the repo small.",
   "cases": [
     {
       "file": "v1-layout.json",
       "valid": true,
       "note": "formatVersion 1 stays as it was"
+    },
+    {
+      "file": "v1-deep-tree.json",
+      "valid": true,
+      "note": "a tree without icon, shape or switch has no limits, as before 2.3: 100 levels"
+    },
+    {
+      "file": "v1-switch-input-same-case.json",
+      "valid": true,
+      "note": "a case reads inputs outside the switch and in its own case"
+    },
+    {
+      "file": "v1-switch-input-other-case.json",
+      "valid": false,
+      "path": "layout.cases.a.actions[0].params.kilograms",
+      "note": "2.3: an input in another case is missing when this one shows"
+    },
+    {
+      "file": "v1-switch-input-outside-case.json",
+      "valid": false,
+      "path": "layout.children[1].actions[0].params.kilograms",
+      "note": "2.3: an input in a case is missing outside the switch"
     },
     {
       "file": "v2-web-minimal.json",
@@ -334,6 +356,66 @@
       "valid": false,
       "path": "widgets.systemSmall.children[0].default",
       "note": "2.3: a switch default is checked like a case"
+    },
+    {
+      "file": "v2-opacity-null.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].opacity",
+      "note": "2.3: options are never null"
+    },
+    {
+      "file": "v2-frame-width-null.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].frame.width",
+      "note": "2.3: options are never null, inside an option either"
+    },
+    {
+      "file": "v2-icon-weight-null.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].weight",
+      "note": "2.3: options are never null"
+    },
+    {
+      "file": "v2-switch-default-null.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].default",
+      "note": "2.3: a switch default is a component, never null"
+    },
+    {
+      "file": "v2-shape-signed-hex-fill.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].fill",
+      "note": "a hex color is # and exactly six hex digits"
+    },
+    {
+      "file": "v2-icon-template-condition.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].name",
+      "note": "2.3: a dynamic icon name is an icon key"
+    },
+    {
+      "file": "v2-background-gradient-direction-null.json",
+      "valid": false,
+      "path": "widgets.background",
+      "note": "2.2: a background has no null either"
+    },
+    {
+      "file": "v2-background-wallpaper-dim-null.json",
+      "valid": false,
+      "path": "widgets.background.dim",
+      "note": "2.2: a wallpaper dim is a number, never null"
+    },
+    {
+      "file": "v2-background-wallpaper-fallback-null.json",
+      "valid": false,
+      "path": "widgets.background.fallback",
+      "note": "2.2: a wallpaper fallback is a fill, never null"
+    },
+    {
+      "file": "v2-background-wallpaper-fallback-direction-null.json",
+      "valid": false,
+      "path": "widgets.background.fallback",
+      "note": "2.2: no null inside a wallpaper fallback either"
     }
   ],
   "generated": [

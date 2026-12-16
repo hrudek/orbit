@@ -1,0 +1,29 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-switch-default-null",
+  "name": "Fixture",
+  "symbol": "cloud.sun.fill",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "weather.condition"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "switch",
+          "value": "weather.condition",
+          "cases": {
+            "Sunny": {
+              "type": "text",
+              "text": "sun"
+            }
+          },
+          "default": null
+        }
+      ]
+    }
+  }
+}

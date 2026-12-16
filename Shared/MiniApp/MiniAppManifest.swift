@@ -457,6 +457,25 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case weight, fill, stroke, lineWidth
     }
 
+    private struct NonNull: Decodable {
+        private struct Key: CodingKey {
+            var stringValue: String
+            var intValue: Int? { nil }
+            init(stringValue: String) { self.stringValue = stringValue }
+            init?(intValue: Int) { nil }
+        }
+
+        init(from decoder: any Decoder) throws {
+            if let object = try? decoder.container(keyedBy: Key.self) {
+                for key in object.allKeys { _ = try object.decode(NonNull.self, forKey: key) }
+            } else if var array = try? decoder.unkeyedContainer() {
+                while !array.isAtEnd { _ = try array.decode(NonNull.self) }
+            } else if try decoder.singleValueContainer().decodeNil() {
+                throw DecodingError.valueNotFound(NonNull.self, .init(codingPath: decoder.codingPath, debugDescription: "null"))
+            }
+        }
+    }
+
     public init(from decoder: any Decoder) throws {
         guard let container = try? decoder.container(keyedBy: CodingKeys.self) else {
             content = .invalid(type: "", reason: "not an object")
@@ -497,6 +516,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         default: []
         }
         func unreadable(_ type: any Decodable.Type, _ key: OptionKeys) -> String? {
+            if let null = nullField(in: container, forKey: key) { return null }
             do {
                 _ = try container.decodeIfPresent(type, forKey: key)
                 return nil
@@ -505,6 +525,18 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
             }
         }
         return (common + options).compactMap { unreadable($0.1, $0.0) }
+    }
+
+    /// The first null in the option at `key`, such as `frame.width`, which `decodeIfPresent` would read as no option.
+    static func nullField<Key>(in container: KeyedDecodingContainer<Key>, forKey key: Key) -> String? {
+        guard container.contains(key) else { return nil }
+        if (try? container.decodeNil(forKey: key)) == true { return key.stringValue }
+        do {
+            _ = try container.decode(NonNull.self, forKey: key)
+            return nil
+        } catch {
+            return field(of: error, below: container.codingPath.count) ?? key.stringValue
+        }
     }
 
     /// The unreadable field inside an option, such as `frame.alignment` or `colors.main`, from the decoding error.
@@ -659,6 +691,9 @@ extension MiniAppWidgets {
                 unreadable = MiniAppWallpaper.unreadableFields(in: container, forKey: .background)
             }
         }
+        if unreadable.isEmpty, let null = MiniAppNode.nullField(in: container, forKey: .background) {
+            unreadable = [wallpaper == nil ? "background" : null.split(separator: ".").prefix(2).joined(separator: ".")]
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -809,15 +844,17 @@ extension MiniAppNode.Switch {
         self.init(
             value: try container.decode(String.self, forKey: .value),
             cases: try container.decode([String: MiniAppNode].self, forKey: .cases),
-            fallback: container.lenient(MiniAppNode.self, forKey: .fallback)
+            fallback: (try? container.decodeNil(forKey: .fallback)) == true
+                ? MiniAppNode(content: .invalid(type: "", reason: "not an object"))
+                : container.lenient(MiniAppNode.self, forKey: .fallback)
         )
     }
 
-    /// The value as text: text as is, a whole number without decimals, nil when there is none.
+    /// The value as text: text as is, a whole number up to 2^53 in digits without decimals, nil when there is none.
     public func text(in context: DataContext) -> String? {
         switch context.value(for: value) {
         case .text(let text): text
-        case .number(let number): number == number.rounded() && abs(number) < 1e15 ? String(Int64(number)) : String(number)
+        case .number(let number): if number.magnitude <= 0x1p53, let whole = Int64(exactly: number) { String(whole) } else { String(number) }
         case .date(let date): date.formatted(.iso8601)
         case nil: nil
         }
@@ -971,7 +1008,7 @@ public enum MiniAppColor: Codable, Hashable, Sendable {
     public init(string: String) throws {
         if let name = Name(rawValue: string) {
             self = .named(name)
-        } else if string.count == 7, string.hasPrefix("#"), let value = UInt32(string.dropFirst(), radix: 16) {
+        } else if string.count == 7, string.hasPrefix("#"), string.dropFirst().allSatisfy(\.isHexDigit), let value = UInt32(string.dropFirst(), radix: 16) {
             self = .hex(value)
         } else {
             throw MiniAppFormatError.invalidColor(string)

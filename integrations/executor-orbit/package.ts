@@ -1,5 +1,5 @@
 import { designIssues, type DesignIssue } from "./design.js";
-import { utf8Bytes, validateManifest, type Issue } from "./validate.js";
+import { tooDeep, utf8Bytes, validateManifest, type Issue } from "./validate.js";
 
 export const placeholderID = "orbit-package";
 export const maxPackageFiles = 200;
@@ -95,6 +95,11 @@ export function assemblePackage(files: unknown, id = placeholderID): PackageResu
   }
   if (!isObject(parsed)) {
     issues.push({ path: "orbit.json", message: "must be an object { package, manifest }" });
+    return result(undefined, publicPaths);
+  }
+  const deep = tooDeep(parsed);
+  if (deep) {
+    issues.push({ path: deep.path === "(manifest)" ? "orbit.json" : deep.path, message: deep.message });
     return result(undefined, publicPaths);
   }
   for (const key of Object.keys(parsed)) {
