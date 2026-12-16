@@ -1,3 +1,4 @@
+import AppIntents
 import Foundation
 import Observation
 import os
@@ -149,6 +150,7 @@ final class OrbitModel {
 
     private func miniAppsChanged() {
         miniApps = miniAppStore.all()
+        OrbitAppShortcuts.updateAppShortcutParameters()
         let pinned = pins
         pins.removeWidgetOnly(miniApps)
         if pins != pinned { savePins() }
@@ -274,6 +276,7 @@ final class OrbitModel {
 
     func launched() {
         guard !demoMode else { return }
+        OrbitAppShortcuts.updateAppShortcutParameters()
         steps.startObserving()
         Task { await readHealth() }
     }

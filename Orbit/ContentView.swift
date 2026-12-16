@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ContentView: View {
     let model: OrbitModel
+    @Binding var pendingURL: URL?
+    let initialLaunch: Bool
     @State private var path: [OrbitDestination] = []
     @State private var drawerOpen = false
     @State private var drawerPull: CGFloat?
@@ -227,7 +229,9 @@ struct ContentView: View {
         } message: {
             Text(failure ?? "")
         }
-        .onOpenURL { url in
+        .onChange(of: pendingURL, initial: true) { _, url in
+            guard let url else { return }
+            pendingURL = nil
             if url.isFileURL {
                 logsShown = true
                 Task { await LogsModel.shared.importFiles([url]) }
@@ -236,6 +240,7 @@ struct ContentView: View {
             }
         }
         .task {
+            guard initialLaunch else { return }
             offerDataAccess = DataAccessOnboarding.isDue && !model.demoMode
             if let route = UserDefaults.standard.string(forKey: "OrbitRoute").flatMap(OrbitRoute.init(route:)) {
                 open(route)
