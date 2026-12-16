@@ -1,5 +1,5 @@
 import { assemblePackage } from "../package.js";
-import { oversized, validateManifest, type Issue } from "../validate.js";
+import { validateManifest, type Issue } from "../validate.js";
 import { format, samples, template, type Data } from "./data.js";
 import { draw } from "./draw.js";
 import { geometry, place, truncation, type Finding } from "./findings.js";
@@ -72,32 +72,11 @@ export function render(manifest: Manifest, family: Family, data: Data) {
   return { family, width, height, image, findings };
 }
 
-function oversizedWidgets(manifest: unknown): Issue | undefined {
-  const widgets = (manifest as { widgets?: unknown } | null)?.widgets;
-  if (!widgets || typeof widgets !== "object") return;
-  for (const [family, root] of Object.entries(widgets)) {
-    if (family === "background") continue;
-    const issue = oversized(root, "widgets." + family);
-    if (issue) return issue;
-  }
-}
-function packaged(files: unknown) {
-  if (!Array.isArray(files)) return;
-  const content = files.find(f => f?.path === "orbit.json")?.content;
-  try {
-    return typeof content === "string" ? JSON.parse(content)?.manifest : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 type Input = { files?: unknown; manifest?: unknown; data?: unknown; families?: readonly string[]; now?: string; locale?: string };
 export function preview({ files, manifest, data, families, now, locale }: Input) {
   const issues: Issue[] = [];
   const previews: ReturnType<typeof render>[] = [];
-  const tooLarge = oversizedWidgets(files === undefined ? manifest : packaged(files));
-  if (tooLarge) issues.push(tooLarge);
-  else if ((files === undefined) === (manifest === undefined)) issues.push({ path: "manifest", message: "pass either files or manifest" });
+  if ((files === undefined) === (manifest === undefined)) issues.push({ path: "manifest", message: "pass either files or manifest" });
   else if (files !== undefined) {
     const pkg = assemblePackage(files);
     issues.push(...pkg.issues);

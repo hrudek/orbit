@@ -232,11 +232,10 @@ function nested(component: Record<string, unknown>): [string, unknown][] {
   return found;
 }
 
-// The same limits as the widget preview: a component tree (the layout or one widget family) nests at most 12 levels
-// and holds at most 400 components.
-export const treeLimits = { depth: 12, nodes: 400 };
+// A component tree (the layout or one widget family) nests at most 12 levels and holds at most 400 components.
+const treeLimits = { depth: 12, nodes: 400 };
 
-export function oversized(root: unknown, path: string): Issue | undefined {
+function oversized(root: unknown, path: string): Issue | undefined {
   const pending: [unknown, string, number][] = [[root, path, 1]];
   let nodes = 0;
   while (pending.length) {
