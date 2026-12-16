@@ -3,7 +3,7 @@ import { template, type Data } from "./data.js";
 import { contrast, type Finding } from "./findings.js";
 import { advance, decompress, glyphs, width } from "./font.js";
 import { align, type Box, type Fill, type Rect } from "./layout.js";
-import { mix, raster, type Paint, type RGB } from "./raster.js";
+import { inside, mix, raster, type Paint, type RGB } from "./raster.js";
 
 const palette: Record<string, string> = {
   primary: "#ffffff", secondary: "#a1a1aa", tertiary: "#62626b", white: "#ffffff", black: "#000000",
@@ -19,6 +19,19 @@ const centerY = (r: Rect) => r.y + r.h / 2;
 export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint: string, data: Data,
                      findings: Finding[], accessory: boolean, circular: boolean) {
   const canvas = raster(bounds.w, bounds.h);
+  const corner = circular ? bounds.w / 2 : accessory ? 0 : 22;
+  const visible = (x: number, y: number) => inside(bounds, corner, x, y);
+  // Text and icons cut by the widget's rounded or circular mask.
+  function masked(box: Box, ink: { covered: number; hidden: number }) {
+    if (ink.hidden / Math.max(1, ink.covered) > 0.01) findings.push({
+      rule: "widget-mask", severity: "warning", path: box.path, maskedPixels: ink.hidden, inkPixels: ink.covered,
+    });
+  }
+  const tally = () => ({ covered: 0, hidden: 0 });
+  const add = (sum: { covered: number; hidden: number }, part: { covered: number; hidden: number }) => {
+    sum.covered += part.covered;
+    sum.hidden += part.hidden;
+  };
   function color(name: string): RGB {
     const key = name === "tint" ? tint : name;
     const hex = palette[key] ?? key;
@@ -48,6 +61,7 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
     const bold = ["bold", "heavy", "black"].includes(font.weight);
     const threshold = font.size >= (bold ? 14 : 18) ? 3 : 4.5;
     let ratio = 21;
+    const ink = tally();
     lines.forEach((line, i) => {
       let x = r.x + align(box.node.alignment ?? "leading", "w") * (r.w - width(font, line));
       const y = r.y + (i + 0.5) * lineHeight;
@@ -56,11 +70,12 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
         if (c.trim()) {
           ratio = Math.min(ratio, contrast(canvas.sample(x + step / 2, y), fg, opacity));
           const natural = advance({ ...font, monospacedDigit: false, design: "default" }, c);
-          canvas.path(paths[c] ?? paths["?"], x + (step - natural) / 2, y + font.size * 0.36, scale, -scale, fg, opacity);
+          add(ink, canvas.path(paths[c] ?? paths["?"], x + (step - natural) / 2, y + font.size * 0.36, scale, -scale, fg, opacity, visible));
         }
         x += step;
       }
     });
+    masked(box, ink);
     if (ratio < threshold) findings.push({ rule: "low-contrast", severity: "warning", path: box.path, ratio, threshold });
   }
   function visit(box: Box, inherited: RGB, alpha: number) {
@@ -74,10 +89,12 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
       const name = template(data, node.name!);
       const variants = icon(name) ?? icon(node.fallback ?? "question") ?? icon("question")!;
       const layers = variants[node.weight ?? "regular"] ?? variants.regular ?? variants.fill;
+      const ink = tally();
       for (const layer of layers) {
         const role = (node.colors as Record<string, string>)?.[layer.role];
-        canvas.path(layer.d, r.x, r.y, r.w / catalog.grid, r.h / catalog.grid, role ? color(role) : fg, layer.opacity * opacity);
+        add(ink, canvas.path(layer.d, r.x, r.y, r.w / catalog.grid, r.h / catalog.grid, role ? color(role) : fg, layer.opacity * opacity, visible));
       }
+      masked(box, ink);
     }
     if (node.type === "symbol") {
       canvas.rect(r, r.h / 4, fg, opacity * 0.32);
@@ -112,5 +129,5 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
     for (const child of box.children) visit(child, fg, opacity);
   }
   visit(root, color("primary"), 1);
-  return canvas.png(circular ? bounds.w / 2 : accessory ? 0 : 22);
+  return canvas.png(corner);
 }

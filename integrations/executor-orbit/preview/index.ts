@@ -57,25 +57,58 @@ export function render(manifest: Manifest, family: Family, data: Data) {
   const root = place(layout(node, path, data, proposal), inset, inset);
   const findings: Finding[] = [];
   geometry(root, bounds, findings);
+  // Larger type also squeezes fixed-size siblings, so every text that is cut only there is reported.
   function checkDynamicType(box: Box) {
     if (box.node.opacity === 0) return;
-    if (box.text?.truncated && !box.node.size && !findings.some(f => f.path === box.path && f.rule === "text-truncated")) {
-      findings.push(truncation(box, 2));
+    if (box.text?.truncated && !findings.some(f => f.path === box.path && f.rule === "text-truncated")) {
+      findings.push(truncation(box, "xxxLarge"));
     }
     box.children.forEach(checkDynamicType);
   }
-  checkDynamicType(layout(node, path, data, proposal, 2));
+  checkDynamicType(layout(node, path, data, proposal, "xxxLarge"));
   const bg = manifest.widgets.background;
   const fill = typeof bg === "object" && "wallpaper" in bg ? bg.fallback : bg;
   const image = draw(root, bounds, fill, manifest.tint, data, findings, accessory, family === "accessoryCircular");
   return { family, width, height, image, findings };
 }
 
+// Validation and layout grow quickly with nesting, so oversized trees stop before either runs.
+export const limits = { depth: 12, nodes: 400 };
+function oversized(manifest: unknown): Issue | undefined {
+  const widgets = (manifest as { widgets?: unknown } | null)?.widgets;
+  if (!widgets || typeof widgets !== "object") return;
+  for (const [family, root] of Object.entries(widgets)) {
+    const pending: [unknown, string, number][] = [[root, "widgets." + family, 1]];
+    let nodes = 0;
+    while (pending.length) {
+      const [node, path, depth] = pending.pop()!;
+      if (!node || typeof node !== "object") continue;
+      if (depth > limits.depth) return { path, message: `nests deeper than ${limits.depth} levels; flatten the layout` };
+      if (++nodes > limits.nodes) return { path: "widgets." + family, message: `has more than ${limits.nodes} components` };
+      const { children, cases, default: fallback } = node as Node;
+      if (Array.isArray(children)) children.forEach((c, i) => pending.push([c, `${path}.children[${i}]`, depth + 1]));
+      if (cases && typeof cases === "object") for (const [k, c] of Object.entries(cases)) pending.push([c, `${path}.cases.${k}`, depth + 1]);
+      if (fallback) pending.push([fallback, path + ".default", depth + 1]);
+    }
+  }
+}
+function packaged(files: unknown) {
+  if (!Array.isArray(files)) return;
+  const content = files.find(f => f?.path === "orbit.json")?.content;
+  try {
+    return typeof content === "string" ? JSON.parse(content)?.manifest : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 type Input = { files?: unknown; manifest?: unknown; data?: unknown; families?: readonly string[]; now?: string };
 export function preview({ files, manifest, data, families, now }: Input) {
   const issues: Issue[] = [];
   const previews: ReturnType<typeof render>[] = [];
-  if ((files === undefined) === (manifest === undefined)) issues.push({ path: "manifest", message: "pass either files or manifest" });
+  const tooLarge = oversized(files === undefined ? manifest : packaged(files));
+  if (tooLarge) issues.push(tooLarge);
+  else if ((files === undefined) === (manifest === undefined)) issues.push({ path: "manifest", message: "pass either files or manifest" });
   else if (files !== undefined) {
     const pkg = assemblePackage(files);
     issues.push(...pkg.issues);

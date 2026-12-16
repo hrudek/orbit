@@ -10,7 +10,7 @@ export function mix(a: RGB, b: RGB, t: number): RGB {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 
-function inside(r: Rect, radius: number, x: number, y: number) {
+export function inside(r: Rect, radius: number, x: number, y: number) {
   const corner = Math.min(radius, r.w / 2, r.h / 2);
   const dx = Math.abs(x - r.x - r.w / 2) - r.w / 2 + corner;
   const dy = Math.abs(y - r.y - r.h / 2) - r.h / 2 + corner;
@@ -42,7 +42,10 @@ export function raster(width: number, height: number) {
     }
   }
 
-  function path(d: string, left: number, top: number, sx: number, sy: number, color: RGB, opacity: number) {
+  // Returns how many subpixels the path covers and how many of them fall outside `visible`.
+  function path(d: string, left: number, top: number, sx: number, sy: number, color: RGB, opacity: number,
+                visible?: (x: number, y: number) => boolean) {
+    let covered = 0, hidden = 0;
     const crossings = new Map<number, { x: number; delta: number }[]>();
     let x = 0, y = 0, startX = 0, startY = 0;
     function line(toX: number, toY: number) {
@@ -82,11 +85,16 @@ export function raster(width: number, height: number) {
       let winding = 0, from = 0;
       for (const edge of edges.sort((a, b) => a.x - b.x)) {
         const to = clamp(Math.round(edge.x), stride);
-        if (winding) for (let col = from; col < to; col++) put(col, row, color, opacity);
+        if (winding) for (let col = from; col < to; col++) {
+          put(col, row, color, opacity);
+          covered++;
+          if (visible && !visible((col + 0.5) / scale, (row + 0.5) / scale)) hidden++;
+        }
         winding += edge.delta;
         from = to;
       }
     }
+    return { covered, hidden };
   }
 
   function png(radius: number) {

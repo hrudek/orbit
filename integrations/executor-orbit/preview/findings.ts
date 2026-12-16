@@ -22,11 +22,11 @@ export function contrast(background: RGB, foreground: RGB, opacity: number) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-export function truncation(box: Box, scale = 1): Finding {
+export function truncation(box: Box, dynamicType = "large"): Finding {
   const run = box.text!;
   return {
     rule: "text-truncated", severity: "warning", path: box.path, text: run.text, rendered: run.lines.join("\n"),
-    available: run.w, required: run.natural, minScale: run.minScale, scale: run.scale, dynamicTypeScale: scale,
+    available: run.w, required: run.natural, minScale: run.minScale, scale: run.scale, dynamicType,
   };
 }
 
@@ -35,17 +35,21 @@ function baseline(box: Box) {
   return box.content.y + (text ? text.lineHeight / 2 + text.font.size * 0.36 : box.content.h / 2);
 }
 
-function sameStructure(a: Box, b: Box): boolean {
-  return a.node.type === b.node.type && a.children.length === b.children.length &&
-    a.children.every((child, i) => sameStructure(child, b.children[i]));
+// Columns count as repeated when they share types, order, text styles and icon sizes.
+function signature(box: Box): string {
+  const { type, style, size, weight, design } = box.node;
+  return [type, style, size, weight, design].join(":") + "(" + box.children.map(signature).join(",") + ")";
 }
 
 function checkRows(children: Box[], findings: Finding[]) {
-  const columns = children.filter(c => c.node.type === "vstack" && c.children.length > 1);
-  const first = columns[0];
-  for (const column of columns.slice(1)) {
-    if (!sameStructure(column, first)) continue;
-    column.children.forEach((row, i) => {
+  const groups = new Map<string, Box[]>();
+  for (const column of children.filter(c => c.node.type === "vstack" && c.children.length > 1)) {
+    const key = signature(column);
+    groups.set(key, [...groups.get(key) ?? [], column]);
+  }
+  for (const [first, ...columns] of groups.values()) {
+    if (columns.length < 2) continue;
+    for (const column of columns) column.children.forEach((row, i) => {
       const ref = first.children[i];
       const delta = Math.abs(baseline(ref) - baseline(row));
       if (delta > 1 || Math.abs(ref.h - row.h) > 1) findings.push({
@@ -54,6 +58,35 @@ function checkRows(children: Box[], findings: Finding[]) {
       });
     });
   }
+}
+
+// What a subtree draws: text, icons, shapes and stack backgrounds, at their offset positions.
+function ink(box: Box): Rect[] {
+  if (box.node.type === "spacer" || box.node.opacity === 0) return [];
+  const own = box.node.background ? [box] : box.children.length ? [] : [box.content];
+  return [...own, ...box.children.flatMap(ink)].filter(r => r.w > 0 && r.h > 0);
+}
+
+function overlaps(node: Box["node"], visible: Box[], findings: Finding[]) {
+  const axis = node.type === "hstack" ? "x" : "y";
+  const extent = axis === "x" ? "w" : "h";
+  // Negative spacing overlaps neighbours on purpose, by up to that amount along the stack.
+  const allowed = Math.max(0, -(node.spacing ?? 0)) + 0.5;
+  const drawn = visible.map(ink);
+  visible.forEach((child, i) => {
+    for (let j = i + 1; j < visible.length; j++) {
+      let worst: { width: number; height: number } | undefined;
+      for (const a of drawn[i]) for (const b of drawn[j]) {
+        const width = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+        const height = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+        if (width <= 0.5 || height <= 0.5) continue;
+        const along = axis === "x" ? width : height;
+        const intended = j === i + 1 && along <= allowed && along < Math.min(a[extent], b[extent]);
+        if (!intended && (!worst || width * height > worst.width * worst.height)) worst = { width, height };
+      }
+      if (worst) findings.push({ rule: "sibling-overlap", severity: "warning", path: child.path, sibling: visible[j].path, ...worst });
+    }
+  });
 }
 
 export function geometry(box: Box, bounds: Rect, findings: Finding[]) {
@@ -74,18 +107,6 @@ export function geometry(box: Box, bounds: Rect, findings: Finding[]) {
   }
   const visible = box.children.filter(c => c.node.type !== "spacer" && c.node.opacity !== 0);
   if (node.type === "hstack") checkRows(visible, findings);
-  if (node.type === "hstack" || node.type === "vstack") {
-    visible.forEach((child, i) => {
-      const a = child.node.background ? child : child.content;
-      for (const sibling of visible.slice(i + 1)) {
-        const b = sibling.node.background ? sibling : sibling.content;
-        const width = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-        const height = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-        if (width > 0.5 && height > 0.5) findings.push({
-          rule: "sibling-overlap", severity: "warning", path: child.path, sibling: sibling.path, width, height,
-        });
-      }
-    });
-  }
+  if (node.type === "hstack" || node.type === "vstack") overlaps(node, visible, findings);
   for (const c of visible) geometry(c, bounds, findings);
 }
