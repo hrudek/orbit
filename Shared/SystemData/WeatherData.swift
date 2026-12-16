@@ -159,8 +159,9 @@ public enum WeatherData {
                 if let precipitation = day.precipitation {
                     points["weather.precipitation"] = DataPoint(.number(precipitation / 100), updatedAt: report.fetchedAt, expiresAt: end)
                 }
-                if let sunrise = day.sunrise { points["weather.sunrise"] = DataPoint(.date(sunrise), updatedAt: report.fetchedAt, expiresAt: end) }
-                if let sunset = day.sunset { points["weather.sunset"] = DataPoint(.date(sunset), updatedAt: report.fetchedAt, expiresAt: end) }
+                for (event, time) in sunEvents(on: day) {
+                    points["weather.\(event.rawValue)"] = DataPoint(.date(time), updatedAt: report.fetchedAt, expiresAt: end)
+                }
             }
         }
         points.merge(hourlyPoints(report, at: date, timeZone: timeZone, locale: locale)) { $1 }
@@ -185,14 +186,22 @@ public enum WeatherData {
         }
     }
 
+    private static func sunEvents(on day: WeatherReport.Day) -> [(SunEvent, Date)] {
+        if day.sunrise == day.start && day.sunset == day.start { return [] }
+        var events: [(SunEvent, Date)] = []
+        if let sunrise = day.sunrise { events.append((.sunrise, sunrise)) }
+        if let sunset = day.sunset { events.append((.sunset, sunset)) }
+        return events
+    }
+
     static func hourlyPoints(_ report: WeatherReport, at date: Date, timeZone: TimeZone, locale: Locale) -> [String: DataPoint] {
         let hours = report.hours.drop(while: { $0.start.addingTimeInterval(3600) <= date }).prefix(forecastColumns)
-        guard let current = hours.first, current.start <= date, let last = hours.last else { return [:] }
+        guard let current = hours.first, current.start <= date else { return [:] }
         var columns = hours.map { Column(start: $0.start, hour: $0, sun: nil) }
         var expiry = current.start.addingTimeInterval(3600)
         for day in report.days {
-            for (event, time) in [(SunEvent.sunrise, day.sunrise), (.sunset, day.sunset)] {
-                guard let time, time > date, time < last.start, let hour = hours.last(where: { $0.start <= time }) else { continue }
+            for (event, time) in sunEvents(on: day) where time > date {
+                guard let hour = hours.last(where: { $0.start <= time }), time < hour.start.addingTimeInterval(3600) else { continue }
                 columns.append(Column(start: time, hour: hour, sun: event))
                 expiry = min(expiry, time)
             }

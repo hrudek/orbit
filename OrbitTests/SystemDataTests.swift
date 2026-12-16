@@ -366,6 +366,55 @@ struct WeatherDataTests {
         #expect(Self.texts(morning, "icon")[3] == "weather.sunrise")
     }
 
+    @Test func sunsetInTheLastAvailableHourUsesThatHoursTemperature() {
+        var report = Self.hourlyReport()
+        let sunset = Fixtures.date("2026-12-17T23:58:00+01:00")
+        report.days[1].sunset = sunset
+        let evening = Self.columns(at: "2026-12-17T20:30:00+01:00", in: report)
+        #expect(Self.texts(evening, "time") == ["20", "21", "22", "23", "23:58", "–"])
+        #expect(evening["weather.hour5.temperature"]?.value == .number(47))
+        let last = Self.columns(at: "2026-12-17T23:57:00+01:00", in: report)
+        #expect(Self.texts(last, "time") == ["23", "23:58", "–", "–", "–", "–"])
+        #expect(last["weather.hour1.time"]?.expiresAt == sunset)
+        let past = Self.columns(at: "2026-12-17T23:59:00+01:00", in: report)
+        #expect(Self.texts(past, "time") == ["23", "–", "–", "–", "–", "–"])
+    }
+
+    @Test func sunsetOnTheHourFollowsItsHourColumn() {
+        var report = Self.hourlyReport()
+        report.days[1].sunset = Fixtures.date("2026-12-17T23:00:00+01:00")
+        let points = Self.columns(at: "2026-12-17T22:30:00+01:00", in: report)
+        #expect(Self.texts(points, "time") == ["22", "23", "23:00", "–", "–", "–"])
+        #expect(points["weather.hour3.icon"]?.value == .text("weather.sunset"))
+        #expect(points["weather.hour3.temperature"]?.value == .number(47))
+    }
+
+    @Test func noSunEventOrAnEventBeyondTheForecastAddsNoColumns() {
+        var report = Self.hourlyReport()
+        report.days[1].sunrise = nil
+        report.days[1].sunset = nil
+        let morning = Self.columns(at: "2026-12-17T06:00:00+01:00", in: report)
+        #expect(Self.texts(morning, "time") == ["6", "7", "8", "9", "10", "11"])
+        report.days[1].sunset = Fixtures.date("2026-12-18T00:00:00+01:00")
+        let evening = Self.columns(at: "2026-12-17T22:30:00+01:00", in: report)
+        #expect(Self.texts(evening, "time") == ["22", "23", "–", "–", "–", "–"])
+    }
+
+    @Test func simultaneousSunriseAndSunsetAtMidnightAreIgnored() {
+        var report = Self.hourlyReport()
+        let midnight = report.days[1].start
+        report.days[1].sunrise = midnight
+        report.days[1].sunset = midnight
+        let evening = Self.columns(at: "2026-12-16T22:30:00+01:00", in: report)
+        #expect(Self.texts(evening, "time") == ["22", "23", "0", "1", "2", "3"])
+        let points = WeatherData.points(report, at: midnight)
+        #expect(points["weather.sunrise"] == nil)
+        #expect(points["weather.sunset"] == nil)
+        report.days[1].sunset = nil
+        let sunrise = Self.columns(at: "2026-12-16T22:30:00+01:00", in: report)
+        #expect(sunrise["weather.hour4.icon"]?.value == .text("weather.sunrise"))
+    }
+
     @Test func morningHoursOmitLeadingZeroesAndUseLocalDayPeriods() {
         var report = Self.hourlyReport()
         report.days[1].sunrise = Fixtures.date("2026-12-17T06:05:00+01:00")
