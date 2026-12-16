@@ -904,7 +904,7 @@ Answer each with yes before you deploy; fix and preview again on any no.
 2. Does `tools.orbit.validate` report no issues?
 3. Did you look at every family's PNG from `tools.orbit.preview`, with long sample values and with empty and
    missing data? The preview draws the large phones only: does each row also fit the smallest canvases
-   (158 × 158 small, 338 × 158 medium), 12 pt narrower?
+   (158 × 158 small, 338 × 158 medium)? That is 12 pt narrower for small and 26 pt narrower for medium.
 4. Are there zero findings except `sf-symbol-approximate`?
 5. Is the root pinned top leading, with one leading edge in each column?
 6. Are repeated columns flush left and right, with aligned rows?
