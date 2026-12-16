@@ -20,7 +20,8 @@ test("two spacers share the remainder after fixed text and gaps", () => {
 test("infinite frame accepts horizontal proposal and aligns padded content at trailing edge", () => {
   const box = measure({ ...label, padding: 3, frame: { maxWidth: "infinity", alignment: "trailing" } });
   assert.equal(box.w, 100);
-  assert.equal(box.h, 12 * 1.2 + 6);
+  // A 12 pt SF line is 14.32 pt, rounded up to 3x pixels.
+  assert.ok(Math.abs(box.h - (43 / 3 + 6)) < 1e-9);
   assert.equal(box.content.x, 100 - ideal - 3);
   assert.equal(measure({ ...label, expand: "vertical" }).w, ideal);
   assert.equal(measure({ ...label, expand: "vertical" }).h, 50);
@@ -82,4 +83,39 @@ test("Dynamic Type grows large styles less than small ones", () => {
   assert.equal(at("caption2", "xxxLarge") / at("caption2", "large"), 17 / 11);
   assert.equal(at("largeTitle", "xxxLarge") / at("largeTitle", "large"), 40 / 34);
   assert.equal(layout({ type: "text", size: 13, text: "A" }, "root", {}, { w: 500, h: 500 }, "xxxLarge").text!.font.size, 13);
+});
+
+test("a switch matches Swift's raw value text: plain number description and ISO 8601 date", () => {
+  const pick = (data: Record<string, string | number>, value: string, key: string) => layout({
+    type: "switch", value, cases: { [key]: { ...label, text: "case" } }, default: { ...label, text: "default" },
+  }, "root", data, { w: 100, h: 50 }).children[0].text?.text;
+  assert.equal(pick({ "weather.temperature": 9.5, "@locale": "de-DE" }, "weather.temperature", "9.5"), "case");
+  assert.equal(pick({ "weather.temperature": 9 }, "weather.temperature", "9"), "case");
+  assert.equal(pick({ "calendar.next.start": "2026-12-16T16:30:00+01:00" }, "calendar.next.start", "2026-12-16T15:30:00Z"), "case");
+  assert.equal(pick({ "health.steps.today": 0.00001 }, "health.steps.today", "1e-05"), "case");
+  // Whole numbers up to 2^53 either way read as digits, like #139's MiniAppNode.Switch.
+  for (const [value, key] of [[2 ** 53, "9007199254740992"], [-(2 ** 53), "-9007199254740992"], [-0, "0"],
+    [1e15, "1000000000000000"], [2 ** 53 + 2, "9.007199254740994e+15"], [1e16, "1e+16"]] as const) {
+    assert.equal(pick({ "state.n": value }, "state.n", key), "case", key);
+  }
+});
+
+test("the selected switch case's layoutPriority reaches the stack unless the switch sets its own", () => {
+  const long = { type: "text", size: 12, text: "A long label that wants room", lineLimit: 1 };
+  const row = (second: Node) => measure({ type: "hstack", spacing: 0, children: [long, second] }, 160);
+  const plain = { ...long, text: "Priority label here", layoutPriority: 2 };
+  const switched = { type: "switch", value: "x", cases: {}, default: plain };
+  assert.equal(row(switched).children[1].w, row(plain).children[1].w);
+  assert.equal(row({ ...switched, layoutPriority: 0 }).children[1].w, row({ ...plain, layoutPriority: 0 }).children[1].w);
+});
+
+test("a one-line text shares an HStack equally with spacers, like the device", () => {
+  // test/probes/spacer.miniapp.json in the Widget renders workflow draws the same rows in 140 pt as
+  // "Dezem…", "Deze…  12" and "Dez…".
+  const month = { type: "text", size: 15, weight: "semibold", text: "Dezember 2026", lineLimit: 1 };
+  const row = (...children: Node[]) => measure({ type: "hstack", spacing: 0, children }, 140).children
+    .map(c => c.text?.lines[0]).filter(Boolean);
+  assert.deepEqual(row(month, spacer), ["Dezem…"]);
+  assert.deepEqual(row(month, { type: "spacer" }, { type: "text", size: 15, text: "12", lineLimit: 1 }), ["Deze…", "12"]);
+  assert.deepEqual(row(spacer, month, spacer), ["Dez…"]);
 });

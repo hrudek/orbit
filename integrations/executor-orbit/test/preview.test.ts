@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { decode } from "fast-png";
 import { bindings, format, samples, template } from "../preview/data.js";
-import { preview, render, sizes } from "../preview/index.js";
+import { preview, render, sizes, source } from "../preview/index.js";
 import { layout } from "../preview/layout.js";
 import { reference } from "./reference.js";
 
@@ -208,12 +208,13 @@ test("a truncation at larger type is reported even when a dynamic sibling causes
 test("deep or huge trees fail fast with an issue", () => {
   let node: object = { type: "text", text: "Hi" };
   for (let i = 0; i < 400; i++) node = { type: "vstack", children: [node] };
-  const started = Date.now();
+  const started = process.cpuUsage();
   const deep = preview({ manifest: { ...reference, widgets: { systemSmall: node } } });
   assert.match(deep.issues[0].message, /deeper than 12/);
   const wide = preview({ manifest: { ...reference, widgets: { systemSmall: { type: "vstack", children: Array.from({ length: 500 }, () => ({ type: "spacer" })) } } } });
   assert.match(wide.issues[0].message, /more than 400/);
-  assert.ok(Date.now() - started < 1000);
+  const { user, system } = process.cpuUsage(started);
+  assert.ok(user + system < 1e6, `${(user + system) / 1000} ms CPU`);
 });
 
 test("a deep pre-2.3 layout previews, one deeper than Orbit reads gives an issue", () => {
@@ -232,17 +233,218 @@ test("the locale formats dates, numbers, durations and units like the device", (
     "{health.steps.progress:percent}|{health.workout.last.distance:unit}|{weather.temperature}|{weather.temperature:unit}";
   const at = (locale: string) => template(samples({}, values, values["date.now"], locale), text).split("|");
   assert.deepEqual(at("de-DE"), ["Mittwoch", "16.12.2026", "16:25", "6.843", "7 Std., 32 Min.", "68\u00a0%", "4,2 km", "10", "10 °C"]);
-  assert.deepEqual(at("en-US"), ["Wednesday", "12/16/2026", "4:25 PM", "6,843", "7 hr, 32 min", "68%", "2.61 mi", "10", "49 °F"]);
+  assert.deepEqual(at("en-US"), ["Wednesday", "12/16/2026", "4:25\u202fPM", "6,843", "7 hr, 32 min", "68%", "2.61 mi", "10", "49 °F"]);
   assert.match(preview({ manifest: weather, locale: "no such locale!" }).issues[0].path, /locale/);
+});
+
+test("numbers round ties to even like Foundation, weather temperatures half up, AM/PM after a narrow space", () => {
+  const data = samples({}, { "weather.temperature": 2.5 }, "2026-12-16T15:25:00Z", "en-US");
+  assert.deepEqual([format(data, 2.5, "number"), format(data, 3.5, "number"), format(data, 0.685, "percent"),
+    format(data, 1.25, "decimal"), format(data, 0.125, "plain"), format(data, "weather.temperature", "number")],
+  ["2", "4", "68%", "1.2", "0.125", "3"]);
+  assert.equal(format(data, "date.now"), "12/16/2026, 4:25\u202fPM");
 });
 
 test("a valid tree near the limits previews every family quickly", () => {
   const branch = (depth: number): object => depth === 0 ? { type: "text", text: "Hi there", size: 11, lineLimit: 1 }
     : { type: depth % 2 ? "hstack" : "vstack", children: [branch(depth - 1), { type: "spacer" }, branch(depth - 1)] };
   const tree = branch(7);
-  const started = Date.now();
+  // CPU time of this process, so parallel test files on a busy runner do not count; an exponential layout
+  // would take minutes. This tree takes 1.5 to 2.3 s warm and up to 3.9 s on a cold first run at load 20.
+  const started = process.cpuUsage();
   const result = preview({ manifest: { ...reference, widgets: Object.fromEntries(Object.keys(sizes).map(f => [f, tree])) } });
+  const { user, system } = process.cpuUsage(started);
   assert.deepEqual(result.issues, []);
   assert.equal(result.previews.length, 6);
-  assert.ok(Date.now() - started < 3000, `${Date.now() - started} ms`);
+  assert.ok(user + system < 5e6, `${(user + system) / 1000} ms CPU`);
+});
+
+test("undeclared families fall back like MiniAppWidgets.layout(for:): large to medium to small, the rest to a placeholder", () => {
+  const text = (t: string) => ({ type: "text", text: t });
+  const app = (widgets: object) => ({ tint: "blue", name: "Probe", symbol: "ruler", widgets });
+  const used = (widgets: object, family: keyof typeof sizes) => {
+    const { path, node } = source(app(widgets), family, samples());
+    return path + ":" + (node.type === "text" ? node.text : node.children!.map(c => c.type).join("+"));
+  };
+  assert.equal(used({ systemSmall: text("s") }, "systemLarge"), "widgets.systemSmall:s");
+  assert.equal(used({ systemSmall: text("s") }, "systemMedium"), "widgets.systemSmall:s");
+  assert.equal(used({ systemSmall: text("s"), systemMedium: text("m") }, "systemLarge"), "widgets.systemMedium:m");
+  // Nothing falls back to a larger family or from a Home Screen family to the Lock Screen.
+  assert.equal(used({ systemLarge: text("l") }, "systemSmall"), "widgets.systemSmall:symbol+text");
+  assert.equal(used({ systemLarge: text("l") }, "systemMedium"), "widgets.systemMedium:symbol+text");
+  assert.equal(used({ systemSmall: text("s") }, "accessoryCircular"), "widgets.accessoryCircular:symbol");
+  assert.equal(used({ systemSmall: text("s") }, "accessoryRectangular"), "widgets.accessoryRectangular:symbol");
+  assert.equal(used({ systemSmall: text("s") }, "accessoryInline"), "widgets.accessoryInline:symbol+text");
+});
+
+// Device numbers below come from the Widget renders workflow at 3x for test/probes/metrics.miniapp.json.
+const probe = read("test/probes/metrics.miniapp.json");
+function inkRows(png: ReturnType<typeof decode>, [x0, x1, y0, y1]: number[]) {
+  const rows: number[] = [];
+  for (let y = y0 * 2; y < y1 * 2; y++) for (let x = x0 * 2; x < x1 * 2; x++) {
+    const i = (y * png.width + x) * png.channels;
+    if (png.data[i] + png.data[i + 1] + png.data[i + 2] > 450) { rows.push(y / 2); break; }
+  }
+  return [rows[0], rows.at(-1)! + 0.5];
+}
+const layoutOf = (node: object, [w, h]: number[]) => layout(node as Parameters<typeof layout>[0], "w", samples(), { w: w - 32, h: h - 32 });
+
+test("minScale shrinks text to the proposed height like SwiftUI, and a shrunk hero is reported", () => {
+  const [small] = preview({ manifest: probe, families: ["systemSmall"] }).previews;
+  const png = decode(Buffer.from(small.image.data, "base64"));
+  // The 48 pt countdown gets 39 pt of height in the stack and draws at about 34 pt, as on the device.
+  for (const [rect, device] of [[[20, 45, 60, 115], [84, 108.33]], [[55, 100, 95, 115], [100.67, 111.33]],
+    [[20, 100, 116, 132], [119.33, 130.67]], [[20, 100, 133, 150], [137.33, 146.67]]]) {
+    inkRows(png, rect).forEach((row, i) => assert.ok(Math.abs(row - device[i]) <= 1, `${rect}: ${row} vs ${device[i]}`));
+  }
+  const scaled = small.findings.find(f => f.rule === "text-scaled")!;
+  assert.equal(scaled.severity, "warning");
+  assert.ok(Math.abs(Number(scaled.size) - 33.8) < 0.5 && scaled.requested === 48);
+  // Short frames: 40 pt in 30 pt of height, 20 pt at minScale 0.9 in 10 pt (unreachable: minimum scale),
+  // 20 pt at minScale 0.8 in 20 pt. Device digit heights: 18.33, 12.67 and 12 pt.
+  const root = layoutOf(probe.widgets.systemMedium, sizes.systemMedium);
+  const size = (i: number) => root.children[i].children[0].text!.font.size;
+  assert.deepEqual([size(0), size(1), size(2)].map(n => Math.round(n * 10) / 10), [25.1, 18, 16.8]);
+});
+
+test("text frames use SF Pro's line height rounded up to device pixels", () => {
+  const root = layoutOf(probe.widgets.systemLarge, sizes.systemLarge);
+  // Measured background bands of 11, 13, 15, 17, 20, 22, 28, 34 and 48 pt rows on the device.
+  const device = [13.33, 15.67, 18, 20.33, 24, 26.33, 33.67, 40.67, 57.33];
+  root.children.forEach((row, i) => assert.ok(Math.abs(row.h - device[i]) < 0.01, `${row.h} vs ${device[i]}`));
+});
+
+test("Lock Screen contrast uses the vibrant rendering, where pure red on black is a dark gray", () => {
+  const red = { type: "text", text: "Alarm", size: 15, color: "#FF0000" };
+  const app = { ...reference, widgets: { accessoryRectangular: red, systemSmall: red } } as never;
+  const lock = render(app, "accessoryRectangular", samples()).findings.find(f => f.rule === "low-contrast");
+  assert.ok(lock && Math.abs(Number(lock.ratio) - 1.74) < 0.05, JSON.stringify(lock));
+  assert.ok(!render(app, "systemSmall", samples()).findings.some(f => f.rule === "low-contrast"));
+});
+
+test("overflow and overlap use the painted bounds of gauges and circles", () => {
+  const gauge = { type: "gauge", value: 1, goal: 2, text: "1", frame: { width: 70, height: 70 }, offset: { x: 68 } };
+  assert.ok(rules(widget(gauge)).includes("widget-overflow"));
+  // A circle draws as a 10 pt dot centered in its 90 pt frame; the label overlaps only the empty frame.
+  const dot = { type: "shape", shape: "circle", frame: { width: 90, height: 10 } };
+  const label = { type: "text", text: "Label", size: 13, offset: { x: -35 } };
+  assert.ok(!rules(widget({ type: "hstack", spacing: 0, children: [dot, label] })).includes("sibling-overlap"));
+  assert.ok(rules(widget({ type: "hstack", spacing: 0, children: [dot, { ...label, offset: { x: -45 } }] })).includes("sibling-overlap"));
+});
+
+test("rows compare nested marks across columns, and a circle overlaps only where it is drawn", () => {
+  const column = (dy: number) => ({ type: "vstack", children: [{ type: "text", text: "A", size: 13 },
+    { type: "zstack", frame: { height: 24 }, children: [{ type: "icon", name: "star", size: 12, offset: { y: dy } }] }] });
+  const shifted = widget({ type: "hstack", children: [column(0), column(6), column(0)] });
+  assert.deepEqual(shifted.findings.filter(f => f.rule === "misaligned-row").map(f => f.path),
+    ["widgets.systemSmall.children[1].children[1].children[0]"]);
+  assert.ok(!rules(widget({ type: "hstack", children: [column(0), column(0), column(0)] })).includes("misaligned-row"));
+  // An 80×12 circle draws a 12 pt dot ending at x 46; the square after it starts at 60.
+  const gap = widget({ type: "hstack", spacing: 0, children: [{ type: "shape", shape: "circle", frame: { width: 80, height: 12 } },
+    { type: "shape", shape: "rectangle", frame: { width: 12, height: 12 }, offset: { x: -20 } }] });
+  assert.ok(!rules(gap).includes("sibling-overlap"));
+});
+
+test("content that a later opaque ZStack layer covers is reported as hidden", () => {
+  const text = { type: "text", text: "Hello", size: 15 };
+  const cover = { type: "shape", shape: "rectangle", fill: "#000000" };
+  assert.deepEqual(widget({ type: "zstack", children: [text, cover] }).findings.filter(f => f.rule === "hidden-content").map(f => f.path),
+    ["widgets.systemSmall.children[0]"]);
+  assert.ok(!rules(widget({ type: "zstack", children: [cover, text] })).includes("hidden-content"));
+  assert.ok(!rules(widget({ type: "zstack", children: [text, { ...cover, opacity: 0.5 }] })).includes("hidden-content"));
+});
+
+test("a gauge draws the system's 58 pt capacity ring, centered like on the device", () => {
+  const app = { ...reference, widgets: { accessoryCircular: { type: "gauge", value: 1, goal: 2, symbol: "figure.walk" } } } as never;
+  const png = decode(Buffer.from(render(app, "accessoryCircular", samples()).image.data, "base64"));
+  const lit: number[] = [];
+  const y = png.height / 2;
+  for (let x = 0; x < png.width; x++) {
+    const i = (y * png.width + x) * png.channels;
+    if (png.data[i] + png.data[i + 1] + png.data[i + 2] > 40) lit.push(x / 2);
+  }
+  // Device ring: 9 to 67 pt across the middle row of the 76 pt widget.
+  assert.ok(Math.abs(lit[0] - 9) <= 1 && Math.abs(lit.at(-1)! + 0.5 - 67) <= 1, `${lit[0]} – ${lit.at(-1)}`);
+});
+
+test("device standard previews the 6.1-inch Home Screen sizes", () => {
+  const { previews, issues } = preview({ manifest: steps, families: ["systemSmall", "systemMedium", "accessoryCircular"], device: "standard" });
+  assert.deepEqual(issues, []);
+  assert.deepEqual(previews.map(p => [p.width, p.height]), [[158, 158], [338, 158], [76, 76]]);
+  assert.deepEqual(previews.map(p => { const png = decode(Buffer.from(p.image.data, "base64")); return png.width; }), [316, 676, 152]);
+  assert.equal(preview({ manifest: steps, device: "huge" }).issues[0].path, "device");
+});
+
+test("digits and separators take SF Pro's advances in the Text and Display cuts", () => {
+  // Band widths measured on the device for test/probes/digits (13 pt ×10) and display-digits (28 pt ×4).
+  const rows = (file: string, family: keyof typeof sizes) => {
+    const app = read("test/probes/" + file + ".miniapp.json");
+    return layoutOf(app.widgets[family], sizes[family]).children.map(column => column.children.map(row => row.w));
+  };
+  const text = rows("digits", "systemLarge"), display = rows("display-digits", "systemLarge");
+  const close = (actual: number, device: number) => assert.ok(Math.abs(actual - device) <= 0.34, `${actual} vs ${device}`);
+  close(text[0][1], 59.67); close(text[1][10], 42.33); close(text[2][13], 87.33); close(text[1][8], 87);
+  close(display[0][1], 51.33); close(display[1][7], 64.67); close(display[2][6], 71.67);
+});
+
+test("huge numbers preview without failing: whole numbers to 2^53 as data, any duration as a literal or state", () => {
+  const app = { ...reference, dataBindings: ["health.steps.today"], state: { big: { kind: "number", initial: 1e20 } },
+    widgets: { systemSmall: { type: "vstack", children: [{ type: "number", value: 1e20, format: "duration", size: 13 },
+      { type: "text", text: "{state.big:duration} {health.steps.today:number}", size: 13 }] } } };
+  const result = preview({ manifest: app as never, data: { "health.steps.today": 2 ** 53 }, families: ["systemSmall"] });
+  assert.deepEqual(result.issues, []);
+  assert.equal(result.previews.length, 1);
+  assert.match(template(samples(app.state as never, {}, undefined, "en-US"), "{state.big:duration}"), /^27,777,777,777,777,\d{3} hr, \d+ min$/);
+});
+
+test("a partial image stays a warning in front of capped findings", () => {
+  const layers = [...Array.from({ length: 40 }, () => ({ type: "symbol", name: "star" })),
+    ...Array.from({ length: 25 }, () => ({ type: "shape", shape: "rectangle", fill: "#0A84FF", opacity: 0.9 })),
+    { type: "shape", shape: "rectangle", fill: "#FF0000", opacity: 0.99 }];
+  const [first] = widget({ type: "zstack", children: [...layers, ...Array.from({ length: 60 }, () => ({ type: "text", text: "x".repeat(400), size: 9 }))] }).findings;
+  assert.deepEqual([first.rule, first.severity], ["draw-budget", "warning"]);
+  const labels = { type: "vstack", children: Array.from({ length: 60 }, () => ({ type: "text", text: "x".repeat(400), size: 9 })) };
+  const capped = widget(labels).findings;
+  assert.deepEqual([capped[0].rule, capped[0].severity, capped.length], ["more-findings", "warning", 41]);
+  assert.ok(capped.every(f => [f.text, f.rendered].every(v => v === undefined || String(v).length <= 121)));
+  let deep: object = { type: "text", text: "x".repeat(400), size: 13, lineLimit: 1 };
+  for (let i = 0; i < 11; i++) deep = { type: "vstack", children: [{ type: "spacer" }, deep] };
+  const [truncated] = widget(deep).findings.filter(f => f.rule === "text-truncated");
+  assert.equal(truncated.path, "widgets.systemSmall" + ".children[1]".repeat(11));
+});
+
+test("a switch on a state key reads 12.4 as Swift does in the de-DE locale, not 12,4", () => {
+  const label = { type: "text", text: "", lineLimit: 1 };
+  const node = { type: "switch", value: "state.level", default: { ...label, text: "default" },
+    cases: { "12.4": { ...label, text: "dot" }, "12,4": { ...label, text: "comma" } } };
+  const picked = (data: object) => layout(node as never, "root", data as never, { w: 100, h: 50 }).children[0].text?.text;
+  const state = { level: { kind: "number", initial: 12.4 } };
+  assert.equal(picked(samples(state as never, {}, undefined, "de-DE")), "dot");
+  assert.equal(picked(samples(state as never, { "state.level": 12.4 }, undefined, "de-DE")), "dot");
+  assert.equal(template(samples(state as never, {}, undefined, "de-DE"), "{state.level}"), "12,4");
+});
+
+test("repeat items count toward the findings cap and the draw budget", () => {
+  const cell = { type: "zstack", children: Array.from({ length: 30 }, () => ({ type: "shape", shape: "rectangle", fill: "#0A84FF", opacity: 0.9 })) };
+  const label = { type: "text", text: "{=index} " + "x".repeat(200), size: 9 };
+  const findings = widget({ type: "zstack", children: [{ type: "repeat", count: 60, spacing: 0, item: cell }, { type: "repeat", count: 60, spacing: 0, item: label }] }).findings;
+  assert.deepEqual(findings.slice(0, 2).map(f => `${f.rule} ${f.severity}`), ["draw-budget warning", "more-findings warning"]);
+  assert.ok(findings.length <= 42);
+});
+
+test("the examples preview without findings on both canvases, apart from inline text at xxxLarge", () => {
+  const dir = "../../docs/examples/";
+  for (const file of readdirSync(dir).filter(name => name.endsWith(".json"))) {
+    const manifest = JSON.parse(readFileSync(dir + file, "utf8"));
+    // Before, on and after Christmas Eve, and in January, so the advent and calendar states are all drawn.
+    for (const now of ["2026-12-16T16:05:00+01:00", "2026-12-24T09:00:00+01:00", "2026-12-25T09:00:00+01:00", "2027-01-10T09:00:00+01:00"]) {
+      for (const device of ["max", "standard"]) {
+        for (const { family, findings } of preview({ manifest, device, now }).previews) {
+          const left = findings.filter(f => f.rule !== "sf-symbol-approximate"
+            && !(family === "accessoryInline" && f.rule === "text-truncated" && f.dynamicType === "xxxLarge"));
+          assert.deepEqual(left, [], `${file} ${now} ${device} ${family}`);
+        }
+      }
+    }
+  }
 });

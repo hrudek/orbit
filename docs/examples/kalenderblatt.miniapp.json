@@ -34,7 +34,7 @@
             },
             {
               "type": "spacer",
-              "minLength": 4
+              "minLength": 2
             },
             {
               "type": "text",
@@ -48,12 +48,13 @@
         },
         {
           "type": "spacer",
-          "minLength": 0
+          "minLength": 0,
+          "layoutPriority": -1
         },
         {
           "type": "text",
           "text": "{=day()}",
-          "size": 46,
+          "size": 34,
           "weight": "bold",
           "design": "rounded",
           "monospacedDigit": true,
@@ -72,7 +73,8 @@
         },
         {
           "type": "spacer",
-          "minLength": 0
+          "minLength": 0,
+          "layoutPriority": -1
         },
         {
           "type": "repeat",
@@ -290,7 +292,7 @@
         {
           "type": "text",
           "text": "{=weekdayName(weekday())}, {=day()}. {=monthName(month())}",
-          "size": 15,
+          "size": 13,
           "weight": "semibold",
           "lineLimit": 1,
           "minScale": 0.7

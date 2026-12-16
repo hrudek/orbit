@@ -19,13 +19,14 @@ on:
       - OrbitWidgetRenders/**
       - OrbitRenderHost/**
       - .github/orbit/widget-renders.sh
+      - .github/orbit/render-summary.py
       - .github/workflows/orbit-widget-renders.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: orbit-widget-renders-${{ github.ref }}
+  group: orbit-widget-renders-${{ github.ref }}-${{ inputs.directory || 'pull-request' }}
   cancel-in-progress: true
 
 jobs:

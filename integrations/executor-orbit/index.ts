@@ -27,11 +27,13 @@ const previewWidgets = query(
     description:
       "Preview Orbit widgets from files (as for validate) or a complete manifest. Returns issues and previews with " +
       "a PNG image and measured findings per family. Defaults to declared layouts and synthetic data. Optionally pass " +
-      "families, data (key to sample string, number or null), now (ISO date) and locale (BCP 47, default de-DE). Findings with dynamicType " +
+      "families, data (key to sample string, number or null), now (ISO date), locale (BCP 47, default de-DE) and device: \"max\" " +
+      "(default, 6.7-inch iPhones: small 170×170, medium 364×170, large 364×382 pt) or \"standard\" (6.1-inch: 158×158, " +
+      "338×158, 338×354; Lock Screen sizes stay). Findings with dynamicType " +
       "xxxLarge come from a second pass at the largest standard Dynamic Type size per text style. SF Symbols use placeholders. Stores nothing.",
     input: object({
       files: json().optional(), manifest: json().optional(), families: array(string()).optional(),
-      data: json().optional(), now: string().optional(), locale: string().optional(),
+      data: json().optional(), now: string().optional(), locale: string().optional(), device: string().optional(),
     }),
   },
   async (_ctx: Query, input) => preview(input),

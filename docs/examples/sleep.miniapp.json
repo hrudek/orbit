@@ -58,8 +58,8 @@
       "children": [
         { "type": "symbol", "name": "bed.double.fill", "style": "title3", "color": "tint" },
         { "type": "spacer" },
-        { "type": "number", "value": "health.sleep.asleep", "format": "duration", "style": "title2", "weight": "bold" },
-        { "type": "text", "text": "Avg {health.sleep.asleepAvg7d:duration}", "style": "caption", "color": "secondary", "lineLimit": 1, "minScale": 0.8 }
+        { "type": "number", "value": "health.sleep.asleep", "format": "duration", "style": "headline", "weight": "bold" },
+        { "type": "text", "text": "Avg {health.sleep.asleepAvg7d:duration}", "style": "caption", "color": "secondary", "lineLimit": 1, "minScale": 0.6 }
       ]
     },
     "accessoryRectangular": {

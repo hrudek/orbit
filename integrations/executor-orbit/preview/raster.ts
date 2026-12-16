@@ -21,6 +21,7 @@ export function raster(width: number, height: number) {
   const stride = width * scale, rows = height * scale;
   const pixels = new Uint8ClampedArray(stride * rows * 3);
   const index = (x: number, y: number) => (y * stride + x) * 3;
+  let budget = stride * rows * 16;
   function sample(x: number, y: number): RGB {
     const i = index(clamp(Math.floor(x * scale), stride - 1), clamp(Math.floor(y * scale), rows - 1));
     return [pixels[i], pixels[i + 1], pixels[i + 2]];
@@ -30,10 +31,12 @@ export function raster(width: number, height: number) {
     for (let k = 0; k < 3; k++) pixels[i + k] += (color[k] - pixels[i + k]) * opacity;
   }
   function rect(r: Rect, radius: number, paint: Paint, opacity: number, mask?: (x: number, y: number) => boolean) {
-    const endX = clamp(Math.round((r.x + r.w) * scale), stride);
-    const endY = clamp(Math.round((r.y + r.h) * scale), rows);
-    for (let y = clamp(Math.round(r.y * scale), rows); y < endY; y++) {
-      for (let x = clamp(Math.round(r.x * scale), stride); x < endX; x++) {
+    const startX = clamp(Math.round(r.x * scale), stride), endX = clamp(Math.round((r.x + r.w) * scale), stride);
+    const startY = clamp(Math.round(r.y * scale), rows), endY = clamp(Math.round((r.y + r.h) * scale), rows);
+    budget -= Math.max(0, endX - startX) * Math.max(0, endY - startY);
+    if (budget < 0) return;
+    for (let y = startY; y < endY; y++) {
+      for (let x = startX; x < endX; x++) {
         const px = (x + 0.5) / scale, py = (y + 0.5) / scale;
         if ((!radius || inside(r, radius, px, py)) && (!mask || mask(px, py))) {
           put(x, y, typeof paint === "function" ? paint(px, py) : paint, opacity);
@@ -112,5 +115,5 @@ export function raster(width: number, height: number) {
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
     return { type: "image", mimeType: "image/png", data: btoa(binary) };
   }
-  return { rect, path, sample, png };
+  return { rect, path, sample, png, exhausted: () => budget < 0 };
 }

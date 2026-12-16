@@ -43,9 +43,9 @@
           ],
           "layoutPriority": 1
         },
-        {"type": "spacer", "minLength": 0},
+        {"type": "spacer", "minLength": 0, "layoutPriority": -1},
         {"type": "text", "text": "{calendar.next.start:weekday}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "when": "=has('calendar.next.title')"},
-        {"type": "spacer", "minLength": 4},
+        {"type": "spacer", "minLength": 4, "layoutPriority": -1},
         {
           "type": "hstack",
           "when": "=has('calendar.next.title')",
@@ -103,7 +103,7 @@
                   "spacing": 0,
                   "children": [
                     {"type": "text", "text": "{date.now:weekday}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#D20F39"},
-                    {"type": "text", "text": "{date.now:date}", "size": 20, "weight": "bold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.7}
+                    {"type": "text", "text": "{date.now:date}", "size": 16, "weight": "bold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.7}
                   ],
                   "layoutPriority": 1
                 },
@@ -114,7 +114,7 @@
             {
               "type": "vstack",
               "alignment": "leading",
-              "spacing": 8,
+              "spacing": 6,
               "frame": {"maxWidth": "infinity", "alignment": "topLeading"},
               "children": [
                 {
@@ -266,7 +266,7 @@
               "alignment": "top",
               "spacing": 8,
               "children": [
-                {"type": "shape", "shape": "capsule", "fill": "#1E66F5", "frame": {"width": 4, "height": 50}},
+                {"type": "shape", "shape": "capsule", "fill": "#1E66F5", "frame": {"width": 4, "height": 52}},
                 {
                   "type": "vstack",
                   "alignment": "leading",
@@ -295,7 +295,7 @@
               "alignment": "top",
               "spacing": 8,
               "children": [
-                {"type": "shape", "shape": "capsule", "fill": "#1E66F5", "frame": {"width": 4, "height": 50}},
+                {"type": "shape", "shape": "capsule", "fill": "#1E66F5", "frame": {"width": 4, "height": 52}},
                 {
                   "type": "vstack",
                   "alignment": "leading",
@@ -324,7 +324,7 @@
               "alignment": "top",
               "spacing": 8,
               "children": [
-                {"type": "shape", "shape": "capsule", "fill": "#1E66F5", "frame": {"width": 4, "height": 50}},
+                {"type": "shape", "shape": "capsule", "fill": "#1E66F5", "frame": {"width": 4, "height": 52}},
                 {
                   "type": "vstack",
                   "alignment": "leading",
@@ -351,7 +351,7 @@
             {"type": "text", "text": "Kalender in Orbit freigeben", "size": 15, "weight": "semibold", "lineLimit": 2, "color": "#5C5F77", "when": "=not has('calendar.today.count')", "layoutPriority": 1}
           ]
         },
-        {"type": "spacer", "minLength": 0},
+        {"type": "spacer", "minLength": 0, "layoutPriority": -1},
         {
           "type": "hstack",
           "when": "=has('calendar.tomorrow.count')",

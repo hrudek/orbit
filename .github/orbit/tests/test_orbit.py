@@ -321,5 +321,21 @@ class SimulatorTests(unittest.TestCase):
                      'supportedDeviceTypes': devicetypes[:1]}]
         self.assertEqual(simulators.choose(devicetypes, runtimes), ['iphone|p|ios|iOS'])
 
+class RenderSummaryTests(unittest.TestCase):
+    def test_names_cannot_add_markdown(self):
+        render_summary = module('orbit_render_summary', 'render-summary.py')
+        with tempfile.TemporaryDirectory() as output:
+            name = 'first\n## Second heading | `x`'
+            (Path(output) / f'{name}-systemSmall.png').write_bytes(b'')
+            (Path(output) / 'weather-systemSmall.png').write_bytes(b'')
+            (Path(output) / 'weather-systemMedium.png').write_bytes(b'')
+            text = render_summary.summary('docs/examples\n# Injected', output)
+        lines = text.splitlines()
+        self.assertFalse(any(line.startswith('#') and not line.startswith('### Widget renders') for line in lines))
+        self.assertIn('### Widget renders of docs/examples \\# Injected', lines)
+        self.assertIn('| first \\#\\# Second heading \\| \\`x\\` | yes | missing | missing | missing | missing | missing |', lines)
+        self.assertIn('| weather | yes | yes | missing | missing | missing | missing |', lines)
+
+
 if __name__ == '__main__':
     unittest.main()
