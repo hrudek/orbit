@@ -1,0 +1,204 @@
+{
+  "formatVersion": 2,
+  "id": "birthday-countdown",
+  "name": "Geburtstage",
+  "symbol": "gift.fill",
+  "tint": "#F5C2E7",
+  "version": 1,
+  "summary": "Days until the next birthdays, Catppuccin Mocha (revision 2.3).",
+  "dataBindings": [
+    "contacts.birthdays.next.days",
+    "contacts.birthdays.next.name",
+    "contacts.birthdays.next.date",
+    "contacts.birthdays.next2.name",
+    "contacts.birthdays.next2.days",
+    "contacts.birthdays.next3.name",
+    "contacts.birthdays.next3.days"
+  ],
+  "widgets": {
+    "background": "#1E1E2E",
+    "systemSmall": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "padding": 4,
+      "color": "#CDD6F4",
+      "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 4,
+          "children": [
+            {"type": "icon", "name": "cake", "weight": "fill", "size": 15, "color": "#F5C2E7"},
+            {"type": "text", "text": "Geburtstag", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#F5C2E7"}
+          ]
+        },
+        {"type": "spacer", "minLength": 0},
+        {
+          "type": "switch",
+          "value": "contacts.birthdays.next.days",
+          "cases": {
+            "0": {"type": "text", "text": "Heute", "size": 34, "weight": "regular", "lineLimit": 1},
+            "1": {"type": "text", "text": "Morgen", "size": 34, "weight": "regular", "lineLimit": 1, "minScale": 0.8}
+          },
+          "default": {
+            "type": "hstack",
+            "alignment": "bottom",
+            "spacing": 4,
+            "children": [
+              {"type": "number", "value": "contacts.birthdays.next.days", "format": "number", "size": 48, "weight": "regular", "design": "default"},
+              {"type": "text", "text": "Tage", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "offset": {"y": -8}}
+            ]
+          }
+        },
+        {"type": "text", "text": "{contacts.birthdays.next.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.8},
+        {"type": "text", "text": "{contacts.birthdays.next.date:date}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "monospacedDigit": true}
+      ]
+    },
+    "systemMedium": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "padding": 4,
+      "color": "#CDD6F4",
+      "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+      "children": [
+        {
+          "type": "hstack",
+          "alignment": "top",
+          "spacing": 16,
+          "children": [
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 0,
+              "frame": {"width": 130, "maxHeight": "infinity", "alignment": "topLeading"},
+              "children": [
+                {
+                  "type": "hstack",
+                  "spacing": 4,
+                  "children": [
+                    {"type": "icon", "name": "cake", "weight": "fill", "size": 15, "color": "#F5C2E7"},
+                    {"type": "text", "text": "Geburtstag", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#F5C2E7"}
+                  ]
+                },
+                {"type": "spacer", "minLength": 0},
+                {
+                  "type": "switch",
+                  "value": "contacts.birthdays.next.days",
+                  "cases": {
+                    "0": {"type": "text", "text": "Heute", "size": 34, "weight": "regular", "lineLimit": 1},
+                    "1": {"type": "text", "text": "Morgen", "size": 34, "weight": "regular", "lineLimit": 1, "minScale": 0.8}
+                  },
+                  "default": {
+                    "type": "hstack",
+                    "alignment": "bottom",
+                    "spacing": 4,
+                    "children": [
+                      {"type": "number", "value": "contacts.birthdays.next.days", "format": "number", "size": 48, "weight": "regular", "design": "default"},
+                      {"type": "text", "text": "Tage", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "offset": {"y": -8}}
+                    ]
+                  }
+                },
+                {"type": "text", "text": "{contacts.birthdays.next.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.8},
+                {"type": "text", "text": "{contacts.birthdays.next.date:date}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "monospacedDigit": true}
+              ]
+            },
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 4,
+              "frame": {"maxWidth": "infinity", "alignment": "topLeading"},
+              "children": [
+                {"type": "text", "text": "Danach", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8"},
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "frame": {"height": 22},
+                  "children": [
+                    {"type": "text", "text": "{contacts.birthdays.next2.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85, "layoutPriority": 1},
+                    {"type": "spacer", "minLength": 8},
+                    {
+                      "type": "switch",
+                      "value": "contacts.birthdays.next2.days",
+                      "cases": {
+                        "0": {"type": "text", "text": "Heute", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "fixedSize": "horizontal"},
+                        "1": {"type": "text", "text": "Morgen", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "fixedSize": "horizontal"}
+                      },
+                      "default": {
+                        "type": "text",
+                        "text": "in {contacts.birthdays.next2.days:number} Tagen",
+                        "size": 13,
+                        "weight": "semibold",
+                        "lineLimit": 1,
+                        "monospacedDigit": true,
+                        "color": "#A6ADC8",
+                        "fixedSize": "horizontal"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "frame": {"height": 22},
+                  "children": [
+                    {"type": "text", "text": "{contacts.birthdays.next3.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85, "layoutPriority": 1},
+                    {"type": "spacer", "minLength": 8},
+                    {
+                      "type": "switch",
+                      "value": "contacts.birthdays.next3.days",
+                      "cases": {
+                        "0": {"type": "text", "text": "Heute", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "fixedSize": "horizontal"},
+                        "1": {"type": "text", "text": "Morgen", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "fixedSize": "horizontal"}
+                      },
+                      "default": {
+                        "type": "text",
+                        "text": "in {contacts.birthdays.next3.days:number} Tagen",
+                        "size": 13,
+                        "weight": "semibold",
+                        "lineLimit": 1,
+                        "monospacedDigit": true,
+                        "color": "#A6ADC8",
+                        "fixedSize": "horizontal"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "accessoryCircular": {
+      "type": "vstack",
+      "spacing": 0,
+      "children": [{"type": "icon", "name": "cake", "weight": "fill", "size": 20}, {"type": "number", "value": "contacts.birthdays.next.days", "format": "number", "size": 22, "weight": "semibold"}]
+    },
+    "accessoryRectangular": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 4,
+          "children": [
+            {"type": "icon", "name": "cake", "weight": "fill", "size": 15},
+            {"type": "text", "text": "{contacts.birthdays.next.name}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.8}
+          ]
+        },
+        {
+          "type": "switch",
+          "value": "contacts.birthdays.next.days",
+          "cases": {"0": {"type": "text", "text": "Heute", "size": 15, "weight": "regular", "lineLimit": 1}, "1": {"type": "text", "text": "Morgen", "size": 15, "weight": "regular", "lineLimit": 1}},
+          "default": {"type": "text", "text": "in {contacts.birthdays.next.days:number} Tagen", "size": 15, "weight": "regular", "lineLimit": 1, "monospacedDigit": true}
+        },
+        {"type": "text", "text": "{contacts.birthdays.next.date:date}", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "monospacedDigit": true}
+      ]
+    },
+    "accessoryInline": {"type": "hstack", "children": [{"type": "symbol", "name": "gift"}, {"type": "text", "text": "{contacts.birthdays.next.name} in {contacts.birthdays.next.days:number} T."}]}
+  }
+}

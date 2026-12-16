@@ -213,8 +213,10 @@ test("accepts only allowed link schemes, like the app", () => {
   }
 });
 
-test("revision 2.3: accepts the Catppuccin weather widget, checks icons and switches", () => {
-  assert.deepEqual(validateManifest(read("../../docs/examples/weather-catppuccin.miniapp.json")), []);
+test("revision 2.3: accepts the widget recipes, checks icons and switches", () => {
+  for (const recipe of ["steps-ring", "calendar-agenda", "birthday-countdown", "lock-screen"]) {
+    assert.deepEqual(validateManifest(read(`../../docs/examples/${recipe}.miniapp.json`)), [], recipe);
+  }
   const widget = (systemSmall: Record<string, unknown>) => {
     const manifest = hello();
     manifest.dataBindings.push("weather.condition");

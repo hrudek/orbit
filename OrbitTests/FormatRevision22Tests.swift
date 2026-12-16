@@ -18,18 +18,18 @@ struct FormatRevision22Tests {
     @Test func theWeatherWidgetDecodesValidatesAndRoundTrips() throws {
         let manifest = try Self.weather()
         #expect(MiniAppValidator.issues(in: manifest).isEmpty)
-        #expect(manifest.widgets.background == .gradient(.init(colors: [.hex(0x1E1E2E), .hex(0x181825)], direction: .vertical)))
+        #expect(manifest.widgets.background == .color(.hex(0x1E1E2E)))
         guard case .vstack(let medium)? = manifest.widgets.systemMedium?.content,
               case .hstack(let top) = medium.children[0].content,
               case .vstack(let now) = top.children[0].content,
               case .text(let temperature) = now.children[1].content,
-              case .vstack(let condition) = top.children[2].content,
-              case .symbol(let symbol) = condition.children[0].content else {
+              case .hstack(let inline)? = manifest.widgets.accessoryInline?.content,
+              case .symbol(let symbol) = inline.children[0].content else {
             Issue.record("unexpected layout")
             return
         }
-        #expect(temperature.size == 42 && temperature.weight == .thin)
-        #expect(symbol.templateKey == "weather.symbol" && symbol.renderingMode == .multicolor && symbol.fallback == "cloud")
+        #expect(temperature.size == 28 && temperature.weight == .regular)
+        #expect(symbol.templateKey == "weather.symbol" && symbol.fallback == "cloud")
         #expect(try MiniAppManifest.decode(manifest.encoded()) == manifest)
     }
 

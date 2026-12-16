@@ -1,0 +1,286 @@
+{
+  "formatVersion": 2,
+  "id": "calendar-agenda",
+  "name": "Termine",
+  "symbol": "calendar",
+  "tint": "#D20F39",
+  "version": 1,
+  "summary": "Today's next events, Catppuccin Latte (revision 2.3).",
+  "dataBindings": [
+    "calendar.next.title",
+    "calendar.next.start",
+    "calendar.next.end",
+    "calendar.today.remaining",
+    "calendar.next2.title",
+    "calendar.next2.start",
+    "calendar.next2.end",
+    "calendar.next3.title",
+    "calendar.next3.start",
+    "calendar.next3.end",
+    "calendar.today.count",
+    "calendar.next.location",
+    "calendar.next2.location",
+    "calendar.next3.location",
+    "calendar.tomorrow.count"
+  ],
+  "widgets": {
+    "background": "#EFF1F5",
+    "systemSmall": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "padding": 4,
+      "color": "#4C4F69",
+      "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+      "children": [
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "children": [
+            {"type": "text", "text": "{date.now:weekday}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#D20F39"},
+            {"type": "text", "text": "{date.now:date}", "size": 20, "weight": "bold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.7}
+          ],
+          "layoutPriority": 1
+        },
+        {"type": "spacer", "minLength": 0},
+        {"type": "text", "text": "Als Nächstes", "size": 11, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77"},
+        {"type": "spacer", "minLength": 4},
+        {
+          "type": "hstack",
+          "alignment": "top",
+          "spacing": 8,
+          "children": [
+            {"type": "shape", "shape": "capsule", "fill": "#1E66F5", "frame": {"width": 4, "height": 34}},
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 1,
+              "frame": {"maxWidth": "infinity", "alignment": "leading"},
+              "children": [
+                {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                {"type": "text", "text": "{calendar.next.start:time} – {calendar.next.end:time}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "monospacedDigit": true}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "systemMedium": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "padding": 4,
+      "color": "#4C4F69",
+      "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+      "children": [
+        {
+          "type": "hstack",
+          "alignment": "top",
+          "spacing": 16,
+          "children": [
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 0,
+              "frame": {"width": 96, "alignment": "topLeading"},
+              "children": [
+                {
+                  "type": "vstack",
+                  "alignment": "leading",
+                  "spacing": 0,
+                  "children": [
+                    {"type": "text", "text": "{date.now:weekday}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#D20F39"},
+                    {"type": "text", "text": "{date.now:date}", "size": 20, "weight": "bold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.7}
+                  ],
+                  "layoutPriority": 1
+                },
+                {"type": "spacer", "minLength": 8},
+                {"type": "text", "text": "{calendar.today.remaining:number} offen", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "monospacedDigit": true}
+              ]
+            },
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 8,
+              "frame": {"maxWidth": "infinity", "alignment": "topLeading"},
+              "children": [
+                {
+                  "type": "hstack",
+                  "alignment": "top",
+                  "spacing": 8,
+                  "children": [
+                    {"type": "shape", "shape": "capsule", "fill": "#1E66F5", "frame": {"width": 4, "height": 34}},
+                    {
+                      "type": "vstack",
+                      "alignment": "leading",
+                      "spacing": 1,
+                      "frame": {"maxWidth": "infinity", "alignment": "leading"},
+                      "children": [
+                        {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                        {"type": "text", "text": "{calendar.next.start:time} – {calendar.next.end:time}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "monospacedDigit": true}
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "hstack",
+                  "alignment": "top",
+                  "spacing": 8,
+                  "children": [
+                    {"type": "shape", "shape": "capsule", "fill": "#1E66F5", "frame": {"width": 4, "height": 34}},
+                    {
+                      "type": "vstack",
+                      "alignment": "leading",
+                      "spacing": 1,
+                      "frame": {"maxWidth": "infinity", "alignment": "leading"},
+                      "children": [
+                        {"type": "text", "text": "{calendar.next2.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                        {"type": "text", "text": "{calendar.next2.start:time} – {calendar.next2.end:time}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "monospacedDigit": true}
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "hstack",
+                  "alignment": "top",
+                  "spacing": 8,
+                  "children": [
+                    {"type": "shape", "shape": "capsule", "fill": "#1E66F5", "frame": {"width": 4, "height": 34}},
+                    {
+                      "type": "vstack",
+                      "alignment": "leading",
+                      "spacing": 1,
+                      "frame": {"maxWidth": "infinity", "alignment": "leading"},
+                      "children": [
+                        {"type": "text", "text": "{calendar.next3.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                        {"type": "text", "text": "{calendar.next3.start:time} – {calendar.next3.end:time}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "monospacedDigit": true}
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "systemLarge": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 12,
+      "padding": 4,
+      "color": "#4C4F69",
+      "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+      "children": [
+        {
+          "type": "hstack",
+          "alignment": "bottom",
+          "spacing": 0,
+          "children": [
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 0,
+              "children": [
+                {"type": "text", "text": "{date.now:weekday}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#D20F39"},
+                {"type": "text", "text": "{date.now:date}", "size": 28, "weight": "bold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.7}
+              ],
+              "layoutPriority": 1
+            },
+            {"type": "spacer", "minLength": 8},
+            {
+              "type": "text",
+              "text": "{calendar.today.count:number} Termine heute",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "color": "#5C5F77",
+              "monospacedDigit": true,
+              "fixedSize": "horizontal"
+            }
+          ]
+        },
+        {"type": "divider", "color": "#CCD0DA"},
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 14,
+          "children": [
+            {
+              "type": "hstack",
+              "alignment": "top",
+              "spacing": 8,
+              "children": [
+                {"type": "shape", "shape": "capsule", "fill": "#1E66F5", "frame": {"width": 4, "height": 50}},
+                {
+                  "type": "vstack",
+                  "alignment": "leading",
+                  "spacing": 1,
+                  "frame": {"maxWidth": "infinity", "alignment": "leading"},
+                  "children": [
+                    {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                    {"type": "text", "text": "{calendar.next.start:time} – {calendar.next.end:time}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "monospacedDigit": true},
+                    {"type": "text", "text": "{calendar.next.location}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77"}
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "hstack",
+              "alignment": "top",
+              "spacing": 8,
+              "children": [
+                {"type": "shape", "shape": "capsule", "fill": "#1E66F5", "frame": {"width": 4, "height": 50}},
+                {
+                  "type": "vstack",
+                  "alignment": "leading",
+                  "spacing": 1,
+                  "frame": {"maxWidth": "infinity", "alignment": "leading"},
+                  "children": [
+                    {"type": "text", "text": "{calendar.next2.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                    {"type": "text", "text": "{calendar.next2.start:time} – {calendar.next2.end:time}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "monospacedDigit": true},
+                    {"type": "text", "text": "{calendar.next2.location}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77"}
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "hstack",
+              "alignment": "top",
+              "spacing": 8,
+              "children": [
+                {"type": "shape", "shape": "capsule", "fill": "#1E66F5", "frame": {"width": 4, "height": 50}},
+                {
+                  "type": "vstack",
+                  "alignment": "leading",
+                  "spacing": 1,
+                  "frame": {"maxWidth": "infinity", "alignment": "leading"},
+                  "children": [
+                    {"type": "text", "text": "{calendar.next3.title}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.85},
+                    {"type": "text", "text": "{calendar.next3.start:time} – {calendar.next3.end:time}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "monospacedDigit": true},
+                    {"type": "text", "text": "{calendar.next3.location}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77"}
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {"type": "spacer", "minLength": 0},
+        {"type": "text", "text": "Morgen: {calendar.tomorrow.count:number} Termine", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "monospacedDigit": true}
+      ]
+    },
+    "accessoryRectangular": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+      "children": [
+        {"type": "text", "text": "{calendar.next.start:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true},
+        {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.8},
+        {"type": "text", "text": "{calendar.next.location}", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "minScale": 0.8}
+      ]
+    },
+    "accessoryInline": {"type": "hstack", "children": [{"type": "symbol", "name": "calendar"}, {"type": "text", "text": "{calendar.next.start:time} {calendar.next.title}"}]}
+  }
+}
