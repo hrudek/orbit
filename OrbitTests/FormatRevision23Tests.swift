@@ -191,6 +191,14 @@ struct FormatRevision23Tests {
         #expect(drawn(.text("3")) == "cloudy")
         #expect(drawn(.text("Rain")) == "rain")
         #expect(drawn(.number(3.5)) == "other")
+        let byNumber = MiniAppNode.Switch(value: "weather.code", cases: [:])
+        func text(_ number: Double) -> String? {
+            byNumber.text(in: DataContext(snapshot: DataSnapshot(points: ["weather.code": DataPoint(.number(number), updatedAt: .now)])))
+        }
+        #expect(text(1_000_000_000_000_000) == "1000000000000000")
+        #expect(text(-0x1p53) == "-9007199254740992")
+        #expect(text(-0.0) == "0")
+        #expect(text(2.5) == "2.5")
         #expect(drawn(nil) == "other")
         #expect(node.allNodes.count == 5 && node.nested.map(\.path) == ["children[0]"])
         #expect(node.children[0].nested.map(\.path) == ["cases.3", "cases.Rain", "default"])

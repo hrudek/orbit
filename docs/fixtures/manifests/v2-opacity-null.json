@@ -1,0 +1,23 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-opacity-null",
+  "name": "Fixture",
+  "symbol": "cloud.sun.fill",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "weather.condition"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "text",
+          "text": "x",
+          "opacity": null
+        }
+      ]
+    }
+  }
+}

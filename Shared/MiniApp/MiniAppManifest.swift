@@ -457,6 +457,26 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case weight, fill, stroke, lineWidth
     }
 
+    /// Any JSON value; decoding throws at its first null, which `decodeIfPresent` would read as a missing option.
+    private struct NonNull: Decodable {
+        private struct Key: CodingKey {
+            var stringValue: String
+            var intValue: Int? { nil }
+            init(stringValue: String) { self.stringValue = stringValue }
+            init?(intValue: Int) { nil }
+        }
+
+        init(from decoder: any Decoder) throws {
+            if let object = try? decoder.container(keyedBy: Key.self) {
+                for key in object.allKeys { _ = try object.decode(NonNull.self, forKey: key) }
+            } else if var array = try? decoder.unkeyedContainer() {
+                while !array.isAtEnd { _ = try array.decode(NonNull.self) }
+            } else if try decoder.singleValueContainer().decodeNil() {
+                throw DecodingError.valueNotFound(NonNull.self, .init(codingPath: decoder.codingPath, debugDescription: "null"))
+            }
+        }
+    }
+
     public init(from decoder: any Decoder) throws {
         guard let container = try? decoder.container(keyedBy: CodingKeys.self) else {
             content = .invalid(type: "", reason: "not an object")
@@ -498,7 +518,9 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         }
         func unreadable(_ type: any Decodable.Type, _ key: OptionKeys) -> String? {
             do {
+                if container.contains(key), try container.decodeNil(forKey: key) { return key.stringValue }
                 _ = try container.decodeIfPresent(type, forKey: key)
+                _ = try container.decodeIfPresent(NonNull.self, forKey: key)
                 return nil
             } catch {
                 return field(of: error, below: container.codingPath.count) ?? key.stringValue
@@ -809,15 +831,17 @@ extension MiniAppNode.Switch {
         self.init(
             value: try container.decode(String.self, forKey: .value),
             cases: try container.decode([String: MiniAppNode].self, forKey: .cases),
-            fallback: container.lenient(MiniAppNode.self, forKey: .fallback)
+            fallback: (try? container.decodeNil(forKey: .fallback)) == true
+                ? MiniAppNode(content: .invalid(type: "", reason: "not an object"))
+                : container.lenient(MiniAppNode.self, forKey: .fallback)
         )
     }
 
-    /// The value as text: text as is, a whole number without decimals, nil when there is none.
+    /// The value as text: text as is, a whole number up to 2^53 in digits without decimals, nil when there is none.
     public func text(in context: DataContext) -> String? {
         switch context.value(for: value) {
         case .text(let text): text
-        case .number(let number): number == number.rounded() && abs(number) < 1e15 ? String(Int64(number)) : String(number)
+        case .number(let number): if number.magnitude <= 0x1p53, let whole = Int64(exactly: number) { String(whole) } else { String(number) }
         case .date(let date): date.formatted(.iso8601)
         case nil: nil
         }
@@ -971,7 +995,7 @@ public enum MiniAppColor: Codable, Hashable, Sendable {
     public init(string: String) throws {
         if let name = Name(rawValue: string) {
             self = .named(name)
-        } else if string.count == 7, string.hasPrefix("#"), let value = UInt32(string.dropFirst(), radix: 16) {
+        } else if string.count == 7, string.hasPrefix("#"), string.dropFirst().allSatisfy(\.isHexDigit), let value = UInt32(string.dropFirst(), radix: 16) {
             self = .hex(value)
         } else {
             throw MiniAppFormatError.invalidColor(string)

@@ -20,7 +20,8 @@ names, data keys and their kinds, templates, number ranges, unknown and invalid 
 values the decoder ignored are only caught by the schema, except the options since revision 2.2
 (`background`, `cornerRadius`, text and number `size`, symbol `renderingMode`, `colors` and `fallback`,
 `expand`, `frame`, `fixedSize`, `layoutPriority`, `offset`, `opacity`, `minScale`, `monospacedDigit`,
-`design`, and the `icon`, `shape` and `switch` options): the validator reports those as unreadable.
+`design`, and the `icon`, `shape` and `switch` options): the validator reports those as unreadable,
+and also a `null` anywhere in them or as a switch `default`, which the schema never allows either.
 A component tree, the `layout` or one widget family, nests at most 12 levels and holds at most 400
 components; both validators and the widget preview reject larger ones.
 
@@ -280,9 +281,11 @@ and the weather glyphs it draws itself; tools that preview widgets read the same
 ### Switch
 
 A `switch` (revision 2.3) draws the component in `cases` whose name equals the text of `value`, else
-`default`, else nothing. `value` is a data key or `state.<name>` without braces; a number reads as a
-whole number when it is one (`3`, not `3.0`), a `flag` state as `1` or `0`. Keys inside cases count for
-`dataBindings` like any other.
+`default`, else nothing. `value` is a data key or `state.<name>` without braces; a whole number of at
+most 2^53 (9007199254740992) either way reads as its digits without decimals (`3`, `-12`,
+`1000000000000000`; `-0` reads as `0`), a `flag` state as `1` or `0`. Other numbers read as Swift's
+`String(Double)` (`2.5`, `1e+16`); match those with `default` instead of a case. Keys inside cases count
+for `dataBindings` like any other.
 
 ```json
 { "type": "switch", "value": "weather.hour1.symbol",

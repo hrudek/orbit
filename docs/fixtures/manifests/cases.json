@@ -334,6 +334,42 @@
       "valid": false,
       "path": "widgets.systemSmall.children[0].default",
       "note": "2.3: a switch default is checked like a case"
+    },
+    {
+      "file": "v2-opacity-null.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].opacity",
+      "note": "2.3: options are never null"
+    },
+    {
+      "file": "v2-frame-width-null.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].frame.width",
+      "note": "2.3: options are never null, inside an option either"
+    },
+    {
+      "file": "v2-icon-weight-null.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].weight",
+      "note": "2.3: options are never null"
+    },
+    {
+      "file": "v2-switch-default-null.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].default",
+      "note": "2.3: a switch default is a component, never null"
+    },
+    {
+      "file": "v2-shape-signed-hex-fill.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].fill",
+      "note": "a hex color is # and exactly six hex digits"
+    },
+    {
+      "file": "v2-icon-template-condition.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].name",
+      "note": "2.3: a dynamic icon name is an icon key"
     }
   ],
   "generated": [
