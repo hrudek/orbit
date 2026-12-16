@@ -9,7 +9,6 @@ input=${1:-docs/examples}
 derived="$RUNNER_TEMP/DerivedData"
 out="$RUNNER_TEMP/widget-renders"
 logs="$RUNNER_TEMP/simulator-logs"
-families=(systemSmall systemMedium systemLarge accessoryCircular accessoryRectangular accessoryInline)
 mkdir -p "$out" "$logs"
 cd "$here/../.."
 
@@ -32,20 +31,4 @@ xcodebuild test -project Orbit.xcodeproj -scheme OrbitWidgetRenders -configurati
   > "$logs/widget-renders.log" 2>&1 \
   || { grep -E 'error:|failed|recorded an issue|TEST FAILED' "$logs/widget-renders.log" | head -40; exit 1; }
 
-{
-  echo "### Widget renders of \`$input\`"
-  echo
-  echo "PNGs at @3x with docs/fixtures/sample-data.json, and \`contact-sheet.png\` (\`contact-sheet-2.png\` and on for more than four manifests), in the artifact \`widget-renders\`. Lock Screen families in the vibrant mode, \`-fullColor\` PNGs keep the colors:"
-  echo "\`gh run download ${GITHUB_RUN_ID:-<run id>} -n widget-renders\`"
-  echo
-  printf '| Manifest |'; printf ' %s |' "${families[@]}"; echo
-  printf '|---|'; printf -- '---|%.0s' "${families[@]}"; echo
-  for small in "$out"/*-systemSmall.png; do
-    name=$(basename "$small" -systemSmall.png)
-    printf '| %s |' "$name"
-    for family in "${families[@]}"; do
-      [[ -f "$out/$name-$family.png" ]] && printf ' yes |' || printf ' missing |'
-    done
-    echo
-  done
-} >> "$summary"
+python3 "$here/render-summary.py" "$input" "$out" "${GITHUB_RUN_ID:-<run id>}" >> "$summary"

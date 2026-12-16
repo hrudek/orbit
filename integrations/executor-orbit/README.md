@@ -53,11 +53,18 @@ state initializers. The catalog builder uses `docs/fixtures/sample-data.json` wh
 The preview scene includes a 16:25 sunset in fictional Elmsted. It reads no device data. Override any sample
 with a string, number or `null` for missing data. `now` sets the clock used by `date.now`. Dates
 use the sample time zone (Europe/Berlin) and the hour strip stays fixed unless overridden.
+`device` picks the Home Screen sizes: `max` (default, 6.7-inch iPhones: 170×170, 364×170, 364×382 pt) or
+`standard` (6.1-inch: 158×158, 338×158, 338×354 pt); Lock Screen sizes stay the same.
 `locale` (BCP 47, default `de-DE` or the fixture's locale) formats dates, weekdays, times, numbers,
 percentages, durations and units the way the app does on a device with that region: `de-DE` gives
-"Mittwoch", "16.12.2026", "6.843" and metric units, `en-US` "Wednesday", "12/16/2026", "4:25 PM",
-"6,843" and US units. State starts like the app's: numbers at 0 within `min` and `max`, flags as 1 or 0 and
-lists empty with a `.count` of 0. A `switch` matches its value as that text.
+"Mittwoch", "16.12.2026", "6.843" and metric units, `en-US` "Wednesday", "12/16/2026", "4:25 PM" (with a narrow no-break space),
+"6,843" and US units. Numbers round ties to even like Foundation (2.5 → "2"); weather temperatures
+round half up like the app. State starts like the app's: numbers at 0 within `min` and `max`, flags as 1 or 0 and
+lists empty with a `.count` of 0. A `switch` matches the raw value as text, like the app: whole numbers
+without decimals ("9"), other numbers as Swift prints them ("9.5"), dates in ISO 8601 UTC
+("2026-12-16T15:30:00Z"), never the locale-formatted display. A computed value (`=...`) matches as the expression's
+plain text, and `missing` is drawn when there is no value. A child larger than its share of a stack is placed with
+its own size, so a fixed sibling that makes a row taller leaves the row's texts at full height.
 
 Validation errors populate `issues` and prevent rendering. A widget nested deeper than 12 levels or
 with more than 400 components is rejected before validation. Each entry in `previews` has `family`,
@@ -72,14 +79,18 @@ measurements in points, scale factors or contrast ratios. Check the following be
 - `widget-overflow`, `sibling-overlap` and `misaligned-row` identify edges, sibling intersections
   (including offset descendants) and uneven baselines or heights across three or more repeated
   columns. ZStack layering and overlap up to a negative stack spacing are intentional.
+- `text-scaled` reports text that `minScale` shrank to the proposed width or height, with the drawn
+  and requested sizes: a warning below 90 %, else info. Like SwiftUI, a single line shrinks when its
+  stack offers less height than one line, so a hero number often has less room than it seems.
 - `widget-mask` reports text or icons whose ink the rounded corners or the circular accessory cut.
 - `tiny-text` uses the scaled size below 11 pt. `low-contrast` checks the background under the text
-  against 4.5:1 or 3:1 for large text (18 pt, or bold at 14 pt).
+  against 4.5:1 or 3:1 for large text (18 pt, or bold at 14 pt). Lock Screen families are checked
+  in the vibrant look, where each color shows as its luminance in white (red on black is 1.7:1).
 - `sf-symbol-approximate` is informational. Neutral boxes estimate symbol bounds. Use `icon`
   for actual paths and layer colors from `docs/icons/icons.json`.
 
-This is a layout estimate in dark appearance. It uses Inter advances, an estimated 1.2× line
-height, 8 pt default stack spacing and the wallpaper fallback. Rounded and serif designs use Inter.
+This is a layout estimate in dark appearance. It uses Inter advances, SF Pro's line height (1.193×,
+rounded up to 3x pixels) and baseline, 8 pt default stack spacing and the wallpaper fallback. Rounded and serif designs use Inter.
 The rasterizer draws Latin and common punctuation, with a question mark for unsupported outlines.
 Confirm exact system typography, symbol bounds and system controls on the simulator or device.
 

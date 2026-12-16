@@ -1,7 +1,7 @@
 import catalog from "./catalog.json" with { type: "json" };
 import { fit, pointSize, type Category, type TextOptions } from "./font.js";
 import { colorValue, plainText } from "../expression.js";
-import { defaultTimeZone, format, formatOperand, operand, shown, template, withIndex, type Data } from "./data.js";
+import { defaultTimeZone, format, formatOperand, operand, rawText, shown, template, withIndex, type Data } from "./data.js";
 import { glyphNames } from "../icons.js";
 
 export type Fill = string | { colors: string[]; direction?: string };
@@ -81,16 +81,15 @@ const symbolHeights: [RegExp, number][] = [
   [/^cloud(\.fill)?$/, 0.9], [/^cloud\.sun/, 1.16], [/^cloud\.moon/, 1.01], [/^(sunset|sunrise)(\.fill)?$/, 1.26],
 ];
 
-const priority = (node: Node, i: number) => node.children?.[i]?.layoutPriority ?? 0;
 // Like SwiftUI, only the children with the highest layout priority size a ZStack.
-const sizing = (node: Node, count: number) => {
-  const top = Math.max(...Array.from({ length: count }, (_, i) => priority(node, i)));
-  return (i: number) => priority(node, i) === top;
+const sizing = (priorities: number[]) => {
+  const top = Math.max(...priorities);
+  return (i: number) => priorities[i] === top;
 };
 
-function stack(node: Node, proposal: Proposal, measures: Measure[]): Box[] {
+function stack(node: Node, proposal: Proposal, measures: Measure[], priorities: number[]): Box[] {
   if (node.type === "zstack" || node.type === "switch") {
-    const leads = sizing(node, measures.length);
+    const leads = sizing(priorities);
     const boxes: Box[] = [];
     measures.forEach((measure, i) => { if (leads(i)) boxes[i] = measure(proposal); });
     const led = boxes.filter(Boolean);
@@ -104,7 +103,7 @@ function stack(node: Node, proposal: Proposal, measures: Measure[]): Box[] {
     const offer = (n: number) => measure({ ...proposal, [axis]: n });
     const min = offer(0)[axis];
     const flexibility = offer(10000)[axis] - min;
-    return { offer, i, min, flexibility, priority: priority(node, i) };
+    return { offer, i, min, flexibility, priority: priorities[i] };
   }).sort((a, b) => b.priority - a.priority || a.flexibility - b.flexibility);
   let remaining = proposal[axis] - (node.spacing ?? 8) * (items.length - 1);
   const boxes: Box[] = [];
@@ -114,7 +113,11 @@ function stack(node: Node, proposal: Proposal, measures: Measure[]): Box[] {
     const reserve = items.slice(end).reduce((sum, item) => sum + item.min, 0);
     for (; start < end; start++) {
       const item = items[start];
-      const box = item.offer(Math.max(0, (remaining - reserve) / (end - start)));
+      const share = Math.max(0, (remaining - reserve) / (end - start));
+      // A child larger than its share is placed with its own size, like SwiftUI: a fixed sibling
+      // that makes the child taller gives its texts that height too.
+      const sized = item.offer(share);
+      const box = sized[axis] > share ? item.offer(sized[axis]) : sized;
       boxes[item.i] = box;
       remaining -= box[axis];
     }
@@ -122,10 +125,10 @@ function stack(node: Node, proposal: Proposal, measures: Measure[]): Box[] {
   return boxes;
 }
 
-function position(node: Node, children: Box[], axis: Axis) {
+function position(node: Node, children: Box[], axis: Axis, priorities: number[]) {
   const along = node.type === (axis === "w" ? "hstack" : "vstack");
   const gap = node.spacing ?? 8;
-  const leads = sizing(node, children.length);
+  const leads = sizing(priorities);
   const size = along ? children.reduce((n, c) => n + c[axis], 0) + gap * Math.max(0, children.length - 1)
     : Math.max(0, ...children.filter((_, i) => node.type !== "zstack" || leads(i)).map(c => c[axis]));
   let cursor = 0;
@@ -137,14 +140,14 @@ function position(node: Node, children: Box[], axis: Axis) {
 }
 
 export function selected(node: Node, data: Data) {
-  // The app reads the value as text: numbers in plain form, flags as 1 or 0; a computed value as plain text.
+  // A data key reads as its raw text, a computed value through the expression text(), like MiniAppNode.Switch.
   const key = node.value;
   let value: string | undefined;
   if (typeof key === "string" && key.startsWith("=")) {
     const found = operand(data, key);
     value = found === undefined ? undefined : plainText(found, defaultTimeZone);
   } else {
-    value = key === undefined || !Object.hasOwn(data, key) || data[key] == null ? undefined : format(data, key);
+    value = key === undefined ? undefined : rawText(data, String(key));
   }
   if (value !== undefined && node.cases && Object.hasOwn(node.cases, value)) {
     return { child: node.cases[value], suffix: ".cases." + value };
@@ -196,6 +199,9 @@ function expand(node: Node, path: string, data: Data): Node {
 }
 
 export function layout(node: Node, path: string, data: Data, proposal: Proposal, category: Category = "large") {
+  // A switch's own layoutPriority wraps the selected case's, which otherwise reaches the stack.
+  const priority = (node: Node | undefined, data: Data): number =>
+    node?.layoutPriority ?? (node?.type === "switch" ? priority(selected(node, node.scope ?? data).child, node.scope ?? data) : 0);
   function prepare(original: Node, at: string, parent: string, inherited: Data): Measure {
     const data = original.scope ?? inherited;
     const path = original.at ?? at;
@@ -203,9 +209,13 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
     const kept = (expanded.children ?? []).map((child, i) => ({ child, i })).filter(({ child }) => shown(child.scope ?? data, child.when));
     const node = colored(expanded.children ? { ...expanded, children: kept.map(({ child }) => child) } : expanded, data);
     const children = kept.map(({ child, i }) => prepare(child, path + ".children[" + i + "]", node.type, data));
+    const priorities = (node.children ?? []).map(child => priority(child, data));
     if (node.type === "switch") {
       const { child, suffix } = selected(node, data);
-      if (child && shown(data, child.when)) children.push(prepare(child, path + suffix, parent, data));
+      if (child && shown(data, child.when)) {
+        children.push(prepare(child, path + suffix, parent, data));
+        priorities.push(0);
+      }
     }
     if (node.type === "gauge") {
       const labels: Node[] = [];
@@ -226,9 +236,9 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
       let cw = 0, ch = 0, boxes: Box[] = [], text: Box["text"], ink: Rect | undefined;
       switch (node.type) {
         case "vstack": case "hstack": case "zstack": case "switch":
-          boxes = stack(node, { w, h }, children);
-          cw = position(node, boxes, "w");
-          ch = position(node, boxes, "h");
+          boxes = stack(node, { w, h }, children, priorities);
+          cw = position(node, boxes, "w", priorities);
+          ch = position(node, boxes, "h", priorities);
           break;
         case "text": case "number":
           text = fit(node, label, w, h, category);
@@ -246,7 +256,8 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
         case "progress": cw = width; ch = 4; break;
         case "ring": cw = ch = node.size ?? Math.min(width, height); break;
         case "gauge": {
-          cw = ch = Math.min(width, height);
+          // The accessoryCircularCapacity style draws a 58 pt ring (measured in a 76 pt circular widget).
+          cw = ch = Math.min(width, height, 58);
           const inner = Math.max(0, cw - 16);
           const label = children[0]({ w: inner, h: inner });
           label.x = (cw - label.w) / 2;

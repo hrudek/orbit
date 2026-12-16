@@ -14,9 +14,7 @@ struct WidgetRenderTests {
         let environment = ProcessInfo.processInfo.environment
         let input = URL(fileURLWithPath: environment["ORBIT_RENDER_INPUT"] ?? "docs/examples", relativeTo: Self.repo)
         let output = URL(fileURLWithPath: try #require(environment["ORBIT_RENDER_OUTPUT"], "ORBIT_RENDER_OUTPUT is not set"))
-        let fixture = try SampleFixture.load(Self.repo.appending(path: "docs/fixtures/sample-data.json"))
-        let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-                                 "The host app has no window scene")
+        let (fixture, scene) = try Self.setup()
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
         let files = try FileManager.default.contentsOfDirectory(at: input, includingPropertiesForKeys: nil)
@@ -24,10 +22,10 @@ struct WidgetRenderTests {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
         try #require(!files.isEmpty, "No manifests in \(input.path)")
 
+        let (outputs, duplicates) = Self.outputs(for: files)
+        for name in duplicates { Issue.record("Two manifests would both write \(name)-*.png") }
         var rows: [ContactSheet.Row] = []
-        for file in files {
-            let name = file.lastPathComponent.replacingOccurrences(of: ".miniapp.json", with: "")
-                .replacingOccurrences(of: ".json", with: "")
+        for (file, name) in outputs {
             let manifest: MiniAppManifest
             do {
                 manifest = try MiniAppManifest.decode(Data(contentsOf: file))
@@ -39,24 +37,13 @@ struct WidgetRenderTests {
             var images: [UIImage] = []
             for family in MiniAppWidgetFamily.allCases {
                 print("Rendering \(name) \(family.rawValue)")
-                let size = try fixture.family(family)
-                let frame = CGSize(width: size.width, height: size.height)
-                let view = RenderedWidget(manifest: manifest, family: family, context: context, fixture: fixture, size: size)
-                let drawn = render(view, size: frame, scale: fixture.scale, in: scene)
-                let backgroundOnly = render(RenderedWidget(manifest: manifest, family: family, context: context, fixture: fixture,
-                                                           size: size, showsContent: false),
-                                            size: frame, scale: fixture.scale, in: scene)
-                #expect(drawn.rgba() != backgroundOnly.rgba(), "\(name) \(family.rawValue) drew only its background")
-                let image: UIImage
-                if family.isAccessory {
-                    let backdrop = UIColor(fixture.lockScreenBackground.color(tint: manifest.tintColor))
-                    image = drawn.lockScreen(on: backdrop, vibrant: true)
-                    try write(drawn.lockScreen(on: backdrop, vibrant: false), to: output.appending(path: "\(name)-\(family.rawValue)-fullColor.png"))
-                } else {
-                    image = drawn
+                let image = try composite(manifest, family: family, context: context, fixture: fixture, in: scene)
+                #expect(image.drewContent, "\(name) \(family.rawValue) drew only its background")
+                if let fullColor = image.fullColor {
+                    try write(fullColor, to: output.appending(path: "\(name)-\(family.rawValue)-fullColor.png"))
                 }
-                try write(image, to: output.appending(path: "\(name)-\(family.rawValue).png"))
-                images.append(image)
+                try write(image.final, to: output.appending(path: "\(name)-\(family.rawValue).png"))
+                images.append(image.final)
             }
             rows.append(ContactSheet.Row(name: name, images: images))
         }
@@ -73,6 +60,78 @@ struct WidgetRenderTests {
     }
 
     static let rowsPerSheet = 4
+
+    /// Output names without `.miniapp.json` or `.json`, and the names that more than one file would use.
+    static func outputs(for files: [URL]) -> (outputs: [(file: URL, name: String)], duplicates: [String]) {
+        var seen = Set<String>(), duplicates: [String] = []
+        var outputs: [(file: URL, name: String)] = []
+        for file in files {
+            let last = file.lastPathComponent
+            let suffix = last.hasSuffix(".miniapp.json") ? ".miniapp.json" : last.hasSuffix(".json") ? ".json" : ""
+            let name = String(last.dropLast(suffix.count))
+            if seen.insert(name.lowercased()).inserted { outputs.append((file, name)) } else { duplicates.append(name) }
+        }
+        return (outputs, duplicates)
+    }
+
+    /// The PNG as written (Lock Screen families composited on the backdrop, vibrant), its full-color variant, and
+    /// whether it differs from the same composite without content.
+    private func composite(_ manifest: MiniAppManifest, family: MiniAppWidgetFamily, context: DataContext,
+                           fixture: SampleFixture, in scene: UIWindowScene) throws -> (final: UIImage, fullColor: UIImage?, drewContent: Bool) {
+        let size = try fixture.family(family)
+        let frame = CGSize(width: size.width, height: size.height)
+        let drawn = render(RenderedWidget(manifest: manifest, family: family, context: context, fixture: fixture, size: size),
+                           size: frame, scale: fixture.scale, in: scene)
+        let backgroundOnly = render(RenderedWidget(manifest: manifest, family: family, context: context, fixture: fixture,
+                                                   size: size, showsContent: false),
+                                    size: frame, scale: fixture.scale, in: scene)
+        guard family.isAccessory else { return (drawn, nil, drawn.rgba() != backgroundOnly.rgba()) }
+        let backdrop = UIColor(fixture.lockScreenBackground.color(tint: manifest.tintColor))
+        let final = drawn.lockScreen(on: backdrop, vibrant: true)
+        return (final, drawn.lockScreen(on: backdrop, vibrant: false),
+                final.rgba() != backgroundOnly.lockScreen(on: backdrop, vibrant: true).rgba())
+    }
+
+    /// Black text is invisible in the vibrant Lock Screen look, so the composite counts as blank.
+    @Test func blankCheckComparesTheCompositedImage() throws {
+        let (fixture, scene) = try Self.setup()
+        let manifest = try Self.manifest(widgets: ##"{"accessoryRectangular": {"type": "text", "text": "Hidden", "color": "#000000"}}"##)
+        let image = try composite(manifest, family: .accessoryRectangular, context: try fixture.context(for: manifest),
+                                  fixture: fixture, in: scene)
+        #expect(!image.drewContent)
+    }
+
+    /// The circular accessory is a circle: a full-frame fill leaves the corners to the backdrop.
+    @Test func circularAccessoryClipsToACircle() throws {
+        let (fixture, scene) = try Self.setup()
+        let manifest = try Self.manifest(widgets: ##"{"accessoryCircular": {"type": "shape", "shape": "rectangle", "fill": "#FFFFFF"}}"##)
+        let image = try composite(manifest, family: .accessoryCircular, context: try fixture.context(for: manifest),
+                                  fixture: fixture, in: scene).final
+        let bytes = image.rgba(), width = image.cgImage!.width, center = (width / 2 * width + width / 2) * 4
+        #expect(bytes[0] == 0 && bytes[center] == 255, "corner \(bytes[0]), center \(bytes[center])")
+    }
+
+    @Test func duplicateOutputNamesAreReported() {
+        let files = ["a.json", "b.miniapp.json", "a.miniapp.json", "foo.json.backup.json", "foo.backup.json", "B.json"]
+            .map { URL(fileURLWithPath: "/tmp/\($0)") }
+        let (outputs, duplicates) = Self.outputs(for: files)
+        #expect(outputs.map { $0.name } == ["a", "b", "foo.json.backup", "foo.backup"])
+        #expect(duplicates == ["a", "B"])
+    }
+
+    private static func setup() throws -> (SampleFixture, UIWindowScene) {
+        let fixture = try SampleFixture.load(repo.appending(path: "docs/fixtures/sample-data.json"))
+        let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
+                                 "The host app has no window scene")
+        return (fixture, scene)
+    }
+
+    private static func manifest(widgets: String) throws -> MiniAppManifest {
+        let json = #"{"formatVersion": 1, "id": "probe", "name": "Probe", "symbol": "ruler", "tint": "blue", "version": 1, "#
+            + #""summary": "Render test.", "dataBindings": [], "layout": {"type": "text", "text": "Probe"}, "widgets": "#
+            + widgets + "}"
+        return try MiniAppManifest.decode(Data(json.utf8))
+    }
 
     /// Draws through a window like the system does, so UIKit-backed views (progress bars, toggles) appear,
     /// which `ImageRenderer` replaces with a placeholder.
@@ -190,7 +249,8 @@ struct RenderedWidget: View {
                     MiniAppWidgetBackground(tint: manifest.tintColor, fill: manifest.widgets.background)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous))
+            .clipShape(family == .accessoryCircular ? AnyShape(Circle())
+                       : AnyShape(RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)))
             .environment(\.colorScheme, family.isAccessory || fixture.colorScheme == "dark" ? .dark : .light)
             .environment(\.locale, Locale(identifier: fixture.locale))
             .environment(\.timeZone, context.timeZone)

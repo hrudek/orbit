@@ -1,0 +1,361 @@
+{
+  "formatVersion": 1,
+  "id": "probe-metrics",
+  "name": "Probe",
+  "symbol": "ruler",
+  "tint": "blue",
+  "version": 1,
+  "summary": "Calibration probe for the preview: a countdown hero that shrinks, text frames per size, minScale in short frames and number rounding.",
+  "layout": {
+    "type": "text",
+    "text": "Probe"
+  },
+  "widgets": {
+    "background": "#1E1E2E",
+    "systemSmall": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "padding": 4,
+      "color": "#CDD6F4",
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "icon",
+              "name": "cake",
+              "weight": "fill",
+              "size": 15,
+              "color": "#F5C2E7"
+            },
+            {
+              "type": "text",
+              "text": "Geburtstag",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "color": "#F5C2E7"
+            }
+          ]
+        },
+        {
+          "type": "spacer",
+          "minLength": 0
+        },
+        {
+          "type": "hstack",
+          "alignment": "bottom",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "number",
+              "value": 3,
+              "format": "number",
+              "size": 48,
+              "weight": "regular",
+              "design": "default"
+            },
+            {
+              "type": "text",
+              "text": "Tage",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "color": "#A6ADC8",
+              "offset": {
+                "y": -4
+              }
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Mira Koch",
+          "size": 15,
+          "weight": "semibold",
+          "lineLimit": 1,
+          "minScale": 0.8
+        },
+        {
+          "type": "text",
+          "text": "19.12.2026",
+          "size": 13,
+          "weight": "semibold",
+          "lineLimit": 1,
+          "color": "#A6ADC8",
+          "monospacedDigit": true
+        }
+      ]
+    },
+    "systemMedium": {
+      "type": "hstack",
+      "alignment": "top",
+      "spacing": 6,
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "background": "#C0392B",
+          "children": [
+            {
+              "type": "text",
+              "text": "88",
+              "size": 40,
+              "minScale": 0.5,
+              "lineLimit": 1
+            }
+          ],
+          "frame": {
+            "height": 30
+          }
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "background": "#2471A3",
+          "children": [
+            {
+              "type": "text",
+              "text": "88",
+              "size": 20,
+              "minScale": 0.9,
+              "lineLimit": 1
+            }
+          ],
+          "frame": {
+            "height": 10
+          }
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "background": "#C0392B",
+          "children": [
+            {
+              "type": "text",
+              "text": "88",
+              "size": 20,
+              "minScale": 0.8,
+              "lineLimit": 1
+            }
+          ],
+          "frame": {
+            "height": 20
+          }
+        },
+        {
+          "type": "vstack",
+          "spacing": 0,
+          "alignment": "leading",
+          "frame": {
+            "height": 20
+          },
+          "background": "#2471A3",
+          "children": [
+            {
+              "type": "text",
+              "text": "Hd",
+              "size": 15,
+              "minScale": 0.87,
+              "lineLimit": 1
+            },
+            {
+              "type": "text",
+              "text": "10",
+              "size": 34,
+              "lineLimit": 1
+            }
+          ]
+        },
+        {
+          "type": "vstack",
+          "spacing": 4,
+          "alignment": "leading",
+          "children": [
+            {
+              "type": "number",
+              "value": 2.5,
+              "format": "number",
+              "size": 15
+            },
+            {
+              "type": "number",
+              "value": 3.5,
+              "format": "number",
+              "size": 15
+            },
+            {
+              "type": "number",
+              "value": 0.685,
+              "format": "percent",
+              "size": 15
+            },
+            {
+              "type": "number",
+              "value": 0.125,
+              "format": "decimal",
+              "size": 15
+            },
+            {
+              "type": "number",
+              "value": 1.25,
+              "format": "decimal",
+              "size": 15
+            }
+          ]
+        }
+      ]
+    },
+    "systemLarge": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "background": "#C0392B",
+          "children": [
+            {
+              "type": "text",
+              "text": "Hg10°",
+              "size": 11,
+              "weight": "regular",
+              "lineLimit": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "background": "#2471A3",
+          "children": [
+            {
+              "type": "text",
+              "text": "Hg10°",
+              "size": 13,
+              "weight": "regular",
+              "lineLimit": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "background": "#C0392B",
+          "children": [
+            {
+              "type": "text",
+              "text": "Hg10°",
+              "size": 15,
+              "weight": "regular",
+              "lineLimit": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "background": "#2471A3",
+          "children": [
+            {
+              "type": "text",
+              "text": "Hg10°",
+              "size": 17,
+              "weight": "regular",
+              "lineLimit": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "background": "#C0392B",
+          "children": [
+            {
+              "type": "text",
+              "text": "Hg10°",
+              "size": 20,
+              "weight": "regular",
+              "lineLimit": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "background": "#2471A3",
+          "children": [
+            {
+              "type": "text",
+              "text": "Hg10°",
+              "size": 22,
+              "weight": "regular",
+              "lineLimit": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "background": "#C0392B",
+          "children": [
+            {
+              "type": "text",
+              "text": "Hg10°",
+              "size": 28,
+              "weight": "regular",
+              "lineLimit": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "background": "#2471A3",
+          "children": [
+            {
+              "type": "text",
+              "text": "Hg10°",
+              "size": 34,
+              "weight": "regular",
+              "lineLimit": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "background": "#C0392B",
+          "children": [
+            {
+              "type": "text",
+              "text": "Hg10°",
+              "size": 48,
+              "weight": "regular",
+              "lineLimit": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "dataBindings": []
+}

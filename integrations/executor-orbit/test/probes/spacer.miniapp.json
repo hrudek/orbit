@@ -1,0 +1,136 @@
+{
+  "formatVersion": 1,
+  "id": "probe-spacer",
+  "name": "Spacer",
+  "symbol": "ruler",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "summary": "Calibration probe for the preview: how a one-line text shares an HStack with spacers.",
+  "layout": {
+    "type": "text",
+    "text": "Probe"
+  },
+  "widgets": {
+    "background": "#1E1E2E",
+    "systemMedium": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 6,
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "frame": {
+            "width": 140
+          },
+          "background": "#C0392B",
+          "children": [
+            {
+              "type": "text",
+              "text": "Dezember 2026",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1
+            },
+            {
+              "type": "spacer"
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "frame": {
+            "width": 140
+          },
+          "background": "#2471A3",
+          "children": [
+            {
+              "type": "text",
+              "text": "Dezember 2026",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1
+            },
+            {
+              "type": "spacer",
+              "minLength": 0
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "frame": {
+            "width": 140
+          },
+          "background": "#C0392B",
+          "children": [
+            {
+              "type": "text",
+              "text": "Dezember 2026",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "12",
+              "size": 15,
+              "lineLimit": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "frame": {
+            "width": 140
+          },
+          "background": "#2471A3",
+          "children": [
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "Dezember 2026",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1
+            },
+            {
+              "type": "spacer"
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "frame": {
+            "width": 140
+          },
+          "background": "#C0392B",
+          "children": [
+            {
+              "type": "text",
+              "text": "Dezember 2026 und mehr",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

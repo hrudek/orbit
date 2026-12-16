@@ -1,3 +1,4 @@
+import { ascent } from "./font.js";
 import type { Box, Rect } from "./layout.js";
 import { mix, type RGB } from "./raster.js";
 
@@ -5,6 +6,22 @@ export type Finding = {
   rule: string; path: string; severity: "warning" | "info";
   [field: string]: string | number;
 };
+
+// A partial image (draw-budget) and a summary of what the cap omitted always come first.
+export function limit(findings: Finding[], count = 40, length = 120): Finding[] {
+  const cut = (value: string | number) => typeof value === "string" && value.length > length ? value.slice(0, length) + "…" : value;
+  const pinned = findings.filter(f => f.rule === "draw-budget");
+  const rest = findings.filter(f => f.rule !== "draw-budget");
+  const omitted = rest.slice(count);
+  const byRule: Record<string, number> = {};
+  for (const f of omitted) byRule[f.rule] = (byRule[f.rule] ?? 0) + 1;
+  const summary: Finding[] = omitted.length ? [{
+    rule: "more-findings", severity: omitted.some(f => f.severity === "warning") ? "warning" : "info", path: "widgets",
+    omitted: omitted.length, rules: Object.entries(byRule).map(([rule, n]) => rule + " ×" + n).join(", "),
+  }] : [];
+  const kept = rest.slice(0, count).map(f => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, cut(v)])) as Finding);
+  return [...pinned, ...summary, ...kept];
+}
 
 export function place(box: Box, x: number, y: number): Box {
   const left = x + box.x + (box.node.offset?.x ?? 0);
@@ -32,7 +49,7 @@ export function truncation(box: Box, dynamicType = "large"): Finding {
 
 function baseline(box: Box) {
   const text = box.text;
-  return box.content.y + (text ? text.lineHeight / 2 + text.font.size * 0.36 : box.content.h / 2);
+  return box.content.y + (text ? text.font.size * ascent : box.content.h / 2);
 }
 
 function signature(box: Box): string {
@@ -46,10 +63,12 @@ function checkRows(children: Box[], findings: Finding[]) {
     const key = signature(column);
     groups.set(key, [...groups.get(key) ?? [], column]);
   }
+  const leaves = (box: Box): Box[] => box.node.type === "spacer" ? [] : box.children.length ? box.children.flatMap(leaves) : [box];
   for (const [first, ...columns] of groups.values()) {
     if (columns.length < 2) continue;
-    for (const column of columns) column.children.forEach((row, i) => {
-      const ref = first.children[i];
+    const reference = leaves(first);
+    for (const column of columns) leaves(column).forEach((row, i) => {
+      const ref = reference[i];
       const delta = Math.abs(baseline(ref) - baseline(row));
       if (delta > 1 || Math.abs(ref.h - row.h) > 1) findings.push({
         rule: "misaligned-row", path: row.path, severity: "warning", reference: ref.path,
@@ -61,10 +80,23 @@ function checkRows(children: Box[], findings: Finding[]) {
 
 const inkRect = ({ content: c, ink: i }: Box): Rect => i ? { x: c.x + i.x, y: c.y + i.y, w: i.w, h: i.h } : c;
 
+export function painted(box: Box): Rect {
+  const r = box.content;
+  if (box.node.type !== "shape" || box.node.shape !== "circle") return r;
+  const side = Math.min(r.w, r.h);
+  return { x: r.x + (r.w - side) / 2, y: r.y + (r.h - side) / 2, w: side, h: side };
+}
+
+// The background, and what a leaf or gauge draws: a glyph's ink, a circle's square, else its content.
+function own(box: Box): Rect[] {
+  const rects: Rect[] = box.node.background ? [box] : [];
+  if (!box.children.length || box.node.type === "gauge") rects.push(box.ink ? inkRect(box) : painted(box));
+  return rects.filter(r => r.w > 0 && r.h > 0);
+}
+
 function ink(box: Box): Rect[] {
   if (box.node.type === "spacer" || box.node.opacity === 0) return [];
-  const own = box.node.background ? [box] : box.children.length ? [] : [inkRect(box)];
-  return [...own, ...box.children.flatMap(ink)].filter(r => r.w > 0 && r.h > 0);
+  return [...own(box), ...box.children.flatMap(ink)];
 }
 
 function overlaps(node: Box["node"], visible: Box[], findings: Finding[]) {
@@ -89,6 +121,20 @@ function overlaps(node: Box["node"], visible: Box[], findings: Finding[]) {
   });
 }
 
+function hidden(layers: Box[], findings: Finding[]) {
+  const covers = layers.map(layer => {
+    const { node } = layer, opaque = (node.opacity ?? 1) === 1;
+    if (opaque && node.type === "shape" && node.shape === "rectangle") return painted(layer);
+    if (opaque && node.background && !node.cornerRadius) return layer as Rect;
+  });
+  const within = (r: Rect, c: Rect) => r.x >= c.x - 0.01 && r.y >= c.y - 0.01 && r.x + r.w <= c.x + c.w + 0.01 && r.y + r.h <= c.y + c.h + 0.01;
+  layers.forEach((layer, i) => {
+    const marks = ink(layer);
+    const cover = covers.slice(i + 1).find(c => c && marks.length && marks.every(r => within(r, c)));
+    if (cover) findings.push({ rule: "hidden-content", severity: "warning", path: layer.path });
+  });
+}
+
 export function geometry(box: Box, bounds: Rect, findings: Finding[]) {
   const { node, content: r, path } = box;
   if (node.type === "spacer" || node.opacity === 0) return;
@@ -97,15 +143,22 @@ export function geometry(box: Box, bounds: Rect, findings: Finding[]) {
   if (box.text) {
     if (box.text.truncated) findings.push(truncation(box));
     if (box.text.font.size < 11) warn("tiny-text", { size: box.text.font.size, minimum: 11 });
+    const { scale, font } = box.text;
+    if (scale < 0.999) findings.push({
+      rule: "text-scaled", severity: scale < 0.9 ? "warning" : "info", path,
+      size: font.size, requested: font.size / scale, scale,
+    });
   }
   if (node.type === "symbol") findings.push({ rule: "sf-symbol-approximate", path, severity: "info", width: r.w, height: r.h });
-  if (!box.children.length || node.background) {
-    const rect = node.background ? box : inkRect(box);
-    const left = Math.max(0, -rect.x), top = Math.max(0, -rect.y);
-    const right = Math.max(0, rect.x + rect.w - bounds.w), bottom = Math.max(0, rect.y + rect.h - bounds.h);
+  const rects = own(box);
+  if (rects.length) {
+    const left = Math.max(0, ...rects.map(rect => -rect.x)), top = Math.max(0, ...rects.map(rect => -rect.y));
+    const right = Math.max(0, ...rects.map(rect => rect.x + rect.w - bounds.w));
+    const bottom = Math.max(0, ...rects.map(rect => rect.y + rect.h - bounds.h));
     if (Math.max(left, right, top, bottom) > 0.01) warn("widget-overflow", { left, top, right, bottom });
   }
   const visible = box.children.filter(c => c.node.type !== "spacer" && c.node.opacity !== 0);
+  if (node.type === "zstack") hidden(visible, findings);
   if (node.type === "hstack") checkRows(visible, findings);
   if (node.type === "hstack" || node.type === "vstack") overlaps(node, visible, findings);
   for (const c of visible) geometry(c, bounds, findings);

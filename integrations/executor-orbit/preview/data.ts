@@ -46,8 +46,12 @@ function numeric(value: number, style: string, locale: string, unit?: Binding): 
       const minutes = Math.round(Math.max(0, value) / 60);
       const parts = minutes >= 60 ? { hours: Math.floor(minutes / 60), minutes: minutes % 60 } : { minutes };
       const Duration = (Intl as unknown as { DurationFormat?: new (l: string, o: object) => { format(d: object): string } }).DurationFormat;
-      if (Duration) return new Duration(locale, { style: "short", minutesDisplay: minutes ? "auto" : "always" }).format(parts);
-      return [parts.hours && parts.hours + " hr", parts.minutes && parts.minutes + " min"].filter(Boolean).join(", ") || "0 min";
+      // Intl.DurationFormat rejects durations of 2^53 seconds or more.
+      if (Duration && minutes * 60 < 2 ** 53) {
+        return new Duration(locale, { style: "short", minutesDisplay: minutes ? "auto" : "always" }).format(parts);
+      }
+      const unit = (n: number, name: string) => n.toLocaleString(locale, { style: "unit", unit: name, unitDisplay: "short" });
+      return [parts.hours && unit(parts.hours, "hour"), parts.minutes && unit(parts.minutes, "minute")].filter(Boolean).join(", ") || unit(0, "minute");
     }
     case "distance": return imperial ? withUnit(value / 1609.344, "mi", 2) : withUnit(value / 1000, "km", 2);
     case "height": {
@@ -87,7 +91,10 @@ export function formatValue(value: Value, style = "plain", locale = defaultLocal
   const part = (options: Intl.DateTimeFormatOptions) => date.toLocaleString(locale, { timeZone, ...options });
   if (style === "weekday") return part({ weekday: "long" });
   const day = part({ day: "2-digit", month: "2-digit", year: "numeric" });
-  const time = part({ timeStyle: "short" });
+  // Foundation puts a narrow no-break space between the time and AM/PM.
+  const time = new Intl.DateTimeFormat(locale, { timeZone, timeStyle: "short" }).formatToParts(date)
+    .map((p, i, parts) => p.type === "literal" && !p.value.trim() &&
+      [parts[i - 1]?.type, parts[i + 1]?.type].includes("dayPeriod") ? "\u202f" : p.value).join("");
   return style === "date" ? day : style === "time" ? time : day + ", " + time;
 }
 
@@ -164,3 +171,23 @@ export function template(data: Data, text: string) {
     return value === undefined ? "–" : env.format(value, part.format);
   }).join("");
 }
+
+// A value as MiniAppNode.Switch reads it: text as is, whole numbers up to 2^53 either way as digits,
+// other numbers as Swift's Double description, dates in ISO 8601.
+export function rawText(data: Data, key: string): string | undefined {
+  const value = Object.hasOwn(data, key) ? data[key] : undefined;
+  if (value == null) return undefined;
+  if (typeof value === "number") {
+    const magnitude = Math.abs(value);
+    if (Number.isInteger(value) && magnitude <= 2 ** 53) return String(value);
+    if (magnitude >= 2 ** 53 || magnitude < 1e-4) {
+      const [digits, exponent] = value.toExponential().split("e");
+      return digits + "e" + exponent[0] + exponent.slice(1).padStart(2, "0");
+    }
+    return String(value);
+  }
+  if (binding(key)?.kind !== "date") return value;
+  const date = new Date(value);
+  return Number.isFinite(date.valueOf()) ? date.toISOString().replace(/\.\d{3}Z$/, "Z") : undefined;
+}
+

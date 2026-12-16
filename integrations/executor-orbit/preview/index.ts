@@ -2,7 +2,7 @@ import { assemblePackage } from "../package.js";
 import { oversized, validateManifest, type Issue } from "../validate.js";
 import { formatOperand, samples, shown, template, withIndex, type Data } from "./data.js";
 import { draw } from "./draw.js";
-import { geometry, place, truncation, type Finding } from "./findings.js";
+import { geometry, limit, place, truncation, type Finding } from "./findings.js";
 import { layout, repeatCount, selected, type Box, type Fill, type Node } from "./layout.js";
 
 export const sizes = {
@@ -10,6 +10,10 @@ export const sizes = {
   accessoryCircular: [76, 76], accessoryRectangular: [172, 76], accessoryInline: [257, 26],
 };
 type Family = keyof typeof sizes;
+// Home Screen sizes on 6.1-inch iPhones (393 pt wide); Lock Screen families keep the max sizes.
+const standard: Partial<Record<Family, number[]>> = { systemSmall: [158, 158], systemMedium: [338, 158], systemLarge: [338, 354] };
+export const devices = { max: sizes, standard: { ...sizes, ...standard } as typeof sizes };
+type Device = keyof typeof devices;
 type Manifest = {
   tint: string; name: string; symbol: string; state?: Parameters<typeof samples>[0];
   widgets: Partial<Record<Family, Node>> & { background?: Fill | { wallpaper: true; fallback?: Fill } };
@@ -36,7 +40,7 @@ function inline(node: Node, data: Data): Node {
   return symbol ? { type: "hstack", spacing: 4, children: [{ type: "symbol", name: symbol }, label] } : label;
 }
 
-function source(manifest: Manifest, family: Family, data: Data) {
+export function source(manifest: Manifest, family: Family, data: Data) {
   const { widgets, symbol, name } = manifest;
   let key = family;
   if (key === "systemLarge" && !widgets[key]) key = "systemMedium";
@@ -49,8 +53,8 @@ function source(manifest: Manifest, family: Family, data: Data) {
   return { path: "widgets." + (widgets[key] ? key : family), node: family === "accessoryInline" ? inline(node, data) : node };
 }
 
-export function render(manifest: Manifest, family: Family, data: Data) {
-  const [width, height] = sizes[family];
+export function render(manifest: Manifest, family: Family, data: Data, device: Device = "max") {
+  const [width, height] = devices[device][family];
   const accessory = family.startsWith("accessory");
   const inset = accessory ? 0 : 16;
   const bounds = { x: 0, y: 0, w: width, h: height };
@@ -71,7 +75,7 @@ export function render(manifest: Manifest, family: Family, data: Data) {
   const bg = manifest.widgets.background;
   const fill = typeof bg === "object" && "wallpaper" in bg ? bg.fallback : bg;
   const image = draw(root, bounds, fill, manifest.tint, findings, accessory, family === "accessoryCircular");
-  return { family, width, height, image, findings };
+  return { family, width, height, image, findings: limit(findings) };
 }
 
 function oversizedWidgets(manifest: unknown): Issue | undefined {
@@ -93,8 +97,10 @@ function packaged(files: unknown) {
   }
 }
 
-type Input = { files?: unknown; manifest?: unknown; data?: unknown; families?: readonly string[]; now?: string; locale?: string };
-export function preview({ files, manifest, data, families, now, locale }: Input) {
+type Input = {
+  files?: unknown; manifest?: unknown; data?: unknown; families?: readonly string[]; now?: string; locale?: string; device?: string;
+};
+export function preview({ files, manifest, data, families, now, locale, device = "max" }: Input) {
   const issues: Issue[] = [];
   const previews: ReturnType<typeof render>[] = [];
   const tooLarge = oversizedWidgets(files === undefined ? manifest : packaged(files));
@@ -109,7 +115,9 @@ export function preview({ files, manifest, data, families, now, locale }: Input)
       Object.values(data).some(v => v !== null && typeof v !== "string" && !Number.isFinite(v)))) {
     issues.push({ path: "data", message: "expected a map of keys to strings, numbers or null" });
   }
-  if (now !== undefined && !Number.isFinite(Date.parse(now))) issues.push({ path: "now", message: "expected an ISO date" });
+  if (now !== undefined && !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(now) && Number.isFinite(Date.parse(now)))) {
+    issues.push({ path: "now", message: "expected an ISO 8601 date and time such as 2026-12-16T16:05:00+01:00" });
+  }
   if (locale !== undefined) {
     try {
       new Intl.Locale(locale);
@@ -118,11 +126,12 @@ export function preview({ files, manifest, data, families, now, locale }: Input)
     }
   }
   if (families?.some(f => !Object.hasOwn(sizes, f))) issues.push({ path: "families", message: "unknown widget family" });
+  if (!Object.hasOwn(devices, device)) issues.push({ path: "device", message: "expected max or standard" });
   if (issues.length === 0) {
     const app = manifest as Manifest;
     const values = samples(app.state, data as Data, now, locale);
     for (const family of Object.keys(sizes) as Family[]) {
-      if (families ? families.includes(family) : app.widgets[family]) previews.push(render(app, family, values));
+      if (families ? families.includes(family) : app.widgets[family]) previews.push(render(app, family, values, device as Device));
     }
   }
   return { issues, previews };

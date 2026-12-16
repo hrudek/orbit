@@ -16,7 +16,9 @@ const texts = (box: Box): string[] => [...(box.text ? [box.text.lines.join(" ")]
 test("the advent example validates and previews without findings, with the doors computed from the date", () => {
   assert.deepEqual(validateManifest(advent), []);
   const { previews } = preview({ manifest: advent, families: ["systemSmall", "systemMedium"], now: "2026-12-16T16:05:00+01:00" });
-  for (const { findings } of previews) assert.deepEqual(findings, []);
+  // The device draws the 52 pt numeral at about 42 pt (30.3 pt of ink in the Widget renders run 49891653416).
+  assert.deepEqual(previews.map(({ findings }) => findings.map(f => `${f.rule} ${f.severity} ${Number(f.size).toFixed(1)}`)),
+    [["text-scaled warning 41.3"], ["text-scaled info 41.3"]]);
   const data = samples({}, {}, "2026-12-16T16:05:00+01:00");
   const medium = layout(advent.widgets.systemMedium, "widgets.systemMedium", data, { w: 332, h: 138 });
   const grid = medium.children[1];
@@ -114,12 +116,12 @@ test("a grid's hidden cells and rows count toward the size limits", () => {
   assert.equal(cells(layout(grid(grid({ type: "text", text: "x" })) as Node, "root", data, { w: 300, h: 300 })), 64);
 });
 
-test("a switch on a data key matches its formatted value as before revision 2.4", () => {
+test("a switch on a data key matches its raw value, a computed value its plain text", () => {
   const manifest = {
-    ...widget({ type: "switch", value: "weather.temperature", cases: { "12": { type: "text", text: "twelve" } }, default: { type: "text", text: "other" } }, ["weather.temperature"]),
+    ...widget({ type: "switch", value: "weather.temperature", cases: { "12": { type: "text", text: "twelve" }, "12.4": { type: "text", text: "raw" } }, default: { type: "text", text: "other" } }, ["weather.temperature"]),
   };
   const data = samples({}, { "weather.temperature": 12.4 }, "2026-12-16T16:05:00+01:00");
-  assert.deepEqual(texts(layout(manifest.widgets.systemSmall as Node, "root", data, { w: 100, h: 100 })), ["twelve"]);
+  assert.deepEqual(texts(layout(manifest.widgets.systemSmall as Node, "root", data, { w: 100, h: 100 })), ["raw"]);
   const computed = { type: "switch", value: "=weather.temperature", cases: { "12.4": { type: "text", text: "exact" } } };
   assert.deepEqual(texts(layout(computed as Node, "root", data, { w: 100, h: 100 })), ["exact"]);
 });
@@ -146,7 +148,11 @@ test("the Kalenderblatt example shows this week from Monday with today on a pill
   const kalender = JSON.parse(readFileSync("../../docs/examples/kalenderblatt.miniapp.json", "utf8"));
   assert.deepEqual(validateManifest(kalender), []);
   const { previews } = preview({ manifest: kalender, families: ["systemSmall", "systemMedium", "accessoryRectangular"], now: "2026-12-16T16:05:00+01:00" });
-  for (const { findings } of previews) assert.deepEqual(findings, []);
+  // On the device (Widget renders run 49891653416) the day number sits at its 0.6 floor and the week's dates at
+  // their 0.9 floor, under 11 pt; the month pill stays at 13 pt.
+  const small = previews[0].findings.map(f => `${f.rule} ${f.severity} ${Number(f.size).toFixed(1)}`);
+  assert.deepEqual([...new Set(small)], ["text-scaled warning 27.7", "tiny-text warning 10.9", "text-scaled info 10.9"]);
+  assert.deepEqual(previews.slice(1).map(({ findings }) => findings.map(f => `${f.rule} ${f.severity}`)), [[], ["text-scaled info"]]);
   const medium = layout(kalender.widgets.systemMedium, "m", samples({}, {}, "2027-01-01T10:00:00+01:00"), { w: 332, h: 138 });
   const strip = medium.children[1].children[1].children[0];
   assert.deepEqual(strip.children.map((cell) => texts(cell).join(" ")), ["Mo 28", "Di 29", "Mi 30", "Do 31", "Fr 1", "Sa 2", "So 3"]);

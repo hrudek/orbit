@@ -1,7 +1,7 @@
 import catalog from "./catalog.json" with { type: "json" };
 import { operand, template } from "./data.js";
-import { contrast, type Finding } from "./findings.js";
-import { advance, decompress, glyphs, width } from "./font.js";
+import { contrast, painted, type Finding } from "./findings.js";
+import { advance, ascent, decompress, glyphHeight, glyphs, interAdvance, width } from "./font.js";
 import { align, type Box, type Fill, type Rect } from "./layout.js";
 import { inside, mix, raster, type Paint, type RGB } from "./raster.js";
 
@@ -53,6 +53,12 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
     : (_, y) => mix([0, 0, 0], accent, 0.2 - y / bounds.h * 0.15);
   canvas.rect(bounds, 0, backdrop, 1);
 
+  // The Lock Screen's vibrant mode shows each pixel's luminance as white over the backdrop.
+  const seen = (rgb: RGB): RGB => {
+    if (!accessory) return rgb;
+    const white = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    return [white, white, white];
+  };
   function text(box: Box, fg: RGB, opacity: number) {
     const { font, lines, lineHeight } = box.text!;
     const { paths, scale } = glyphs(font);
@@ -63,13 +69,13 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
     const ink = tally();
     lines.forEach((line, i) => {
       let x = r.x + align(box.node.alignment ?? "leading", "w") * (r.w - width(font, line));
-      const y = r.y + (i + 0.5) * lineHeight;
+      const y = r.y + i * lineHeight + font.size * ascent;
       for (const c of line) {
         const step = advance(font, c);
         if (c.trim()) {
-          ratio = Math.min(ratio, contrast(canvas.sample(x + step / 2, y), fg, opacity));
-          const natural = advance({ ...font, monospacedDigit: false, design: "default" }, c);
-          add(ink, canvas.path(paths[c] ?? paths["?"], x + (step - natural) / 2, y + font.size * 0.36, scale, -scale, fg, opacity, visible));
+          ratio = Math.min(ratio, contrast(seen(canvas.sample(x + step / 2, y)), seen(fg), opacity));
+          const natural = interAdvance(font, c);
+          add(ink, canvas.path(paths[c] ?? paths["?"], x + (step - natural) / 2, y, scale, -scale * glyphHeight(font.size), fg, opacity, visible));
         }
         x += step;
       }
@@ -101,9 +107,8 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
     }
     if (node.type === "divider") canvas.rect(r, 0, fg, opacity * 0.35);
     if (node.type === "shape") {
-      const side = Math.min(r.w, r.h);
-      const shape = node.shape === "circle" ? { x: centerX(r) - side / 2, y: centerY(r) - side / 2, w: side, h: side } : r;
-      const radius = node.shape === "rectangle" ? 0 : node.shape === "roundedRectangle" ? node.cornerRadius ?? 0 : side / 2;
+      const shape = painted(box);
+      const radius = node.shape === "rectangle" ? 0 : node.shape === "roundedRectangle" ? node.cornerRadius ?? 0 : Math.min(r.w, r.h) / 2;
       if (node.stroke) canvas.rect(shape, radius, color(node.stroke), opacity);
       const inset = node.stroke ? node.lineWidth ?? 1 : 0;
       const inner = { x: shape.x + inset, y: shape.y + inset, w: shape.w - 2 * inset, h: shape.h - 2 * inset };
@@ -131,5 +136,6 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
     for (const child of box.children) visit(child, fg, opacity);
   }
   visit(root, color("primary"), 1);
+  if (canvas.exhausted()) findings.push({ rule: "draw-budget", severity: "warning", path: root.path });
   return canvas.png(corner);
 }
