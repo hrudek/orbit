@@ -36,7 +36,7 @@ enum OnDeviceFixtures {
     {"name": "Steps today", "symbol": "figure.walk", "tint": "green", "summary": "Your daily goal",
      "blocks": [{"kind": "title", "text": "Today", "key": "none"},
                 {"kind": "ring", "text": "Steps", "key": "health.steps.today"},
-                {"kind": "value", "text": "Wochentag", "key": "date.now"}]}
+                {"kind": "value", "text": "Weekday", "key": "date.now"}]}
     """
 
     static let fiveWidgets = """

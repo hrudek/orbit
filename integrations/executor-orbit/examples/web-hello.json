@@ -5,7 +5,7 @@
   "symbol": "globe",
   "tint": "teal",
   "version": 1,
-  "summary": "Eine Mini-App als HTML-Seite.",
+  "summary": "A mini-app as an HTML page.",
   "dataBindings": [],
   "widgets": {},
   "web": {

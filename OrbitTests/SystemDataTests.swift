@@ -241,10 +241,10 @@ struct DeviceDataTests {
     @Test func replacingASourceDropsItsOldKeys() {
         let now = Fixtures.date("2026-12-12T13:00:00Z")
         var snapshot = DataSnapshot(points: [
-            "calendar.next2.title": DataPoint(.text("Alt"), updatedAt: now),
+            "calendar.next2.title": DataPoint(.text("Old"), updatedAt: now),
             DataKey.stepsToday: DataPoint(.number(5), updatedAt: now),
         ])
-        snapshot.replace([.calendar: ["calendar.next.title": DataPoint(.text("Neu"), updatedAt: now, expiresAt: now.addingTimeInterval(60))]])
+        snapshot.replace([.calendar: ["calendar.next.title": DataPoint(.text("New"), updatedAt: now, expiresAt: now.addingTimeInterval(60))]])
         #expect(Set(snapshot.points.keys) == ["calendar.next.title", DataKey.stepsToday])
         #expect(snapshot.nextSystemChange(after: now) == now.addingTimeInterval(60))
     }

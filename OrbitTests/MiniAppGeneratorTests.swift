@@ -228,7 +228,7 @@ struct WebAppGenerationTests {
     }
 
     static let page = """
-    <!doctype html><html lang="de"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\
+    <!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\
     <style>body{padding:env(safe-area-inset-top) 16px}</style></head><body><ul id="list"></ul><script>
     orbit.data.get({source: 'calendar'}).then(calendar => {
       list.innerHTML = calendar.events.map(e => `<li>${e.title}</li>`).join('')
@@ -605,10 +605,10 @@ struct MiniAppComposerTests {
         provider.delay = .seconds(30)
         provider.ignoresCancellation = true
         let composer = composer(provider)
-        composer.instruction = "Alt"
+        composer.instruction = "Old"
         let first = composer.submit()
         composer.cancel()
-        composer.instruction = "Neu"
+        composer.instruction = "New"
         let second = composer.submit()
         await first?.value
         #expect(composer.phase == .generating)

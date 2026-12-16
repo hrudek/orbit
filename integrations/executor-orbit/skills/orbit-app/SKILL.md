@@ -86,7 +86,7 @@ online: show a calm "Offline" hint when they fail, and keep the rest of the app 
 ### Names
 
 Name the Executor app `Orbit · <Name>`, such as `Orbit · Packing List`; Executor derives the slug
-`orbit-packliste` from it, and only slugs starting with `orbit-` reach the phone. `<Name>` is the name
+`orbit-packing-list` from it, and only slugs starting with `orbit-` reach the phone. `<Name>` is the name
 the owner sees; keep `manifest.name` the same. `AppNameTaken` means the name is in use: if that app is
 the one you are asked to change, edit it (below); otherwise pick another name, such as `Orbit · Packing List 2`.
 
@@ -99,7 +99,7 @@ Find the app first: `executor apps list` (or `tools.executor.appManagement.list`
 **With a shell and the `executor` CLI** (`executor apps --help` works and you are signed in):
 
 ```sh
-# New app: one directory per package, e.g. apps/packliste/app
+# New app: one directory per package, e.g. apps/packing-list/app
 version="$(executor apps framework | jq -er .version)"   # the apps version for package.json
 executor apps create --name "Orbit · Packing List" --files ./app   # prints the app with its id
 executor apps source --app <app-id> | jq -r .revision.commit
@@ -190,7 +190,7 @@ what the kit lacks (a chart, a ring), with the `--orbit-*` variables.
 
 Rules:
 
-- No website chrome: no logo header, nav bar, footer, hero or "Willkommen bei …"; Orbit already shows the
+- No website chrome: no logo header, nav bar, footer, hero or "Welcome to …"; Orbit already shows the
   app's name, so start with the content.
 - Native patterns: grouped lists under section headers, actions as visible buttons (no swipe, no hover-only
   UI), a sheet or a subpage for adding and details.
@@ -261,7 +261,7 @@ app really needs it (a game's own palette, a deliberate scroller) and say why in
 A compact reference, after the bundled Agenda app (`docs/examples/agenda.miniapp.json`):
 
 ```html
-<h1 class="orbit-title">Heute</h1>
+<h1 class="orbit-title">Today</h1>
 <h2 class="orbit-section-header">Reminders</h2>
 <div class="orbit-list" id="reminders"><p class="orbit-row orbit-loading">Loading …</p></div>
 <script>
@@ -452,7 +452,7 @@ const mock = `
     { id: "e1", title: "Standup", start: iso(day(0, 9)), end: iso(day(0, 9, 15)), allDay: false, location: null, notes: null, calendar: "Work", color: "#007aff", recurring: true },
     { id: "e2", title: "Lunch with Alex", start: iso(day(0, 12, 30)), end: iso(day(0, 13, 30)), allDay: false, location: "Corner Café", notes: null, calendar: "Personal", color: "#34c759", recurring: false },
     { id: "e3", title: "Dentist", start: iso(day(1, 8)), end: iso(day(1, 9)), allDay: false, location: null, notes: "Bring the card", calendar: "Personal", color: "#34c759", recurring: false },
-    { id: "e4", title: "Urlaub", start: iso(day(3)), end: iso(day(5)), allDay: true, location: null, notes: null, calendar: "Personal", color: "#34c759", recurring: false },
+    { id: "e4", title: "Vacation", start: iso(day(3)), end: iso(day(5)), allDay: true, location: null, notes: null, calendar: "Personal", color: "#34c759", recurring: false },
   ];
   const reminders = [
     { id: "r1", title: "Buy milk", notes: null, due: iso(day(0)), dueHasTime: false, priority: 0, list: "Groceries", color: "#af52de", completed: false, completedAt: null },

@@ -130,7 +130,7 @@ struct ConnectedToolsTests {
         let provider = FakeProvider([WebAppGenerationTests.webApp(), WebAppGenerationTests.webApp(), AIFixtures.manifestJSON])
         let prompt = MiniAppPrompt(formatDocument: "FORMAT", schema: ["type": "object"])
         let generator = MiniAppGenerator(provider: provider, prompt: prompt, webApps: true, executorTools: browser)
-        _ = try await generator.generate(MiniAppRequest(instruction: "Zeig meine letzten 5 Mails", target: .new(existingIDs: [])))
+        _ = try await generator.generate(MiniAppRequest(instruction: "Show my last 5 mails", target: .new(existingIDs: [])))
         let web = provider.conversations[0].system
         #expect(web.contains(ConnectedTools.heading) && web.contains("- tools.gmail.search"))
         #expect(web.hasPrefix(prompt.webSystem))

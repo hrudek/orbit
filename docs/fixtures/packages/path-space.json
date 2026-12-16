@@ -5,7 +5,7 @@
   },
   {
     "path": "package.json",
-    "content": "{\n  \"name\": \"orbit-packliste\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.153\"\n  }\n}\n"
+    "content": "{\n  \"name\": \"orbit-packing-list\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.153\"\n  }\n}\n"
   },
   {
     "path": "orbit.json",
@@ -13,7 +13,7 @@
   },
   {
     "path": "ui/index.html",
-    "content": "<!doctype html>\n<html lang=\"de\">\n<head>\n<meta charset=\"utf-8\">\n</head>\n<body>\n<main class=\"orbit-page\">\n<h1 class=\"orbit-title\">Packing List</h1>\n<div class=\"orbit-list\" id=\"list\"></div>\n</main>\n</body>\n</html>\n"
+    "content": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n</head>\n<body>\n<main class=\"orbit-page\">\n<h1 class=\"orbit-title\">Packing List</h1>\n<div class=\"orbit-list\" id=\"list\"></div>\n</main>\n</body>\n</html>\n"
   },
   {
     "path": "ui/public/my app.js",

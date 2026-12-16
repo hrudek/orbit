@@ -135,7 +135,7 @@ struct OrbitAppStoreTests {
         let box = try Sandbox()
         defer { box.remove() }
         let live = try box.store.install(Apps.files(), as: Apps.install("dpl_1"))
-        var broken = Apps.files(name: "Neu")
+        var broken = Apps.files(name: "New")
         broken.append(.text(path: "ui/public/../index.ts", content: "x"))
         #expect(throws: OrbitPackage.Rejection.invalidPath("ui/public/../index.ts")) {
             try box.store.install(broken, as: Apps.install("dpl_2"))
@@ -173,11 +173,11 @@ struct OrbitAppStoreTests {
         let manifests = box.store.manifests.directory
         try FileManager.default.removeItem(at: manifests)
         try Data().write(to: manifests)
-        #expect(throws: (any Error).self) { try box.store.install(Apps.files(name: "Neu"), as: Apps.install("dpl_2")) }
-        #expect(box.store.current(Apps.id)?.manifest.name == "Neu")
+        #expect(throws: (any Error).self) { try box.store.install(Apps.files(name: "New"), as: Apps.install("dpl_2")) }
+        #expect(box.store.current(Apps.id)?.manifest.name == "New")
         try FileManager.default.removeItem(at: manifests)
         box.store.reconcile()
-        #expect(box.store.manifests.manifest(id: Apps.id)?.name == "Neu")
+        #expect(box.store.manifests.manifest(id: Apps.id)?.name == "New")
     }
 
     @Test func aCrashBetweenRecordAndManifestHealsOnReconcile() throws {
@@ -185,7 +185,7 @@ struct OrbitAppStoreTests {
         defer { box.remove() }
         try box.store.install(Apps.files(), as: Apps.install("dpl_1"))
         try box.store.manifests.save(Apps.plain("agenda"))
-        let staged = try box.store.stage(Apps.files(name: "Neu"), as: Apps.install("dpl_2"))
+        let staged = try box.store.stage(Apps.files(name: "New"), as: Apps.install("dpl_2"))
         try box.store.writeRecord(staged)
         #expect(box.store.current(Apps.id) == staged.app)
         #expect(box.store.manifests.manifest(id: Apps.id)?.name == "Water")

@@ -202,7 +202,7 @@ struct OrbitAppSyncTests {
             OrbitInstall(organization: "hrudek", executorAppID: app, slug: "orbit-x", deploymentID: version)
         }
         let remote = [
-            ExecutorApp(id: a, slug: "orbit-neu", name: "Orbit · Neu", activeVersion: "dpl_1"),
+            ExecutorApp(id: a, slug: "orbit-new", name: "Orbit · New", activeVersion: "dpl_1"),
             ExecutorApp(id: b, slug: "orbit-gleich", name: "Orbit · Gleich", activeVersion: "dpl_2"),
             ExecutorApp(id: "app_7f6e5d4c-2b1d-4a8e-9a43-3f0c2d7e5b11", slug: "notes", name: "Notes", activeVersion: "dpl_3"),
             ExecutorApp(id: "app_6e5d4c3b-2b1d-4a8e-9a43-3f0c2d7e5b11", slug: "orbit-leer", name: "Orbit · Leer"),
@@ -388,7 +388,7 @@ struct OrbitPublishTests {
     @Test func anEditOfAnAppChangedElsewhereKeepsADraft() async throws {
         let phone = FakePhone()
         let (_, orbitID) = try await installedWithWidgets(phone)
-        phone.server.commitOnly(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Anders")))
+        phone.server.commitOnly(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Other")))
         var edited = try FakePhone.webApp()
         edited.id = orbitID
         await #expect(throws: OrbitPublishError.changedElsewhere) { try await phone.publisher().publishEdit(edited, orbitID: orbitID) }
@@ -433,7 +433,7 @@ struct OrbitPublishTests {
         let phone = FakePhone()
         let syncer = phone.syncer()
         let (first, orbitID) = try await installedWithWidgets(phone)
-        phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Neu")))
+        phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "New")))
         _ = try await syncer.sync()
         let current = try #require(phone.store.current(orbitID))
         let versions = try await syncer.apps.versions(app: current.install.executorAppID)
@@ -495,7 +495,7 @@ struct OrbitPublishFixRoundTests {
         let phone = FakePhone()
         let orbitID = try await installed(phone, FakePhone.webApp())
         try phone.publisher().saveDraft(edit(orbitID), orbitID: orbitID, organization: nil)
-        phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Anders")))
+        phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Other")))
         #expect(await phone.publisher().resumeAll().isEmpty)
         #expect(phone.operations.all().first?.blocked == .changedElsewhere)
         #expect(!phone.server.calls.contains(ExecutorAppsClient.Tool.commit))
@@ -507,11 +507,11 @@ struct OrbitPublishFixRoundTests {
         let orbitID = try await installed(phone, FakePhone.webApp())
         phone.server.failBefore[ExecutorAppsClient.Tool.commit] = .network("offline")
         await #expect(throws: OrbitPublishError.self) { try await phone.publisher().publishEdit(edit(orbitID), orbitID: orbitID) }
-        phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Anders")))
+        phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Other")))
         #expect(await phone.publisher().resumeAll().isEmpty)
         #expect(phone.operations.all().first?.blocked == .changedElsewhere)
         #expect(phone.store.current(orbitID)?.manifest.name == "Water")
-        #expect(phone.server.app(slug: "orbit-water")?.files.contains { $0.path == "orbit.json" && $0.content.contains("Anders") } == true)
+        #expect(phone.server.app(slug: "orbit-water")?.files.contains { $0.path == "orbit.json" && $0.content.contains("Other") } == true)
     }
 
     @Test func anEditKeepsTheVendoredFilesThePageStillLoads() async throws {
@@ -567,12 +567,12 @@ struct OrbitPublishFixRoundTests {
         let steps = try Fixtures.stepsManifest()
         manifest.layout = steps.layout
         manifest.dataBindings = steps.dataBindings
-        manifest.summary = "Water heute"
+        manifest.summary = "Water today"
         let phone = FakePhone()
         let orbitID = try await installed(phone, manifest)
         let result = try await phone.publisher().publishEdit(edit(orbitID), orbitID: orbitID)
         #expect(result.manifest.layout == steps.layout)
-        #expect(result.manifest.summary == "Water heute")
+        #expect(result.manifest.summary == "Water today")
         #expect(Set(steps.dataBindings).isSubset(of: Set(result.manifest.dataBindings)))
     }
 
@@ -635,12 +635,12 @@ struct OrbitPublishFixRoundTwoTests {
             await #expect(throws: OrbitPublishError.self) { try await phone.publisher().publishEdit(edit(orbitID), orbitID: orbitID) }
             let ours = try #require(phone.server.app(slug: "orbit-water")?.active)
             if rollback {
-                phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Dritte")))
+                phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Third")))
                 let third = try #require(phone.server.app(slug: "orbit-water")?.active)
                 _ = try await phone.syncer().apps.activate(app: first.executorAppID, version: ours, expectedVersion: third)
                 _ = try await phone.syncer().apps.activate(app: first.executorAppID, version: third, expectedVersion: ours)
             } else {
-                phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Dritte")))
+                phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Third")))
             }
             #expect(await phone.publisher().resumeAll().isEmpty)
             #expect(phone.operations.all().first?.blocked == .changedElsewhere)
@@ -652,14 +652,14 @@ struct OrbitPublishFixRoundTwoTests {
         let phone = FakePhone()
         let orbitID = try await installed(phone)
         let started = try #require(phone.store.current(orbitID)).install.deploymentID
-        phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Anders")))
+        phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Other")))
         _ = try await phone.syncer().sync()
-        #expect(phone.store.current(orbitID)?.manifest.name == "Anders")
+        #expect(phone.store.current(orbitID)?.manifest.name == "Other")
         await #expect(throws: OrbitPublishError.changedElsewhere) {
             try await phone.publisher().publishEdit(edit(orbitID), orbitID: orbitID, base: OrbitEditBase(deployment: started))
         }
         #expect(phone.server.app(slug: "orbit-water")?.versions.count == 2)
-        #expect(phone.store.current(orbitID)?.manifest.name == "Anders")
+        #expect(phone.store.current(orbitID)?.manifest.name == "Other")
     }
 
     @Test func aResumedInstallNeverReplacesANewerSyncedVersion() async throws {
@@ -667,12 +667,12 @@ struct OrbitPublishFixRoundTwoTests {
         let orbitID = try await installed(phone)
         phone.server.failBefore[ExecutorAppsClient.Tool.deployedSource] = .network("offline")
         await #expect(throws: OrbitPublishError.self) { try await phone.publisher().publishEdit(edit(orbitID), orbitID: orbitID) }
-        phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Neuer")))
+        phone.server.push(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Newer")))
         _ = try await phone.syncer().sync()
         let newest = try #require(phone.server.app(slug: "orbit-water")?.active)
         _ = await phone.publisher().resumeAll()
         #expect(phone.store.current(orbitID)?.install.deploymentID == newest)
-        #expect(phone.store.current(orbitID)?.manifest.name == "Neuer")
+        #expect(phone.store.current(orbitID)?.manifest.name == "Newer")
     }
 
     @Test func aDraftOfUnknownOrganizationWaitsForSpeichern() async throws {
