@@ -245,7 +245,7 @@ struct MiniAppScreen: View {
 }
 
 extension EnvironmentValues {
-    @Entry var miniAppZoom: Namespace.ID?
+    @Entry var miniAppZoom: Namespace.ID? = nil
 }
 
 extension View {

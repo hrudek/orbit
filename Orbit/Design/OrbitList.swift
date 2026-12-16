@@ -38,7 +38,7 @@ struct OrbitList<Content: View>: View {
 }
 
 extension EnvironmentValues {
-    @Entry var orbitListHeading: AnyView?
+    @Entry var orbitListHeading: AnyView? = nil
 }
 
 struct OrbitSettingsRow<Trailing: View>: View {
