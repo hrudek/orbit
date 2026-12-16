@@ -340,6 +340,29 @@ test("a tree deeper than Orbit can read gives an issue, never a stack overflow",
   assert.deepEqual(issues, [{ path: "manifest.layout", message }]);
 });
 
+test("a tree over the limits gets the same per-component checks as a small one", () => {
+  const leaf = { type: "text", text: "x", goal: "health.steps.today" };
+  const nested = (depth: number) => {
+    let node: Record<string, unknown> = leaf;
+    for (let level = 1; level < depth; level++) node = { type: "vstack", children: [node] };
+    return node;
+  };
+  const wide = { type: "vstack", children: [leaf, ...Array.from({ length: 400 }, () => ({ type: "spacer" }))] };
+  const check = (layout: unknown, widget: unknown = { type: "text", text: "hi" }) => {
+    const manifest = hello();
+    assert.ok(manifest.dataBindings.includes("health.steps.today"));
+    manifest.layout = layout;
+    manifest.widgets = { systemSmall: widget };
+    return validateManifest(manifest);
+  };
+  const unknown = "unknown field; the format does not allow it";
+  assert.deepEqual(check(nested(1)), [{ path: "layout.goal", message: unknown }]);
+  assert.deepEqual(check(nested(12)), [{ path: `layout${".children[0]".repeat(11)}.goal`, message: unknown }]);
+  assert.deepEqual(check(nested(13)), [{ path: `layout${".children[0]".repeat(12)}.goal`, message: unknown }]);
+  assert.deepEqual(check(wide), [{ path: "layout.children[0].goal", message: unknown }]);
+  assert.deepEqual(check({ type: "vstack", children: wide.children.slice(1) }, leaf), [{ path: "widgets.systemSmall.goal", message: unknown }]);
+});
+
 test("frame: a minimum must not be above its maximum", () => {
   const widget = (frame: Record<string, unknown>) => {
     const manifest = hello();

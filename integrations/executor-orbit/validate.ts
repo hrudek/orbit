@@ -330,7 +330,8 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
   const { root, validator } = byDefinition.get(definition)!;
   const result = validator.validate(node);
   if (!result.valid) {
-    const keyFields = new Set(["value", "goal"].filter((field) => typeof component[field] === "string").map((field) => `${path}.${field}`));
+    const declared = (schema.$defs[definition] as { properties?: Record<string, unknown> }).properties ?? {};
+    const keyFields = new Set(["value", "goal"].filter((field) => field in declared && typeof component[field] === "string").map((field) => `${path}.${field}`));
     if (component.type === "icon" && typeof component.name === "string" && /[{}]/.test(component.name)) keyFields.add(`${path}.name`);
     issues.push(...schemaIssues(root, result.errors, path).filter((issue) => !keyFields.has(issue.path)));
   }
@@ -480,6 +481,18 @@ export function tooDeep(value: unknown): Issue | undefined {
   return undefined;
 }
 
+// The schema pass recurses per level; a tree over the limits was already checked node by node, so a stand-in replaces it.
+function withinTreeLimits(manifest: Record<string, unknown>): Record<string, unknown> {
+  const standIn = (tree: unknown) => (oversized(tree, "", true) ? { type: "spacer" } : tree);
+  const { layout, widgets } = manifest;
+  const copy = { ...manifest };
+  if (layout !== undefined) copy.layout = standIn(layout);
+  if (typeof widgets === "object" && widgets !== null && !Array.isArray(widgets)) {
+    copy.widgets = Object.fromEntries(Object.entries(widgets).map(([family, tree]) => [family, family === "background" ? tree : standIn(tree)]));
+  }
+  return copy;
+}
+
 export function validateManifest(manifest: unknown): Issue[] {
   const deep = tooDeep(manifest);
   if (deep) return [deep];
@@ -542,10 +555,9 @@ export function validateManifest(manifest: unknown): Issue[] {
       issues.push(...wallpaper);
     }
   }
-  const trees = [layout, ...(typeof widgets === "object" && widgets !== null ? Object.values(widgets) : [])];
-  const recursionSafe = trees.every((tree) => !oversized(tree, "", true));
-  if (issues.length === 0 && recursionSafe && !(web ? sharedFullQuick : fullQuick).validate(manifest).valid) {
-    const strict = (web ? sharedFull : full).validate(manifest);
+  const checked = withinTreeLimits(record);
+  if (issues.length === 0 && !(web ? sharedFullQuick : fullQuick).validate(checked).valid) {
+    const strict = (web ? sharedFull : full).validate(checked);
     if (!strict.valid) issues.push(...schemaIssues(web ? sharedFullSchema : fullSchema, strict.errors, ""));
   }
   return issues;
