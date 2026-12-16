@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { preview } from "../preview/index.js";
 import { validateManifest } from "../validate.js";
+import { lintManifest, lintWidget } from "./recipe-lint.js";
 
 const skill = readFileSync("skills/orbit-app/SKILL.md", "utf8");
 const widgetSection = skill.slice(skill.indexOf("\n## Widgets\n"), skill.indexOf("\n## Manifest\n"));
@@ -51,6 +52,14 @@ for (const [index, fence] of fences.entries()) {
         assert.deepEqual(left, [], `${device} ${family}`);
       }
     }
+  });
+}
+
+for (const [index, fence] of fences.entries()) {
+  test(`widget JSON snippet ${index + 1} follows the rules the recipe lint checks`, () => {
+    const { parsed } = snippet(fence);
+    const problems = "type" in parsed ? lintWidget("systemLarge", parsed, { pinRoot: false }) : lintManifest({ widgets: parsed });
+    assert.deepEqual(problems, []);
   });
 }
 

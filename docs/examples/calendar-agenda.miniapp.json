@@ -107,7 +107,7 @@
                   ],
                   "layoutPriority": 1
                 },
-                {"type": "spacer", "minLength": 8},
+                {"type": "spacer", "minLength": 8, "layoutPriority": -1},
                 {"type": "text", "text": "{calendar.today.remaining:number} offen", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#5C5F77", "monospacedDigit": true, "when": "=has('calendar.today.remaining')"}
               ]
             },
@@ -228,11 +228,11 @@
               "spacing": 0,
               "children": [
                 {"type": "text", "text": "{date.now:weekday}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#D20F39"},
-                {"type": "text", "text": "{date.now:date}", "size": 28, "weight": "bold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.7}
+                {"type": "text", "text": "{date.now:date}", "size": 28, "weight": "semibold", "design": "rounded", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.7}
               ],
               "layoutPriority": 1
             },
-            {"type": "spacer", "minLength": 8},
+            {"type": "spacer", "minLength": 8, "layoutPriority": -1},
             {
               "type": "switch",
               "value": "calendar.today.count",

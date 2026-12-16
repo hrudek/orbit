@@ -98,7 +98,7 @@ function packaged(files: unknown) {
 }
 
 type Input = {
-  files?: unknown; manifest?: unknown; data?: unknown; families?: readonly string[]; now?: string; locale?: string; device?: string;
+  files?: unknown; manifest?: unknown; data?: unknown; families?: unknown; now?: string; locale?: string; device?: string;
 };
 export function preview({ files, manifest, data, families, now, locale, device = "max" }: Input) {
   const issues: Issue[] = [];
@@ -125,13 +125,16 @@ export function preview({ files, manifest, data, families, now, locale, device =
       issues.push({ path: "locale", message: "expected a BCP 47 locale such as de-DE" });
     }
   }
-  if (families?.some(f => !Object.hasOwn(sizes, f))) issues.push({ path: "families", message: "unknown widget family" });
+  const wanted = Array.isArray(families) ? families as unknown[] : undefined;
+  if (families != null && !wanted?.every(f => typeof f === "string")) {
+    issues.push({ path: "families", message: "expected an array of widget families or null" });
+  } else if (wanted?.some(f => !Object.hasOwn(sizes, f as string))) issues.push({ path: "families", message: "unknown widget family" });
   if (!Object.hasOwn(devices, device)) issues.push({ path: "device", message: "expected max or standard" });
   if (issues.length === 0) {
     const app = manifest as Manifest;
     const values = samples(app.state, data as Data, now, locale);
     for (const family of Object.keys(sizes) as Family[]) {
-      if (families ? families.includes(family) : app.widgets[family]) previews.push(render(app, family, values, device as Device));
+      if (wanted ? wanted.includes(family) : app.widgets[family]) previews.push(render(app, family, values, device as Device));
     }
   }
   return { issues, previews };

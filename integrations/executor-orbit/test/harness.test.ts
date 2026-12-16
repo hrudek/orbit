@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-const skill = readFileSync("skills/orbit-app/SKILL.md", "utf8");
+const skill = readFileSync("skills/orbit-app/references/harness.md", "utf8");
 const harness = skill.split("`harness.mjs`:\n\n```js\n")[1].split("\n```\n")[0];
 
 function runHarness(fixture: string) {

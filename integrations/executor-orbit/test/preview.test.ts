@@ -30,8 +30,9 @@ test("preview accepts packages and reports invalid inputs before rendering", () 
   const files = [{ path: "orbit.json", content: JSON.stringify({ package: { formatVersion: 1 }, manifest }) }];
   const families = ["systemSmall"];
   assert.deepEqual(preview({ files, families }), preview({ manifest: weather, families }));
+  assert.deepEqual(preview({ files, families: null }), preview({ files }));
   for (const input of [{}, { files: [] }, { files, manifest }, { manifest }, { files, now: "invalid" },
-    { files, data: { x: {} } }, { files, families: ["constructor"] }]) {
+    { files, data: { x: {} } }, { files, families: ["constructor"] }, { files, families: "systemSmall" }, { files, families: [1] }]) {
     const result = preview(input);
     assert.ok(result.issues.length);
     assert.deepEqual(result.previews, []);
@@ -476,6 +477,27 @@ test("the examples pass the long-value preview on both canvases", () => {
       }
     }
   }
+});
+
+const glyphs = ["clear-day", "clear-night", "partly-day", "partly-night", "cloud", "fog", "drizzle", "rain", "snow", "storm", "sunrise", "sunset"];
+const glyphKeys = ["weather.icon", ...[1, 2, 3, 4, 5, 6].map(n => `weather.hour${n}.icon`)];
+
+test("the examples pass the long-value preview with every weather glyph, as the skill asks", () => {
+  for (const { file, manifest } of examples.filter(({ manifest }) => manifest.dataBindings.some((key: string) => glyphKeys.includes(key)))) {
+    for (const glyph of glyphs) {
+      const data = { ...long, ...Object.fromEntries(glyphKeys.map(key => [key, `weather.${glyph}`])) };
+      for (const device of ["max", "standard"]) {
+        for (const { family, findings } of preview({ manifest, device, data, now: "2026-12-16T16:05:00+01:00" }).previews) {
+          const left = findings.filter(f => f.rule !== "sf-symbol-approximate"
+            && !(f.rule === "text-scaled" && (f.severity === "info" || Number(f.requested) >= 28))
+            && !(f.rule === "text-truncated" && names.some(name => String(f.text).includes(name))));
+          assert.deepEqual(left, [], `${file} ${glyph} ${device} ${family}`);
+        }
+      }
+    }
+  }
+  const skill = readFileSync("skills/orbit-app/SKILL.md", "utf8");
+  for (const glyph of glyphs) assert.ok(skill.includes("`" + glyph + "`") || skill.includes("`weather." + glyph + "`"), glyph);
 });
 
 test("the examples preview without findings when their data is missing", () => {

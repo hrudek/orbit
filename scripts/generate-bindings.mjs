@@ -356,7 +356,8 @@ function withKeySection(relative) {
   if (start < 0 || stop < start) fail(`${relative}: data-keys markers not found`);
   return text.slice(0, start + begin.length) + markdown + text.slice(stop);
 }
-const skillPath = "integrations/executor-orbit/skills/orbit-app/SKILL.md";
+const skillKeysPath = "integrations/executor-orbit/skills/orbit-app/references/data-keys.md";
+const skillActionsPath = "integrations/executor-orbit/skills/orbit-app/references/actions.md";
 
 const swiftValue = (value) => typeof value === "boolean" ? `.bool(${value})` : typeof value === "number" ? `.number(${value})` : `.text(${swiftString(value)})`;
 function swiftParam(param) {
@@ -503,7 +504,8 @@ const outputs = [
   ["Shared/MiniApp/Actions.generated.swift", actionsSwift],
   ["docs/miniapp.schema.json", fullSchema],
   ["docs/miniapp-format.md", withActionSection(withKeySection("docs/miniapp-format.md"), "docs/miniapp-format.md")],
-  [skillPath, withActionSection(withKeySection(skillPath), skillPath)],
+  [skillKeysPath, withKeySection(skillKeysPath)],
+  [skillActionsPath, withActionSection(readFileSync(path(skillActionsPath), "utf8"), skillActionsPath)],
 ];
 const check = process.argv.includes("--check");
 let stale = false;

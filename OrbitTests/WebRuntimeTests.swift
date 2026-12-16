@@ -593,7 +593,7 @@ struct WebRuntimeTests {
 
     @Test func agentHarnessUsesTheSameKit() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let skill = try String(contentsOf: root.appending(path: "integrations/executor-orbit/skills/orbit-app/SKILL.md"), encoding: .utf8)
+        let skill = try String(contentsOf: root.appending(path: "integrations/executor-orbit/skills/orbit-app/references/harness.md"), encoding: .utf8)
         #expect(skill.contains(WebAppDocument.kitCSS))
         #expect(skill.contains(WebAppDocument.baseStyle))
         #expect(skill.contains(WebAppDocument.systemStyle))

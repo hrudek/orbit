@@ -59,30 +59,33 @@
   "widgets": {
     "systemSmall": {
       "type": "zstack",
-      "expand": true,
+      "alignment": "topLeading",
+      "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" },
       "children": [
         { "type": "ring", "value": "health.steps.today", "goal": "health.steps.goal", "lineWidth": 12, "color": "tint" },
         {
           "type": "vstack",
           "spacing": 2,
+          "frame": { "maxWidth": "infinity", "maxHeight": "infinity" },
           "children": [
-            { "type": "symbol", "name": "figure.walk", "style": "headline", "color": "tint" },
-            { "type": "number", "value": "health.steps.today", "format": "number", "style": "title3", "weight": "bold" },
-            { "type": "text", "text": "Steps", "style": "caption2", "color": "secondary" }
+            { "type": "symbol", "name": "figure.walk", "size": 17, "color": "tint" },
+            { "type": "number", "value": "health.steps.today", "format": "number", "size": 20, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.9 },
+            { "type": "text", "text": "Steps", "size": 11, "weight": "semibold", "color": "secondary", "lineLimit": 1 }
           ]
         }
       ]
     },
     "systemMedium": {
       "type": "hstack",
+      "alignment": "top",
       "spacing": 16,
-      "expand": true,
+      "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" },
       "children": [
         {
           "type": "zstack",
           "children": [
             { "type": "ring", "value": "health.steps.today", "goal": "health.steps.goal", "lineWidth": 12, "size": 120, "color": "tint" },
-            { "type": "symbol", "name": "figure.walk", "style": "title", "color": "tint" }
+            { "type": "symbol", "name": "figure.walk", "size": 28, "color": "tint" }
           ]
         },
         {
@@ -90,11 +93,11 @@
           "spacing": 4,
           "alignment": "leading",
           "children": [
-            { "type": "text", "text": "Steps today", "style": "subheadline", "color": "secondary" },
-            { "type": "number", "value": "health.steps.today", "format": "number", "style": "largeTitle", "weight": "bold" },
-            { "type": "text", "text": "Goal {health.steps.goal:number}", "style": "footnote", "color": "secondary" },
+            { "type": "text", "text": "Steps today", "size": 15, "weight": "semibold", "color": "secondary", "lineLimit": 1 },
+            { "type": "number", "value": "health.steps.today", "format": "number", "size": 34, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.6 },
+            { "type": "text", "text": "Goal {health.steps.goal:number}", "size": 13, "weight": "semibold", "color": "secondary", "lineLimit": 1, "monospacedDigit": true },
             { "type": "progress", "value": "health.steps.today", "goal": "health.steps.goal", "color": "tint" },
-            { "type": "text", "text": "{health.steps.progress:percent} done", "style": "caption", "color": "secondary" }
+            { "type": "text", "text": "{health.steps.progress:percent} done", "size": 13, "weight": "semibold", "color": "secondary", "lineLimit": 1, "monospacedDigit": true }
           ]
         }
       ]
@@ -109,16 +112,17 @@
       "type": "vstack",
       "spacing": 2,
       "alignment": "leading",
+      "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" },
       "children": [
         {
           "type": "hstack",
           "spacing": 4,
           "children": [
-            { "type": "symbol", "name": "figure.walk", "style": "headline" },
-            { "type": "text", "text": "Steps", "style": "headline" }
+            { "type": "symbol", "name": "figure.walk", "size": 15 },
+            { "type": "text", "text": "Steps", "size": 15, "weight": "semibold", "lineLimit": 1 }
           ]
         },
-        { "type": "text", "text": "{health.steps.today:number} / {health.steps.goal:number}", "style": "body" },
+        { "type": "text", "text": "{health.steps.today:number} / {health.steps.goal:number}", "size": 15, "lineLimit": 1, "minScale": 0.9, "monospacedDigit": true },
         { "type": "progress", "value": "health.steps.today", "goal": "health.steps.goal" }
       ]
     },
