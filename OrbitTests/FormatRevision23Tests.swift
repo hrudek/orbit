@@ -113,6 +113,12 @@ struct FormatRevision23Tests {
         let start = Date()
         #expect(try Self.issues(widget: Self.nested(depth: 30)).count == 1)
         #expect(Date().timeIntervalSince(start) < 1)
+        let defaults = (1..<20).reduce(#"{"type": "text", "text": "x"}"#) { inner, _ in
+            #"{"type": "switch", "value": "weather.condition", "cases": {"a": {"type": "spacer"}}, "default": \#(inner)}"#
+        }
+        let decoded = Date()
+        #expect(try Self.issues(widget: defaults).count == 1)
+        #expect(Date().timeIntervalSince(decoded) < 0.1)
         func texts(_ count: Int) -> String { Array(repeating: #"{"type": "text", "text": "x"}"#, count: count).joined(separator: ",") }
         #expect(try Self.issues(widget: #"{"type": "vstack", "children": [\#(texts(399))]}"#).isEmpty)
         #expect(try Self.issues(widget: #"{"type": "vstack", "children": [\#(texts(400))]}"#) == ["widgets.systemSmall: has more than 400 components"])
