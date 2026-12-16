@@ -13,6 +13,7 @@ on:
     paths:
       - docs/examples/**
       - docs/fixtures/sample-data.json
+      - docs/icons/icons.json
       - Shared/MiniApp/**
       - OrbitWidgets/MiniAppWidget.swift
       - OrbitWidgetRenders/**
