@@ -29,6 +29,8 @@ struct NavigationTests {
         let steps = try Fixtures.stepsManifest()
         let url = URL(string: "orbit://app/steps")!
         var launch = OrbitLaunch(connectionURL: url)
+        #expect(!launch.awaitingRoute)
+        #expect(launch.shell == .unmounted)
         #expect(launch.app(in: [steps]) == steps)
         #expect(launch.pendingURL == nil)
         let widget = OrbitShared.miniAppURL(id: steps.id)
@@ -36,6 +38,7 @@ struct NavigationTests {
         #expect(launch.appID == nil)
         #expect(launch.pendingURL == widget)
         launch.open(url)
+        #expect(launch.overlayAppID == steps.id)
         #expect(launch.app(in: [steps]) == steps)
         #expect(launch.pendingURL == nil)
         launch.openApp("water")
@@ -65,6 +68,49 @@ struct NavigationTests {
         #expect(launch.app(in: [app]) == app)
         #expect(launch.app(in: []) == nil)
         #expect(launch.appID == "steps")
+    }
+
+    @Test func coldIntentWinsOverTheLaunchTimeout() {
+        var launch = OrbitLaunch()
+        #expect(launch.awaitingRoute)
+        launch.openApp("steps")
+        launch.finishLaunching()
+        #expect(!launch.awaitingRoute)
+        #expect(launch.shell == .unmounted)
+        #expect(launch.appID == "steps")
+        #expect(launch.overlayAppID == nil)
+        launch.closeApp()
+        #expect(launch.shell == .afterStandalone)
+        #expect(launch.appID == nil)
+        launch.finishLaunching()
+        #expect(launch.shell == .afterStandalone)
+    }
+
+    @Test func warmIconsKeepTheShellMountedUntilAndAfterClose() {
+        var launch = OrbitLaunch()
+        launch.finishLaunching()
+        #expect(launch.shell == .initial)
+        launch.open(URL(string: "orbit://app/steps")!)
+        #expect(launch.overlayAppID == "steps")
+        #expect(launch.shell == .initial)
+        launch.openApp("water")
+        #expect(launch.overlayAppID == "water")
+        launch.closeApp()
+        #expect(launch.overlayAppID == nil)
+        #expect(launch.shell == .initial)
+        #expect(launch.pendingURL == nil)
+    }
+
+    @Test func ordinaryLinksReturnToOrbitAndBypassTheLaunchDelay() {
+        var launch = OrbitLaunch()
+        launch.open(URL(string: "orbit://settings")!)
+        #expect(!launch.awaitingRoute)
+        #expect(launch.shell == .initial)
+        launch.openApp("steps")
+        let widget = OrbitShared.miniAppURL(id: "water")
+        launch.open(widget)
+        #expect(launch.overlayAppID == nil)
+        #expect(launch.pendingURL == widget)
     }
 
     @Test func parsesShellRoutes() {
