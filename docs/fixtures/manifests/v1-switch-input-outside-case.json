@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "id": "fixture-switch-input-outside-case",
+  "name": "Fixture",
+  "symbol": "star",
+  "tint": "green",
+  "version": 1,
+  "dataBindings": [
+    "weather.condition"
+  ],
+  "widgets": {},
+  "layout": {
+    "type": "vstack",
+    "children": [
+      {
+        "type": "switch",
+        "value": "weather.condition",
+        "cases": {
+          "a": {
+            "type": "stepper",
+            "title": "Weight",
+            "name": "weight",
+            "min": 20,
+            "max": 400
+          }
+        }
+      },
+      {
+        "type": "button",
+        "title": "Log",
+        "actions": [
+          {
+            "action": "health.logWeight",
+            "params": {
+              "kilograms": {
+                "input": "weight"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

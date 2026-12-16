@@ -1,0 +1,79 @@
+{
+  "formatVersion": 1,
+  "id": "fixture-deep-tree",
+  "name": "Fixture",
+  "symbol": "star",
+  "tint": "green",
+  "version": 1,
+  "dataBindings": [],
+  "widgets": {},
+  "layout": {
+    "type": "vstack",
+    "children": [
+      {
+        "type": "hstack",
+        "children": [
+          {
+            "type": "vstack",
+            "children": [
+              {
+                "type": "hstack",
+                "children": [
+                  {
+                    "type": "vstack",
+                    "children": [
+                      {
+                        "type": "hstack",
+                        "children": [
+                          {
+                            "type": "vstack",
+                            "children": [
+                              {
+                                "type": "hstack",
+                                "children": [
+                                  {
+                                    "type": "vstack",
+                                    "children": [
+                                      {
+                                        "type": "hstack",
+                                        "children": [
+                                          {
+                                            "type": "vstack",
+                                            "children": [
+                                              {
+                                                "type": "hstack",
+                                                "children": [
+                                                  {
+                                                    "type": "vstack",
+                                                    "children": [
+                                                      {
+                                                        "type": "text",
+                                                        "text": "x"
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

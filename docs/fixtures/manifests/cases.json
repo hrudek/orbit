@@ -7,6 +7,28 @@
       "note": "formatVersion 1 stays as it was"
     },
     {
+      "file": "v1-deep-tree.json",
+      "valid": true,
+      "note": "a tree without icon, shape or switch has no limits, as before 2.3: 14 levels"
+    },
+    {
+      "file": "v1-switch-input-same-case.json",
+      "valid": true,
+      "note": "a case reads inputs outside the switch and in its own case"
+    },
+    {
+      "file": "v1-switch-input-other-case.json",
+      "valid": false,
+      "path": "layout.cases.a.actions[0].params.kilograms",
+      "note": "2.3: an input in another case is missing when this one shows"
+    },
+    {
+      "file": "v1-switch-input-outside-case.json",
+      "valid": false,
+      "path": "layout.children[1].actions[0].params.kilograms",
+      "note": "2.3: an input in a case is missing outside the switch"
+    },
+    {
       "file": "v2-web-minimal.json",
       "valid": true,
       "note": "no layout: web is the app"

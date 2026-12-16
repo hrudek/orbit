@@ -1,0 +1,84 @@
+{
+  "formatVersion": 1,
+  "id": "fixture-switch-input-same-case",
+  "name": "Fixture",
+  "symbol": "star",
+  "tint": "green",
+  "version": 1,
+  "dataBindings": [
+    "weather.condition"
+  ],
+  "widgets": {},
+  "layout": {
+    "type": "vstack",
+    "children": [
+      {
+        "type": "stepper",
+        "title": "Weight",
+        "name": "outer",
+        "min": 20,
+        "max": 400
+      },
+      {
+        "type": "switch",
+        "value": "weather.condition",
+        "cases": {
+          "a": {
+            "type": "vstack",
+            "children": [
+              {
+                "type": "stepper",
+                "title": "Weight",
+                "name": "weight",
+                "min": 20,
+                "max": 400
+              },
+              {
+                "type": "button",
+                "title": "Log",
+                "actions": [
+                  {
+                    "action": "health.logWeight",
+                    "params": {
+                      "kilograms": {
+                        "input": "weight"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "b": {
+            "type": "button",
+            "title": "Log",
+            "actions": [
+              {
+                "action": "health.logWeight",
+                "params": {
+                  "kilograms": {
+                    "input": "outer"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "default": {
+          "type": "button",
+          "title": "Log",
+          "actions": [
+            {
+              "action": "health.logWeight",
+              "params": {
+                "kilograms": {
+                  "input": "outer"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

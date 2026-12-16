@@ -22,8 +22,10 @@ values the decoder ignored are only caught by the schema, except the options sin
 `expand`, `frame`, `fixedSize`, `layoutPriority`, `offset`, `opacity`, `minScale`, `monospacedDigit`,
 `design`, and the `icon`, `shape` and `switch` options): the validator reports those as unreadable,
 and also a `null` anywhere in them or as a switch `default`, which the schema never allows either.
-A component tree, the `layout` or one widget family, nests at most 12 levels and holds at most 400
-components; both validators and the widget preview reject larger ones.
+A component tree, the `layout` or one widget family, that contains an `icon`, `shape` or `switch` nests at
+most 12 levels and holds at most 400 components; both validators reject larger ones. A tree without these
+revision 2.3 components has no limit, so a manifest that was valid before 2.3 stays valid. The widget
+preview draws no family over these limits, whatever it contains.
 
 ## Manifest
 
@@ -285,7 +287,8 @@ A `switch` (revision 2.3) draws the component in `cases` whose name equals the t
 most 2^53 (9007199254740992) either way reads as its digits without decimals (`3`, `-12`,
 `1000000000000000`; `-0` reads as `0`), a `flag` state as `1` or `0`. Other numbers read as Swift's
 `String(Double)` (`2.5`, `1e+16`); match those with `default` instead of a case. Keys inside cases count
-for `dataBindings` like any other.
+for `dataBindings` like any other. An input (`field`, `stepper` or `toggle`) inside a case is drawn
+only with its case, so only components in the same case can read it with `{"input": …}`.
 
 ```json
 { "type": "switch", "value": "weather.hour1.symbol",

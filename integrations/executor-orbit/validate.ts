@@ -204,19 +204,31 @@ function stateKind(key: string, scope: Scope): "number" | "text" | undefined {
   return kind === "text" || kind === "list" ? "text" : "number";
 }
 
-function collectInputs(node: unknown, path: string, inputs: Map<string, InputKind>, issues: Issue[]): void {
-  if (typeof node !== "object" || node === null || Array.isArray(node)) return;
-  const component = node as Record<string, unknown>;
-  const kind: InputKind | undefined =
-    component.type === "field" ? (component.kind === "number" ? "number" : "text")
+function inputKind(component: Record<string, unknown>): InputKind | undefined {
+  return component.type === "field" ? (component.kind === "number" ? "number" : "text")
     : component.type === "stepper" ? "number"
     : component.type === "toggle" ? "bool"
     : undefined;
+}
+
+function collectInputs(node: unknown, path: string, inputs: Map<string, InputKind>, issues: Issue[]): void {
+  if (typeof node !== "object" || node === null || Array.isArray(node)) return;
+  const component = node as Record<string, unknown>;
+  const kind = inputKind(component);
   if (kind && typeof component.name === "string") {
     if (inputs.has(component.name)) issues.push({ path: `${path}.name`, message: `duplicate input name "${component.name}"` });
     else inputs.set(component.name, kind);
   }
   for (const [relative, child] of nested(component)) collectInputs(child, `${path}.${relative}`, inputs, issues);
+}
+
+function drawnInputs(node: unknown, inputs: Map<string, InputKind>): Map<string, InputKind> {
+  if (typeof node !== "object" || node === null || Array.isArray(node)) return inputs;
+  const component = node as Record<string, unknown>;
+  const kind = inputKind(component);
+  if (kind && typeof component.name === "string" && !inputs.has(component.name)) inputs.set(component.name, kind);
+  if (component.type !== "switch") for (const [, child] of nested(component)) drawnInputs(child, inputs);
+  return inputs;
 }
 
 function nested(component: Record<string, unknown>): [string, unknown][] {
@@ -233,15 +245,21 @@ function nested(component: Record<string, unknown>): [string, unknown][] {
 }
 
 const treeLimits = { depth: 12, nodes: 400 };
+const limitedTypes = new Set(["icon", "shape", "switch"]);
 
-function oversized(root: unknown, path: string): Issue | undefined {
+/** A tree over the limits. Unless `always`, only a tree with an icon, shape or switch is limited, as older trees never were. */
+export function oversized(root: unknown, path: string, always = false): Issue | undefined {
   const pending: [unknown, string, number][] = [[root, path, 1]];
   let nodes = 0;
+  let limited = always;
+  let issue: Issue | undefined;
   while (pending.length) {
     const [node, at, depth] = pending.pop()!;
     if (typeof node !== "object" || node === null || Array.isArray(node)) continue;
-    if (depth > treeLimits.depth) return { path: at, message: `nests deeper than ${treeLimits.depth} levels; flatten the layout` };
-    if (++nodes > treeLimits.nodes) return { path, message: `has more than ${treeLimits.nodes} components` };
+    limited ||= limitedTypes.has((node as Record<string, unknown>).type as string);
+    if (depth > treeLimits.depth) issue ??= { path: at, message: `nests deeper than ${treeLimits.depth} levels; flatten the layout` };
+    else if (++nodes > treeLimits.nodes) issue ??= { path, message: `has more than ${treeLimits.nodes} components` };
+    if (issue && limited) return issue;
     for (const [relative, child] of nested(node as Record<string, unknown>)) pending.push([child, `${at}.${relative}`, depth + 1]);
   }
   return undefined;
@@ -374,7 +392,10 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
   if (Array.isArray(component.actions)) {
     component.actions.forEach((invocation, index) => checkInvocation(invocation, `${path}.actions[${index}]`, scope, issues));
   }
-  for (const [relative, child] of nested(component)) checkNode(child, `${path}.${relative}`, scope, issues, interactive);
+  for (const [relative, child] of nested(component)) {
+    const inner = component.type === "switch" ? { ...scope, inputs: drawnInputs(child, new Map(scope.inputs)) } : scope;
+    checkNode(child, `${path}.${relative}`, inner, issues, interactive);
+  }
 }
 
 function checkIcon(component: Record<string, unknown>, path: string, binding: (key: string, field: string, numeric: boolean) => void, issues: Issue[]): void {
@@ -485,7 +506,8 @@ export function validateManifest(manifest: unknown): Issue[] {
     return !issue;
   };
   if (layout !== undefined && fits(layout, "layout")) {
-    collectInputs(layout, "layout", scope.inputs, issues);
+    collectInputs(layout, "layout", new Map(), issues);
+    drawnInputs(layout, scope.inputs);
     checkNode(layout, "layout", scope, issues);
   }
   if (typeof widgets === "object" && widgets !== null) {

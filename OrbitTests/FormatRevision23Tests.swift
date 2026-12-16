@@ -106,7 +106,7 @@ struct FormatRevision23Tests {
         }
     }
 
-    @Test func limitsTheDepthAndSizeOfAComponentTree() throws {
+    @Test func limitsTheDepthAndSizeOfATreeWithAnIconShapeOrSwitch() throws {
         #expect(try Self.issues(widget: Self.nested(depth: 12)).isEmpty)
         let deep = try Self.issues(widget: Self.nested(depth: 13))
         #expect(deep.count == 1 && deep[0].hasSuffix(".cases.a: nests deeper than 12 levels; flatten the layout"))
@@ -120,8 +120,13 @@ struct FormatRevision23Tests {
         #expect(try Self.issues(widget: defaults).count == 1)
         #expect(Date().timeIntervalSince(decoded) < 0.1)
         func texts(_ count: Int) -> String { Array(repeating: #"{"type": "text", "text": "x"}"#, count: count).joined(separator: ",") }
-        #expect(try Self.issues(widget: #"{"type": "vstack", "children": [\#(texts(399))]}"#).isEmpty)
-        #expect(try Self.issues(widget: #"{"type": "vstack", "children": [\#(texts(400))]}"#) == ["widgets.systemSmall: has more than 400 components"])
+        let shape = #"{"type": "shape", "shape": "circle"}"#
+        #expect(try Self.issues(widget: #"{"type": "vstack", "children": [\#(shape), \#(texts(398))]}"#).isEmpty)
+        #expect(try Self.issues(widget: #"{"type": "vstack", "children": [\#(shape), \#(texts(399))]}"#) == ["widgets.systemSmall: has more than 400 components"])
+        #expect(try Self.issues(widget: #"{"type": "vstack", "children": [\#(texts(400))]}"#).isEmpty)
+        let stacks = (1..<14).reduce(#"{"type": "text", "text": "x"}"#) { inner, _ in #"{"type": "vstack", "children": [\#(inner)]}"# }
+        #expect(try Self.issues(widget: stacks).isEmpty)
+        #expect(try Self.issues(widget: #"{"type": "hstack", "children": [\#(stacks), \#(shape)]}"#).first?.hasSuffix("nests deeper than 12 levels; flatten the layout") == true)
         #expect(try Self.node(Self.nested(depth: 5)).allNodes.count == 5)
     }
 

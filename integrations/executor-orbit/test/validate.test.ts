@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { Validator, type Schema } from "@cfworker/json-schema";
+import { manifestSchema } from "../schema.js";
 import { hasDocumentTag, maxWebHtmlBytes, templateKeys, validateManifest } from "../validate.js";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
@@ -342,7 +344,7 @@ test("frame: a minimum must not be above its maximum", () => {
   ]);
 });
 
-test("a component tree nests at most 12 levels and holds at most 400 components, checked in linear time", () => {
+test("a component tree with an icon, shape or switch nests at most 12 levels and holds at most 400 components, checked in linear time", () => {
   const nested = (depth: number) => {
     let node: Record<string, unknown> = { type: "text", text: "x" };
     for (let level = 1; level < depth; level++) {
@@ -373,7 +375,21 @@ test("a component tree nests at most 12 levels and holds at most 400 components,
   assert.equal(deep[0].message, "nests deeper than 12 levels; flatten the layout");
   assert.ok(timed(() => assert.equal(check(nested(30), "widgets").length, 1)) < 1000);
   assert.ok(timed(() => assert.equal(check(nested(5000), "widgets").length, 1)) < 1000);
-  const texts = (count: number) => ({ type: "vstack", children: Array.from({ length: count }, () => ({ type: "text", text: "x" })) });
-  assert.deepEqual(check(texts(399), "widgets"), []);
-  assert.deepEqual(check(texts(400), "widgets"), [{ path: "widgets.systemSmall", message: "has more than 400 components" }]);
+  const children = (count: number, first: Record<string, unknown>) => ({ type: "vstack", children: Array.from({ length: count }, (_, index) =>
+    index === 0 ? first : { type: "text", text: "x" }) });
+  const shape = { type: "shape", shape: "circle" };
+  assert.deepEqual(check(children(399, shape), "widgets"), []);
+  assert.deepEqual(check(children(400, shape), "widgets"), [{ path: "widgets.systemSmall", message: "has more than 400 components" }]);
+  assert.deepEqual(check(children(400, { type: "divider" }), "widgets"), []);
+  stacks = { type: "vstack", children: [stacks] };
+  assert.deepEqual(check(stacks, "layout"), []);
+  assert.equal(check({ type: "vstack", children: [stacks, shape] }, "layout")[0].message,
+    "nests deeper than 12 levels; flatten the layout");
+});
+
+test("the schema takes a dynamic icon name only from an icon key", () => {
+  const icon = new Validator({ $id: manifestSchema.$id, $defs: manifestSchema.$defs, $ref: "#/$defs/icon" } as Schema, "2020-12", false);
+  assert.ok(icon.validate({ type: "icon", name: "{weather.icon}" }).valid);
+  assert.ok(!icon.validate({ type: "icon", name: "{weather.condition}" }).valid);
+  assert.ok(!icon.validate({ type: "icon", name: "{state.icon}" }).valid);
 });
