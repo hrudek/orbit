@@ -877,7 +877,9 @@ medium and medium to small, so a missing large shows the medium layout stretched
 Use `icon` for glyphs: Orbit's weather glyphs (`weather.partly-day`, …, with role colors) and the
 Phosphor set (`footprints`, `drop`, `cake`, `calendar-blank`, `sun-horizon`, `umbrella`, `clock`,
 `navigation-arrow`, …; weights `regular`, `fill`, `bold`). Use `weight: "fill"` at small sizes. Use an
-SF `symbol` only where only SF Symbols work: `accessoryInline` and a `gauge`'s `symbol`.
+SF `symbol` only where only SF Symbols work: `accessoryInline` and a `gauge`'s `symbol`. Weather glyphs
+are as large as SF Symbols, so their ink reaches up to a fifth of `size` past their square: give them
+`spacing` 7 beside text at 17 pt, and a frame two fifths wider than `size` at a widget edge.
 
 ### Anti-patterns
 
@@ -944,7 +946,7 @@ The weather medium widget, the reference layout. `G(key)` stands for the glyph
       { "type": "text", "text": "{weather.temperature:number}°", "size": 28, "weight": "regular", "lineLimit": 1, "monospacedDigit": true } ] },
     { "type": "spacer", "minLength": 8 },
     { "type": "vstack", "alignment": "trailing", "spacing": 6, "layoutPriority": 1, "children": [
-      { "type": "hstack", "spacing": 4, "frame": { "height": 21 }, "children": [ G(weather.icon),
+      { "type": "hstack", "spacing": 7, "frame": { "height": 21 }, "children": [ G(weather.icon),
         { "type": "text", "text": "{weather.condition}", "size": 13, "weight": "semibold", "lineLimit": 1, "minScale": 0.8 } ] },
       { "type": "text", "text": "H: {weather.high:number}° T: {weather.low:number}°", "size": 13, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true } ] } ] },
   { "type": "spacer", "minLength": 0 },
