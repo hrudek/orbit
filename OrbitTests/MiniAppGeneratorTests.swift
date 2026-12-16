@@ -135,7 +135,7 @@ struct MiniAppGeneratorTests {
     @Test func missingDataNamesWhatIsAvailable() {
         let missing = MissingData(data: "Calendar events", reason: "For the next event.", suggestedKey: "calendar.next.title")
         #expect(missing.message.hasPrefix("Orbit has no data for that yet: Calendar events. For the next event."))
-        #expect(missing.message.contains("\n\nApps can show: Datum und Uhrzeit, Schritte, Schlaf"))
+        #expect(missing.message.contains("\n\nApps can show: Date and time, Steps, Sleep"))
         #expect(ManifestExtractor.missingData(from: #"{"missingData": {"data": " "}}"#) == nil)
         #expect(ManifestExtractor.missingData(from: AIFixtures.manifestJSON) == nil)
     }

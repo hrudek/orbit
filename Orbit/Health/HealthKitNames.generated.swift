@@ -1,201 +1,201 @@
 // Generated from docs/data-bindings.json by scripts/generate-bindings.mjs. Do not edit.
 import HealthKit
 
-/// German texts for HealthKit values, keyed by HealthKit's own enums so the compiler checks every name.
+/// Display texts for HealthKit values, keyed by HealthKit's own enums so the compiler checks every name.
 enum HealthKitNames {
     static let stateOfMindKind: [HKStateOfMind.Kind: String] = [
-        HKStateOfMind.Kind.momentaryEmotion: "Gefühl",
-        HKStateOfMind.Kind.dailyMood: "Tagesstimmung",
+        HKStateOfMind.Kind.momentaryEmotion: "Emotion",
+        HKStateOfMind.Kind.dailyMood: "Daily mood",
     ]
 
     static let stateOfMindValenceClassification: [HKStateOfMind.ValenceClassification: String] = [
-        HKStateOfMind.ValenceClassification.veryUnpleasant: "sehr unangenehm",
-        HKStateOfMind.ValenceClassification.unpleasant: "unangenehm",
-        HKStateOfMind.ValenceClassification.slightlyUnpleasant: "leicht unangenehm",
+        HKStateOfMind.ValenceClassification.veryUnpleasant: "very unpleasant",
+        HKStateOfMind.ValenceClassification.unpleasant: "unpleasant",
+        HKStateOfMind.ValenceClassification.slightlyUnpleasant: "slightly unpleasant",
         HKStateOfMind.ValenceClassification.neutral: "neutral",
-        HKStateOfMind.ValenceClassification.slightlyPleasant: "leicht angenehm",
-        HKStateOfMind.ValenceClassification.pleasant: "angenehm",
-        HKStateOfMind.ValenceClassification.veryPleasant: "sehr angenehm",
+        HKStateOfMind.ValenceClassification.slightlyPleasant: "slightly pleasant",
+        HKStateOfMind.ValenceClassification.pleasant: "pleasant",
+        HKStateOfMind.ValenceClassification.veryPleasant: "very pleasant",
     ]
 
     static let stateOfMindLabel: [HKStateOfMind.Label: String] = [
-        HKStateOfMind.Label.amazed: "Erstaunt",
-        HKStateOfMind.Label.amused: "Amüsiert",
-        HKStateOfMind.Label.angry: "Wütend",
-        HKStateOfMind.Label.annoyed: "Genervt",
-        HKStateOfMind.Label.anxious: "Ängstlich",
-        HKStateOfMind.Label.ashamed: "Beschämt",
-        HKStateOfMind.Label.brave: "Mutig",
-        HKStateOfMind.Label.calm: "Ruhig",
-        HKStateOfMind.Label.confident: "Selbstbewusst",
-        HKStateOfMind.Label.content: "Zufrieden",
-        HKStateOfMind.Label.disappointed: "Enttäuscht",
-        HKStateOfMind.Label.discouraged: "Entmutigt",
-        HKStateOfMind.Label.disgusted: "Angewidert",
-        HKStateOfMind.Label.drained: "Ausgelaugt",
-        HKStateOfMind.Label.embarrassed: "Verlegen",
-        HKStateOfMind.Label.excited: "Aufgeregt",
-        HKStateOfMind.Label.frustrated: "Frustriert",
-        HKStateOfMind.Label.grateful: "Dankbar",
-        HKStateOfMind.Label.guilty: "Schuldig",
-        HKStateOfMind.Label.happy: "Glücklich",
-        HKStateOfMind.Label.hopeful: "Hoffnungsvoll",
-        HKStateOfMind.Label.hopeless: "Hoffnungslos",
-        HKStateOfMind.Label.indifferent: "Gleichgültig",
-        HKStateOfMind.Label.irritated: "Gereizt",
-        HKStateOfMind.Label.jealous: "Eifersüchtig",
-        HKStateOfMind.Label.joyful: "Freudig",
-        HKStateOfMind.Label.lonely: "Einsam",
-        HKStateOfMind.Label.overwhelmed: "Überwältigt",
-        HKStateOfMind.Label.passionate: "Leidenschaftlich",
-        HKStateOfMind.Label.peaceful: "Friedlich",
-        HKStateOfMind.Label.proud: "Stolz",
-        HKStateOfMind.Label.relieved: "Erleichtert",
-        HKStateOfMind.Label.sad: "Traurig",
-        HKStateOfMind.Label.satisfied: "Erfüllt",
-        HKStateOfMind.Label.scared: "Verängstigt",
-        HKStateOfMind.Label.stressed: "Gestresst",
-        HKStateOfMind.Label.surprised: "Überrascht",
-        HKStateOfMind.Label.worried: "Besorgt",
+        HKStateOfMind.Label.amazed: "Amazed",
+        HKStateOfMind.Label.amused: "Amused",
+        HKStateOfMind.Label.angry: "Angry",
+        HKStateOfMind.Label.annoyed: "Annoyed",
+        HKStateOfMind.Label.anxious: "Anxious",
+        HKStateOfMind.Label.ashamed: "Ashamed",
+        HKStateOfMind.Label.brave: "Brave",
+        HKStateOfMind.Label.calm: "Calm",
+        HKStateOfMind.Label.confident: "Confident",
+        HKStateOfMind.Label.content: "Content",
+        HKStateOfMind.Label.disappointed: "Disappointed",
+        HKStateOfMind.Label.discouraged: "Discouraged",
+        HKStateOfMind.Label.disgusted: "Disgusted",
+        HKStateOfMind.Label.drained: "Drained",
+        HKStateOfMind.Label.embarrassed: "Embarrassed",
+        HKStateOfMind.Label.excited: "Excited",
+        HKStateOfMind.Label.frustrated: "Frustrated",
+        HKStateOfMind.Label.grateful: "Grateful",
+        HKStateOfMind.Label.guilty: "Guilty",
+        HKStateOfMind.Label.happy: "Happy",
+        HKStateOfMind.Label.hopeful: "Hopeful",
+        HKStateOfMind.Label.hopeless: "Hopeless",
+        HKStateOfMind.Label.indifferent: "Indifferent",
+        HKStateOfMind.Label.irritated: "Irritated",
+        HKStateOfMind.Label.jealous: "Jealous",
+        HKStateOfMind.Label.joyful: "Joyful",
+        HKStateOfMind.Label.lonely: "Lonely",
+        HKStateOfMind.Label.overwhelmed: "Overwhelmed",
+        HKStateOfMind.Label.passionate: "Passionate",
+        HKStateOfMind.Label.peaceful: "Peaceful",
+        HKStateOfMind.Label.proud: "Proud",
+        HKStateOfMind.Label.relieved: "Relieved",
+        HKStateOfMind.Label.sad: "Sad",
+        HKStateOfMind.Label.satisfied: "Satisfied",
+        HKStateOfMind.Label.scared: "Scared",
+        HKStateOfMind.Label.stressed: "Stressed",
+        HKStateOfMind.Label.surprised: "Surprised",
+        HKStateOfMind.Label.worried: "Worried",
     ]
 
     static let stateOfMindAssociation: [HKStateOfMind.Association: String] = [
-        HKStateOfMind.Association.community: "Gemeinschaft",
-        HKStateOfMind.Association.currentEvents: "Aktuelles Geschehen",
+        HKStateOfMind.Association.community: "Community",
+        HKStateOfMind.Association.currentEvents: "Current events",
         HKStateOfMind.Association.dating: "Dating",
-        HKStateOfMind.Association.education: "Bildung",
-        HKStateOfMind.Association.family: "Familie",
+        HKStateOfMind.Association.education: "Education",
+        HKStateOfMind.Association.family: "Family",
         HKStateOfMind.Association.fitness: "Fitness",
-        HKStateOfMind.Association.friends: "Freunde",
-        HKStateOfMind.Association.health: "Gesundheit",
-        HKStateOfMind.Association.hobbies: "Hobbys",
-        HKStateOfMind.Association.identity: "Identität",
-        HKStateOfMind.Association.money: "Geld",
-        HKStateOfMind.Association.partner: "Partnerschaft",
-        HKStateOfMind.Association.selfCare: "Selbstfürsorge",
-        HKStateOfMind.Association.spirituality: "Spiritualität",
-        HKStateOfMind.Association.tasks: "Aufgaben",
-        HKStateOfMind.Association.travel: "Reisen",
-        HKStateOfMind.Association.weather: "Wetter",
-        HKStateOfMind.Association.work: "Arbeit",
+        HKStateOfMind.Association.friends: "Friends",
+        HKStateOfMind.Association.health: "Health",
+        HKStateOfMind.Association.hobbies: "Hobbies",
+        HKStateOfMind.Association.identity: "Identity",
+        HKStateOfMind.Association.money: "Money",
+        HKStateOfMind.Association.partner: "Partner",
+        HKStateOfMind.Association.selfCare: "Self-care",
+        HKStateOfMind.Association.spirituality: "Spirituality",
+        HKStateOfMind.Association.tasks: "Tasks",
+        HKStateOfMind.Association.travel: "Travel",
+        HKStateOfMind.Association.weather: "Weather",
+        HKStateOfMind.Association.work: "Work",
     ]
 
     static let electrocardiogramClassification: [HKElectrocardiogram.Classification: String] = [
-        HKElectrocardiogram.Classification.sinusRhythm: "Sinusrhythmus",
-        HKElectrocardiogram.Classification.atrialFibrillation: "Vorhofflimmern",
-        HKElectrocardiogram.Classification.inconclusiveLowHeartRate: "Nicht eindeutig: niedrige Herzfrequenz",
-        HKElectrocardiogram.Classification.inconclusiveHighHeartRate: "Nicht eindeutig: hohe Herzfrequenz",
-        HKElectrocardiogram.Classification.inconclusivePoorReading: "Nicht eindeutig: schlechte Aufzeichnung",
-        HKElectrocardiogram.Classification.inconclusiveOther: "Nicht eindeutig",
-        HKElectrocardiogram.Classification.unrecognized: "Nicht erkannt",
+        HKElectrocardiogram.Classification.sinusRhythm: "Sinus rhythm",
+        HKElectrocardiogram.Classification.atrialFibrillation: "Atrial fibrillation",
+        HKElectrocardiogram.Classification.inconclusiveLowHeartRate: "Inconclusive: low heart rate",
+        HKElectrocardiogram.Classification.inconclusiveHighHeartRate: "Inconclusive: high heart rate",
+        HKElectrocardiogram.Classification.inconclusivePoorReading: "Inconclusive: poor recording",
+        HKElectrocardiogram.Classification.inconclusiveOther: "Inconclusive",
+        HKElectrocardiogram.Classification.unrecognized: "Unrecognized",
     ]
 
     static let electrocardiogramSymptomsStatus: [HKElectrocardiogram.SymptomsStatus: String] = [
-        HKElectrocardiogram.SymptomsStatus.none: "keine Symptome",
-        HKElectrocardiogram.SymptomsStatus.present: "Symptome",
+        HKElectrocardiogram.SymptomsStatus.none: "no symptoms",
+        HKElectrocardiogram.SymptomsStatus.present: "symptoms",
     ]
 
     static let visionPrescriptionType: [HKVisionPrescriptionType: String] = [
-        HKVisionPrescriptionType.glasses: "Brille",
-        HKVisionPrescriptionType.contacts: "Kontaktlinsen",
+        HKVisionPrescriptionType.glasses: "Glasses",
+        HKVisionPrescriptionType.contacts: "Contact lenses",
     ]
 
     static let categoryValueSeverity: [HKCategoryValueSeverity: String] = [
-        HKCategoryValueSeverity.unspecified: "vorhanden",
-        HKCategoryValueSeverity.notPresent: "nicht vorhanden",
-        HKCategoryValueSeverity.mild: "leicht",
-        HKCategoryValueSeverity.moderate: "mittel",
-        HKCategoryValueSeverity.severe: "stark",
+        HKCategoryValueSeverity.unspecified: "present",
+        HKCategoryValueSeverity.notPresent: "not present",
+        HKCategoryValueSeverity.mild: "mild",
+        HKCategoryValueSeverity.moderate: "moderate",
+        HKCategoryValueSeverity.severe: "severe",
     ]
 
     static let categoryValuePresence: [HKCategoryValuePresence: String] = [
-        HKCategoryValuePresence.present: "vorhanden",
-        HKCategoryValuePresence.notPresent: "nicht vorhanden",
+        HKCategoryValuePresence.present: "present",
+        HKCategoryValuePresence.notPresent: "not present",
     ]
 
     static let categoryValueAppetiteChanges: [HKCategoryValueAppetiteChanges: String] = [
-        HKCategoryValueAppetiteChanges.unspecified: "verändert",
-        HKCategoryValueAppetiteChanges.noChange: "unverändert",
-        HKCategoryValueAppetiteChanges.decreased: "weniger",
-        HKCategoryValueAppetiteChanges.increased: "mehr",
+        HKCategoryValueAppetiteChanges.unspecified: "changed",
+        HKCategoryValueAppetiteChanges.noChange: "no change",
+        HKCategoryValueAppetiteChanges.decreased: "decreased",
+        HKCategoryValueAppetiteChanges.increased: "increased",
     ]
 
     static let categoryValueAppleStandHour: [HKCategoryValueAppleStandHour: String] = [
-        HKCategoryValueAppleStandHour.stood: "gestanden",
-        HKCategoryValueAppleStandHour.idle: "nicht gestanden",
+        HKCategoryValueAppleStandHour.stood: "stood",
+        HKCategoryValueAppleStandHour.idle: "not stood",
     ]
 
     static let categoryValueAppleWalkingSteadinessEvent: [HKCategoryValueAppleWalkingSteadinessEvent: String] = [
-        HKCategoryValueAppleWalkingSteadinessEvent.initialLow: "niedrig",
-        HKCategoryValueAppleWalkingSteadinessEvent.initialVeryLow: "sehr niedrig",
-        HKCategoryValueAppleWalkingSteadinessEvent.repeatLow: "weiterhin niedrig",
-        HKCategoryValueAppleWalkingSteadinessEvent.repeatVeryLow: "weiterhin sehr niedrig",
+        HKCategoryValueAppleWalkingSteadinessEvent.initialLow: "low",
+        HKCategoryValueAppleWalkingSteadinessEvent.initialVeryLow: "very low",
+        HKCategoryValueAppleWalkingSteadinessEvent.repeatLow: "still low",
+        HKCategoryValueAppleWalkingSteadinessEvent.repeatVeryLow: "still very low",
     ]
 
     static let categoryValueCervicalMucusQuality: [HKCategoryValueCervicalMucusQuality: String] = [
-        HKCategoryValueCervicalMucusQuality.dry: "trocken",
-        HKCategoryValueCervicalMucusQuality.sticky: "klebrig",
-        HKCategoryValueCervicalMucusQuality.creamy: "cremig",
-        HKCategoryValueCervicalMucusQuality.watery: "wässrig",
-        HKCategoryValueCervicalMucusQuality.eggWhite: "spinnbar",
+        HKCategoryValueCervicalMucusQuality.dry: "dry",
+        HKCategoryValueCervicalMucusQuality.sticky: "sticky",
+        HKCategoryValueCervicalMucusQuality.creamy: "creamy",
+        HKCategoryValueCervicalMucusQuality.watery: "watery",
+        HKCategoryValueCervicalMucusQuality.eggWhite: "egg white",
     ]
 
     static let categoryValueContraceptive: [HKCategoryValueContraceptive: String] = [
-        HKCategoryValueContraceptive.unspecified: "nicht angegeben",
-        HKCategoryValueContraceptive.implant: "Implantat",
-        HKCategoryValueContraceptive.injection: "Spritze",
-        HKCategoryValueContraceptive.intrauterineDevice: "Spirale",
-        HKCategoryValueContraceptive.intravaginalRing: "Vaginalring",
-        HKCategoryValueContraceptive.oral: "Pille",
-        HKCategoryValueContraceptive.patch: "Pflaster",
+        HKCategoryValueContraceptive.unspecified: "unspecified",
+        HKCategoryValueContraceptive.implant: "Implant",
+        HKCategoryValueContraceptive.injection: "Injection",
+        HKCategoryValueContraceptive.intrauterineDevice: "IUD",
+        HKCategoryValueContraceptive.intravaginalRing: "vaginal ring",
+        HKCategoryValueContraceptive.oral: "pill",
+        HKCategoryValueContraceptive.patch: "Patch",
     ]
 
     static let categoryValueMenopausalState: [HKCategoryValueMenopausalState: String] = [
         HKCategoryValueMenopausalState.menopause: "Menopause",
         HKCategoryValueMenopausalState.perimenopause: "Perimenopause",
-        HKCategoryValueMenopausalState.none: "keine",
+        HKCategoryValueMenopausalState.none: "none",
     ]
 
     static let categoryValueVaginalBleeding: [HKCategoryValueVaginalBleeding: String] = [
-        HKCategoryValueVaginalBleeding.unspecified: "Blutung",
-        HKCategoryValueVaginalBleeding.light: "leicht",
-        HKCategoryValueVaginalBleeding.medium: "mittel",
-        HKCategoryValueVaginalBleeding.heavy: "stark",
-        HKCategoryValueVaginalBleeding.none: "keine",
+        HKCategoryValueVaginalBleeding.unspecified: "bleeding",
+        HKCategoryValueVaginalBleeding.light: "light",
+        HKCategoryValueVaginalBleeding.medium: "medium",
+        HKCategoryValueVaginalBleeding.heavy: "heavy",
+        HKCategoryValueVaginalBleeding.none: "none",
     ]
 
     static let categoryValueOvulationTestResult: [HKCategoryValueOvulationTestResult: String] = [
-        HKCategoryValueOvulationTestResult.negative: "negativ",
-        HKCategoryValueOvulationTestResult.luteinizingHormoneSurge: "LH-Anstieg",
-        HKCategoryValueOvulationTestResult.indeterminate: "unklar",
-        HKCategoryValueOvulationTestResult.estrogenSurge: "Östrogenanstieg",
+        HKCategoryValueOvulationTestResult.negative: "negative",
+        HKCategoryValueOvulationTestResult.luteinizingHormoneSurge: "LH surge",
+        HKCategoryValueOvulationTestResult.indeterminate: "indeterminate",
+        HKCategoryValueOvulationTestResult.estrogenSurge: "Estrogen surge",
     ]
 
     static let categoryValuePregnancyTestResult: [HKCategoryValuePregnancyTestResult: String] = [
-        HKCategoryValuePregnancyTestResult.negative: "negativ",
-        HKCategoryValuePregnancyTestResult.positive: "positiv",
-        HKCategoryValuePregnancyTestResult.indeterminate: "unklar",
+        HKCategoryValuePregnancyTestResult.negative: "negative",
+        HKCategoryValuePregnancyTestResult.positive: "positive",
+        HKCategoryValuePregnancyTestResult.indeterminate: "indeterminate",
     ]
 
     static let categoryValueProgesteroneTestResult: [HKCategoryValueProgesteroneTestResult: String] = [
-        HKCategoryValueProgesteroneTestResult.negative: "negativ",
-        HKCategoryValueProgesteroneTestResult.positive: "positiv",
-        HKCategoryValueProgesteroneTestResult.indeterminate: "unklar",
+        HKCategoryValueProgesteroneTestResult.negative: "negative",
+        HKCategoryValueProgesteroneTestResult.positive: "positive",
+        HKCategoryValueProgesteroneTestResult.indeterminate: "indeterminate",
     ]
 
     static let gad7AssessmentRisk: [HKGAD7Assessment.Risk: String] = [
         HKGAD7Assessment.Risk.noneToMinimal: "minimal",
-        HKGAD7Assessment.Risk.mild: "leicht",
-        HKGAD7Assessment.Risk.moderate: "mittelgradig",
-        HKGAD7Assessment.Risk.severe: "schwer",
+        HKGAD7Assessment.Risk.mild: "mild",
+        HKGAD7Assessment.Risk.moderate: "moderate",
+        HKGAD7Assessment.Risk.severe: "severe",
     ]
 
     static let phq9AssessmentRisk: [HKPHQ9Assessment.Risk: String] = [
         HKPHQ9Assessment.Risk.noneToMinimal: "minimal",
-        HKPHQ9Assessment.Risk.mild: "leicht",
-        HKPHQ9Assessment.Risk.moderate: "mittelgradig",
-        HKPHQ9Assessment.Risk.moderatelySevere: "mittelgradig bis schwer",
-        HKPHQ9Assessment.Risk.severe: "schwer",
+        HKPHQ9Assessment.Risk.mild: "mild",
+        HKPHQ9Assessment.Risk.moderate: "moderate",
+        HKPHQ9Assessment.Risk.moderatelySevere: "moderately severe",
+        HKPHQ9Assessment.Risk.severe: "severe",
     ]
 
     /// The values mini-app actions name, by their case name.
@@ -258,7 +258,7 @@ enum HealthKitNames {
         "none": HKCategoryValueVaginalBleeding.none,
     ]
 
-    /// The German text of a category sample's value, for `health.<type>.latestValue`.
+    /// The display text of a category sample's value, for `health.<type>.latestValue`.
     static func categoryValueText(typeID: String, value: Int) -> String? {
         switch typeID {
         case "appleStandHour":

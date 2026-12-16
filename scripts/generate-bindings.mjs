@@ -142,7 +142,7 @@ function swiftType(type) {
     : `.category(countValues: ${swiftOptional(type.countValues, swiftInts)}, ignoreValues: ${swiftInts(type.ignoreValues ?? [])}, ` +
       `hasValueTexts: ${Boolean(type.values)})`;
   const prefix = type.aggregation ? "HKQuantityTypeIdentifier" : "HKCategoryTypeIdentifier";
-  return `        HealthType(id: ${swiftString(type.id)}, identifier: ${swiftString(identifier(type, prefix))}, title: ${swiftString(type.title)},\n` +
+  return `        HealthType(id: ${swiftString(type.id)}, identifier: ${swiftString(identifier(type, prefix))}, title: ${swiftString(type.title)}, germanAlias: ${swiftOptional(type.germanAlias)},\n` +
     `                   sample: ${sample}, display: .${type.display ?? "count"}, symbol: ${swiftOptional(type.symbol)}),`;
 }
 
@@ -165,7 +165,7 @@ ${source.sources.flatMap((entry) => entry.keys.map((binding) =>
     ]
 
     static let sourceTitles: [String: SourceTitle] = ${swiftDictionary(source.sources.map((entry) =>
-  `${swiftString(entry.source)}: SourceTitle(title: ${swiftString(entry.title)}, noData: ${swiftOptional(entry.noData)})`))}
+  `${swiftString(entry.source)}: SourceTitle(title: ${swiftString(entry.title)}, germanAlias: ${swiftOptional(entry.germanAlias)}, noData: ${swiftOptional(entry.noData)})`))}
 
     static let cumulativeAggregations: [AggregationSpec] = [
 ${swiftAggregations("cumulative")}
@@ -205,7 +205,7 @@ const namesProperty = (type) => lowerFirst(type.replace(/^HK/, "").replace(/\./g
 const healthKitNames = `// Generated from docs/data-bindings.json by scripts/generate-bindings.mjs. Do not edit.
 import HealthKit
 
-/// German texts for HealthKit values, keyed by HealthKit's own enums so the compiler checks every name.
+/// Display texts for HealthKit values, keyed by HealthKit's own enums so the compiler checks every name.
 enum HealthKitNames {
 ${names.map(([type, values]) => `    static let ${namesProperty(type)}: [${type}: String] = ${swiftDictionary(
   Object.entries(values).map(([name, text]) => `${type}.${name}: ${swiftString(text)}`), "        ")}`).join("\n\n")}
@@ -214,7 +214,7 @@ ${names.filter(([type]) => actionNameTables.has(type)).map(([type, values]) =>
   `    /// The values mini-app actions name, by their case name.\n    static let ${namesProperty(type)}ByName: [String: ${type}] = ${swiftDictionary(
   Object.keys(values).map((name) => `${swiftString(name)}: ${type}.${name}`), "        ")}`).join("\n\n")}
 
-    /// The German text of a category sample's value, for \`health.<type>.latestValue\`.
+    /// The display text of a category sample's value, for \`health.<type>.latestValue\`.
     static func categoryValueText(typeID: String, value: Int) -> String? {
         switch typeID {
 ${Object.entries(Object.groupBy(categoryTypes.filter((type) => type.values), (type) => type.values)).map(([table, types]) =>

@@ -102,6 +102,8 @@ struct CompactPromptTests {
         ("Ich esse gesund – zeig meine Schritte", ["dietaryEnergyConsumed", "dietaryProtein", "steps"]),
         ("Heart rate after eating", ["heartRate", "restingHeartRate"]),
         ("Wie viele Kalorien habe ich beim Laufen verbrannt?", ["activeEnergyBurned"]),
+        ("Zeig meine Übelkeit", ["nausea"]),
+        ("Show my nausea", ["nausea"]),
     ])
     func namesTheRequestedTypes(request: String, expected: [String]) {
         let named = prompt.namedTypes(in: request)

@@ -218,7 +218,7 @@ struct HealthNoticeTests {
         let context = DataContext(snapshot: DataSnapshot())
         #expect(HealthNotice.notice(for: sleep, state: .requested, recordsRequested: false, readKeys: [], context: context) == nil)
         let read = Set(sleep.dataBindings)
-        #expect(HealthNotice.notice(for: sleep, state: .requested, recordsRequested: false, readKeys: read, context: context) == .noData(["Keine Schlafdaten"]))
+        #expect(HealthNotice.notice(for: sleep, state: .requested, recordsRequested: false, readKeys: read, context: context) == .noData(["No sleep data"]))
         let points = Dictionary(uniqueKeysWithValues: sleep.dataBindings.map { ($0, DataPoint(.number(1), updatedAt: .now)) })
         #expect(HealthNotice.notice(for: sleep, state: .requested, recordsRequested: false, readKeys: read,
                                     context: DataContext(snapshot: DataSnapshot(points: points))) == nil)
@@ -228,7 +228,7 @@ struct HealthNoticeTests {
         var pills = sleep
         pills.dataBindings = ["health.medications.today.taken", "health.visionPrescription.latest.type"]
         let context = DataContext(snapshot: DataSnapshot())
-        let records = ["Keine Medikamente freigegeben", "Keine Sehhilfen-Rezepte freigegeben"]
+        let records = ["No medications shared", "No vision prescriptions shared"]
         #expect(HealthNotice.notice(for: pills, state: .notRequested, recordsRequested: false, readKeys: [], context: context)
             == .shareRecords(records: records, noData: []))
         #expect(HealthNotice.notice(for: pills, state: .notRequested, recordsRequested: true, readKeys: [], context: context) == nil)
@@ -237,7 +237,7 @@ struct HealthNoticeTests {
         pills.dataBindings.append("health.sleep.asleep")
         #expect(HealthNotice.notice(for: pills, state: .notRequested, recordsRequested: false, readKeys: [], context: context) == .request)
         #expect(HealthNotice.notice(for: pills, state: .requested, recordsRequested: false, readKeys: ["health.sleep.asleep"],
-                                    context: context) == .shareRecords(records: records, noData: ["Keine Schlafdaten"]))
+                                    context: context) == .shareRecords(records: records, noData: ["No sleep data"]))
     }
 }
 

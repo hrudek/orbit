@@ -5,6 +5,7 @@ struct CompactBinding: Hashable, Sendable {
     var kind: DataKey.Kind
     var display: DataDisplay?
     var title: String
+    var germanAlias: String?
 
     var type: String {
         let parts = key.split(separator: ".")
@@ -77,7 +78,7 @@ struct CompactPrompt: Sendable {
             named += match.types
         }
         let content = Set(words.filter { $0.count >= 4 && !Self.stopwords.contains($0) })
-        let titles = Dictionary(bindings.map { ($0.type, $0.title) }) { first, _ in first }
+        let titles = Dictionary(bindings.map { ($0.type, [$0.title, $0.germanAlias ?? ""].joined(separator: " ")) }) { first, _ in first }
         let exact = types.compactMap { type -> (matched: Int, extra: Int, type: String)? in
             let names = Set(Self.words(in: type)).subtracting(Self.genericWords).union(Self.words(in: titles[type] ?? ""))
             let matched = names.intersection(content).count
@@ -178,13 +179,15 @@ struct CompactPrompt: Sendable {
 extension CompactBinding {
     static var catalog: [CompactBinding] {
         let fixed = DataCatalog.sourceKeys.map { binding in
-            CompactBinding(key: binding.key, kind: binding.kind, display: binding.display,
-                           title: DataCatalog.sourceTitles[binding.source.name]?.title ?? "")
+            let source = DataCatalog.sourceTitles[binding.source.name]
+            return CompactBinding(key: binding.key, kind: binding.kind, display: binding.display,
+                                  title: source?.title ?? "", germanAlias: source?.germanAlias)
         }
         let typed = DataCatalog.healthTypes.flatMap { type in
             type.aggregations.map { spec in
                 CompactBinding(key: "health.\(type.id).\(spec.aggregation.rawValue)", kind: spec.kind,
-                               display: spec.kind == .number ? spec.display ?? type.display : nil, title: type.title)
+                               display: spec.kind == .number ? spec.display ?? type.display : nil, title: type.title,
+                               germanAlias: type.germanAlias)
             }
         }
         return fixed + typed
