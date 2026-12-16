@@ -1,0 +1,273 @@
+{
+  "$comment": "Fixed sample data for widget renders (OrbitWidgetRenders, .github/workflows/orbit-widget-renders.yml) and previews; never real user data. `values` set a key; any other key a manifest binds gets `defaults` by its kind and display from docs/data-bindings.json (`symbolName` for keys whose text is an SF Symbol name, `plain` for numbers without a display). Family sizes are iPhone 17 Pro Max points; `margin` is the system content margin.",
+  "now": "2026-12-16T16:05:00+01:00",
+  "timeZone": "Europe/Berlin",
+  "locale": "de_DE",
+  "colorScheme": "dark",
+  "scale": 3,
+  "families": {
+    "systemSmall": {
+      "width": 170,
+      "height": 170,
+      "margin": 16,
+      "cornerRadius": 22
+    },
+    "systemMedium": {
+      "width": 364,
+      "height": 170,
+      "margin": 16,
+      "cornerRadius": 22
+    },
+    "systemLarge": {
+      "width": 364,
+      "height": 382,
+      "margin": 16,
+      "cornerRadius": 22
+    },
+    "accessoryCircular": {
+      "width": 76,
+      "height": 76,
+      "margin": 0,
+      "cornerRadius": 0
+    },
+    "accessoryRectangular": {
+      "width": 172,
+      "height": 76,
+      "margin": 0,
+      "cornerRadius": 0
+    },
+    "accessoryInline": {
+      "width": 257,
+      "height": 26,
+      "margin": 0,
+      "cornerRadius": 0
+    }
+  },
+  "lockScreenBackground": "#000000",
+  "defaults": {
+    "text": "Sample",
+    "symbolName": "star.fill",
+    "date": "2026-12-16T15:35:00+01:00",
+    "number": {
+      "plain": 42,
+      "count": 4,
+      "decimal": 23.4,
+      "percent": 0.68,
+      "duration": 27120,
+      "distance": 4200,
+      "height": 1.8,
+      "length": 0.74,
+      "weight": 72.5,
+      "energy": 420,
+      "temperature": 21,
+      "speed": 1.4,
+      "water": 1500,
+      "swimDistance": 1500,
+      "depth": 12.5,
+      "symbol": 62
+    }
+  },
+  "values": {
+    "location.place": {
+      "text": "Elmsted"
+    },
+    "location.name": {
+      "text": "Elmsted"
+    },
+    "location.latitude": {
+      "number": 50.0
+    },
+    "location.longitude": {
+      "number": 8.0
+    },
+    "weather.temperature": {
+      "number": 10
+    },
+    "weather.code": {
+      "number": 1
+    },
+    "weather.symbol": {
+      "text": "cloud.sun.fill"
+    },
+    "weather.icon": {
+      "text": "weather.partly-day"
+    },
+    "weather.condition": {
+      "text": "Meist sonnig"
+    },
+    "weather.high": {
+      "number": 11
+    },
+    "weather.low": {
+      "number": 7
+    },
+    "weather.precipitation": {
+      "number": 0.1
+    },
+    "weather.sunrise": {
+      "date": "2026-12-16T08:29:00+01:00"
+    },
+    "weather.sunset": {
+      "date": "2026-12-16T16:25:00+01:00"
+    },
+    "weather.updated": {
+      "date": "2026-12-16T16:00:00+01:00"
+    },
+    "weather.hour1.time": {
+      "text": "16"
+    },
+    "weather.hour1.temperature": {
+      "number": 10
+    },
+    "weather.hour1.symbol": {
+      "text": "cloud.sun.fill"
+    },
+    "weather.hour1.icon": {
+      "text": "weather.partly-day"
+    },
+    "weather.hour1.condition": {
+      "text": "Meist sonnig"
+    },
+    "weather.hour1.precipitation": {
+      "number": 0
+    },
+    "weather.hour2.time": {
+      "text": "17"
+    },
+    "weather.hour2.temperature": {
+      "number": 9
+    },
+    "weather.hour2.symbol": {
+      "text": "cloud.moon.fill"
+    },
+    "weather.hour2.icon": {
+      "text": "weather.partly-night"
+    },
+    "weather.hour2.condition": {
+      "text": "Meist klar"
+    },
+    "weather.hour2.precipitation": {
+      "number": 0
+    },
+    "weather.hour3.time": {
+      "text": "18"
+    },
+    "weather.hour3.temperature": {
+      "number": 8
+    },
+    "weather.hour3.symbol": {
+      "text": "cloud.moon.fill"
+    },
+    "weather.hour3.icon": {
+      "text": "weather.partly-night"
+    },
+    "weather.hour3.condition": {
+      "text": "Meist klar"
+    },
+    "weather.hour3.precipitation": {
+      "number": 0
+    },
+    "weather.hour4.time": {
+      "text": "19"
+    },
+    "weather.hour4.temperature": {
+      "number": 7
+    },
+    "weather.hour4.symbol": {
+      "text": "cloud.moon.fill"
+    },
+    "weather.hour4.icon": {
+      "text": "weather.partly-night"
+    },
+    "weather.hour4.condition": {
+      "text": "Meist klar"
+    },
+    "weather.hour4.precipitation": {
+      "number": 0
+    },
+    "weather.hour5.time": {
+      "text": "20"
+    },
+    "weather.hour5.temperature": {
+      "number": 7
+    },
+    "weather.hour5.symbol": {
+      "text": "cloud.moon.fill"
+    },
+    "weather.hour5.icon": {
+      "text": "weather.partly-night"
+    },
+    "weather.hour5.condition": {
+      "text": "Meist klar"
+    },
+    "weather.hour5.precipitation": {
+      "number": 0
+    },
+    "weather.hour6.time": {
+      "text": "21"
+    },
+    "weather.hour6.temperature": {
+      "number": 7
+    },
+    "weather.hour6.symbol": {
+      "text": "cloud.moon.fill"
+    },
+    "weather.hour6.icon": {
+      "text": "weather.partly-night"
+    },
+    "weather.hour6.condition": {
+      "text": "Meist klar"
+    },
+    "weather.hour6.precipitation": {
+      "number": 0
+    },
+    "health.steps.today": {
+      "number": 6843
+    },
+    "health.steps.goal": {
+      "number": 10000
+    },
+    "health.steps.progress": {
+      "number": 0.6843
+    },
+    "health.steps.updated": {
+      "date": "2026-12-16T16:00:00+01:00"
+    },
+    "health.dietaryWater.today": {
+      "number": 1250
+    },
+    "health.sleep.asleep": {
+      "number": 27120
+    },
+    "health.sleep.inBed": {
+      "number": 28800
+    },
+    "health.sleep.bedtime": {
+      "date": "2026-12-15T23:10:00+01:00"
+    },
+    "health.sleep.wakeTime": {
+      "date": "2026-12-16T06:42:00+01:00"
+    },
+    "health.sleep.core": {
+      "number": 15600
+    },
+    "health.sleep.deep": {
+      "number": 4500
+    },
+    "health.sleep.rem": {
+      "number": 6300
+    },
+    "health.sleep.awake": {
+      "number": 720
+    },
+    "health.sleep.asleepAvg7d": {
+      "number": 26100
+    },
+    "calendar.today.count": {
+      "number": 3
+    },
+    "reminders.open.count": {
+      "number": 5
+    }
+  }
+}

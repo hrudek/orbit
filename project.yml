@@ -168,6 +168,19 @@ targets:
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
+  OrbitWidgetRenders:
+    # Renders manifests' widgets to PNG with the app's renderer (orbit-widget-renders.yml, scheme
+    # OrbitWidgetRenders). Not part of the Orbit or OrbitTests schemes.
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - OrbitWidgetRenders
+      - Shared
+      - Orbit/Health
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
   OrbitWidgets:
     type: app-extension
     platform: iOS
@@ -268,3 +281,10 @@ schemes:
     test:
       targets:
         - OrbitTests
+  OrbitWidgetRenders:
+    build:
+      targets:
+        OrbitWidgetRenders: [test]
+    test:
+      targets:
+        - OrbitWidgetRenders
