@@ -476,7 +476,7 @@ read), nested at most 32 levels (a sum of more than about 30 terms nests deeper 
 | `format(x, "format")` | Text like `{x:format}` with a [format](#templates); the last digit rounds half to even (`format(2.5, 'number')` is `2`). |
 | `text(x)` | Plain text: numbers without grouping and with up to 6 decimals (`2.5`), dates as `2026-12-24`. |
 | `pad(n, width)` | A whole number with leading zeros: `pad(5, 2)` is `05`. |
-| `has("key")` | Whether the data key or `state.<name>` has data, written in quotes: `true` for 0 and empty text, `false` without permission or data. The key goes into `dataBindings`. |
+| `has("key")` | Whether the data key or `state.<name>` has data, written in quotes: `true` for 0 and empty text, `false` without permission or data. The key goes into `dataBindings`. `has("index")` is true inside a repeat's item. |
 
 Dates count whole days in the proleptic Gregorian calendar. Unknown functions, wrong argument counts and
 syntax errors make the expression invalid; both validators report them with unknown and undeclared keys,

@@ -1945,6 +1945,61 @@
    "expected": {
     "text": "nein"
    }
+  },
+  {
+   "expr": "=has('index')",
+   "index": 3,
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=has('index')",
+   "index": 0,
+   "expected": {
+    "bool": true
+   }
+  },
+  {
+   "expr": "=has('index')",
+   "expected": {
+    "bool": false
+   }
+  },
+  {
+   "color": "#+12345",
+   "index": 1,
+   "expected": null,
+   "error": true
+  },
+  {
+   "color": "=index == 1 ? '#+12345' : 'red'",
+   "index": 1,
+   "expected": null
+  },
+  {
+   "color": "#-12345",
+   "index": 1,
+   "expected": null,
+   "error": true
+  },
+  {
+   "color": "# 12345",
+   "index": 1,
+   "expected": null,
+   "error": true
+  },
+  {
+   "color": "#0x1234",
+   "index": 1,
+   "expected": null,
+   "error": true
+  },
+  {
+   "color": "#12345G",
+   "index": 1,
+   "expected": null,
+   "error": true
   }
  ]
 }

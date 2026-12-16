@@ -645,6 +645,7 @@ function call(name: string, args: (Value | undefined)[], env: Environment): Valu
     case "has": {
       const key = args[0];
       if (typeof key !== "string") return undefined;
+      if (key === "index") return env.index !== undefined;
       return key === "now" || key === "date.now" || env.value(key) !== undefined;
     }
     case "pad": {

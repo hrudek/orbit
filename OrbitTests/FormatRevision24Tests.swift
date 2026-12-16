@@ -196,6 +196,11 @@ struct FormatRevision24Tests {
         #expect(stack.background == nil)
         #expect(try Self.issues(widget: #"{"type": "text", "text": "x", "color": "=weekday() == 7 ? 'mauve' : 1"}"#)
             == [#"widgets.systemSmall.color: "mauve" is not a color; use a name such as red or #RRGGBB"#])
+        #expect(try Self.issues(widget: ##"{"type": "text", "text": "x", "color": "=day() > 1 ? '#+12345' : 'red'"}"##)
+            == [##"widgets.systemSmall.color: "#+12345" is not a color; use a name such as red or #RRGGBB"##])
+        #expect(try Self.issues(widget: #"{"type": "repeat", "count": 2, "item": {"type": "text", "text": "x", "when": "=has('index')"}}"#).isEmpty)
+        #expect(try Self.issues(widget: #"{"type": "text", "text": "x", "when": "=has('index')"}"#)
+            == ["widgets.systemSmall.when: index is only defined inside a repeat item"])
         #expect(try Self.issues(widget: #"{"type": "shape", "shape": "circle", "fill": "=day() > 3", "stroke": "=state.x"}"#) == [
             "widgets.systemSmall.fill: must compute a color name or #RRGGBB, not true or false",
             #"widgets.systemSmall.stroke: "state.x" is not declared in state"#,
@@ -261,10 +266,11 @@ struct FormatRevision24Tests {
 
     @Test func aDeepChainOfMissingComponentsDecodesOnce() throws {
         var json = #"{"type": "divider"}"#
-        for _ in 0..<16 { json = #"{"type": "switch", "value": "health.steps.today", "cases": {"0": {"type": "divider"}}, "missing": \#(json)}"# }
+        for _ in 0..<20 { json = #"{"type": "switch", "value": "health.steps.today", "cases": {"0": {"type": "divider"}}, "missing": \#(json)}"# }
         let started = ContinuousClock.now
         let node = try Self.node(json)
-        #expect(ContinuousClock.now - started < .milliseconds(50))
+        // Decoding each missing twice took 2^depth steps: seconds at depth 16, minutes at 20. Once is far below this.
+        #expect(ContinuousClock.now - started < .seconds(2))
         #expect(node.unreadable.isEmpty)
     }
 }

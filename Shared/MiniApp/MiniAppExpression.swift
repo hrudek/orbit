@@ -172,7 +172,7 @@ public struct MiniAppExpression: Codable, Hashable, Sendable {
             switch node {
             case .literal: []
             case .name(let name): name == "now" || name == "index" ? [] : [name]
-            case .call("has", let args): if case .literal(.text(let key)) = args[0], key != "now" { [key] } else { [] }
+            case .call("has", let args): if case .literal(.text(let key)) = args[0], key != "now", key != "index" { [key] } else { [] }
             case .negate(let operand), .not(let operand): keys(operand)
             case .binary(_, let left, let right): keys(left) + keys(right)
             case .conditional(let test, let then, let otherwise): keys(test) + keys(then) + keys(otherwise)
@@ -709,6 +709,7 @@ extension MiniAppExpression {
         case "has":
             guard case .text(let key)? = args[0] else { return nil }
             if key == "now" || key == DataKey.dateNow { return .bool(true) }
+            if key == "index" { return .bool(context.index != nil) }
             return .bool(context.value(for: key) != nil)
         case "pad":
             guard let value = whole(0), let width = whole(1), (1...10).contains(width) else { return nil }

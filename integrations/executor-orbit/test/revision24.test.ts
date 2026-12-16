@@ -46,6 +46,11 @@ test("a computed color takes its value when that is a color, else the default", 
   assert.deepEqual(issues({ type: "text", text: "x", color: "=weekday() == 7 ? 'mauve' : 1" }), [
     'widgets.systemSmall.color: "mauve" is not a color; use a name such as red or #RRGGBB',
   ]);
+  assert.deepEqual(issues({ type: "text", text: "x", color: "=day() > 1 ? '#+12345' : 'red'" }), [
+    'widgets.systemSmall.color: "#+12345" is not a color; use a name such as red or #RRGGBB',
+  ]);
+  assert.deepEqual(issues({ type: "repeat", count: 2, item: { type: "text", text: "x", when: "=has('index')" } }), []);
+  assert.deepEqual(issues({ type: "text", text: "x", when: "=has('index')" }), ["widgets.systemSmall.when: index is only defined inside a repeat item"]);
   assert.deepEqual(issues({ type: "shape", shape: "circle", fill: "=day() > 3", stroke: "=state.x" }), [
     "widgets.systemSmall.fill: must compute a color name or #RRGGBB, not true or false",
     'widgets.systemSmall.stroke: "state.x" is not declared in state',
@@ -179,9 +184,9 @@ test("huge repeat numbers are rejected and never overflow the preview", () => {
 
 test("a deep chain of missing components validates and previews in linear time", () => {
   let node: Record<string, unknown> = { type: "divider" };
-  for (let depth = 0; depth < 16; depth++) node = { type: "switch", value: "health.steps.today", cases: { "0": { type: "divider" } }, missing: node };
+  for (let depth = 0; depth < 20; depth++) node = { type: "switch", value: "health.steps.today", cases: { "0": { type: "divider" } }, missing: node };
   const started = performance.now();
   issues(node);
   layout(node as Node, "r", samples({}, { "health.steps.today": null }, "2026-12-16T16:05:00+01:00"), { w: 100, h: 100 });
-  assert.ok(performance.now() - started < 200, `${performance.now() - started} ms`);
+  assert.ok(performance.now() - started < 2000, `${performance.now() - started} ms`);
 });
