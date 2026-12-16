@@ -61,7 +61,8 @@ function checkRows(children: Box[], findings: Finding[]) {
 
 function ink(box: Box): Rect[] {
   if (box.node.type === "spacer" || box.node.opacity === 0) return [];
-  const own = box.node.background ? [box] : box.children.length ? [] : [box.content];
+  const { content: c, ink: i } = box;
+  const own = box.node.background ? [box] : box.children.length ? [] : [i ? { x: c.x + i.x, y: c.y + i.y, w: i.w, h: i.h } : c];
   return [...own, ...box.children.flatMap(ink)].filter(r => r.w > 0 && r.h > 0);
 }
 
