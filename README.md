@@ -48,6 +48,36 @@ draws every manifest in a directory for every widget family with the app's rende
 the fixed data in `docs/fixtures/sample-data.json`, and uploads the PNGs as the artifact `widget-renders`. Lock
 Screen PNGs show the vibrant mode (luminance as white on black); `-fullColor` PNGs keep the colors.
 
+### Local simulator on Linux
+
+`scripts/local-simulator.sh` runs the simulator smoke test on Linux with [simbox](https://github.com/anshpay/simbox)
+and its x86sim engine. It generates the project, builds with x86sim's Xcode into `~/.cache/orbit-derived`
+(incremental, never cleaned), checks the bundle, boots an iPhone Duo (created on the first run), installs
+and launches Orbit with the demo data and saves `build/local-simulator/iphone-duo.png`. The device stays
+running for the next run; `--stop` shuts it down. The App Intents check of the Watch widgets is skipped
+because x86sim extracts no metadata for them. x86sim runs Apple's SDK and runtimes outside macOS, which
+Apple's license terms do not allow; use it at your own risk.
+
+One-time setup:
+
+1. Install simbox and its engine: `simbox engine install --backend x86sim`.
+2. Let Darling create user namespaces: `kernel.apparmor_restrict_unprivileged_userns = 0` in
+   `/etc/sysctl.d/60-x86sim-userns.conf`, then `sudo sysctl --system`.
+3. Add swap if RAM is under 16 GB: a booted iPhone Duo uses about 3.5 GB, and the build beside it runs
+   out of memory without swap.
+4. Sign in with an Apple ID and get the SDK: `x86sim account login`, then `x86sim account download-xcode`
+   (`x86sim` is the AppImage in `~/.local/share/simbox/engine/x86sim/current/`).
+5. Fetch the iPhone Duo runtime: `x86sim runtime fetch 24B91016s`.
+6. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen) on `PATH`.
+
+```sh
+scripts/local-simulator.sh          # build, install, launch, screenshot
+scripts/local-simulator.sh --stop   # the same, then shut the device down
+```
+
+`SIMBOX`, `X86SIM`, `XCODEGEN`, `DEVICE` (default `orbit-duo`), `DERIVED` and `OUT` override the paths.
+The first boot of a new device takes about seven minutes; the first build about two.
+
 ## Docs
 
 - [Mini-app format](docs/miniapp-format.md), its [JSON Schema](docs/miniapp.schema.json) and the
