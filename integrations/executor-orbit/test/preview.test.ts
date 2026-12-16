@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { decode } from "fast-png";
 import { bindings, format, samples, template } from "../preview/data.js";
@@ -250,7 +250,7 @@ test("a valid tree near the limits previews every family quickly", () => {
     : { type: depth % 2 ? "hstack" : "vstack", children: [branch(depth - 1), { type: "spacer" }, branch(depth - 1)] };
   const tree = branch(7);
   // CPU time of this process, so parallel test files on a busy runner do not count; an exponential layout
-  // would take minutes, this tree takes 1 to 1.6 s.
+  // would take minutes, this tree takes 1.5 to 2.3 s.
   const started = process.cpuUsage();
   const result = preview({ manifest: { ...reference, widgets: Object.fromEntries(Object.keys(sizes).map(f => [f, tree])) } });
   const { user, system } = process.cpuUsage(started);
@@ -406,7 +406,11 @@ test("a partial image stays a warning in front of capped findings", () => {
   const labels = { type: "vstack", children: Array.from({ length: 60 }, () => ({ type: "text", text: "x".repeat(400), size: 9 })) };
   const capped = widget(labels).findings;
   assert.deepEqual([capped[0].rule, capped[0].severity, capped.length], ["more-findings", "warning", 41]);
-  assert.ok(capped.every(f => Object.values(f).every(v => String(v).length <= 121)));
+  assert.ok(capped.every(f => [f.text, f.rendered].every(v => v === undefined || String(v).length <= 121)));
+  let deep: object = { type: "text", text: "x".repeat(400), size: 13, lineLimit: 1 };
+  for (let i = 0; i < 11; i++) deep = { type: "vstack", children: [{ type: "spacer" }, deep] };
+  const [truncated] = widget(deep).findings.filter(f => f.rule === "text-truncated");
+  assert.equal(truncated.path, "widgets.systemSmall" + ".children[1]".repeat(11));
 });
 
 test("a switch on a state key reads 12.4 as Swift does in the de-DE locale, not 12,4", () => {
@@ -426,4 +430,18 @@ test("repeat items count toward the findings cap and the draw budget", () => {
   const findings = widget({ type: "zstack", children: [{ type: "repeat", count: 60, spacing: 0, item: cell }, { type: "repeat", count: 60, spacing: 0, item: label }] }).findings;
   assert.deepEqual(findings.slice(0, 2).map(f => `${f.rule} ${f.severity}`), ["draw-budget warning", "more-findings warning"]);
   assert.ok(findings.length <= 42);
+});
+
+test("the examples preview without findings on both canvases, apart from inline text at xxxLarge", () => {
+  const dir = "../../docs/examples/";
+  for (const file of readdirSync(dir).filter(name => name.endsWith(".json"))) {
+    const manifest = JSON.parse(readFileSync(dir + file, "utf8"));
+    for (const device of ["max", "standard"]) {
+      for (const { family, findings } of preview({ manifest, device, now: "2026-12-16T16:05:00+01:00" }).previews) {
+        const left = findings.filter(f => f.rule !== "sf-symbol-approximate"
+          && !(family === "accessoryInline" && f.rule === "text-truncated" && f.dynamicType === "xxxLarge"));
+        assert.deepEqual(left, [], `${file} ${device} ${family}`);
+      }
+    }
+  }
 });

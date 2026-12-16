@@ -15,10 +15,11 @@ const texts = (box: Box): string[] => [...(box.text ? [box.text.lines.join(" ")]
 
 test("the advent example validates and previews without findings, with the doors computed from the date", () => {
   assert.deepEqual(validateManifest(advent), []);
-  const { previews } = preview({ manifest: advent, families: ["systemSmall", "systemMedium"], now: "2026-12-16T16:05:00+01:00" });
-  // The device draws the 52 pt numeral at about 42 pt (30.3 pt of ink in the Widget renders run 49891653416).
-  assert.deepEqual(previews.map(({ findings }) => findings.map(f => `${f.rule} ${f.severity} ${Number(f.size).toFixed(1)}`)),
-    [["text-scaled warning 41.3"], ["text-scaled info 41.3"]]);
+  for (const device of ["max", "standard"]) {
+    for (const { findings } of preview({ manifest: advent, families: ["systemSmall", "systemMedium"], now: "2026-12-16T16:05:00+01:00", device }).previews) {
+      assert.deepEqual(findings, []);
+    }
+  }
   const data = samples({}, {}, "2026-12-16T16:05:00+01:00");
   const medium = layout(advent.widgets.systemMedium, "widgets.systemMedium", data, { w: 332, h: 138 });
   const grid = medium.children[1];
@@ -147,12 +148,11 @@ test("a repeat count is a whole number or an expression, never a bare data key",
 test("the Kalenderblatt example shows this week from Monday with today on a pill and Sunday in red", () => {
   const kalender = JSON.parse(readFileSync("../../docs/examples/kalenderblatt.miniapp.json", "utf8"));
   assert.deepEqual(validateManifest(kalender), []);
-  const { previews } = preview({ manifest: kalender, families: ["systemSmall", "systemMedium", "accessoryRectangular"], now: "2026-12-16T16:05:00+01:00" });
-  // On the device (Widget renders run 49891653416) the day number sits at its 0.6 floor and the week's dates at
-  // their 0.9 floor, under 11 pt; the month pill stays at 13 pt.
-  const small = previews[0].findings.map(f => `${f.rule} ${f.severity} ${Number(f.size).toFixed(1)}`);
-  assert.deepEqual([...new Set(small)], ["text-scaled warning 27.7", "tiny-text warning 10.9", "text-scaled info 10.9"]);
-  assert.deepEqual(previews.slice(1).map(({ findings }) => findings.map(f => `${f.rule} ${f.severity}`)), [[], ["text-scaled info"]]);
+  for (const device of ["max", "standard"]) {
+    for (const { findings } of preview({ manifest: kalender, families: ["systemSmall", "systemMedium", "accessoryRectangular"], now: "2026-12-16T16:05:00+01:00", device }).previews) {
+      assert.deepEqual(findings, []);
+    }
+  }
   const medium = layout(kalender.widgets.systemMedium, "m", samples({}, {}, "2027-01-01T10:00:00+01:00"), { w: 332, h: 138 });
   const strip = medium.children[1].children[1].children[0];
   assert.deepEqual(strip.children.map((cell) => texts(cell).join(" ")), ["Mo 28", "Di 29", "Mi 30", "Do 31", "Fr 1", "Sa 2", "So 3"]);
