@@ -190,4 +190,3 @@ export function rawText(data: Data, key: string): string | undefined {
   const date = new Date(value);
   return Number.isFinite(date.valueOf()) ? date.toISOString().replace(/\.\d{3}Z$/, "Z") : undefined;
 }
-
