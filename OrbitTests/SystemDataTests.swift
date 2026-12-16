@@ -441,8 +441,8 @@ struct WeatherDataTests {
         let longyearbyen = try Self.polarReport(zone: "Arctic/Longyearbyen", offset: 3600, days: [1792882800, 1792969200],
                                                 sunrise: [1792882800, 1792969200], sunset: [1792882800, 1792969200])
         try Self.expectNoSunEvents(longyearbyen, zone: "Arctic/Longyearbyen")
-        let iqaluit = try Self.polarReport(zone: "America/Iqaluit", offset: -18000, days: [1793595600, 1793682000],
-                                           sunrise: [1793595600, 1793682000], sunset: [1793682000, 1793768400])
+        let iqaluit = try Self.polarReport(zone: "America/Iqaluit", offset: -18000, days: [1793509200, 1793595600],
+                                           sunrise: [1793509200, 1793595600], sunset: [1793595600, 1793682000])
         try Self.expectNoSunEvents(iqaluit, zone: "America/Iqaluit")
     }
 
