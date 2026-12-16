@@ -241,19 +241,19 @@ Text is literal except for placeholders: `{key}` or `{key:format}` inserts a dat
 
 `Today {health.steps.today:number} of {health.steps.goal:number} steps`
 
-Numbers and dates follow the device's region settings; the examples are for a UK region.
+Numbers and dates follow the device's region settings; the examples are for a US region.
 
-| Format | Value | Example (en-GB) |
+| Format | Value | Example (en-US) |
 |---|---|---|
-| `plain` (default) | number, date or text | `6843`, `12/12/2026, 14:05`, `Running` |
+| `plain` (default) | number, date or text | `6843`, `12/12/2026, 2:05 PM`, `Running` |
 | `number` | number | `6,843` |
 | `decimal` | number | `4.2` |
 | `percent` | fraction 0…1 | `68%` |
-| `time` | date | `14:05` |
+| `time` | date | `2:05 PM` |
 | `date` | date | `12/12/2026` |
 | `weekday` | date | `Saturday` |
 | `duration` | number of seconds | `7 hr, 32 min` |
-| `unit` | number | The key's display (see [Data keys](#data-keys)): `4.2 km`, `36.6 °C`, `97%` |
+| `unit` | number | The key's display (see [Data keys](#data-keys)): `2.61 mi`, `97.9°F`, `97%` |
 
 Use `unit` for every key with a unit (distances, energy, temperatures, percentages, durations), so the
 value follows the region's units; `number` and `decimal` show the stored value (meters, kcal, °C).
@@ -270,7 +270,7 @@ device's region, `{key:duration}` shows seconds as hours and minutes.
 |---|---|
 | `count` | Whole number: 6,843 |
 | `decimal` | One fraction digit: 23.4 |
-| `percent` | A fraction as percent: 0.97 → 97 % |
+| `percent` | A fraction as percent: 0.97 → 97% |
 | `duration` | Seconds as hours and minutes: 7 hr, 32 min |
 | `distance` | Meters as km, or mi where the region uses miles: 4.2 km |
 | `height` | Meters as m, or feet and inches: 1.80 m |

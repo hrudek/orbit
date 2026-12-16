@@ -123,6 +123,8 @@ struct CompactPromptTests {
         ("Falls vorhanden, zeig mir meine Schritte", ["steps", "stepCount"]),
         ("Show my weight over time", ["bodyMass"]),
         ("Show my headache and nausea", ["headache", "nausea"]),
+        ("Zeig mein Gewicht für zwei Profile", ["bodyMass"]),
+        ("Show me a weight chart for spotting trends", ["bodyMass"]),
     ])
     func namesTheSameTypesAsTheGermanTitlesDid(request: String, expected: [String]) {
         #expect(prompt.namedTypes(in: request) == expected, "\(request)")

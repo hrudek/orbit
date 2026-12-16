@@ -782,9 +782,9 @@ Interactive components (in `layout` only, never in `widgets`):
 
 A template is literal text with `{key}` or `{key:format}` placeholders; `{{` and `}}` are literal
 braces. Formats: `plain` (default), `number` (`6,843`), `decimal` (`4.2`), `percent` (for 0…1:
-`68%`), `time` (`14:05`), `date` (`12/12/2026`), `weekday` (`Saturday`), `duration` (seconds:
-`7 hr, 32 min`), `unit` (the key's display in the phone's units: `4.2 km`, `36.6 °C`). Numbers,
-dates and units follow the phone's region settings; the examples are for a UK region. Use
+`68%`), `time` (`2:05 PM`), `date` (`12/12/2026`), `weekday` (`Saturday`), `duration` (seconds:
+`7 hr, 32 min`), `unit` (the key's display in the phone's units: `2.61 mi`, `97.9°F`). Numbers,
+dates and units follow the phone's region settings; the examples are for a US region. Use
 `unit` for every key with a unit; `number` shows the stored value (meters, kcal).
 
 Write all text in the language of the user's request. When an app needs data no key below provides (calendar, weather,
@@ -931,7 +931,7 @@ device's region, `{key:duration}` shows seconds as hours and minutes.
 |---|---|
 | `count` | Whole number: 6,843 |
 | `decimal` | One fraction digit: 23.4 |
-| `percent` | A fraction as percent: 0.97 → 97 % |
+| `percent` | A fraction as percent: 0.97 → 97% |
 | `duration` | Seconds as hours and minutes: 7 hr, 32 min |
 | `distance` | Meters as km, or mi where the region uses miles: 4.2 km |
 | `height` | Meters as m, or feet and inches: 1.80 m |
