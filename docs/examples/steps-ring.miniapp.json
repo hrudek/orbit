@@ -40,7 +40,7 @@
           ]
         },
         {"type": "spacer", "minLength": 0},
-        {"type": "number", "value": "health.steps.today", "format": "number", "size": 40, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.6},
+        {"type": "number", "value": "health.steps.today", "format": "number", "size": 40, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.6, "layoutPriority": 1},
         {"type": "text", "text": "von {health.steps.goal:number}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "monospacedDigit": true}
       ]
     },
@@ -72,7 +72,7 @@
                   ]
                 },
                 {"type": "spacer", "minLength": 0},
-                {"type": "number", "value": "health.steps.today", "format": "number", "size": 44, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.6},
+                {"type": "number", "value": "health.steps.today", "format": "number", "size": 44, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.6, "layoutPriority": 1},
                 {"type": "text", "text": "von {health.steps.goal:number}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "monospacedDigit": true}
               ]
             },

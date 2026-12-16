@@ -818,9 +818,11 @@ Set `size` explicitly in widgets (fixed points, predictable layout) instead of `
 - **One line.** `lineLimit: 1` on every text, plus `minScale` 0.8–0.87 on names and conditions that vary
   in length. A deliberate two-line title is the only exception.
 - **Baselines.** Stacks align frames, not baselines. For a big number next to a small unit, use
-  `alignment: "bottom"` and lift the small text by about 0.13 × the size difference, measured on the
-  device: `offset: { "y": -4 }` for 15 pt next to 48 pt. The preview draws it about 3 pt lower than the
-  device; trust the factor.
+  `alignment: "bottom"` and lift the small text by about 0.24 × the difference in drawn size:
+  `offset: { "y": -8 }` for 15 pt next to 48 pt.
+- **Heroes keep their size.** `number` (and text with `minScale`) also shrinks to fit a short height, down
+  to its `minScale` (0.5 for `number`), and a stack squeezes it against a `spacer`. Give the hero
+  `layoutPriority: 1` (or `minScale: 1` when it is short) and budget its full height.
 
 ### Color rules
 
@@ -874,6 +876,7 @@ SF `symbol` only where only SF Symbols work: `accessoryInline` and a `gauge`'s `
 - `text + spacer + text` without `fixedSize` or `layoutPriority`: truncated labels with room to spare.
 - Several spacers for fixed gaps: the layout floats apart in large.
 - Thin, ultraLight or light weights for heroes; text under 11 pt; sizes from `style` in widgets.
+- A hero `number` next to a `spacer` without `layoutPriority: 1`: it draws at half its size.
 - Glyph rows without a fixed height; symbols in an unbounded row; colored glyphs with SF `symbol`.
 - `primary` text on a custom dark or light fill; muted colors under 4.5:1.
 - Colors, backgrounds or more than three lines on the Lock Screen.

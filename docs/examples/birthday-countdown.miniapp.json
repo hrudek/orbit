@@ -37,6 +37,7 @@
         {
           "type": "switch",
           "value": "contacts.birthdays.next.days",
+          "layoutPriority": 1,
           "cases": {
             "0": {"type": "text", "text": "Heute", "size": 34, "weight": "regular", "lineLimit": 1},
             "1": {"type": "text", "text": "Morgen", "size": 34, "weight": "regular", "lineLimit": 1, "minScale": 0.8}
@@ -46,8 +47,8 @@
             "alignment": "bottom",
             "spacing": 4,
             "children": [
-              {"type": "number", "value": "contacts.birthdays.next.days", "format": "number", "size": 48, "weight": "regular", "design": "default"},
-              {"type": "text", "text": "Tage", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "offset": {"y": -4}}
+              {"type": "number", "value": "contacts.birthdays.next.days", "format": "number", "size": 48, "weight": "regular", "design": "default", "minScale": 1},
+              {"type": "text", "text": "Tage", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "offset": {"y": -8}}
             ]
           }
         },
@@ -86,6 +87,7 @@
                 {
                   "type": "switch",
                   "value": "contacts.birthdays.next.days",
+                  "layoutPriority": 1,
                   "cases": {
                     "0": {"type": "text", "text": "Heute", "size": 34, "weight": "regular", "lineLimit": 1},
                     "1": {"type": "text", "text": "Morgen", "size": 34, "weight": "regular", "lineLimit": 1, "minScale": 0.8}
@@ -95,8 +97,8 @@
                     "alignment": "bottom",
                     "spacing": 4,
                     "children": [
-                      {"type": "number", "value": "contacts.birthdays.next.days", "format": "number", "size": 48, "weight": "regular", "design": "default"},
-                      {"type": "text", "text": "Tage", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "offset": {"y": -4}}
+                      {"type": "number", "value": "contacts.birthdays.next.days", "format": "number", "size": 48, "weight": "regular", "design": "default", "minScale": 1},
+                      {"type": "text", "text": "Tage", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "offset": {"y": -8}}
                     ]
                   }
                 },
