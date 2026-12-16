@@ -37,7 +37,8 @@ struct UnitFormatter {
         case .energy:
             return unit(value, "kcal", digits: 0...0)
         case .temperature:
-            return isUS ? unit(value * 9 / 5 + 32, "°F", digits: 0...1) : unit(value, "°C", digits: 0...1)
+            let (degrees, symbol) = temperature(value)
+            return unit(degrees, symbol, digits: 0...1)
         case .speed:
             return usesMiles ? unit(value * 3600 / 1609.344, "mph", digits: 0...1) : unit(value * 3.6, "km/h", digits: 0...1)
         case .water:
@@ -50,6 +51,17 @@ struct UnitFormatter {
         case .symbol:
             return symbol.map { unit(value, $0, digits: 0...1) } ?? number(value, digits: 0...1)
         }
+    }
+
+    private func temperature(_ celsius: Double) -> (Double, String) {
+        isUS ? (celsius * 9 / 5 + 32, "°F") : (celsius, "°C")
+    }
+
+    func weatherTemperature(_ celsius: Double, withUnit: Bool) -> String {
+        let (degrees, symbol) = withUnit ? temperature(celsius) : (celsius, "")
+        let lower = degrees.rounded(.down)
+        let rounded = degrees - lower >= 0.5 ? lower + 1 : lower
+        return withUnit ? unit(rounded, symbol, digits: 0...0) : number(rounded, digits: 0...0)
     }
 
     private func number(_ value: Double, digits: ClosedRange<Int>) -> String {

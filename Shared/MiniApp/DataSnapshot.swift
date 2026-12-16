@@ -133,7 +133,15 @@ public struct DataContext: Sendable {
 
     public func format(key: String, as format: MiniAppValueFormat?) -> String {
         guard let value = value(for: key) else { return TextTemplate.missing }
-        let binding = format == .unit ? DataCatalog.binding(for: key) : nil
+        let format = format ?? .plain
+        let binding = DataCatalog.binding(for: key)
+        if binding?.source == .system(.weather), binding?.display == .temperature, let celsius = value.number {
+            let degrees = celsius == 0 ? 0 : celsius
+            if format == .plain || format == .number || format == .unit {
+                return UnitFormatter(locale: locale).weatherTemperature(degrees, withUnit: format == .unit)
+            }
+            return self.format(.number(degrees), as: format)
+        }
         return self.format(value, as: format, display: binding?.display, symbol: binding?.symbol)
     }
 

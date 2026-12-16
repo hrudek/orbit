@@ -169,12 +169,12 @@ struct WeatherDataTests {
     }
 
     @Test func picksTheHourAndDayOfTheDate() throws {
-        let points = WeatherData.points(try report(), at: Date(timeIntervalSince1970: 1_765_534_000))
+        let points = WeatherData.points(try report(), at: Date(timeIntervalSince1970: 1_765_534_000), locale: Locale(identifier: "en_US"))
         let values = points.mapValues(\.value)
         #expect(values["weather.temperature"] == .number(3.6))
         #expect(values["weather.code"] == .number(80))
-        #expect(values["weather.condition"] == .text("Light showers"))
-        #expect(values["weather.symbol"] == .text("cloud.moon.rain.fill"))
+        #expect(values["weather.condition"] == .text("Showers"))
+        #expect(values["weather.symbol"] == .text("cloud.rain.fill"))
         #expect(values["weather.high"] == .number(4.2))
         #expect(values["weather.low"] == .number(-1.5))
         #expect(values["weather.precipitation"] == .number(0.85))
@@ -183,27 +183,96 @@ struct WeatherDataTests {
         #expect(points["weather.high"]?.expiresAt == Date(timeIntervalSince1970: 1_765_580_400))
     }
 
+    @Test func dailyExtremesFollowLocalMidnightOnAPhoneInAnotherZone() async throws {
+        let json = """
+        {"latitude":50.12,"longitude":10.34,"timezone":"Europe/Berlin","utc_offset_seconds":3600,
+         "hourly":{"time":[1770303600],"temperature_2m":[10],"weather_code":[1],"is_day":[1]},
+         "daily":{"time":[1770246000,1770332400],"temperature_2m_max":[11,9],"temperature_2m_min":[7,6],
+                  "precipitation_probability_max":[20,35],"sunrise":[1770276000,1770362400],"sunset":[1770305100,1770391500]}}
+        """
+        let now = Fixtures.date("2026-02-05T16:10:00+01:00")
+        let midnight = Fixtures.date("2026-02-06T00:00:00+01:00")
+        let client = WeatherClient { _ in Data(json.utf8) }
+        let report = try await client.report(latitude: 50.12, longitude: 10.34, at: now)
+        let zone = try #require(TimeZone(identifier: "America/New_York"))
+        let today = WeatherData.points(report, at: now, timeZone: zone)
+        #expect(today["weather.high"]?.value == .number(11))
+        #expect(today["weather.low"]?.value == .number(7))
+        #expect(today["weather.low"]?.expiresAt == midnight)
+        let tomorrow = WeatherData.points(report, at: midnight, timeZone: zone)
+        #expect(tomorrow["weather.high"]?.value == .number(9))
+        #expect(tomorrow["weather.low"]?.value == .number(6))
+    }
+
+    @Test func dailyForecastUsesLocalMidnightWhenTheOffsetChanges() throws {
+        let json = """
+        {"latitude":50.12,"longitude":10.34,"timezone":"Europe/Berlin","utc_offset_seconds":3600,
+         "hourly":{"time":[],"temperature_2m":[],"weather_code":[],"is_day":[]},
+         "daily":{"time":[1774738800,1774825200],"temperature_2m_max":[11,9],"temperature_2m_min":[7,6],
+                  "precipitation_probability_max":[20,35],"sunrise":[null,null],"sunset":[null,null]}}
+        """
+        let now = Fixtures.date("2026-03-29T00:00:00+01:00")
+        let midnight = Fixtures.date("2026-03-30T00:00:00+02:00")
+        var report = try WeatherData.decode(Data(json.utf8), fetchedAt: now)
+        let before = WeatherData.points(report, at: midnight.addingTimeInterval(-1))
+        #expect(before["weather.low"]?.value == .number(7))
+        #expect(before["weather.high"]?.expiresAt == midnight)
+        let after = WeatherData.points(report, at: midnight)
+        #expect(after["weather.high"]?.value == .number(9))
+        #expect(after["weather.low"]?.value == .number(6))
+        report.days.removeLast()
+        #expect(WeatherData.points(report, at: midnight)["weather.low"] == nil)
+    }
+
     @Test func missingValuesAndDatesOutsideTheReport() throws {
         let report = try report()
-        let lastHour = WeatherData.points(report, at: Date(timeIntervalSince1970: 1_765_537_300))
+        let lastHour = WeatherData.points(report, at: Date(timeIntervalSince1970: 1_765_537_300), locale: Locale(identifier: "en_US"))
         #expect(lastHour["weather.temperature"] == nil)
-        #expect(lastHour["weather.condition"]?.value == .text("Overcast"))
+        #expect(lastHour["weather.condition"]?.value == .text("Cloudy"))
         let later = WeatherData.points(report, at: Date(timeIntervalSince1970: 1_765_700_000))
         #expect(Set(later.keys) == ["weather.updated"])
     }
 
     @Test func mapsWMOCodes() {
-        #expect(WeatherCondition(code: 0).text == "Clear")
-        #expect(WeatherCondition(code: 0).symbol(isDay: false) == "moon.stars.fill")
-        #expect(WeatherCondition(code: 3).symbol(isDay: false) == "cloud.fill")
-        #expect(WeatherCondition(code: 65).symbol(isDay: true) == "cloud.heavyrain.fill")
-        #expect(WeatherCondition(code: 99).text == "Thunderstorm with hail")
-        #expect(WeatherCondition(code: 42).text == "Unknown")
+        let cases: [(ClosedRange<Int>, Bool, String, String, String, String)] = [
+            (0...0, true, "Sunny", "Sonnig", "sun.max.fill", "clear-day"),
+            (0...0, false, "Clear", "Klar", "moon.stars.fill", "clear-night"),
+            (1...1, true, "Mostly sunny", "Meist sonnig", "cloud.sun.fill", "partly-day"),
+            (1...1, false, "Mostly clear", "Meist klar", "cloud.moon.fill", "partly-night"),
+            (2...2, true, "Partly cloudy", "Teils bewölkt", "cloud.sun.fill", "partly-day"),
+            (2...2, false, "Partly cloudy", "Teils bewölkt", "cloud.moon.fill", "partly-night"),
+            (3...3, false, "Cloudy", "Bewölkt", "cloud.fill", "cloud"),
+            (45...48, true, "Fog", "Nebel", "cloud.fog.fill", "fog"),
+            (51...57, true, "Drizzle", "Nieselregen", "cloud.drizzle.fill", "drizzle"),
+            (61...67, true, "Rain", "Regen", "cloud.rain.fill", "rain"),
+            (71...77, true, "Snow", "Schnee", "cloud.snow.fill", "snow"),
+            (80...82, true, "Showers", "Schauer", "cloud.rain.fill", "rain"),
+            (85...86, true, "Snow showers", "Schneeschauer", "cloud.snow.fill", "snow"),
+            (95...100, true, "Thunderstorm", "Gewitter", "cloud.bolt.fill", "storm"),
+            (42...42, true, "Unknown", "Unbekannt", "cloud.fill", "cloud"),
+        ]
+        var report = Self.hourlyReport()
+        for (codes, isDay, english, german, symbol, icon) in cases {
+            for code in codes {
+                report.hours[0].code = code
+                report.hours[0].isDay = isDay
+                for (locale, text) in [("de_AT", german), ("en_US", english), ("fr_FR", english)] {
+                    let points = WeatherData.points(report, at: report.fetchedAt, locale: Locale(identifier: locale))
+                    for key in ["weather", "weather.hour1"] {
+                        #expect(points["\(key).condition"]?.value == .text(text), "WMO \(code)")
+                        #expect(points["\(key).symbol"]?.value == .text(symbol), "WMO \(code)")
+                        #expect(points["\(key).icon"]?.value == .text("weather.\(icon)"), "WMO \(code)")
+                    }
+                }
+            }
+        }
     }
 
     @Test func roundsCoordinatesInTheRequest() {
         let url = WeatherData.forecastURL(latitude: 52.520_8, longitude: 13.409_5).absoluteString
         #expect(url.contains("latitude=52.52&longitude=13.41"))
+        #expect(url.contains("timezone=auto"))
+        #expect(url.contains("temperature_2m_max,temperature_2m_min"))
         #expect(url.hasPrefix("https://api.open-meteo.com/v1/forecast?"))
     }
 
@@ -232,8 +301,8 @@ struct WeatherDataTests {
         return WeatherReport(latitude: 52.52, longitude: 13.42, fetchedAt: midnight, hours: hours, days: days)
     }
 
-    static func columns(at local: String, locale: Locale = Fixtures.german) -> [String: DataPoint] {
-        WeatherData.points(hourlyReport(), at: Fixtures.date(local), timeZone: Fixtures.berlin, locale: locale)
+    static func columns(at local: String, in report: WeatherReport = hourlyReport(), locale: Locale = Fixtures.german) -> [String: DataPoint] {
+        WeatherData.points(report, at: Fixtures.date(local), timeZone: Fixtures.berlin, locale: locale)
             .filter { $0.key.hasPrefix("weather.hour") }
     }
 
@@ -243,41 +312,163 @@ struct WeatherDataTests {
         }
     }
 
+    @MainActor @Test func demoWeatherShowsSixAfternoonHours() {
+        let now = Fixtures.date("2027-01-03T08:00:00Z")
+        var snapshot = DataSnapshot()
+        snapshot.replace(DemoSystemDataReaders.weather(at: now, locale: Fixtures.german))
+        let context = DataContext(snapshot: snapshot, date: now, locale: Fixtures.german)
+        #expect(context.value(for: "location.place") == .text("Elmsted"))
+        #expect(context.value(for: "weather.condition") == .text("Meist sonnig"))
+        #expect(context.value(for: "weather.code") == .number(1))
+        #expect(context.value(for: "weather.temperature") == .number(10))
+        #expect(context.value(for: "weather.icon") == .text("weather.partly-day"))
+        #expect(context.format(key: "weather.high", as: .number) == "11")
+        #expect(context.format(key: "weather.low", as: .number) == "7")
+        #expect(Self.texts(snapshot.points, "time") == ["16", "17", "18", "19", "20", "21"])
+        #expect(Self.texts(snapshot.points, "icon") == ["weather.partly-day", "weather.cloud", "weather.cloud",
+                                                        "weather.partly-night", "weather.cloud", "weather.cloud"])
+        let temperatures = (1...6).map { context.format(key: "weather.hour\($0).temperature", as: .number) }
+        #expect(temperatures == ["10", "9", "8", "7", "7", "7"])
+    }
+
     @Test func hourlyColumnsInsertTheSunset() {
         let points = Self.columns(at: "2026-12-16T14:30:00+01:00")
-        #expect(Self.texts(points, "time") == ["15 Uhr", "16 Uhr", "16:26", "17 Uhr", "18 Uhr", "19 Uhr"])
-        #expect(Self.texts(points, "symbol") == ["sun.max.fill", "moon.stars.fill", "sunset.fill", "moon.stars.fill", "moon.stars.fill", "moon.stars.fill"])
-        #expect(Self.texts(points, "condition")[1...2] == ["Clear", "Sunset"])
-        #expect(points["weather.hour3.temperature"]?.value == .number(16))
-        #expect(points["weather.hour6.temperature"]?.value == .number(19))
-        #expect(points["weather.hour1.precipitation"]?.value == .number(0.15))
+        #expect(Self.texts(points, "time") == ["14", "15", "16", "16:26", "17", "18"])
+        #expect(Self.texts(points, "symbol") == ["sun.max.fill", "sun.max.fill", "moon.stars.fill", "sunset.fill", "moon.stars.fill", "moon.stars.fill"])
+        #expect(Self.texts(points, "condition")[1...3] == ["Sonnig", "Klar", "Sonnenuntergang"])
+        #expect(points["weather.hour4.icon"]?.value == .text("weather.sunset"))
+        #expect(points["weather.hour4.temperature"]?.value == .number(16))
+        #expect(points["weather.hour6.temperature"]?.value == .number(18))
+        #expect(points["weather.hour1.precipitation"]?.value == .number(0.14))
         #expect(Set(points.values.map(\.expiresAt)) == [Fixtures.date("2026-12-16T15:00:00+01:00")])
-        #expect(points.count == 30)
+        #expect(points.count == 36)
     }
 
     @Test func hourlyColumnsRollOverMidnight() {
         let points = Self.columns(at: "2026-12-16T22:30:00+01:00")
-        #expect(Self.texts(points, "time") == ["23 Uhr", "00 Uhr", "01 Uhr", "02 Uhr", "03 Uhr", "04 Uhr"])
-        #expect(points["weather.hour2.temperature"]?.value == .number(24))
+        #expect(Self.texts(points, "time") == ["22", "23", "0", "1", "2", "3"])
+        #expect(points["weather.hour3.temperature"]?.value == .number(24))
         let english = Self.columns(at: "2026-12-16T22:30:00+01:00", locale: Locale(identifier: "en_US"))
-        #expect(Self.texts(english, "time")[0...1].map { $0.replacingOccurrences(of: "\u{202F}", with: " ") } == ["11 PM", "12 AM"])
+        #expect(Self.texts(english, "time")[0...2] == ["10\u{202F}PM", "11\u{202F}PM", "12\u{202F}AM"])
     }
 
-    @Test func aSunEventBeforeTheNextHourComesFirstAndEndsTheEntry() {
-        let points = Self.columns(at: "2026-12-16T16:10:00+01:00")
-        #expect(Self.texts(points, "time") == ["16:26", "17 Uhr", "18 Uhr", "19 Uhr", "20 Uhr", "21 Uhr"])
-        #expect(points["weather.hour1.temperature"]?.value == .number(16))
+    @Test func aSunEventInTheCurrentHourComesSecondAndEndsTheEntry() {
+        let points = Self.columns(at: "2026-12-16T16:10:00+01:00", locale: Locale(identifier: "en_US"))
+        #expect(Self.texts(points, "time") == ["4 PM", "4:26 PM", "5 PM", "6 PM", "7 PM", "8 PM"].map { $0.replacingOccurrences(of: " ", with: "\u{202F}") })
+        #expect(points["weather.hour2.condition"]?.value == .text("Sunset"))
         #expect(Set(points.values.map(\.expiresAt)) == [Fixtures.date("2026-12-16T16:26:00+01:00")])
+        let after = Self.columns(at: "2026-12-16T16:26:00+01:00")
+        #expect(Self.texts(after, "time") == ["16", "17", "18", "19", "20", "21"])
         let morning = Self.columns(at: "2026-12-17T06:30:00+01:00")
-        #expect(Self.texts(morning, "time") == ["07 Uhr", "08 Uhr", "08:10", "09 Uhr", "10 Uhr", "11 Uhr"])
-        #expect(Self.texts(morning, "condition")[2] == "Sunrise")
-        #expect(Self.texts(morning, "symbol")[2] == "sunrise.fill")
+        #expect(Self.texts(morning, "time") == ["6", "7", "8", "8:10", "9", "10"])
+        #expect(Self.texts(morning, "condition")[3] == "Sonnenaufgang")
+        #expect(Self.texts(morning, "symbol")[3] == "sunrise.fill")
+        #expect(Self.texts(morning, "icon")[3] == "weather.sunrise")
+    }
+
+    @Test func sunsetInTheLastAvailableHourUsesThatHoursTemperature() {
+        var report = Self.hourlyReport()
+        let sunset = Fixtures.date("2026-12-17T23:58:00+01:00")
+        report.days[1].sunset = sunset
+        let evening = Self.columns(at: "2026-12-17T20:30:00+01:00", in: report)
+        #expect(Self.texts(evening, "time") == ["20", "21", "22", "23", "23:58", "–"])
+        #expect(evening["weather.hour5.temperature"]?.value == .number(47))
+        let last = Self.columns(at: "2026-12-17T23:57:00+01:00", in: report)
+        #expect(Self.texts(last, "time") == ["23", "23:58", "–", "–", "–", "–"])
+        #expect(last["weather.hour1.time"]?.expiresAt == sunset)
+        let past = Self.columns(at: "2026-12-17T23:59:00+01:00", in: report)
+        #expect(Self.texts(past, "time") == ["23", "–", "–", "–", "–", "–"])
+    }
+
+    @Test func sunsetOnTheHourFollowsItsHourColumn() {
+        var report = Self.hourlyReport()
+        report.days[1].sunset = Fixtures.date("2026-12-17T23:00:00+01:00")
+        let points = Self.columns(at: "2026-12-17T22:30:00+01:00", in: report)
+        #expect(Self.texts(points, "time") == ["22", "23", "23:00", "–", "–", "–"])
+        #expect(points["weather.hour3.icon"]?.value == .text("weather.sunset"))
+        #expect(points["weather.hour3.temperature"]?.value == .number(47))
+    }
+
+    @Test func noSunEventOrAnEventBeyondTheForecastAddsNoColumns() {
+        var report = Self.hourlyReport()
+        report.days[1].sunrise = nil
+        report.days[1].sunset = nil
+        let morning = Self.columns(at: "2026-12-17T06:00:00+01:00", in: report)
+        #expect(Self.texts(morning, "time") == ["6", "7", "8", "9", "10", "11"])
+        report.days[1].sunset = Fixtures.date("2026-12-18T00:00:00+01:00")
+        let evening = Self.columns(at: "2026-12-17T22:30:00+01:00", in: report)
+        #expect(Self.texts(evening, "time") == ["22", "23", "–", "–", "–", "–"])
+    }
+
+    /// Open-Meteo's placeholders: polar night puts sunrise and sunset at the day's timestamp, midnight sun puts
+    /// sunrise there and sunset at the next day's. Timestamps use the request's fixed offset, even across a DST change.
+    static func polarReport(zone: String, offset: Int, days: [TimeInterval], sunrise: [TimeInterval], sunset: [TimeInterval]) throws -> WeatherReport {
+        let hours = (0..<6).map { days[0] - 3600 + Double($0) * 3600 }
+        let json = """
+        {"latitude":0,"longitude":0,"timezone":"\(zone)","utc_offset_seconds":\(offset),
+         "hourly":{"time":\(hours),"temperature_2m":[1,2,3,4,5,6],"weather_code":[0,0,0,0,0,0],"is_day":[1,1,1,1,1,1]},
+         "daily":{"time":\(days),"temperature_2m_max":[1,2],"temperature_2m_min":[0,1],
+                  "precipitation_probability_max":[0,0],"sunrise":\(sunrise),"sunset":\(sunset)}}
+        """
+        return try WeatherData.decode(Data(json.utf8), fetchedAt: Date(timeIntervalSince1970: days[0]))
+    }
+
+    static func expectNoSunEvents(_ report: WeatherReport, zone: String) throws {
+        let timeZone = try #require(TimeZone(identifier: zone))
+        #expect(report.days.allSatisfy { $0.sunrise == nil && $0.sunset == nil })
+        for hour in report.hours {
+            let points = WeatherData.points(report, at: hour.start.addingTimeInterval(1800), timeZone: timeZone, locale: Fixtures.german)
+            #expect(points["weather.sunrise"] == nil)
+            #expect(points["weather.sunset"] == nil)
+            #expect(!Self.texts(points, "time").contains { $0.contains(":") })
+        }
+    }
+
+    @Test func polarNightAndMidnightSunAddNoSunEvents() throws {
+        let polarNight = try Self.polarReport(zone: "Arctic/Longyearbyen", offset: 3600, days: [1797375600, 1797462000],
+                                              sunrise: [1797375600, 1797462000], sunset: [1797375600, 1797462000])
+        try Self.expectNoSunEvents(polarNight, zone: "Arctic/Longyearbyen")
+        let midnightSun = try Self.polarReport(zone: "Antarctica/Troll", offset: 0, days: [1797379200, 1797465600],
+                                               sunrise: [1797379200, 1797465600], sunset: [1797465600, 1797552000])
+        try Self.expectNoSunEvents(midnightSun, zone: "Antarctica/Troll")
+        let evening = WeatherData.points(midnightSun, at: Date(timeIntervalSince1970: 1797379200 + 1800),
+                                         timeZone: .gmt, locale: Fixtures.german)
+        #expect(Self.texts(evening, "time") == ["0", "1", "2", "3", "4", "–"])
+    }
+
+    @Test func polarPlaceholdersOnADSTFallBackDayAddNoSunEvents() throws {
+        // 2026-10-25 in Longyearbyen and 2026-11-01 in Iqaluit, sent with the standard offset that starts that night.
+        let longyearbyen = try Self.polarReport(zone: "Arctic/Longyearbyen", offset: 3600, days: [1792882800, 1792969200],
+                                                sunrise: [1792882800, 1792969200], sunset: [1792882800, 1792969200])
+        try Self.expectNoSunEvents(longyearbyen, zone: "Arctic/Longyearbyen")
+        let iqaluit = try Self.polarReport(zone: "America/Iqaluit", offset: -18000, days: [1793509200, 1793595600],
+                                           sunrise: [1793509200, 1793595600], sunset: [1793595600, 1793682000])
+        try Self.expectNoSunEvents(iqaluit, zone: "America/Iqaluit")
+    }
+
+    @Test func aRealSunriseAtTheDaysTimestampStays() throws {
+        let report = try Self.polarReport(zone: "Antarctica/Troll", offset: 0, days: [1797379200, 1797465600],
+                                          sunrise: [1797379200, 1797465600], sunset: [1797440000, 1797526400])
+        #expect(report.days[0].sunrise == Date(timeIntervalSince1970: 1797379200))
+        #expect(report.days[0].sunset == Date(timeIntervalSince1970: 1797440000))
+    }
+
+    @Test func morningHoursOmitLeadingZeroesAndUseLocalDayPeriods() {
+        var report = Self.hourlyReport()
+        report.days[1].sunrise = Fixtures.date("2026-12-17T06:05:00+01:00")
+        let morning = "2026-12-17T06:02:00+01:00"
+        #expect(Self.texts(Self.columns(at: morning, in: report), "time")[0...1] == ["6", "6:05"])
+        let korean = Locale(identifier: "ko_KR")
+        let sunrise = Self.columns(at: morning, in: report, locale: korean)
+        #expect(Self.texts(sunrise, "time")[0...1] == ["오전 6시", "오전 6:05"])
+        let sunset = Self.columns(at: "2026-12-17T16:10:00+01:00", in: report, locale: korean)
+        #expect(Self.texts(sunset, "time")[0...1] == ["오후 4시", "오후 4:26"])
     }
 
     @Test func hourlyColumnsEndWithTheForecast() {
-        #expect(Self.columns(at: "2026-12-17T23:30:00+01:00").isEmpty)
-        let lastTwo = Self.columns(at: "2026-12-17T21:30:00+01:00")
-        #expect(Self.texts(lastTwo, "time") == ["22 Uhr", "23 Uhr", "–", "–", "–", "–"])
+        #expect(Self.columns(at: "2026-12-18T00:00:00+01:00").isEmpty)
+        let lastTwo = Self.columns(at: "2026-12-17T22:30:00+01:00")
+        #expect(Self.texts(lastTwo, "time") == ["22", "23", "–", "–", "–", "–"])
     }
 }
 

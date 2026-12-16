@@ -283,6 +283,7 @@ final class OrbitModel {
 
     func becameActive() async {
         if demoMode {
+            publish(DemoSystemDataReaders.weather(at: .now))
             publish(DataSnapshot.steps(6_843, at: .now))
             if snapshot.points["health.dietaryWater.today"] == nil {
                 publish(["health.dietaryWater.today": DataPoint(.number(1_250), updatedAt: .now)])
