@@ -154,7 +154,7 @@
         },
         {
           "type": "hstack",
-          "spacing": 12,
+          "spacing": 10,
           "children": [
             {
               "type": "vstack",
@@ -182,7 +182,7 @@
                 }
               ],
               "frame": {
-                "width": 104
+                "width": 88
               }
             },
             {
@@ -193,7 +193,7 @@
                 {
                   "type": "repeat",
                   "count": 7,
-                  "spacing": 3,
+                  "spacing": 2,
                   "item": {
                     "type": "vstack",
                     "spacing": 1,
@@ -338,7 +338,7 @@
         },
         {
           "type": "text",
-          "text": "{=weekdayName(weekday(), 'short')}, {=day()}. {=monthName(month())} · KW {=week()}"
+          "text": "{=weekdayName(weekday(), 'short')}, {=day()}. {=monthName(month(), 'short')} · KW {=week()}"
         }
       ]
     }

@@ -4,8 +4,8 @@
   "name": "Geburtstage",
   "symbol": "gift.fill",
   "tint": "#F5C2E7",
-  "version": 1,
-  "summary": "Days until the next birthdays, Catppuccin Mocha (revision 2.3).",
+  "version": 2,
+  "summary": "Days until the next birthdays, Catppuccin Mocha (revision 2.4).",
   "dataBindings": [
     "contacts.birthdays.count",
     "contacts.birthdays.next.days",
@@ -29,6 +29,24 @@
         {
           "type": "switch",
           "value": "contacts.birthdays.count",
+          "missing": {
+            "type": "vstack",
+            "alignment": "leading",
+            "spacing": 0,
+            "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+            "children": [
+              {
+                "type": "hstack",
+                "spacing": 4,
+                "children": [
+                  {"type": "icon", "name": "cake", "weight": "fill", "size": 15, "color": "#F5C2E7"},
+                  {"type": "text", "text": "Geburtstag", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#F5C2E7"}
+                ]
+              },
+              {"type": "spacer", "minLength": 0},
+              {"type": "text", "text": "Kontakte in Orbit freigeben", "size": 15, "weight": "semibold", "lineLimit": 3, "color": "#A6ADC8", "layoutPriority": 1}
+            ]
+          },
           "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
           "cases": {
             "0": {
@@ -101,6 +119,24 @@
         {
           "type": "switch",
           "value": "contacts.birthdays.count",
+          "missing": {
+            "type": "vstack",
+            "alignment": "leading",
+            "spacing": 0,
+            "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+            "children": [
+              {
+                "type": "hstack",
+                "spacing": 4,
+                "children": [
+                  {"type": "icon", "name": "cake", "weight": "fill", "size": 15, "color": "#F5C2E7"},
+                  {"type": "text", "text": "Geburtstag", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#F5C2E7"}
+                ]
+              },
+              {"type": "spacer", "minLength": 0},
+              {"type": "text", "text": "Kontakte in Orbit freigeben", "size": 15, "weight": "semibold", "lineLimit": 3, "color": "#A6ADC8", "layoutPriority": 1}
+            ]
+          },
           "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
           "cases": {
             "0": {
@@ -260,6 +296,7 @@
         {
           "type": "switch",
           "value": "contacts.birthdays.count",
+          "missing": {"type": "text", "text": "–", "size": 22, "weight": "semibold", "lineLimit": 1},
           "cases": {"0": {"type": "text", "text": "–", "size": 22, "weight": "semibold", "lineLimit": 1}},
           "default": {"type": "number", "value": "contacts.birthdays.next.days", "format": "number", "size": 22, "weight": "semibold"}
         }
@@ -268,6 +305,20 @@
     "accessoryRectangular": {
       "type": "switch",
       "value": "contacts.birthdays.count",
+      "missing": {
+        "type": "vstack",
+        "alignment": "leading",
+        "spacing": 0,
+        "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 4,
+            "children": [{"type": "icon", "name": "cake", "weight": "fill", "size": 15}, {"type": "text", "text": "Geburtstage", "size": 15, "weight": "semibold", "lineLimit": 1}]
+          },
+          {"type": "text", "text": "Kontakte in Orbit freigeben", "size": 15, "weight": "regular", "lineLimit": 2, "color": "secondary"}
+        ]
+      },
       "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"},
       "cases": {
         "0": {
@@ -312,6 +363,7 @@
     "accessoryInline": {
       "type": "switch",
       "value": "contacts.birthdays.count",
+      "missing": {"type": "hstack", "children": [{"type": "symbol", "name": "gift"}, {"type": "text", "text": "Kontakte freigeben"}]},
       "cases": {"0": {"type": "hstack", "children": [{"type": "symbol", "name": "gift"}, {"type": "text", "text": "Keine Geburtstage"}]}},
       "default": {"type": "hstack", "children": [{"type": "symbol", "name": "gift"}, {"type": "text", "text": "{contacts.birthdays.next.name} in {contacts.birthdays.next.days:number} T."}]}
     }
