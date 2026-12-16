@@ -1238,37 +1238,37 @@ A 2-day Open-Meteo forecast for the last known location (rounded to about 1 km),
 | `weather.precipitation` | number | percent | Today's highest chance of precipitation. |
 | `weather.sunrise` | date | – | Today's sunrise. |
 | `weather.sunset` | date | – | Today's sunset. |
-| `weather.hour1.time` | text | – | Current hour, e.g. `16` or `4 PM`. |
+| `weather.hour1.time` | text | – | Current hour without leading zeros, e.g. `6` or `4 PM`. |
 | `weather.hour1.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
 | `weather.hour1.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
 | `weather.hour1.icon` | text (icon) | – | Its Orbit icon name. |
 | `weather.hour1.condition` | text | – | Its localized condition or sun event. |
 | `weather.hour1.precipitation` | number | percent | Its chance of precipitation. |
-| `weather.hour2.time` | text | – | Column 2 time, e.g. `16` or `4 PM`. Sun events include minutes, e.g. `16:25` or `4:25 PM`. |
+| `weather.hour2.time` | text | – | Column 2 time, e.g. `16` or `4 PM`. Sun events include minutes, e.g. `6:05` or `4:25 PM`. |
 | `weather.hour2.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
 | `weather.hour2.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
 | `weather.hour2.icon` | text (icon) | – | Its Orbit icon name. |
 | `weather.hour2.condition` | text | – | Its localized condition or sun event. |
 | `weather.hour2.precipitation` | number | percent | Its chance of precipitation. |
-| `weather.hour3.time` | text | – | Column 3 time, e.g. `16` or `4 PM`. Sun events include minutes, e.g. `16:25` or `4:25 PM`. |
+| `weather.hour3.time` | text | – | Column 3 time, e.g. `16` or `4 PM`. Sun events include minutes, e.g. `6:05` or `4:25 PM`. |
 | `weather.hour3.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
 | `weather.hour3.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
 | `weather.hour3.icon` | text (icon) | – | Its Orbit icon name. |
 | `weather.hour3.condition` | text | – | Its localized condition or sun event. |
 | `weather.hour3.precipitation` | number | percent | Its chance of precipitation. |
-| `weather.hour4.time` | text | – | Column 4 time, e.g. `16` or `4 PM`. Sun events include minutes, e.g. `16:25` or `4:25 PM`. |
+| `weather.hour4.time` | text | – | Column 4 time, e.g. `16` or `4 PM`. Sun events include minutes, e.g. `6:05` or `4:25 PM`. |
 | `weather.hour4.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
 | `weather.hour4.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
 | `weather.hour4.icon` | text (icon) | – | Its Orbit icon name. |
 | `weather.hour4.condition` | text | – | Its localized condition or sun event. |
 | `weather.hour4.precipitation` | number | percent | Its chance of precipitation. |
-| `weather.hour5.time` | text | – | Column 5 time, e.g. `16` or `4 PM`. Sun events include minutes, e.g. `16:25` or `4:25 PM`. |
+| `weather.hour5.time` | text | – | Column 5 time, e.g. `16` or `4 PM`. Sun events include minutes, e.g. `6:05` or `4:25 PM`. |
 | `weather.hour5.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
 | `weather.hour5.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
 | `weather.hour5.icon` | text (icon) | – | Its Orbit icon name. |
 | `weather.hour5.condition` | text | – | Its localized condition or sun event. |
 | `weather.hour5.precipitation` | number | percent | Its chance of precipitation. |
-| `weather.hour6.time` | text | – | Column 6 time, e.g. `16` or `4 PM`. Sun events include minutes, e.g. `16:25` or `4:25 PM`. |
+| `weather.hour6.time` | text | – | Column 6 time, e.g. `16` or `4 PM`. Sun events include minutes, e.g. `6:05` or `4:25 PM`. |
 | `weather.hour6.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
 | `weather.hour6.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
 | `weather.hour6.icon` | text (icon) | – | Its Orbit icon name. |

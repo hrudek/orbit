@@ -301,8 +301,8 @@ struct WeatherDataTests {
         return WeatherReport(latitude: 52.52, longitude: 13.42, fetchedAt: midnight, hours: hours, days: days)
     }
 
-    static func columns(at local: String, locale: Locale = Fixtures.german) -> [String: DataPoint] {
-        WeatherData.points(hourlyReport(), at: Fixtures.date(local), timeZone: Fixtures.berlin, locale: locale)
+    static func columns(at local: String, in report: WeatherReport = hourlyReport(), locale: Locale = Fixtures.german) -> [String: DataPoint] {
+        WeatherData.points(report, at: Fixtures.date(local), timeZone: Fixtures.berlin, locale: locale)
             .filter { $0.key.hasPrefix("weather.hour") }
     }
 
@@ -346,7 +346,7 @@ struct WeatherDataTests {
 
     @Test func hourlyColumnsRollOverMidnight() {
         let points = Self.columns(at: "2026-12-16T22:30:00+01:00")
-        #expect(Self.texts(points, "time") == ["22", "23", "00", "01", "02", "03"])
+        #expect(Self.texts(points, "time") == ["22", "23", "0", "1", "2", "3"])
         #expect(points["weather.hour3.temperature"]?.value == .number(24))
         let english = Self.columns(at: "2026-12-16T22:30:00+01:00", locale: Locale(identifier: "en_US"))
         #expect(Self.texts(english, "time")[0...2] == ["10 PM", "11 PM", "12 AM"])
@@ -360,10 +360,22 @@ struct WeatherDataTests {
         let after = Self.columns(at: "2026-12-16T16:26:00+01:00")
         #expect(Self.texts(after, "time") == ["16", "17", "18", "19", "20", "21"])
         let morning = Self.columns(at: "2026-12-17T06:30:00+01:00")
-        #expect(Self.texts(morning, "time") == ["06", "07", "08", "08:10", "09", "10"])
+        #expect(Self.texts(morning, "time") == ["6", "7", "8", "8:10", "9", "10"])
         #expect(Self.texts(morning, "condition")[3] == "Sonnenaufgang")
         #expect(Self.texts(morning, "symbol")[3] == "sunrise.fill")
         #expect(Self.texts(morning, "icon")[3] == "weather.sunrise")
+    }
+
+    @Test func morningHoursOmitLeadingZeroesAndUseLocalDayPeriods() {
+        var report = Self.hourlyReport()
+        report.days[1].sunrise = Fixtures.date("2026-12-17T06:05:00+01:00")
+        let morning = "2026-12-17T06:02:00+01:00"
+        #expect(Self.texts(Self.columns(at: morning, in: report), "time")[0...1] == ["6", "6:05"])
+        let korean = Locale(identifier: "ko_KR")
+        let sunrise = Self.columns(at: morning, in: report, locale: korean)
+        #expect(Self.texts(sunrise, "time")[0...1] == ["6 오전", "6:05 오전"])
+        let sunset = Self.columns(at: "2026-12-17T16:10:00+01:00", in: report, locale: korean)
+        #expect(Self.texts(sunset, "time")[0...1] == ["4 오후", "4:26 오후"])
     }
 
     @Test func hourlyColumnsEndWithTheForecast() {

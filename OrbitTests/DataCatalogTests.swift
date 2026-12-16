@@ -116,7 +116,7 @@ struct UnitFormatterTests {
 
     @Test func weatherTemperaturesRoundTiesTowardPositiveInfinity() {
         let keys = ["weather.temperature", "weather.high", "weather.low"] + (1...6).map { "weather.hour\($0).temperature" }
-        for (degrees, expected) in [(6.5, "7"), (7.5, "8"), (-6.5, "-6"), (0.5, "1"), (-0.5, "0"), (6.4, "6"), (-6.6, "-7")] {
+        for (degrees, expected) in [(6.5, "7"), (7.5, "8"), (-6.5, "-6"), (0.5, "1"), (-0.5, "0"), (-0.0, "0"), (6.4, "6"), (-6.6, "-7")] {
             let celsius = context("de_DE", Dictionary(uniqueKeysWithValues: keys.map { ($0, DataValue.number(degrees)) }))
             let converted = (degrees - 32) * 5 / 9
             let fahrenheit = context("en_US", Dictionary(uniqueKeysWithValues: keys.map { ($0, DataValue.number(converted)) }))
@@ -137,6 +137,8 @@ struct UnitFormatterTests {
         #expect(data.format(key: "weather.low", as: .unit) == "44\u{00A0}°F")
         #expect(data.number(.binding("weather.low")) == 6.5)
         #expect(data.format(key: "weather.low", as: .decimal) == "6.5")
+        let zero = context("en_US", ["weather.temperature": .number(-0.0)])
+        #expect(zero.format(key: "weather.temperature", as: .decimal) == "0.0")
         #expect(data.format(key: "weather.precipitation", as: .unit) == "50%")
         #expect(data.format(key: "health.bodyTemperature.latest", as: .unit) == "97.7\u{00A0}°F")
         #expect(data.format(key: "health.steps.today", as: .number) == "6")

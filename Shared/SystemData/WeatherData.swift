@@ -201,18 +201,18 @@ public enum WeatherData {
 
         let twelveHour = locale.hourCycle == .oneToTwelve || locale.hourCycle == .zeroToEleven
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.locale = locale
         formatter.timeZone = timeZone
         var values: [String: DataValue] = [:]
         for (index, column) in columns.prefix(forecastColumns).enumerated() {
             let slot = "weather.hour\(index + 1)"
             if let sun = column.sun {
-                formatter.dateFormat = twelveHour ? "h:mm a" : "HH:mm"
+                formatter.dateFormat = twelveHour ? "h:mm a" : "H:mm"
                 values["\(slot).symbol"] = .text("\(sun.rawValue).fill")
                 values["\(slot).icon"] = .text("weather.\(sun.rawValue)")
                 values["\(slot).condition"] = .text(sun.text(locale: locale))
             } else {
-                formatter.dateFormat = twelveHour ? "h a" : "HH"
+                formatter.dateFormat = twelveHour ? "h a" : "H"
                 if let code = column.hour.code {
                     let condition = WeatherCondition(code: code).presentation(isDay: column.hour.isDay, locale: locale)
                     values["\(slot).symbol"] = .text(condition.symbol)
@@ -233,12 +233,6 @@ public struct WeatherCondition: Hashable, Sendable {
 
     public init(code: Int) {
         self.code = code
-    }
-
-    public var text: String { presentation(isDay: true, locale: .autoupdatingCurrent).text }
-
-    public func symbol(isDay: Bool) -> String {
-        presentation(isDay: isDay, locale: .autoupdatingCurrent).symbol
     }
 
     func presentation(isDay: Bool, locale: Locale) -> (text: String, symbol: String, icon: String) {
