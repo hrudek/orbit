@@ -89,8 +89,10 @@ measurements in points, scale factors or contrast ratios. Check the following be
 - `sf-symbol-approximate` is informational. Neutral boxes estimate symbol bounds. Use `icon`
   for actual paths and layer colors from `docs/icons/icons.json`.
 
-This is a layout estimate in dark appearance. It uses Inter advances, SF Pro's line height (1.193×,
-rounded up to 3x pixels) and baseline, 8 pt default stack spacing and the wallpaper fallback. Rounded and serif designs use Inter.
+This is a layout estimate in dark appearance. Digits, colons, periods and commas use SF Pro advances measured on the
+device (Text below 20 pt, Display from 20 pt, regular, semibold and rounded); other characters use Inter advances. Line
+height (1.193×, rounded up to 3x pixels) and baseline follow SF Pro; stacks default to 8 pt spacing and wallpapers to
+their fallback. Rounded and serif glyphs are drawn with Inter's outlines.
 The rasterizer draws Latin and common punctuation, with a question mark for unsupported outlines.
 Confirm exact system typography, symbol bounds and system controls on the simulator or device.
 

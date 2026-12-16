@@ -9,7 +9,9 @@ export type Finding = {
 
 // A partial image (draw-budget) and a summary of what the cap omitted always come first.
 export function limit(findings: Finding[], count = 40, length = 120): Finding[] {
-  const cut = (value: string | number) => typeof value === "string" && value.length > length ? value.slice(0, length) + "…" : value;
+  // Only the widget's own text is cut; paths and references stay whole so they still point at the component.
+  const cut = (key: string, value: unknown) =>
+    (key === "text" || key === "rendered") && typeof value === "string" && value.length > length ? value.slice(0, length) + "…" : value;
   const pinned = findings.filter(f => f.rule === "draw-budget");
   const rest = findings.filter(f => f.rule !== "draw-budget");
   const omitted = rest.slice(count);
@@ -19,7 +21,7 @@ export function limit(findings: Finding[], count = 40, length = 120): Finding[] 
     rule: "more-findings", severity: omitted.some(f => f.severity === "warning") ? "warning" : "info", path: "widgets",
     omitted: omitted.length, rules: Object.entries(byRule).map(([rule, n]) => rule + " ×" + n).join(", "),
   }] : [];
-  const kept = rest.slice(0, count).map(f => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, cut(v)])) as Finding);
+  const kept = rest.slice(0, count).map(f => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, cut(k, v)])) as Finding);
   return [...pinned, ...summary, ...kept];
 }
 
