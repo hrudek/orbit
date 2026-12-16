@@ -133,7 +133,7 @@ export const manifestSchema = {
           "$ref": "#/$defs/node"
         },
         "background": {
-          "$ref": "#/$defs/fill",
+          "$ref": "#/$defs/widgetBackground",
           "description": "Background of the Home Screen families (revision 2.2); lock screen families keep the system's."
         }
       }
@@ -564,6 +564,35 @@ export const manifestSchema = {
                 "horizontal",
                 "diagonal"
               ]
+            }
+          }
+        }
+      ]
+    },
+    "widgetBackground": {
+      "description": "A fill, or the calibrated Home Screen wallpaper behind the widget so it looks transparent; fallback (a fill) until Orbit has a crop.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/fill"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "wallpaper"
+          ],
+          "properties": {
+            "wallpaper": {
+              "const": true
+            },
+            "dim": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.6,
+              "description": "Black overlay opacity over the wallpaper, for contrast."
+            },
+            "fallback": {
+              "$ref": "#/$defs/fill"
             }
           }
         }

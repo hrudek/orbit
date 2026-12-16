@@ -737,7 +737,10 @@ All fields except `summary`, `state` and `web` are required. `layout` is require
   `accessoryCircular`, `accessoryRectangular`, `accessoryInline`. Large falls back to medium,
   medium to small; lock screen families have no fallback. `accessoryInline` shows one line: the
   first symbol and the text of all `text` and `number` components. `widgets.background` (a
-  [fill](#colors)) replaces the default tinted background of the Home Screen families.
+  [fill](#colors)) replaces the default tinted background of the Home Screen families. Or
+  `{"wallpaper": true, "dim": 0.2, "fallback": <fill>}` (only `wallpaper` required; `dim` 0 to 0.6)
+  makes the widget look transparent: it shows the Home Screen wallpaper behind it once the user has
+  calibrated it in Orbit, and `fallback` (or the default background) until then. Use white text on it.
 
 No other fields are allowed, in the manifest or in a component.
 

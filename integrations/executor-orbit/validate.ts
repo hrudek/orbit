@@ -49,6 +49,7 @@ const definitionValidator = (name: string) =>
 const dataKeyValidator = definitionValidator("dataKey");
 const numericKeyValidator = definitionValidator("numericKey");
 const symbolKeys = schema.$defs.symbolKey.enum ?? [];
+const fillValidator = definitionValidator("fill");
 const isDataKey = (key: unknown) => dataKeyValidator.validate(key).valid;
 const unknownKey = (key: string) => `unknown data key "${key}"; see "Data keys" in the orbit-app skill`;
 const byDefinition = new Map(
@@ -344,6 +345,24 @@ function checkWeb(web: unknown, issues: Issue[]): void {
   });
 }
 
+// A wallpaper background replaces the schema's issues for widgets.background, whose anyOf would report every
+// alternative of a fill too.
+function wallpaperIssues(background: unknown): Issue[] | undefined {
+  if (typeof background !== "object" || background === null || !("wallpaper" in background)) return undefined;
+  const path = "widgets.background";
+  const issues: Issue[] = [];
+  const { wallpaper, dim, fallback, ...rest } = background as Record<string, unknown>;
+  if (wallpaper !== true) issues.push({ path: `${path}.wallpaper`, message: "must be true" });
+  if (dim !== undefined && (typeof dim !== "number" || dim < 0 || dim > 0.6)) {
+    issues.push({ path: `${path}.dim`, message: "must be a number from 0 to 0.6" });
+  }
+  if (fallback !== undefined && !fillValidator.validate(fallback).valid) {
+    issues.push({ path: `${path}.fallback`, message: "must be a fill: a color (name or #RRGGBB) or { colors: [2 to 4 colors], direction }" });
+  }
+  for (const field of Object.keys(rest)) issues.push({ path: `${path}.${field}`, message: "unknown field; the format does not allow it" });
+  return issues;
+}
+
 export function validateManifest(manifest: unknown): Issue[] {
   const web = typeof manifest === "object" && manifest !== null && (manifest as Record<string, unknown>).formatVersion === 2;
   const result = (web ? sharedTop : top).validate(manifest);
@@ -391,6 +410,11 @@ export function validateManifest(manifest: unknown): Issue[] {
     for (const [family, node] of families) checkNode(node, `widgets.${family}`, scope, issues, false);
     if (web && record.web === undefined && record.layout === undefined && families.length === 0 && "background" in widgets) {
       issues.push({ path: "widgets", message: "a widget-only manifest needs at least one widget family" });
+    }
+    const wallpaper = wallpaperIssues((widgets as Record<string, unknown>).background);
+    if (wallpaper) {
+      issues = issues.filter((issue) => issue.path !== "widgets.background" && !issue.path.startsWith("widgets.background."));
+      issues.push(...wallpaper);
     }
   }
   if (issues.length === 0) {
