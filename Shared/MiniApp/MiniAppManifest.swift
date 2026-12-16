@@ -165,8 +165,11 @@ public struct MiniAppWidgets: Codable, Hashable, Sendable {
     public var accessoryCircular: MiniAppNode?
     public var accessoryRectangular: MiniAppNode?
     public var accessoryInline: MiniAppNode?
-    /// Home Screen widget background (revision 2.2); lock screen families keep the system's.
+    /// Home Screen widget background (revision 2.2); lock screen families keep the system's. With `wallpaper`
+    /// this is its fallback.
     public var background: MiniAppFill?
+    /// `{"wallpaper": true}`: the calibrated Home Screen wallpaper crop behind the widget, if there is one.
+    public var wallpaper: MiniAppWallpaper?
     public var unreadable: [String] = []
 
     public subscript(family: MiniAppWidgetFamily) -> MiniAppNode? {
@@ -520,7 +523,29 @@ extension MiniAppWidgets {
             accessoryInline: container.lenient(MiniAppNode.self, forKey: .accessoryInline),
             background: container.lenient(MiniAppFill.self, forKey: .background)
         )
-        if container.contains(.background), background == nil { unreadable = ["background"] }
+        if background == nil, container.contains(.background) {
+            if let wallpaper = container.lenient(MiniAppWallpaper.self, forKey: .background), wallpaper.wallpaper {
+                self.wallpaper = wallpaper
+                background = wallpaper.fallback
+            } else {
+                unreadable = MiniAppWallpaper.unreadableFields(in: container, forKey: .background)
+            }
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(systemSmall, forKey: .systemSmall)
+        try container.encodeIfPresent(systemMedium, forKey: .systemMedium)
+        try container.encodeIfPresent(systemLarge, forKey: .systemLarge)
+        try container.encodeIfPresent(accessoryCircular, forKey: .accessoryCircular)
+        try container.encodeIfPresent(accessoryRectangular, forKey: .accessoryRectangular)
+        try container.encodeIfPresent(accessoryInline, forKey: .accessoryInline)
+        if let wallpaper {
+            try container.encode(wallpaper, forKey: .background)
+        } else {
+            try container.encodeIfPresent(background, forKey: .background)
+        }
     }
 }
 
@@ -793,6 +818,41 @@ public enum MiniAppFontWeight: String, Codable, Sendable {
 
 public enum MiniAppSymbolRendering: String, Codable, Sendable {
     case monochrome, hierarchical, palette, multicolor
+}
+
+/// `widgets.background` as `{"wallpaper": true, "dim": 0.2, "fallback": <fill>}`: the widget shows the part of the
+/// Home Screen wallpaper behind it, cropped from a screenshot the user calibrated in Orbit, so it looks transparent.
+public struct MiniAppWallpaper: Codable, Hashable, Sendable {
+    public static let dimRange: ClosedRange<Double> = 0...0.6
+
+    public var wallpaper: Bool
+    /// Black overlay opacity over the crop, for contrast.
+    public var dim: Double?
+    /// Drawn until a crop exists for the widget's position; the default background when absent.
+    public var fallback: MiniAppFill?
+
+    public init(wallpaper: Bool = true, dim: Double? = nil, fallback: MiniAppFill? = nil) {
+        self.wallpaper = wallpaper
+        self.dim = dim
+        self.fallback = fallback
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case wallpaper, dim, fallback
+    }
+
+    /// The fields of an unreadable background, relative to `widgets`: the wallpaper fields that are wrong, or the
+    /// whole background when it is neither a fill nor a wallpaper object.
+    static func unreadableFields<Key>(in container: KeyedDecodingContainer<Key>, forKey key: Key) -> [String] {
+        guard let fields = try? container.nestedContainer(keyedBy: CodingKeys.self, forKey: key), fields.contains(.wallpaper) else {
+            return ["background"]
+        }
+        var unreadable: [String] = []
+        if (try? fields.decode(Bool.self, forKey: .wallpaper)) != true { unreadable.append("background.wallpaper") }
+        if fields.contains(.dim), (try? fields.decode(Double.self, forKey: .dim)) == nil { unreadable.append("background.dim") }
+        if fields.contains(.fallback), (try? fields.decode(MiniAppFill.self, forKey: .fallback)) == nil { unreadable.append("background.fallback") }
+        return unreadable.isEmpty ? ["background"] : unreadable
+    }
 }
 
 /// A solid color or a linear gradient, for widget and stack backgrounds (revision 2.2).

@@ -46,6 +46,14 @@ large) and their preview in the app, in place of the default background tinted w
 screen families and the watch keep the system's background. A fill does not change the text color:
 on a dark fill set `"color": "white"` on the root component.
 
+`widgets.background` may instead be the Home Screen wallpaper, so the widget looks transparent while its
+content keeps full color: `{ "wallpaper": true, "dim": 0.2, "fallback": "#1E1E2E" }`. Only `wallpaper`
+(always `true`) is required. `dim` (0 to 0.6) darkens the wallpaper with black for contrast. `fallback`
+is a fill. Until the user has calibrated the widget's position in Orbit (Settings → Widgets → Transparent
+widgets), the widget draws `fallback`, or the default background when there is no fallback. In the
+tinted and clear Home Screen styles the system draws its own background instead of the wallpaper. Text
+over a photo needs contrast: use `"color": "white"` and a `dim` of about 0.2.
+
 ## Web apps
 
 `formatVersion` 2 (revision 2.0) describes web apps: the full-screen app is `web.html` instead of
@@ -1060,7 +1068,7 @@ Long value lists:
 (new data keys, formats, optional fields) raise the revision in the title instead and keep
 `formatVersion`. An older app shows a key it does not know as `–` and an unknown format as `plain`.
 
-- 2.2: hourly forecast keys `weather.hour1` … `weather.hour6`; symbol names from data keys (`{weather.symbol}`) with `fallback`; symbol `renderingMode` and `colors`; text `size`; the weights `ultraLight`, `thin` and `light`; fills: `widgets.background` and a stack's `background` and `cornerRadius`. Older apps ignore these fields: they draw a dynamic symbol name as a missing symbol, the default widget background, `style` instead of `size` and regular instead of the new weights.
+- 2.2: hourly forecast keys `weather.hour1` … `weather.hour6`; symbol names from data keys (`{weather.symbol}`) with `fallback`; symbol `renderingMode` and `colors`; text `size`; the weights `ultraLight`, `thin` and `light`; fills: `widgets.background` and a stack's `background` and `cornerRadius`; `widgets.background` as the wallpaper (`{"wallpaper": true}`). Older apps ignore these fields: they draw a dynamic symbol name as a missing symbol, the default widget background, `style` instead of `size` and regular instead of the new weights.
 - 2.1: widget-only items: `formatVersion` 2 without `web` and `layout` (see [Widget-only items](#widget-only-items)).
 - 2.0: `formatVersion` 2 for web apps (see [Web apps](#web-apps)); older apps skip such manifests.
 - 1.2: actions, interactive components (`button`, `quickLog`, `stepper`, `toggle`, `field`, `form`)
