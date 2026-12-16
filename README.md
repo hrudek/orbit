@@ -60,7 +60,14 @@ Apple's license terms do not allow; use it at your own risk.
 
 One-time setup:
 
-1. Install simbox and its engine: `simbox engine install --backend x86sim`.
+1. Install simbox (the script looks in `~/code/simbox/.venv`; set `SIMBOX` for another path) and its engine:
+
+   ```sh
+   git clone https://github.com/anshpay/simbox ~/code/simbox
+   python3 -m venv ~/code/simbox/.venv && ~/code/simbox/.venv/bin/pip install -e ~/code/simbox
+   ~/code/simbox/.venv/bin/simbox engine install --backend x86sim
+   ```
+
 2. Let Darling create user namespaces: `kernel.apparmor_restrict_unprivileged_userns = 0` in
    `/etc/sysctl.d/60-x86sim-userns.conf`, then `sudo sysctl --system`.
 3. Add swap if RAM is under 16 GB: a booted iPhone Duo uses about 3.5 GB, and the build beside it runs

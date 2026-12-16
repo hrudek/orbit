@@ -47,7 +47,7 @@ timeout 1800 "$X86SIM" tool xcodebuild build -project Orbit.xcodeproj -scheme Or
   -destination 'generic/platform=iOS Simulator' -derivedDataPath "$DERIVED" \
   COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
   > "$out/build.log" 2>&1 \
-  || { grep -E 'error:|BUILD FAILED' "$out/build.log" | head -40; echo "Build failed, log: $out/build.log"; exit 1; }
+  || { grep -E 'error:|BUILD FAILED' "$out/build.log" | head -40 || true; echo "Build failed, log: $out/build.log"; exit 1; }
 step 'Built Orbit with the Watch app and widgets'
 
 ios_app="$DERIVED/Build/Products/Debug-iphonesimulator/Orbit.app"
@@ -87,23 +87,32 @@ marker="$data/tmp/orbit-ready"
 # The device sees the host's root under /Volumes/SystemRoot.
 examples="/Volumes/SystemRoot$PWD/docs/examples"
 launched=false
+running() {
+  phone 60 pidof "$bundle" >/dev/null 2>&1
+}
 for attempt in 1 2 3; do
+  (( attempt == 1 )) || sleep $(((attempt - 1) * 30))
   rm -f "$marker"
-  phone 180 launch --terminate-running-process "$bundle" \
-    -OrbitDemoData YES -OrbitDemoMiniApps "$examples" -OrbitRoute overview >/dev/null
+  if ! phone 180 launch --terminate-running-process "$bundle" \
+    -OrbitDemoData YES -OrbitDemoMiniApps "$examples" -OrbitRoute overview >/dev/null; then
+    echo "Launch $attempt: x86sim could not launch the app"
+    continue
+  fi
   waited=0
-  until [[ -f "$marker" ]] || (( waited >= 90 )); do
+  until [[ -f "$marker" ]]; do
+    if (( waited >= 90 )) || { (( waited % 5 == 4 )) && ! running; }; then
+      break
+    fi
     sleep 1
     waited=$((waited + 1))
   done
   # Still running a moment later: a crash right after the first frame fails too.
   sleep 5
-  if [[ -f "$marker" ]] && phone 60 pidof "$bundle" >/dev/null 2>&1; then
+  if [[ -f "$marker" ]] && running; then
     launched=true
     break
   fi
   echo "Launch $attempt: the app did not render home within 90s, or quit"
-  sleep $((attempt * 30))
 done
 if [[ "$launched" != true ]]; then
   phone 120 logs "$bundle" --lines 40 --translator 15 || true

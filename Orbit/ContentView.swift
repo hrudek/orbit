@@ -1032,7 +1032,8 @@ struct ContentView: View {
     }
 }
 
-// .github/orbit/simulator.sh waits for `tmp/orbit-ready` in the data container before it takes a screenshot.
+// .github/orbit/simulator.sh and scripts/local-simulator.sh wait for `tmp/orbit-ready` in the data container
+// before they take a screenshot.
 enum ScreenshotReadiness {
     static func signal() async {
         try? await Task.sleep(for: .seconds(1.2))
