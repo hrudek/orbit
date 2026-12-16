@@ -39,9 +39,13 @@ struct WidgetRenderTests {
             var images: [UIImage] = []
             for family in MiniAppWidgetFamily.allCases {
                 let size = try fixture.family(family)
+                let frame = CGSize(width: size.width, height: size.height)
                 let view = RenderedWidget(manifest: manifest, family: family, context: context, fixture: fixture, size: size)
-                let drawn = render(view, size: CGSize(width: size.width, height: size.height), scale: fixture.scale, in: scene)
-                #expect(!drawn.isBlank, "\(name) \(family.rawValue) drew nothing")
+                let drawn = render(view, size: frame, scale: fixture.scale, in: scene)
+                let backgroundOnly = render(RenderedWidget(manifest: manifest, family: family, context: context, fixture: fixture,
+                                                           size: size, showsContent: false),
+                                            size: frame, scale: fixture.scale, in: scene)
+                #expect(drawn.rgba() != backgroundOnly.rgba(), "\(name) \(family.rawValue) drew only its background")
                 let image: UIImage
                 if family.isAccessory {
                     let backdrop = UIColor(fixture.lockScreenBackground.color(tint: manifest.tintColor))
@@ -137,7 +141,8 @@ struct SampleFixture: Decodable {
             }
         }
         guard let zone = TimeZone(identifier: timeZone) else { throw Missing(description: "Unknown time zone \(timeZone)") }
-        return DataContext(snapshot: DataSnapshot(points: points), date: now, locale: Locale(identifier: locale), timeZone: zone)
+        let snapshot = DataSnapshot(points: points).with(state: MiniAppStateRecord(), specs: manifest.state, now: now)
+        return DataContext(snapshot: snapshot, date: now, locale: Locale(identifier: locale), timeZone: zone)
     }
 
     private func sampleValue(for key: String) throws -> DataValue? {
@@ -163,9 +168,11 @@ struct RenderedWidget: View {
     let context: DataContext
     let fixture: SampleFixture
     let size: SampleFixture.Family
+    var showsContent = true
 
     var body: some View {
         MiniAppWidgetContent(manifest: manifest, family: family, context: context)
+            .opacity(showsContent ? 1 : 0)
             .padding(size.margin)
             .frame(width: size.width, height: size.height)
             .background {
@@ -181,10 +188,6 @@ struct RenderedWidget: View {
 }
 
 extension UIImage {
-    var isBlank: Bool {
-        rgba().allSatisfy { $0 == 0 }
-    }
-
     /// The Lock Screen look on `backdrop`. Vibrant: each pixel's luminance becomes the opacity of white, as the
     /// system's vibrant rendering mode draws accessory widgets; otherwise the colors as drawn.
     func lockScreen(on backdrop: UIColor, vibrant: Bool) -> UIImage {
@@ -208,7 +211,7 @@ extension UIImage {
     }
 
     /// Premultiplied RGBA bytes.
-    private func rgba() -> [UInt8] {
+    func rgba() -> [UInt8] {
         let image = cgImage!
         var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
         bytes.withUnsafeMutableBytes { buffer in
