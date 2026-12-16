@@ -310,7 +310,13 @@ final class OrbitPublisher: Sendable {
         try save(operation)
         let result: ExecutorDeployResult
         if operation.kind == .create {
-            result = try await apps.deploy(app: app, files: operation.sourceFiles)
+            // Deploying the created commit records it as the deployment's source, which later edits build on.
+            let working = try await apps.workingSource(app: app)
+            if Self.sameFiles(working.files, operation.sourceFiles) {
+                result = try await apps.deploy(app: app, commit: working.commit)
+            } else {
+                result = try await apps.deploy(app: app, files: operation.sourceFiles)
+            }
         } else {
             guard let commit = operation.commit else { throw OrbitPublishError.failed("No commit.") }
             result = try await apps.deploy(app: app, commit: commit)
@@ -398,8 +404,10 @@ final class OrbitPublisher: Sendable {
         let active = try await apps.deployedSource(app: app)
         let working = try await apps.workingSource(app: app)
         if let started = operation.baseDeployment, started != active.id { throw OrbitPublishError.changedElsewhere }
-        if let started = operation.baseCommit, started != active.sourceCommit { throw OrbitPublishError.changedElsewhere }
-        guard let base = active.sourceCommit, base == working.commit else { throw OrbitPublishError.changedElsewhere }
+        // A deployment made from files records no commit; it still matches the working source when its files do.
+        let deployed = active.sourceCommit ?? (Self.sameFiles(active.files, working.files) ? working.commit : nil)
+        if let started = operation.baseCommit, started != deployed { throw OrbitPublishError.changedElsewhere }
+        guard let base = deployed, base == working.commit else { throw OrbitPublishError.changedElsewhere }
         guard !OrbitAppTraits(files: working.files).needsT3 else { throw OrbitPublishError.needsT3 }
         let current = try Self.currentPackage(working.files, id: manifest.id)
         manifest = Self.keepingDroppedFields(manifest, from: current.manifest)
@@ -421,7 +429,7 @@ final class OrbitPublisher: Sendable {
     private func commit(_ operation: inout OrbitPublishOperation) async throws {
         guard let app = operation.executorAppID, let base = operation.baseCommit else { throw OrbitPublishError.failed("No base.") }
         let active = try await apps.deployedSource(app: app)
-        guard active.id == operation.baseDeployment, active.sourceCommit == base else { throw OrbitPublishError.changedElsewhere }
+        guard active.id == operation.baseDeployment, (active.sourceCommit ?? base) == base else { throw OrbitPublishError.changedElsewhere }
         let working = try await apps.workingSource(app: app)
         if working.commit != base {
             guard operation.stage == .commitSent, Self.sameFiles(working.files, operation.sourceFiles) else {
