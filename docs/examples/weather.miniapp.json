@@ -34,7 +34,7 @@
     "weather.sunrise",
     "weather.sunset",
     "weather.precipitation",
-    "weather.hour2.precipitation",
+    "weather.hour1.precipitation",
     "weather.updated",
     "weather.symbol"
   ],
@@ -92,6 +92,7 @@
               "type": "vstack",
               "alignment": "leading",
               "spacing": 0,
+              "layoutPriority": 1,
               "children": [
                 {
                   "type": "hstack",
@@ -109,6 +110,7 @@
               "type": "vstack",
               "alignment": "trailing",
               "spacing": 6,
+              "layoutPriority": 1,
               "children": [
                 {
                   "type": "hstack",
@@ -294,6 +296,7 @@
                   "type": "vstack",
                   "alignment": "leading",
                   "spacing": 0,
+                  "layoutPriority": 1,
                   "children": [
                     {
                       "type": "hstack",
@@ -311,6 +314,7 @@
                   "type": "vstack",
                   "alignment": "trailing",
                   "spacing": 6,
+                  "layoutPriority": 1,
                   "children": [
                     {
                       "type": "hstack",
@@ -519,9 +523,9 @@
               "frame": {"height": 30},
               "children": [
                 {"type": "icon", "name": "drop", "weight": "fill", "size": 17, "color": "#74C7EC"},
-                {"type": "text", "text": "Regen nächste Stunde", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "layoutPriority": 1},
+                {"type": "text", "text": "Regen diese Stunde", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "layoutPriority": 1},
                 {"type": "spacer", "minLength": 8},
-                {"type": "text", "text": "{weather.hour2.precipitation:unit}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true}
+                {"type": "text", "text": "{weather.hour1.precipitation:unit}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true}
               ]
             },
             {

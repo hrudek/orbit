@@ -30,7 +30,7 @@
           "spacing": 4,
           "children": [
             {"type": "icon", "name": "calendar-blank", "weight": "fill", "size": 15},
-            {"type": "text", "text": "{calendar.next.start:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true}
+            {"type": "text", "text": "{calendar.next.start:weekday} {calendar.next.start:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.8}
           ]
         },
         {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.8},

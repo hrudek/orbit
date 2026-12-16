@@ -811,7 +811,10 @@ Set `size` explicitly in widgets (fixed points, predictable layout) instead of `
   glyph is missing or smaller.
 - **A Spacer takes a share before text does.** In `text + spacer + text`, SwiftUI offers each flexible
   child an equal share first, so a long label truncates although the row has room. Give short constant
-  texts `fixedSize: "horizontal"` and the important text `layoutPriority: 1`.
+  texts `fixedSize: "horizontal"` and the important text `layoutPriority: 1`; when both sides hold
+  variable text (place and condition), give both columns `layoutPriority: 1`, so only the spacer
+  shrinks. The same holds vertically: a multi-line text in a column with a `spacer` needs
+  `layoutPriority: 1` to keep its lines.
 - **Spacers expand.** Several spacers in one stack split the free space. Use stack `spacing` for fixed
   gaps and exactly one `spacer` where the slack should go.
 - **Numbers.** `monospacedDigit: true` on every number that changes, so columns and widths stay put.
@@ -853,10 +856,15 @@ mode) and use `primary`, `secondary` and the app's `tint`.
 - **Small:** one idea. A label row, the hero value, one or two meta lines. No lists.
 - **Medium:** the idea plus a strip or a second column: hourly columns, a ring, the next three items.
 - **Large:** the medium content plus a list or detail rows (icon, label, trailing value).
-- **Lock Screen** (`accessory*`): monochrome. iOS draws it in one tone over the wallpaper, so color,
-  `widgets.background` and stack backgrounds do not show; build hierarchy with weight and `secondary`.
+- **Lock Screen** (`accessory*`): monochrome. iOS draws it in one tone over the wallpaper: colors turn
+  into shades of white and `widgets.background` is not drawn. A stack `background` is drawn, but as a
+  white or gray block, so leave backgrounds out; build hierarchy with weight and `secondary`.
   Circular: a `gauge`, or an icon over one short number. Rectangular: up to three lines, first one
   `semibold`. Inline: one short line; only the first SF `symbol` and the text show.
+
+**Missing data:** a missing value shows as `–`. When a count key says there is nothing (no birthdays, no
+events), `switch` on it and show a short message instead ("Keine Geburtstage in 30 Tagen"); show only
+as many list rows as the count allows.
 
 Declare every family the idea suits (Lock Screen too, where a glance is useful); large falls back to
 medium and medium to small, so a missing large shows the medium layout stretched.
@@ -876,10 +884,11 @@ SF `symbol` only where only SF Symbols work: `accessoryInline` and a `gauge`'s `
 - `text + spacer + text` without `fixedSize` or `layoutPriority`: truncated labels with room to spare.
 - Several spacers for fixed gaps: the layout floats apart in large.
 - Thin, ultraLight or light weights for heroes; text under 11 pt; sizes from `style` in widgets.
-- A hero `number` next to a `spacer` without `layoutPriority: 1`: it draws at half its size.
+- A hero `number` next to a `spacer` without `layoutPriority: 1`: it can shrink down to half its size.
 - Glyph rows without a fixed height; symbols in an unbounded row; colored glyphs with SF `symbol`.
 - `primary` text on a custom dark or light fill; muted colors under 4.5:1.
-- Colors, backgrounds or more than three lines on the Lock Screen.
+- Colors or more than three lines on the Lock Screen; any stack `background` there, light ones above all
+  (they turn into a white block).
 - English labels ("High", "Steps") in a German request, or the other way round; recipe labels left
   untranslated.
 - More than one idea in a small widget, or a large widget that only scales the medium one up.
@@ -890,7 +899,7 @@ Answer each with yes before you deploy; fix and preview again on any no.
 
 1. Did you write a height budget per family, and does it fit with slack?
 2. Does `tools.orbit.validate` report no issues?
-3. Did you look at every family's PNG from `tools.orbit.preview`, with long sample values?
+3. Did you look at every family's PNG from `tools.orbit.preview`, with long sample values and with empty data?
 4. Are there zero findings except `sf-symbol-approximate`?
 5. Is the root pinned top leading, with one leading edge in each column?
 6. Are repeated columns flush left and right, with aligned rows?
@@ -910,7 +919,7 @@ you need, keep its structure and change data, labels (they are German) and color
 | `weather.miniapp.json` | Weather, Catppuccin Mocha, hour strip with sunset column | small, medium, large, circular, rectangular, inline |
 | `steps-ring.miniapp.json` | Single stat with progress ring | small, medium, circular gauge, rectangular, inline |
 | `calendar-agenda.miniapp.json` | List / agenda, Catppuccin Latte | small, medium, large, rectangular, inline |
-| `birthday-countdown.miniapp.json` | Countdown with `switch` for today / tomorrow | small, medium, circular, rectangular, inline |
+| `birthday-countdown.miniapp.json` | Countdown with `switch` for today / tomorrow and an empty state | small, medium, circular, rectangular, inline |
 | `lock-screen.miniapp.json` | Lock Screen set: gauge, 3-line event, one-line weather | circular, rectangular, inline |
 
 The weather medium widget, the reference layout. `G(key)` stands for the glyph
@@ -923,13 +932,13 @@ The weather medium widget, the reference layout. `G(key)` stands for the glyph
 "systemMedium": { "type": "vstack", "alignment": "leading", "spacing": 0, "padding": 4, "color": "#CDD6F4",
   "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" }, "children": [
   { "type": "hstack", "alignment": "top", "spacing": 0, "children": [
-    { "type": "vstack", "alignment": "leading", "spacing": 0, "children": [
+    { "type": "vstack", "alignment": "leading", "spacing": 0, "layoutPriority": 1, "children": [
       { "type": "hstack", "spacing": 4, "children": [
         { "type": "text", "text": "{location.place}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.87 },
         { "type": "icon", "name": "navigation-arrow", "weight": "fill", "size": 17 } ] },
       { "type": "text", "text": "{weather.temperature:number}°", "size": 28, "weight": "regular", "lineLimit": 1, "monospacedDigit": true } ] },
     { "type": "spacer", "minLength": 8 },
-    { "type": "vstack", "alignment": "trailing", "spacing": 6, "children": [
+    { "type": "vstack", "alignment": "trailing", "spacing": 6, "layoutPriority": 1, "children": [
       { "type": "hstack", "spacing": 4, "frame": { "height": 21 }, "children": [ G(weather.icon),
         { "type": "text", "text": "{weather.condition}", "size": 13, "weight": "semibold", "lineLimit": 1, "minScale": 0.8 } ] },
       { "type": "text", "text": "H: {weather.high:number}° T: {weather.low:number}°", "size": 13, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true } ] } ] },
