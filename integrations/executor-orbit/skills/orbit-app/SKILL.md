@@ -818,8 +818,9 @@ Set `size` explicitly in widgets (fixed points, predictable layout) instead of `
 - **One line.** `lineLimit: 1` on every text, plus `minScale` 0.8–0.87 on names and conditions that vary
   in length. A deliberate two-line title is the only exception.
 - **Baselines.** Stacks align frames, not baselines. For a big number next to a small unit, use
-  `alignment: "bottom"` and lift the small text with `offset: { "y": -8 }` (about 0.24 × the size
-  difference).
+  `alignment: "bottom"` and lift the small text by about 0.13 × the size difference, measured on the
+  device: `offset: { "y": -4 }` for 15 pt next to 48 pt. The preview draws it about 3 pt lower than the
+  device; trust the factor.
 
 ### Color rules
 
@@ -862,7 +863,7 @@ medium and medium to small, so a missing large shows the medium layout stretched
 
 Use `icon` for glyphs: Orbit's weather glyphs (`weather.partly-day`, …, with role colors) and the
 Phosphor set (`footprints`, `drop`, `cake`, `calendar-blank`, `sun-horizon`, `umbrella`, `clock`,
-`navigation-arrow`, …; weights `regular`, `fill`, `bold`, …). Use `weight: "fill"` at small sizes. Use an
+`navigation-arrow`, …; weights `regular`, `fill`, `bold`). Use `weight: "fill"` at small sizes. Use an
 SF `symbol` only where only SF Symbols work: `accessoryInline` and a `gauge`'s `symbol`.
 
 ### Anti-patterns
@@ -1010,7 +1011,8 @@ All fields except `summary`, `state` and `web` are required. `layout` is require
   makes the widget look transparent: it shows the Home Screen wallpaper behind it once the user has
   calibrated it in Orbit, and `fallback` (or the default background) until then. Use white text on it.
 
-No other fields are allowed, in the manifest or in a component.
+No other fields are allowed, in the manifest or in a component. A layout or widget may nest at most 12
+levels deep and hold at most 400 components.
 
 ## Components
 
@@ -1049,7 +1051,7 @@ background, color, offset, opacity, layoutPriority.
   `weather.partly-night`, `weather.cloud`, `weather.fog`, `weather.drizzle`, `weather.rain`, `weather.snow`,
   `weather.storm`, `weather.sunrise`, `weather.sunset`; weight `fill` only; layer roles `cloud`, `sun`,
   `moon`, `rain`, `snow`, `fog`, `bolt`, `sunrise`, `sunset`), a [Phosphor](https://phosphoricons.com)
-  icon name (role `main`; weights `thin`, `light`, `regular`, `bold`, `fill`, `duotone`), or exactly `{key}`
+  icon name (role `main`; weights `regular`, `bold`, `fill`), or exactly `{key}`
   for a key marked "icon" (`{weather.icon}`, `{weather.hour1.icon}`). A role without an entry in `colors`
   draws in `color`.
 - `switch` reads its value as text (whole numbers without decimals, flags as `1`/`0`) and draws the matching

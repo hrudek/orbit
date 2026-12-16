@@ -47,7 +47,7 @@
             "spacing": 4,
             "children": [
               {"type": "number", "value": "contacts.birthdays.next.days", "format": "number", "size": 48, "weight": "regular", "design": "default"},
-              {"type": "text", "text": "Tage", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "offset": {"y": -8}}
+              {"type": "text", "text": "Tage", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "offset": {"y": -4}}
             ]
           }
         },
@@ -96,7 +96,7 @@
                     "spacing": 4,
                     "children": [
                       {"type": "number", "value": "contacts.birthdays.next.days", "format": "number", "size": 48, "weight": "regular", "design": "default"},
-                      {"type": "text", "text": "Tage", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "offset": {"y": -8}}
+                      {"type": "text", "text": "Tage", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "offset": {"y": -4}}
                     ]
                   }
                 },
