@@ -113,15 +113,24 @@ public enum WeatherData {
         var api = local
         api.timeZone = offset ?? local.timeZone
         let days = daily.time.indices.map { index in
-            let timestamp = Date(timeIntervalSince1970: daily.time[index])
+            let raw = daily.time[index]
+            let next = index + 1 < daily.time.count ? daily.time[index + 1] : raw + 86_400
+            var sunrise = at(daily.sunrise, index)
+            var sunset = at(daily.sunset, index)
+            // Polar night reports both at the day's own timestamp, midnight sun sunrise there and sunset at the next day's.
+            if sunrise == raw && (sunset == raw || sunset == next) {
+                sunrise = nil
+                sunset = nil
+            }
+            let timestamp = Date(timeIntervalSince1970: raw)
             let date = api.dateComponents([.year, .month, .day], from: timestamp)
             let start = local.date(from: date) ?? timestamp
             return WeatherReport.Day(start: start,
                                      high: at(daily.temperature2mMax, index),
                                      low: at(daily.temperature2mMin, index),
                                      precipitation: at(daily.precipitationProbabilityMax, index),
-                                     sunrise: at(daily.sunrise, index).map(Date.init(timeIntervalSince1970:)),
-                                     sunset: at(daily.sunset, index).map(Date.init(timeIntervalSince1970:)),
+                                     sunrise: sunrise.map(Date.init(timeIntervalSince1970:)),
+                                     sunset: sunset.map(Date.init(timeIntervalSince1970:)),
                                      end: local.dateInterval(of: .day, for: start)?.end)
         }
         return WeatherReport(latitude: response.latitude, longitude: response.longitude, fetchedAt: fetchedAt,
@@ -187,7 +196,6 @@ public enum WeatherData {
     }
 
     private static func sunEvents(on day: WeatherReport.Day) -> [(SunEvent, Date)] {
-        if day.sunrise == day.start && day.sunset == day.start { return [] }
         var events: [(SunEvent, Date)] = []
         if let sunrise = day.sunrise { events.append((.sunrise, sunrise)) }
         if let sunset = day.sunset { events.append((.sunset, sunset)) }
@@ -209,6 +217,9 @@ public enum WeatherData {
         columns.sort { ($0.start, $0.sun == nil ? 0 : 1) < ($1.start, $1.sun == nil ? 0 : 1) }
 
         let twelveHour = locale.hourCycle == .oneToTwelve || locale.hourCycle == .zeroToEleven
+        // 12-hour locales get their own order and day period ("오전 6시"); 24-hour ones a bare hour without "Uhr".
+        let hourFormat = twelveHour ? DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale) ?? "h a" : "H"
+        let minuteFormat = twelveHour ? DateFormatter.dateFormat(fromTemplate: "jmm", options: 0, locale: locale) ?? "h:mm a" : "H:mm"
         let formatter = DateFormatter()
         formatter.locale = locale
         formatter.timeZone = timeZone
@@ -216,12 +227,12 @@ public enum WeatherData {
         for (index, column) in columns.prefix(forecastColumns).enumerated() {
             let slot = "weather.hour\(index + 1)"
             if let sun = column.sun {
-                formatter.dateFormat = twelveHour ? "h:mm a" : "H:mm"
+                formatter.dateFormat = minuteFormat
                 values["\(slot).symbol"] = .text("\(sun.rawValue).fill")
                 values["\(slot).icon"] = .text("weather.\(sun.rawValue)")
                 values["\(slot).condition"] = .text(sun.text(locale: locale))
             } else {
-                formatter.dateFormat = twelveHour ? "h a" : "H"
+                formatter.dateFormat = hourFormat
                 if let code = column.hour.code {
                     let condition = WeatherCondition(code: code).presentation(isDay: column.hour.isDay, locale: locale)
                     values["\(slot).symbol"] = .text(condition.symbol)
