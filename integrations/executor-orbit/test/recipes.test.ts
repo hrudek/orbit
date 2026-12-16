@@ -34,4 +34,9 @@ test("the recipe lint catches each rule it checks", () => {
   assert.match(lint("systemSmall", root([{ ...text, size: 48, weight: "bold", design: "rounded" }]))[0], /hero weight bold/);
   assert.deepEqual(lint("systemSmall", root([{ ...text, size: 48, weight: "semibold", design: "rounded" }])), []);
   assert.deepEqual(lint("accessoryCircular", { type: "vstack", children: [text] }), []);
+  const onFill = (node: object) => lintWidget("systemSmall", node as never, { ownBackground: true });
+  assert.match(onFill(root([text]))[0], /without a palette color/);
+  assert.match(onFill(root([{ ...text, color: "secondary" }], { color: "#CDD6F4" }))[0], /without a palette color/);
+  assert.deepEqual(onFill(root([{ type: "vstack", when: "=true", children: [text] }], { color: "#CDD6F4" })), []);
+  assert.match(lint("systemSmall", root([{ type: "hstack", background: "#CBA6F7", children: [text] }]))[0], /without a palette color/);
 });

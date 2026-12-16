@@ -15,7 +15,7 @@ function childrenOf(node: Node): Node[] {
   return [...((node.children ?? []) as Node[]), node.item as Node, ...switchCases].filter((n): n is Node => !!n && typeof n === "object");
 }
 
-export function lintWidget(family: string, root: Node, { pinRoot = true } = {}): string[] {
+export function lintWidget(family: string, root: Node, { pinRoot = true, ownBackground = false } = {}): string[] {
   const problems: string[] = [];
   const accessory = family.startsWith("accessory");
   if (pinRoot && (family.startsWith("system") || family === "accessoryRectangular")) {
@@ -25,7 +25,12 @@ export function lintWidget(family: string, root: Node, { pinRoot = true } = {}):
   }
   if (root.expand !== undefined) problems.push(`${family}: expand on the root`);
 
-  const visit = (node: Node, path: string) => {
+  const visit = (node: Node, path: string, onFill: boolean, color: unknown) => {
+    color = node.color ?? color;
+    onFill ||= stacks.has(node.type ?? "") && node.background !== undefined;
+    if (onFill && (node.type === "text" || node.type === "number") && (color === undefined || color === "primary" || color === "secondary")) {
+      problems.push(`${path}: text on the widget's own background without a palette color`);
+    }
     if (fonts.has(node.type ?? "") && "style" in node) problems.push(`${path}: style in a widget, set size`);
     if (node.expand === true) problems.push(`${path}: expand: true centers, pin with frame instead`);
     if (accessory && node.expand !== undefined) problems.push(`${path}: expand in a Lock Screen widget`);
@@ -56,14 +61,15 @@ export function lintWidget(family: string, root: Node, { pinRoot = true } = {}):
         }
       });
     }
-    kids.forEach((k, i) => visit(k, `${path}.${i}`));
+    kids.forEach((k, i) => visit(k, `${path}.${i}`, onFill, color));
   };
-  visit(root, family);
+  visit(root, family, ownBackground && family.startsWith("system"), undefined);
   return problems;
 }
 
 export function lintManifest(manifest: { widgets: Record<string, unknown> }): string[] {
+  const ownBackground = manifest.widgets.background !== undefined;
   return Object.entries(manifest.widgets)
     .filter(([family]) => family !== "background")
-    .flatMap(([family, root]) => lintWidget(family, root as Node));
+    .flatMap(([family, root]) => lintWidget(family, root as Node, { ownBackground }));
 }

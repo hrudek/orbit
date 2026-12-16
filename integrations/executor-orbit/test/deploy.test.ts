@@ -27,13 +27,15 @@ test("the deploy set holds every imported module and type-checks on its own", ()
   }
 });
 
-test("the deploy set ships every widget recipe unchanged, and the skill lists each one", () => {
+test("the deploy set ships every widget recipe without its id, and the skill lists each one", () => {
   const files: { path: string; content: string }[] = JSON.parse(execFileSync(process.execPath, ["scripts/deploy-files.mjs"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
   const examples = readdirSync("../../docs/examples").filter(name => name.endsWith(".miniapp.json"));
   const recipes = files.filter(f => f.path.startsWith("skills/orbit-app/recipes/"));
   assert.deepEqual(recipes.map(f => f.path), examples.map(name => `skills/orbit-app/recipes/${name.replace(/\.miniapp\.json$/, ".json")}`).sort());
   for (const { path, content } of recipes) {
-    assert.equal(content, readFileSync(`../../docs/examples/${path.split("/").at(-1)!.replace(/\.json$/, ".miniapp.json")}`, "utf8"), path);
+    const { id, ...manifest } = JSON.parse(readFileSync(`../../docs/examples/${path.split("/").at(-1)!.replace(/\.json$/, ".miniapp.json")}`, "utf8"));
+    assert.ok(id, path);
+    assert.deepEqual(JSON.parse(content), manifest, path);
   }
   const skill = readFileSync("skills/orbit-app/SKILL.md", "utf8");
   const section = skill.slice(skill.indexOf("\n### Recipes\n"), skill.indexOf("\n## Manifest\n"));

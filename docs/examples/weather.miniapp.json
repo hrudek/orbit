@@ -81,7 +81,7 @@
         {"type": "vstack", "alignment": "leading", "spacing": 4, "padding": 4, "when": "=not has('weather.temperature')", "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"}, "children": [
           {"type": "icon", "name": "weather.cloud", "size": 28, "colors": {"cloud": "#CDD6F4", "sun": "#F9E2AF", "moon": "#B4BEFE", "rain": "#74C7EC", "snow": "#CDD6F4", "fog": "#A6ADC8", "bolt": "#F9E2AF", "sunrise": "#F9E2AF", "sunset": "#FAB387"}},
           {"type": "spacer", "minLength": 0, "layoutPriority": -1},
-          {"type": "text", "text": "Kein Wetter", "size": 15, "weight": "semibold", "lineLimit": 1},
+          {"type": "text", "text": "Kein Wetter", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#CDD6F4"},
           {"type": "text", "text": "Standort in Orbit freigeben", "size": 13, "weight": "semibold", "lineLimit": 2, "color": "#A6ADC8", "layoutPriority": 1}
         ]}
       ]
@@ -294,7 +294,7 @@
         {"type": "vstack", "alignment": "leading", "spacing": 4, "padding": 4, "when": "=not has('weather.temperature')", "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"}, "children": [
           {"type": "icon", "name": "weather.cloud", "size": 28, "colors": {"cloud": "#CDD6F4", "sun": "#F9E2AF", "moon": "#B4BEFE", "rain": "#74C7EC", "snow": "#CDD6F4", "fog": "#A6ADC8", "bolt": "#F9E2AF", "sunrise": "#F9E2AF", "sunset": "#FAB387"}},
           {"type": "spacer", "minLength": 0, "layoutPriority": -1},
-          {"type": "text", "text": "Kein Wetter", "size": 15, "weight": "semibold", "lineLimit": 1},
+          {"type": "text", "text": "Kein Wetter", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#CDD6F4"},
           {"type": "text", "text": "Standort in Orbit freigeben", "size": 13, "weight": "semibold", "lineLimit": 2, "color": "#A6ADC8", "layoutPriority": 1}
         ]}
       ]
@@ -577,7 +577,7 @@
         {"type": "vstack", "alignment": "leading", "spacing": 4, "padding": 4, "when": "=not has('weather.temperature')", "frame": {"maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading"}, "children": [
           {"type": "icon", "name": "weather.cloud", "size": 28, "colors": {"cloud": "#CDD6F4", "sun": "#F9E2AF", "moon": "#B4BEFE", "rain": "#74C7EC", "snow": "#CDD6F4", "fog": "#A6ADC8", "bolt": "#F9E2AF", "sunrise": "#F9E2AF", "sunset": "#FAB387"}},
           {"type": "spacer", "minLength": 0, "layoutPriority": -1},
-          {"type": "text", "text": "Kein Wetter", "size": 15, "weight": "semibold", "lineLimit": 1},
+          {"type": "text", "text": "Kein Wetter", "size": 15, "weight": "semibold", "lineLimit": 1, "color": "#CDD6F4"},
           {"type": "text", "text": "Standort in Orbit freigeben", "size": 13, "weight": "semibold", "lineLimit": 2, "color": "#A6ADC8", "layoutPriority": 1}
         ]}
       ]
@@ -606,7 +606,7 @@
               "type": "hstack",
               "spacing": 4,
               "children": [
-                {"type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 15, "frame": {"width": 21}},
+                {"type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 14, "frame": {"width": 21, "height": 18}},
                 {"type": "text", "text": "{location.place}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9}
               ]
             },

@@ -205,10 +205,10 @@ not looked at in the preview.
    ```
 4. **Preview:** `tools.orbit.preview({ files, data, now, locale, device })` returns `{ issues, previews }`,
    one entry per declared family with `family`, `width`, `height`, `image` (a 2× PNG) and `findings`.
-   Return the previews from `execute` with each `image` unchanged: Executor shows them to you as images
-   (the Executor `code-mode` skill explains how), and **looking at every image there is enough**. Do not save
-   PNG files, and never print `image.data` or other base64 as text: code mode forbids it, and the images
-   it shows you are the whole check.
+   Return the previews from `execute` with each `image` unchanged. Executor sends each one to you as an
+   image block and leaves only a reference (`{ type, mimeType, contentIndex }`, no `data`) in the JSON
+   result. **Look at every returned image block; that is the whole check.** Do not try to save PNG files
+   or read base64 from the result: there is none to read.
    Run these passes, each one call over all declared families, and fix every finding in each:
    - **Both canvases:** `device: "max"` (the default: 6.7-inch phones) and `device: "standard"` (6.1-inch:
      small 158 × 158, medium 338 × 158, large 338 × 354; Lock Screen sizes stay). Do not check the smaller
@@ -216,6 +216,10 @@ not looked at in the preview.
    - **Long values:** `data` (key → string, number or `null`) with the longest realistic values in the
      request's language: a long place or event name (`Garmisch-Partenkirchen`), the longest weather condition
      (`Schneeschauer`, `Teils bewölkt`; in English `Partly cloudy`), `-12` degrees, a five-digit step count.
+     A widget with weather glyphs runs this pass once per glyph, with `weather.icon` and every
+     `weather.hourN.icon` set to it: `weather.clear-day`, `clear-night`, `partly-day`, `partly-night`,
+     `cloud`, `fog`, `drizzle`, `rain`, `snow`, `storm`, `sunrise`, `sunset`. Their ink differs, and snow
+     and storm reach furthest.
    - **No data:** every key in `dataBindings` set to `null` (no permission yet) and, for lists, the count keys
      at `0`. When `dataBindings` is empty (the widget computes everything from the date, like the advent
      calendar and the Kalenderblatt), it has no data to miss: skip this pass and the long-value data, and
@@ -397,6 +401,9 @@ Set `size` explicitly in widgets (fixed points, predictable layout) instead of `
 
 - A widget with its own `widgets.background` sets the palette's text color as `color` on the root, and
   every muted text uses the palette's muted color: never rely on `primary` or `secondary` on a custom fill.
+  Every text there needs a palette color, its own or a parent's, including the empty state a `when` or a
+  `switch` swaps in: without one it draws in pure white or black. The same holds inside any stack with its
+  own `background`.
 - Color glyphs by meaning (role), not decoration: sun and sunrise yellow, sunset peach, moon lavender,
   rain sapphire, clouds in the text color, one accent per widget for its subject (steps green, birthdays
   pink, calendar red/blue).
@@ -437,7 +444,8 @@ mode) and use `primary`, `secondary` and the app's `tint`.
 **Missing data:** a template shows a missing value as `–`, so a widget without permission or data
 reads "in – Tagen". Plan three empty states, and never let a `–` reach the screen in a sentence or a
 row. The only exception is the circular Lock Screen widget, where a lone `–` under the icon is the
-placeholder for the number:
+placeholder for the number. Its unit sign may stay (`–°` in the weather recipe, `–%`); a word beside it
+(`– Tage`) may not:
 
 - *No permission or no data yet:* give the top-level `switch` a `missing` component that says what to
   do ("Kontakte in Orbit freigeben"), or show a hint with `"when": "=not has('calendar.today.count')"`.
@@ -452,14 +460,14 @@ placeholder for the number:
 The [birthday](#recipes), [agenda](#recipes) and [weather](#recipes) recipes show them.
 
 ```json
-{ "type": "zstack", "alignment": "topLeading",
+{ "type": "zstack", "alignment": "topLeading", "color": "#CDD6F4",
   "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" }, "children": [
   { "type": "vstack", "alignment": "leading", "spacing": 0, "when": "=has('weather.temperature')", "children": [
     { "type": "text", "text": "{location.place}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9 },
     { "type": "text", "text": "{weather.temperature:number}°", "size": 48, "weight": "regular", "lineLimit": 1, "monospacedDigit": true } ] },
   { "type": "vstack", "alignment": "leading", "spacing": 4, "when": "=not has('weather.temperature')", "children": [
     { "type": "text", "text": "Kein Wetter", "size": 15, "weight": "semibold", "lineLimit": 1 },
-    { "type": "text", "text": "Standort in Orbit freigeben", "size": 13, "weight": "semibold", "lineLimit": 2, "color": "secondary" } ] } ] }
+    { "type": "text", "text": "Standort in Orbit freigeben", "size": 13, "weight": "semibold", "lineLimit": 2, "color": "#A6ADC8" } ] } ] }
 ```
 
 Declare every family the idea suits (Lock Screen too, where a glance is useful); large falls back to
@@ -565,7 +573,7 @@ Answer each with yes before you deploy; fix and preview again on any no.
 9. Does each family show one idea at its size, and are the Lock Screen families monochrome without backgrounds?
 10. Is every label in the language of the request?
 11. Does every family show a real empty state (a `missing` component, `has()` or a `0` case), with no `–`
-    except a lone placeholder number in `accessoryCircular`?
+    except a lone placeholder number in `accessoryCircular` (`–` or `–°`)?
 
 ### Recipes
 
@@ -577,7 +585,10 @@ this skill returned and the file name from the table:
 skills({ app: "orbit", name: "orbit-app", file: "recipes/advent-countdown.json", version, revision })
 ```
 
-Each file is a whole manifest (`dataBindings`, `widgets` with every family). **Start from the closest one**,
+Each file is a whole manifest as `orbit.json` holds it, without `id` (`dataBindings`, `widgets` with every
+family); put it in `orbit.json` as `{ "package": { "formatVersion": 1 }, "manifest": … }`. A recipe's `layout`
+or `web.html` (the agenda's page) is its app screen: in a package a page goes to `ui/index.html`, so drop
+`web.html` or leave both out for a widget-only item. **Start from the closest one**,
 keep its structure, sizes, empty states and special days, and change data keys, labels (they are German),
 colors and icons. Never start from an empty file when a recipe is close.
 
@@ -651,7 +662,7 @@ colors, no background):
 { "type": "vstack", "alignment": "leading", "spacing": 0,
   "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" }, "children": [
   { "type": "hstack", "spacing": 4, "children": [
-    { "type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 15, "frame": { "width": 21 } },
+    { "type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 14, "frame": { "width": 21, "height": 18 } },
     { "type": "text", "text": "{location.place}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9 } ] },
   { "type": "text", "text": "{weather.temperature:number}° {weather.condition}", "size": 15, "lineLimit": 1, "minScale": 0.9 },
   { "type": "text", "text": "H: {weather.high:number}° T: {weather.low:number}°", "size": 15, "lineLimit": 1, "monospacedDigit": true, "color": "secondary" } ] }

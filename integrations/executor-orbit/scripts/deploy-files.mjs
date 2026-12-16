@@ -27,9 +27,14 @@ const licenses = [...new Set([...modules].map(dirname))]
   .flatMap((dir) => readdirSync(dir).filter((name) => /LICENSE/.test(name)).map((name) => join(dir, name)));
 const paths = [...modules, ...licenses, join(root, "README.md"), ...walk(join(root, "migrations")), ...walk(join(root, "skills"))];
 const examples = join(root, "../../docs/examples");
+function asRecipe(text, name) {
+  const id = /^  "id": "[^"]*",\n/m;
+  if (!id.test(text)) throw new Error(`docs/examples/${name} has no top-level id line`);
+  return text.replace(id, "");
+}
 const recipes = readdirSync(examples).filter((name) => name.endsWith(".miniapp.json")).map((name) => ({
   path: `skills/orbit-app/recipes/${name.replace(/\.miniapp\.json$/, ".json")}`,
-  content: readFileSync(join(examples, name), "utf8"),
+  content: asRecipe(readFileSync(join(examples, name), "utf8"), name),
 }));
 const files = [...new Set(paths)]
   .map((path) => ({ path: relative(root, path), content: readFileSync(path, "utf8") }))
