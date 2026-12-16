@@ -70,7 +70,7 @@ Data comes first from `orbit.data` (the iPhone's reminders, calendars and Health
 (connected services, found with `search` and `describe`, never guessed), `localStorage`/IndexedDB only
 for the app's own entries, and a public https API only for what neither covers. Never invented, sample
 or hard-coded "real" data: a missing source gets a calm hint, missing iPhone data is reported as
-missing data. Page text is German; dates and numbers use the device locale (`undefined` in `Intl`).
+missing data. Page text is in the language of the user's request; dates and numbers use the device locale (`undefined` in `Intl`).
 
 The page may use the network over https: scripts, styles, fonts, images and data from
 anywhere (CDN libraries such as Chart.js, web APIs via `fetch`), plus inline code, `data:` and `blob:`
@@ -239,21 +239,21 @@ with a `stepper` or `toggle` bound to `state`, or with the `state.*` actions.
 Text is literal except for placeholders: `{key}` or `{key:format}` inserts a data value, `{{` and
 `}}` are literal braces. A missing value shows as `–`.
 
-`Heute {health.steps.today:number} von {health.steps.goal:number} Schritten`
+`Today {health.steps.today:number} of {health.steps.goal:number} steps`
 
-Numbers and dates follow the device's region settings; the examples are for a German region.
+Numbers and dates follow the device's region settings; the examples are for a US region.
 
-| Format | Value | Example (de-DE) |
+| Format | Value | Example (en-US) |
 |---|---|---|
-| `plain` (default) | number, date or text | `6843`, `12.12.2026, 14:05`, `Laufen` |
-| `number` | number | `6.843` |
-| `decimal` | number | `4,2` |
-| `percent` | fraction 0…1 | `68 %` |
-| `time` | date | `14:05` |
-| `date` | date | `12.12.2026` |
-| `weekday` | date | `Samstag` |
-| `duration` | number of seconds | `7 Std., 32 Min.` |
-| `unit` | number | The key's display (see [Data keys](#data-keys)): `4,2 km`, `36,6 °C`, `97 %` |
+| `plain` (default) | number, date or text | `6843`, `12/12/2026, 2:05 PM`, `Running` |
+| `number` | number | `6,843` |
+| `decimal` | number | `4.2` |
+| `percent` | fraction 0…1 | `68%` |
+| `time` | date | `2:05 PM` |
+| `date` | date | `12/12/2026` |
+| `weekday` | date | `Saturday` |
+| `duration` | number of seconds | `7 hr, 32 min` |
+| `unit` | number | The key's display (see [Data keys](#data-keys)): `2.61 mi`, `97.9°F`, `97%` |
 
 Use `unit` for every key with a unit (distances, energy, temperatures, percentages, durations), so the
 value follows the region's units; `number` and `decimal` show the stored value (meters, kcal, °C).
@@ -268,29 +268,29 @@ device's region, `{key:duration}` shows seconds as hours and minutes.
 
 | Display | |
 |---|---|
-| `count` | Whole number: 6.843 |
-| `decimal` | One fraction digit: 23,4 |
-| `percent` | A fraction as percent: 0.97 → 97 % |
-| `duration` | Seconds as hours and minutes: 7 Std., 32 Min. |
-| `distance` | Meters as km, or mi where the region uses miles: 4,2 km |
-| `height` | Meters as m, or feet and inches: 1,80 m |
+| `count` | Whole number: 6,843 |
+| `decimal` | One fraction digit: 23.4 |
+| `percent` | A fraction as percent: 0.97 → 97% |
+| `duration` | Seconds as hours and minutes: 7 hr, 32 min |
+| `distance` | Meters as km, or mi where the region uses miles: 4.2 km |
+| `height` | Meters as m, or feet and inches: 1.80 m |
 | `length` | Meters as cm or m, or inches: 74 cm |
-| `weight` | Kilograms as kg, or lb in the US: 72,5 kg |
+| `weight` | Kilograms as kg, or lb in the US: 72.5 kg |
 | `energy` | Kilocalories: 420 kcal |
-| `temperature` | Degrees Celsius as °C, or °F in the US: 36,6 °C |
-| `speed` | Meters per second as km/h, or mph where the region uses miles: 5,2 km/h |
-| `water` | Milliliters as ml or l, or fl oz in the US: 1,5 l |
-| `swimDistance` | Meters as m, or yd in the US: 1.500 m |
-| `depth` | Meters as m, or ft in the US: 12,5 m |
+| `temperature` | Degrees Celsius as °C, or °F in the US: 36.6 °C |
+| `speed` | Meters per second as km/h, or mph where the region uses miles: 5.2 km/h |
+| `water` | Milliliters as ml or l, or fl oz in the US: 1.5 l |
+| `swimDistance` | Meters as m, or yd in the US: 1,500 m |
+| `depth` | Meters as m, or ft in the US: 12.5 m |
 | `symbol` | The number with the unit symbol given for the key: 62 /min |
 
-### Datum und Uhrzeit
+### Date and time (German: Datum und Uhrzeit)
 
 | Key | Kind | Display | |
 |---|---|---|---|
 | `date.now` | date | – | The time the view is drawn (the widget entry's date). |
 
-### Schritte
+### Steps (German: Schritte)
 
 Today's steps from HealthKit and, while the app is open, the motion coprocessor.
 
@@ -301,7 +301,7 @@ Today's steps from HealthKit and, while the app is open, the motion coprocessor.
 | `health.steps.progress` | number | percent | `today / goal`, for `percent`. Reads 0 after midnight until new data arrives. |
 | `health.steps.updated` | date | – | When the step count was last updated. |
 
-### Schlaf
+### Sleep (German: Schlaf)
 
 Last night: the latest sleep session that ended in the last 24 hours with at least 3 hours asleep, else the longest one that ended in that time. Samples from all sources are merged first: where they overlap, awake wins over a sleep stage (when any source saw the owner awake, that time counts as awake), a stage over unspecified sleep, unspecified sleep over in bed, so no time counts twice. Samples less than an hour apart belong to one session. The values read as missing 24 hours after the session ended.
 
@@ -317,11 +317,11 @@ Last night: the latest sleep session that ended in the last 24 hours with at lea
 | `health.sleep.awake` | number | duration | Time awake during last night's session. |
 | `health.sleep.asleepAvg7d` | number | duration | Average time asleep per night over the last 7 days (the main session of each day that has one). |
 
-### Trainings
+### Workouts (German: Trainings)
 
 | Key | Kind | Display | |
 |---|---|---|---|
-| `health.workout.last.type` | text | – | Activity of the latest workout, in German (`Laufen`). |
+| `health.workout.last.type` | text | – | Activity of the latest workout, e.g. `Running`. |
 | `health.workout.last.start` | date | – | When the latest workout started. |
 | `health.workout.last.end` | date | – | When the latest workout ended. |
 | `health.workout.last.duration` | number | duration | Duration of the latest workout. |
@@ -333,7 +333,7 @@ Last night: the latest sleep session that ended in the last 24 hours with at lea
 | `health.workout.week.duration` | number | duration | Workout time this calendar week. |
 | `health.workout.week.activeEnergy` | number | energy | Active energy of this calendar week's workouts. |
 
-### Aktivitätsringe
+### Activity rings (German: Aktivitätsringe)
 
 Today's Activity rings, as the Fitness app shows them. The Move ring counts active calories or, in the Move time mode (`health.characteristic.activityMoveMode`), minutes.
 
@@ -349,61 +349,61 @@ Today's Activity rings, as the Fitness app shows them. The Move ring counts acti
 | `health.activity.stand` | number | count | Stand ring: stand hours today. |
 | `health.activity.standGoal` | number | count | Stand goal in hours. |
 
-### Profil
+### Profile (German: Profil)
 
-What the owner entered in the Health profile; texts are German.
+What the owner entered in the Health profile.
 
 | Key | Kind | Display | |
 |---|---|---|---|
 | `health.characteristic.dateOfBirth` | date | – | Date of birth. |
 | `health.characteristic.age` | number | count | Age in years. |
-| `health.characteristic.biologicalSex` | text | – | `weiblich`, `männlich` or `divers`. |
+| `health.characteristic.biologicalSex` | text | – | `female`, `male` or `other`. |
 | `health.characteristic.bloodType` | text | – | Blood type, e.g. `A+`. |
 | `health.characteristic.fitzpatrickSkinType` | text | – | Skin type `I` to `VI`. |
-| `health.characteristic.wheelchairUse` | text | – | `ja` or `nein`. |
-| `health.characteristic.activityMoveMode` | text | – | `Aktivkalorien` or `Bewegungsminuten`. |
+| `health.characteristic.wheelchairUse` | text | – | `yes` or `no`. |
+| `health.characteristic.activityMoveMode` | text | – | `Active energy` or `Move time`. |
 
-### Gefühle und Stimmung
+### Emotions and mood (German: Gefühle und Stimmung)
 
-State of mind entries from the Health app's mood log (momentary emotions and daily moods). Valence runs from -1 (very unpleasant) to 1 (very pleasant); texts are German.
+State of mind entries from the Health app's mood log (momentary emotions and daily moods). Valence runs from -1 (very unpleasant) to 1 (very pleasant).
 
 | Key | Kind | Display | |
 |---|---|---|---|
 | `health.stateOfMind.latest.valence` | number | decimal | Valence of the latest entry, -1 to 1. |
-| `health.stateOfMind.latest.feeling` | text | – | The latest entry's valence in words: `sehr unangenehm` to `sehr angenehm`. |
-| `health.stateOfMind.latest.kind` | text | – | `Gefühl` (a momentary emotion) or `Tagesstimmung` (a daily mood). |
-| `health.stateOfMind.latest.labels` | text | – | The latest entry's labels, e.g. `Ruhig, Dankbar`; missing without labels. |
-| `health.stateOfMind.latest.associations` | text | – | What the latest entry relates to, e.g. `Arbeit, Familie`; missing without any. |
+| `health.stateOfMind.latest.feeling` | text | – | The latest entry's valence in words: `very unpleasant` to `very pleasant`. |
+| `health.stateOfMind.latest.kind` | text | – | `Emotion` (a momentary emotion) or `Daily mood` (a daily mood). |
+| `health.stateOfMind.latest.labels` | text | – | The latest entry's labels, e.g. `Calm, Grateful`; missing without labels. |
+| `health.stateOfMind.latest.associations` | text | – | What the latest entry relates to, e.g. `Work, Family`; missing without any. |
 | `health.stateOfMind.latest.date` | date | – | When the latest entry was logged. |
 | `health.stateOfMind.count7d` | number | count | Entries in the 7 days before today. |
 | `health.stateOfMind.valenceAvg7d` | number | decimal | Average valence of the entries in the 7 days before today. |
 
-### Fragebögen zur psychischen Gesundheit
+### Mental health questionnaires (German: Fragebögen zur psychischen Gesundheit)
 
-The latest anxiety (GAD-7) and depression (PHQ-9) questionnaires from the Health app; risk texts are German.
+The latest anxiety (GAD-7) and depression (PHQ-9) questionnaires from the Health app.
 
 | Key | Kind | Display | |
 |---|---|---|---|
 | `health.gad7.score` | number | count | Score of the latest GAD-7 questionnaire, 0 to 21. |
-| `health.gad7.risk` | text | – | Its anxiety risk: `minimal`, `leicht`, `mittelgradig` or `schwer`. |
+| `health.gad7.risk` | text | – | Its anxiety risk: `minimal`, `mild`, `moderate` or `severe`. |
 | `health.gad7.date` | date | – | When it was filled in. |
 | `health.phq9.score` | number | count | Score of the latest PHQ-9 questionnaire, 0 to 27. |
-| `health.phq9.risk` | text | – | Its depression risk: `minimal`, `leicht`, `mittelgradig`, `mittelgradig bis schwer` or `schwer`. |
+| `health.phq9.risk` | text | – | Its depression risk: `minimal`, `mild`, `moderate`, `moderately severe` or `severe`. |
 | `health.phq9.date` | date | – | When it was filled in. |
 
-### EKG
+### ECG (German: EKG)
 
-Electrocardiograms recorded with the ECG app on Apple Watch; texts are German.
+Electrocardiograms recorded with the ECG app on Apple Watch.
 
 | Key | Kind | Display | |
 |---|---|---|---|
-| `health.ecg.latest.classification` | text | – | Result of the latest ECG, e.g. `Sinusrhythmus`, `Vorhofflimmern` or `Nicht eindeutig: hohe Herzfrequenz`. |
+| `health.ecg.latest.classification` | text | – | Result of the latest ECG, e.g. `Sinus rhythm`, `Atrial fibrillation` or `Inconclusive: high heart rate`. |
 | `health.ecg.latest.averageHeartRate` | number | symbol | Average heart rate during the latest ECG. |
-| `health.ecg.latest.symptoms` | text | – | `Symptome` or `keine Symptome`, as entered after the latest ECG; missing when nothing was entered. |
+| `health.ecg.latest.symptoms` | text | – | `symptoms` or `no symptoms`, as entered after the latest ECG; missing when nothing was entered. |
 | `health.ecg.latest.date` | date | – | When the latest ECG was recorded. |
 | `health.ecg.count7d` | number | count | ECGs in the 7 days before today. |
 
-### Hörtests und Herzschlagreihen
+### Hearing tests and heartbeat series (German: Hörtests und Herzschlagreihen)
 
 Audiograms and beat-to-beat heartbeat series have no single value to show; these keys say when the latest was recorded.
 
@@ -412,9 +412,9 @@ Audiograms and beat-to-beat heartbeat series have no single value to show; these
 | `health.audiogram.latestDate` | date | – | When the latest hearing test (audiogram) was taken. |
 | `health.heartbeatSeries.latestDate` | date | – | When the latest heartbeat series was recorded (Apple Watch records them with HRV and irregular-rhythm checks). |
 
-### Medikamente
+### Medications (German: Medikamente)
 
-Medications from the Health app and their logged doses. iOS shares them only after the separate step „Medikamente & Sehhilfen freigeben“, where the owner picks each medication; until then and for unshared medications these keys are missing. HealthKit does not share schedules, so there is no next-dose key.
+Medications from the Health app and their logged doses. iOS shares them only after the separate step “Allow Medications & Vision”, where the owner picks each medication; until then and for unshared medications these keys are missing. HealthKit does not share schedules, so there is no next-dose key.
 
 | Key | Kind | Display | |
 |---|---|---|---|
@@ -427,13 +427,13 @@ Medications from the Health app and their logged doses. iOS shares them only aft
 | `health.medications.lastTaken.name` | text | – | The medication of the latest dose marked as taken. |
 | `health.medications.lastTaken.date` | date | – | When that dose was taken. |
 
-### Sehhilfen
+### Vision prescriptions (German: Sehhilfen)
 
-Glasses and contact lens prescriptions from the Health app. iOS shares them only after the step „Medikamente & Sehhilfen freigeben“, where the owner picks each prescription.
+Glasses and contact lens prescriptions from the Health app. iOS shares them only after the step “Allow Medications & Vision”, where the owner picks each prescription.
 
 | Key | Kind | Display | |
 |---|---|---|---|
-| `health.visionPrescription.latest.type` | text | – | `Brille` or `Kontaktlinsen`. |
+| `health.visionPrescription.latest.type` | text | – | `Glasses` or `Contact lenses`. |
 | `health.visionPrescription.latest.issued` | date | – | When the latest prescription was issued. |
 | `health.visionPrescription.latest.expires` | date | – | When it expires; missing without an expiry date. |
 
@@ -598,135 +598,135 @@ Category types with value texts (listed below) also have:
 
 | Aggregation | Kind | |
 |---|---|---|
-| `latestValue` | text | The latest entry's value in German, e.g. `leicht` or `Perimenopause`; only types with value texts below have it. |
+| `latestValue` | text | The latest entry's value in words, e.g. `mild` or `Perimenopause`; only types with value texts below have it. |
 
-**Aktivität**
+**Activity**
 
 | Type | | Aggregation | Display |
 |---|---|---|---|
-| `stepCount` | Schritte | cumulative | count |
-| `distanceWalkingRunning` | Gehen und Laufen (Strecke) | cumulative | distance |
-| `distanceCycling` | Radfahren (Strecke) | cumulative | distance |
-| `distanceWheelchair` | Rollstuhl (Strecke) | cumulative | distance |
-| `distanceSwimming` | Schwimmen (Strecke) | cumulative | swimDistance |
-| `distanceDownhillSnowSports` | Wintersport (Strecke) | cumulative | distance |
-| `distanceRowing` | Rudern (Strecke) | cumulative | distance |
-| `distancePaddleSports` | Paddeln (Strecke) | cumulative | distance |
-| `distanceCrossCountrySkiing` | Skilanglauf (Strecke) | cumulative | distance |
-| `distanceSkatingSports` | Eislaufen (Strecke) | cumulative | distance |
-| `flightsClimbed` | Etagen | cumulative | count |
+| `stepCount` | Steps (German: Schritte) | cumulative | count |
+| `distanceWalkingRunning` | Walking and running distance (German: Gehen und Laufen (Strecke)) | cumulative | distance |
+| `distanceCycling` | Cycling distance (German: Radfahren (Strecke)) | cumulative | distance |
+| `distanceWheelchair` | Wheelchair distance (German: Rollstuhl (Strecke)) | cumulative | distance |
+| `distanceSwimming` | Swimming distance (German: Schwimmen (Strecke)) | cumulative | swimDistance |
+| `distanceDownhillSnowSports` | Downhill snow sports distance (German: Wintersport (Strecke)) | cumulative | distance |
+| `distanceRowing` | Rowing distance (German: Rudern (Strecke)) | cumulative | distance |
+| `distancePaddleSports` | Paddle sports distance (German: Paddeln (Strecke)) | cumulative | distance |
+| `distanceCrossCountrySkiing` | Cross-country skiing distance (German: Skilanglauf (Strecke)) | cumulative | distance |
+| `distanceSkatingSports` | Skating distance (German: Eislaufen (Strecke)) | cumulative | distance |
+| `flightsClimbed` | Flights climbed (German: Etagen) | cumulative | count |
 | `nikeFuel` | NikeFuel | cumulative | count |
-| `pushCount` | Rollstuhlschübe | cumulative | count |
-| `swimmingStrokeCount` | Schwimmzüge | cumulative | count |
-| `activeEnergyBurned` | Aktivenergie | cumulative | energy |
-| `basalEnergyBurned` | Ruheenergie | cumulative | energy |
-| `appleExerciseTime` | Trainingszeit | cumulative | duration |
-| `appleMoveTime` | Bewegungszeit | cumulative | duration |
-| `appleStandTime` | Stehzeit | cumulative | duration |
-| `timeInDaylight` | Zeit im Tageslicht | cumulative | duration |
-| `vo2Max` | Cardiofitness (VO₂max) | discrete | symbol (ml/(kg·min)) |
-| `walkingSpeed` | Gehgeschwindigkeit | discrete | speed |
-| `walkingStepLength` | Schrittlänge | discrete | length |
-| `walkingAsymmetryPercentage` | Gangasymmetrie | discrete | percent |
-| `walkingDoubleSupportPercentage` | Doppelstandphase | discrete | percent |
-| `appleWalkingSteadiness` | Gehsicherheit | discrete | percent |
-| `sixMinuteWalkTestDistance` | Sechs-Minuten-Gehtest | discrete | distance |
-| `stairAscentSpeed` | Treppensteigen (aufwärts) | discrete | speed |
-| `stairDescentSpeed` | Treppensteigen (abwärts) | discrete | speed |
-| `runningSpeed` | Laufgeschwindigkeit | discrete | speed |
-| `runningStrideLength` | Schrittlänge beim Laufen | discrete | length |
-| `runningPower` | Laufleistung | discrete | symbol (W) |
-| `runningGroundContactTime` | Bodenkontaktzeit | discrete | symbol (ms) |
-| `runningVerticalOscillation` | Vertikale Bewegung beim Laufen | discrete | length |
-| `cyclingSpeed` | Radgeschwindigkeit | discrete | speed |
-| `cyclingPower` | Radleistung | discrete | symbol (W) |
-| `cyclingFunctionalThresholdPower` | Funktionelle Schwellenleistung | discrete | symbol (W) |
-| `cyclingCadence` | Trittfrequenz | discrete | symbol (/min) |
-| `crossCountrySkiingSpeed` | Skilanglauf (Tempo) | discrete | speed |
-| `paddleSportsSpeed` | Paddeln (Tempo) | discrete | speed |
-| `rowingSpeed` | Rudern (Tempo) | discrete | speed |
-| `physicalEffort` | Körperliche Anstrengung | discrete | symbol (kcal/(kg·h)) |
-| `workoutEffortScore` | Trainingsanstrengung | discrete | decimal |
-| `estimatedWorkoutEffortScore` | Geschätzte Trainingsanstrengung | discrete | decimal |
-| `underwaterDepth` | Tauchtiefe | discrete | depth |
-| `waterTemperature` | Wassertemperatur | discrete | temperature |
+| `pushCount` | Wheelchair pushes (German: Rollstuhlschübe) | cumulative | count |
+| `swimmingStrokeCount` | Swimming strokes (German: Schwimmzüge) | cumulative | count |
+| `activeEnergyBurned` | Active energy (German: Aktivenergie) | cumulative | energy |
+| `basalEnergyBurned` | Resting energy (German: Ruheenergie) | cumulative | energy |
+| `appleExerciseTime` | Exercise minutes (German: Trainingszeit) | cumulative | duration |
+| `appleMoveTime` | Move minutes (German: Bewegungszeit) | cumulative | duration |
+| `appleStandTime` | Stand minutes (German: Stehzeit) | cumulative | duration |
+| `timeInDaylight` | Time in daylight (German: Zeit im Tageslicht) | cumulative | duration |
+| `vo2Max` | Cardio fitness (VO₂ max) (German: Cardiofitness (VO₂max)) | discrete | symbol (ml/(kg·min)) |
+| `walkingSpeed` | Walking speed (German: Gehgeschwindigkeit) | discrete | speed |
+| `walkingStepLength` | Walking step length (German: Schrittlänge) | discrete | length |
+| `walkingAsymmetryPercentage` | Walking asymmetry (German: Gangasymmetrie) | discrete | percent |
+| `walkingDoubleSupportPercentage` | Double support time (German: Doppelstandphase) | discrete | percent |
+| `appleWalkingSteadiness` | Walking steadiness (German: Gehsicherheit) | discrete | percent |
+| `sixMinuteWalkTestDistance` | Six-minute walk (German: Sechs-Minuten-Gehtest) | discrete | distance |
+| `stairAscentSpeed` | Stair speed: up (German: Treppensteigen (aufwärts)) | discrete | speed |
+| `stairDescentSpeed` | Stair speed: down (German: Treppensteigen (abwärts)) | discrete | speed |
+| `runningSpeed` | Running speed (German: Laufgeschwindigkeit) | discrete | speed |
+| `runningStrideLength` | Running stride length (German: Schrittlänge beim Laufen) | discrete | length |
+| `runningPower` | Running power (German: Laufleistung) | discrete | symbol (W) |
+| `runningGroundContactTime` | Ground contact time (German: Bodenkontaktzeit) | discrete | symbol (ms) |
+| `runningVerticalOscillation` | Vertical oscillation (German: Vertikale Bewegung beim Laufen) | discrete | length |
+| `cyclingSpeed` | Cycling speed (German: Radgeschwindigkeit) | discrete | speed |
+| `cyclingPower` | Cycling power (German: Radleistung) | discrete | symbol (W) |
+| `cyclingFunctionalThresholdPower` | Functional threshold power (German: Funktionelle Schwellenleistung) | discrete | symbol (W) |
+| `cyclingCadence` | Cycling cadence (German: Trittfrequenz) | discrete | symbol (/min) |
+| `crossCountrySkiingSpeed` | Cross-country skiing speed (German: Skilanglauf (Tempo)) | discrete | speed |
+| `paddleSportsSpeed` | Paddle sports speed (German: Paddeln (Tempo)) | discrete | speed |
+| `rowingSpeed` | Rowing speed (German: Rudern (Tempo)) | discrete | speed |
+| `physicalEffort` | Physical effort (German: Körperliche Anstrengung) | discrete | symbol (kcal/(kg·h)) |
+| `workoutEffortScore` | Workout effort (German: Trainingsanstrengung) | discrete | decimal |
+| `estimatedWorkoutEffortScore` | Estimated workout effort (German: Geschätzte Trainingsanstrengung) | discrete | decimal |
+| `underwaterDepth` | Underwater depth (German: Tauchtiefe) | discrete | depth |
+| `waterTemperature` | Water temperature (German: Wassertemperatur) | discrete | temperature |
 
-**Körpermaße**
-
-| Type | | Aggregation | Display |
-|---|---|---|---|
-| `height` | Größe | discrete | height |
-| `bodyMass` | Gewicht | discrete | weight |
-| `bodyMassIndex` | Body-Mass-Index | discrete | decimal |
-| `leanBodyMass` | Fettfreie Körpermasse | discrete | weight |
-| `bodyFatPercentage` | Körperfettanteil | discrete | percent |
-| `waistCircumference` | Taillenumfang | discrete | length |
-| `bodyTemperature` | Körpertemperatur | discrete | temperature |
-| `basalBodyTemperature` | Basaltemperatur | discrete | temperature |
-| `appleSleepingWristTemperature` | Handgelenktemperatur im Schlaf | discrete | temperature |
-
-**Herz und Vitalwerte**
+**Body measurements**
 
 | Type | | Aggregation | Display |
 |---|---|---|---|
-| `heartRate` | Herzfrequenz | discrete | symbol (/min) |
-| `restingHeartRate` | Ruhepuls | discrete | symbol (/min) |
-| `walkingHeartRateAverage` | Gehpuls | discrete | symbol (/min) |
-| `heartRateVariabilitySDNN` | Herzfrequenzvariabilität | discrete | symbol (ms) |
-| `heartRateVariabilityRMSSD` | Herzfrequenzvariabilität (RMSSD) | discrete | symbol (ms) |
-| `heartRateRecoveryOneMinute` | Herzfrequenzerholung | discrete | symbol (/min) |
-| `atrialFibrillationBurden` | Vorhofflimmern-Anteil | discrete | percent |
-| `oxygenSaturation` | Blutsauerstoff | discrete | percent |
-| `respiratoryRate` | Atemfrequenz | discrete | symbol (/min) |
-| `bloodPressureSystolic` | Blutdruck (systolisch) | discrete | symbol (mmHg) |
-| `bloodPressureDiastolic` | Blutdruck (diastolisch) | discrete | symbol (mmHg) |
-| `bloodGlucose` | Blutzucker | discrete | symbol (mg/dl) |
-| `insulinDelivery` | Insulin | cumulative | symbol (IE) |
-| `bloodAlcoholContent` | Blutalkohol | discrete | percent |
-| `numberOfAlcoholicBeverages` | Alkoholische Getränke | cumulative | count |
-| `electrodermalActivity` | Elektrodermale Aktivität | discrete | symbol (µS) |
-| `forcedExpiratoryVolume1` | Einsekundenkapazität (FEV1) | discrete | symbol (l) |
-| `forcedVitalCapacity` | Forcierte Vitalkapazität | discrete | symbol (l) |
-| `peakExpiratoryFlowRate` | Peak-Flow | discrete | symbol (l/min) |
-| `inhalerUsage` | Inhalator-Anwendungen | cumulative | count |
-| `numberOfTimesFallen` | Stürze | cumulative | count |
-| `peripheralPerfusionIndex` | Perfusionsindex | discrete | percent |
-| `appleSleepingBreathingDisturbances` | Atemstörungen im Schlaf | discrete | decimal |
-| `environmentalAudioExposure` | Umgebungslautstärke | discrete | symbol (dB) |
-| `headphoneAudioExposure` | Kopfhörerlautstärke | discrete | symbol (dB) |
-| `environmentalSoundReduction` | Geräuschreduzierung | discrete | symbol (dB) |
-| `uvExposure` | UV-Belastung | discrete | decimal |
+| `height` | Height (German: Größe) | discrete | height |
+| `bodyMass` | Weight (German: Gewicht) | discrete | weight |
+| `bodyMassIndex` | Body mass index (German: Body-Mass-Index) | discrete | decimal |
+| `leanBodyMass` | Lean body mass (German: Fettfreie Körpermasse) | discrete | weight |
+| `bodyFatPercentage` | Body fat percentage (German: Körperfettanteil) | discrete | percent |
+| `waistCircumference` | Waist circumference (German: Taillenumfang) | discrete | length |
+| `bodyTemperature` | Body temperature (German: Körpertemperatur) | discrete | temperature |
+| `basalBodyTemperature` | Basal body temperature (German: Basaltemperatur) | discrete | temperature |
+| `appleSleepingWristTemperature` | Sleeping wrist temperature (German: Handgelenktemperatur im Schlaf) | discrete | temperature |
 
-**Ernährung**
+**Heart and vitals**
 
 | Type | | Aggregation | Display |
 |---|---|---|---|
-| `dietaryEnergyConsumed` | Nahrungsenergie | cumulative | energy |
-| `dietaryWater` | Wasser | cumulative | water |
-| `dietaryCaffeine` | Koffein | cumulative | symbol (mg) |
+| `heartRate` | Heart rate (German: Herzfrequenz) | discrete | symbol (/min) |
+| `restingHeartRate` | Resting heart rate (German: Ruhepuls) | discrete | symbol (/min) |
+| `walkingHeartRateAverage` | Walking heart rate average (German: Gehpuls) | discrete | symbol (/min) |
+| `heartRateVariabilitySDNN` | Heart rate variability (German: Herzfrequenzvariabilität) | discrete | symbol (ms) |
+| `heartRateVariabilityRMSSD` | Heart rate variability (RMSSD) (German: Herzfrequenzvariabilität (RMSSD)) | discrete | symbol (ms) |
+| `heartRateRecoveryOneMinute` | Cardio recovery (German: Herzfrequenzerholung) | discrete | symbol (/min) |
+| `atrialFibrillationBurden` | AFib history (German: Vorhofflimmern-Anteil) | discrete | percent |
+| `oxygenSaturation` | Blood oxygen (German: Blutsauerstoff) | discrete | percent |
+| `respiratoryRate` | Respiratory rate (German: Atemfrequenz) | discrete | symbol (/min) |
+| `bloodPressureSystolic` | Blood pressure (systolic) (German: Blutdruck (systolisch)) | discrete | symbol (mmHg) |
+| `bloodPressureDiastolic` | Blood pressure (diastolic) (German: Blutdruck (diastolisch)) | discrete | symbol (mmHg) |
+| `bloodGlucose` | Blood glucose (German: Blutzucker) | discrete | symbol (mg/dl) |
+| `insulinDelivery` | Insulin delivery (German: Insulin) | cumulative | symbol (IE) |
+| `bloodAlcoholContent` | Blood alcohol content (German: Blutalkohol) | discrete | percent |
+| `numberOfAlcoholicBeverages` | Alcoholic drinks (German: Alkoholische Getränke) | cumulative | count |
+| `electrodermalActivity` | Electrodermal activity (German: Elektrodermale Aktivität) | discrete | symbol (µS) |
+| `forcedExpiratoryVolume1` | Forced expiratory volume (FEV1) (German: Einsekundenkapazität (FEV1)) | discrete | symbol (l) |
+| `forcedVitalCapacity` | Forced vital capacity (German: Forcierte Vitalkapazität) | discrete | symbol (l) |
+| `peakExpiratoryFlowRate` | Peak expiratory flow (German: Peak-Flow) | discrete | symbol (l/min) |
+| `inhalerUsage` | Inhaler usage (German: Inhalator-Anwendungen) | cumulative | count |
+| `numberOfTimesFallen` | Falls (German: Stürze) | cumulative | count |
+| `peripheralPerfusionIndex` | Perfusion index (German: Perfusionsindex) | discrete | percent |
+| `appleSleepingBreathingDisturbances` | Breathing disturbances (German: Atemstörungen im Schlaf) | discrete | decimal |
+| `environmentalAudioExposure` | Environmental sound levels (German: Umgebungslautstärke) | discrete | symbol (dB) |
+| `headphoneAudioExposure` | Headphone audio levels (German: Kopfhörerlautstärke) | discrete | symbol (dB) |
+| `environmentalSoundReduction` | Environmental sound reduction (German: Geräuschreduzierung) | discrete | symbol (dB) |
+| `uvExposure` | UV exposure (German: UV-Belastung) | discrete | decimal |
+
+**Nutrition**
+
+| Type | | Aggregation | Display |
+|---|---|---|---|
+| `dietaryEnergyConsumed` | Dietary energy (German: Nahrungsenergie) | cumulative | energy |
+| `dietaryWater` | Water (German: Wasser) | cumulative | water |
+| `dietaryCaffeine` | Caffeine (German: Koffein) | cumulative | symbol (mg) |
 | `dietaryProtein` | Protein | cumulative | symbol (g) |
-| `dietaryCarbohydrates` | Kohlenhydrate | cumulative | symbol (g) |
-| `dietaryFiber` | Ballaststoffe | cumulative | symbol (g) |
-| `dietarySugar` | Zucker | cumulative | symbol (g) |
-| `dietaryFatTotal` | Fett | cumulative | symbol (g) |
-| `dietaryFatSaturated` | Gesättigte Fettsäuren | cumulative | symbol (g) |
-| `dietaryFatMonounsaturated` | Einfach ungesättigte Fettsäuren | cumulative | symbol (g) |
-| `dietaryFatPolyunsaturated` | Mehrfach ungesättigte Fettsäuren | cumulative | symbol (g) |
-| `dietaryCholesterol` | Cholesterin | cumulative | symbol (mg) |
-| `dietarySodium` | Natrium | cumulative | symbol (mg) |
-| `dietaryPotassium` | Kalium | cumulative | symbol (mg) |
+| `dietaryCarbohydrates` | Carbohydrates (German: Kohlenhydrate) | cumulative | symbol (g) |
+| `dietaryFiber` | Fiber (German: Ballaststoffe) | cumulative | symbol (g) |
+| `dietarySugar` | Sugar (German: Zucker) | cumulative | symbol (g) |
+| `dietaryFatTotal` | Total fat (German: Fett) | cumulative | symbol (g) |
+| `dietaryFatSaturated` | Saturated fat (German: Gesättigte Fettsäuren) | cumulative | symbol (g) |
+| `dietaryFatMonounsaturated` | Monounsaturated fat (German: Einfach ungesättigte Fettsäuren) | cumulative | symbol (g) |
+| `dietaryFatPolyunsaturated` | Polyunsaturated fat (German: Mehrfach ungesättigte Fettsäuren) | cumulative | symbol (g) |
+| `dietaryCholesterol` | Cholesterol (German: Cholesterin) | cumulative | symbol (mg) |
+| `dietarySodium` | Sodium (German: Natrium) | cumulative | symbol (mg) |
+| `dietaryPotassium` | Potassium (German: Kalium) | cumulative | symbol (mg) |
 | `dietaryCalcium` | Calcium | cumulative | symbol (mg) |
-| `dietaryIron` | Eisen | cumulative | symbol (mg) |
+| `dietaryIron` | Iron (German: Eisen) | cumulative | symbol (mg) |
 | `dietaryMagnesium` | Magnesium | cumulative | symbol (mg) |
-| `dietaryPhosphorus` | Phosphor | cumulative | symbol (mg) |
-| `dietaryZinc` | Zink | cumulative | symbol (mg) |
-| `dietaryCopper` | Kupfer | cumulative | symbol (mg) |
-| `dietaryManganese` | Mangan | cumulative | symbol (mg) |
-| `dietaryChloride` | Chlorid | cumulative | symbol (mg) |
-| `dietarySelenium` | Selen | cumulative | symbol (µg) |
-| `dietaryIodine` | Jod | cumulative | symbol (µg) |
-| `dietaryChromium` | Chrom | cumulative | symbol (µg) |
-| `dietaryMolybdenum` | Molybdän | cumulative | symbol (µg) |
+| `dietaryPhosphorus` | Phosphorus (German: Phosphor) | cumulative | symbol (mg) |
+| `dietaryZinc` | Zinc (German: Zink) | cumulative | symbol (mg) |
+| `dietaryCopper` | Copper (German: Kupfer) | cumulative | symbol (mg) |
+| `dietaryManganese` | Manganese (German: Mangan) | cumulative | symbol (mg) |
+| `dietaryChloride` | Chloride (German: Chlorid) | cumulative | symbol (mg) |
+| `dietarySelenium` | Selenium (German: Selen) | cumulative | symbol (µg) |
+| `dietaryIodine` | Iodine (German: Jod) | cumulative | symbol (µg) |
+| `dietaryChromium` | Chromium (German: Chrom) | cumulative | symbol (µg) |
+| `dietaryMolybdenum` | Molybdenum (German: Molybdän) | cumulative | symbol (µg) |
 | `dietaryVitaminA` | Vitamin A | cumulative | symbol (µg) |
 | `dietaryVitaminB6` | Vitamin B6 | cumulative | symbol (mg) |
 | `dietaryVitaminB12` | Vitamin B12 | cumulative | symbol (µg) |
@@ -737,101 +737,101 @@ Category types with value texts (listed below) also have:
 | `dietaryThiamin` | Thiamin (B1) | cumulative | symbol (mg) |
 | `dietaryRiboflavin` | Riboflavin (B2) | cumulative | symbol (mg) |
 | `dietaryNiacin` | Niacin (B3) | cumulative | symbol (mg) |
-| `dietaryPantothenicAcid` | Pantothensäure | cumulative | symbol (mg) |
-| `dietaryFolate` | Folat | cumulative | symbol (µg) |
+| `dietaryPantothenicAcid` | Pantothenic acid (German: Pantothensäure) | cumulative | symbol (mg) |
+| `dietaryFolate` | Folate (German: Folat) | cumulative | symbol (µg) |
 | `dietaryBiotin` | Biotin | cumulative | symbol (µg) |
 
 Category types:
 
-**Aktivität und Achtsamkeit**
+**Activity and mindfulness**
 
 | Type | | Value texts |
 |---|---|---|
-| `appleStandHour` | Stehstunden | `gestanden`, `nicht gestanden` |
-| `mindfulSession` | Achtsamkeit | – |
-| `handwashingEvent` | Händewaschen | – |
-| `toothbrushingEvent` | Zähneputzen | – |
+| `appleStandHour` | Stand hours (German: Stehstunden) | `stood`, `not stood` |
+| `mindfulSession` | Mindful minutes (German: Achtsamkeit) | – |
+| `handwashingEvent` | Handwashing (German: Händewaschen) | – |
+| `toothbrushingEvent` | Toothbrushing (German: Zähneputzen) | – |
 
-**Mitteilungen**
-
-| Type | | Value texts |
-|---|---|---|
-| `highHeartRateEvent` | Hohe Herzfrequenz | – |
-| `lowHeartRateEvent` | Niedrige Herzfrequenz | – |
-| `irregularHeartRhythmEvent` | Unregelmäßiger Herzrhythmus | – |
-| `lowCardioFitnessEvent` | Niedrige Cardiofitness | – |
-| `appleWalkingSteadinessEvent` | Gehsicherheit (Mitteilung) | `niedrig`, `sehr niedrig`, `weiterhin niedrig`, `weiterhin sehr niedrig` |
-| `environmentalAudioExposureEvent` | Laute Umgebung | – |
-| `headphoneAudioExposureEvent` | Laute Kopfhörer | – |
-| `sleepApneaEvent` | Atemaussetzer im Schlaf | – |
-| `hypertensionEvent` | Bluthochdruck | – |
-
-**Zyklus**
+**Notifications**
 
 | Type | | Value texts |
 |---|---|---|
-| `menstrualFlow` | Menstruation | `Blutung`, `leicht`, `mittel`, `stark`, `keine` |
-| `intermenstrualBleeding` | Zwischenblutung | – |
-| `infrequentMenstrualCycles` | Seltene Zyklen | – |
-| `irregularMenstrualCycles` | Unregelmäßige Zyklen | – |
-| `persistentIntermenstrualBleeding` | Anhaltende Zwischenblutung | – |
-| `prolongedMenstrualPeriods` | Verlängerte Periode | – |
-| `ovulationTestResult` | Ovulationstest | `negativ`, `LH-Anstieg`, `unklar`, `Östrogenanstieg` |
-| `pregnancyTestResult` | Schwangerschaftstest | `negativ`, `positiv`, `unklar` |
-| `progesteroneTestResult` | Progesterontest | `negativ`, `positiv`, `unklar` |
-| `cervicalMucusQuality` | Zervixschleim | `trocken`, `klebrig`, `cremig`, `wässrig`, `spinnbar` |
-| `sexualActivity` | Sexuelle Aktivität | – |
-| `contraceptive` | Verhütung | `nicht angegeben`, `Implantat`, `Spritze`, `Spirale`, `Vaginalring`, `Pille`, `Pflaster` |
-| `pregnancy` | Schwangerschaft | – |
-| `lactation` | Stillzeit | – |
-| `bleedingAfterPregnancy` | Blutung nach der Schwangerschaft | `Blutung`, `leicht`, `mittel`, `stark`, `keine` |
-| `bleedingDuringPregnancy` | Blutung in der Schwangerschaft | `Blutung`, `leicht`, `mittel`, `stark`, `keine` |
-| `menopausalState` | Menopause | `Menopause`, `Perimenopause`, `keine` |
-| `bleedingAfterMenopause` | Blutung nach der Menopause | `Blutung`, `leicht`, `mittel`, `stark`, `keine` |
+| `highHeartRateEvent` | High heart rate (German: Hohe Herzfrequenz) | – |
+| `lowHeartRateEvent` | Low heart rate (German: Niedrige Herzfrequenz) | – |
+| `irregularHeartRhythmEvent` | Irregular rhythm (German: Unregelmäßiger Herzrhythmus) | – |
+| `lowCardioFitnessEvent` | Low cardio fitness (German: Niedrige Cardiofitness) | – |
+| `appleWalkingSteadinessEvent` | Walking steadiness notification (German: Gehsicherheit (Mitteilung)) | `low`, `very low`, `still low`, `still very low` |
+| `environmentalAudioExposureEvent` | Loud environment (German: Laute Umgebung) | – |
+| `headphoneAudioExposureEvent` | Headphone audio exposure (German: Laute Kopfhörer) | – |
+| `sleepApneaEvent` | Sleep apnea (German: Atemaussetzer im Schlaf) | – |
+| `hypertensionEvent` | Hypertension (German: Bluthochdruck) | – |
 
-**Symptome** – Entries marked as not present are not counted.
+**Cycle tracking**
 
 | Type | | Value texts |
 |---|---|---|
-| `abdominalCramps` | Bauchkrämpfe | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `acne` | Akne | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `appetiteChanges` | Appetitveränderungen | `verändert`, `unverändert`, `weniger`, `mehr` |
-| `bladderIncontinence` | Blasenschwäche | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `bloating` | Blähungen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `breastPain` | Brustschmerzen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `chestTightnessOrPain` | Engegefühl in der Brust | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `chills` | Schüttelfrost | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `constipation` | Verstopfung | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `coughing` | Husten | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `diarrhea` | Durchfall | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `dizziness` | Schwindel | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `drySkin` | Trockene Haut | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `fainting` | Ohnmacht | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `fatigue` | Erschöpfung | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `fever` | Fieber | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `generalizedBodyAche` | Gliederschmerzen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `hairLoss` | Haarausfall | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `headache` | Kopfschmerzen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `heartburn` | Sodbrennen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `hotFlashes` | Hitzewallungen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `lossOfSmell` | Geruchsverlust | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `lossOfTaste` | Geschmacksverlust | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `lowerBackPain` | Schmerzen im unteren Rücken | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `memoryLapse` | Gedächtnislücken | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `moodChanges` | Stimmungsschwankungen | `vorhanden`, `nicht vorhanden` |
-| `nausea` | Übelkeit | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `nightSweats` | Nachtschweiß | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `pelvicPain` | Beckenschmerzen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `rapidPoundingOrFlutteringHeartbeat` | Herzrasen oder -flattern | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `runnyNose` | Laufende Nase | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `shortnessOfBreath` | Kurzatmigkeit | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `sinusCongestion` | Verstopfte Nebenhöhlen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `skippedHeartbeat` | Herzstolpern | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `sleepChanges` | Schlafveränderungen | `vorhanden`, `nicht vorhanden` |
-| `soreThroat` | Halsschmerzen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `vaginalDryness` | Scheidentrockenheit | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `vomiting` | Erbrechen | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
-| `wheezing` | Pfeifende Atmung | `vorhanden`, `nicht vorhanden`, `leicht`, `mittel`, `stark` |
+| `menstrualFlow` | Menstruation | `bleeding`, `light`, `medium`, `heavy`, `none` |
+| `intermenstrualBleeding` | Spotting (German: Zwischenblutung) | – |
+| `infrequentMenstrualCycles` | Infrequent periods (German: Seltene Zyklen) | – |
+| `irregularMenstrualCycles` | Irregular cycles (German: Unregelmäßige Zyklen) | – |
+| `persistentIntermenstrualBleeding` | Persistent spotting (German: Anhaltende Zwischenblutung) | – |
+| `prolongedMenstrualPeriods` | Prolonged periods (German: Verlängerte Periode) | – |
+| `ovulationTestResult` | Ovulation test (German: Ovulationstest) | `negative`, `LH surge`, `indeterminate`, `Estrogen surge` |
+| `pregnancyTestResult` | Pregnancy test (German: Schwangerschaftstest) | `negative`, `positive`, `indeterminate` |
+| `progesteroneTestResult` | Progesterone test (German: Progesterontest) | `negative`, `positive`, `indeterminate` |
+| `cervicalMucusQuality` | Cervical mucus (German: Zervixschleim) | `dry`, `sticky`, `creamy`, `watery`, `egg white` |
+| `sexualActivity` | Sexual activity (German: Sexuelle Aktivität) | – |
+| `contraceptive` | Contraceptives (German: Verhütung) | `unspecified`, `Implant`, `Injection`, `IUD`, `vaginal ring`, `pill`, `Patch` |
+| `pregnancy` | Pregnancy (German: Schwangerschaft) | – |
+| `lactation` | Lactation (German: Stillzeit) | – |
+| `bleedingAfterPregnancy` | Bleeding after pregnancy (German: Blutung nach der Schwangerschaft) | `bleeding`, `light`, `medium`, `heavy`, `none` |
+| `bleedingDuringPregnancy` | Bleeding during pregnancy (German: Blutung in der Schwangerschaft) | `bleeding`, `light`, `medium`, `heavy`, `none` |
+| `menopausalState` | Menopause | `Menopause`, `Perimenopause`, `none` |
+| `bleedingAfterMenopause` | Bleeding after menopause (German: Blutung nach der Menopause) | `bleeding`, `light`, `medium`, `heavy`, `none` |
+
+**Symptoms** – Entries marked as not present are not counted.
+
+| Type | | Value texts |
+|---|---|---|
+| `abdominalCramps` | Abdominal cramps (German: Bauchkrämpfe) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `acne` | Acne (German: Akne) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `appetiteChanges` | Appetite changes (German: Appetitveränderungen) | `changed`, `no change`, `decreased`, `increased` |
+| `bladderIncontinence` | Bladder incontinence (German: Blasenschwäche) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `bloating` | Bloating (German: Blähungen) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `breastPain` | Breast pain (German: Brustschmerzen) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `chestTightnessOrPain` | Chest tightness or pain (German: Engegefühl in der Brust) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `chills` | Chills (German: Schüttelfrost) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `constipation` | Constipation (German: Verstopfung) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `coughing` | Coughing (German: Husten) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `diarrhea` | Diarrhea (German: Durchfall) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `dizziness` | Dizziness (German: Schwindel) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `drySkin` | Dry skin (German: Trockene Haut) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `fainting` | Fainting (German: Ohnmacht) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `fatigue` | Fatigue (German: Erschöpfung) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `fever` | Fever (German: Fieber) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `generalizedBodyAche` | Body and muscle aches (German: Gliederschmerzen) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `hairLoss` | Hair loss (German: Haarausfall) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `headache` | Headache (German: Kopfschmerzen) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `heartburn` | Heartburn (German: Sodbrennen) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `hotFlashes` | Hot flashes (German: Hitzewallungen) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `lossOfSmell` | Loss of smell (German: Geruchsverlust) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `lossOfTaste` | Loss of taste (German: Geschmacksverlust) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `lowerBackPain` | Lower back pain (German: Schmerzen im unteren Rücken) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `memoryLapse` | Memory lapse (German: Gedächtnislücken) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `moodChanges` | Mood changes (German: Stimmungsschwankungen) | `present`, `not present` |
+| `nausea` | Nausea (German: Übelkeit) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `nightSweats` | Night sweats (German: Nachtschweiß) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `pelvicPain` | Pelvic pain (German: Beckenschmerzen) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `rapidPoundingOrFlutteringHeartbeat` | Rapid, pounding or fluttering heartbeat (German: Herzrasen oder -flattern) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `runnyNose` | Runny nose (German: Laufende Nase) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `shortnessOfBreath` | Shortness of breath (German: Kurzatmigkeit) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `sinusCongestion` | Sinus congestion (German: Verstopfte Nebenhöhlen) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `skippedHeartbeat` | Skipped heartbeat (German: Herzstolpern) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `sleepChanges` | Sleep changes (German: Schlafveränderungen) | `present`, `not present` |
+| `soreThroat` | Sore throat (German: Halsschmerzen) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `vaginalDryness` | Vaginal dryness (German: Scheidentrockenheit) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `vomiting` | Vomiting (German: Erbrechen) | `present`, `not present`, `mild`, `moderate`, `severe` |
+| `wheezing` | Wheezing (German: Pfeifende Atmung) | `present`, `not present`, `mild`, `moderate`, `severe` |
 
 Not available:
 

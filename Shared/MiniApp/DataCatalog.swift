@@ -75,6 +75,7 @@ public struct HealthType: Hashable, Sendable {
     public var id: String
     public var identifier: String
     public var title: String
+    public var germanAlias: String?
     public var sample: Sample
     public var display: DataDisplay
     public var symbol: String?
@@ -108,6 +109,7 @@ public struct AggregationSpec: Hashable, Sendable {
 
 public struct SourceTitle: Hashable, Sendable {
     public var title: String
+    public var germanAlias: String?
     public var noData: String?
 }
 

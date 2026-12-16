@@ -142,7 +142,7 @@ function swiftType(type) {
     : `.category(countValues: ${swiftOptional(type.countValues, swiftInts)}, ignoreValues: ${swiftInts(type.ignoreValues ?? [])}, ` +
       `hasValueTexts: ${Boolean(type.values)})`;
   const prefix = type.aggregation ? "HKQuantityTypeIdentifier" : "HKCategoryTypeIdentifier";
-  return `        HealthType(id: ${swiftString(type.id)}, identifier: ${swiftString(identifier(type, prefix))}, title: ${swiftString(type.title)},\n` +
+  return `        HealthType(id: ${swiftString(type.id)}, identifier: ${swiftString(identifier(type, prefix))}, title: ${swiftString(type.title)}, germanAlias: ${swiftOptional(type.germanAlias)},\n` +
     `                   sample: ${sample}, display: .${type.display ?? "count"}, symbol: ${swiftOptional(type.symbol)}),`;
 }
 
@@ -165,7 +165,7 @@ ${source.sources.flatMap((entry) => entry.keys.map((binding) =>
     ]
 
     static let sourceTitles: [String: SourceTitle] = ${swiftDictionary(source.sources.map((entry) =>
-  `${swiftString(entry.source)}: SourceTitle(title: ${swiftString(entry.title)}, noData: ${swiftOptional(entry.noData)})`))}
+  `${swiftString(entry.source)}: SourceTitle(title: ${swiftString(entry.title)}, germanAlias: ${swiftOptional(entry.germanAlias)}, noData: ${swiftOptional(entry.noData)})`))}
 
     static let cumulativeAggregations: [AggregationSpec] = [
 ${swiftAggregations("cumulative")}
@@ -205,7 +205,7 @@ const namesProperty = (type) => lowerFirst(type.replace(/^HK/, "").replace(/\./g
 const healthKitNames = `// Generated from docs/data-bindings.json by scripts/generate-bindings.mjs. Do not edit.
 import HealthKit
 
-/// German texts for HealthKit values, keyed by HealthKit's own enums so the compiler checks every name.
+/// Display texts for HealthKit values, keyed by HealthKit's own enums so the compiler checks every name.
 enum HealthKitNames {
 ${names.map(([type, values]) => `    static let ${namesProperty(type)}: [${type}: String] = ${swiftDictionary(
   Object.entries(values).map(([name, text]) => `${type}.${name}: ${swiftString(text)}`), "        ")}`).join("\n\n")}
@@ -214,7 +214,7 @@ ${names.filter(([type]) => actionNameTables.has(type)).map(([type, values]) =>
   `    /// The values mini-app actions name, by their case name.\n    static let ${namesProperty(type)}ByName: [String: ${type}] = ${swiftDictionary(
   Object.keys(values).map((name) => `${swiftString(name)}: ${type}.${name}`), "        ")}`).join("\n\n")}
 
-    /// The German text of a category sample's value, for \`health.<type>.latestValue\`.
+    /// The display text of a category sample's value, for \`health.<type>.latestValue\`.
     static func categoryValueText(typeID: String, value: Int) -> String? {
         switch typeID {
 ${Object.entries(Object.groupBy(categoryTypes.filter((type) => type.values), (type) => type.values)).map(([table, types]) =>
@@ -275,14 +275,15 @@ function valueTexts(type, group) {
   const table = type.values ?? group.values;
   return table ? Object.values(source.healthKitNames[table]).map(code).join(", ") : "–";
 }
+const withAlias = (entry) => entry.germanAlias && entry.germanAlias !== entry.title ? `${entry.title} (German: ${entry.germanAlias})` : entry.title;
 function typeTable(groups, quantity) {
   return groups.map((group) => [
     `**${group.group}**${group.summary ? ` – ${group.summary}` : ""}`,
     "",
     quantity ? "| Type | | Aggregation | Display |\n|---|---|---|---|" : "| Type | | Value texts |\n|---|---|---|",
     ...group.types.map((type) => quantity
-      ? `| ${code(type.id)} | ${type.title} | ${type.aggregation} | ${type.display}${type.symbol ? ` (${cell(type.symbol)})` : ""} |`
-      : `| ${code(type.id)} | ${type.title} | ${valueTexts(type, group)} |`),
+      ? `| ${code(type.id)} | ${withAlias(type)} | ${type.aggregation} | ${type.display}${type.symbol ? ` (${cell(type.symbol)})` : ""} |`
+      : `| ${code(type.id)} | ${withAlias(type)} | ${valueTexts(type, group)} |`),
   ].join("\n")).join("\n\n");
 }
 
@@ -294,7 +295,7 @@ device's region, \`{key:duration}\` shows seconds as hours and minutes.
 |---|---|
 ${Object.entries(source.displays).map(([name, text]) => `| ${code(name)} | ${text} |`).join("\n")}
 
-${source.sources.map((entry) => `### ${entry.title}
+${source.sources.map((entry) => `### ${withAlias(entry)}
 
 ${entry.summary ? `${entry.summary}\n\n` : ""}${keyTable(entry.keys)}`).join("\n\n")}
 

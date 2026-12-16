@@ -102,10 +102,32 @@ struct CompactPromptTests {
         ("Ich esse gesund – zeig meine Schritte", ["dietaryEnergyConsumed", "dietaryProtein", "steps"]),
         ("Heart rate after eating", ["heartRate", "restingHeartRate"]),
         ("Wie viele Kalorien habe ich beim Laufen verbrannt?", ["activeEnergyBurned"]),
+        ("Zeig meine Übelkeit", ["nausea"]),
+        ("Show my nausea", ["nausea"]),
     ])
     func namesTheRequestedTypes(request: String, expected: [String]) {
         let named = prompt.namedTypes(in: request)
         #expect(Array(named.prefix(expected.count)) == expected, "\(request): \(named)")
+    }
+
+    @Test(arguments: [
+        ("Zeig mir Atemstörungen im Schlaf und Umgebungslautstärke", ["sleep", "appleSleepingBreathingDisturbances", "environmentalAudioExposure", "sleepApneaEvent", "appleSleepingWristTemperature"]),
+        ("Herzfrequenz, Ruhepuls und HRV", ["heartRate", "restingHeartRate", "heartRateVariabilitySDNN", "highHeartRateEvent", "lowHeartRateEvent"]),
+        ("Mein Körperfettanteil und Taillenumfang", ["bodyFatPercentage", "waistCircumference"]),
+        ("Zeig meine Gehgeschwindigkeit und Schrittlänge", ["steps", "walkingSpeed", "walkingStepLength", "runningStrideLength"]),
+        ("Kopfschmerzen und Übelkeit diese Woche", ["headache", "nausea"]),
+        ("Wie viel Koffein und Zucker hatte ich?", ["dietaryCaffeine", "dietarySugar"]),
+        ("Blutdruck und Blutsauerstoff", ["bloodPressureSystolic", "bloodPressureDiastolic", "oxygenSaturation"]),
+        ("Zeit im Tageslicht und Stehzeit", ["timeInDaylight", "appleStandTime"]),
+        ("Bau mir eine Test-App für meinen Schlaf", ["sleep", "sleepApneaEvent", "appleSleepingWristTemperature", "appleSleepingBreathingDisturbances"]),
+        ("Falls vorhanden, zeig mir meine Schritte", ["steps", "stepCount"]),
+        ("Show my weight over time", ["bodyMass"]),
+        ("Show my headache and nausea", ["headache", "nausea"]),
+        ("Zeig mein Gewicht für zwei Profile", ["bodyMass"]),
+        ("Show me a weight chart for spotting trends", ["bodyMass"]),
+    ])
+    func namesTheSameTypesAsTheGermanTitlesDid(request: String, expected: [String]) {
+        #expect(prompt.namedTypes(in: request) == expected, "\(request)")
     }
 
     @Test(arguments: ["Zeig mir bitte wie lange ich letzte Nacht geschlafen habe", "Gewicht und BMI im Verlauf",

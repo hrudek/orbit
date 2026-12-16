@@ -169,7 +169,7 @@ struct MiniAppPrompt: Sendable {
         the data keys in the "Data keys" section of the format description: its fixed keys and \
         health.<type>.<aggregation> for the listed types and their aggregations. List every data key a layout reads in \
         dataBindings (date.now may be omitted; state.<name> keys are declared in state instead).
-        - Write all user-visible text in English. Never hard-code numbers, units or dates that should follow the device: \
+        - Write all user-visible text in the language of the request. Never hard-code numbers, units or dates that should follow the device: \
         use template formats such as {health.steps.today:number}, {health.distanceWalkingRunning.today:unit}, \
         {health.sleep.asleep:duration} or {date.now:weekday}. Values with a unit take the unit format.
         - When the request asks to log, track, count, tick off, note or remind, use interactive components with actions \
@@ -206,7 +206,7 @@ struct MiniAppPrompt: Sendable {
         - The manifest must validate against the JSON Schema below: formatVersion 2, no web, no layout, no state. Use \
         only read-only components and only the data keys in the "Data keys" section of the format description. List \
         every data key a widget reads in dataBindings (date.now may be omitted).
-        - Write all user-visible text in English. Never hard-code numbers, units or dates that should follow the device: \
+        - Write all user-visible text in the language of the request. Never hard-code numbers, units or dates that should follow the device: \
         use template formats such as {health.steps.today:number} or {date.now:weekday}.
         - Include systemSmall, and systemMedium, accessoryRectangular or accessoryCircular when they fit the data.
         - Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
@@ -243,7 +243,7 @@ struct MiniAppPrompt: Sendable {
         - Set "widgets": {}: this app has no widgets. dataBindings lists "calendar.today.count" when the page reads \
         the calendar, "reminders.open.count" when it reads or writes reminders and every Health key it reads; \
         orbit.executor needs no entry.
-        - Write all user-visible text in English. Format dates and numbers with Intl or toLocale* and the device locale \
+        - Write all user-visible text in the language of the request. Format dates and numbers with Intl or toLocale* and the device locale \
         (pass undefined), never a fixed locale such as "de-DE".
         - If the request needs iPhone data the page cannot reach (location, contacts, logging to Health …), do not build a \
         manifest and do not fake the data: call the report_missing_data tool if it is available, otherwise reply with \
@@ -410,7 +410,7 @@ struct MiniAppPrompt: Sendable {
     - [ ] One column at 393 px, the width used when unfolded; nothing scrolls sideways, touch targets 44 px, text 13 px \
     or larger.
     - [ ] Data from orbit.data, then orbit.executor; localStorage only for the app's own entries; nothing invented.
-    - [ ] Loading, empty, denied and error states in English; dates and numbers in the device locale.
+    - [ ] Loading, empty, denied and error states in the language of the request; dates and numbers in the device locale.
     - [ ] Every action is a visible button or control; nothing depends on hover or swipe.
     """
 
