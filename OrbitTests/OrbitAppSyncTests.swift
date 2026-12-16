@@ -4,7 +4,7 @@ import Testing
 final class FakeAppsServer: ExecutorToolCalling, @unchecked Sendable {
     struct Version {
         var id: String
-        var commit: String
+        var commit: String?
         var files: [ExecutorSourceFile]
     }
 
@@ -28,6 +28,8 @@ final class FakeAppsServer: ExecutorToolCalling, @unchecked Sendable {
     private var counter = 0
     var failBefore: [String: ExecutorError] = [:]
     var loseAnswer: Set<String> = []
+    /// Like Executor, a deploy of files records no source commit.
+    var fileDeploysRecordNoCommit = false
 
     func call(_ path: String, input: JSONValue) async throws -> ExecutorToolResult {
         try lock.withLock {
@@ -92,7 +94,8 @@ final class FakeAppsServer: ExecutorToolCalling, @unchecked Sendable {
             apps[index].commit = nextCommit()
         }
         counter += 1
-        let version = Version(id: "dpl_\(counter)", commit: apps[index].commit, files: apps[index].files)
+        let commit = files != nil && fileDeploysRecordNoCommit ? nil : apps[index].commit
+        let version = Version(id: "dpl_\(counter)", commit: commit, files: apps[index].files)
         apps[index].versions.append(version)
         apps[index].active = version.id
         return version
@@ -125,7 +128,8 @@ final class FakeAppsServer: ExecutorToolCalling, @unchecked Sendable {
             let app = apps[try index(input)]
             let id = input["query"]?["version"]?.string ?? app.active
             guard let version = app.versions.first(where: { $0.id == id }) else { throw ExecutorError.server(404) }
-            return ["id": .string(version.id), "sourceCommit": .string(version.commit), "files": .array(version.files.map(\.json))]
+            return ["id": .string(version.id), "sourceCommit": version.commit.map(JSONValue.string) ?? .null,
+                    "files": .array(version.files.map(\.json))]
         case Tool.commit:
             let index = try index(input)
             guard input["body"]?["expected"]?.string == apps[index].commit else {
@@ -139,7 +143,7 @@ final class FakeAppsServer: ExecutorToolCalling, @unchecked Sendable {
             let files = input["body"]?["files"] != nil ? try ExecutorSourceFile.files(input["body"]?["files"]) : nil
             if let commit = input["body"]?["commit"]?.string, commit != apps[index].commit { throw ExecutorError.server(409) }
             let version = deployLocked(index: index, files: files)
-            return ["app": apps[index].json, "version": ["id": .string(version.id), "sourceCommit": .string(version.commit)]]
+            return ["app": apps[index].json, "version": ["id": .string(version.id), "sourceCommit": version.commit.map(JSONValue.string) ?? .null]]
         case Tool.versions:
             return .array(apps[try index(input)].versions.reversed().map { ["id": .string($0.id), "createdAt": "2026-12-15", "fileCount": .int($0.files.count)] })
         case Tool.activate:
@@ -396,6 +400,53 @@ struct OrbitPublishTests {
         #expect(draft.blocked == .changedElsewhere)
         #expect(await phone.publisher().resumeAll().isEmpty)
         #expect(phone.server.calls.filter { $0 == ExecutorAppsClient.Tool.commit }.isEmpty)
+    }
+
+    @Test func anEditOfAnAppDeployedFromFilesBuildsOnTheWorkingSource() async throws {
+        let phone = FakePhone()
+        phone.server.fileDeploysRecordNoCommit = true
+        let (installed, orbitID) = try await installedWithWidgets(phone)
+        #expect(installed.install.sourceCommit == nil)
+        var edited = try FakePhone.webApp(html: "<!DOCTYPE html><html><body><p>2</p></body></html>")
+        edited.id = orbitID
+        let result = try await phone.publisher().publishEdit(edited, orbitID: orbitID)
+        #expect(result.manifest.web?.html.contains("<p>2</p>") == true)
+        #expect(result.install.sourceCommit != nil)
+        #expect(phone.operations.all().isEmpty)
+    }
+
+    @Test func anEditOfAnAppDeployedFromOtherFilesKeepsADraft() async throws {
+        let phone = FakePhone()
+        phone.server.fileDeploysRecordNoCommit = true
+        let (_, orbitID) = try await installedWithWidgets(phone)
+        phone.server.commitOnly(slug: "orbit-water", files: try FakePhone.package(FakePhone.webApp(name: "Other")))
+        var edited = try FakePhone.webApp()
+        edited.id = orbitID
+        await #expect(throws: OrbitPublishError.changedElsewhere) { try await phone.publisher().publishEdit(edited, orbitID: orbitID) }
+        #expect(phone.operations.all().first?.blocked == .changedElsewhere)
+        #expect(phone.server.calls.filter { $0 == ExecutorAppsClient.Tool.commit }.isEmpty)
+    }
+
+    @Test func aDraftBlockedByAFileDeployPublishesOnRetry() async throws {
+        let phone = FakePhone()
+        phone.server.fileDeploysRecordNoCommit = true
+        let (installed, orbitID) = try await installedWithWidgets(phone)
+        var edited = try FakePhone.webApp(html: "<!DOCTYPE html><html><body><p>4</p></body></html>")
+        edited.id = orbitID
+        var draft = try phone.publisher().saveDraft(edited, orbitID: orbitID, organization: "hrudek")
+        draft.blocked = .changedElsewhere
+        try phone.operations.save(draft)
+        let result = try await phone.publisher().retry(draft.id)
+        #expect(result.manifest.web?.html.contains("<p>4</p>") == true)
+        #expect(result.install.deploymentID != installed.install.deploymentID)
+    }
+
+    @Test func aNewAppIsDeployedFromItsCommit() async throws {
+        let phone = FakePhone()
+        phone.server.fileDeploysRecordNoCommit = true
+        let installed = try await phone.publisher().publishNew(FakePhone.webApp())
+        let app = try #require(phone.server.apps.first)
+        #expect(installed.install.sourceCommit == app.commit)
     }
 
     @Test func aCommitConflictKeepsADraft() async throws {
