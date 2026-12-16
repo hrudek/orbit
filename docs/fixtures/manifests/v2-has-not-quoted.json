@@ -1,0 +1,23 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-has",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "health.steps.today"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "text",
+          "text": "Schritte",
+          "when": "=has(health.steps.today)"
+        }
+      ]
+    }
+  }
+}

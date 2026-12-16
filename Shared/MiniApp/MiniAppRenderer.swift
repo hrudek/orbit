@@ -35,10 +35,10 @@ public struct MiniAppInlineView: View {
 
     public var body: some View {
         let nodes = node.visibleNodes(in: context)
-        let symbol = nodes.lazy.compactMap { node -> String? in
+        let symbol = nodes.lazy.compactMap { node, context -> String? in
             if case .symbol(let symbol) = node.content { symbol.resolvedName(in: context, isSymbol: SFSymbols.exists) } else { nil }
         }.first
-        let text = nodes.compactMap { node -> String? in
+        let text = nodes.compactMap { node, context -> String? in
             switch node.content {
             case .text(let text): TextTemplate.render(text.text, in: context)
             case .number(let number): context.format(number.value, as: number.format)
@@ -159,6 +159,8 @@ extension MiniAppManifest {
 extension MiniAppColor {
     public func color(tint: Color) -> Color {
         switch self {
+        case .computed:
+            tint
         case .hex(let value):
             Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
         case .named(let name):
@@ -192,9 +194,16 @@ struct NodeView: View {
     let context: DataContext
     @Environment(\.miniAppTint) private var tint
 
+    init(node: MiniAppNode, context: DataContext) {
+        self.node = node.resolvingColors(in: context)
+        self.context = context
+    }
+
     var body: some View {
-        content
-            .modifier(NodeModifiers(node: node, tint: tint))
+        if context.shows(node.when) {
+            content
+                .modifier(NodeModifiers(node: node, tint: tint))
+        }
     }
 
     private var accent: Color {
@@ -253,6 +262,8 @@ struct NodeView: View {
             if let selected = choice.selected(in: context) {
                 AnyView(NodeView(node: selected, context: context))
             }
+        case .repeat(let repeated):
+            RepeatView(repeated: repeated, context: context)
         case .spacer(let spacer):
             Spacer(minLength: spacer.minLength.map { CGFloat($0) })
         case .divider:
@@ -282,8 +293,9 @@ struct NodeView: View {
         }
     }
 
+    /// Only the children that show, so a hidden child leaves no spacing behind.
     private func children(_ stack: MiniAppNode.Stack) -> some View {
-        ForEach(stack.children.indices, id: \.self) { index in
+        ForEach(stack.children.indices.filter { context.shows(stack.children[$0].when) }, id: \.self) { index in
             AnyView(NodeView(node: stack.children[index], context: context))
         }
     }
@@ -291,6 +303,55 @@ struct NodeView: View {
     private func font(_ style: MiniAppTextStyle?, _ weight: MiniAppFontWeight?, design: Font.Design? = nil) -> Font? {
         guard style != nil || weight != nil || design != nil else { return nil }
         return .system(style?.textStyle ?? .body, design: design, weight: weight?.weight)
+    }
+}
+
+/// A row, a column, or a grid of rows of `columns` cells. Every grid cell keeps its place: the cells after the last
+/// item and items whose `when` is false are drawn invisible, so the columns line up.
+private struct RepeatView: View {
+    let repeated: MiniAppNode.Repeat
+    let context: DataContext
+
+    var body: some View {
+        let count = repeated.count(in: context)
+        let spacing = repeated.spacing.map { CGFloat($0) }
+        if let columns = repeated.gridColumns {
+            VStack(alignment: repeated.alignment?.horizontal ?? .center, spacing: (repeated.rowSpacing ?? repeated.spacing).map { CGFloat($0) }) {
+                ForEach(0..<(count + columns - 1) / columns, id: \.self) { row in
+                    HStack(alignment: repeated.alignment?.vertical ?? .center, spacing: spacing) {
+                        ForEach(row * columns..<(row + 1) * columns, id: \.self) { index in
+                            cell(index, count: count)
+                        }
+                    }
+                }
+            }
+        } else if repeated.direction == .vertical {
+            VStack(alignment: repeated.alignment?.horizontal ?? .center, spacing: spacing) { items(count) }
+        } else {
+            HStack(alignment: repeated.alignment?.vertical ?? .center, spacing: spacing) { items(count) }
+        }
+    }
+
+    private func items(_ count: Int) -> some View {
+        ForEach((0..<count).filter { context.with(index: $0).shows(repeated.item.when) }, id: \.self) { index in
+            AnyView(NodeView(node: repeated.item, context: context.with(index: index)))
+        }
+    }
+
+    @ViewBuilder private func cell(_ index: Int, count: Int) -> some View {
+        let context = context.with(index: index)
+        let view = AnyView(NodeView(node: unconditionalItem, context: context))
+        if index < count && context.shows(repeated.item.when) {
+            view
+        } else {
+            view.hidden()
+        }
+    }
+
+    private var unconditionalItem: MiniAppNode {
+        var item = repeated.item
+        item.when = nil
+        return item
     }
 }
 

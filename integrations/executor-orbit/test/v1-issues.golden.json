@@ -1414,7 +1414,7 @@
     "issues": [
       {
         "path": "layout.type",
-        "message": "unknown component type \"carousel\"; use one of vstack, hstack, zstack, text, number, ring, progress, gauge, symbol, icon, shape, switch, spacer, divider, button, quickLog, stepper, toggle, field, form"
+        "message": "unknown component type \"carousel\"; use one of vstack, hstack, zstack, text, number, ring, progress, gauge, symbol, icon, shape, switch, repeat, spacer, divider, button, quickLog, stepper, toggle, field, form"
       }
     ]
   },

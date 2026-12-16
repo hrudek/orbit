@@ -1,0 +1,21 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-computed-color",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "text",
+          "text": "x",
+          "color": "=weekday() == 7 ? 'mauve' : 'red'"
+        }
+      ]
+    }
+  }
+}

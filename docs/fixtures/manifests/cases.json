@@ -416,6 +416,94 @@
       "valid": false,
       "path": "widgets.background.fallback",
       "note": "2.2: no null inside a wallpaper fallback either"
+    },
+    {
+      "file": "v2-format-2-4.json",
+      "valid": true,
+      "note": "2.4: expressions in operands, templates, switch values and when; repeat as a row and as a grid with a computed count"
+    },
+    {
+      "file": "v2-expression-parse-error.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].text",
+      "note": "2.4: an expression in a template must parse"
+    },
+    {
+      "file": "v2-expression-unknown-function.json",
+      "valid": false,
+      "path": "widgets.systemSmall.value",
+      "note": "2.4: unknown functions are parse errors"
+    },
+    {
+      "file": "v2-expression-type-error.json",
+      "valid": false,
+      "path": "widgets.systemSmall.value",
+      "note": "2.4: arithmetic needs numbers"
+    },
+    {
+      "file": "v2-expression-undeclared-key.json",
+      "valid": false,
+      "path": "widgets.systemSmall.value",
+      "note": "2.4: keys in expressions go into dataBindings"
+    },
+    {
+      "file": "v2-when-index-outside-repeat.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].when",
+      "note": "2.4: index is only defined inside a repeat item"
+    },
+    {
+      "file": "v2-repeat-count-out-of-range.json",
+      "valid": false,
+      "path": "widgets.systemSmall.count",
+      "note": "2.4: a repeat draws 1 to 60 items"
+    },
+    {
+      "file": "v2-repeat-too-many-components.json",
+      "valid": false,
+      "path": "widgets.systemSmall",
+      "note": "2.4: a computed count counts as 60 items toward the 400 components"
+    },
+    {
+      "file": "v2-switch-missing.json",
+      "valid": true,
+      "note": "2.4: a switch draws missing when its value has no data; has() tells whether a key has data"
+    },
+    {
+      "file": "v2-switch-bad-missing.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].missing.text",
+      "note": "2.4: a switch's missing component is checked like a case"
+    },
+    {
+      "file": "v2-has-undeclared-key.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].when",
+      "note": "2.4: has() reads a key that dataBindings must declare"
+    },
+    {
+      "file": "v2-has-not-quoted.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].when",
+      "note": "2.4: has() takes a data key in quotes"
+    },
+    {
+      "file": "v2-computed-color-bad-literal.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].color",
+      "note": "2.4: a computed color returns color names or #RRGGBB"
+    },
+    {
+      "file": "v2-computed-tint.json",
+      "valid": false,
+      "path": "tint",
+      "note": "2.4: tint stays a fixed color"
+    },
+    {
+      "file": "v2-switch-missing-null.json",
+      "valid": false,
+      "path": "widgets.systemSmall.children[0].missing",
+      "note": "2.4: a switch missing is never null, like default"
     }
   ],
   "generated": [

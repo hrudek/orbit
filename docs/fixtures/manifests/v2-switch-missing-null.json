@@ -1,0 +1,28 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-switch-missing",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "health.steps.today"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "switch",
+          "value": "health.steps.today",
+          "cases": {
+            "0": {
+              "type": "divider"
+            }
+          },
+          "missing": null
+        }
+      ]
+    }
+  }
+}

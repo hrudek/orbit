@@ -1,5 +1,5 @@
 import catalog from "./catalog.json" with { type: "json" };
-import { template, type Data } from "./data.js";
+import { operand, template } from "./data.js";
 import { contrast, type Finding } from "./findings.js";
 import { advance, decompress, glyphs, width } from "./font.js";
 import { align, type Box, type Fill, type Rect } from "./layout.js";
@@ -16,7 +16,7 @@ const icon = (name: string): Record<string, Layer[]> | undefined => Object.hasOw
 const centerX = (r: Rect) => r.x + r.w / 2;
 const centerY = (r: Rect) => r.y + r.h / 2;
 
-export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint: string, data: Data,
+export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint: string,
                      findings: Finding[], accessory: boolean, circular: boolean) {
   const canvas = raster(bounds.w, bounds.h);
   const corner = circular ? bounds.w / 2 : accessory ? 0 : 22;
@@ -85,7 +85,7 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
     if (node.background) canvas.rect(box, node.cornerRadius ?? 0, paint(node.background, box), opacity);
     if (box.text) text(box, fg, opacity);
     if (node.type === "icon") {
-      const name = template(data, node.name!);
+      const name = template(box.data, node.name!);
       const variants = icon(name) ?? icon(node.fallback ?? "question") ?? icon("question")!;
       const layers = variants[node.weight ?? "regular"] ?? variants.regular ?? variants.fill;
       const ink = tally();
@@ -110,7 +110,10 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
       canvas.rect(inner, Math.max(0, radius - inset), node.fill ? paint(node.fill, shape) : fg, opacity);
     }
     if (["progress", "ring", "gauge"].includes(node.type)) {
-      const value = (key: string | number) => typeof key === "number" ? key : Number(data[key]);
+      const value = (key: string | number) => {
+        const found = operand(box.data, key);
+        return typeof found === "number" ? found : NaN;
+      };
       const goal = value(node.goal!);
       const fraction = goal > 0 ? Math.max(0, Math.min(1, value(node.value!) / goal)) : 0;
       const ink = node.color ? fg : accent;
