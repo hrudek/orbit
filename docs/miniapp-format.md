@@ -233,7 +233,7 @@ truncating), `monospacedDigit` (`true` gives every digit the same width, so colu
 and `design` (`default`, `rounded`, `monospaced`, `serif`). `number` also takes `size` (6 to 120 points).
 
 ```json
-{ "type": "text", "text": "{weather.condition}", "size": 13, "weight": "semibold", "minScale": 0.8, "lineLimit": 1 }
+{ "type": "text", "text": "{weather.condition}", "size": 13, "weight": "semibold", "minScale": 0.9, "lineLimit": 1 }
 ```
 
 ### Symbols

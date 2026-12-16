@@ -28,7 +28,8 @@ struct FormatRevision23Tests {
     @Test func theCatppuccinWeatherWidgetDecodesValidatesAndRoundTrips() throws {
         let manifest = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/weather.miniapp.json")))
         #expect(MiniAppValidator.issues(in: manifest).isEmpty)
-        guard case .vstack(let medium)? = manifest.widgets.systemMedium?.content,
+        guard case .zstack(let root)? = manifest.widgets.systemMedium?.content,
+              case .vstack(let medium) = root.children[0].content,
               case .hstack(let strip) = medium.children[2].content,
               case .vstack(let column) = strip.children[0].content,
               case .text(let time) = column.children[0].content,

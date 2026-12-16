@@ -14,8 +14,7 @@
     "calendar.next.location",
     "weather.symbol",
     "weather.temperature",
-    "weather.high",
-    "weather.low"
+    "weather.condition"
   ],
   "widgets": {
     "accessoryCircular": {"type": "gauge", "value": "health.steps.today", "goal": "health.steps.goal", "symbol": "figure.walk"},
@@ -30,18 +29,18 @@
           "spacing": 4,
           "children": [
             {"type": "icon", "name": "calendar-blank", "weight": "fill", "size": 15},
-            {"type": "text", "text": "{calendar.next.start:weekday} {calendar.next.start:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.8}
+            {"type": "text", "text": "{calendar.next.start:weekday} {calendar.next.start:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9}
           ]
         },
-        {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.8},
-        {"type": "text", "text": "{calendar.next.location}", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "minScale": 0.8}
+        {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.9},
+        {"type": "text", "text": "{calendar.next.location}", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "minScale": 0.9}
       ]
     },
     "accessoryInline": {
       "type": "hstack",
       "children": [
         {"type": "symbol", "name": "{weather.symbol}", "fallback": "cloud"},
-        {"type": "text", "text": "{weather.temperature:number}° · H: {weather.high:number}° T: {weather.low:number}°"}
+        {"type": "text", "text": "{weather.temperature:number}° {weather.condition}"}
       ]
     }
   }

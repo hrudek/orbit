@@ -23,15 +23,18 @@ struct FormatRevision22Tests {
         let manifest = try Self.weather()
         #expect(MiniAppValidator.issues(in: manifest).isEmpty)
         #expect(manifest.widgets.background == .color(.hex(0x1E1E2E)))
-        guard case .vstack(let medium)? = manifest.widgets.systemMedium?.content,
+        guard case .zstack(let root)? = manifest.widgets.systemMedium?.content,
+              case .vstack(let medium) = root.children[0].content,
               case .hstack(let top) = medium.children[0].content,
               case .vstack(let now) = top.children[0].content,
               case .text(let temperature) = now.children[1].content,
-              case .hstack(let inline)? = manifest.widgets.accessoryInline?.content,
+              case .zstack(let inlineRoot)? = manifest.widgets.accessoryInline?.content,
+              case .hstack(let inline) = inlineRoot.children[0].content,
               case .symbol(let symbol) = inline.children[0].content else {
             Issue.record("unexpected layout")
             return
         }
+        #expect(root.children.map { $0.when?.source } == ["=has('weather.temperature')", "=not has('weather.temperature')"])
         #expect(temperature.size == 28 && temperature.weight == .regular)
         #expect(symbol.templateKey == "weather.symbol" && symbol.fallback == "cloud")
         #expect(try MiniAppManifest.decode(manifest.encoded()) == manifest)
