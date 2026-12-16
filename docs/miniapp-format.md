@@ -21,6 +21,8 @@ values the decoder ignored are only caught by the schema, except the options sin
 (`background`, `cornerRadius`, text and number `size`, symbol `renderingMode`, `colors` and `fallback`,
 `expand`, `frame`, `fixedSize`, `layoutPriority`, `offset`, `opacity`, `minScale`, `monospacedDigit`,
 `design`, and the `icon`, `shape` and `switch` options): the validator reports those as unreadable.
+A component tree, the `layout` or one widget family, nests at most 12 levels and holds at most 400
+components; both validators and the widget preview reject larger ones.
 
 ## Manifest
 
@@ -203,9 +205,9 @@ Revision 2.3 adds SwiftUI's layout modifiers to every component. All are optiona
 | Field | Values | |
 |---|---|---|
 | `expand` | `true`, `false`, `"horizontal"`, `"vertical"` | Fill the available width and height, or one of them (the axes since 2.3). |
-| `frame` | `{ "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "alignment" }` | SwiftUI `.frame`: 0 to 2000 points each; `maxWidth` and `maxHeight` also `"infinity"`. `alignment` places the content in the frame (default `center`). |
+| `frame` | `{ "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "alignment" }` | SwiftUI `.frame`: 0 to 2000 points each; `maxWidth` and `maxHeight` also `"infinity"`; a minimum must not be above its maximum. `alignment` places the content in the frame (default `center`). |
 | `fixedSize` | `true`, `"horizontal"`, `"vertical"` | Take the ideal size on that axis instead of the offered one: text never truncates or wraps there. |
-| `layoutPriority` | -10 to 10 | Siblings with a higher priority get their space first (default 0). |
+| `layoutPriority` | -10 to 10 | Siblings with a higher priority get their space first (default 0). A `switch` without its own passes on the priority of its drawn case. |
 | `offset` | `{ "x", "y" }` | Move the drawn component by points without changing the layout. |
 | `opacity` | 0 to 1 | |
 
@@ -258,10 +260,10 @@ take separate colors.
   `weather.sunset`. Or exactly `{key}` for a data key whose values are icon names, such as
   `weather.icon` and `weather.hour1.icon` … `weather.hour6.icon` (the [Data keys](#data-keys) tables mark
   them "text (icon)"); the key goes into `dataBindings`.
-- `weight`: `thin`, `light`, `regular` (default), `bold`, `fill`, `duotone` for Phosphor icons. Weather
-  glyphs have only `fill`, which they use without asking.
-- `colors`: layer role to [color](#colors). Phosphor icons have one role, `main` (a `duotone` icon's
-  light layer is `main` at 20 % opacity). Weather glyph layers have the roles `cloud`, `sun`, `moon`,
+- `weight`: `regular` (default), `bold` or `fill` for Phosphor icons. `thin`, `light` and `duotone`
+  are accepted for older apps and drawn as `regular`. Weather glyphs have only `fill`, which they use
+  without asking.
+- `colors`: layer role to [color](#colors). Phosphor icons have one role, `main`. Weather glyph layers have the roles `cloud`, `sun`, `moon`,
   `rain`, `snow`, `fog`, `bolt`, `sunrise` and `sunset`. A layer whose role has no entry draws in the
   component's `color`, else the inherited one.
 - `fallback`: a fixed icon name drawn while `{key}` has no value or names no icon (default `question`).
@@ -1151,7 +1153,7 @@ Long value lists:
 (new data keys, formats, optional fields) raise the revision in the title instead and keep
 `formatVersion`. An older app shows a key it does not know as `–` and an unknown format as `plain`.
 
-- 2.3: layout options on every component (`expand` axes, `frame`, `fixedSize`, `layoutPriority`, `offset`, `opacity`); negative stack `spacing`; text and number `minScale`, `monospacedDigit` and `design`, number `size`; the components `icon` (Orbit's icon set, [docs/icons/icons.json](icons/icons.json)), `shape` and `switch`; data keys of kind "text (icon)". Older apps ignore the new fields, read `expand` axes as not expanding, and draw nothing for the new components.
+- 2.3: layout options on every component (`expand` axes, `frame`, `fixedSize`, `layoutPriority`, `offset`, `opacity`); negative stack `spacing`; text and number `minScale`, `monospacedDigit` and `design`, number `size`; the components `icon` (Orbit's icon set, [docs/icons/icons.json](icons/icons.json)), `shape` and `switch`; data keys of kind "text (icon)"; icons in `regular`, `bold` and `fill` (`thin`, `light` and `duotone` draw as `regular`). Older apps ignore the new fields, read `expand` axes as not expanding, and draw nothing for the new components.
 - 2.2: hourly forecast keys `weather.hour1` … `weather.hour6`; symbol names from data keys (`{weather.symbol}`) with `fallback`; symbol `renderingMode` and `colors`; text `size`; the weights `ultraLight`, `thin` and `light`; fills: `widgets.background` and a stack's `background` and `cornerRadius`; `widgets.background` as the wallpaper (`{"wallpaper": true}`). Older apps ignore these fields: they draw a dynamic symbol name as a missing symbol, the default widget background, `style` instead of `size` and regular instead of the new weights.
 - 2.1: widget-only items: `formatVersion` 2 without `web` and `layout` (see [Widget-only items](#widget-only-items)).
 - 2.0: `formatVersion` 2 for web apps (see [Web apps](#web-apps)); older apps skip such manifests.

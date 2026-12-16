@@ -58,13 +58,13 @@ struct FormatRevision23Tests {
     @Test func reportsUnreadableNewOptions() throws {
         let unreadable = MiniAppValidator.unreadableMessage
         #expect(try Self.issues(widget: #"{"type": "text", "text": "x", "expand": "sideways", "frame": {"maxWidth": "huge"}, "offset": 5}"#) == [
-            "widgets.systemSmall.expand: \(unreadable)", "widgets.systemSmall.frame: \(unreadable)", "widgets.systemSmall.offset: \(unreadable)",
+            "widgets.systemSmall.expand: \(unreadable)", "widgets.systemSmall.frame.maxWidth: \(unreadable)", "widgets.systemSmall.offset: \(unreadable)",
         ])
         #expect(try Self.issues(widget: #"{"type": "number", "value": 1, "monospacedDigit": "yes", "design": "comic"}"#) == [
             "widgets.systemSmall.monospacedDigit: \(unreadable)", "widgets.systemSmall.design: \(unreadable)",
         ])
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "sun", "weight": "heavy", "colors": {"sun": "gold"}}"#) == [
-            "widgets.systemSmall.weight: \(unreadable)", "widgets.systemSmall.colors: \(unreadable)",
+            "widgets.systemSmall.weight: \(unreadable)", "widgets.systemSmall.colors.sun: \(unreadable)",
         ])
     }
 
@@ -92,6 +92,31 @@ struct FormatRevision23Tests {
             "widgets.systemSmall.children[3].cornerRadius: must be 0 or more",
         ])
         #expect(try Self.issues(widget: #"{"type": "hstack", "spacing": -40, "frame": {"maxWidth": "infinity", "minHeight": 0}, "children": []}"#).isEmpty)
+        #expect(try Self.issues(widget: #"{"type": "text", "text": "x", "frame": {"minWidth": 80, "maxWidth": 40, "minHeight": 20, "maxHeight": 20}}"#) == [
+            "widgets.systemSmall.frame.minWidth: must not be above maxWidth",
+        ])
+        #expect(try Self.issues(widget: #"{"type": "text", "text": "x", "frame": {"minWidth": 80, "maxWidth": "infinity", "minHeight": 30, "maxHeight": 10}}"#) == [
+            "widgets.systemSmall.frame.minHeight: must not be above maxHeight",
+        ])
+    }
+
+    static func nested(depth: Int) -> String {
+        (1..<depth).reduce(#"{"type": "text", "text": "x"}"#) { inner, level in
+            level % 2 == 0 ? #"{"type": "hstack", "children": [\#(inner)]}"# : #"{"type": "switch", "value": "weather.condition", "cases": {"a": \#(inner)}}"#
+        }
+    }
+
+    @Test func limitsTheDepthAndSizeOfAComponentTree() throws {
+        #expect(try Self.issues(widget: Self.nested(depth: 12)).isEmpty)
+        let deep = try Self.issues(widget: Self.nested(depth: 13))
+        #expect(deep.count == 1 && deep[0].hasSuffix(".cases.a: nests deeper than 12 levels; flatten the layout"))
+        let start = Date()
+        #expect(try Self.issues(widget: Self.nested(depth: 30)).count == 1)
+        #expect(Date().timeIntervalSince(start) < 1)
+        func texts(_ count: Int) -> String { Array(repeating: #"{"type": "text", "text": "x"}"#, count: count).joined(separator: ",") }
+        #expect(try Self.issues(widget: #"{"type": "vstack", "children": [\#(texts(399))]}"#).isEmpty)
+        #expect(try Self.issues(widget: #"{"type": "vstack", "children": [\#(texts(400))]}"#) == ["widgets.systemSmall: has more than 400 components"])
+        #expect(try Self.node(Self.nested(depth: 5)).allNodes.count == 5)
     }
 
     @Test func checksIcons() throws {
@@ -100,6 +125,8 @@ struct FormatRevision23Tests {
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "clowd"}"#) == [
             "widgets.systemSmall.name: unknown icon \"clowd\"; see docs/icons/icons.json",
         ])
+        #expect(try Self.issues(widget: #"{"type": "icon", "name": "weather.rain", "weight": "thin"}"#).isEmpty)
+        #expect(try Self.issues(widget: #"{"type": "icon", "name": "sun", "weight": "bold"}"#).isEmpty)
         #expect(try Self.issues(widget: #"{"type": "icon", "name": "weather.rain", "weight": "regular"}"#) == [
             "widgets.systemSmall.weight: weather.rain has no weight regular; it has fill",
         ])
@@ -182,7 +209,9 @@ struct FormatRevision23Tests {
         #expect(MiniAppNode.Icon(name: "{weather.hour2.icon}").resolvedName(in: context) == MiniAppNode.Icon.defaultFallback)
         #expect(MiniAppIcons.weight(of: "weather.rain", requested: nil) == .fill)
         #expect(MiniAppIcons.weight(of: "sun", requested: nil) == .regular)
-        #expect(MiniAppIcons.weight(of: "sun", requested: .duotone) == .duotone)
+        #expect(MiniAppIcons.weight(of: "sun", requested: .bold) == .bold)
+        #expect(MiniAppIcons.weight(of: "sun", requested: .duotone) == .regular)
+        #expect(MiniAppIcons.weight(of: "weather.rain", requested: .thin) == .fill)
         #expect(MiniAppIcons.weight(of: "weather.rain", requested: .bold) == .fill)
     }
 
@@ -206,7 +235,8 @@ struct FormatRevision23Tests {
                 }
             }
         }
-        #expect(Self.icons.layers("cloud-sun", weight: .duotone)?.map(\.opacity) == [0.2, 1])
+        #expect(MiniAppIcons.weights(of: "cloud-sun") == [.regular, .fill, .bold])
+        #expect(Self.icons.layers("cloud-sun", weight: .duotone) == nil)
         #expect(Self.icons.layers("weather.partly-day", weight: .fill)?.map(\.role) == ["sun", "cloud"])
         #expect(Self.icons.layers("weather.rain", weight: .regular) == nil)
         #expect(Self.icons.layers("no-such-icon", weight: .regular) == nil)

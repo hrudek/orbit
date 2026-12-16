@@ -149,6 +149,7 @@ targets:
     sources:
       - OrbitTests/HealthKitTests.swift
       - OrbitTests/PermissionMappingTests.swift
+      - OrbitTests/MiniAppRendererTests.swift
       - Shared
       - Orbit/Navigation.swift
       - Orbit/Design/Appearance.swift

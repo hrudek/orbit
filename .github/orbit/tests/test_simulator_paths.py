@@ -42,7 +42,7 @@ class SimulatorPathTests(unittest.TestCase):
 
     def test_extended_tests_also_run_for_apple_only_tests_and_their_own_files(self):
         for path in (
-            'OrbitTests/HealthKitTests.swift', 'OrbitTests/PermissionMappingTests.swift',
+            'OrbitTests/HealthKitTests.swift', 'OrbitTests/PermissionMappingTests.swift', 'OrbitTests/MiniAppRendererTests.swift',
             '.github/workflows/orbit-extended.yml', '.github/orbit/extended.sh', '.github/orbit/simulators.py',
             'Orbit/AI/AIProvider.swift', 'project.yml', '.github/orbit/simulator.sh',
         ):

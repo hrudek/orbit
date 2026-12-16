@@ -1,5 +1,5 @@
 import { Validator, type OutputUnit, type Schema } from "@cfworker/json-schema";
-import { glyphNames, iconWeights, phosphorNames } from "./icons.js";
+import { glyphNames, iconWeights, legacyIconWeights, phosphorNames } from "./icons.js";
 import { manifestSchema } from "./schema.js";
 
 export type Issue = { path: string; message: string };
@@ -38,14 +38,31 @@ for (const { $ref } of (schema.$defs.node as { oneOf: { $ref: string }[] }).oneO
 
 const shallow = structuredClone(schema);
 shallow.$defs.node = { type: "object", required: ["type"], properties: { type: { type: "string" } } };
-const full = new Validator(schema, "2020-12", false);
-const fullQuick = new Validator(schema, "2020-12", true);
+// Without short-circuiting, @cfworker/json-schema validates every oneOf branch of node, and stack and form both walk
+// children: twice the work per level. Picking the definition by type walks each child once.
+const byType = (root: ManifestSchema): ManifestSchema => {
+  const copy = structuredClone(root);
+  copy.$defs.node = {
+    type: "object",
+    required: ["type"],
+    properties: { type: { enum: [...definitionByType.keys()] } },
+    allOf: [...definitionByType].map(([type, name]) => ({
+      if: { required: ["type"], properties: { type: { const: type } } },
+      then: { $ref: `#/$defs/${name}` },
+    })),
+  };
+  return copy;
+};
+const fullSchema = byType(schema);
+const full = new Validator(fullSchema, "2020-12", false);
+const fullQuick = new Validator(fullSchema, "2020-12", true);
 const top = new Validator(shallow, "2020-12", false);
 const sharedSchema = manifestSchema as unknown as ManifestSchema;
 const sharedShallow = structuredClone(sharedSchema);
 sharedShallow.$defs.node = shallow.$defs.node;
-const sharedFull = new Validator(sharedSchema, "2020-12", false);
-const sharedFullQuick = new Validator(sharedSchema, "2020-12", true);
+const sharedFullSchema = byType(sharedSchema);
+const sharedFull = new Validator(sharedFullSchema, "2020-12", false);
+const sharedFullQuick = new Validator(sharedFullSchema, "2020-12", true);
 const sharedTop = new Validator(sharedShallow, "2020-12", false);
 const definitionValidator = (name: string) =>
   new Validator({ $id: schema.$id, $defs: schema.$defs, $ref: `#/$defs/${name}` } as Schema, "2020-12", false);
@@ -216,6 +233,23 @@ function nested(component: Record<string, unknown>): [string, unknown][] {
   return found;
 }
 
+// The same limits as the widget preview: a component tree (the layout or one widget family) nests at most 12 levels
+// and holds at most 400 components.
+export const treeLimits = { depth: 12, nodes: 400 };
+
+export function oversized(root: unknown, path: string): Issue | undefined {
+  const pending: [unknown, string, number][] = [[root, path, 1]];
+  let nodes = 0;
+  while (pending.length) {
+    const [node, at, depth] = pending.pop()!;
+    if (typeof node !== "object" || node === null || Array.isArray(node)) continue;
+    if (depth > treeLimits.depth) return { path: at, message: `nests deeper than ${treeLimits.depth} levels; flatten the layout` };
+    if (++nodes > treeLimits.nodes) return { path, message: `has more than ${treeLimits.nodes} components` };
+    for (const [relative, child] of nested(node as Record<string, unknown>)) pending.push([child, `${at}.${relative}`, depth + 1]);
+  }
+  return undefined;
+}
+
 function checkInvocation(invocation: unknown, path: string, scope: Scope, issues: Issue[]): void {
   if (typeof invocation !== "object" || invocation === null) return;
   const { action, params } = invocation as { action?: unknown; params?: unknown };
@@ -285,6 +319,14 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     issues.push(...schemaIssues(root, result.errors, path).filter((issue) => !keyFields.has(issue.path)));
   }
 
+  const frame = component.frame as Record<string, unknown> | undefined;
+  for (const axis of ["Width", "Height"]) {
+    const [minimum, maximum] = [frame?.[`min${axis}`], frame?.[`max${axis}`]];
+    if (typeof minimum === "number" && typeof maximum === "number" && minimum > maximum) {
+      issues.push({ path: `${path}.frame.min${axis}`, message: `must not be above max${axis}` });
+    }
+  }
+
   const declared = scope.declared;
   const binding = (key: string, field: string, numeric: boolean) => {
     if (key.startsWith("state.")) {
@@ -350,7 +392,8 @@ function checkIcon(component: Record<string, unknown>, path: string, binding: (k
     else if (iconKeys.includes(key)) binding(key, "name", false);
     else if (!key.startsWith("state.") && !isDataKey(key)) issues.push({ path: `${path}.name`, message: unknownKey(key) });
     else issues.push({ path: `${path}.name`, message: `"${key}" does not hold an icon name${iconKeys.length ? `; use an icon key such as ${iconKeys.slice(0, 3).join(", ")}` : ""}` });
-  } else if (typeof name === "string" && name && known(name, "name") && typeof weight === "string" && !iconWeightsOf(name).includes(weight)) {
+  } else if (typeof name === "string" && name && known(name, "name") && typeof weight === "string" &&
+    !legacyIconWeights.includes(weight) && !iconWeightsOf(name).includes(weight)) {
     issues.push({ path: `${path}.weight`, message: `${name} has no weight ${weight}; it has ${iconWeightsOf(name).join(", ")}` });
   }
   if (typeof fallback === "string" && fallback && !/[{}]/.test(fallback)) known(fallback, "fallback");
@@ -439,13 +482,18 @@ export function validateManifest(manifest: unknown): Issue[] {
     if (typeof min === "number" && typeof max === "number" && min > max) issues.push({ path: `state.${stateName}`, message: "min must not be above max" });
   }
   checkWeb((manifest as Record<string, unknown>).web, issues);
-  if (layout !== undefined) {
+  const fits = (node: unknown, path: string) => {
+    const issue = oversized(node, path);
+    if (issue) issues.push(issue);
+    return !issue;
+  };
+  if (layout !== undefined && fits(layout, "layout")) {
     collectInputs(layout, "layout", scope.inputs, issues);
     checkNode(layout, "layout", scope, issues);
   }
   if (typeof widgets === "object" && widgets !== null) {
     const families = Object.entries(widgets).filter(([family]) => family !== "background");
-    for (const [family, node] of families) checkNode(node, `widgets.${family}`, scope, issues, false);
+    for (const [family, node] of families) if (fits(node, `widgets.${family}`)) checkNode(node, `widgets.${family}`, scope, issues, false);
     if (web && record.web === undefined && record.layout === undefined && families.length === 0 && "background" in widgets) {
       issues.push({ path: "widgets", message: "a widget-only manifest needs at least one widget family" });
     }
@@ -455,10 +503,9 @@ export function validateManifest(manifest: unknown): Issue[] {
       issues.push(...wallpaper);
     }
   }
-  // Collecting every error costs time exponential in nesting, so a quick pass checks validity first.
   if (issues.length === 0 && !(web ? sharedFullQuick : fullQuick).validate(manifest).valid) {
     const strict = (web ? sharedFull : full).validate(manifest);
-    if (!strict.valid) issues.push(...schemaIssues(web ? sharedSchema : schema, strict.errors, ""));
+    if (!strict.valid) issues.push(...schemaIssues(web ? sharedFullSchema : fullSchema, strict.errors, ""));
   }
   return issues;
 }

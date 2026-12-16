@@ -1,5 +1,5 @@
 import { assemblePackage } from "../package.js";
-import { validateManifest, type Issue } from "../validate.js";
+import { oversized, validateManifest, type Issue } from "../validate.js";
 import { format, samples, template, type Data } from "./data.js";
 import { draw } from "./draw.js";
 import { geometry, place, truncation, type Finding } from "./findings.js";
@@ -72,23 +72,13 @@ export function render(manifest: Manifest, family: Family, data: Data) {
   return { family, width, height, image, findings };
 }
 
-export const limits = { depth: 12, nodes: 400 };
-function oversized(manifest: unknown): Issue | undefined {
+function oversizedWidgets(manifest: unknown): Issue | undefined {
   const widgets = (manifest as { widgets?: unknown } | null)?.widgets;
   if (!widgets || typeof widgets !== "object") return;
   for (const [family, root] of Object.entries(widgets)) {
-    const pending: [unknown, string, number][] = [[root, "widgets." + family, 1]];
-    let nodes = 0;
-    while (pending.length) {
-      const [node, path, depth] = pending.pop()!;
-      if (!node || typeof node !== "object") continue;
-      if (depth > limits.depth) return { path, message: `nests deeper than ${limits.depth} levels; flatten the layout` };
-      if (++nodes > limits.nodes) return { path: "widgets." + family, message: `has more than ${limits.nodes} components` };
-      const { children, cases, default: fallback } = node as Node;
-      if (Array.isArray(children)) children.forEach((c, i) => pending.push([c, `${path}.children[${i}]`, depth + 1]));
-      if (cases && typeof cases === "object") for (const [k, c] of Object.entries(cases)) pending.push([c, `${path}.cases.${k}`, depth + 1]);
-      if (fallback) pending.push([fallback, path + ".default", depth + 1]);
-    }
+    if (family === "background") continue;
+    const issue = oversized(root, "widgets." + family);
+    if (issue) return issue;
   }
 }
 function packaged(files: unknown) {
@@ -105,7 +95,7 @@ type Input = { files?: unknown; manifest?: unknown; data?: unknown; families?: r
 export function preview({ files, manifest, data, families, now, locale }: Input) {
   const issues: Issue[] = [];
   const previews: ReturnType<typeof render>[] = [];
-  const tooLarge = oversized(files === undefined ? manifest : packaged(files));
+  const tooLarge = oversizedWidgets(files === undefined ? manifest : packaged(files));
   if (tooLarge) issues.push(tooLarge);
   else if ((files === undefined) === (manifest === undefined)) issues.push({ path: "manifest", message: "pass either files or manifest" });
   else if (files !== undefined) {

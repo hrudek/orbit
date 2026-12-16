@@ -38,8 +38,15 @@ public enum MiniAppValidator {
         let state = manifest.state ?? [:]
         checkState(state, into: &issues)
         var scope = Scope(declared: Set(manifest.dataBindings), state: state, inputs: [:])
-        collectInputs(manifest.layout, path: "layout", into: &scope.inputs, issues: &issues)
-        check(manifest.layout, path: "layout", scope: scope, interactive: true, into: &issues)
+        func fits(_ node: MiniAppNode, _ path: String) -> Bool {
+            guard let issue = oversized(node, path: path) else { return true }
+            issues.append(issue)
+            return false
+        }
+        if fits(manifest.layout, "layout") {
+            collectInputs(manifest.layout, path: "layout", into: &scope.inputs, issues: &issues)
+            check(manifest.layout, path: "layout", scope: scope, interactive: true, into: &issues)
+        }
         for field in manifest.widgets.unreadable {
             issues.append(Issue(path: "widgets.\(field)", message: unreadableMessage))
         }
@@ -51,7 +58,7 @@ public enum MiniAppValidator {
         } else {
             checkFill(manifest.widgets.background, path: "widgets.background", into: &issues)
         }
-        for family in manifest.widgets.families {
+        for family in manifest.widgets.families where fits(manifest.widgets[family]!, "widgets.\(family.rawValue)") {
             check(manifest.widgets[family]!, path: "widgets.\(family.rawValue)", scope: scope, interactive: false, into: &issues)
         }
         if let web = manifest.web {
@@ -65,6 +72,24 @@ public enum MiniAppValidator {
             }
         }
         return issues
+    }
+
+    /// The same limits as the Executor app's validator and widget preview: a component tree (the layout or one widget
+    /// family) nests at most 12 levels and holds at most 400 components.
+    public static let treeLimits = (depth: 12, nodes: 400)
+
+    static func oversized(_ root: MiniAppNode, path: String) -> Issue? {
+        var pending = [(node: root, path: path, depth: 1)]
+        var nodes = 0
+        while let (node, at, depth) = pending.popLast() {
+            if depth > treeLimits.depth {
+                return Issue(path: at, message: "nests deeper than \(treeLimits.depth) levels; flatten the layout")
+            }
+            nodes += 1
+            if nodes > treeLimits.nodes { return Issue(path: path, message: "has more than \(treeLimits.nodes) components") }
+            pending += node.nested.map { (node: $0.node, path: "\(at).\($0.path)", depth: depth + 1) }
+        }
+        return nil
     }
 
     private static func plain(_ value: Double) -> String {
@@ -300,6 +325,13 @@ public enum MiniAppValidator {
         for (field, value) in node.frame?.lengths ?? [] {
             within(value, MiniAppFrame.range, "frame.\(field)", unit: " points")
         }
+        if let frame = node.frame {
+            for (axis, minimum, maximum) in [("Width", frame.minWidth, frame.maxWidth), ("Height", frame.minHeight, frame.maxHeight)] {
+                if let minimum, case .points(let maximum)? = maximum, minimum > maximum {
+                    issues.append(Issue(path: "\(path).frame.min\(axis)", message: "must not be above max\(axis)"))
+                }
+            }
+        }
         if node.fixedSize == MiniAppAxes.none {
             issues.append(Issue(path: "\(path).fixedSize", message: "must be true, horizontal or vertical"))
         }
@@ -386,7 +418,8 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).name", message: "must not be empty"))
             } else if icon.isTemplate {
                 iconTemplate(icon)
-            } else if iconName(icon.name, "name"), let weight = icon.weight, !MiniAppIcons.weights(of: icon.name).contains(weight) {
+            } else if iconName(icon.name, "name"), let weight = icon.weight, !weight.isLegacy,
+                      !MiniAppIcons.weights(of: icon.name).contains(weight) {
                 let weights = MiniAppIcons.weights(of: icon.name).map(\.rawValue).joined(separator: ", ")
                 issues.append(Issue(path: "\(path).weight", message: "\(icon.name) has no weight \(weight.rawValue); it has \(weights)"))
             }

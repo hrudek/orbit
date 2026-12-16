@@ -1277,14 +1277,14 @@ export const manifestSchema = {
         },
         "weight": {
           "enum": [
-            "thin",
-            "light",
             "regular",
             "bold",
             "fill",
+            "thin",
+            "light",
             "duotone"
           ],
-          "description": "Phosphor icons: default regular. Orbit glyphs (weather.*) have only fill."
+          "description": "Phosphor icons: regular (default), bold or fill; thin, light and duotone are accepted for older apps and drawn as regular. Orbit glyphs (weather.*) have only fill."
         },
         "size": {
           "type": "number",

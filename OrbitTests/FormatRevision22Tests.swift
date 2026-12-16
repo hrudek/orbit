@@ -91,14 +91,14 @@ struct FormatRevision22Tests {
             "widgets.systemSmall.colors: at most 3 colors",
         ])
         #expect(try Self.issues(widget: ##"{"type": "symbol", "name": "cloud", "renderingMode": "palette", "colors": ["#12345"]}"##) == [
-            "widgets.systemSmall.colors: \(MiniAppValidator.unreadableMessage)",
+            "widgets.systemSmall.colors[0]: \(MiniAppValidator.unreadableMessage)",
             "widgets.systemSmall: renderingMode palette needs colors (1 to 3)",
         ])
         #expect(try Self.issues(widget: ##"{"type": "vstack", "background": {"colors": ["#1E1E2E"]}, "children": []}"##) == [
             "widgets.systemSmall.background.colors: a gradient needs 2 to 4 colors",
         ])
         #expect(try Self.issues(widget: #"{"type": "vstack", "background": {"colors": ["red", "blue"], "direction": "up"}, "children": []}"#) == [
-            "widgets.systemSmall.background: \(MiniAppValidator.unreadableMessage)",
+            "widgets.systemSmall.background.direction: \(MiniAppValidator.unreadableMessage)",
         ])
         #expect(try Self.issues(widget: #"{"type": "text", "text": "x", "size": 5.5}"#) == ["widgets.systemSmall.size: must be 6 to 120 points"])
         #expect(try Self.issues(widget: #"{"type": "text", "text": "x", "size": "big"}"#) == [
