@@ -48,7 +48,6 @@ test("a computed color takes its value when that is a color, else the default", 
   assert.equal(layout(node("=weekday() == 3 ? 'mauve' : 'red'"), "r", data, { w: 50, h: 50 }).node.color, undefined);
   assert.equal(layout({ type: "vstack", background: "=1", children: [] }, "r", data, { w: 50, h: 50 }).node.background, undefined);
   assert.deepEqual(issues({ type: "text", text: "x", color: "=weekday() == 7 ? 'mauve' : 1" }), [
-    "widgets.systemSmall.color: must compute a color name or #RRGGBB, not number",
     'widgets.systemSmall.color: "mauve" is not a color; use a name such as red or #RRGGBB',
   ]);
   assert.deepEqual(issues({ type: "text", text: "x", color: "=day() > 1 ? '#+12345' : 'red'" }), [
@@ -211,13 +210,14 @@ test("a deep chain of missing components validates and previews in linear time",
   assert.ok(performance.now() - started < 2000, `${performance.now() - started} ms`);
 });
 
-test("every branch of a condition must fit its field, also inside arithmetic", () => {
+test("some branch must fit a typed field", () => {
   assert.deepEqual(issues({ type: "number", value: "=(day() > 0 ? 'bad' : false) + 0" }), ["widgets.systemSmall.value: must compute a number, not text"]);
-  assert.deepEqual(issues({ type: "number", value: "=(day() > 0 ? 1 : 'x') * 2" }), ["widgets.systemSmall.value: * needs numbers, not text and a number"]);
-  assert.deepEqual(issues({ type: "number", value: "=-(day() > 0 ? 'bad' : 1)" }), ["widgets.systemSmall.value: - needs a number, not text"]);
-  assert.deepEqual(issues({ type: "number", value: "=abs(day() > 0 ? 'bad' : 1)" }), ["widgets.systemSmall.value: abs() argument 1 must be a number, not text"]);
+  assert.deepEqual(issues({ type: "number", value: "=(day() > 15 ? false : today()) + 0" }), ["widgets.systemSmall.value: must compute a number, but no branch has a value"]);
+  for (const value of ["=(day() > 0 ? 1 : 'x') * 2", "=-(day() > 0 ? 'bad' : 1)", "=abs(day() > 0 ? 'bad' : 1)"]) {
+    assert.deepEqual(issues({ type: "number", value }), [], value);
+  }
   for (const text of ["{='a' + (day() > 0 ? 1 : 'x')}", "{=(day() > 15 ? 'Since ' : 15) + (day() > 15 ? today() : ' days')}",
-    "{=-(day() > 0 ? 'bad' : 1)}", "{=abs(day() > 0 ? 'bad' : 1)}"]) {
+    "{=(day() > 15 ? false : today()) + 0}"]) {
     assert.deepEqual(issues({ type: "text", text }), [], text);
   }
 });

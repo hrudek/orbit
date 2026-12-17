@@ -119,6 +119,14 @@ public enum MiniAppValidator {
     static let unreadableMessage = "unreadable value: check its type, option names and colors (#RRGGBB)"
 
     /// `computed`: whether a solid fill may be a computed color (a stack's background and a shape's fill).
+    /// What is wrong with a field that needs `wanted` and gets an expression with these result types: nothing when
+    /// one of them fits or is unknown.
+    private static func unfit(_ types: [MiniAppExpression.ValueType], _ wanted: MiniAppExpression.ValueType, _ noun: String) -> [String] {
+        if types.contains(where: { $0 == wanted || $0 == .any }) { return [] }
+        if types.isEmpty { return ["must compute \(noun), but no branch has a value"] }
+        return types.map { "must compute \(noun), not \($0 == .bool ? "true or false" : $0.rawValue)" }
+    }
+
     private static func checkFill(_ fill: MiniAppFill?, path: String, computed: Bool = true, into issues: inout [Issue]) {
         switch fill {
         case .gradient(let gradient)?:
@@ -309,10 +317,10 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).\(field)", message: "invalid expression: \(error.message)"))
                 return
             }
-            let (types, problems) = expression.check(branches: number, name: scope.expressionType)
+            let (types, problems) = expression.check(name: scope.expressionType)
             issues += problems.map { Issue(path: "\(path).\(field)", message: $0) }
-            for type in types where number && type != .number && type != .any {
-                issues.append(Issue(path: "\(path).\(field)", message: "must compute a number, not \(type == .bool ? "true or false" : type.rawValue)"))
+            if number {
+                issues += unfit(types, .number, "a number").map { Issue(path: "\(path).\(field)", message: $0) }
             }
         }
         func operand(_ operand: MiniAppOperand, _ field: String) {
@@ -446,11 +454,9 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).\(field)", message: "invalid expression: \(error.message)"))
                 continue
             }
-            let (types, problems) = computed.check(branches: true, name: scope.expressionType)
+            let (types, problems) = computed.check(name: scope.expressionType)
             issues += problems.map { Issue(path: "\(path).\(field)", message: $0) }
-            for type in types where type != .text && type != .any {
-                issues.append(Issue(path: "\(path).\(field)", message: "must compute a color name or #RRGGBB, not \(type == .bool ? "true or false" : type.rawValue)"))
-            }
+            issues += unfit(types, .text, "a color name or #RRGGBB").map { Issue(path: "\(path).\(field)", message: $0) }
             for text in computed.resultTexts where text.hasPrefix("=") || (try? MiniAppColor(string: text)) == nil {
                 issues.append(Issue(path: "\(path).\(field)", message: "\"\(text)\" is not a color; use a name such as red or #RRGGBB"))
             }

@@ -13,7 +13,7 @@ const palette: Record<string, string> = {
 };
 type Layer = { d: string; role: string; opacity: number };
 const icons: Record<string, string> = catalog.icons;
-const icon = (name: string): Record<string, Layer[]> | undefined => Object.hasOwn(icons, name) ? decompress(icons[name]) : undefined;
+const icon = (name: string): Record<string, Layer[]> => decompress(icons[name]);
 const centerX = (r: Rect) => r.x + r.w / 2;
 const centerY = (r: Rect) => r.y + r.h / 2;
 
@@ -93,7 +93,7 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
     if (box.text) text(box, fg, opacity);
     if (node.type === "icon") {
       const drawn = [template(box.data, node.name!), node.fallback ?? "question", "question"].find((name) => Object.hasOwn(icons, name))!;
-      const variants = icon(drawn)!;
+      const variants = icon(drawn);
       const layers = variants[node.weight ?? "regular"] ?? variants.regular ?? variants.fill;
       const k = node.matchSymbol !== true && Object.hasOwn(squareScales, drawn) ? squareScales[drawn] : 1;
       const ink = tally();

@@ -804,10 +804,9 @@ extension MiniAppExpression {
 
 
 extension MiniAppExpression {
-    /// The types the expression can result in, one per branch of its conditions and `??`, and its problems; `name`
-    /// types a data key, `index` or `state.<name>` and reports a problem with it. With `branches`, for a field that
-    /// needs a type, an operand of `-`, arithmetic or a function is checked in each of its branches too.
-    public func check(branches: Bool = false, name: (String) -> (type: ValueType, issue: String?)) -> (types: [ValueType], issues: [String]) {
+    /// The types the expression's branches can result in, leaving out combinations that give no value, and its
+    /// problems; `name` types a data key, `index` or `state.<name>` and reports a problem with it.
+    public func check(name: (String) -> (type: ValueType, issue: String?)) -> (types: [ValueType], issues: [String]) {
         var issues: [String] = []
         func fits(_ type: ValueType, _ wanted: ValueType) -> Bool { type == wanted || type == .any || wanted == .any }
         func describe(_ type: ValueType) -> String {
@@ -821,17 +820,16 @@ extension MiniAppExpression {
         func unique(_ types: [ValueType]) -> [ValueType] {
             types.reduce(into: []) { found, type in if !found.contains(type) { found.append(type) } }
         }
-        /// The type of `+` on two operand types, nil when it has no value.
         func plus(_ l: ValueType, _ r: ValueType) -> ValueType? {
             if l == .text || r == .text { return .text }
             if fits(l, .number) && fits(r, .number) { return l == .any || r == .any ? .any : .number }
             return nil
         }
-        /// The node's type and the types its branches can result in.
         func visit(_ node: Node) -> (type: ValueType, results: [ValueType]) {
             func leaf(_ type: ValueType) -> (type: ValueType, results: [ValueType]) { (type, [type]) }
-            /// The operand's types to check: its own, or with `branches` each branch's.
-            func checked(_ operand: (type: ValueType, results: [ValueType])) -> [ValueType] { branches ? operand.results : [operand.type] }
+            func returning(_ type: ValueType, when operands: [(results: [ValueType], wanted: ValueType)]) -> (type: ValueType, results: [ValueType]) {
+                (type, operands.allSatisfy { operand in operand.results.contains { fits($0, operand.wanted) } } ? [type] : [])
+            }
             switch node {
             case .literal(.number): return leaf(.number)
             case .literal(.text): return leaf(.text)
@@ -846,8 +844,9 @@ extension MiniAppExpression {
                 _ = visit(operand)
                 return leaf(.bool)
             case .negate(let operand):
-                for type in checked(visit(operand)) where !fits(type, .number) { issues.append("- needs a number, not \(describe(type))") }
-                return leaf(.number)
+                let operand = visit(operand)
+                if !fits(operand.type, .number) { issues.append("- needs a number, not \(describe(operand.type))") }
+                return returning(.number, when: [(operand.results, .number)])
             case .conditional(let test, let then, let otherwise):
                 _ = visit(test)
                 let (a, b) = (visit(then), visit(otherwise))
@@ -866,26 +865,27 @@ extension MiniAppExpression {
                     let results = unique(l.results.flatMap { a in r.results.compactMap { b in plus(a, b) } })
                     guard let type = plus(l.type, r.type) else {
                         issues.append("+ adds numbers or joins text, not \(describe(l.type)) and \(describe(r.type))")
-                        return (.any, results.isEmpty ? [.any] : results)
+                        return (.any, results)
                     }
-                    return (type, results.isEmpty ? [type] : results)
+                    return (type, results)
                 default:
-                    for a in checked(l) {
-                        for b in checked(r) where !fits(a, .number) || !fits(b, .number) {
-                            issues.append("\(op) needs numbers, not \(describe(a)) and \(describe(b))")
-                        }
+                    if !fits(l.type, .number) || !fits(r.type, .number) {
+                        issues.append("\(op) needs numbers, not \(describe(l.type)) and \(describe(r.type))")
                     }
-                    return leaf(.number)
+                    return returning(.number, when: [(l.results, .number), (r.results, .number)])
                 }
             case .call("has", let args):
                 if case .literal(.text(let key)) = args[0], key != "now", key != DataKey.dateNow, let issue = name(key).issue { issues.append(issue) }
                 return leaf(.bool)
             case .call(let function, let args):
                 let signature = Self.functions[function]!
+                var operands: [(results: [ValueType], wanted: ValueType)] = []
                 for (index, arg) in args.enumerated() {
                     let wanted = signature.args[min(index, signature.args.count - 1)]
-                    for type in checked(visit(arg)) where !fits(type, wanted) {
-                        issues.append("\(function)() argument \(index + 1) must be \(describe(wanted)), not \(describe(type))")
+                    let operand = visit(arg)
+                    operands.append((operand.results, wanted))
+                    if !fits(operand.type, wanted) {
+                        issues.append("\(function)() argument \(index + 1) must be \(describe(wanted)), not \(describe(operand.type))")
                     }
                     guard case .literal(.text(let literal)) = arg, index == 1 else { continue }
                     if function == "weekdayName" || function == "monthName", !Self.styles.contains(literal) {
@@ -895,7 +895,7 @@ extension MiniAppExpression {
                         issues.append("unknown format \"\(literal)\"; use one of \(MiniAppValueFormat.allCases.map(\.rawValue).joined(separator: ", "))")
                     }
                 }
-                return leaf(signature.returns)
+                return returning(signature.returns, when: operands)
             }
         }
         guard let root else { return ([.any], error.map { [$0.message] } ?? []) }

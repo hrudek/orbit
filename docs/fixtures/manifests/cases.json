@@ -478,18 +478,29 @@
       "file": "v2-ternary-mixed-number.json",
       "valid": false,
       "path": "widgets.systemSmall.value",
-      "note": "2.4: every branch of a condition must compute a number"
+      "note": "2.4: some branch of a condition must compute a number"
     },
     {
       "file": "v2-ternary-mixed-color.json",
       "valid": false,
       "path": "widgets.systemSmall.color",
-      "note": "2.4: every branch of a computed color must compute text"
+      "note": "2.4: some branch of a computed color must compute text"
     },
     {
       "file": "v2-plus-mixed-branches.json",
       "valid": true,
       "note": "2.4: a text template may join branches of mixed types"
+    },
+    {
+      "file": "v2-plus-number-branch.json",
+      "valid": true,
+      "note": "2.4: a number field takes an expression when one of its branches computes a number"
+    },
+    {
+      "file": "v2-plus-no-value.json",
+      "valid": false,
+      "path": "widgets.systemSmall.value",
+      "note": "2.4: a number field rejects an expression whose branches never compute a value"
     },
     {
       "file": "v2-repeat-count-out-of-range.json",

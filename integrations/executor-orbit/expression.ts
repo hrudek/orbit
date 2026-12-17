@@ -711,17 +711,12 @@ export function resultTexts(expr: Expr): string[] {
   return [];
 }
 
-/**
- * The types the expression can result in, one per branch of its conditions and `??`, and its problems; `name` types a data key,
- * `index` or `state.<name>`, or reports it. With `branches`, for a field that needs a type, an operand of `-`, arithmetic or a
- * function is checked in each of its branches too.
- */
-export function check(expr: Expr, name: (key: string) => { type: Type; issue?: string }, branches = false): { types: Type[]; issues: string[] } {
+/** The types the expression's branches can result in, leaving out combinations that give no value, and its problems; `name` types a data key, `index` or `state.<name>`, or reports it. */
+export function check(expr: Expr, name: (key: string) => { type: Type; issue?: string }): { types: Type[]; issues: string[] } {
   const issues: string[] = [];
   const fits = (type: Type, wanted: Type) => type === wanted || type === "any" || wanted === "any";
   const describe = (type: Type) => (type === "bool" ? "true or false" : type === "any" ? "a value" : type === "text" ? "text" : `a ${type}`);
   const unique = (types: Type[]) => [...new Set(types)];
-  /** The type of `+` on two operand types, undefined when it has no value. */
   function plus(left: Type, right: Type): Type | undefined {
     if (left === "text" || right === "text") return "text";
     if (fits(left, "number") && fits(right, "number")) return left === "any" || right === "any" ? "any" : "number";
@@ -729,9 +724,8 @@ export function check(expr: Expr, name: (key: string) => { type: Type; issue?: s
   }
   type Visited = { type: Type; results: Type[] };
   const leaf = (type: Type): Visited => ({ type, results: [type] });
-  /** The operand's types to check: its own, or with `branches` each branch's. */
-  const checked = (operand: Visited) => (branches ? operand.results : [operand.type]);
-  /** The node's type and the types its branches can result in. */
+  const returning = (type: Type, operands: { results: Type[]; wanted: Type }[]): Visited =>
+    ({ type, results: operands.every(({ results, wanted }) => results.some((result) => fits(result, wanted))) ? [type] : [] });
   function visit(expr: Expr): Visited {
     switch (expr.kind) {
       case "literal": return leaf(typeof expr.value === "number" ? "number" : typeof expr.value === "string" ? "text" : "bool");
@@ -744,8 +738,8 @@ export function check(expr: Expr, name: (key: string) => { type: Type; issue?: s
       case "unary": {
         const operand = visit(expr.operand);
         if (expr.op === "not") return leaf("bool");
-        for (const type of checked(operand)) if (!fits(type, "number")) issues.push(`- needs a number, not ${describe(type)}`);
-        return leaf("number");
+        if (!fits(operand.type, "number")) issues.push(`- needs a number, not ${describe(operand.type)}`);
+        return returning("number", [{ results: operand.results, wanted: "number" }]);
       }
       case "conditional": {
         visit(expr.test);
@@ -767,15 +761,13 @@ export function check(expr: Expr, name: (key: string) => { type: Type; issue?: s
             const type = plus(left.type, right.type);
             if (type === undefined) {
               issues.push(`+ adds numbers or joins text, not ${describe(left.type)} and ${describe(right.type)}`);
-              return { type: "any", results: results.length ? results : ["any"] };
+              return { type: "any", results };
             }
-            return { type, results: results.length ? results : [type] };
+            return { type, results };
           }
           default:
-            for (const a of checked(left)) {
-              for (const b of checked(right)) if (!fits(a, "number") || !fits(b, "number")) issues.push(`${expr.op} needs numbers, not ${describe(a)} and ${describe(b)}`);
-            }
-            return leaf("number");
+            if (!fits(left.type, "number") || !fits(right.type, "number")) issues.push(`${expr.op} needs numbers, not ${describe(left.type)} and ${describe(right.type)}`);
+            return returning("number", [{ results: left.results, wanted: "number" }, { results: right.results, wanted: "number" }]);
         }
       }
       case "call": {
@@ -788,20 +780,21 @@ export function check(expr: Expr, name: (key: string) => { type: Type; issue?: s
           return leaf("bool");
         }
         const signature = functions[expr.name];
-        expr.args.forEach((arg, index) => {
+        const operands = expr.args.map((arg, index) => {
           const wanted = signature.args[Math.min(index, signature.args.length - 1)];
-          for (const type of checked(visit(arg))) {
-            if (!fits(type, wanted)) issues.push(`${expr.name}() argument ${index + 1} must be ${describe(wanted)}, not ${describe(type)}`);
+          const operand = visit(arg);
+          if (!fits(operand.type, wanted)) issues.push(`${expr.name}() argument ${index + 1} must be ${describe(wanted)}, not ${describe(operand.type)}`);
+          if (arg.kind === "literal" && typeof arg.value === "string" && index === 1) {
+            if ((expr.name === "weekdayName" || expr.name === "monthName") && !styles.includes(arg.value)) {
+              issues.push(`${expr.name}() style must be ${styles.join(", ")}`);
+            }
+            if (expr.name === "format" && !formats.has(arg.value)) {
+              issues.push(`unknown format "${arg.value}"; use one of ${[...formats].join(", ")}`);
+            }
           }
-          if (arg.kind !== "literal" || typeof arg.value !== "string" || index !== 1) return;
-          if ((expr.name === "weekdayName" || expr.name === "monthName") && !styles.includes(arg.value)) {
-            issues.push(`${expr.name}() style must be ${styles.join(", ")}`);
-          }
-          if (expr.name === "format" && !formats.has(arg.value)) {
-            issues.push(`unknown format "${arg.value}"; use one of ${[...formats].join(", ")}`);
-          }
+          return { results: operand.results, wanted };
         });
-        return leaf(signature.returns);
+        return returning(signature.returns, operands);
       }
     }
   }

@@ -279,8 +279,8 @@ take separate colors.
   component's `color`, else the inherited one.
 - `fallback`: a fixed icon name drawn while `{key}` has no value or names no icon (default `question`).
 
-The icon takes a `size` × `size` square in the layout, and its ink stays inside it. With `"matchSymbol": true`
-(revision 2.4) a weather glyph is drawn as large as the matching SF Symbol at font size `size` instead
+The icon takes a `size` × `size` square in the layout, and a weather glyph's ink stays inside it. With
+`"matchSymbol": true` (revision 2.4) a weather glyph is drawn as large as the matching SF Symbol at font size `size` instead
 (`weather.cloud` like `cloud.fill`, `weather.partly-day` like `cloud.sun.fill`), so its ink may reach up to a
 fifth of `size` past each side of the square, like a symbol's. Leave room for that beside and below text, e.g.
 stack `spacing` 7 at size 17, or a `frame` a fifth taller than `size` above text.
@@ -488,8 +488,9 @@ read), nested at most 32 levels (a sum of more than about 30 terms nests deeper 
 
 Dates count whole days in the proleptic Gregorian calendar. Unknown functions, wrong argument counts and
 syntax errors make the expression invalid; both validators report them with unknown and undeclared keys,
-`index` outside a repeat and arguments or operands of the wrong kind, and an operand must compute a number (a
-computed color text), in every branch of a condition and `??`. An
+`index` outside a repeat and arguments or operands of the wrong kind. An operand must compute a number (a
+computed color text) in at least one of its branches: through conditions, `??`, `+`, arithmetic and functions,
+combinations that give no value don't count, and a value of unknown type fits. An
 invalid expression has no value on the device. A widget whose expressions read the date updates at midnight;
 with `hour()` every hour, with `minute()`, or `now` shown with its time (`{=now:time}`, `{date.now:time}`,
 `format(now, 'time')`), every minute. Orbit and the Executor app's widget preview evaluate

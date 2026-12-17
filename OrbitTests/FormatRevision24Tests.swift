@@ -200,8 +200,7 @@ struct FormatRevision24Tests {
         }
         #expect(stack.background == nil)
         #expect(try Self.issues(widget: #"{"type": "text", "text": "x", "color": "=weekday() == 7 ? 'mauve' : 1"}"#)
-            == ["widgets.systemSmall.color: must compute a color name or #RRGGBB, not number",
-                #"widgets.systemSmall.color: "mauve" is not a color; use a name such as red or #RRGGBB"#])
+            == [#"widgets.systemSmall.color: "mauve" is not a color; use a name such as red or #RRGGBB"#])
         #expect(try Self.issues(widget: ##"{"type": "text", "text": "x", "color": "=day() > 1 ? '#+12345' : 'red'"}"##)
             == [##"widgets.systemSmall.color: "#+12345" is not a color; use a name such as red or #RRGGBB"##])
         #expect(try Self.issues(widget: #"{"type": "repeat", "count": 2, "item": {"type": "text", "text": "x", "when": "=has('index')"}}"#).isEmpty)
@@ -280,7 +279,7 @@ struct FormatRevision24Tests {
         #expect(node.unreadable.isEmpty)
     }
 
-    @Test func everyBranchOfAConditionMustFitItsField() throws {
+    @Test func someBranchMustFitATypedField() throws {
         #expect(try Self.issues(widget: #"{"type": "text", "text": "x", "color": "=day() > 0 ? 1 : false"}"#) == [
             "widgets.systemSmall.color: must compute a color name or #RRGGBB, not number",
             "widgets.systemSmall.color: must compute a color name or #RRGGBB, not true or false",
@@ -289,17 +288,16 @@ struct FormatRevision24Tests {
             "widgets.systemSmall.value: must compute a number, not text",
             "widgets.systemSmall.value: must compute a number, not true or false",
         ])
-        #expect(try Self.issues(widget: #"{"type": "number", "value": "=has('health.steps.today') ? health.steps.today : 0"}"#).isEmpty)
         #expect(try Self.issues(widget: #"{"type": "number", "value": "=(day() > 0 ? 'bad' : false) + 0"}"#)
             == ["widgets.systemSmall.value: must compute a number, not text"])
-        #expect(try Self.issues(widget: #"{"type": "number", "value": "=(day() > 0 ? 1 : 'x') * 2"}"#)
-            == ["widgets.systemSmall.value: * needs numbers, not text and a number"])
-        #expect(try Self.issues(widget: #"{"type": "number", "value": "=-(day() > 0 ? 'bad' : 1)"}"#)
-            == ["widgets.systemSmall.value: - needs a number, not text"])
-        #expect(try Self.issues(widget: #"{"type": "number", "value": "=abs(day() > 0 ? 'bad' : 1)"}"#)
-            == ["widgets.systemSmall.value: abs() argument 1 must be a number, not text"])
+        #expect(try Self.issues(widget: #"{"type": "number", "value": "=(day() > 15 ? false : today()) + 0"}"#)
+            == ["widgets.systemSmall.value: must compute a number, but no branch has a value"])
+        for value in ["=has('health.steps.today') ? health.steps.today : 0", "=(day() > 0 ? 1 : 'x') * 2",
+                      "=-(day() > 0 ? 'bad' : 1)", "=abs(day() > 0 ? 'bad' : 1)"] {
+            #expect(try Self.issues(widget: #"{"type": "number", "value": "\#(value)"}"#).isEmpty, "\(value)")
+        }
         for text in ["{='a' + (day() > 0 ? 1 : 'x')}", "{=(day() > 15 ? 'Since ' : 15) + (day() > 15 ? today() : ' days')}",
-                     "{=-(day() > 0 ? 'bad' : 1)}", "{=abs(day() > 0 ? 'bad' : 1)}"] {
+                     "{=(day() > 15 ? false : today()) + 0}"] {
             #expect(try Self.issues(widget: #"{"type": "text", "text": "\#(text)"}"#).isEmpty, "\(text)")
         }
     }

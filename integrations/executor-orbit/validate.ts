@@ -81,6 +81,13 @@ const byDefinition = new Map(
   }),
 );
 
+/** What is wrong with a field that needs `wanted` and gets an expression with these result types: nothing when one of them fits or is unknown. */
+function unfit(types: Type[], wanted: Type, noun: string): string[] {
+  if (types.some((type) => type === wanted || type === "any")) return [];
+  if (!types.length) return [`must compute ${noun}, but no branch has a value`];
+  return types.map((type) => `must compute ${noun}, not ${type === "bool" ? "true or false" : type}`);
+}
+
 function pointerToPath(pointer: string, base: string): string {
   const parts = pointer.replace(/^#\/?/, "").split("/").filter(Boolean);
   let path = base;
@@ -413,24 +420,16 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     let parsed: ReturnType<typeof parse>;
     try {
       parsed = parse(source);
-      checked = checkExpression(parsed, nameType, number || color);
+      checked = checkExpression(parsed, nameType);
     } catch (error) {
       if (!(error instanceof ExpressionError)) throw error;
       issues.push({ path: `${path}.${field}`, message: `invalid expression: ${error.message}` });
       return;
     }
     for (const message of checked.issues) issues.push({ path: `${path}.${field}`, message });
-    for (const type of checked.types) {
-      if (number && type !== "number" && type !== "any") {
-        issues.push({ path: `${path}.${field}`, message: `must compute a number, not ${type === "bool" ? "true or false" : type}` });
-      }
-    }
+    if (number) for (const message of unfit(checked.types, "number", "a number")) issues.push({ path: `${path}.${field}`, message });
     if (!color) return;
-    for (const type of checked.types) {
-      if (type !== "text" && type !== "any") {
-        issues.push({ path: `${path}.${field}`, message: `must compute a color name or #RRGGBB, not ${type === "bool" ? "true or false" : type}` });
-      }
-    }
+    for (const message of unfit(checked.types, "text", "a color name or #RRGGBB")) issues.push({ path: `${path}.${field}`, message });
     for (const text of resultTexts(parsed)) {
       if (!isColor(text)) issues.push({ path: `${path}.${field}`, message: `"${text}" is not a color; use a name such as red or #RRGGBB` });
     }
