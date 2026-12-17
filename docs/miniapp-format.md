@@ -279,13 +279,14 @@ take separate colors.
   component's `color`, else the inherited one.
 - `fallback`: a fixed icon name drawn while `{key}` has no value or names no icon (default `question`).
 
-The icon takes a `size` × `size` square in the layout. Weather glyphs are drawn as large as the matching
-SF Symbol at font size `size` (`weather.cloud` like `cloud.fill`, `weather.partly-day` like
-`cloud.sun.fill`), so their ink may reach up to a fifth of `size` past each side of the square, like a symbol's.
-Leave room for that beside and below text, e.g. stack `spacing` 7 at size 17, or a `frame` a fifth taller than `size` above text.
+The icon takes a `size` × `size` square in the layout, and a weather glyph's ink stays inside it. With
+`"matchSymbol": true` (revision 2.4) a weather glyph is drawn as large as the matching SF Symbol at font size `size` instead
+(`weather.cloud` like `cloud.fill`, `weather.partly-day` like `cloud.sun.fill`), so its ink may reach up to a
+fifth of `size` past each side of the square, like a symbol's. Leave room for that beside and below text, e.g.
+stack `spacing` 7 at size 17, or a `frame` a fifth taller than `size` above text.
 
 ```json
-{ "type": "icon", "name": "weather.partly-day", "size": 17, "colors": { "cloud": "#CDD6F4", "sun": "#F9E2AF" } }
+{ "type": "icon", "name": "weather.partly-day", "size": 17, "matchSymbol": true, "colors": { "cloud": "#CDD6F4", "sun": "#F9E2AF" } }
 ```
 
 icons.json is `{ "version": 1, "grid": 256, "license", "icons": { "<name>": { "<weight>": [ { "d", "role",
@@ -301,7 +302,9 @@ most 2^53 (9007199254740992) either way reads as its digits without decimals (`3
 `1000000000000000`; `-0` reads as `0`), a `flag` state as `1` or `0`. Other numbers read as Swift's
 `String(Double)` (`2.5`, `1e+16`); match those with `default` instead of a case. Keys inside cases count
 for `dataBindings` like any other. An input (`field`, `stepper` or `toggle`) inside a case is drawn
-only with its case, so only components in the same case can read it with `{"input": …}`. Since revision 2.4
+only with its case, so only components in the same case can read it with `{"input": …}`; the same holds for
+an input in a component with `when` (revision 2.4): only components inside that one, or inside a sibling with
+the same `when` text, read it. A hidden input gives an action no value. Since revision 2.4
 `value` can be an [expression](#expressions); its value reads as with `text(…)`:
 `"=weekday() >= 6 ? 'weekend' : 'workday'"`.
 
@@ -478,16 +481,19 @@ read), nested at most 32 levels (a sum of more than about 30 terms nests deeper 
 | `daysUntil(d)`, `daysBetween(a, b)` | Whole calendar days from today to `d` (0 today, negative before), from `a` to `b`, the same across daylight saving changes. |
 | `addDays(d, n)` | The same clock time `n` days later; a time the clock skips moves forward by the gap, a time it repeats is the first one. |
 | `weekdayName(n, style)`, `monthName(n, style)` | Name of weekday 1 to 7 (Monday first) or month 1 to 12 of the Gregorian calendar, in the device language whatever calendar the device uses; `style` `"long"` (default), `"short"` (`Mo`, `Mär`) or `"narrow"`. |
-| `format(x, "format")` | Text like `{x:format}` with a [format](#templates); the last digit rounds half to even (`format(2.5, 'number')` is `2`). |
+| `format(x, "format")` | Text like `{x:format}` with a [format](#templates); the last digit rounds half to even (`format(2.5, 'number')` is `2`). A data key's own value, also as the branch a condition or `??` takes, keeps the key's unit with `unit` (`format(weather.temperature, 'unit')` is `68 °F` in en-US, like `{weather.temperature:unit}` and `{=weather.temperature:unit}`); a computed number has none. |
 | `text(x)` | Plain text: numbers without grouping and with up to 6 decimals (`2.5`), dates as `2026-12-24`. |
 | `pad(n, width)` | A whole number with leading zeros: `pad(5, 2)` is `05`. |
 | `has("key")` | Whether the data key or `state.<name>` has data, written in quotes: `true` for 0 and empty text, `false` without permission or data. The key goes into `dataBindings`. `has("index")` is true inside a repeat's item. |
 
 Dates count whole days in the proleptic Gregorian calendar. Unknown functions, wrong argument counts and
 syntax errors make the expression invalid; both validators report them with unknown and undeclared keys,
-`index` outside a repeat and arguments or operands of the wrong kind, and an operand must compute a number. An
+`index` outside a repeat and arguments or operands of the wrong kind. An operand must compute a number (a
+computed color text) in at least one of its branches: through conditions, `??`, `+`, arithmetic and functions,
+combinations that give no value don't count, and a value of unknown type fits. An
 invalid expression has no value on the device. A widget whose expressions read the date updates at midnight;
-with `hour()` every hour, with `minute()` every minute. Orbit and the Executor app's widget preview evaluate
+with `hour()` every hour, with `minute()`, or `now` shown with its time (`{=now:time}`, `{date.now:time}`,
+`format(now, 'time')`), every minute. Orbit and the Executor app's widget preview evaluate
 expressions with the same rules; [docs/fixtures/expressions.json](fixtures/expressions.json) holds the cases
 both are tested against.
 

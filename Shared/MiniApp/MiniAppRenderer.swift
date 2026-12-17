@@ -21,6 +21,7 @@ public struct MiniAppView: View {
         NodeView(node: node, context: context)
             .miniAppTint(tint)
             .environment(inputs)
+            .environment(\.miniAppDrawnInputs, node.drawnInputNames(in: context))
     }
 }
 
@@ -389,9 +390,10 @@ private struct IconView: View {
     var body: some View {
         let layers = MiniAppIconStore.bundled?.layers(name, weight: MiniAppIcons.weight(of: name, requested: icon.weight)) ?? []
         let size = CGFloat(icon.size ?? MiniAppNode.Icon.defaultSize)
+        let inkScale = icon.matchSymbol == true ? 1 : MiniAppIcons.squareScales[name] ?? 1
         ZStack {
             ForEach(layers.indices, id: \.self) { index in
-                IconShape(elements: layers[index].path)
+                IconShape(elements: layers[index].path, inkScale: CGFloat(inkScale))
                     .foregroundStyle(optional: icon.colors?[layers[index].role]?.color(tint: tint))
                     .opacity(layers[index].opacity)
             }
@@ -400,13 +402,17 @@ private struct IconView: View {
     }
 }
 
+/// Icon layers in the rect, shrunk by `inkScale` about the grid's center.
 private struct IconShape: Shape {
     let elements: [MiniAppPathElement]
+    let inkScale: CGFloat
 
     func path(in rect: CGRect) -> Path {
         let scale = min(rect.width, rect.height) / CGFloat(MiniAppIcons.grid)
+        let center = CGFloat(MiniAppIcons.grid) / 2
         func point(_ point: MiniAppPathElement.Point) -> CGPoint {
-            CGPoint(x: rect.minX + CGFloat(point.x) * scale, y: rect.minY + CGFloat(point.y) * scale)
+            CGPoint(x: rect.minX + (center + (CGFloat(point.x) - center) * inkScale) * scale,
+                    y: rect.minY + (center + (CGFloat(point.y) - center) * inkScale) * scale)
         }
         var path = Path()
         for element in elements {

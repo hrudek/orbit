@@ -1,0 +1,17 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-plus-number-branch",
+  "name": "Fixture",
+  "symbol": "star",
+  "tint": "green",
+  "version": 1,
+  "dataBindings": [
+    "health.steps.today"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "number",
+      "value": "=(has('health.steps.today') ? 1 : 'no data') + health.steps.today ?? 0"
+    }
+  }
+}

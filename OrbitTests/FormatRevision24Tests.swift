@@ -120,6 +120,11 @@ struct FormatRevision24Tests {
         #expect(WidgetClock.clock(of: try Self.advent().widgets) == .day)
         let hourly = try Self.node(#"{"type": "text", "text": "{=hour()}"}"#)
         #expect(WidgetClock.clock(of: MiniAppWidgets(systemSmall: hourly)) == .hour)
+        let clocks = try ["{=now:time}", "{=format(now, 'time')}", "{date.now:time}", "{=now}", "{=addDays(now, 1):time}",
+                          "{=now:date}", "{=text(now)}", "{date.now:weekday}", "{=today():date}"].map { text in
+            WidgetClock.clock(of: MiniAppWidgets(systemSmall: try Self.node(#"{"type": "text", "text": "\#(text)"}"#)))
+        }
+        #expect(clocks == [.minute, .minute, .minute, .minute, .minute, .day, .day, .day, .day])
         #expect(WidgetClock.clock(of: try Fixtures.stepsManifest().widgets) == .none)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = Fixtures.berlin
@@ -272,5 +277,50 @@ struct FormatRevision24Tests {
         // Decoding each missing twice took 2^depth steps: seconds at depth 16, minutes at 20. Once is far below this.
         #expect(ContinuousClock.now - started < .seconds(2))
         #expect(node.unreadable.isEmpty)
+    }
+
+    @Test func someBranchMustFitATypedField() throws {
+        #expect(try Self.issues(widget: #"{"type": "text", "text": "x", "color": "=day() > 0 ? 1 : false"}"#) == [
+            "widgets.systemSmall.color: must compute a color name or #RRGGBB, not number",
+            "widgets.systemSmall.color: must compute a color name or #RRGGBB, not true or false",
+        ])
+        #expect(try Self.issues(widget: #"{"type": "number", "value": "=day() > 0 ? 'bad' : false"}"#) == [
+            "widgets.systemSmall.value: must compute a number, not text",
+            "widgets.systemSmall.value: must compute a number, not true or false",
+        ])
+        #expect(try Self.issues(widget: #"{"type": "number", "value": "=(day() > 0 ? 'bad' : false) + 0"}"#)
+            == ["widgets.systemSmall.value: must compute a number, not text"])
+        #expect(try Self.issues(widget: #"{"type": "number", "value": "=(day() > 15 ? false : today()) + 0"}"#)
+            == ["widgets.systemSmall.value: must compute a number, but no branch has a value"])
+        for value in ["=has('health.steps.today') ? health.steps.today : 0", "=(day() > 0 ? 1 : 'x') * 2",
+                      "=-(day() > 0 ? 'bad' : 1)", "=abs(day() > 0 ? 'bad' : 1)"] {
+            #expect(try Self.issues(widget: #"{"type": "number", "value": "\#(value)"}"#).isEmpty, "\(value)")
+        }
+        for text in ["{='a' + (day() > 0 ? 1 : 'x')}", "{=(day() > 15 ? 'Since ' : 15) + (day() > 15 ? today() : ' days')}",
+                     "{=(day() > 15 ? false : today()) + 0}"] {
+            #expect(try Self.issues(widget: #"{"type": "text", "text": "\#(text)"}"#).isEmpty, "\(text)")
+        }
+    }
+
+    @Test func formatReadsANestedFallbackOnce() throws {
+        var source = "health.steps.today"
+        for _ in 0..<15 { source = "format(\(source) ?? 0, 'unit')" }
+        let expression = try MiniAppExpression("=" + source)
+        var context = Self.context()
+        context.snapshot.merge([DataKey.stepsToday: DataPoint(.number(20), updatedAt: context.date)])
+        let started = ContinuousClock.now
+        for _ in 0..<100 { #expect(expression.evaluate(in: context) == .text("20")) }
+        #expect(ContinuousClock.now - started < .seconds(1))
+    }
+
+    @Test func aHiddenInputGivesNoValue() throws {
+        let layout = try Self.node(#"""
+        {"type": "vstack", "children": [{"type": "field", "name": "msg", "when": "=state.open == 1"},
+         {"type": "toggle", "title": "Open", "name": "open"}]}
+        """#)
+        var context = Self.context()
+        #expect(layout.drawnInputNames(in: context) == ["open"])
+        context.snapshot.merge(["state.open": DataPoint(.number(1), updatedAt: context.date)])
+        #expect(layout.drawnInputNames(in: context) == ["msg", "open"])
     }
 }

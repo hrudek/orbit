@@ -1,0 +1,16 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-ternary-mixed-color",
+  "name": "Fixture",
+  "symbol": "star",
+  "tint": "green",
+  "version": 1,
+  "dataBindings": [],
+  "widgets": {
+    "systemSmall": {
+      "type": "text",
+      "text": "x",
+      "color": "=day() > 0 ? 1 : false"
+    }
+  }
+}

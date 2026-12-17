@@ -2,7 +2,7 @@ import catalog from "./catalog.json" with { type: "json" };
 import { fit, pointSize, type Category, type TextOptions } from "./font.js";
 import { colorValue, plainText } from "../expression.js";
 import { defaultTimeZone, format, formatOperand, operand, rawText, shown, template, withIndex, type Data } from "./data.js";
-import { glyphNames } from "../icons.js";
+import { glyphNames, squareScales } from "../icons.js";
 
 export type Fill = string | { colors: string[]; direction?: string };
 type Axes = boolean | "horizontal" | "vertical";
@@ -15,7 +15,7 @@ export type Node = TextOptions & {
   frame?: Frame; fixedSize?: Axes; layoutPriority?: number; offset?: { x?: number; y?: number }; opacity?: number;
   alignment?: string; spacing?: number; minLength?: number; text?: string; value?: string | number;
   goal?: string | number; format?: string; cases?: Record<string, Node>; default?: Node; missing?: Node;
-  name?: string; fallback?: string; colors?: Record<string, string> | string[]; symbol?: string;
+  name?: string; fallback?: string; colors?: Record<string, string> | string[]; symbol?: string; matchSymbol?: boolean;
   shape?: string; fill?: Fill; stroke?: string; lineWidth?: number; cornerRadius?: number;
   when?: string; count?: number | string; columns?: number; direction?: string; rowSpacing?: number; item?: Node;
   /** A repeat item's data (with its index) and path. */
@@ -24,7 +24,7 @@ export type Node = TextOptions & {
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Box = Rect & {
   node: Node; path: string; children: Box[]; content: Rect; text?: ReturnType<typeof fit>; data: Data;
-  /** An icon's ink when it leaves the icon's square, relative to `content`. */
+  /** An icon's ink as drawn, relative to `content`. */
   ink?: Rect;
 };
 type Axis = "w" | "h";
@@ -273,7 +273,9 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
           const weight = glyphNames.has(drawn) ? "fill" : ["regular", "fill", "bold"].includes(requested) ? requested : "regular";
           const box = inks[drawn]?.[weight];
           const scale = cw / catalog.grid;
-          if (box) ink = { x: box[0] * scale, y: box[1] * scale, w: (box[2] - box[0]) * scale, h: (box[3] - box[1]) * scale };
+          const k = node.matchSymbol !== true && Object.hasOwn(squareScales, drawn) ? squareScales[drawn] : 1;
+          const at = (v: number) => (catalog.grid / 2 + (v - catalog.grid / 2) * k) * scale;
+          if (box) ink = { x: at(box[0]), y: at(box[1]), w: (box[2] - box[0]) * k * scale, h: (box[3] - box[1]) * k * scale };
           break;
         }
         case "symbol": {

@@ -399,6 +399,9 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         /// Layer role to color; a layer whose role has none draws in the inherited color.
         public var colors: [String: MiniAppColor]?
         public var fallback: String?
+        /// Revision 2.4: a weather glyph drawn as large as the matching SF Symbol, its ink past the square; without it
+        /// the glyph shrinks until its ink fits the square.
+        public var matchSymbol: Bool?
 
         /// The data key of a dynamic name such as `{weather.icon}`, nil for a fixed icon name.
         public var templateKey: String? {
@@ -502,7 +505,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case expand, frame, fixedSize, layoutPriority, offset, opacity, when
         case background, cornerRadius, size, renderingMode, colors, fallback, minScale, monospacedDigit, design
         case weight, fill, stroke, lineWidth
-        case columns, direction, spacing, rowSpacing, alignment
+        case columns, direction, spacing, rowSpacing, alignment, matchSymbol
     }
 
     private struct NonNull: Decodable {
@@ -560,7 +563,8 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .vstack, .hstack, .zstack: [(.background, MiniAppFill.self), (.cornerRadius, Double.self)]
         case .text, .number: typography
         case .symbol: [(.renderingMode, MiniAppSymbolRendering.self), (.colors, [MiniAppColor].self), (.fallback, String.self)]
-        case .icon: [(.weight, MiniAppIconWeight.self), (.size, Double.self), (.colors, [String: MiniAppColor].self), (.fallback, String.self)]
+        case .icon: [(.weight, MiniAppIconWeight.self), (.size, Double.self), (.colors, [String: MiniAppColor].self), (.fallback, String.self),
+                     (.matchSymbol, Bool.self)]
         case .shape: [(.fill, MiniAppFill.self), (.stroke, MiniAppColor.self), (.lineWidth, Double.self), (.cornerRadius, Double.self)]
         case .repeat: [(.columns, Int.self), (.direction, MiniAppRepeatDirection.self), (.spacing, Double.self), (.rowSpacing, Double.self),
                        (.alignment, MiniAppAlignment.self)]
@@ -708,6 +712,21 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         }
     }
 
+    /// The name of this field, stepper or toggle input.
+    public var inputName: String? {
+        switch content {
+        case .field(let field): field.name
+        case .stepper(let stepper): stepper.name
+        case .toggle(let toggle): toggle.name
+        default: nil
+        }
+    }
+
+    /// The inputs drawn with the given data; a hidden one gives its action no value.
+    public func drawnInputNames(in context: DataContext) -> Set<String> {
+        Set(visibleNodes(in: context).compactMap(\.node.inputName))
+    }
+
     public var allNodes: [MiniAppNode] {
         var nodes: [MiniAppNode] = []
         func add(_ node: MiniAppNode) {
@@ -718,22 +737,22 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         return nodes
     }
 
-    /// The expressions in this component's own fields (revision 2.4): `when`, operands, templates, a computed switch
-    /// value and repeat count.
-    public var expressions: [MiniAppExpression] {
-        var found = when.map { [$0] } ?? []
+    /// How often this component's own fields change with the clock alone (revision 2.4): `when`, operands,
+    /// templates, a computed switch value, repeat count and computed colors.
+    public var clock: MiniAppExpression.Clock {
+        var found = when.map { [$0.clock] } ?? []
         func add(_ operand: MiniAppOperand) {
-            if case .expression(let expression) = operand { found.append(expression) }
+            if case .expression(let expression) = operand { found.append(expression.clock) }
         }
         func add(_ text: String?) {
-            if let text, let template = TextTemplate.parsed(text) { found += template.expressions }
+            if let text, let template = TextTemplate.parsed(text) { found.append(template.clock) }
         }
         switch content {
         case .text(let text): add(text.text)
         case .number(let number): add(number.value)
         case .ring(let meter), .progress(let meter): add(meter.value); add(meter.goal)
         case .gauge(let gauge): add(gauge.value); add(gauge.goal); add(gauge.text)
-        case .switch(let choice): found += choice.expression.map { [$0] } ?? []
+        case .switch(let choice): found += choice.expression.map { [$0.clock] } ?? []
         case .repeat(let repeated): add(repeated.count)
         case .button(let button): add(button.title)
         case .quickLog(let quickLog): add(quickLog.title); add(quickLog.subtitle)
@@ -741,7 +760,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .toggle(let toggle): add(toggle.title)
         default: break
         }
-        return found + computedColors.map(\.expression)
+        return (found + computedColors.map(\.expression.clock)).max() ?? .none
     }
 
     /// The computed colors of `color`, a stack's `background` and a shape's `fill` and `stroke`, with their fields.
@@ -939,7 +958,8 @@ extension MiniAppNode.Icon {
             weight: container.lenient(MiniAppIconWeight.self, forKey: .weight),
             size: container.lenient(Double.self, forKey: .size),
             colors: container.lenient([String: MiniAppColor].self, forKey: .colors),
-            fallback: container.lenient(String.self, forKey: .fallback)
+            fallback: container.lenient(String.self, forKey: .fallback),
+            matchSymbol: container.lenient(Bool.self, forKey: .matchSymbol)
         )
     }
 

@@ -81,6 +81,13 @@ const byDefinition = new Map(
   }),
 );
 
+/** What is wrong with a field that needs `wanted` and gets an expression with these result types: nothing when one of them fits or is unknown. */
+function unfit(types: Type[], wanted: Type, noun: string): string[] {
+  if (types.some((type) => type === wanted || type === "any")) return [];
+  if (!types.length) return [`must compute ${noun}, but no branch has a value`];
+  return types.map((type) => `must compute ${noun}, not ${type === "bool" ? "true or false" : type}`);
+}
+
 function pointerToPath(pointer: string, base: string): string {
   const parts = pointer.replace(/^#\/?/, "").split("/").filter(Boolean);
   let path = base;
@@ -155,7 +162,12 @@ export function templateKeys(text: string): string[] | string {
 }
 
 type InputKind = "text" | "number" | "bool";
-type Scope = { declared: Set<string>; state: Record<string, { kind?: unknown }>; inputs: Map<string, InputKind>; inRepeat?: boolean };
+type Scope = {
+  declared: Set<string>; state: Record<string, { kind?: unknown }>; inputs: Map<string, InputKind>; allInputs: Map<string, InputKind>;
+  /** The inputs of the children of the component being checked, by their `when`: siblings with the same `when` are drawn together. */
+  siblingInputs?: Map<string, Map<string, InputKind>>;
+  inRepeat?: boolean;
+};
 type ParamSchema = { enum?: string[]; $ref?: string; $comment?: string; anyOf?: { type?: string }[] };
 
 const interactiveTypes = new Set(["button", "quickLog", "stepper", "toggle", "field", "form"]);
@@ -201,12 +213,16 @@ function collectInputs(node: unknown, path: string, inputs: Map<string, InputKin
   for (const [relative, child] of nested(component)) collectInputs(child, `${path}.${relative}`, inputs, issues);
 }
 
+/** Adds the inputs drawn whenever `node` is: not those in a switch case or under a `when` inside it. */
 function drawnInputs(node: unknown, inputs: Map<string, InputKind>): Map<string, InputKind> {
   if (typeof node !== "object" || node === null || Array.isArray(node)) return inputs;
   const component = node as Record<string, unknown>;
   const kind = inputKind(component);
   if (kind && typeof component.name === "string" && !inputs.has(component.name)) inputs.set(component.name, kind);
-  if (component.type !== "switch") for (const [, child] of nested(component)) drawnInputs(child, inputs);
+  if (component.type === "switch") return inputs;
+  for (const [, child] of nested(component)) {
+    if (typeof (child as { when?: unknown } | null)?.when !== "string") drawnInputs(child, inputs);
+  }
   return inputs;
 }
 
@@ -290,7 +306,11 @@ function checkInvocation(invocation: unknown, path: string, scope: Scope, issues
     const reference = value as { input?: unknown; data?: unknown };
     if (typeof reference.input === "string") {
       const input = scope.inputs.get(reference.input);
-      if (!input) issues.push({ path: field, message: `no field, stepper or toggle named "${reference.input}"` });
+      if (!input) {
+        issues.push({ path: field, message: scope.allInputs.has(reference.input)
+          ? `input "${reference.input}" can be hidden while this shows (it is in a switch case or a component with when); read it only inside that case or component`
+          : `no field, stepper or toggle named "${reference.input}"` });
+      }
       else if (!(kind === input || (kind === "text" && input === "number"))) {
         issues.push({ path: field, message: `input "${reference.input}" holds ${input}, not ${kind}` });
       }
@@ -319,6 +339,18 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     return;
   }
   const component = node as Record<string, unknown>;
+  if (typeof component.when === "string") {
+    const drawn = scope.siblingInputs?.get(component.when) ?? drawnInputs(component, new Map());
+    scope = { ...scope, inputs: new Map([...drawn, ...scope.inputs]) };
+  }
+  const siblingInputs = new Map<string, Map<string, InputKind>>();
+  if (component.type !== "switch") {
+    for (const [, child] of nested(component)) {
+      const when = (child as { when?: unknown } | null)?.when;
+      if (typeof when === "string") siblingInputs.set(when, drawnInputs(child, siblingInputs.get(when) ?? new Map()));
+    }
+  }
+  scope = { ...scope, siblingInputs };
   const definition = typeof component.type === "string" ? definitionByType.get(component.type) : undefined;
   if (!definition) {
     issues.push({
@@ -395,13 +427,9 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
       return;
     }
     for (const message of checked.issues) issues.push({ path: `${path}.${field}`, message });
-    if (number && checked.type !== "number" && checked.type !== "any") {
-      issues.push({ path: `${path}.${field}`, message: `must compute a number, not ${checked.type === "bool" ? "true or false" : checked.type}` });
-    }
+    if (number) for (const message of unfit(checked.types, "number", "a number")) issues.push({ path: `${path}.${field}`, message });
     if (!color) return;
-    if (checked.type !== "text" && checked.type !== "any") {
-      issues.push({ path: `${path}.${field}`, message: `must compute a color name or #RRGGBB, not ${checked.type === "bool" ? "true or false" : checked.type}` });
-    }
+    for (const message of unfit(checked.types, "text", "a color name or #RRGGBB")) issues.push({ path: `${path}.${field}`, message });
     for (const text of resultTexts(parsed)) {
       if (!isColor(text)) issues.push({ path: `${path}.${field}`, message: `"${text}" is not a color; use a name such as red or #RRGGBB` });
     }
@@ -591,6 +619,7 @@ export function validateManifest(manifest: unknown): Issue[] {
     declared: new Set(Array.isArray(dataBindings) ? dataBindings.filter((key) => typeof key === "string") : []),
     state: typeof state === "object" && state !== null && !Array.isArray(state) ? (state as Scope["state"]) : {},
     inputs: new Map(),
+    allInputs: new Map(),
   };
   for (const [stateName, spec] of Object.entries(scope.state)) {
     if (typeof spec !== "object" || spec === null || !namePattern.test(stateName)) continue;
@@ -608,7 +637,7 @@ export function validateManifest(manifest: unknown): Issue[] {
     return !issue;
   };
   if (layout !== undefined && fits(layout, "layout")) {
-    collectInputs(layout, "layout", new Map(), issues);
+    collectInputs(layout, "layout", scope.allInputs, issues);
     drawnInputs(layout, scope.inputs);
     checkNode(layout, "layout", scope, issues);
   }

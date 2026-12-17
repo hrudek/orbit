@@ -24,12 +24,13 @@ public struct WidgetReloadPolicy: Sendable {
     }
 }
 
-/// Timeline dates for widgets whose expressions read the clock (revision 2.4): date functions change at midnight,
-/// which every timeline already has; `hour()` needs an entry every full hour and `minute()` one every minute.
+/// Timeline dates for widgets that read the clock (revision 2.4): date functions change at midnight, which every
+/// timeline already has; `hour()` needs an entry every full hour, and `minute()` or a time of day from `now` shown
+/// with its time one every minute.
 public enum WidgetClock {
     /// The clock the manifest's widgets read, the finest of all their expressions.
     public static func clock(of widgets: MiniAppWidgets) -> MiniAppExpression.Clock {
-        MiniAppWidgetFamily.allCases.compactMap { widgets[$0] }.flatMap(\.allNodes).flatMap(\.expressions).map(\.clock).max() ?? .none
+        MiniAppWidgetFamily.allCases.compactMap { widgets[$0] }.flatMap(\.allNodes).map(\.clock).max() ?? .none
     }
 
     /// The start of the next local day: the calendar's, so a day that starts at 01:00 (the clock skips midnight)

@@ -241,6 +241,29 @@ struct FormatRevision23Tests {
         #expect(MiniAppIcons.weight(of: "weather.rain", requested: .regular) == .fill)
     }
 
+    @Test func aWeatherGlyphKeepsItsInkInsideItsSquareUnlessItMatchesTheSymbol() throws {
+        for name in MiniAppIcons.glyphNames.sorted() {
+            let points = (Self.icons.layers(name, weight: .fill) ?? []).flatMap(\.path).compactMap { element -> MiniAppPathElement.Point? in
+                switch element {
+                case .move(let point), .line(let point), .quad(let point, _), .cubic(let point, _, _): point
+                case .close: nil
+                }
+            }
+            let scale = MiniAppIcons.squareScales[name] ?? 1
+            let shrunk = points.flatMap { [128 + ($0.x - 128) * scale, 128 + ($0.y - 128) * scale] }
+            #expect(!shrunk.isEmpty && shrunk.allSatisfy { (-0.5...256.5).contains($0) }, "\(name)")
+        }
+        #expect(MiniAppIcons.squareScales["weather.partly-day"].map { $0 < 0.75 } == true)
+        let icon = { (json: String) throws in try JSONDecoder().decode(MiniAppNode.self, from: Data(json.utf8)) }
+        guard case .icon(let matched) = try icon(#"{"type": "icon", "name": "weather.cloud", "matchSymbol": true}"#).content,
+              case .icon(let plain) = try icon(#"{"type": "icon", "name": "weather.cloud"}"#).content else {
+            Issue.record("not an icon")
+            return
+        }
+        #expect(matched.matchSymbol == true && plain.matchSymbol == nil)
+        #expect(try icon(#"{"type": "icon", "name": "weather.cloud", "matchSymbol": "yes"}"#).unreadable == ["matchSymbol"])
+    }
+
     @Test func theIconsFileHasEveryListedIconAndEveryPathParses() throws {
         let names = Self.icons.names
         #expect(Set(names) == MiniAppIcons.phosphorNames.union(MiniAppIcons.glyphNames))

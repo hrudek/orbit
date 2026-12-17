@@ -1,0 +1,15 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-plus-mixed-branches",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "green",
+  "version": 1,
+  "dataBindings": [],
+  "widgets": {
+    "systemSmall": {
+      "type": "text",
+      "text": "{=(day() > 15 ? 'Since ' : 15) + (day() > 15 ? today() : ' days')}"
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import catalog from "./catalog.json" with { type: "json" };
+import { squareScales } from "../icons.js";
 import { operand, template } from "./data.js";
 import { contrast, painted, type Finding } from "./findings.js";
 import { advance, ascent, decompress, glyphHeight, glyphs, interAdvance, width } from "./font.js";
@@ -12,7 +13,7 @@ const palette: Record<string, string> = {
 };
 type Layer = { d: string; role: string; opacity: number };
 const icons: Record<string, string> = catalog.icons;
-const icon = (name: string): Record<string, Layer[]> | undefined => Object.hasOwn(icons, name) ? decompress(icons[name]) : undefined;
+const icon = (name: string): Record<string, Layer[]> => decompress(icons[name]);
 const centerX = (r: Rect) => r.x + r.w / 2;
 const centerY = (r: Rect) => r.y + r.h / 2;
 
@@ -91,13 +92,15 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
     if (node.background) canvas.rect(box, node.cornerRadius ?? 0, paint(node.background, box), opacity);
     if (box.text) text(box, fg, opacity);
     if (node.type === "icon") {
-      const name = template(box.data, node.name!);
-      const variants = icon(name) ?? icon(node.fallback ?? "question") ?? icon("question")!;
+      const drawn = [template(box.data, node.name!), node.fallback ?? "question", "question"].find((name) => Object.hasOwn(icons, name))!;
+      const variants = icon(drawn);
       const layers = variants[node.weight ?? "regular"] ?? variants.regular ?? variants.fill;
+      const k = node.matchSymbol !== true && Object.hasOwn(squareScales, drawn) ? squareScales[drawn] : 1;
       const ink = tally();
       for (const layer of layers) {
         const role = (node.colors as Record<string, string>)?.[layer.role];
-        add(ink, canvas.path(layer.d, r.x, r.y, r.w / catalog.grid, r.h / catalog.grid, role ? color(role) : fg, layer.opacity * opacity, visible));
+        add(ink, canvas.path(layer.d, r.x + r.w * (1 - k) / 2, r.y + r.h * (1 - k) / 2, r.w * k / catalog.grid, r.h * k / catalog.grid,
+          role ? color(role) : fg, layer.opacity * opacity, visible));
       }
       masked(box, ink);
     }

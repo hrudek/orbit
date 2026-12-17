@@ -118,6 +118,12 @@ public enum MiniAppValidator {
 
     static let unreadableMessage = "unreadable value: check its type, option names and colors (#RRGGBB)"
 
+    private static func unfit(_ types: [MiniAppExpression.ValueType], _ wanted: MiniAppExpression.ValueType, _ noun: String) -> [String] {
+        if types.contains(where: { $0 == wanted || $0 == .any }) { return [] }
+        if types.isEmpty { return ["must compute \(noun), but no branch has a value"] }
+        return types.map { "must compute \(noun), not \($0 == .bool ? "true or false" : $0.rawValue)" }
+    }
+
     /// `computed`: whether a solid fill may be a computed color (a stack's background and a shape's fill).
     private static func checkFill(_ fill: MiniAppFill?, path: String, computed: Bool = true, into issues: inout [Issue]) {
         switch fill {
@@ -184,6 +190,9 @@ public enum MiniAppValidator {
         var state: [String: MiniAppStateSpec]
         var inputs: [String: InputKind]
         var allInputs: [String: InputKind] = [:]
+        /// The inputs of the children of the component being checked, by the UTF-8 bytes of their `when`: siblings with
+        /// the same `when` are drawn together.
+        var siblingInputs: [[UInt8]: [String: InputKind]] = [:]
         var inRepeat = false
 
         /// The type of a name in an expression, and what is wrong with it.
@@ -238,13 +247,14 @@ public enum MiniAppValidator {
         }
     }
 
-    private static func drawnInputs(_ node: MiniAppNode, _ all: [String: InputKind]) -> [String: InputKind] {
+    /// The inputs drawn whenever `root` is: not those in a switch case or under a `when` inside it.
+    private static func drawnInputs(_ root: MiniAppNode, _ all: [String: InputKind]) -> [String: InputKind] {
         var drawn: [String: InputKind] = [:]
-        var pending = [node]
+        var pending = [root]
         while let node = pending.popLast() {
             if let name = inputKind(of: node)?.name, let kind = all[name] { drawn[name] = kind }
             if case .switch = node.content { continue }
-            pending += node.children
+            pending += node.children.filter { $0.when == nil }
         }
         return drawn
     }
@@ -265,6 +275,18 @@ public enum MiniAppValidator {
     }
 
     private static func check(_ node: MiniAppNode, path: String, scope: Scope, interactive: Bool, into issues: inout [Issue]) {
+        var scope = scope
+        if let when = node.when {
+            let drawn = scope.siblingInputs[Array(when.source.utf8)] ?? drawnInputs(node, scope.allInputs)
+            scope.inputs.merge(drawn) { current, _ in current }
+        }
+        scope.siblingInputs = [:]
+        if case .switch = node.content {} else {
+            for child in node.children {
+                guard let when = child.when else { continue }
+                scope.siblingInputs[Array(when.source.utf8), default: [:]].merge(drawnInputs(child, scope.allInputs)) { current, _ in current }
+            }
+        }
         let declared = scope.declared
         func binding(_ key: String, _ field: String, numeric: Bool) {
             if key.hasPrefix("state.") {
@@ -293,10 +315,10 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).\(field)", message: "invalid expression: \(error.message)"))
                 return
             }
-            let (type, problems) = expression.check(name: scope.expressionType)
+            let (types, problems) = expression.check(name: scope.expressionType)
             issues += problems.map { Issue(path: "\(path).\(field)", message: $0) }
-            if number, type != .number, type != .any {
-                issues.append(Issue(path: "\(path).\(field)", message: "must compute a number, not \(type == .bool ? "true or false" : type.rawValue)"))
+            if number {
+                issues += unfit(types, .number, "a number").map { Issue(path: "\(path).\(field)", message: $0) }
             }
         }
         func operand(_ operand: MiniAppOperand, _ field: String) {
@@ -430,11 +452,9 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).\(field)", message: "invalid expression: \(error.message)"))
                 continue
             }
-            let (type, problems) = computed.check(name: scope.expressionType)
+            let (types, problems) = computed.check(name: scope.expressionType)
             issues += problems.map { Issue(path: "\(path).\(field)", message: $0) }
-            if type != .text, type != .any {
-                issues.append(Issue(path: "\(path).\(field)", message: "must compute a color name or #RRGGBB, not \(type == .bool ? "true or false" : type.rawValue)"))
-            }
+            issues += unfit(types, .text, "a color name or #RRGGBB").map { Issue(path: "\(path).\(field)", message: $0) }
             for text in computed.resultTexts where text.hasPrefix("=") || (try? MiniAppColor(string: text)) == nil {
                 issues.append(Issue(path: "\(path).\(field)", message: "\"\(text)\" is not a color; use a name such as red or #RRGGBB"))
             }
@@ -618,7 +638,9 @@ public enum MiniAppValidator {
                 }
             case .input(let name):
                 guard let kind = scope.inputs[name] else {
-                    issues.append(Issue(path: field, message: "no field, stepper or toggle named \"\(name)\""))
+                    issues.append(Issue(path: field, message: scope.allInputs[name] == nil
+                        ? "no field, stepper or toggle named \"\(name)\""
+                        : "input \"\(name)\" can be hidden while this shows (it is in a switch case or a component with when); read it only inside that case or component"))
                     continue
                 }
                 let fits = switch param.type {

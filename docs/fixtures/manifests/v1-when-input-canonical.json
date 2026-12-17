@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "id": "fixture-when-input-canonical",
+  "name": "Fixture",
+  "symbol": "star",
+  "tint": "green",
+  "version": 1,
+  "dataBindings": [],
+  "state": {
+    "note": {
+      "kind": "text"
+    }
+  },
+  "widgets": {},
+  "layout": {
+    "type": "vstack",
+    "children": [
+      {
+        "type": "field",
+        "name": "msg",
+        "when": "=state.note == '\u00e9'"
+      },
+      {
+        "type": "button",
+        "title": "Save",
+        "actions": [
+          {
+            "action": "state.setText",
+            "params": {
+              "state": "note",
+              "text": {
+                "input": "msg"
+              }
+            }
+          }
+        ],
+        "when": "=state.note == 'e\u0301'"
+      }
+    ]
+  }
+}

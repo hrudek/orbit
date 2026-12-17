@@ -29,6 +29,28 @@
       "note": "2.3: an input in a case is missing outside the switch"
     },
     {
+      "file": "v1-when-input-outside.json",
+      "valid": false,
+      "path": "layout.children[1].actions[0].params.text",
+      "note": "2.4: an input under a when is missing while the when is false"
+    },
+    {
+      "file": "v1-when-input-same.json",
+      "valid": true,
+      "note": "2.4: a component with when reads the inputs inside it"
+    },
+    {
+      "file": "v1-when-input-sibling.json",
+      "valid": true,
+      "note": "2.4: siblings with the same when are drawn together, so they read each other's inputs"
+    },
+    {
+      "file": "v1-when-input-canonical.json",
+      "valid": false,
+      "path": "layout.children[1].actions[0].params.text",
+      "note": "2.4: when texts match by their exact characters, so a decomposed \u00e9 is another when"
+    },
+    {
       "file": "v2-web-minimal.json",
       "valid": true,
       "note": "no layout: web is the app"
@@ -451,6 +473,34 @@
       "valid": false,
       "path": "widgets.systemSmall.children[0].when",
       "note": "2.4: index is only defined inside a repeat item"
+    },
+    {
+      "file": "v2-ternary-mixed-number.json",
+      "valid": false,
+      "path": "widgets.systemSmall.value",
+      "note": "2.4: some branch of a condition must compute a number"
+    },
+    {
+      "file": "v2-ternary-mixed-color.json",
+      "valid": false,
+      "path": "widgets.systemSmall.color",
+      "note": "2.4: some branch of a computed color must compute text"
+    },
+    {
+      "file": "v2-plus-mixed-branches.json",
+      "valid": true,
+      "note": "2.4: a text template may join branches of mixed types"
+    },
+    {
+      "file": "v2-plus-number-branch.json",
+      "valid": true,
+      "note": "2.4: a number field takes an expression when one of its branches computes a number"
+    },
+    {
+      "file": "v2-plus-no-value.json",
+      "valid": false,
+      "path": "widgets.systemSmall.value",
+      "note": "2.4: a number field rejects an expression whose branches never compute a value"
     },
     {
       "file": "v2-repeat-count-out-of-range.json",

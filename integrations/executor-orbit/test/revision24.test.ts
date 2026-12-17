@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { evaluate, parse, type Value } from "../expression.js";
 import { samples, template } from "../preview/data.js";
 import { preview } from "../preview/index.js";
 import { layout, type Box, type Node } from "../preview/layout.js";
@@ -207,4 +208,25 @@ test("a deep chain of missing components validates and previews in linear time",
   issues(node);
   layout(node as Node, "r", samples({}, { "health.steps.today": null }, "2026-12-16T16:05:00+01:00"), { w: 100, h: 100 });
   assert.ok(performance.now() - started < 2000, `${performance.now() - started} ms`);
+});
+
+test("some branch must fit a typed field", () => {
+  assert.deepEqual(issues({ type: "number", value: "=(day() > 0 ? 'bad' : false) + 0" }), ["widgets.systemSmall.value: must compute a number, not text"]);
+  assert.deepEqual(issues({ type: "number", value: "=(day() > 15 ? false : today()) + 0" }), ["widgets.systemSmall.value: must compute a number, but no branch has a value"]);
+  for (const value of ["=(day() > 0 ? 1 : 'x') * 2", "=-(day() > 0 ? 'bad' : 1)", "=abs(day() > 0 ? 'bad' : 1)"]) {
+    assert.deepEqual(issues({ type: "number", value }), [], value);
+  }
+  for (const text of ["{='a' + (day() > 0 ? 1 : 'x')}", "{=(day() > 15 ? 'Since ' : 15) + (day() > 15 ? today() : ' days')}",
+    "{=(day() > 15 ? false : today()) + 0}"]) {
+    assert.deepEqual(issues({ type: "text", text }), [], text);
+  }
+});
+
+test("format() reads a nested ?? once per key, not once per path", () => {
+  let reads = 0;
+  const env = { value: () => (reads++, 20), now: 0, timeZone: "UTC", locale: "en-US", format: (value: Value) => String(value) };
+  let source = "health.steps.today";
+  for (let i = 0; i < 15; i++) source = `format(${source} ?? 0, 'unit')`;
+  assert.equal(evaluate(parse("=" + source), env), "20");
+  assert.equal(reads, 1);
 });

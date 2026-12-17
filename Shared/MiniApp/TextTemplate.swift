@@ -104,10 +104,15 @@ public struct TextTemplate: Hashable, Sendable {
         }
     }
 
-    public var expressions: [MiniAppExpression] {
-        parts.compactMap { part in
-            if case .expression(let expression, _) = part { expression } else { nil }
-        }
+    /// How often the text changes with the clock alone.
+    public var clock: MiniAppExpression.Clock {
+        parts.map { part -> MiniAppExpression.Clock in
+            switch part {
+            case .literal: .none
+            case .value(let key, let format): key != DataKey.dateNow ? .none : MiniAppExpression.showsTime(format) ? .minute : .day
+            case .expression(let expression, let format): expression.clock(shownAs: format)
+            }
+        }.max() ?? .none
     }
 
     public func render(in context: DataContext) -> String {
@@ -115,7 +120,7 @@ public struct TextTemplate: Hashable, Sendable {
             switch part {
             case .literal(let text): text
             case .value(let key, let format): context.format(key: key, as: format)
-            case .expression(let expression, let format): expression.evaluate(in: context).map { context.format($0, as: format) } ?? Self.missing
+            case .expression(let expression, let format): expression.text(in: context, as: format) ?? Self.missing
             }
         }.joined()
     }
