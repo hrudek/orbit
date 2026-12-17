@@ -123,6 +123,24 @@ function overlaps(node: Box["node"], visible: Box[], findings: Finding[]) {
   });
 }
 
+function texts(box: Box): Box[] {
+  if (box.node.opacity === 0) return [];
+  return box.text ? [box] : box.children.flatMap(texts);
+}
+
+function crowded(columns: Box[], findings: Finding[]) {
+  const content = columns.filter(c => c.node.type !== "spacer");
+  for (let i = 0; i + 1 < content.length; i++) {
+    let worst: { box: Box; next: Box; gap: number } | undefined;
+    for (const a of texts(content[i])) for (const b of texts(content[i + 1])) {
+      const lines = Math.min(a.content.y + a.content.h, b.content.y + b.content.h) - Math.max(a.content.y, b.content.y);
+      const gap = b.content.x - (a.content.x + a.content.w);
+      if (lines > Math.min(a.content.h, b.content.h) / 2 && gap > -0.5 && gap < 2 && (!worst || gap < worst.gap)) worst = { box: a, next: b, gap };
+    }
+    if (worst) findings.push({ rule: "text-crowded", severity: "warning", path: worst.box.path, sibling: worst.next.path, gap: worst.gap, minimum: 2 });
+  }
+}
+
 function hidden(layers: Box[], findings: Finding[]) {
   const covers = layers.map(layer => {
     const { node } = layer, opaque = (node.opacity ?? 1) === 1;
@@ -161,7 +179,10 @@ export function geometry(box: Box, bounds: Rect, findings: Finding[]) {
   }
   const visible = box.children.filter(c => c.node.type !== "spacer" && c.node.opacity !== 0);
   if (node.type === "zstack") hidden(visible, findings);
-  if (node.type === "hstack") checkRows(visible, findings);
+  if (node.type === "hstack") {
+    checkRows(visible, findings);
+    crowded(box.children.filter(c => c.node.opacity !== 0), findings);
+  }
   if (node.type === "hstack" || node.type === "vstack") overlaps(node, visible, findings);
   for (const c of visible) geometry(c, bounds, findings);
 }
