@@ -235,7 +235,7 @@ const drawn = {
   "weather.sunset": horizonGlyph("sunset", false),
 };
 
-// Ink boxes in points of the matching SF Symbols at font size 17, measured in a Widget renders run of
+// Ink boxes in points of the matching SF Symbols at font size 17, measured in a widget render of
 // docs/fixtures/glyph-parity (anti-aliased edge included). Each glyph gets the same ink area, centered in the grid.
 const footprints = {
   "weather.clear-day": [18, 18],

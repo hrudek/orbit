@@ -40,8 +40,19 @@ swift test                    # with a local Swift 6.4 toolchain
 .github/orbit/checks.sh       # script tests, generated-file checks, ShellCheck, actionlint
 ```
 
-CI (`.github/workflows/orbit-*.yml`) runs these checks on every PR and on `main`, a simulator smoke test on
-PRs that touch the app, extended simulator tests after merges, and the TestFlight upload from `main`.
+CI runs on GitHub: `orbit-checks.yml` runs these checks and the Swift logic tests on Linux for every PR and
+`main`, and `orbit-ci.yml` builds and uploads to TestFlight from `main`, the only job on a macOS runner. When
+GitHub allocates no macOS runner, the TestFlight run fails without a log; rerun it with
+`gh run rerun <run id> --failed`.
+
+Everything that needs a simulator runs on a Linux machine with the scripts below:
+
+- `scripts/local-simulator.sh` before a PR that touches the app, `project.yml` or a widget: it builds, checks
+  the bundle and opens home.
+- `scripts/local-widget-renders.sh DIR` after a change to a widget manifest, the renderer or the fixture data,
+  to look at the PNGs.
+- `scripts/local-extended.sh` after merges to `main` and before a PR that touches Apple-only code or
+  `OrbitTests/` in `project.yml`: the Apple-only tests, home and the Watch app.
 
 ### Local simulator on Linux
 
@@ -84,9 +95,9 @@ The first boot of a new device takes about seven minutes; the first build about 
 repository) for every widget family with the app's renderer (`OrbitWidgetRenders`) on the same iPhone Duo, at
 @3x with the fixed data in `docs/fixtures/sample-data.json`, into `build/widget-renders` (or `OUT`) with a
 `contact-sheet.png`, and prints which PNGs exist per manifest. Lock Screen PNGs show the vibrant mode
-(luminance as white on black); `-fullColor` PNGs keep the colors. Logs go to `build/widget-renders/logs`.
+(luminance as white on black); `-fullColor` PNGs keep the colors. Logs go to `logs/` in the output directory.
 
-`scripts/local-extended.sh` replaces the extended simulator tests of `orbit-extended.yml` on Linux. Its steps
+`scripts/local-extended.sh` runs the extended simulator tests. Its steps
 run in this order, alone or all at once, and write logs, `junit.xml` and screenshots to `build/local-extended`:
 
 ```sh
@@ -106,7 +117,8 @@ build skips the rest. `WATCH` overrides the watch's name.
 The three scripts build and run under `flock` on `~/.cache/orbit-sim.lock` (`ORBIT_SIM_LOCK`), so they run one
 at a time (a build beside a running simulator needs most of the memory); each waits up to 45 minutes for the
 lock. They share the DerivedData of a checkout, `~/.cache/orbit-derived/<hash of its path>`, so worktrees do not
-overwrite each other's builds.
+overwrite each other's builds. After removing a worktree, delete its DerivedData:
+`rm -rf ~/.cache/orbit-derived/$(sha256sum <<< /path/to/worktree | cut -c1-12)` (the path as `pwd` prints it).
 
 ## Docs
 

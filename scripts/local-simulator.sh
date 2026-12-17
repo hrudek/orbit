@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Linux counterpart of .github/orbit/simulator.sh: builds Orbit with x86sim's Xcode, checks the bundle, runs it
-# on a local iPhone Duo through simbox and takes a screenshot. Setup and usage: README.md, "Local simulator on Linux".
+# Simulator smoke test on Linux: builds Orbit with x86sim's Xcode, checks the bundle, runs it on a local iPhone Duo
+# through simbox and takes a screenshot. Setup and usage: README.md, "Local simulator on Linux".
 # Usage: scripts/local-simulator.sh [--stop] [--build-only|--no-build]
 #   --stop shuts the device down at the end (it stays warm otherwise); --build-only stops after the bundle checks;
 #   --no-build runs the last build. scripts/local-extended.sh uses the last two.
 set -euo pipefail
+# shellcheck source=scripts/lib/local-sim.sh
+source "$(dirname "$(realpath "$0")")/lib/local-sim.sh"
 
 stop_device=false
 build=true
@@ -19,39 +21,15 @@ for arg in "$@"; do
   esac
 done
 
-SIMBOX=${SIMBOX:-$HOME/code/simbox/.venv/bin/simbox}
-X86SIM=${X86SIM:-$HOME/.local/share/simbox/engine/x86sim/current/x86sim.AppImage}
-DEVICE=${DEVICE:-orbit-duo}
-XCODEGEN=${XCODEGEN:-$(command -v xcodegen || echo "$HOME/.local/share/omarchy-apple-dev/xcodegen/current/xcodegen")}
 bundle=dev.rudek.orbit
-lock=${ORBIT_SIM_LOCK:-$HOME/.cache/orbit-sim.lock}
 
-out=$(realpath -m "${OUT:-$(dirname "$0")/../build/local-simulator}")
-script=$(realpath "$0")
-cd "$(dirname "$script")/.."
-DERIVED=${DERIVED:-$HOME/.cache/orbit-derived/$(sha256sum <<< "$PWD" | cut -c1-12)}
-for tool in "$SIMBOX" "$X86SIM" "$XCODEGEN"; do
-  [[ -x "$tool" ]] || { echo "Missing $tool (see README.md, Local simulator on Linux)" >&2; exit 1; }
-done
+local_sim_init local-simulator
+require_tools "$SIMBOX" "$X86SIM" "$XCODEGEN"
 
-# Builds and simulators share the machine's memory with the other local jobs, so they take turns. flock -o keeps
-# the lock out of the processes the script starts, so a device that stays booted does not hold it.
-if [[ -z "${ORBIT_SIM_LOCKED_SINCE:-}" ]]; then
-  mkdir -p "$(dirname "$lock")"
-  flock -n "$lock" true || echo "Waiting for another simulator job ($lock)"
-  status=0
-  OUT=$out ORBIT_SIM_LOCKED_SINCE=$(date +%s) flock -o -w 2700 -E 75 "$lock" bash "$script" "$@" || status=$?
-  (( status != 75 )) || echo "Another simulator job still holds $lock after 45 minutes" >&2
-  exit "$status"
-fi
+hold_sim_lock "$@"
+report_lock_wait
 mkdir -p "$out"
 
-mark=$SECONDS
-step() {
-  local took=$((SECONDS - mark))
-  mark=$SECONDS
-  echo "- $1 ($((took / 60))m $((took % 60))s)"
-}
 # Runs an x86sim command on the device for at most $1 seconds.
 phone() {
   local seconds=$1
@@ -88,17 +66,7 @@ check_intents "$ios_app/PlugIns/OrbitWidgets.appex"
 echo 'Note: the App Intents check of OrbitWatchWidgets.appex is skipped on Linux (x86sim extracts no metadata for it).'
 [[ "$run" == true ]] || exit 0
 
-device_state() {
-  timeout 120 "$SIMBOX" native devices --json | jq -r --arg name "$DEVICE" '.[] | select(.name == $name) | .state'
-}
-state=$(device_state)
-if [[ -z "$state" ]]; then
-  timeout 600 "$SIMBOX" native create "$DEVICE" --preset iphone-duo --gpu auto
-  state=$(device_state)
-fi
-if [[ "$state" != running ]]; then
-  timeout 1900 "$SIMBOX" native boot "$DEVICE" --timeout 1500 --wait-slot 300
-fi
+start_device
 phone 60 status_bar override --time 9:41 >/dev/null 2>&1 || true
 timeout 600 "$SIMBOX" native install "$DEVICE" "$ios_app" >/dev/null
 step 'Booted and installed'

@@ -4,9 +4,8 @@ import Testing
 import UIKit
 
 /// Renders each manifest's widget families with the app's own renderer to PNG, with the sample data in
-/// docs/fixtures/sample-data.json. Run by .github/orbit/widget-renders.sh, which passes the paths through
-/// `TEST_RUNNER_ORBIT_RENDER_INPUT` and `TEST_RUNNER_ORBIT_RENDER_OUTPUT`, and by scripts/local-widget-renders.sh,
-/// which also passes `ORBIT_RENDER_REPO` because the Linux simulator sees the repository at another path.
+/// docs/fixtures/sample-data.json. Run by scripts/local-widget-renders.sh, which passes `ORBIT_RENDER_INPUT`,
+/// `ORBIT_RENDER_OUTPUT` and `ORBIT_RENDER_REPO` (the Linux simulator sees the repository at another path).
 @MainActor
 struct WidgetRenderTests {
     static let repo = ProcessInfo.processInfo.environment["ORBIT_RENDER_REPO"].map { URL(fileURLWithPath: $0, isDirectory: true) }

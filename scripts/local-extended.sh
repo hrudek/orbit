@@ -1,28 +1,21 @@
 #!/usr/bin/env bash
-# Linux counterpart of .github/orbit/extended.sh: builds Orbit and its Apple-only tests with x86sim's Xcode, runs
-# the tests on the local iPhone Duo, opens home on it and starts the Watch app on a paired Apple Watch.
+# Extended simulator tests on Linux: builds Orbit and its Apple-only tests with x86sim's Xcode, runs the tests on
+# the local iPhone Duo, opens home on it and starts the Watch app on a paired Apple Watch.
 # Usage: scripts/local-extended.sh [build|test|phone|watch|all]   (default all; README.md, "Local simulator on Linux")
 # Every step holds the simulator lock: this machine can't take a boot beside a build or a second job's simulator.
 set -euo pipefail
+# shellcheck source=scripts/lib/local-sim.sh
+source "$(dirname "$(realpath "$0")")/lib/local-sim.sh"
 
-SIMBOX=${SIMBOX:-$HOME/code/simbox/.venv/bin/simbox}
-X86SIM=${X86SIM:-$HOME/.local/share/simbox/engine/x86sim/current/x86sim.AppImage}
-DEVICE=${DEVICE:-orbit-duo}
 WATCH=${WATCH:-orbit-watch}
-lock=${ORBIT_SIM_LOCK:-$HOME/.cache/orbit-sim.lock}
 
-out=$(realpath -m "${OUT:-$(dirname "$0")/../build/local-extended}")
-script=$(realpath "$0")
-cd "$(dirname "$script")/.."
-DERIVED=${DERIVED:-$HOME/.cache/orbit-derived/$(sha256sum <<< "$PWD" | cut -c1-12)}
+local_sim_init local-extended
 export SIMBOX X86SIM DEVICE DERIVED OUT=$out
 ios_app="$DERIVED/Build/Products/Debug-iphonesimulator/Orbit.app"
 # The device sees the host's root under /Volumes/SystemRoot.
 fixtures="/Volumes/SystemRoot$PWD/docs/examples"
 
-for tool in "$SIMBOX" "$X86SIM"; do
-  [[ -x "$tool" ]] || { echo "Missing $tool (see README.md, Local simulator on Linux)" >&2; exit 1; }
-done
+require_tools "$SIMBOX" "$X86SIM"
 
 sb() {
   local seconds=$1
@@ -35,28 +28,6 @@ xs() {
   timeout "$seconds" "$X86SIM" "$@"
 }
 
-mark=$SECONDS
-step() {
-  local took=$((SECONDS - mark))
-  mark=$SECONDS
-  echo "- $1 ($((took / 60))m $((took % 60))s)"
-}
-
-device_state() {
-  sb 120 native devices --json | jq -r --arg name "$1" '.[] | select(.name == $name) | .state'
-}
-# Creates the device $1 from preset $2 when missing and boots it; a running device is used as it is. x86sim refuses
-# a boot while the host is busy (load, memory): --wait-slot waits for it instead.
-start_device() {
-  local name=$1 preset=$2 state
-  state=$(device_state "$name")
-  if [[ -z "$state" ]]; then
-    sb 600 native create "$name" --preset "$preset" --gpu auto
-    state=$(device_state "$name")
-  fi
-  [[ "$state" == running ]] || sb 1900 native boot "$name" --timeout 1500 --wait-slot 300 \
-    || { echo "Could not boot $name: see the error above"; exit 1; }
-}
 built() {
   [[ -d "$ios_app/Watch/OrbitWatch.app" ]] || { echo "No build at $ios_app: run scripts/local-extended.sh build"; exit 1; }
 }
@@ -207,19 +178,9 @@ case $target in
   *) echo "Unknown step: $target (build, test, phone, watch or all)" >&2; exit 2 ;;
 esac
 
-# Builds and simulators share the machine's memory with the other local jobs, so they take turns. flock -o keeps
-# the lock out of the processes the script starts, so a device that stays booted does not hold it.
-if [[ -z "${ORBIT_SIM_LOCKED_SINCE:-}" ]]; then
-  mkdir -p "$(dirname "$lock")"
-  flock -n "$lock" true || echo "Waiting for another simulator job ($lock)"
-  status=0
-  OUT=$out ORBIT_SIM_LOCKED_SINCE=$(date +%s) flock -o -w 2700 -E 75 "$lock" bash "$script" "$@" || status=$?
-  (( status != 75 )) || echo "Another simulator job still holds $lock after 45 minutes" >&2
-  exit "$status"
-fi
+hold_sim_lock "$@"
 mkdir -p "$out"
-waited=$(($(date +%s) - ORBIT_SIM_LOCKED_SINCE))
-(( waited < 2 )) || echo "- Took the simulator lock ($((waited / 60))m $((waited % 60))s)"
+report_lock_wait
 
 case $target in
   build) build ;;

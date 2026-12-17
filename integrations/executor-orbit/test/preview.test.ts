@@ -318,7 +318,7 @@ test("undeclared families fall back like MiniAppWidgets.layout(for:): large to m
   assert.equal(used({ systemSmall: text("s") }, "accessoryInline"), "widgets.accessoryInline:symbol+text");
 });
 
-// Device numbers below come from the Widget renders workflow at 3x for test/probes/metrics.miniapp.json.
+// Device numbers below come from a widget render at 3x for test/probes/metrics.miniapp.json.
 const probe = read("test/probes/metrics.miniapp.json");
 function inkRows(png: ReturnType<typeof decode>, [x0, x1, y0, y1]: number[]) {
   const rows: number[] = [];

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Linux counterpart of .github/orbit/widget-renders.sh: renders every manifest in DIR (default docs/examples)
-# for every widget family to PNG with OrbitWidgetRenders on the local iPhone Duo. Setup: README.md, "Local simulator on Linux".
-# Usage: scripts/local-widget-renders.sh [DIR]   (PNGs in build/widget-renders, or OUT)
+# Renders every manifest in DIR (default docs/examples) for every widget family to PNG with OrbitWidgetRenders
+# on the local iPhone Duo. Setup: README.md, "Local simulator on Linux".
+# Usage: scripts/local-widget-renders.sh [DIR]   (PNGs in build/widget-renders, or OUT; logs in its logs/)
 set -euo pipefail
+# shellcheck source=scripts/lib/local-sim.sh
+source "$(dirname "$(realpath "$0")")/lib/local-sim.sh"
 
 input=docs/examples
 case ${1:-} in
@@ -12,43 +14,15 @@ case ${1:-} in
 esac
 (( $# <= 1 )) || { echo 'Give one directory at most' >&2; exit 2; }
 
-SIMBOX=${SIMBOX:-$HOME/code/simbox/.venv/bin/simbox}
-X86SIM=${X86SIM:-$HOME/.local/share/simbox/engine/x86sim/current/x86sim.AppImage}
-DEVICE=${DEVICE:-orbit-duo}
-XCODEGEN=${XCODEGEN:-$(command -v xcodegen || echo "$HOME/.local/share/omarchy-apple-dev/xcodegen/current/xcodegen")}
-lock=${ORBIT_SIM_LOCK:-$HOME/.cache/orbit-sim.lock}
-
-out=$(realpath -m "${OUT:-$(dirname "$0")/../build/widget-renders}")
-script=$(realpath "$0")
-cd "$(dirname "$script")/.."
-DERIVED=${DERIVED:-$HOME/.cache/orbit-derived/$(sha256sum <<< "$PWD" | cut -c1-12)}
+local_sim_init widget-renders
 case "$input" in /* | *..*) echo "Give a directory inside the repository: $input" >&2; exit 2 ;; esac
 [[ -d "$input" ]] || { echo "No directory $input" >&2; exit 2; }
 compgen -G "$input/*.json" >/dev/null || { echo "No manifests (*.json) in $input" >&2; exit 2; }
 logs="$out/logs"
-for tool in "$SIMBOX" "$X86SIM" "$XCODEGEN"; do
-  [[ -x "$tool" ]] || { echo "Missing $tool (see README.md, Local simulator on Linux)" >&2; exit 1; }
-done
+require_tools "$SIMBOX" "$X86SIM" "$XCODEGEN"
 
-# Builds and simulators share the machine's memory with the other local jobs, so they take turns. flock -o keeps
-# the lock out of the processes the script starts, so a device that stays booted does not hold it.
-if [[ -z "${ORBIT_SIM_LOCKED_SINCE:-}" ]]; then
-  mkdir -p "$(dirname "$lock")"
-  flock -n "$lock" true || echo "Waiting for another simulator job ($lock)"
-  status=0
-  OUT=$out ORBIT_SIM_LOCKED_SINCE=$(date +%s) flock -o -w 2700 -E 75 "$lock" bash "$script" "$@" || status=$?
-  (( status != 75 )) || echo "Another simulator job still holds $lock after 45 minutes" >&2
-  exit "$status"
-fi
-
-mark=$SECONDS
-step() {
-  local took=$((SECONDS - mark))
-  mark=$SECONDS
-  echo "- $1 ($((took / 60))m $((took % 60))s)"
-}
-waited=$(($(date +%s) - ORBIT_SIM_LOCKED_SINCE))
-echo "- Took the simulator lock ($((waited / 60))m $((waited % 60))s)"
+hold_sim_lock "$@"
+report_lock_wait
 
 mkdir -p "$logs"
 find "$out" -maxdepth 1 -name '*.png' -delete
@@ -82,17 +56,7 @@ with open(target, 'wb') as file:
     plistlib.dump(run, file)
 EOF
 
-device_state() {
-  timeout 120 "$SIMBOX" native devices --json | jq -r --arg name "$DEVICE" '.[] | select(.name == $name) | .state'
-}
-state=$(device_state)
-if [[ -z "$state" ]]; then
-  timeout 600 "$SIMBOX" native create "$DEVICE" --preset iphone-duo --gpu auto
-  state=$(device_state)
-fi
-if [[ "$state" != running ]]; then
-  timeout 1600 "$SIMBOX" native boot "$DEVICE" --timeout 1500 >/dev/null
-fi
+start_device
 step 'Booted the device'
 
 rm -rf "$logs/test"

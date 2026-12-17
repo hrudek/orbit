@@ -110,7 +110,7 @@ test("the selected switch case's layoutPriority reaches the stack unless the swi
 });
 
 test("a one-line text shares an HStack equally with spacers, like the device", () => {
-  // test/probes/spacer.miniapp.json in the Widget renders workflow draws the same rows in 140 pt as
+  // test/probes/spacer.miniapp.json in a widget render draws the same rows in 140 pt as
   // "Dezem…", "Deze…  12" and "Dez…".
   const month = { type: "text", size: 15, weight: "semibold", text: "Dezember 2026", lineLimit: 1 };
   const row = (...children: Node[]) => measure({ type: "hstack", spacing: 0, children }, 140).children
