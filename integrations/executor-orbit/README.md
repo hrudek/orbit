@@ -83,6 +83,7 @@ measurements in points, scale factors or contrast ratios. Check the following be
   columns. ZStack layering and overlap up to a negative stack spacing are intentional.
 - `text-crowded` reports texts in neighbouring columns of a row (repeat cells included) that leave
   less than 2 pt between them, with the `gap`, so a week strip of dates does not read as one number.
+  Texts that render empty do not count. Texts that belong together ("8" and " Tage") belong in one text.
 - `text-scaled` reports text that `minScale` shrank to the proposed width or height, with the drawn
   and requested sizes: a warning below 90 %, else info. Like SwiftUI, a single line shrinks when its
   stack offers less height than one line, so a hero number often has less room than it seems.

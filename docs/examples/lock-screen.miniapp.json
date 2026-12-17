@@ -12,6 +12,8 @@
     "calendar.next.start",
     "calendar.next.title",
     "calendar.next.location",
+    "calendar.today.count",
+    "calendar.today.remaining",
     "weather.symbol",
     "weather.temperature",
     "weather.condition"
@@ -27,7 +29,7 @@
         {
           "type": "hstack",
           "spacing": 4,
-          "when": "=has('calendar.next.title')",
+          "when": "=has('calendar.next.title') and has('calendar.next.start')",
           "children": [
             {"type": "icon", "name": "calendar-blank", "weight": "fill", "size": 15},
             {"type": "text", "text": "{calendar.next.start:weekday} {calendar.next.start:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9}
@@ -35,8 +37,10 @@
         },
         {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.9, "when": "=has('calendar.next.title')"},
         {"type": "text", "text": "{calendar.next.location}", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "minScale": 0.9, "when": "=has('calendar.next.title') and has('calendar.next.location')"},
-        {"type": "text", "text": "Keine Termine", "size": 15, "weight": "semibold", "lineLimit": 1, "when": "=not has('calendar.next.title')"},
-        {"type": "text", "text": "bis morgen", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "when": "=not has('calendar.next.title')"}
+        {"type": "text", "text": "{=(calendar.today.remaining ?? 0) > 0 ? 'Nur ganztägig' : 'Keine Termine'}", "size": 15, "weight": "semibold", "lineLimit": 1, "when": "=has('calendar.today.count') and not has('calendar.next.title')"},
+        {"type": "text", "text": "bis morgen", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "when": "=has('calendar.today.count') and not has('calendar.next.title')"},
+        {"type": "text", "text": "Kalender", "size": 15, "weight": "semibold", "lineLimit": 1, "when": "=not has('calendar.today.count') and not has('calendar.next.title')"},
+        {"type": "text", "text": "Zugriff in Orbit erlauben", "size": 15, "weight": "regular", "lineLimit": 2, "color": "secondary", "when": "=not has('calendar.today.count') and not has('calendar.next.title')"}
       ]
     },
     "accessoryInline": {

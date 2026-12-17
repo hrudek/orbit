@@ -123,13 +123,15 @@ function overlaps(node: Box["node"], visible: Box[], findings: Finding[]) {
   });
 }
 
+const blank = (box: Box) => box.text !== undefined && !box.text.text.trim();
+
 function texts(box: Box): Box[] {
-  if (box.node.opacity === 0) return [];
+  if (box.node.opacity === 0 || blank(box)) return [];
   return box.text ? [box] : box.children.flatMap(texts);
 }
 
-function crowded(columns: Box[], findings: Finding[]) {
-  const content = columns.filter(c => c.node.type !== "spacer");
+function crowded(row: Box, findings: Finding[]) {
+  const content = row.children.filter(c => c.node.opacity !== 0 && c.node.type !== "spacer" && !blank(c));
   for (let i = 0; i + 1 < content.length; i++) {
     let worst: { box: Box; next: Box; gap: number } | undefined;
     for (const a of texts(content[i])) for (const b of texts(content[i + 1])) {
@@ -181,7 +183,7 @@ export function geometry(box: Box, bounds: Rect, findings: Finding[]) {
   if (node.type === "zstack") hidden(visible, findings);
   if (node.type === "hstack") {
     checkRows(visible, findings);
-    crowded(box.children.filter(c => c.node.opacity !== 0), findings);
+    crowded(box, findings);
   }
   if (node.type === "hstack" || node.type === "vstack") overlaps(node, visible, findings);
   for (const c of visible) geometry(c, bounds, findings);

@@ -185,6 +185,19 @@ test("texts in neighbouring columns need a 2 pt gap", () => {
   const row = (spacing: number) => ({ type: "hstack", spacing, children: [{ type: "text", text: "14", size: 13 }, { type: "text", text: "15", size: 13 }] });
   assert.ok(rules(widget(row(1))).includes("text-crowded"));
   assert.ok(!rules(widget(row(2))).includes("text-crowded"));
+  const texts = (spacing: number, ...parts: string[]) => ({ type: "hstack", spacing, children: parts.map(text => ({ type: "text", text, size: 13 })) });
+  assert.ok(!rules(widget(texts(1, "14", "{=''}"))).includes("text-crowded"));
+  assert.ok(rules(widget(texts(0.5, "14", "{=''}", "15"))).includes("text-crowded"));
+  assert.ok(rules(widget(texts(0, "H: 11°", "T: 3°"))).includes("text-crowded"));
+  assert.ok(rules(widget(texts(0, "14", "15"))).includes("text-crowded"));
+  const spaced = { type: "hstack", spacing: 0, children: [
+    { type: "text", text: "14", size: 13 }, { type: "spacer", minLength: 1, layoutPriority: -1, frame: { width: 1 } }, { type: "text", text: "°15", size: 13 },
+  ] };
+  assert.ok(rules(widget(spaced)).includes("text-crowded"));
+  const dates = { type: "repeat", count: 7, spacing: 0, item: { type: "text", text: "{=14 + index}°", size: 13 } };
+  const datesCrowded = render({ ...reference, widgets: { systemSmall: dates } } as never, "systemSmall", samples(), "standard").findings
+    .filter(f => f.rule === "text-crowded");
+  assert.equal(datesCrowded.length, 6);
   const strip = (size: number) => ({ type: "repeat", count: 7, spacing: 0, item: { type: "vstack", spacing: 1, frame: { maxWidth: "infinity" }, children: [
     { type: "text", text: "{=weekdayName(index + 1, 'narrow')}", size: 11, weight: "semibold" },
     { type: "text", text: "{=14 + index}", size, weight: "semibold", design: "rounded", monospacedDigit: true },

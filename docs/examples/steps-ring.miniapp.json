@@ -116,6 +116,6 @@
         {"type": "text", "text": "Keine Daten", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "when": "=not has('health.steps.today')"}
       ]
     },
-    "accessoryInline": {"type": "hstack", "children": [{"type": "symbol", "name": "figure.walk"}, {"type": "text", "text": "{health.steps.today:number} Schritte", "when": "=has('health.steps.today')"}, {"type": "text", "text": "Schritte: keine Daten", "when": "=not has('health.steps.today')"}]}
+    "accessoryInline": {"type": "hstack", "children": [{"type": "symbol", "name": "figure.walk"}, {"type": "text", "text": "{health.steps.today:number} Schritte", "when": "=has('health.steps.today')"}, {"type": "text", "text": "Keine Schrittdaten", "when": "=not has('health.steps.today')"}]}
   }
 }

@@ -246,7 +246,7 @@ not looked at in the preview.
    | `text-truncated` | Make room: `fixedSize`, `layoutPriority`, a shorter label, a row less. Accepted only in the long-value pass and only for a free-form name (a place, an event title or location, a contact name): it ends in "…" as in Apple's widgets. Never for labels, numbers, dates, times or values from a closed set (weather conditions, weekday and month names). |
    | `text-scaled` | A text shrank to fit (its `minScale`). Severity `info` (scale 0.9 or more) is fine. A `warning` (below 0.9) is fine only for a hero number of 28 pt or more in the long-value pass (23 456 steps); otherwise restructure as for `text-truncated`. |
    | `tiny-text` | A text is drawn below 11 pt, also after scaling: raise `size`, or `minScale` so that `size × minScale ≥ 11`. |
-   | `text-crowded` | Texts in neighbouring columns or `repeat` cells are less than 2 pt apart (`gap`) and read as one word ("14151617"). Fewer characters per cell (weekday initials instead of dates), a smaller size, or fewer cells. |
+   | `text-crowded` | Texts in neighbouring columns or `repeat` cells are less than 2 pt apart (`gap`) and read as one word ("14151617"). Texts that belong together ("8" and " Tage"): merge them into one text. Else fewer characters per cell (weekday initials instead of dates), a smaller size, or fewer cells. |
    | `widget-overflow`, `sibling-overlap`, `misaligned-row`, `widget-mask`, `hidden-content`, `low-contrast` | Always fix. |
    | `sf-symbol-approximate` | Information only: the preview draws an SF Symbol as a neutral box. Prefer `icon` for colored glyphs, so the preview shows the real shape and colors. |
    | `draw-budget` | The image is partial because the widget draws too much: fewer components or `repeat` cells. |
