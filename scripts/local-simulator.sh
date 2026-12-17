@@ -69,43 +69,32 @@ echo 'Note: the App Intents check of OrbitWatchWidgets.appex is skipped on Linux
 start_device
 phone 60 status_bar override --time 9:41 >/dev/null 2>&1 || true
 timeout 600 "$SIMBOX" native install "$DEVICE" "$ios_app" >/dev/null
+# A permission alert (motion, once the device's motion feature is on) covers the app, so it never renders home.
+phone 60 privacy grant all "$bundle" >/dev/null
 step 'Booted and installed'
 
-# x86sim translates the new build in the background after the install; a launch before it is done can crash
-# in the translator, so a launch that dies is retried.
 data=$(phone 60 get_app_container "$bundle" data)
 marker="$data/tmp/orbit-ready"
-# The device sees the host's root under /Volumes/SystemRoot.
-examples="/Volumes/SystemRoot$PWD/docs/examples"
-launched=false
+rm -f "$marker"
 running() {
   phone 60 pidof "$bundle" >/dev/null 2>&1
 }
-for attempt in 1 2 3; do
-  (( attempt == 1 )) || sleep $(((attempt - 1) * 30))
-  rm -f "$marker"
-  if ! phone 180 launch --terminate-running-process "$bundle" \
-    -OrbitDemoData YES -OrbitDemoMiniApps "$examples" -OrbitRoute overview >/dev/null; then
-    echo "Launch $attempt: x86sim could not launch the app"
-    continue
-  fi
-  waited=0
-  until [[ -f "$marker" ]]; do
-    if (( waited >= 90 )) || { (( waited % 5 == 4 )) && ! running; }; then
-      break
-    fi
-    sleep 1
-    waited=$((waited + 1))
-  done
-  # Still running a moment later: a crash right after the first frame fails too.
-  sleep 5
-  if [[ -f "$marker" ]] && running; then
-    launched=true
+# The device sees the host's root under /Volumes/SystemRoot.
+phone 180 launch --terminate-running-process "$bundle" \
+  -OrbitDemoData YES -OrbitDemoMiniApps "/Volumes/SystemRoot$PWD/docs/examples" -OrbitRoute overview >/dev/null
+waited=0
+until [[ -f "$marker" ]]; do
+  if (( waited >= 90 )) || { (( waited % 5 == 4 )) && ! running; }; then
     break
   fi
-  echo "Launch $attempt: the app did not render home within 90s, or quit"
+  sleep 1
+  waited=$((waited + 1))
 done
-if [[ "$launched" != true ]]; then
+# Still running a moment later: a crash right after the first frame fails too.
+sleep 5
+if [[ ! -f "$marker" ]] || ! running; then
+  echo 'The app did not render home within 90s, or quit. On screen:'
+  phone 60 snapshot | head -n 20 || true
   phone 120 logs "$bundle" --lines 40 --translator 15 || true
   exit 1
 fi
