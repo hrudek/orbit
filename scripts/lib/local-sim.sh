@@ -2,11 +2,13 @@
 # Shared by scripts/local-simulator.sh, local-widget-renders.sh and local-extended.sh: tool paths, the checkout's
 # DerivedData, the simulator lock and the device. Setup: README.md, "Local simulator on Linux".
 
-SIMBOX=${SIMBOX:-$HOME/code/simbox/.venv/bin/simbox}
+SIMBOX=${SIMBOX:-$(command -v simbox || echo "$HOME/code/simbox/.venv/bin/simbox")}
 X86SIM=${X86SIM:-$HOME/.local/share/simbox/engine/x86sim/current/x86sim.AppImage}
-DEVICE=${DEVICE:-orbit-duo}
+# The machine's shared devices, used by every iOS project (ios-sim in the dotfiles uses the same ones).
+DEVICE=${DEVICE:-iphone-duo}
 XCODEGEN=${XCODEGEN:-$(command -v xcodegen || echo "$HOME/.local/share/omarchy-apple-dev/xcodegen/current/xcodegen")}
-lock=${ORBIT_SIM_LOCK:-$HOME/.cache/orbit-sim.lock}
+# The machine-wide simulator lock, shared with ios-sim, so jobs of different projects take turns.
+lock=${ORBIT_SIM_LOCK:-${IOS_SIM_LOCK:-$HOME/.cache/ios-sim.lock}}
 
 # Sets out (OUT, default build/$1), script and DERIVED, the DerivedData of this checkout, and moves to the
 # repository root. Worktrees get their own DerivedData, so they do not overwrite each other's builds.

@@ -66,7 +66,9 @@ Apple's license terms do not allow; use it at your own risk.
 
 One-time setup:
 
-1. Install simbox (the script looks in `~/code/simbox/.venv`; set `SIMBOX` for another path) and its engine:
+1. Install simbox (the script takes `simbox` from `PATH`, else `~/code/simbox/.venv`; set `SIMBOX` for another path)
+   and its engine. On the maintainer's machine the dotfiles' `ios-sim` package already puts `simbox`, `x86sim`
+   and `ios-sim` on `PATH`:
 
    ```sh
    git clone https://github.com/anshpay/simbox ~/code/simbox
@@ -88,7 +90,7 @@ scripts/local-simulator.sh          # build, install, launch, screenshot
 scripts/local-simulator.sh --stop   # the same, then shut the device down
 ```
 
-`SIMBOX`, `X86SIM`, `XCODEGEN`, `DEVICE` (default `orbit-duo`), `DERIVED` and `OUT` override the paths.
+`SIMBOX`, `X86SIM`, `XCODEGEN`, `DEVICE` (default `iphone-duo`), `DERIVED` and `OUT` override the paths.
 The first boot of a new device takes about seven minutes; the first build about two.
 
 `scripts/local-widget-renders.sh [DIR]` draws every manifest in `DIR` (default `docs/examples`, inside the
@@ -105,17 +107,20 @@ scripts/local-extended.sh          # all of the steps below, then a summary with
 scripts/local-extended.sh build    # the app as above, plus OrbitTests built for testing
 scripts/local-extended.sh test     # docs/data-bindings.json against the SDK's HealthKit types, then OrbitTests
 scripts/local-extended.sh phone    # scripts/local-simulator.sh on the last build: home with the demo data
-scripts/local-extended.sh watch    # the Watch app with the demo data on orbit-watch, then the watch is stopped
+scripts/local-extended.sh watch    # the Watch app with the demo data on apple-watch, then the watch is stopped
 ```
 
-The watch step creates the Apple Watch `orbit-watch` (preset `watch-12-46`, a watchOS 27 runtime:
+The watch step creates the Apple Watch `apple-watch` (preset `watch-12-46`, a watchOS 27 runtime:
 `x86sim runtime fetch 24S118`) and pairs it with the phone on its first run, then restarts both: x86sim launches
 the companion Watch app only on a paired watch. The Watch app counts as running when it is still up
 `SETTLE_SECONDS` (default 15) after the launch. A failed test or step makes the script exit non-zero; a failed
 build skips the rest. `WATCH` overrides the watch's name.
 
-The three scripts build and run under `flock` on `~/.cache/orbit-sim.lock` (`ORBIT_SIM_LOCK`), so they run one
-at a time (a build beside a running simulator needs most of the memory); each waits up to 45 minutes for the
+`iphone-duo` and `apple-watch` are the machine's shared devices: other iOS projects use them too (through
+`ios-sim`), side by side with Orbit's apps.
+
+The three scripts build and run under `flock` on `~/.cache/ios-sim.lock` (`ORBIT_SIM_LOCK` or `IOS_SIM_LOCK`), the
+lock `ios-sim` uses too, so simulator jobs of all projects run one at a time (a build beside a running simulator needs most of the memory); each waits up to 45 minutes for the
 lock. They share the DerivedData of a checkout, `~/.cache/orbit-derived/<hash of its path>`, so worktrees do not
 overwrite each other's builds. After removing a worktree, delete its DerivedData:
 `rm -rf ~/.cache/orbit-derived/$(sha256sum <<< /path/to/worktree | cut -c1-12)` (the path as `pwd` prints it).
