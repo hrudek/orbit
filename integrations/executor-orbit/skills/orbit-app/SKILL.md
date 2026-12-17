@@ -220,8 +220,9 @@ not looked at in the preview.
    - **Long values:** `data` (key → string, number or `null`) with the longest realistic values in the
      request's language: a long place or event name (`Garmisch-Partenkirchen`), the longest weather condition
      (`Schneeschauer`, `Teils bewölkt`; in English `Partly cloudy`), `-12` degrees with `weather.high` `-8`
-     and `weather.low` `-15` (`H: -8° T: -15°`), hour temperatures from `-12` to `-17`, an hour label with
-     minutes (`weather.hour2.time` `16:25`, a sunset column; `4:25 PM` in `en-US`), percentages at `1`
+     and `weather.low` `-15` (`H: -8° T: -15°`), hour temperatures from `-12` to `-17`, hour labels
+     `23 Uhr` in German (`11 PM` in `en-US`) and with minutes (`weather.hour2.time` `16:25`, a sunset column;
+     `4:25 PM` in `en-US`), percentages at `1`
      (`100 %`), a five-digit step count (`23456`) and two-digit counts (`12` events, `23` reminders).
      A widget with weather glyphs runs this pass once per glyph, with `weather.icon` and every
      `weather.hourN.icon` set to it: `weather.clear-day`, `clear-night`, `partly-day`, `partly-night`,
