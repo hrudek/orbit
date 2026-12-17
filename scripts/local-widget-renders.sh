@@ -15,13 +15,13 @@ esac
 SIMBOX=${SIMBOX:-$HOME/code/simbox/.venv/bin/simbox}
 X86SIM=${X86SIM:-$HOME/.local/share/simbox/engine/x86sim/current/x86sim.AppImage}
 DEVICE=${DEVICE:-orbit-duo}
-DERIVED=${DERIVED:-$HOME/.cache/orbit-derived}
 XCODEGEN=${XCODEGEN:-$(command -v xcodegen || echo "$HOME/.local/share/omarchy-apple-dev/xcodegen/current/xcodegen")}
 lock=${ORBIT_SIM_LOCK:-$HOME/.cache/orbit-sim.lock}
 
 out=$(realpath -m "${OUT:-$(dirname "$0")/../build/widget-renders}")
 script=$(realpath "$0")
 cd "$(dirname "$script")/.."
+DERIVED=${DERIVED:-$HOME/.cache/orbit-derived/$(sha256sum <<< "$PWD" | cut -c1-12)}
 case "$input" in /* | *..*) echo "Give a directory inside the repository: $input" >&2; exit 2 ;; esac
 [[ -d "$input" ]] || { echo "No directory $input" >&2; exit 2; }
 compgen -G "$input/*.json" >/dev/null || { echo "No manifests (*.json) in $input" >&2; exit 2; }
