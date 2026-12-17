@@ -19,16 +19,27 @@ DERIVED=${DERIVED:-$HOME/.cache/orbit-derived}
 XCODEGEN=${XCODEGEN:-$(command -v xcodegen || echo "$HOME/.local/share/omarchy-apple-dev/xcodegen/current/xcodegen")}
 lock=${ORBIT_SIM_LOCK:-$HOME/.cache/orbit-sim.lock}
 
-cd "$(dirname "$0")/.."
+out=$(realpath -m "${OUT:-$(dirname "$0")/../build/widget-renders}")
+script=$(realpath "$0")
+cd "$(dirname "$script")/.."
 case "$input" in /* | *..*) echo "Give a directory inside the repository: $input" >&2; exit 2 ;; esac
 [[ -d "$input" ]] || { echo "No directory $input" >&2; exit 2; }
-out=${OUT:-$PWD/build/widget-renders}
+compgen -G "$input/*.json" >/dev/null || { echo "No manifests (*.json) in $input" >&2; exit 2; }
 logs="$out/logs"
 for tool in "$SIMBOX" "$X86SIM" "$XCODEGEN"; do
   [[ -x "$tool" ]] || { echo "Missing $tool (see README.md, Local simulator on Linux)" >&2; exit 1; }
 done
-mkdir -p "$logs" "$(dirname "$lock")"
-find "$out" -maxdepth 1 -name '*.png' -delete
+
+# Builds and simulators share the machine's memory with the other local jobs, so they take turns. flock -o keeps
+# the lock out of the processes the script starts, so a device that stays booted does not hold it.
+if [[ -z "${ORBIT_SIM_LOCKED_SINCE:-}" ]]; then
+  mkdir -p "$(dirname "$lock")"
+  flock -n "$lock" true || echo "Waiting for another simulator job ($lock)"
+  status=0
+  OUT=$out ORBIT_SIM_LOCKED_SINCE=$(date +%s) flock -o -w 2700 -E 75 "$lock" bash "$script" "$@" || status=$?
+  (( status != 75 )) || echo "Another simulator job still holds $lock after 45 minutes" >&2
+  exit "$status"
+fi
 
 mark=$SECONDS
 step() {
@@ -36,14 +47,11 @@ step() {
   mark=$SECONDS
   echo "- $1 ($((took / 60))m $((took % 60))s)"
 }
+waited=$(($(date +%s) - ORBIT_SIM_LOCKED_SINCE))
+echo "- Took the simulator lock ($((waited / 60))m $((waited % 60))s)"
 
-# Builds and simulators share the machine's memory with the other local jobs, so they take turns.
-exec 9>"$lock"
-if ! flock -n 9; then
-  echo "Waiting for another simulator job ($lock)"
-  flock -w 2700 9 || { echo "Another simulator job still holds $lock after 45 minutes" >&2; exit 1; }
-fi
-step 'Took the simulator lock'
+mkdir -p "$logs"
+find "$out" -maxdepth 1 -name '*.png' -delete
 
 timeout 120 "$XCODEGEN" generate --quiet
 step 'Generated the Xcode project'
@@ -99,5 +107,4 @@ count=$(find "$out" -maxdepth 1 -name '*.png' | wc -l)
 step "Rendered $count PNGs"
 
 echo
-python3 .github/orbit/render-summary.py "$input" "$out" "local-$(git rev-parse --short HEAD)"
-echo "PNGs: $out"
+python3 .github/orbit/render-summary.py "$input" "$out"

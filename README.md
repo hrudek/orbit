@@ -43,7 +43,6 @@ swift test                    # with a local Swift 6.4 toolchain
 CI (`.github/workflows/orbit-*.yml`) runs these checks on every PR and on `main`, a simulator smoke test on
 PRs that touch the app, extended simulator tests after merges, and the TestFlight upload from `main`.
 
-
 ### Local simulator on Linux
 
 `scripts/local-simulator.sh` runs the simulator smoke test on Linux with [simbox](https://github.com/anshpay/simbox)
