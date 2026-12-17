@@ -203,7 +203,7 @@ watch_app() {
 target=${1:-all}
 case $target in
   build|test|phone|watch|all) ;;
-  -h|--help) sed -n '2,6p' "$script"; exit 0 ;;
+  -h|--help) sed -n '2,5p' "$script"; exit 0 ;;
   *) echo "Unknown step: $target (build, test, phone, watch or all)" >&2; exit 2 ;;
 esac
 
