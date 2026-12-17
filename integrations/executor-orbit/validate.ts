@@ -155,7 +155,12 @@ export function templateKeys(text: string): string[] | string {
 }
 
 type InputKind = "text" | "number" | "bool";
-type Scope = { declared: Set<string>; state: Record<string, { kind?: unknown }>; inputs: Map<string, InputKind>; allInputs: Map<string, InputKind>; inRepeat?: boolean };
+type Scope = {
+  declared: Set<string>; state: Record<string, { kind?: unknown }>; inputs: Map<string, InputKind>; allInputs: Map<string, InputKind>;
+  /** The inputs of the children of the component being checked, by their `when`: siblings with the same `when` are drawn together. */
+  siblingInputs?: Map<string, Map<string, InputKind>>;
+  inRepeat?: boolean;
+};
 type ParamSchema = { enum?: string[]; $ref?: string; $comment?: string; anyOf?: { type?: string }[] };
 
 const interactiveTypes = new Set(["button", "quickLog", "stepper", "toggle", "field", "form"]);
@@ -327,7 +332,18 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     return;
   }
   const component = node as Record<string, unknown>;
-  if (typeof component.when === "string") scope = { ...scope, inputs: drawnInputs(component, new Map(scope.inputs)) };
+  if (typeof component.when === "string") {
+    const drawn = scope.siblingInputs?.get(component.when) ?? drawnInputs(component, new Map());
+    scope = { ...scope, inputs: new Map([...drawn, ...scope.inputs]) };
+  }
+  const siblingInputs = new Map<string, Map<string, InputKind>>();
+  if (component.type !== "switch") {
+    for (const [, child] of nested(component)) {
+      const when = (child as { when?: unknown } | null)?.when;
+      if (typeof when === "string") siblingInputs.set(when, drawnInputs(child, siblingInputs.get(when) ?? new Map()));
+    }
+  }
+  scope = { ...scope, siblingInputs };
   const definition = typeof component.type === "string" ? definitionByType.get(component.type) : undefined;
   if (!definition) {
     issues.push({

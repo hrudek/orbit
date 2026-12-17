@@ -184,6 +184,9 @@ public enum MiniAppValidator {
         var state: [String: MiniAppStateSpec]
         var inputs: [String: InputKind]
         var allInputs: [String: InputKind] = [:]
+        /// The inputs of the children of the component being checked, by their `when`: siblings with the same `when`
+        /// are drawn together.
+        var siblingInputs: [String: [String: InputKind]] = [:]
         var inRepeat = false
 
         /// The type of a name in an expression, and what is wrong with it.
@@ -267,7 +270,17 @@ public enum MiniAppValidator {
 
     private static func check(_ node: MiniAppNode, path: String, scope: Scope, interactive: Bool, into issues: inout [Issue]) {
         var scope = scope
-        if node.when != nil { scope.inputs.merge(drawnInputs(node, scope.allInputs)) { current, _ in current } }
+        if let when = node.when {
+            let drawn = scope.siblingInputs[when.source] ?? drawnInputs(node, scope.allInputs)
+            scope.inputs.merge(drawn) { current, _ in current }
+        }
+        scope.siblingInputs = [:]
+        if case .switch = node.content {} else {
+            for child in node.children {
+                guard let when = child.when else { continue }
+                scope.siblingInputs[when.source, default: [:]].merge(drawnInputs(child, scope.allInputs)) { current, _ in current }
+            }
+        }
         let declared = scope.declared
         func binding(_ key: String, _ field: String, numeric: Bool) {
             if key.hasPrefix("state.") {

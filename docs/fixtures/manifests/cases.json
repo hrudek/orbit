@@ -40,6 +40,11 @@
       "note": "2.4: a component with when reads the inputs inside it"
     },
     {
+      "file": "v1-when-input-sibling.json",
+      "valid": true,
+      "note": "2.4: siblings with the same when are drawn together, so they read each other's inputs"
+    },
+    {
       "file": "v2-web-minimal.json",
       "valid": true,
       "note": "no layout: web is the app"
