@@ -133,28 +133,20 @@ start_watch() {
   done
 }
 watch_app() {
-  local bundle=dev.rudek.orbit.watchkitapp attempt launched=false status=0
+  local bundle=dev.rudek.orbit.watchkitapp launched=false status=0
   built
   pair_devices
   start_watch
   step "$WATCH paired with $DEVICE and running"
   sb 600 native install "$WATCH" "$ios_app/Watch/OrbitWatch.app" >/dev/null
   step 'Watch app installed'
-  # As on the phone, x86sim translates the new build in the background and an early launch can die: retried.
-  for attempt in 1 2 3; do
-    (( attempt == 1 )) || sleep $(((attempt - 1) * 30))
-    if ! xs 180 --phone "$WATCH" launch --terminate-running-process "$bundle" \
-      -OrbitDemoData YES -OrbitDemoMiniApps "$fixtures" > "$out/watch-launch.log" 2>&1; then
-      echo "Launch $attempt: $(tail -n 1 "$out/watch-launch.log")"
-      continue
-    fi
+  if xs 180 --phone "$WATCH" launch --terminate-running-process "$bundle" \
+    -OrbitDemoData YES -OrbitDemoMiniApps "$fixtures" > "$out/watch-launch.log" 2>&1; then
     sleep "${SETTLE_SECONDS:-15}"
-    if xs 60 --phone "$WATCH" pidof "$bundle" >/dev/null 2>&1; then
-      launched=true
-      break
-    fi
-    echo "Launch $attempt: the Watch app quit after launch"
-  done
+    xs 60 --phone "$WATCH" pidof "$bundle" >/dev/null 2>&1 && launched=true
+  else
+    echo "Launch: $(tail -n 1 "$out/watch-launch.log")"
+  fi
   if [[ "$launched" == true ]]; then
     step 'Watch app launched'
     sb 90 native screenshot "$WATCH" --out "$out/watch.png" >/dev/null || echo 'Warning: no Watch screenshot'
