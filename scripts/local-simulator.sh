@@ -27,6 +27,7 @@ local_sim_init local-simulator
 require_tools "$SIMBOX" "$X86SIM" "$XCODEGEN"
 
 hold_sim_lock "$@"
+report_lock_wait
 mkdir -p "$out"
 
 # Runs an x86sim command on the device for at most $1 seconds.

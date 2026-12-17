@@ -39,8 +39,10 @@ hold_sim_lock() {
   mark=$SECONDS
 }
 
-# Prints how long this run waited for the simulator lock, when it waited.
+# Prints how long this run waited for the simulator lock, when it waited; once, so a nested script stays quiet.
 report_lock_wait() {
+  [[ -z "${ORBIT_SIM_LOCK_REPORTED:-}" ]] || return 0
+  export ORBIT_SIM_LOCK_REPORTED=1
   local waited=$(($(date +%s) - ORBIT_SIM_LOCKED_SINCE))
   (( waited < 2 )) || echo "- Took the simulator lock ($((waited / 60))m $((waited % 60))s)"
 }
