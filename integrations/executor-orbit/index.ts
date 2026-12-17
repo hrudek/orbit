@@ -29,7 +29,7 @@ const previewWidgets = query(
       "a PNG image and measured findings per family. Defaults to declared layouts and synthetic data. Optionally pass " +
       "families (an array of family names, or null for the declared ones), data (key to sample string, number or null), now (ISO date), locale (BCP 47, default de-DE) and device: \"max\" " +
       "(default, 6.7-inch iPhones: small 170×170, medium 364×170, large 364×382 pt) or \"standard\" (6.1-inch: 158×158, " +
-      "338×158, 338×354; Lock Screen sizes stay). Findings with dynamicType " +
+      "338×158, 338×354, circular 72×72, rectangular 160×72). Findings name their check in rule, with severity warning or info. Findings with dynamicType " +
       "xxxLarge come from a second pass at the largest standard Dynamic Type size per text style. SF Symbols use placeholders. Stores nothing.",
     input: object({
       // json, not array(string()), so that null (no filter) decodes; preview() checks the items.

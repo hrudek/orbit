@@ -40,8 +40,9 @@
           ]
         },
         {"type": "spacer", "minLength": 0, "layoutPriority": -1},
-        {"type": "number", "value": "health.steps.today", "format": "number", "size": 40, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.6, "layoutPriority": 1},
-        {"type": "text", "text": "von {health.steps.goal:number}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "monospacedDigit": true}
+        {"type": "number", "value": "health.steps.today", "format": "number", "size": 40, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.6, "layoutPriority": 1, "when": "=has('health.steps.today')"},
+        {"type": "text", "text": "von {health.steps.goal:number}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "monospacedDigit": true, "when": "=has('health.steps.today') and has('health.steps.goal')"},
+        {"type": "text", "text": "Health-Zugriff in Orbit freigeben", "size": 13, "weight": "semibold", "lineLimit": 2, "color": "#A6ADC8", "layoutPriority": 1, "when": "=not has('health.steps.today')"}
       ]
     },
     "systemMedium": {
@@ -73,8 +74,9 @@
                   ]
                 },
                 {"type": "spacer", "minLength": 0, "layoutPriority": -1},
-                {"type": "number", "value": "health.steps.today", "format": "number", "size": 44, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.6, "layoutPriority": 1},
-                {"type": "text", "text": "von {health.steps.goal:number}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "monospacedDigit": true}
+                {"type": "number", "value": "health.steps.today", "format": "number", "size": 44, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.6, "layoutPriority": 1, "when": "=has('health.steps.today')"},
+                {"type": "text", "text": "von {health.steps.goal:number}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8", "monospacedDigit": true, "when": "=has('health.steps.today') and has('health.steps.goal')"},
+                {"type": "text", "text": "Health-Zugriff in Orbit freigeben", "size": 13, "weight": "semibold", "lineLimit": 2, "color": "#A6ADC8", "layoutPriority": 1, "when": "=not has('health.steps.today')"}
               ]
             },
             {"type": "spacer", "minLength": 12, "layoutPriority": -1},
@@ -87,8 +89,8 @@
                   "type": "vstack",
                   "spacing": 0,
                   "children": [
-                    {"type": "text", "text": "{health.steps.progress:percent}", "size": 22, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true},
-                    {"type": "text", "text": "geschafft", "size": 11, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8"}
+                    {"type": "text", "text": "{health.steps.progress:percent}", "when": "=has('health.steps.progress')", "size": 22, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true},
+                    {"type": "text", "text": "geschafft", "when": "=has('health.steps.progress')", "size": 11, "weight": "semibold", "lineLimit": 1, "color": "#A6ADC8"}
                   ]
                 }
               ]
@@ -109,10 +111,11 @@
           "spacing": 4,
           "children": [{"type": "icon", "name": "footprints", "weight": "fill", "size": 15}, {"type": "text", "text": "Schritte", "size": 15, "weight": "semibold", "lineLimit": 1}]
         },
-        {"type": "text", "text": "{health.steps.today:number} von {health.steps.goal:number}", "size": 15, "weight": "regular", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9},
-        {"type": "progress", "value": "health.steps.today", "goal": "health.steps.goal", "frame": {"maxWidth": "infinity"}}
+        {"type": "text", "text": "{health.steps.today:number}{=has('health.steps.goal') ? ' von ' + format(health.steps.goal, 'number') : ''}", "size": 15, "weight": "regular", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9, "when": "=has('health.steps.today')"},
+        {"type": "progress", "value": "health.steps.today", "goal": "health.steps.goal", "frame": {"maxWidth": "infinity"}, "when": "=has('health.steps.today')"},
+        {"type": "text", "text": "Keine Daten", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "when": "=not has('health.steps.today')"}
       ]
     },
-    "accessoryInline": {"type": "hstack", "children": [{"type": "symbol", "name": "figure.walk"}, {"type": "text", "text": "{health.steps.today:number} Schritte"}]}
+    "accessoryInline": {"type": "hstack", "children": [{"type": "symbol", "name": "figure.walk"}, {"type": "text", "text": "{health.steps.today:number} Schritte", "when": "=has('health.steps.today')"}, {"type": "text", "text": "Schritte: keine Daten", "when": "=not has('health.steps.today')"}]}
   }
 }

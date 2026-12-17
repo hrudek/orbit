@@ -60,6 +60,7 @@
     "systemSmall": {
       "type": "zstack",
       "alignment": "topLeading",
+      "padding": 4,
       "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" },
       "children": [
         { "type": "ring", "value": "health.steps.today", "goal": "health.steps.goal", "lineWidth": 12, "color": "tint" },
@@ -69,8 +70,9 @@
           "frame": { "maxWidth": "infinity", "maxHeight": "infinity" },
           "children": [
             { "type": "symbol", "name": "figure.walk", "size": 17, "color": "tint" },
-            { "type": "number", "value": "health.steps.today", "format": "number", "size": 20, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.9 },
-            { "type": "text", "text": "Steps", "size": 11, "weight": "semibold", "color": "secondary", "lineLimit": 1 }
+            { "type": "number", "value": "health.steps.today", "format": "number", "size": 20, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.9, "when": "=has('health.steps.today')" },
+            { "type": "text", "text": "Schritte", "size": 11, "weight": "semibold", "color": "secondary", "lineLimit": 1, "when": "=has('health.steps.today')" },
+            { "type": "text", "text": "Keine Daten", "size": 13, "weight": "semibold", "color": "secondary", "lineLimit": 1, "when": "=not has('health.steps.today')" }
           ]
         }
       ]
@@ -79,6 +81,7 @@
       "type": "hstack",
       "alignment": "top",
       "spacing": 16,
+      "padding": 4,
       "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" },
       "children": [
         {
@@ -93,11 +96,12 @@
           "spacing": 4,
           "alignment": "leading",
           "children": [
-            { "type": "text", "text": "Steps today", "size": 15, "weight": "semibold", "color": "secondary", "lineLimit": 1 },
-            { "type": "number", "value": "health.steps.today", "format": "number", "size": 34, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.6 },
-            { "type": "text", "text": "Goal {health.steps.goal:number}", "size": 13, "weight": "semibold", "color": "secondary", "lineLimit": 1, "monospacedDigit": true },
-            { "type": "progress", "value": "health.steps.today", "goal": "health.steps.goal", "color": "tint" },
-            { "type": "text", "text": "{health.steps.progress:percent} done", "size": 13, "weight": "semibold", "color": "secondary", "lineLimit": 1, "monospacedDigit": true }
+            { "type": "text", "text": "Schritte heute", "size": 15, "weight": "semibold", "color": "secondary", "lineLimit": 1 },
+            { "type": "number", "value": "health.steps.today", "format": "number", "size": 34, "weight": "semibold", "design": "rounded", "monospacedDigit": true, "minScale": 0.6, "when": "=has('health.steps.today')" },
+            { "type": "text", "text": "Ziel {health.steps.goal:number}", "size": 13, "weight": "semibold", "color": "secondary", "lineLimit": 1, "monospacedDigit": true, "when": "=has('health.steps.goal')" },
+            { "type": "progress", "value": "health.steps.today", "goal": "health.steps.goal", "color": "tint", "when": "=has('health.steps.today')" },
+            { "type": "text", "text": "{health.steps.progress:percent} geschafft", "size": 13, "weight": "semibold", "color": "secondary", "lineLimit": 1, "monospacedDigit": true, "when": "=has('health.steps.progress')" },
+            { "type": "text", "text": "Health-Zugriff in Orbit freigeben", "size": 13, "weight": "semibold", "color": "secondary", "lineLimit": 2, "when": "=not has('health.steps.today')" }
           ]
         }
       ]
@@ -119,18 +123,20 @@
           "spacing": 4,
           "children": [
             { "type": "symbol", "name": "figure.walk", "size": 15 },
-            { "type": "text", "text": "Steps", "size": 15, "weight": "semibold", "lineLimit": 1 }
+            { "type": "text", "text": "Schritte", "size": 15, "weight": "semibold", "lineLimit": 1 }
           ]
         },
-        { "type": "text", "text": "{health.steps.today:number} / {health.steps.goal:number}", "size": 15, "lineLimit": 1, "minScale": 0.9, "monospacedDigit": true },
-        { "type": "progress", "value": "health.steps.today", "goal": "health.steps.goal" }
+        { "type": "text", "text": "{health.steps.today:number}{=has('health.steps.goal') ? ' / ' + format(health.steps.goal, 'number') : ''}", "size": 15, "lineLimit": 1, "minScale": 0.9, "monospacedDigit": true, "when": "=has('health.steps.today')" },
+        { "type": "progress", "value": "health.steps.today", "goal": "health.steps.goal", "when": "=has('health.steps.today')" },
+        { "type": "text", "text": "Keine Daten", "size": 15, "lineLimit": 1, "color": "secondary", "when": "=not has('health.steps.today')" }
       ]
     },
     "accessoryInline": {
       "type": "hstack",
       "children": [
         { "type": "symbol", "name": "figure.walk" },
-        { "type": "text", "text": "{health.steps.today:number} steps" }
+        { "type": "text", "text": "{health.steps.today:number} Schritte", "when": "=has('health.steps.today')" },
+        { "type": "text", "text": "Schritte: keine Daten", "when": "=not has('health.steps.today')" }
       ]
     }
   }

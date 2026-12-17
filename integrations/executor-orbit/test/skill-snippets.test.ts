@@ -21,7 +21,7 @@ const inRepeat = (node: Record<string, unknown>, source: string) =>
   /\bindex\b/.test(source) ? { type: "repeat", count: 7, item: node } : node;
 
 const weatherGlyph = (key: string) => JSON.stringify({
-  type: "icon", name: `{${key}}`, fallback: "weather.cloud", size: 17,
+  type: "icon", name: `{${key}}`, fallback: "weather.cloud", size: 17, matchSymbol: true,
   colors: { cloud: "#CDD6F4", sun: "#F9E2AF", moon: "#B4BEFE", rain: "#74C7EC", snow: "#CDD6F4", fog: "#A6ADC8", bolt: "#F9E2AF", sunrise: "#F9E2AF", sunset: "#FAB387" },
 });
 

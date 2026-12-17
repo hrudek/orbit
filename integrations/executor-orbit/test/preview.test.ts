@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { decode } from "fast-png";
 import { bindings, format, samples, template } from "../preview/data.js";
-import { preview, render, sizes, source } from "../preview/index.js";
+import { devices, preview, render, sizes, source } from "../preview/index.js";
 import { layout } from "../preview/layout.js";
 import { reference } from "./reference.js";
 
@@ -37,6 +37,11 @@ test("preview accepts packages and reports invalid inputs before rendering", () 
     assert.ok(result.issues.length);
     assert.deepEqual(result.previews, []);
   }
+  const screenOnly = { ...manifest, formatVersion: 1, layout: { type: "text", text: "Hallo" }, widgets: {} };
+  const noWidgets = [{ path: "orbit.json", content: JSON.stringify({ package: { formatVersion: 1 }, manifest: screenOnly }) }];
+  assert.deepEqual(preview({ files: noWidgets }).issues.map(i => i.path), ["manifest.widgets"]);
+  assert.deepEqual(preview({ manifest: { ...screenOnly, id: "screen" } }).issues.map(i => i.path), ["widgets"]);
+  assert.deepEqual(preview({ files, families: [] }).issues.map(i => i.path), ["families"]);
 });
 
 test("a strip of columns between spacers cuts the sunset time at default size, like the device", () => {
@@ -174,6 +179,22 @@ test("negative spacing may overlap neighbours, offsets and circular masks may no
   ] } } } as never,
     "accessoryCircular", samples());
   assert.ok(rules(circular).includes("widget-mask"));
+});
+
+test("texts in neighbouring columns need a 2 pt gap", () => {
+  const row = (spacing: number) => ({ type: "hstack", spacing, children: [{ type: "text", text: "14", size: 13 }, { type: "text", text: "15", size: 13 }] });
+  assert.ok(rules(widget(row(1))).includes("text-crowded"));
+  assert.ok(!rules(widget(row(2))).includes("text-crowded"));
+  const strip = (size: number) => ({ type: "repeat", count: 7, spacing: 0, item: { type: "vstack", spacing: 1, frame: { maxWidth: "infinity" }, children: [
+    { type: "text", text: "{=weekdayName(index + 1, 'narrow')}", size: 11, weight: "semibold" },
+    { type: "text", text: "{=14 + index}", size, weight: "semibold", design: "rounded", monospacedDigit: true },
+  ] } });
+  const crowded = render({ ...reference, widgets: { systemSmall: strip(12) } } as never, "systemSmall", samples(), "standard").findings
+    .filter(f => f.rule === "text-crowded");
+  assert.equal(crowded.length, 6);
+  assert.ok(crowded.every(f => Number(f.gap) < 2 && String(f.sibling).includes(".item[")));
+  assert.ok(!rules(widget(strip(9))).includes("text-crowded"));
+  assert.ok(!rules(widget({ type: "vstack", spacing: 0, children: [{ type: "text", text: "14", size: 13 }, { type: "text", text: "15", size: 13 }] })).includes("text-crowded"));
 });
 
 test("weather glyph ink that leaves its square with matchSymbol counts for sibling overlap", () => {
@@ -374,11 +395,12 @@ test("a gauge draws the system's 58 pt capacity ring, centered like on the devic
   assert.ok(Math.abs(lit[0] - 9) <= 1 && Math.abs(lit.at(-1)! + 0.5 - 67) <= 1, `${lit[0]} – ${lit.at(-1)}`);
 });
 
-test("device standard previews the 6.1-inch Home Screen sizes", () => {
-  const { previews, issues } = preview({ manifest: steps, families: ["systemSmall", "systemMedium", "accessoryCircular"], device: "standard" });
+test("device standard previews the 6.1-inch widget sizes", () => {
+  const families = ["systemSmall", "systemMedium", "accessoryCircular", "accessoryRectangular"];
+  const { previews, issues } = preview({ manifest: steps, families, device: "standard" });
   assert.deepEqual(issues, []);
-  assert.deepEqual(previews.map(p => [p.width, p.height]), [[158, 158], [338, 158], [76, 76]]);
-  assert.deepEqual(previews.map(p => { const png = decode(Buffer.from(p.image.data, "base64")); return png.width; }), [316, 676, 152]);
+  assert.deepEqual(previews.map(p => [p.width, p.height]), [[158, 158], [338, 158], [72, 72], [160, 72]]);
+  assert.deepEqual(previews.map(p => { const png = decode(Buffer.from(p.image.data, "base64")); return png.width; }), [316, 676, 144, 320]);
   assert.equal(preview({ manifest: steps, device: "huge" }).issues[0].path, "device");
 });
 
@@ -506,15 +528,36 @@ test("the examples pass the long-value preview with every weather glyph, as the 
   for (const glyph of glyphs) assert.ok(skill.includes("`" + glyph + "`") || skill.includes("`weather." + glyph + "`"), glyph);
 });
 
-test("the examples preview without findings when their data is missing", () => {
+function shownTexts(manifest: Parameters<typeof source>[0], family: keyof typeof sizes, data: object, now: string, device: keyof typeof devices) {
+  const values = samples(undefined, data as never, now);
+  const { path, node } = source(manifest, family, values);
+  const [w, h] = devices[device][family];
+  const texts: string[] = [];
+  const walk = (box: ReturnType<typeof layout>) => {
+    if (box.node.opacity === 0) return;
+    if (box.text) texts.push(box.text.text);
+    box.children.forEach(walk);
+  };
+  walk(layout(node, path, values, { w, h }));
+  return texts;
+}
+const missingValue = (text: string) =>
+  [...text.matchAll(/–/g)].some(m => !(/\d\s*$/.test(text.slice(0, m.index)) && /^\s*\d/.test(text.slice(m.index + 1))));
+
+test("the examples preview without findings or a missing-value dash when their data is missing", () => {
+  const now = "2026-12-16T16:05:00+01:00";
   for (const { file, manifest } of examples) {
     const data = Object.fromEntries(manifest.dataBindings.map((key: string) => [key, null]));
-    for (const device of ["max", "standard"]) {
-      for (const { family, findings } of preview({ manifest, device, data, now: "2026-12-16T16:05:00+01:00" }).previews) {
+    for (const device of ["max", "standard"] as const) {
+      for (const { family, findings } of preview({ manifest, device, data, now }).previews) {
         assert.deepEqual(findings.filter(f => f.rule !== "sf-symbol-approximate"), [], `${file} ${device} ${family}`);
+        const texts = shownTexts(manifest, family, data, now, device)
+          .filter(text => !(family === "accessoryCircular" && /^–[°%]?$/.test(text)));
+        assert.deepEqual(texts.filter(missingValue), [], `${file} ${device} ${family}`);
       }
     }
   }
+  assert.ok(missingValue("in – Tagen") && missingValue("–° –") && !missingValue("16:30 – 17:00"));
 });
 
 test("an inline line of 19 characters fits beside its symbol at xxxLarge and 20 do not, as the skill states", () => {

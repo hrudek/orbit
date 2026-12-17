@@ -217,8 +217,10 @@ struct FormatRevision24Tests {
     @Test func theKalenderblattExampleShowsThisWeekFromMonday() throws {
         let manifest = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/kalenderblatt.miniapp.json")))
         #expect(MiniAppValidator.issues(in: manifest).isEmpty)
-        guard case .vstack(let small)? = manifest.widgets.systemSmall?.content,
-              case .repeat(let strip) = small.children[5].content,
+        guard case .vstack(let medium)? = manifest.widgets.systemMedium?.content,
+              case .hstack(let row) = medium.children[2].content,
+              case .vstack(let week) = row.children[1].content,
+              case .repeat(let strip) = week.children[0].content,
               case .vstack(let cell) = strip.item.content,
               case .text(let date) = cell.children[1].content else {
             Issue.record("unexpected layout")

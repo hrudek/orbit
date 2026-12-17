@@ -39,7 +39,7 @@
           "spacing": 0,
           "children": [
             {"type": "text", "text": "{date.now:weekday}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#D20F39"},
-            {"type": "text", "text": "{date.now:date}", "size": 20, "weight": "bold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9}
+            {"type": "text", "text": "{date.now:date}", "size": 20, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9}
           ],
           "layoutPriority": 1
         },
@@ -74,7 +74,7 @@
             }
           ]
         },
-        {"type": "text", "text": "Keine Termine bis morgen", "size": 15, "weight": "semibold", "lineLimit": 2, "color": "#5C5F77", "when": "=has('calendar.today.count') and not has('calendar.next.title')", "layoutPriority": 1},
+        {"type": "text", "text": "{=(calendar.today.remaining ?? 0) > 0 ? 'Nur ganztägige Termine' : 'Keine Termine bis morgen'}", "size": 15, "weight": "semibold", "lineLimit": 2, "color": "#5C5F77", "when": "=has('calendar.today.count') and not has('calendar.next.title')", "layoutPriority": 1},
         {"type": "text", "text": "Kalender in Orbit freigeben", "size": 15, "weight": "semibold", "lineLimit": 2, "color": "#5C5F77", "when": "=not has('calendar.today.count')", "layoutPriority": 1}
       ]
     },
@@ -103,7 +103,7 @@
                   "spacing": 0,
                   "children": [
                     {"type": "text", "text": "{date.now:weekday}", "size": 13, "weight": "semibold", "lineLimit": 1, "color": "#D20F39"},
-                    {"type": "text", "text": "{date.now:date}", "size": 16, "weight": "bold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9}
+                    {"type": "text", "text": "{date.now:date}", "size": 16, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9}
                   ],
                   "layoutPriority": 1
                 },
@@ -201,7 +201,7 @@
                     }
                   ]
                 },
-                {"type": "text", "text": "Keine Termine bis morgen", "size": 15, "weight": "semibold", "lineLimit": 2, "color": "#5C5F77", "when": "=has('calendar.today.count') and not has('calendar.next.title')", "layoutPriority": 1},
+                {"type": "text", "text": "{=(calendar.today.remaining ?? 0) > 0 ? 'Nur ganztägige Termine' : 'Keine Termine bis morgen'}", "size": 15, "weight": "semibold", "lineLimit": 2, "color": "#5C5F77", "when": "=has('calendar.today.count') and not has('calendar.next.title')", "layoutPriority": 1},
                 {"type": "text", "text": "Kalender in Orbit freigeben", "size": 15, "weight": "semibold", "lineLimit": 2, "color": "#5C5F77", "when": "=not has('calendar.today.count')", "layoutPriority": 1}
               ]
             }
@@ -347,7 +347,7 @@
                 }
               ]
             },
-            {"type": "text", "text": "Keine Termine bis morgen", "size": 15, "weight": "semibold", "lineLimit": 2, "color": "#5C5F77", "when": "=has('calendar.today.count') and not has('calendar.next.title')", "layoutPriority": 1},
+            {"type": "text", "text": "{=(calendar.today.remaining ?? 0) > 0 ? 'Nur ganztägige Termine' : 'Keine Termine bis morgen'}", "size": 15, "weight": "semibold", "lineLimit": 2, "color": "#5C5F77", "when": "=has('calendar.today.count') and not has('calendar.next.title')", "layoutPriority": 1},
             {"type": "text", "text": "Kalender in Orbit freigeben", "size": 15, "weight": "semibold", "lineLimit": 2, "color": "#5C5F77", "when": "=not has('calendar.today.count')", "layoutPriority": 1}
           ]
         },
@@ -380,12 +380,12 @@
         {"type": "text", "text": "{calendar.next.start:weekday} {calendar.next.start:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9, "when": "=has('calendar.next.title')"},
         {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.9, "when": "=has('calendar.next.title')"},
         {"type": "text", "text": "{calendar.next.location}", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "minScale": 0.9, "when": "=has('calendar.next.location')"},
-        {"type": "text", "text": "Keine Termine", "size": 15, "weight": "semibold", "lineLimit": 1, "when": "=has('calendar.today.count') and not has('calendar.next.title')"},
+        {"type": "text", "text": "{=(calendar.today.remaining ?? 0) > 0 ? 'Nur ganztägig' : 'Keine Termine'}", "size": 15, "weight": "semibold", "lineLimit": 1, "when": "=has('calendar.today.count') and not has('calendar.next.title')"},
         {"type": "text", "text": "Kalender", "size": 15, "weight": "semibold", "lineLimit": 1, "when": "=not has('calendar.today.count')"},
         {"type": "text", "text": "bis morgen", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "when": "=has('calendar.today.count') and not has('calendar.next.title')"},
         {"type": "text", "text": "Zugriff in Orbit erlauben", "size": 15, "weight": "regular", "lineLimit": 2, "color": "secondary", "when": "=not has('calendar.today.count')"}
       ]
     },
-    "accessoryInline": {"type": "hstack", "children": [{"type": "symbol", "name": "calendar"}, {"type": "text", "text": "{calendar.next.start:weekday} {calendar.next.start:time}", "when": "=has('calendar.next.start')"}, {"type": "text", "text": "Keine Termine", "when": "=has('calendar.today.count') and not has('calendar.next.start')"}, {"type": "text", "text": "Kalender freigeben", "when": "=not has('calendar.today.count')"}]}
+    "accessoryInline": {"type": "hstack", "children": [{"type": "symbol", "name": "calendar"}, {"type": "text", "text": "{calendar.next.start:weekday} {calendar.next.start:time}", "when": "=has('calendar.next.start')"}, {"type": "text", "text": "{=(calendar.today.remaining ?? 0) > 0 ? 'Nur ganztägig' : 'Keine Termine'}", "when": "=has('calendar.today.count') and not has('calendar.next.start')"}, {"type": "text", "text": "Kalender freigeben", "when": "=not has('calendar.today.count')"}]}
   }
 }

@@ -12,8 +12,8 @@
     "systemSmall": {
       "type": "vstack",
       "alignment": "leading",
-      "spacing": 2,
-      "padding": 0,
+      "spacing": 0,
+      "padding": 4,
       "color": "#CDD6F4",
       "frame": {
         "maxWidth": "infinity",
@@ -23,8 +23,8 @@
       "children": [
         {
           "type": "hstack",
-          "spacing": 2,
-          "padding": 6,
+          "spacing": 0,
+          "padding": 4,
           "background": "#CBA6F7",
           "cornerRadius": 8,
           "color": "#1E1E2E",
@@ -33,14 +33,14 @@
               "type": "text",
               "text": "{=monthName(month(), 'short')} {=year()}",
               "size": 13,
-              "weight": "bold",
+              "weight": "semibold",
               "lineLimit": 1,
               "minScale": 0.9,
               "layoutPriority": 1
             },
             {
               "type": "spacer",
-              "minLength": 2,
+              "minLength": 4,
               "layoutPriority": -1
             },
             {
@@ -88,31 +88,29 @@
           "count": 7,
           "spacing": 0,
           "item": {
-            "type": "vstack",
-            "spacing": 1,
-            "padding": 0,
-            "cornerRadius": 8,
-            "background": "=index + 1 == weekday() ? '#CBA6F7' : '#1E1E2E'",
-            "color": "=index + 1 == weekday() ? '#1E1E2E' : index == 6 ? '#F38BA8' : '#CDD6F4'",
+            "type": "zstack",
             "frame": {
-              "maxWidth": "infinity"
+              "maxWidth": "infinity",
+              "height": 18
             },
             "children": [
+              {
+                "type": "shape",
+                "shape": "capsule",
+                "fill": "#CBA6F7",
+                "when": "=index + 1 == weekday()",
+                "frame": {
+                  "width": 16,
+                  "height": 18
+                }
+              },
               {
                 "type": "text",
                 "text": "{=weekdayName(index + 1, 'narrow')}",
                 "size": 11,
                 "weight": "semibold",
-                "lineLimit": 1
-              },
-              {
-                "type": "text",
-                "text": "{=day(addDays(today(), index + 1 - weekday()))}",
-                "size": 12,
-                "weight": "semibold",
-                "design": "rounded",
-                "monospacedDigit": true,
-                "lineLimit": 1
+                "lineLimit": 1,
+                "color": "=index + 1 == weekday() ? '#1E1E2E' : index == 6 ? '#F38BA8' : '#CDD6F4'"
               }
             ]
           }
@@ -123,7 +121,7 @@
       "type": "vstack",
       "alignment": "leading",
       "spacing": 6,
-      "padding": 2,
+      "padding": 4,
       "color": "#CDD6F4",
       "frame": {
         "maxWidth": "infinity",
@@ -143,7 +141,7 @@
               "type": "text",
               "text": "{=monthName(month())} {=year()}",
               "size": 13,
-              "weight": "bold",
+              "weight": "semibold",
               "lineLimit": 1,
               "minScale": 0.9,
               "layoutPriority": 1
@@ -257,7 +255,7 @@
                       "type": "text",
                       "text": "Tag {=dayOfYear()}/{=daysInYear()}",
                       "size": 11,
-                      "weight": "medium",
+                      "weight": "semibold",
                       "color": "#A6ADC8",
                       "lineLimit": 1,
                       "fixedSize": true
@@ -277,7 +275,7 @@
       "type": "vstack",
       "alignment": "leading",
       "spacing": 6,
-      "padding": 2,
+      "padding": 4,
       "color": "#CDD6F4",
       "frame": {
         "maxWidth": "infinity",
@@ -297,7 +295,7 @@
               "type": "text",
               "text": "{=monthName(month())} {=year()}",
               "size": 13,
-              "weight": "bold",
+              "weight": "semibold",
               "lineLimit": 1,
               "minScale": 0.9,
               "layoutPriority": 1
@@ -354,7 +352,7 @@
                 "type": "shape",
                 "shape": "circle",
                 "fill": "#CBA6F7",
-                "when": "index + 2 - weekday(date(year(), month(), 1)) == day()",
+                "when": "=index + 2 - weekday(date(year(), month(), 1)) == day()",
                 "frame": {
                   "width": 36,
                   "height": 36
@@ -405,7 +403,7 @@
       "children": [
         {
           "type": "text",
-          "text": "{=weekdayName(weekday())}, {=day()}. {=monthName(month())}",
+          "text": "{=weekdayName(weekday(), 'short')}, {=day()}. {=monthName(month())}",
           "size": 13,
           "weight": "semibold",
           "lineLimit": 1,

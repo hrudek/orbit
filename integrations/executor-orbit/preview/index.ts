@@ -10,8 +10,10 @@ export const sizes = {
   accessoryCircular: [76, 76], accessoryRectangular: [172, 76], accessoryInline: [257, 26],
 };
 type Family = keyof typeof sizes;
-// Home Screen sizes on 6.1-inch iPhones (393 pt wide); Lock Screen families keep the max sizes.
-const standard: Partial<Record<Family, number[]>> = { systemSmall: [158, 158], systemMedium: [338, 158], systemLarge: [338, 354] };
+// Widget sizes on 6.1-inch iPhones (393 pt wide); the inline line keeps the max width.
+const standard: Partial<Record<Family, number[]>> = {
+  systemSmall: [158, 158], systemMedium: [338, 158], systemLarge: [338, 354], accessoryCircular: [72, 72], accessoryRectangular: [160, 72],
+};
 export const devices = { max: sizes, standard: { ...sizes, ...standard } as typeof sizes };
 type Device = keyof typeof devices;
 type Manifest = {
@@ -136,6 +138,9 @@ export function preview({ files, manifest, data, families, now, locale, device =
     for (const family of Object.keys(sizes) as Family[]) {
       if (wanted ? wanted.includes(family) : app.widgets[family]) previews.push(render(app, family, values, device as Device));
     }
+    if (!previews.length) issues.push(wanted
+      ? { path: "families", message: "is empty; pass null to preview the declared families" }
+      : { path: files === undefined ? "widgets" : "manifest.widgets", message: "declares no widget family to preview" });
   }
   return { issues, previews };
 }

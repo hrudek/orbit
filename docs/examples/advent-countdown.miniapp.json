@@ -115,7 +115,7 @@
           "when": "=month() == 12 and day() > 24",
           "text": "Frohes Fest",
           "size": 20,
-          "weight": "bold",
+          "weight": "semibold",
           "design": "rounded",
           "color": "#A6E3A1",
           "lineLimit": 1,
@@ -252,7 +252,7 @@
               "when": "=month() == 12 and day() > 24",
               "text": "Frohes Fest",
               "size": 20,
-              "weight": "bold",
+              "weight": "semibold",
               "design": "rounded",
               "color": "#A6E3A1",
               "lineLimit": 1,
@@ -299,7 +299,7 @@
                 "type": "text",
                 "text": "{=index + 1}",
                 "size": 12,
-                "weight": "bold",
+                "weight": "semibold",
                 "design": "rounded",
                 "monospacedDigit": true,
                 "color": "=month() == 12 and index + 1 < day() or (index == 23 and not (month() == 12 and index + 1 == day())) ? '#1E1E2E' : month() == 12 and index + 1 == day() ? '#CDD6F4' : '#A6ADC8'"
@@ -319,11 +319,36 @@
       }
     },
     "accessoryCircular": {
-      "type": "gauge",
-      "value": "=month() == 12 and day() > 24 ? 24 : clamp(24 - daysUntil(nextDate(12, 24)), 0, 24)",
-      "goal": 24,
-      "text": "{=month() == 12 and day() > 24 ? 'Fest' : daysUntil(nextDate(12, 24))}",
-      "symbol": "gift.fill"
+      "type": "zstack",
+      "children": [
+        {
+          "type": "gauge",
+          "value": "=month() == 12 and day() > 24 ? 24 : clamp(24 - daysUntil(nextDate(12, 24)), 0, 24)",
+          "goal": 24,
+          "text": "{=month() == 12 and day() > 24 ? 'Fest' : daysUntil(nextDate(12, 24))}",
+          "symbol": "gift.fill",
+          "when": "=daysUntil(nextDate(12, 24)) != 0"
+        },
+        {
+          "type": "vstack",
+          "spacing": 2,
+          "when": "=daysUntil(nextDate(12, 24)) == 0",
+          "children": [
+            {
+              "type": "symbol",
+              "name": "gift.fill",
+              "size": 20
+            },
+            {
+              "type": "text",
+              "text": "Heute",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1
+            }
+          ]
+        }
+      ]
     },
     "accessoryRectangular": {
       "type": "vstack",
@@ -341,7 +366,7 @@
           "type": "text",
           "text": "{=daysUntil(nextDate(12, 24))} {=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'}",
           "size": 24,
-          "weight": "bold",
+          "weight": "semibold",
           "design": "rounded",
           "lineLimit": 1,
           "minScale": 0.9,
@@ -351,7 +376,7 @@
           "type": "text",
           "text": "Heute!",
           "size": 24,
-          "weight": "bold",
+          "weight": "semibold",
           "design": "rounded",
           "when": "=daysUntil(nextDate(12, 24)) == 0"
         },
@@ -359,13 +384,13 @@
           "type": "text",
           "text": "Frohes Fest",
           "size": 24,
-          "weight": "bold",
+          "weight": "semibold",
           "design": "rounded",
           "when": "=month() == 12 and day() > 24"
         },
         {
           "type": "text",
-          "text": "{=weekdayName(weekday(nextDate(12, 24)), 'short')}, 24. {=monthName(12)}",
+          "text": "{=month() == 12 and day() > 24 ? weekdayName(weekday(), 'short') + ', ' + day() + '. ' + monthName(12) : weekdayName(weekday(nextDate(12, 24)), 'short') + ', 24. ' + monthName(12)}",
           "lineLimit": 1,
           "size": 13,
           "weight": "semibold"

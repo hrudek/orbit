@@ -75,6 +75,7 @@
     "systemSmall": {
       "type": "zstack",
       "alignment": "topLeading",
+      "padding": 4,
       "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" },
       "children": [
         { "type": "ring", "value": "health.dietaryWater.today", "goal": "state.goal", "lineWidth": 12, "color": "tint" },
@@ -84,8 +85,9 @@
           "frame": { "maxWidth": "infinity", "maxHeight": "infinity" },
           "children": [
             { "type": "symbol", "name": "drop.fill", "size": 17, "color": "tint" },
-            { "type": "text", "text": "{health.dietaryWater.today:unit}", "size": 17, "weight": "bold", "lineLimit": 1, "minScale": 0.9, "monospacedDigit": true },
-            { "type": "text", "text": "Water", "size": 11, "weight": "semibold", "color": "secondary", "lineLimit": 1 }
+            { "type": "text", "text": "{health.dietaryWater.today:unit}", "size": 17, "weight": "semibold", "lineLimit": 1, "minScale": 0.9, "monospacedDigit": true, "when": "=has('health.dietaryWater.today')" },
+            { "type": "text", "text": "Noch nichts", "size": 15, "weight": "semibold", "lineLimit": 1, "when": "=not has('health.dietaryWater.today')" },
+            { "type": "text", "text": "Wasser", "size": 11, "weight": "semibold", "color": "secondary", "lineLimit": 1 }
           ]
         }
       ]

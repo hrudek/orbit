@@ -55,8 +55,8 @@ state initializers. The catalog builder uses `docs/fixtures/sample-data.json` wh
 The preview scene includes a 16:25 sunset in fictional Elmsted. It reads no device data. Override any sample
 with a string, number or `null` for missing data. `now` sets the clock used by `date.now`. Dates
 use the sample time zone (Europe/Berlin) and the hour strip stays fixed unless overridden.
-`device` picks the Home Screen sizes: `max` (default, 6.7-inch iPhones: 170×170, 364×170, 364×382 pt) or
-`standard` (6.1-inch: 158×158, 338×158, 338×354 pt); Lock Screen sizes stay the same.
+`device` picks the widget sizes: `max` (default, 6.7-inch iPhones: 170×170, 364×170, 364×382 pt) or
+`standard` (6.1-inch: 158×158, 338×158, 338×354, circular 72×72, rectangular 160×72 pt).
 `locale` (BCP 47, default `de-DE` or the fixture's locale) formats dates, weekdays, times, numbers,
 percentages, durations and units the way the app does on a device with that region: `de-DE` gives
 "Mittwoch", "16.12.2026", "6.843" and metric units, `en-US` "Wednesday", "12/16/2026", "4:25 PM" (with a narrow no-break space),
@@ -81,6 +81,8 @@ measurements in points, scale factors or contrast ratios. Check the following be
 - `widget-overflow`, `sibling-overlap` and `misaligned-row` identify edges, sibling intersections
   (including offset descendants) and uneven baselines or heights across three or more repeated
   columns. ZStack layering and overlap up to a negative stack spacing are intentional.
+- `text-crowded` reports texts in neighbouring columns of a row (repeat cells included) that leave
+  less than 2 pt between them, with the `gap`, so a week strip of dates does not read as one number.
 - `text-scaled` reports text that `minScale` shrank to the proposed width or height, with the drawn
   and requested sizes: a warning below 90 %, else info. Like SwiftUI, a single line shrinks when its
   stack offers less height than one line, so a hero number often has less room than it seems.

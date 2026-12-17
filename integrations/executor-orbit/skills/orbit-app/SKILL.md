@@ -203,19 +203,26 @@ not looked at in the preview.
    const shown = await tools.orbit.preview({ files, device: "standard", now: "2026-12-24T09:00:00+01:00" });
    return { issues: checked.issues, previewIssues: shown.issues, previews: shown.previews };
    ```
-4. **Preview:** `tools.orbit.preview({ files, data, now, locale, device })` returns `{ issues, previews }`,
+4. **Preview:** `tools.orbit.preview({ files, data, now, locale, device, families })` returns `{ issues, previews }`,
    one entry per declared family with `family`, `width`, `height`, `image` (a 2× PNG) and `findings`.
+   `families` (an array such as `["systemSmall", "accessoryRectangular"]`) limits the images to those
+   families; leave it out for every declared one. Fix every entry in `issues` first: while there is one,
+   `previews` stays empty. Each finding names its check in `rule`, with `severity` (`warning` or `info`),
+   `path` (the component) and measurements.
    Return the previews from `execute` with each `image` unchanged. Executor sends each one to you as an
    image block and leaves only a reference (`{ type, mimeType, contentIndex }`, no `data`) in the JSON
    result. **Look at every returned image block; that is the whole check.** Do not try to save PNG files
    or read base64 from the result: there is none to read.
    Run these passes, each one call over all declared families, and fix every finding in each:
    - **Both canvases:** `device: "max"` (the default: 6.7-inch phones) and `device: "standard"` (6.1-inch:
-     small 158 × 158, medium 338 × 158, large 338 × 354; Lock Screen sizes stay). Do not check the smaller
-     canvas by hand.
+     small 158 × 158, medium 338 × 158, large 338 × 354, circular 72 × 72, rectangular 160 × 72). Do not
+     check the smaller canvas by hand.
    - **Long values:** `data` (key → string, number or `null`) with the longest realistic values in the
      request's language: a long place or event name (`Garmisch-Partenkirchen`), the longest weather condition
-     (`Schneeschauer`, `Teils bewölkt`; in English `Partly cloudy`), `-12` degrees, a five-digit step count.
+     (`Schneeschauer`, `Teils bewölkt`; in English `Partly cloudy`), `-12` degrees with `weather.high` `-8`
+     and `weather.low` `-15` (`H: -8° T: -15°`), hour temperatures from `-12` to `-17`, an hour label with
+     minutes (`weather.hour2.time` `16:25`, a sunset column; `4:25 PM` in `en-US`), percentages at `1`
+     (`100 %`), a five-digit step count (`23456`) and two-digit counts (`12` events, `23` reminders).
      A widget with weather glyphs runs this pass once per glyph, with `weather.icon` and every
      `weather.hourN.icon` set to it: `weather.clear-day`, `clear-night`, `partly-day`, `partly-night`,
      `cloud`, `fog`, `drizzle`, `rain`, `snow`, `storm`, `sunrise`, `sunset`. Their ink differs, and snow
@@ -239,6 +246,7 @@ not looked at in the preview.
    | `text-truncated` | Make room: `fixedSize`, `layoutPriority`, a shorter label, a row less. Accepted only in the long-value pass and only for a free-form name (a place, an event title or location, a contact name): it ends in "…" as in Apple's widgets. Never for labels, numbers, dates, times or values from a closed set (weather conditions, weekday and month names). |
    | `text-scaled` | A text shrank to fit (its `minScale`). Severity `info` (scale 0.9 or more) is fine. A `warning` (below 0.9) is fine only for a hero number of 28 pt or more in the long-value pass (23 456 steps); otherwise restructure as for `text-truncated`. |
    | `tiny-text` | A text is drawn below 11 pt, also after scaling: raise `size`, or `minScale` so that `size × minScale ≥ 11`. |
+   | `text-crowded` | Texts in neighbouring columns or `repeat` cells are less than 2 pt apart (`gap`) and read as one word ("14151617"). Fewer characters per cell (weekday initials instead of dates), a smaller size, or fewer cells. |
    | `widget-overflow`, `sibling-overlap`, `misaligned-row`, `widget-mask`, `hidden-content`, `low-contrast` | Always fix. |
    | `sf-symbol-approximate` | Information only: the preview draws an SF Symbol as a neutral box. Prefer `icon` for colored glyphs, so the preview shows the real shape and colors. |
    | `draw-budget` | The image is partial because the widget draws too much: fewer components or `repeat` cells. |
@@ -307,7 +315,8 @@ the large phones by default and the 6.1-inch phones with `device: "standard"`; p
 | `accessoryRectangular` | 172 × 76 | 160 × 72 | the whole box, no margin |
 | `accessoryInline` | one line, at most 19 characters | | |
 
-The recipes add `padding: 4` on the root (20 pt from the edge in all), like Apple's own widgets.
+Every recipe adds `padding: 4` on the root of each Home Screen family, or on each child of a root `zstack`
+(20 pt from the edge in all), like Apple's own widgets. The height budget below assumes it.
 
 ### Height budget
 
@@ -360,6 +369,10 @@ Set `size` explicitly in widgets (fixed points, predictable layout) instead of `
   `expand: "horizontal"`, with `{ "type": "spacer", "minLength": 0, "layoutPriority": -1 }` *between* columns only: none before
   the first and none after the last, so the first column is flush left and the last flush right. Give
   every text in a column `fixedSize: true`; never `expand` a column.
+- **Seven cells in a small widget hold one character each.** A cell is about 17 pt wide on the 6.1-inch
+  phones, narrower than two digits at 12 pt with room to spare: the dates of a week strip run together
+  (`text-crowded`). Show weekday initials with today on a pill there (the Kalenderblatt's small widget) and
+  the dates from medium up.
 - **Repeated cells reach both edges, their labels do not.** A `repeat` cannot put spacers between its items.
   Give the item `frame: { "maxWidth": "infinity" }` and the cells split the row into equal widths from edge to
   edge, each label centered in its cell. That is flush when each cell has a visible fill (the Kalenderblatt's
@@ -367,6 +380,9 @@ Set `size` explicitly in widgets (fixed points, predictable layout) instead of `
   and 13 pt right for a 7-day strip of 13 pt names in a medium widget. A spacer before the label (`"when": "=index > 0"`) and one
   after it (`"when": "=index < 6"`) inside the item put the ends flush but leave uneven gaps (28 to 39 pt). For bare labels flush left
   and right, write the columns out in an `hstack` with spacers between them, as in the hour strip.
+- **Text has no background.** `background` and `cornerRadius` belong to stacks: for a label on a pill, wrap
+  the `text` in an `hstack` (or put a `shape` behind it in a `zstack`), as the Kalenderblatt's header and
+  today's pill do.
 - **Fixed-height rows.** Put every glyph of a repeated row in a `zstack` with `frame: { "height": 21 }` (for
   17 pt glyphs) and fix the strip's height (`frame: { "height": 57 }`), so rows stay aligned even when a
   glyph is missing or smaller.
@@ -452,6 +468,9 @@ placeholder for the number. Its unit sign may stay (`–°` in the weather recip
 - *Nothing there* (a count of `0`): a case `"0"` with a short message ("Keine Geburtstage in 30 Tagen").
 - *Fewer items than rows:* hide each row with `"when": "=has('calendar.next2.title')"`, and an optional
   line such as a location with `"when": "=has('calendar.next.location')"`.
+- *One value of several missing:* hide the line that shows it (`"when": "=has('weather.high') and has('weather.low')"`,
+  `"when": "=has('weather.sunset')"` on a detail row, the whole hour strip unless every hour has its
+  temperature), or give the template a fallback: `{=location.place ?? 'Hier'}`, `{=weather.condition ?? ''}`.
 - *Data present or missing, for a whole family:* make the family's root a `zstack` with two children, the
   widget with `"when": "=has('weather.temperature')"` and a hint with `"when": "=not has('weather.temperature')"`
   (example below and in the weather recipe). Use this instead of a `switch` when you only test presence: a
@@ -529,11 +548,15 @@ long chains. The [advent calendar](#recipes) and the [Kalenderblatt](#recipes) u
 Use `icon` for glyphs: Orbit's weather glyphs (`weather.partly-day`, …, with role colors) and the
 Phosphor set (`footprints`, `drop`, `cake`, `calendar-blank`, `sun-horizon`, `umbrella`, `clock`,
 `navigation-arrow`, …; weights `regular`, `fill`, `bold`). Use `weight: "fill"` at small sizes. Use an
-SF `symbol` only where only SF Symbols work: `accessoryInline` and a `gauge`'s `symbol`. Weather glyphs
-are as large as SF Symbols, so their ink reaches up to a fifth of `size` past each side of their square,
-above and below as well as left and right: give them `spacing` 7 beside text at 17 pt, a frame a fifth
-taller than `size` (or that much `spacing`) above or below text, and a frame two fifths wider than
-`size` at a widget edge.
+SF `symbol` only where only SF Symbols work: `accessoryInline` and a `gauge`'s `symbol`.
+
+Give every weather glyph in a new widget `"matchSymbol": true`, as all recipes do. It then draws as large
+as the matching SF Symbol (`weather.partly-day` like `cloud.sun.fill`), the size Apple's weather widgets
+use; without it the ink stays inside the `size` × `size` square and the glyph looks a size too small (only
+widgets from before revision 2.4 rely on that). With `matchSymbol` the ink reaches up to a fifth of `size`
+past each side of the square, above and below as well as left and right: give the glyph `spacing` 7 beside
+text at 17 pt, a frame a fifth taller than `size` (or that much `spacing`) above or below text, and a frame
+two fifths wider than `size` at a widget edge.
 
 ### Anti-patterns
 
@@ -573,7 +596,9 @@ Answer each with yes before you deploy; fix and preview again on any no.
 9. Does each family show one idea at its size, and are the Lock Screen families monochrome without backgrounds?
 10. Is every label in the language of the request?
 11. Does every family show a real empty state (a `missing` component, `has()` or a `0` case), with no `–`
-    except a lone placeholder number in `accessoryCircular` (`–` or `–°`)?
+    except a lone placeholder number in `accessoryCircular` (`–` or `–°`)? A widget without data keys
+    (`dataBindings` empty, everything computed from the date, like the advent calendar and the
+    Kalenderblatt) has nothing to miss: answer yes when its special days are drawn instead.
 
 ### Recipes
 
@@ -599,7 +624,7 @@ colors and icons. Never start from an empty file when a recipe is close.
 | `recipes/calendar-agenda.json` | List / agenda, Catppuccin Latte; rows hidden with `has()`, empty states without access or events | small, medium, large, rectangular, inline |
 | `recipes/birthday-countdown.json` | Countdown with `switch` for today / tomorrow, a `0` case and a `missing` state | small, medium, circular, rectangular, inline |
 | `recipes/advent-countdown.json` | Countdown computed from the date, 24-door `repeat` grid with computed colors, after-Christmas and January states | small, medium, circular, rectangular, inline |
-| `recipes/kalenderblatt.json` | Date page: week number, week strip from Monday, today on a pill, Sunday red; month grid in large; one highlight capsule on the Lock Screen | small, medium, large, circular, rectangular, inline |
+| `recipes/kalenderblatt.json` | Date page: week number, week strip from Monday (initials in small), today on a pill, Sunday red; month grid in large; one highlight capsule on the Lock Screen | small, medium, large, circular, rectangular, inline |
 | `recipes/sleep.json` | Sleep duration with average and deep sleep, system colors | small, rectangular, inline |
 | `recipes/lock-screen.json` | Lock Screen set: gauge, 3-line event, one-line weather | circular, rectangular, inline |
 | `recipes/agenda.json` | Two counts (events, reminders) in system colors | small |
@@ -617,7 +642,7 @@ canvases. Free-form names longer than the row (`Garmisch-Partenkirchen`, a long 
 name) end in "…" at `minScale` 0.9; that is the only accepted truncation.
 
 The weather medium widget, the reference layout. `G(key)` stands for the glyph
-`{ "type": "icon", "name": "{key}", "fallback": "weather.cloud", "size": 17, "colors": C }` with
+`{ "type": "icon", "name": "{key}", "fallback": "weather.cloud", "size": 17, "matchSymbol": true, "colors": C }` with
 `C = { "cloud": "#CDD6F4", "sun": "#F9E2AF", "moon": "#B4BEFE", "rain": "#74C7EC", "snow": "#CDD6F4",
 "fog": "#A6ADC8", "bolt": "#F9E2AF", "sunrise": "#F9E2AF", "sunset": "#FAB387" }`; write it out in full.
 
@@ -662,7 +687,7 @@ colors, no background):
 { "type": "vstack", "alignment": "leading", "spacing": 0,
   "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" }, "children": [
   { "type": "hstack", "spacing": 4, "children": [
-    { "type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 14, "frame": { "width": 21, "height": 18 } },
+    { "type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 14, "matchSymbol": true, "frame": { "width": 21, "height": 18 } },
     { "type": "text", "text": "{location.place}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9 } ] },
   { "type": "text", "text": "{weather.temperature:number}° {weather.condition}", "size": 15, "lineLimit": 1, "minScale": 0.9 },
   { "type": "text", "text": "H: {weather.high:number}° T: {weather.low:number}°", "size": 15, "lineLimit": 1, "monospacedDigit": true, "color": "secondary" } ] }
@@ -761,7 +786,7 @@ component and its space while it is false or has no value: `"when": "=has('calen
 | `progress` | **`value`**, **`goal`** |
 | `gauge` | **`value`**, **`goal`**, `text`, `symbol`: the lock screen gauge |
 | `symbol` | **`name`**, `style`, `size`, `renderingMode`, `colors`, `fallback` |
-| `icon` | **`name`**, `weight`, `size` (default 17), `colors` (layer role → color), `fallback` (default `question`) |
+| `icon` | **`name`**, `weight`, `size` (default 17), `colors` (layer role → color), `fallback` (default `question`), `matchSymbol` (weather glyphs: `true` draws them as large as the matching SF Symbol; set it on every weather glyph) |
 | `shape` | **`shape`** (`rectangle`, `roundedRectangle`, `capsule`, `circle`), `fill`, `stroke`, `lineWidth`, `cornerRadius`: fills its space, size it with `frame` |
 | `switch` | **`value`** (a data key, `state.<name>` or an expression, no braces), **`cases`** (text → component), `default`, `missing` |
 | `repeat` | **`count`** (1–60 or an expression), **`item`**, `columns`, `direction` (`horizontal`, `vertical`), `spacing`, `rowSpacing`, `alignment` |
@@ -823,7 +848,9 @@ A template is literal text with `{key}` or `{key:format}` placeholders, and `{=e
 `68%`), `time` (`2:05 PM`), `date` (`12/12/2026`), `weekday` (`Saturday`), `duration` (seconds:
 `7 hr, 32 min`), `unit` (the key's display in the phone's units: `2.61 mi`, `97.9°F`). Numbers,
 dates and units follow the phone's region settings; the examples are for a US region. Use
-`unit` for every key with a unit; `number` shows the stored value (meters, kcal).
+`unit` for every key with a unit; `number` shows the stored value (meters, kcal). The one exception is
+a temperature in a widget for a Celsius locale: `{weather.temperature:number}°` gives the compact `-12°`
+([Recipes](#recipes)); in a Fahrenheit locale use `unit`.
 
 Write all text in the language of the user's request. When an app needs data no key below provides (calendar, weather,
 location, …), it needs native code: say so in your report, naming the source `docs/data-bindings.json`
@@ -832,7 +859,8 @@ would need.
 ## Expressions
 
 An expression computes a value on the phone, offline: after `=` in an operand, a switch `value`, a repeat
-`count`, a color and `when` (there the `=` is optional), and as `{=…}` in a template. At most 500
+`count`, a color and `when` (there the `=` is optional; write it anyway, as every recipe does), and as
+`{=…}` in a template. At most 500
 characters and 32 levels deep.
 
 - Names: data keys (listed in `dataBindings`, except `date.now`), `state.<name>`, `now`, `index` inside a
