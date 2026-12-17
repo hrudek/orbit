@@ -1,7 +1,8 @@
 """Checks docs/data-bindings.json against the HealthKit headers of the selected SDK.
 
 Every type identifier the SDK declares for iOS must be read by a data key or excluded with a
-reason, and every identifier the file names must exist. Usage: healthkit_types.py <headers> <json>
+reason, and every identifier the file names must exist. An exclusion with "since" names identifiers that
+SDKs older than that version lack. Usage: healthkit_types.py <headers> <json>
 """
 import json
 import re
@@ -38,6 +39,25 @@ def bound_identifiers(source):
     return bound
 
 
+def version(text):
+    return tuple(int(part) for part in text.split("."))
+
+
+# The headers are <SDK>/System/Library/Frameworks/HealthKit.framework/Headers.
+def sdk_version(headers):
+    try:
+        return version(json.loads((Path(headers).resolve().parents[4] / "SDKSettings.json").read_text())["Version"])
+    except (IndexError, OSError, KeyError, ValueError):
+        return None
+
+
+def newer_than(sdk_version, unsupported):
+    if sdk_version is None:
+        return set()
+    return {name for entry in unsupported if "since" in entry and sdk_version < version(entry["since"])
+            for name in entry.get("identifiers", [])}
+
+
 def main(headers, path):
     source = json.loads(Path(path).read_text())
     sdk = sdk_identifiers(headers)
@@ -48,8 +68,9 @@ def main(headers, path):
     excluded = {name for entry in unsupported for name in entry.get("identifiers", [])}
     excluded |= {name for name in sdk for entry in unsupported for prefix in entry.get("prefixes", []) if name.startswith(prefix)}
     problems = []
+    newer = newer_than(sdk_version(headers), unsupported)
     for name in sorted(bound | excluded):
-        if name not in sdk:
+        if name not in sdk and name not in newer:
             problems.append(f"{name} is not in the SDK")
     for name in sorted(bound & excluded):
         problems.append(f"{name} is both read and excluded")

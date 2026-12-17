@@ -616,6 +616,7 @@ Not available:
 - Clinical records and documents (allergies, conditions, lab results, medications from providers, immunizations, procedures, vital signs, notes, coverage, CDA documents): reading them needs the Health Records capability in Orbit's entitlements and a regenerated provisioning profile; planned for a later signing batch.
 - Blood pressure and food correlations: they only group samples the keys above already read (`bloodPressureSystolic`, `bloodPressureDiastolic`, the `dietary` types).
 - Workout routes: GPS tracks have no single value to show; `health.workout.last.distance` covers the distance.
+- Hip circumference and the reference sex of the Health profile: new in iOS 27.3, and Orbit runs from iOS 27.0, so reading them needs availability checks in the app first.
 - Verifiable health records (vaccination certificates): HealthKit hands them out only one at a time through its own sheet, not to a widget.
 - Sleep analysis is not a generic category type: the `health.sleep.*` keys above cover it.
 <!-- data-keys:end -->
