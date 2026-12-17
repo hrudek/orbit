@@ -188,8 +188,7 @@ test("texts in neighbouring columns need a 2 pt gap", () => {
   const texts = (spacing: number, ...parts: string[]) => ({ type: "hstack", spacing, children: parts.map(text => ({ type: "text", text, size: 13 })) });
   assert.ok(!rules(widget(texts(1, "14", "{=''}"))).includes("text-crowded"));
   assert.ok(rules(widget(texts(0.5, "14", "{=''}", "15"))).includes("text-crowded"));
-  assert.ok(!rules(widget(texts(0, "10", "°"))).includes("text-crowded"));
-  assert.ok(!rules(widget(texts(0, "8", " Tage"))).includes("text-crowded"));
+  assert.ok(rules(widget(texts(0, "H: 11°", "T: 3°"))).includes("text-crowded"));
   assert.ok(rules(widget(texts(0, "14", "15"))).includes("text-crowded"));
   const spaced = { type: "hstack", spacing: 0, children: [
     { type: "text", text: "14", size: 13 }, { type: "spacer", minLength: 1, layoutPriority: -1, frame: { width: 1 } }, { type: "text", text: "°15", size: 13 },

@@ -130,17 +130,9 @@ function texts(box: Box): Box[] {
   return box.text ? [box] : box.children.flatMap(texts);
 }
 
-const wordCharacter = /[\p{L}\p{N}]/u;
-function joined(row: Box, a: Box, b: Box) {
-  if (row.node.spacing !== 0 || !a.text || !b.text) return false;
-  if (row.children.indexOf(b) !== row.children.indexOf(a) + 1 || [a, b].some(c => /\.item\[\d+\]$/.test(c.path))) return false;
-  return !wordCharacter.test(a.text.text.at(-1)!) || !wordCharacter.test(b.text.text[0]);
-}
-
 function crowded(row: Box, findings: Finding[]) {
   const content = row.children.filter(c => c.node.opacity !== 0 && c.node.type !== "spacer" && !blank(c));
   for (let i = 0; i + 1 < content.length; i++) {
-    if (joined(row, content[i], content[i + 1])) continue;
     let worst: { box: Box; next: Box; gap: number } | undefined;
     for (const a of texts(content[i])) for (const b of texts(content[i + 1])) {
       const lines = Math.min(a.content.y + a.content.h, b.content.y + b.content.h) - Math.max(a.content.y, b.content.y);
