@@ -81,7 +81,7 @@ running() {
 }
 # The device sees the host's root under /Volumes/SystemRoot.
 phone 180 launch --terminate-running-process "$bundle" \
-  -OrbitDemoData YES -OrbitDemoMiniApps "/Volumes/SystemRoot$PWD/docs/examples" -OrbitRoute overview >/dev/null
+  -OrbitDemoData YES -OrbitDemoMiniApps "/Volumes/SystemRoot$PWD/docs/examples" -OrbitRoute overview >/dev/null || true
 waited=0
 until [[ -f "$marker" ]]; do
   if (( waited >= 90 )) || { (( waited % 5 == 4 )) && ! running; }; then
