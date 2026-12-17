@@ -1,0 +1,411 @@
+{
+  "id": "proof-r3-astra-countdown",
+  "formatVersion": 2,
+  "name": "Weihnachts-Countdown",
+  "symbol": "gift.fill",
+  "tint": "#CBA6F7",
+  "version": 1,
+  "summary": "Tage bis Heiligabend mit 24 Adventstürchen in Catppuccin Mocha.",
+  "dataBindings": [],
+  "widgets": {
+    "background": "#1E1E2E",
+    "systemSmall": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 5,
+          "children": [
+            {
+              "type": "icon",
+              "name": "tree-evergreen",
+              "weight": "fill",
+              "size": 15,
+              "color": "#A6E3A1"
+            },
+            {
+              "type": "text",
+              "text": "{=month() == 12 and day() > 24 ? 'Weihnachten' : daysUntil(nextDate(12, 24)) == 0 ? 'Heiligabend' : 'Bis Heiligabend'}",
+              "size": 13,
+              "weight": "semibold",
+              "color": "#A6ADC8",
+              "lineLimit": 1,
+              "minScale": 0.9
+            }
+          ]
+        },
+        {
+          "type": "spacer",
+          "minLength": 0,
+          "layoutPriority": -1
+        },
+        {
+          "type": "hstack",
+          "alignment": "bottom",
+          "spacing": 6,
+          "when": "=not (month() == 12 and day() > 24) and daysUntil(nextDate(12, 24)) > 0 and daysUntil(nextDate(12, 24)) < 100",
+          "children": [
+            {
+              "type": "text",
+              "text": "{=daysUntil(nextDate(12, 24))}",
+              "size": 48,
+              "weight": "semibold",
+              "design": "rounded",
+              "monospacedDigit": true,
+              "lineLimit": 1,
+              "minScale": 0.6
+            },
+            {
+              "type": "text",
+              "text": "{=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'}",
+              "size": 17,
+              "weight": "semibold",
+              "offset": {
+                "y": -8
+              },
+              "lineLimit": 1
+            }
+          ],
+          "layoutPriority": 1
+        },
+        {
+          "type": "hstack",
+          "alignment": "bottom",
+          "spacing": 6,
+          "when": "=not (month() == 12 and day() > 24) and daysUntil(nextDate(12, 24)) > 0 and daysUntil(nextDate(12, 24)) >= 100",
+          "children": [
+            {
+              "type": "text",
+              "text": "{=daysUntil(nextDate(12, 24))}",
+              "size": 35,
+              "weight": "semibold",
+              "design": "rounded",
+              "monospacedDigit": true,
+              "lineLimit": 1,
+              "minScale": 0.6
+            },
+            {
+              "type": "text",
+              "text": "{=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'}",
+              "size": 17,
+              "weight": "semibold",
+              "offset": {
+                "y": -4
+              },
+              "lineLimit": 1
+            }
+          ],
+          "layoutPriority": 1
+        },
+        {
+          "type": "text",
+          "when": "=daysUntil(nextDate(12, 24)) == 0",
+          "text": "Heute!",
+          "size": 32,
+          "weight": "semibold",
+          "design": "rounded",
+          "color": "#F38BA8",
+          "lineLimit": 1,
+          "minScale": 0.6,
+          "layoutPriority": 1
+        },
+        {
+          "type": "text",
+          "when": "=month() == 12 and day() > 24",
+          "text": "Frohes Fest",
+          "size": 20,
+          "weight": "semibold",
+          "design": "rounded",
+          "color": "#A6E3A1",
+          "lineLimit": 1,
+          "minScale": 0.9,
+          "layoutPriority": 1
+        },
+        {
+          "type": "text",
+          "text": "{=month() == 12 and day() > 24 ? weekdayName(weekday(), 'short') + ', ' + day() + '. ' + monthName(12) : weekdayName(weekday(nextDate(12, 24)), 'short') + ', 24. ' + monthName(12)}",
+          "size": 13,
+          "weight": "semibold",
+          "color": "#A6ADC8",
+          "lineLimit": 1,
+          "minScale": 0.9,
+          "monospacedDigit": true
+        }
+      ],
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "padding": 4,
+      "color": "#CDD6F4"
+    },
+    "systemMedium": {
+      "type": "hstack",
+      "spacing": 16,
+      "padding": 4,
+      "color": "#CDD6F4",
+      "alignment": "top",
+      "children": [
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 5,
+              "children": [
+                {
+                  "type": "icon",
+                  "name": "tree-evergreen",
+                  "weight": "fill",
+                  "size": 15,
+                  "color": "#A6E3A1"
+                },
+                {
+                  "type": "text",
+                  "text": "{=month() == 12 and day() > 24 ? 'Weihnachten' : daysUntil(nextDate(12, 24)) == 0 ? 'Heiligabend' : 'Bis Heiligabend'}",
+                  "size": 13,
+                  "weight": "semibold",
+                  "color": "#A6ADC8",
+                  "lineLimit": 1,
+                  "minScale": 0.9
+                }
+              ]
+            },
+            {
+              "type": "spacer",
+              "minLength": 0,
+              "layoutPriority": -1
+            },
+            {
+              "type": "hstack",
+              "alignment": "bottom",
+              "spacing": 6,
+              "when": "=not (month() == 12 and day() > 24) and daysUntil(nextDate(12, 24)) > 0 and daysUntil(nextDate(12, 24)) < 100",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "{=daysUntil(nextDate(12, 24))}",
+                  "size": 44,
+                  "weight": "semibold",
+                  "design": "rounded",
+                  "monospacedDigit": true,
+                  "lineLimit": 1,
+                  "minScale": 0.6
+                },
+                {
+                  "type": "text",
+                  "text": "{=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'}",
+                  "size": 16,
+                  "weight": "semibold",
+                  "offset": {
+                    "y": -7
+                  },
+                  "lineLimit": 1
+                }
+              ],
+              "layoutPriority": 1
+            },
+            {
+              "type": "hstack",
+              "alignment": "bottom",
+              "spacing": 6,
+              "when": "=not (month() == 12 and day() > 24) and daysUntil(nextDate(12, 24)) > 0 and daysUntil(nextDate(12, 24)) >= 100",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "{=daysUntil(nextDate(12, 24))}",
+                  "size": 35,
+                  "weight": "semibold",
+                  "design": "rounded",
+                  "monospacedDigit": true,
+                  "lineLimit": 1,
+                  "minScale": 0.6
+                },
+                {
+                  "type": "text",
+                  "text": "{=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'}",
+                  "size": 16,
+                  "weight": "semibold",
+                  "offset": {
+                    "y": -4
+                  },
+                  "lineLimit": 1
+                }
+              ],
+              "layoutPriority": 1
+            },
+            {
+              "type": "text",
+              "when": "=daysUntil(nextDate(12, 24)) == 0",
+              "text": "Heute!",
+              "size": 30,
+              "weight": "semibold",
+              "design": "rounded",
+              "color": "#F38BA8",
+              "lineLimit": 1,
+              "minScale": 0.6,
+              "layoutPriority": 1
+            },
+            {
+              "type": "text",
+              "when": "=month() == 12 and day() > 24",
+              "text": "Frohes Fest",
+              "size": 20,
+              "weight": "semibold",
+              "design": "rounded",
+              "color": "#A6E3A1",
+              "lineLimit": 1,
+              "minScale": 0.9,
+              "layoutPriority": 1
+            },
+            {
+              "type": "text",
+              "text": "{=month() == 12 and day() > 24 ? weekdayName(weekday(), 'short') + ', ' + day() + '. ' + monthName(12) : weekdayName(weekday(nextDate(12, 24)), 'short') + ', 24. ' + monthName(12)}",
+              "size": 13,
+              "weight": "semibold",
+              "color": "#A6ADC8",
+              "lineLimit": 1,
+              "minScale": 0.9,
+              "monospacedDigit": true
+            }
+          ],
+          "frame": {
+            "width": 124,
+            "maxHeight": "infinity",
+            "alignment": "leading"
+          }
+        },
+        {
+          "type": "repeat",
+          "count": 24,
+          "columns": 6,
+          "spacing": 5,
+          "rowSpacing": 5,
+          "item": {
+            "type": "zstack",
+            "frame": {
+              "maxWidth": "infinity",
+              "maxHeight": "infinity"
+            },
+            "children": [
+              {
+                "type": "shape",
+                "shape": "roundedRectangle",
+                "cornerRadius": 6,
+                "lineWidth": 2,
+                "fill": "=month() == 12 and index + 1 < day() ? '#CBA6F7' : month() == 12 and index + 1 == day() ? '#313244' : index == 23 ? '#F38BA8' : '#313244'",
+                "stroke": "=month() == 12 and index + 1 < day() ? '#CBA6F7' : month() == 12 and index + 1 == day() ? (index == 23 ? '#F38BA8' : '#CDD6F4') : index == 23 ? '#F38BA8' : '#313244'"
+              },
+              {
+                "type": "text",
+                "text": "{=index + 1}",
+                "size": 12,
+                "weight": "bold",
+                "design": "rounded",
+                "monospacedDigit": true,
+                "color": "=month() == 12 and index + 1 < day() or (index == 23 and not (month() == 12 and index + 1 == day())) ? '#1E1E2E' : month() == 12 and index + 1 == day() ? (index == 23 ? '#F38BA8' : '#CDD6F4') : '#A6ADC8'",
+                "lineLimit": 1
+              }
+            ]
+          },
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity"
+          }
+        }
+      ],
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      }
+    },
+    "accessoryCircular": {
+      "type": "gauge",
+      "value": "=month() == 12 and day() > 24 ? 24 : clamp(24 - daysUntil(nextDate(12, 24)), 0, 24)",
+      "goal": 24,
+      "text": "{=month() == 12 and day() >= 24 ? 'Fest' : daysUntil(nextDate(12, 24))}",
+      "symbol": "gift.fill"
+    },
+    "accessoryRectangular": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "children": [
+        {
+          "type": "text",
+          "text": "{=month() == 12 and day() > 24 ? 'Weihnachten' : daysUntil(nextDate(12, 24)) == 0 ? 'Heiligabend' : 'Bis Heiligabend'}",
+          "lineLimit": 1,
+          "size": 15,
+          "weight": "semibold"
+        },
+        {
+          "type": "text",
+          "text": "{=daysUntil(nextDate(12, 24))} {=daysUntil(nextDate(12, 24)) == 1 ? 'Tag' : 'Tage'}",
+          "size": 24,
+          "weight": "semibold",
+          "design": "rounded",
+          "lineLimit": 1,
+          "minScale": 0.9,
+          "when": "=not (month() == 12 and day() > 24) and daysUntil(nextDate(12, 24)) > 0",
+          "layoutPriority": 1,
+          "monospacedDigit": true
+        },
+        {
+          "type": "text",
+          "text": "Heute!",
+          "size": 24,
+          "weight": "semibold",
+          "design": "rounded",
+          "when": "=daysUntil(nextDate(12, 24)) == 0",
+          "lineLimit": 1,
+          "layoutPriority": 1
+        },
+        {
+          "type": "text",
+          "text": "Frohes Fest",
+          "size": 24,
+          "weight": "semibold",
+          "design": "rounded",
+          "when": "=month() == 12 and day() > 24",
+          "lineLimit": 1,
+          "layoutPriority": 1
+        },
+        {
+          "type": "text",
+          "text": "{=month() == 12 and day() > 24 ? weekdayName(weekday(), 'short') + ', ' + day() + '. ' + monthName(12) : weekdayName(weekday(nextDate(12, 24)), 'short') + ', 24. ' + monthName(12)}",
+          "lineLimit": 1,
+          "size": 13,
+          "weight": "semibold",
+          "monospacedDigit": true,
+          "color": "secondary"
+        }
+      ],
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      }
+    },
+    "accessoryInline": {
+      "type": "hstack",
+      "children": [
+        {
+          "type": "symbol",
+          "name": "gift.fill"
+        },
+        {
+          "type": "text",
+          "text": "{=month() == 12 and day() > 24 ? 'Frohe Weihnachten' : daysUntil(nextDate(12, 24)) == 0 ? 'Heute: Heiligabend' : 'Noch ' + daysUntil(nextDate(12, 24)) + (daysUntil(nextDate(12, 24)) == 1 ? ' Tag' : ' Tage')}",
+          "lineLimit": 1,
+          "monospacedDigit": true
+        }
+      ]
+    }
+  }
+}
