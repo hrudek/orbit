@@ -115,7 +115,7 @@ public struct TextTemplate: Hashable, Sendable {
             switch part {
             case .literal(let text): text
             case .value(let key, let format): context.format(key: key, as: format)
-            case .expression(let expression, let format): expression.evaluate(in: context).map { context.format($0, as: format) } ?? Self.missing
+            case .expression(let expression, let format): expression.text(in: context, as: format) ?? Self.missing
             }
         }.joined()
     }

@@ -1,5 +1,5 @@
 import catalog from "./catalog.json" with { type: "json" };
-import { evaluate, parse, parseTemplate, plainText, truthy, type Environment, type Value } from "../expression.js";
+import { evaluate, formatted, parse, parseTemplate, plainText, truthy, type Environment, type Value } from "../expression.js";
 
 type Binding = { kind: string; display?: string; symbol?: string };
 export const bindings: Record<string, Binding> = catalog.bindings;
@@ -82,8 +82,12 @@ function weatherDegrees(value: number, style: string, locale: string) {
   return style === "unit" ? text + "\u00a0" + (us ? "°F" : "°C") : text;
 }
 
-/** Text for a value like the app's DataContext.format; `unit` is the binding whose display `unit` uses. */
-export function formatValue(value: Value, style = "plain", locale = defaultLocale, timeZone = defaultTimeZone, unit?: Binding): string {
+/** Text for a value like the app's DataContext.format; `key` is the data key whose own value it is. */
+export function formatValue(value: Value, style = "plain", locale = defaultLocale, timeZone = defaultTimeZone, key?: string): string {
+  const unit = key === undefined ? undefined : binding(key);
+  if (typeof value === "number" && unit?.display === "temperature" && key!.startsWith("weather.") && ["plain", "number", "unit"].includes(style)) {
+    return weatherDegrees(value, style, locale);
+  }
   if (typeof value === "string") return value;
   if (typeof value === "boolean") return plainText(value, timeZone);
   if (typeof value === "number") return numeric(value, style, locale, style === "unit" ? unit ?? { kind: "number", display: "count" } : undefined);
@@ -107,14 +111,9 @@ function dataValue(data: Data, key: string): Value | undefined {
 }
 
 export function format(data: Data, key: number | string, style = "plain"): string {
-  const locale = String(data[localeKey] ?? defaultLocale);
   const value = typeof key === "number" ? key : dataValue(data, key);
   if (value === undefined) return "–";
-  const found = typeof key === "string" ? binding(key) : undefined;
-  if (typeof value === "number" && found?.display === "temperature" && String(key).startsWith("weather.") && ["plain", "number", "unit"].includes(style)) {
-    return weatherDegrees(value, style, locale);
-  }
-  return formatValue(value, style, locale, defaultTimeZone, found);
+  return formatValue(value, style, String(data[localeKey] ?? defaultLocale), defaultTimeZone, typeof key === "string" ? key : undefined);
 }
 
 /** The data with `index` set, for the items of a repeat. */
@@ -128,7 +127,7 @@ export function environment(data: Data): Environment {
     timeZone: defaultTimeZone,
     locale,
     index: typeof data[indexKey] === "number" ? data[indexKey] : undefined,
-    format: (value, style) => formatValue(value, style, locale, defaultTimeZone),
+    format: (value, style, key) => formatValue(value, style, locale, defaultTimeZone, key),
   };
 }
 
@@ -146,8 +145,11 @@ export function operand(data: Data, value: number | string | undefined): Value |
 /** An operand as text: a number or a computed value in the format, a data key like a template's {key:format}. */
 export function formatOperand(data: Data, value: number | string | undefined, style = "plain"): string {
   if (typeof value !== "string" || !value.startsWith("=")) return value === undefined ? "–" : format(data, value, style);
-  const found = operand(data, value);
-  return found === undefined ? "–" : formatValue(found, style, String(data[localeKey] ?? defaultLocale), defaultTimeZone);
+  try {
+    return formatted(parse(value), environment(data), style) ?? "–";
+  } catch {
+    return "–";
+  }
 }
 
 /** A component's `when`: shown without one, hidden when it is false, has no value or does not parse. */
@@ -167,8 +169,7 @@ export function template(data: Data, text: string) {
   return parts.map((part) => {
     if (typeof part === "string") return part;
     if ("key" in part) return format(data, part.key, part.format);
-    const value = evaluate(part.expr, env);
-    return value === undefined ? "–" : env.format(value, part.format);
+    return formatted(part.expr, env, part.format) ?? "–";
   }).join("");
 }
 

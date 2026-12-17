@@ -142,7 +142,7 @@ public struct DataContext: Sendable {
         switch operand {
         case .constant(let value): self.format(DataValue.number(value), as: format)
         case .binding(let key): self.format(key: key, as: format)
-        case .expression(let expression): expression.evaluate(in: self).map { self.format($0, as: format) } ?? TextTemplate.missing
+        case .expression(let expression): expression.text(in: self, as: format) ?? TextTemplate.missing
         }
     }
 

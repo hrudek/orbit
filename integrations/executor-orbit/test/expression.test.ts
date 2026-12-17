@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { colorValue, evaluate, parse, parseTemplate, type Value } from "../expression.js";
+import { colorValue, evaluate, formatted, parse, parseTemplate, type Value } from "../expression.js";
 import { formatValue } from "../preview/data.js";
 
 type Typed = { number?: number; text?: string; bool?: boolean; date?: string };
@@ -23,7 +23,7 @@ test("the shared conformance cases", () => {
     const env = {
       value: (key: string) => (item.data?.[key] ? typed(item.data[key]) : undefined),
       now: seconds(now), timeZone, locale, index: item.index,
-      format: (value: Value, style?: string) => formatValue(value, style ?? "plain", locale, timeZone),
+      format: (value: Value, style?: string, key?: string) => formatValue(value, style, locale, timeZone, key),
     };
     const label = item.expr ?? item.template ?? item.color!;
     let actual: Value | undefined | "error";
@@ -37,9 +37,8 @@ test("the shared conformance cases", () => {
       const parts = parseTemplate(item.template);
       actual = typeof parts === "string" ? "error" : parts.map((part) => {
         if (typeof part === "string") return part;
-        if ("key" in part) return env.value(part.key) === undefined ? "–" : env.format(env.value(part.key)!, part.format);
-        const value = evaluate(part.expr, env);
-        return value === undefined ? "–" : env.format(value, part.format);
+        if ("key" in part) return env.value(part.key) === undefined ? "–" : env.format(env.value(part.key)!, part.format, part.key);
+        return formatted(part.expr, env, part.format) ?? "–";
       }).join("");
     } else {
       try {

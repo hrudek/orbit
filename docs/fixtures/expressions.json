@@ -2000,6 +2000,94 @@
    "index": 1,
    "expected": null,
    "error": true
+  },
+  {
+   "template": "{weather.temperature:unit}",
+   "data": {
+    "weather.temperature": {
+     "number": 20
+    }
+   },
+   "locale": "en-US",
+   "expected": {
+    "text": "68 °F"
+   }
+  },
+  {
+   "template": "{=weather.temperature:unit}",
+   "data": {
+    "weather.temperature": {
+     "number": 20
+    }
+   },
+   "locale": "en-US",
+   "expected": {
+    "text": "68 °F"
+   }
+  },
+  {
+   "expr": "=format(weather.temperature, 'unit')",
+   "data": {
+    "weather.temperature": {
+     "number": 20
+    }
+   },
+   "locale": "en-US",
+   "expected": {
+    "text": "68 °F"
+   }
+  },
+  {
+   "expr": "=format(has('weather.temperature') ? weather.temperature : 0, 'unit')",
+   "data": {
+    "weather.temperature": {
+     "number": 20
+    }
+   },
+   "locale": "en-US",
+   "expected": {
+    "text": "68 °F"
+   }
+  },
+  {
+   "template": "{=weather.temperature ?? 0:unit}",
+   "data": {
+    "weather.temperature": {
+     "number": 20
+    }
+   },
+   "expected": {
+    "text": "20 °C"
+   }
+  },
+  {
+   "template": "{=health.distanceWalkingRunning.today:unit}",
+   "data": {
+    "health.distanceWalkingRunning.today": {
+     "number": 5230
+    }
+   },
+   "expected": {
+    "text": "5,23 km"
+   }
+  },
+  {
+   "expr": "=text(999999999999999.5)",
+   "expected": {
+    "text": "999999999999999.5"
+   }
+  },
+  {
+   "expr": "=text(1.9999996)",
+   "expected": {
+    "text": "2"
+   }
+  },
+  {
+   "expr": "=text(-0.0000004)",
+   "expected": {
+    "text": "0"
+   }
   }
  ]
 }

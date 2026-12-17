@@ -166,6 +166,12 @@ public struct MiniAppExpression: Codable, Hashable, Sendable {
         root.flatMap { Self.evaluate($0, in: context) }
     }
 
+    /// The value as text in the format; a data key's own value reads like `{key:format}`, with the key's unit.
+    public func text(in context: DataContext, as format: MiniAppValueFormat?) -> String? {
+        guard let root, let value = Self.evaluate(root, in: context) else { return nil }
+        return Self.text(value, of: root, in: context, as: format)
+    }
+
     /// Every data key or state value the expression reads.
     public var keys: [String] {
         func keys(_ node: Node) -> [String] {
@@ -522,12 +528,13 @@ extension MiniAppExpression {
             return (year < 0 ? "-" : "") + pad(abs(year), 4) + "-" + pad(month, 2) + "-" + pad(day, 2)
         case .number(let number):
             if isWhole(number) { return String(Int64(number)) }
-            let scaled = floored(abs(number) * 1e6 + 0.5)
-            let whole = floored(scaled / 1e6)
-            var fraction = String(Int64(scaled - whole * 1e6))
+            var whole = floored(abs(number))
+            var millionths = floored((abs(number) - whole) * 1e6 + 0.5)
+            if millionths == 1e6 { (whole, millionths) = (whole + 1, 0) }
+            var fraction = String(Int64(millionths))
             fraction = String(repeating: "0", count: 6 - fraction.count) + fraction
             while fraction.hasSuffix("0") { fraction.removeLast() }
-            let sign = number < 0 && scaled > 0 ? "-" : ""
+            let sign = number < 0 && whole + millionths > 0 ? "-" : ""
             return sign + String(Int64(whole)) + (fraction.isEmpty ? "" : "." + fraction)
         }
     }
@@ -598,9 +605,28 @@ extension MiniAppExpression {
         case .binary(let op, let left, let right):
             guard let left = evaluate(left, in: context), let right = evaluate(right, in: context) else { return nil }
             return comparisons.contains(op) ? compare(op, left, right) : arithmetic(op, left, right, timeZone: context.timeZone)
+        case .call("format", let args):
+            guard let value = evaluate(args[0], in: context), case .text(let style)? = evaluate(args[1], in: context),
+                  let format = MiniAppValueFormat(rawValue: style) else { return nil }
+            return .text(text(value, of: args[0], in: context, as: format))
         case .call(let name, let args):
             return call(name, args.map { evaluate($0, in: context) }, in: context)
         }
+    }
+
+    /// The data key whose value the node returns unchanged: the key itself, the branch a condition takes or the side
+    /// of `??` that has a value.
+    private static func source(_ node: Node, in context: DataContext) -> String? {
+        switch node {
+        case .name(let name): name == "now" || name == "index" ? nil : name
+        case .conditional(let test, let then, let otherwise): source(evaluate(test, in: context)?.isTruthy == true ? then : otherwise, in: context)
+        case .binary("??", let left, let right): source(evaluate(left, in: context) == nil ? right : left, in: context)
+        default: nil
+        }
+    }
+
+    private static func text(_ value: MiniAppValue, of node: Node, in context: DataContext, as format: MiniAppValueFormat?) -> String {
+        source(node, in: context).map { context.format(key: $0, as: format) } ?? context.format(value, as: format)
     }
 
     private static let nameLists = Mutex<[String: [String]]>([:])
@@ -701,9 +727,6 @@ extension MiniAppExpression {
                 style = "long"
             }
             return names(weekday: name == "weekdayName", value, style: style, locale: context.locale).map(MiniAppValue.text)
-        case "format":
-            guard let value = args[0], case .text(let style)? = args[1], let format = MiniAppValueFormat(rawValue: style) else { return nil }
-            return .text(context.format(value, as: format))
         case "text":
             return args[0].map { .text(plainText($0, timeZone: timeZone)) }
         case "has":

@@ -455,7 +455,8 @@ export type Environment = {
   timeZone: string;
   locale: string;
   index?: number;
-  format(value: Value, format: string | undefined): string;
+  /** `key` is the data key whose own value this is, so it reads like `{key:format}`, with the key's unit. */
+  format(value: Value, format: string | undefined, key?: string): string;
 };
 
 const isDate = (value: Value | undefined): value is DateValue => typeof value === "object";
@@ -483,10 +484,11 @@ export function plainText(value: Value, timeZone: string): string {
     return `${year < 0 ? "-" : ""}${pad2(Math.abs(year), 4)}-${pad2(month)}-${pad2(day)}`;
   }
   if (isWhole(value)) return String(value + 0);
-  const scaled = Math.floor(Math.abs(value) * 1e6 + 0.5);
-  const whole = Math.floor(scaled / 1e6);
-  const fraction = String(scaled - whole * 1e6).padStart(6, "0").replace(/0+$/, "");
-  const sign = value < 0 && scaled > 0 ? "-" : "";
+  let whole = Math.floor(Math.abs(value));
+  let millionths = Math.floor((Math.abs(value) - whole) * 1e6 + 0.5);
+  if (millionths === 1e6) [whole, millionths] = [whole + 1, 0];
+  const fraction = String(millionths).padStart(6, "0").replace(/0+$/, "");
+  const sign = value < 0 && whole + millionths > 0 ? "-" : "";
   return sign + String(whole) + (fraction ? "." + fraction : "");
 }
 
@@ -562,8 +564,26 @@ export function evaluate(expr: Expr, env: Environment): Value | undefined {
       if (left === undefined || right === undefined) return undefined;
       return comparisons.has(expr.op) ? compare(expr.op, left, right) : arithmetic(expr.op, left, right, env);
     }
-    case "call": return call(expr.name, expr.args.map((arg) => evaluate(arg, env)), env);
+    case "call": {
+      if (expr.name !== "format") return call(expr.name, expr.args.map((arg) => evaluate(arg, env)), env);
+      const [value, style] = expr.args.map((arg) => evaluate(arg, env));
+      return value === undefined || typeof style !== "string" || !formats.has(style) ? undefined : env.format(value, style, source(expr.args[0], env));
+    }
   }
+}
+
+/** The data key whose value the expression returns unchanged: the key itself, the branch a condition takes or the side of `??` that has a value. */
+function source(expr: Expr, env: Environment): string | undefined {
+  if (expr.kind === "name") return expr.name === "now" || expr.name === "index" ? undefined : expr.name;
+  if (expr.kind === "conditional") return source(truthy(evaluate(expr.test, env)) ? expr.then : expr.otherwise, env);
+  if (expr.kind === "binary" && expr.op === "??") return source(evaluate(expr.left, env) === undefined ? expr.right : expr.left, env);
+  return undefined;
+}
+
+/** The value as text in the format; a data key's own value reads like `{key:format}`, with the key's unit. */
+export function formatted(expr: Expr, env: Environment, style: string | undefined): string | undefined {
+  const value = evaluate(expr, env);
+  return value === undefined ? undefined : env.format(value, style, source(expr, env));
 }
 
 function call(name: string, args: (Value | undefined)[], env: Environment): Value | undefined {
@@ -636,10 +656,6 @@ function call(name: string, args: (Value | undefined)[], env: Environment): Valu
       const value = number(0), style = args.length > 1 ? args[1] : "long";
       if (value === undefined || typeof style !== "string") return undefined;
       return names(name === "weekdayName" ? "weekday" : "month", value, style, env.locale);
-    }
-    case "format": {
-      const [value, style] = args;
-      return value === undefined || typeof style !== "string" || !formats.has(style) ? undefined : env.format(value, style);
     }
     case "text": return args[0] === undefined ? undefined : plainText(args[0], env.timeZone);
     case "has": {
