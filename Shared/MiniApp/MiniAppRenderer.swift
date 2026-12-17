@@ -203,8 +203,15 @@ struct NodeView: View {
     var body: some View {
         if context.shows(node.when) {
             content
-                .modifier(NodeModifiers(node: node, tint: tint))
+                .modifier(NodeModifiers(node: node, tint: tint, layoutPriority: Self.layoutPriority(of: node, in: context)))
         }
+    }
+
+    /// A switch without its own priority passes on its drawn case's: the switch's modifiers would hide it.
+    private static func layoutPriority(of node: MiniAppNode, in context: DataContext) -> Double? {
+        if let priority = node.layoutPriority { return priority }
+        guard case .switch(let choice) = node.content, let selected = choice.selected(in: context) else { return nil }
+        return layoutPriority(of: selected, in: context)
     }
 
     private var accent: Color {
@@ -454,6 +461,7 @@ private struct ShapeNodeView: View {
 private struct NodeModifiers: ViewModifier {
     let node: MiniAppNode
     let tint: Color
+    let layoutPriority: Double?
 
     func body(content: Content) -> some View {
         content
@@ -469,7 +477,7 @@ private struct NodeModifiers: ViewModifier {
             .foregroundStyle(optional: node.color?.color(tint: tint))
             .offset(x: CGFloat(node.offset?.x ?? 0), y: CGFloat(node.offset?.y ?? 0))
             .opacity(node.opacity ?? 1)
-            .layoutPriority(optional: node.layoutPriority)
+            .layoutPriority(optional: layoutPriority)
     }
 
     private var stack: MiniAppNode.Stack? {
