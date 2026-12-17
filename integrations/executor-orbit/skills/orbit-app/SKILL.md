@@ -34,7 +34,7 @@ skill returned, as in `skills({ app: "orbit", name: "orbit-app", file: "referenc
 | `references/harness.md` | you test a page before deploying it |
 | `references/data-keys.md` | you choose data keys for `dataBindings`, templates or `orbit.data.get` |
 | `references/actions.md` | you write `actions` (logging, reminders, calendar, shortcuts, state) |
-| `recipes/<name>.json` | you build a widget: start from the closest [recipe](#recipes) |
+| `recipes/<name>.json` | the owner asks to start a widget from a [recipe](#recipes) or an example |
 
 ## 1. The package
 
@@ -176,20 +176,14 @@ End with a short message the owner reads:
 ## Widgets
 
 Home and Lock Screen widgets are declarative ([Components](#components)), never HTML. Build every widget
-with the loop below. **Start from the closest [recipe](#recipes)**: complete, checked widgets that ship with
-this skill as reference files. Read one before you write JSON and adapt it. Do not deploy a widget you have
-not looked at in the preview.
+with the loop below. Do not deploy a widget you have not looked at in the preview.
 
 ### Build loop (mandatory)
 
 1. **Plan** one idea per family ([Design from a description](#design-from-a-description),
    [What each family shows](#what-each-family-shows)) and write the [height budget](#height-budget) for each
    family down before you write JSON.
-2. **Write** the widgets, starting from the closest recipe: read it with
-   `skills({ app: "orbit", name: "orbit-app", file: "recipes/weather.json", version, revision })`, passing the
-   `version` and `revision` that reading this skill returned ([Recipes](#recipes)). Keep its structure, its
-   sizes and its empty states, and change the data keys, labels, colors and icons. Translate every label
-   into the language of the request.
+2. **Write** the widgets. Translate every label into the language of the request.
 3. **Validate:** `tools.orbit.validate({ files })`; fix every issue. `files` is the package as
    `[{ path, content }]`, and `orbit.json`'s content is the JSON text of `{ package: { formatVersion: 1 },
    manifest }`, where `manifest` has no `id` ([1. The package](#1-the-package)). `tools.orbit.preview` takes
@@ -264,7 +258,7 @@ report that the widgets were not previewed.
 ### Design from a description
 
 A request names a subject ("Weihnachts-Countdown", "Kalenderblatt", "Schritte heute"), rarely a layout.
-Decide these before you write JSON, and start from the closest [recipe](#recipes):
+Decide these before you write JSON:
 
 1. **The hero value.** The one thing the owner reads from across the room: the days left, today's date,
    the step count, the temperature. It gets the largest text (28–48 pt, `regular` or rounded `semibold`,
@@ -299,9 +293,6 @@ Decide these before you write JSON, and start from the closest [recipe](#recipes
    returns next year's date, 357 days on January 1; draw three digits smaller or say `Noch 348 Tage`), at 0
    and without data or permission ([Missing data](#what-each-family-shows)).
 
-The [advent calendar](#recipes) and the [Kalenderblatt](#recipes) are worked answers to the two example
-requests: open them before you design a countdown or a date widget.
-
 ### Canvas
 
 Sizes in points; the system adds a 16 pt margin on each side of Home Screen widgets. The preview renders
@@ -316,13 +307,13 @@ the large phones by default and the 6.1-inch phones with `device: "standard"`; p
 | `accessoryRectangular` | 172 × 76 | 160 × 72 | the whole box, no margin |
 | `accessoryInline` | one line, at most 19 characters | | |
 
-Every recipe adds `padding: 4` on the root of each Home Screen family, or on each child of a root `zstack`
+Add `padding: 4` on the root of each Home Screen family, or on each child of a root `zstack`
 (20 pt from the edge in all), like Apple's own widgets. The height budget below assumes it.
 
 ### Height budget
 
 Sum the fixed heights of every row plus every stack spacing; the sum must fit the content height with
-slack. Content heights inside the recipes' `padding: 4`:
+slack. Content heights inside that `padding: 4`:
 
 | Family | Large phones | 6.1-inch phones (`device: "standard"`) |
 |---|---|---|
@@ -447,7 +438,7 @@ mode) and use `primary`, `secondary` and the app's `tint`.
 - **Medium:** the idea plus a strip or a second column: hourly columns, a ring, the next three items.
 - **Large:** the medium content plus a list or detail rows (icon, label, trailing value). Weather has no
   multi-day keys, so a large weather widget is the medium head and hour strip plus detail rows for today:
-  sunrise, sunset, rain risk today, rain this hour and the update time (the weather recipe).
+  sunrise, sunset, rain risk today, rain this hour and the update time.
 - **Lock Screen** (`accessory*`): monochrome. iOS draws it in one tone over the wallpaper: colors turn
   into shades of white and `widgets.background` is not drawn. A stack `background` is drawn, but as a
   white or gray block, so no stack has a `background` there; build hierarchy with weight and `secondary`.
@@ -461,7 +452,7 @@ mode) and use `primary`, `secondary` and the app's `tint`.
 **Missing data:** a template shows a missing value as `–`, so a widget without permission or data
 reads "in – Tagen". Plan three empty states, and never let a `–` reach the screen in a sentence or a
 row. The only exception is the circular Lock Screen widget, where a lone `–` under the icon is the
-placeholder for the number. Its unit sign may stay (`–°` in the weather recipe, `–%`); a word beside it
+placeholder for the number. Its unit sign may stay (`–°`, `–%`); a word beside it
 (`– Tage`) may not:
 
 - *No permission or no data yet:* give the top-level `switch` a `missing` component that says what to
@@ -474,10 +465,8 @@ placeholder for the number. Its unit sign may stay (`–°` in the weather recip
   temperature), or give the template a fallback: `{=location.place ?? 'Hier'}`, `{=weather.condition ?? ''}`.
 - *Data present or missing, for a whole family:* make the family's root a `zstack` with two children, the
   widget with `"when": "=has('weather.temperature')"` and a hint with `"when": "=not has('weather.temperature')"`
-  (example below and in the weather recipe). Use this instead of a `switch` when you only test presence: a
+  (example below). Use this instead of a `switch` when you only test presence: a
   `switch` needs at least one entry in `cases`, so a switch with only `missing` and `default` is invalid.
-
-The [birthday](#recipes), [agenda](#recipes) and [weather](#recipes) recipes show them.
 
 ```json
 { "type": "zstack", "alignment": "topLeading", "color": "#CDD6F4",
@@ -508,8 +497,7 @@ and as `{=…}` in a template:
 - After the date: `nextDate(12, 24)` is this year's date up to and including the day itself and next year's
   from the day after, so on December 25 `daysUntil` jumps to 364. Show "Frohes Fest" while
   `month() == 12 and day() > 24`; from January 1 the countdown runs again (357 days on January 1, 2027), so
-  give it room for three digits (`"when": "=daysUntil(nextDate(12, 24)) >= 100"` on a smaller hero, as the
-  advent recipe does) or write the days in a line (`Noch 348 Tage`).
+  give it room for three digits (`"when": "=daysUntil(nextDate(12, 24)) >= 100"` on a smaller hero) or write the days in a line (`Noch 348 Tage`).
 - Repeated cells: a `repeat` draws its `item` `count` times (1 to 60) as a row, a column
   (`"direction": "vertical"`) or a grid (`"columns": 6`, `rowSpacing`); expressions in the item read
   `index` from 0. A grid of 24 doors is `"count": 24, "columns": 6`. The item counts once per cell toward
@@ -542,7 +530,7 @@ and as `{=…}` in a template:
   switch's `missing` ([Missing data](#what-each-family-shows)).
 
 Keep expressions short (500 characters at most) and repeat the same subexpression rather than building
-long chains. The [advent calendar](#recipes) and the [Kalenderblatt](#recipes) use all of the above.
+long chains.
 
 ### Icons
 
@@ -551,7 +539,7 @@ Phosphor set (`footprints`, `drop`, `cake`, `calendar-blank`, `sun-horizon`, `um
 `navigation-arrow`, …; weights `regular`, `fill`, `bold`). Use `weight: "fill"` at small sizes. Use an
 SF `symbol` only where only SF Symbols work: `accessoryInline` and a `gauge`'s `symbol`.
 
-Give every weather glyph in a new widget `"matchSymbol": true`, as all recipes do. It then draws as large
+Give every weather glyph in a new widget `"matchSymbol": true`. It then draws as large
 as the matching SF Symbol (`weather.partly-day` like `cloud.sun.fill`), the size Apple's weather widgets
 use; without it the ink stays inside the `size` × `size` square and the glyph looks a size too small (only
 widgets from before revision 2.4 rely on that). With `matchSymbol` the ink reaches up to a fifth of `size`
@@ -574,8 +562,7 @@ two fifths wider than `size` at a widget edge.
 - `primary` text on a custom dark or light fill; muted colors under 4.5:1.
 - Colors or more than three lines on the Lock Screen; any stack `background` there, light ones above all
   (they turn into a white block). One highlight `shape` behind a single item is the exception.
-- English labels ("High", "Steps") in a German request, or the other way round; recipe labels left
-  untranslated.
+- English labels ("High", "Steps") in a German request, or the other way round.
 - More than one idea in a small widget, or a large widget that only scales the medium one up.
 
 ### Acceptance checklist
@@ -614,9 +601,8 @@ skills({ app: "orbit", name: "orbit-app", file: "recipes/advent-countdown.json",
 Each file is a whole manifest as `orbit.json` holds it, without `id` (`dataBindings`, `widgets` with every
 family); put it in `orbit.json` as `{ "package": { "formatVersion": 1 }, "manifest": … }`. A recipe's `layout`
 or `web.html` (the agenda's page) is its app screen: in a package a page goes to `ui/index.html`, so drop
-`web.html` or leave both out for a widget-only item. **Start from the closest one**,
-keep its structure, sizes, empty states and special days, and change data keys, labels (they are German),
-colors and icons. Never start from an empty file when a recipe is close.
+`web.html` or leave both out for a widget-only item. A recipe is an optional
+starting point, used when the owner asks for one (names a recipe or asks to start from an example).
 
 | File | Kind | Families |
 |---|---|---|
@@ -850,8 +836,7 @@ A template is literal text with `{key}` or `{key:format}` placeholders, and `{=e
 `7 hr, 32 min`), `unit` (the key's display in the phone's units: `2.61 mi`, `97.9°F`). Numbers,
 dates and units follow the phone's region settings; the examples are for a US region. Use
 `unit` for every key with a unit; `number` shows the stored value (meters, kcal). The one exception is
-a temperature in a widget for a Celsius locale: `{weather.temperature:number}°` gives the compact `-12°`
-([Recipes](#recipes)); in a Fahrenheit locale use `unit`.
+a temperature in a widget for a Celsius locale: `{weather.temperature:number}°` gives the compact `-12°`; in a Fahrenheit locale use `unit`.
 
 Write all text in the language of the user's request. When an app needs data no key below provides (calendar, weather,
 location, …), it needs native code: say so in your report, naming the source `docs/data-bindings.json`
@@ -860,7 +845,7 @@ would need.
 ## Expressions
 
 An expression computes a value on the phone, offline: after `=` in an operand, a switch `value`, a repeat
-`count`, a color and `when` (there the `=` is optional; write it anyway, as every recipe does), and as
+`count`, a color and `when` (there the `=` is optional; write it anyway), and as
 `{=…}` in a template. At most 500
 characters and 32 levels deep.
 
