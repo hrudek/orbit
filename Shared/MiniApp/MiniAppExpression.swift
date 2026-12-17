@@ -212,6 +212,7 @@ public struct MiniAppExpression: Codable, Hashable, Sendable {
                 let own: Clock = switch name {
                 case "minute": .minute
                 case "hour": .hour
+                case "format" where Self.carriesTime(args[0]) && Self.showsTime(Self.format(args[1])): .minute
                 case _ where Self.functions[name]?.args.contains(.date) == true || name == "today" || name == "nextDate": .day
                 default: .none
                 }
@@ -219,6 +220,32 @@ public struct MiniAppExpression: Codable, Hashable, Sendable {
             }
         }
         return root.map(clock) ?? .none
+    }
+
+    /// How often the value shown in the format changes with the clock alone: a time of day shown with its time
+    /// changes every minute.
+    public func clock(shownAs format: MiniAppValueFormat?) -> Clock {
+        guard let root, Self.carriesTime(root), Self.showsTime(format) else { return clock }
+        return .minute
+    }
+
+    /// Whether a date in the format shows its time of day: every format but `date` and `weekday` does.
+    static func showsTime(_ format: MiniAppValueFormat?) -> Bool {
+        format != .date && format != .weekday
+    }
+
+    private static func format(_ node: Node) -> MiniAppValueFormat? {
+        if case .literal(.text(let style)) = node { MiniAppValueFormat(rawValue: style) } else { nil }
+    }
+
+    /// Whether the value can be a date at the current time of day: `now`, or a date `addDays` moves from it.
+    private static func carriesTime(_ node: Node) -> Bool {
+        switch node {
+        case .name(let name): name == "now" || name == DataKey.dateNow
+        case .call("addDays", let args): carriesTime(args[0])
+        case .conditional(_, let then, let otherwise), .binary("??", let then, let otherwise): carriesTime(then) || carriesTime(otherwise)
+        default: false
+        }
     }
 }
 

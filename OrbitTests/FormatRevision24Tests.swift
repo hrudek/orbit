@@ -120,6 +120,11 @@ struct FormatRevision24Tests {
         #expect(WidgetClock.clock(of: try Self.advent().widgets) == .day)
         let hourly = try Self.node(#"{"type": "text", "text": "{=hour()}"}"#)
         #expect(WidgetClock.clock(of: MiniAppWidgets(systemSmall: hourly)) == .hour)
+        let clocks = try ["{=now:time}", "{=format(now, 'time')}", "{date.now:time}", "{=now}", "{=addDays(now, 1):time}",
+                          "{=now:date}", "{=text(now)}", "{date.now:weekday}", "{=today():date}"].map { text in
+            WidgetClock.clock(of: MiniAppWidgets(systemSmall: try Self.node(#"{"type": "text", "text": "\#(text)"}"#)))
+        }
+        #expect(clocks == [.minute, .minute, .minute, .minute, .minute, .day, .day, .day, .day])
         #expect(WidgetClock.clock(of: try Fixtures.stepsManifest().widgets) == .none)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = Fixtures.berlin

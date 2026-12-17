@@ -487,9 +487,11 @@ read), nested at most 32 levels (a sum of more than about 30 terms nests deeper 
 
 Dates count whole days in the proleptic Gregorian calendar. Unknown functions, wrong argument counts and
 syntax errors make the expression invalid; both validators report them with unknown and undeclared keys,
-`index` outside a repeat and arguments or operands of the wrong kind, and an operand must compute a number. An
+`index` outside a repeat and arguments or operands of the wrong kind, and an operand must compute a number (a
+computed color text), in every branch of a condition and `??`. An
 invalid expression has no value on the device. A widget whose expressions read the date updates at midnight;
-with `hour()` every hour, with `minute()` every minute. Orbit and the Executor app's widget preview evaluate
+with `hour()` every hour, with `minute()`, or `now` shown with its time (`{=now:time}`, `{date.now:time}`,
+`format(now, 'time')`), every minute. Orbit and the Executor app's widget preview evaluate
 expressions with the same rules; [docs/fixtures/expressions.json](fixtures/expressions.json) holds the cases
 both are tested against.
 

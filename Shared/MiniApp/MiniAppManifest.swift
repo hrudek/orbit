@@ -733,22 +733,22 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         return nodes
     }
 
-    /// The expressions in this component's own fields (revision 2.4): `when`, operands, templates, a computed switch
-    /// value and repeat count.
-    public var expressions: [MiniAppExpression] {
-        var found = when.map { [$0] } ?? []
+    /// How often this component's own fields change with the clock alone (revision 2.4): `when`, operands,
+    /// templates, a computed switch value, repeat count and computed colors.
+    public var clock: MiniAppExpression.Clock {
+        var found = when.map { [$0.clock] } ?? []
         func add(_ operand: MiniAppOperand) {
-            if case .expression(let expression) = operand { found.append(expression) }
+            if case .expression(let expression) = operand { found.append(expression.clock) }
         }
         func add(_ text: String?) {
-            if let text, let template = TextTemplate.parsed(text) { found += template.expressions }
+            if let text, let template = TextTemplate.parsed(text) { found.append(template.clock) }
         }
         switch content {
         case .text(let text): add(text.text)
         case .number(let number): add(number.value)
         case .ring(let meter), .progress(let meter): add(meter.value); add(meter.goal)
         case .gauge(let gauge): add(gauge.value); add(gauge.goal); add(gauge.text)
-        case .switch(let choice): found += choice.expression.map { [$0] } ?? []
+        case .switch(let choice): found += choice.expression.map { [$0.clock] } ?? []
         case .repeat(let repeated): add(repeated.count)
         case .button(let button): add(button.title)
         case .quickLog(let quickLog): add(quickLog.title); add(quickLog.subtitle)
@@ -756,7 +756,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .toggle(let toggle): add(toggle.title)
         default: break
         }
-        return found + computedColors.map(\.expression)
+        return (found + computedColors.map(\.expression.clock)).max() ?? .none
     }
 
     /// The computed colors of `color`, a stack's `background` and a shape's `fill` and `stroke`, with their fields.
