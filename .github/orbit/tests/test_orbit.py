@@ -336,6 +336,13 @@ class RenderSummaryTests(unittest.TestCase):
         self.assertIn('| first \\#\\# Second heading \\| \\`x\\` | yes | missing | missing | missing | missing | missing |', lines)
         self.assertIn('| weather | yes | yes | missing | missing | missing | missing |', lines)
 
+    def test_local_runs_name_the_output_instead_of_the_artifact(self):
+        render_summary = module('orbit_render_summary', 'render-summary.py')
+        self.assertIn('gh run download 42 -n widget-renders', render_summary.summary('docs/examples', 'out', '42'))
+        local = render_summary.summary('docs/examples', 'build/widget-renders')
+        self.assertNotIn('gh run download', local)
+        self.assertIn('in `build/widget-renders`.', local)
+
 
 if __name__ == '__main__':
     unittest.main()

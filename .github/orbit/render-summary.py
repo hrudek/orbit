@@ -11,13 +11,14 @@ def text(value):
     return re.sub(r'([\\`*_{}\[\]()<>#+!|~-])', r'\\\1', ' '.join(value.splitlines()))
 
 
-def summary(directory, output, run_id='<run id>'):
+def summary(directory, output, run_id=None):
+    where = 'in the artifact `widget-renders`' if run_id else f'in `{output}`'
     lines = [
         f'### Widget renders of {text(directory)}',
         '',
-        'PNGs at @3x with docs/fixtures/sample-data.json, and `contact-sheet.png` (`contact-sheet-2.png` and on for more than four manifests), in the artifact `widget-renders`. '
-        'Lock Screen families in the vibrant mode, `-fullColor` PNGs keep the colors:',
-        f'`gh run download {run_id} -n widget-renders`',
+        f'PNGs at @3x with docs/fixtures/sample-data.json, and `contact-sheet.png` (`contact-sheet-2.png` and on for more than four manifests), {where}. '
+        'Lock Screen families in the vibrant mode, `-fullColor` PNGs keep the colors' + (':' if run_id else '.'),
+        *([f'`gh run download {run_id} -n widget-renders`'] if run_id else []),
         '',
         '| Manifest |' + ''.join(f' {family} |' for family in FAMILIES),
         '|---|' + '---|' * len(FAMILIES),
