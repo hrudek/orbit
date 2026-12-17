@@ -79,8 +79,9 @@
       ]
     },
     "accessoryInline": { "type": "hstack", "children": [
-      { "type": "text", "text": "Schlaf {health.sleep.asleep:duration}", "when": "=has('health.sleep.asleep')" },
-      { "type": "text", "text": "Schlaf: keine Daten", "when": "=not has('health.sleep.asleep')" }
+      { "type": "symbol", "name": "bed.double.fill" },
+      { "type": "text", "text": "{health.sleep.asleep:duration}", "when": "=has('health.sleep.asleep')" },
+      { "type": "text", "text": "Keine Schlafdaten", "when": "=not has('health.sleep.asleep')" }
     ] }
   }
 }
