@@ -212,12 +212,14 @@ test("a deep chain of missing components validates and previews in linear time",
 });
 
 test("every branch of a condition must fit its field, also inside arithmetic", () => {
-  assert.deepEqual(issues({ type: "number", value: "=(day() > 0 ? 'bad' : false) + 0" }), [
-    "widgets.systemSmall.value: + adds numbers or joins text, not true or false and a number",
-    "widgets.systemSmall.value: must compute a number, not text",
-  ]);
+  assert.deepEqual(issues({ type: "number", value: "=(day() > 0 ? 'bad' : false) + 0" }), ["widgets.systemSmall.value: must compute a number, not text"]);
   assert.deepEqual(issues({ type: "number", value: "=(day() > 0 ? 1 : 'x') * 2" }), ["widgets.systemSmall.value: * needs numbers, not text and a number"]);
-  assert.deepEqual(issues({ type: "text", text: "{='a' + (day() > 0 ? 1 : 'x')}" }), []);
+  assert.deepEqual(issues({ type: "number", value: "=-(day() > 0 ? 'bad' : 1)" }), ["widgets.systemSmall.value: - needs a number, not text"]);
+  assert.deepEqual(issues({ type: "number", value: "=abs(day() > 0 ? 'bad' : 1)" }), ["widgets.systemSmall.value: abs() argument 1 must be a number, not text"]);
+  for (const text of ["{='a' + (day() > 0 ? 1 : 'x')}", "{=(day() > 15 ? 'Since ' : 15) + (day() > 15 ? today() : ' days')}",
+    "{=-(day() > 0 ? 'bad' : 1)}", "{=abs(day() > 0 ? 'bad' : 1)}"]) {
+    assert.deepEqual(issues({ type: "text", text }), [], text);
+  }
 });
 
 test("format() reads a nested ?? once per key, not once per path", () => {

@@ -45,6 +45,12 @@
       "note": "2.4: siblings with the same when are drawn together, so they read each other's inputs"
     },
     {
+      "file": "v1-when-input-canonical.json",
+      "valid": false,
+      "path": "layout.children[1].actions[0].params.text",
+      "note": "2.4: when texts match by their exact characters, so a decomposed \u00e9 is another when"
+    },
+    {
       "file": "v2-web-minimal.json",
       "valid": true,
       "note": "no layout: web is the app"
@@ -479,6 +485,11 @@
       "valid": false,
       "path": "widgets.systemSmall.color",
       "note": "2.4: every branch of a computed color must compute text"
+    },
+    {
+      "file": "v2-plus-mixed-branches.json",
+      "valid": true,
+      "note": "2.4: a text template may join branches of mixed types"
     },
     {
       "file": "v2-repeat-count-out-of-range.json",

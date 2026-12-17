@@ -184,9 +184,9 @@ public enum MiniAppValidator {
         var state: [String: MiniAppStateSpec]
         var inputs: [String: InputKind]
         var allInputs: [String: InputKind] = [:]
-        /// The inputs of the children of the component being checked, by their `when`: siblings with the same `when`
-        /// are drawn together.
-        var siblingInputs: [String: [String: InputKind]] = [:]
+        /// The inputs of the children of the component being checked, by the UTF-8 bytes of their `when`: siblings with
+        /// the same `when` are drawn together.
+        var siblingInputs: [[UInt8]: [String: InputKind]] = [:]
         var inRepeat = false
 
         /// The type of a name in an expression, and what is wrong with it.
@@ -271,14 +271,14 @@ public enum MiniAppValidator {
     private static func check(_ node: MiniAppNode, path: String, scope: Scope, interactive: Bool, into issues: inout [Issue]) {
         var scope = scope
         if let when = node.when {
-            let drawn = scope.siblingInputs[when.source] ?? drawnInputs(node, scope.allInputs)
+            let drawn = scope.siblingInputs[Array(when.source.utf8)] ?? drawnInputs(node, scope.allInputs)
             scope.inputs.merge(drawn) { current, _ in current }
         }
         scope.siblingInputs = [:]
         if case .switch = node.content {} else {
             for child in node.children {
                 guard let when = child.when else { continue }
-                scope.siblingInputs[when.source, default: [:]].merge(drawnInputs(child, scope.allInputs)) { current, _ in current }
+                scope.siblingInputs[Array(when.source.utf8), default: [:]].merge(drawnInputs(child, scope.allInputs)) { current, _ in current }
             }
         }
         let declared = scope.declared
@@ -309,7 +309,7 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).\(field)", message: "invalid expression: \(error.message)"))
                 return
             }
-            let (types, problems) = expression.check(name: scope.expressionType)
+            let (types, problems) = expression.check(branches: number, name: scope.expressionType)
             issues += problems.map { Issue(path: "\(path).\(field)", message: $0) }
             for type in types where number && type != .number && type != .any {
                 issues.append(Issue(path: "\(path).\(field)", message: "must compute a number, not \(type == .bool ? "true or false" : type.rawValue)"))
@@ -446,7 +446,7 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).\(field)", message: "invalid expression: \(error.message)"))
                 continue
             }
-            let (types, problems) = computed.check(name: scope.expressionType)
+            let (types, problems) = computed.check(branches: true, name: scope.expressionType)
             issues += problems.map { Issue(path: "\(path).\(field)", message: $0) }
             for type in types where type != .text && type != .any {
                 issues.append(Issue(path: "\(path).\(field)", message: "must compute a color name or #RRGGBB, not \(type == .bool ? "true or false" : type.rawValue)"))

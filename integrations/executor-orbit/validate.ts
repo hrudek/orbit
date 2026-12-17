@@ -413,7 +413,7 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     let parsed: ReturnType<typeof parse>;
     try {
       parsed = parse(source);
-      checked = checkExpression(parsed, nameType);
+      checked = checkExpression(parsed, nameType, number || color);
     } catch (error) {
       if (!(error instanceof ExpressionError)) throw error;
       issues.push({ path: `${path}.${field}`, message: `invalid expression: ${error.message}` });

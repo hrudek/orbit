@@ -197,6 +197,10 @@ test("weather glyph ink that leaves its square with matchSymbol counts for sibli
   ] } } } as never, "accessoryRectangular", samples()));
   assert.ok(edge(true).includes("widget-overflow"));
   assert.ok(!edge().includes("widget-overflow"));
+  const raised = rules(render({ ...reference, widgets: { accessoryRectangular: {
+    type: "icon", name: "weather.cloud", size: 40, offset: { y: -20 },
+  } } } as never, "accessoryRectangular", samples()));
+  assert.ok(!raised.includes("widget-overflow"));
 });
 
 test("a truncation at larger type is reported even when a dynamic sibling causes it", () => {

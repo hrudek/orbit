@@ -290,13 +290,18 @@ struct FormatRevision24Tests {
             "widgets.systemSmall.value: must compute a number, not true or false",
         ])
         #expect(try Self.issues(widget: #"{"type": "number", "value": "=has('health.steps.today') ? health.steps.today : 0"}"#).isEmpty)
-        #expect(try Self.issues(widget: #"{"type": "number", "value": "=(day() > 0 ? 'bad' : false) + 0"}"#) == [
-            "widgets.systemSmall.value: + adds numbers or joins text, not true or false and a number",
-            "widgets.systemSmall.value: must compute a number, not text",
-        ])
+        #expect(try Self.issues(widget: #"{"type": "number", "value": "=(day() > 0 ? 'bad' : false) + 0"}"#)
+            == ["widgets.systemSmall.value: must compute a number, not text"])
         #expect(try Self.issues(widget: #"{"type": "number", "value": "=(day() > 0 ? 1 : 'x') * 2"}"#)
             == ["widgets.systemSmall.value: * needs numbers, not text and a number"])
-        #expect(try Self.issues(widget: #"{"type": "text", "text": "{='a' + (day() > 0 ? 1 : 'x')}"}"#).isEmpty)
+        #expect(try Self.issues(widget: #"{"type": "number", "value": "=-(day() > 0 ? 'bad' : 1)"}"#)
+            == ["widgets.systemSmall.value: - needs a number, not text"])
+        #expect(try Self.issues(widget: #"{"type": "number", "value": "=abs(day() > 0 ? 'bad' : 1)"}"#)
+            == ["widgets.systemSmall.value: abs() argument 1 must be a number, not text"])
+        for text in ["{='a' + (day() > 0 ? 1 : 'x')}", "{=(day() > 15 ? 'Since ' : 15) + (day() > 15 ? today() : ' days')}",
+                     "{=-(day() > 0 ? 'bad' : 1)}", "{=abs(day() > 0 ? 'bad' : 1)}"] {
+            #expect(try Self.issues(widget: #"{"type": "text", "text": "\#(text)"}"#).isEmpty, "\(text)")
+        }
     }
 
     @Test func formatReadsANestedFallbackOnce() throws {
@@ -307,7 +312,6 @@ struct FormatRevision24Tests {
         context.snapshot.merge([DataKey.stepsToday: DataPoint(.number(20), updatedAt: context.date)])
         let started = ContinuousClock.now
         for _ in 0..<100 { #expect(expression.evaluate(in: context) == .text("20")) }
-        // Evaluating both sides of each ?? again took 2^15 reads per evaluation.
         #expect(ContinuousClock.now - started < .seconds(1))
     }
 

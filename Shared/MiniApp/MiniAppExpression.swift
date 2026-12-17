@@ -554,13 +554,12 @@ extension MiniAppExpression {
             return (year < 0 ? "-" : "") + pad(abs(year), 4) + "-" + pad(month, 2) + "-" + pad(day, 2)
         case .number(let number):
             if isWhole(number) { return String(Int64(number)) }
-            var whole: Double, millionths: Double
+            let whole: Double, millionths: Double
             if abs(number) * 1e6 < 0x1p53 {
                 let scaled = floored(abs(number) * 1e6 + 0.5)
                 (whole, millionths) = (floored(scaled / 1e6), scaled - floored(scaled / 1e6) * 1e6)
             } else {
                 (whole, millionths) = (floored(abs(number)), floored((abs(number) - floored(abs(number))) * 1e6 + 0.5))
-                if millionths == 1e6 { (whole, millionths) = (whole + 1, 0) }
             }
             var fraction = String(Int64(millionths))
             fraction = String(repeating: "0", count: 6 - fraction.count) + fraction
@@ -806,8 +805,9 @@ extension MiniAppExpression {
 
 extension MiniAppExpression {
     /// The types the expression can result in, one per branch of its conditions and `??`, and its problems; `name`
-    /// types a data key, `index` or `state.<name>` and reports a problem with it.
-    public func check(name: (String) -> (type: ValueType, issue: String?)) -> (types: [ValueType], issues: [String]) {
+    /// types a data key, `index` or `state.<name>` and reports a problem with it. With `branches`, for a field that
+    /// needs a type, an operand of `-`, arithmetic or a function is checked in each of its branches too.
+    public func check(branches: Bool = false, name: (String) -> (type: ValueType, issue: String?)) -> (types: [ValueType], issues: [String]) {
         var issues: [String] = []
         func fits(_ type: ValueType, _ wanted: ValueType) -> Bool { type == wanted || type == .any || wanted == .any }
         func describe(_ type: ValueType) -> String {
@@ -821,71 +821,70 @@ extension MiniAppExpression {
         func unique(_ types: [ValueType]) -> [ValueType] {
             types.reduce(into: []) { found, type in if !found.contains(type) { found.append(type) } }
         }
-        func plus(_ l: ValueType, _ r: ValueType) -> ValueType {
+        /// The type of `+` on two operand types, nil when it has no value.
+        func plus(_ l: ValueType, _ r: ValueType) -> ValueType? {
             if l == .text || r == .text { return .text }
             if fits(l, .number) && fits(r, .number) { return l == .any || r == .any ? .any : .number }
-            issues.append("+ adds numbers or joins text, not \(describe(l)) and \(describe(r))")
-            return .any
+            return nil
         }
-        func results(_ node: Node) -> [ValueType] {
+        /// The node's type and the types its branches can result in.
+        func visit(_ node: Node) -> (type: ValueType, results: [ValueType]) {
+            func leaf(_ type: ValueType) -> (type: ValueType, results: [ValueType]) { (type, [type]) }
+            /// The operand's types to check: its own, or with `branches` each branch's.
+            func checked(_ operand: (type: ValueType, results: [ValueType])) -> [ValueType] { branches ? operand.results : [operand.type] }
             switch node {
-            case .conditional(let test, let then, let otherwise):
-                _ = visit(test)
-                return unique(results(then) + results(otherwise))
-            case .binary("??", let left, let right):
-                return unique(results(left) + results(right))
-            case .binary("+", let left, let right):
-                let (ls, rs) = (results(left), results(right))
-                return unique(ls.flatMap { l in rs.map { r in plus(l, r) } })
-            default:
-                return [visit(node)]
-            }
-        }
-        func visit(_ node: Node) -> ValueType {
-            switch node {
-            case .literal(.number): return .number
-            case .literal(.text): return .text
-            case .literal(.bool): return .bool
-            case .literal(.date): return .date
+            case .literal(.number): return leaf(.number)
+            case .literal(.text): return leaf(.text)
+            case .literal(.bool): return leaf(.bool)
+            case .literal(.date): return leaf(.date)
             case .name(let key):
-                if key == "now" || key == DataKey.dateNow { return .date }
+                if key == "now" || key == DataKey.dateNow { return leaf(.date) }
                 let found = name(key)
                 if let issue = found.issue { issues.append(issue) }
-                return found.type
+                return leaf(found.type)
             case .not(let operand):
                 _ = visit(operand)
-                return .bool
+                return leaf(.bool)
             case .negate(let operand):
-                let type = visit(operand)
-                if !fits(type, .number) { issues.append("- needs a number, not \(describe(type))") }
-                return .number
-            case .conditional, .binary("??", _, _), .binary("+", _, _):
-                let types = results(node)
-                return types.count == 1 ? types[0] : .any
+                for type in checked(visit(operand)) where !fits(type, .number) { issues.append("- needs a number, not \(describe(type))") }
+                return leaf(.number)
+            case .conditional(let test, let then, let otherwise):
+                _ = visit(test)
+                let (a, b) = (visit(then), visit(otherwise))
+                return (a.type == b.type ? a.type : .any, unique(a.results + b.results))
             case .binary(let op, let left, let right):
-                guard ["-", "*", "/", "%"].contains(op) else {
-                    let (l, r) = (visit(left), visit(right))
-                    if ["<", "<=", ">", ">="].contains(op), l == .bool || r == .bool || (l != .any && r != .any && l != r) {
-                        issues.append("\(op) compares two numbers, texts or dates, not \(describe(l)) and \(describe(r))")
+                let (l, r) = (visit(left), visit(right))
+                switch op {
+                case "and", "or", "==", "!=": return leaf(.bool)
+                case "??": return (l.type == r.type ? l.type : .any, unique(l.results + r.results))
+                case "<", "<=", ">", ">=":
+                    if l.type == .bool || r.type == .bool || (l.type != .any && r.type != .any && l.type != r.type) {
+                        issues.append("\(op) compares two numbers, texts or dates, not \(describe(l.type)) and \(describe(r.type))")
                     }
-                    return .bool
-                }
-                let (ls, rs) = (results(left), results(right))
-                for l in ls {
-                    for r in rs where !fits(l, .number) || !fits(r, .number) {
-                        issues.append("\(op) needs numbers, not \(describe(l)) and \(describe(r))")
+                    return leaf(.bool)
+                case "+":
+                    let results = unique(l.results.flatMap { a in r.results.compactMap { b in plus(a, b) } })
+                    guard let type = plus(l.type, r.type) else {
+                        issues.append("+ adds numbers or joins text, not \(describe(l.type)) and \(describe(r.type))")
+                        return (.any, results.isEmpty ? [.any] : results)
                     }
+                    return (type, results.isEmpty ? [type] : results)
+                default:
+                    for a in checked(l) {
+                        for b in checked(r) where !fits(a, .number) || !fits(b, .number) {
+                            issues.append("\(op) needs numbers, not \(describe(a)) and \(describe(b))")
+                        }
+                    }
+                    return leaf(.number)
                 }
-                return .number
             case .call("has", let args):
                 if case .literal(.text(let key)) = args[0], key != "now", key != DataKey.dateNow, let issue = name(key).issue { issues.append(issue) }
-                return .bool
+                return leaf(.bool)
             case .call(let function, let args):
                 let signature = Self.functions[function]!
                 for (index, arg) in args.enumerated() {
-                    let type = visit(arg)
                     let wanted = signature.args[min(index, signature.args.count - 1)]
-                    if !fits(type, wanted) {
+                    for type in checked(visit(arg)) where !fits(type, wanted) {
                         issues.append("\(function)() argument \(index + 1) must be \(describe(wanted)), not \(describe(type))")
                     }
                     guard case .literal(.text(let literal)) = arg, index == 1 else { continue }
@@ -896,11 +895,11 @@ extension MiniAppExpression {
                         issues.append("unknown format \"\(literal)\"; use one of \(MiniAppValueFormat.allCases.map(\.rawValue).joined(separator: ", "))")
                     }
                 }
-                return signature.returns
+                return leaf(signature.returns)
             }
         }
         guard let root else { return ([.any], error.map { [$0.message] } ?? []) }
-        let types = results(root)
+        let types = visit(root).results
         var seen = Set<String>()
         return (types, issues.filter { seen.insert($0).inserted })
     }

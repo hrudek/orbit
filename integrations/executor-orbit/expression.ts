@@ -490,7 +490,6 @@ export function plainText(value: Value, timeZone: string): string {
     [whole, millionths] = [Math.floor(scaled / 1e6), scaled - Math.floor(scaled / 1e6) * 1e6];
   } else {
     [whole, millionths] = [Math.floor(Math.abs(value)), Math.floor((Math.abs(value) - Math.floor(Math.abs(value))) * 1e6 + 0.5)];
-    if (millionths === 1e6) [whole, millionths] = [whole + 1, 0];
   }
   const fraction = String(millionths).padStart(6, "0").replace(/0+$/, "");
   const sign = value < 0 && whole + millionths > 0 ? "-" : "";
@@ -712,64 +711,72 @@ export function resultTexts(expr: Expr): string[] {
   return [];
 }
 
-/** The types the expression can result in, one per branch of its conditions and `??`, and its problems; `name` types a data key, `index` or `state.<name>`, or reports it. */
-export function check(expr: Expr, name: (key: string) => { type: Type; issue?: string }): { types: Type[]; issues: string[] } {
+/**
+ * The types the expression can result in, one per branch of its conditions and `??`, and its problems; `name` types a data key,
+ * `index` or `state.<name>`, or reports it. With `branches`, for a field that needs a type, an operand of `-`, arithmetic or a
+ * function is checked in each of its branches too.
+ */
+export function check(expr: Expr, name: (key: string) => { type: Type; issue?: string }, branches = false): { types: Type[]; issues: string[] } {
   const issues: string[] = [];
   const fits = (type: Type, wanted: Type) => type === wanted || type === "any" || wanted === "any";
   const describe = (type: Type) => (type === "bool" ? "true or false" : type === "any" ? "a value" : type === "text" ? "text" : `a ${type}`);
   const unique = (types: Type[]) => [...new Set(types)];
-  function plus(left: Type, right: Type): Type {
+  /** The type of `+` on two operand types, undefined when it has no value. */
+  function plus(left: Type, right: Type): Type | undefined {
     if (left === "text" || right === "text") return "text";
     if (fits(left, "number") && fits(right, "number")) return left === "any" || right === "any" ? "any" : "number";
-    issues.push(`+ adds numbers or joins text, not ${describe(left)} and ${describe(right)}`);
-    return "any";
+    return undefined;
   }
-  function results(expr: Expr): Type[] {
-    if (expr.kind === "conditional") {
-      visit(expr.test);
-      return unique([...results(expr.then), ...results(expr.otherwise)]);
-    }
-    if (expr.kind === "binary" && expr.op === "??") return unique([...results(expr.left), ...results(expr.right)]);
-    if (expr.kind === "binary" && expr.op === "+") {
-      const [lefts, rights] = [results(expr.left), results(expr.right)];
-      return unique(lefts.flatMap((left) => rights.map((right) => plus(left, right))));
-    }
-    return [visit(expr)];
-  }
-  function visit(expr: Expr): Type {
-    if (expr.kind === "conditional" || (expr.kind === "binary" && (expr.op === "??" || expr.op === "+"))) {
-      const types = results(expr);
-      return types.length === 1 ? types[0] : "any";
-    }
+  type Visited = { type: Type; results: Type[] };
+  const leaf = (type: Type): Visited => ({ type, results: [type] });
+  /** The operand's types to check: its own, or with `branches` each branch's. */
+  const checked = (operand: Visited) => (branches ? operand.results : [operand.type]);
+  /** The node's type and the types its branches can result in. */
+  function visit(expr: Expr): Visited {
     switch (expr.kind) {
-      case "literal": return typeof expr.value === "number" ? "number" : typeof expr.value === "string" ? "text" : "bool";
+      case "literal": return leaf(typeof expr.value === "number" ? "number" : typeof expr.value === "string" ? "text" : "bool");
       case "name": {
-        if (expr.name === "now" || expr.name === "date.now") return "date";
+        if (expr.name === "now" || expr.name === "date.now") return leaf("date");
         const found = name(expr.name);
         if (found.issue) issues.push(found.issue);
-        return found.type;
+        return leaf(found.type);
       }
       case "unary": {
         const operand = visit(expr.operand);
-        if (expr.op === "not") return "bool";
-        if (!fits(operand, "number")) issues.push(`- needs a number, not ${describe(operand)}`);
-        return "number";
+        if (expr.op === "not") return leaf("bool");
+        for (const type of checked(operand)) if (!fits(type, "number")) issues.push(`- needs a number, not ${describe(type)}`);
+        return leaf("number");
+      }
+      case "conditional": {
+        visit(expr.test);
+        const [then, otherwise] = [visit(expr.then), visit(expr.otherwise)];
+        return { type: then.type === otherwise.type ? then.type : "any", results: unique([...then.results, ...otherwise.results]) };
       }
       case "binary": {
-        if (!["-", "*", "/", "%"].includes(expr.op)) {
-          const [left, right] = [visit(expr.left), visit(expr.right)];
-          if (["<", "<=", ">", ">="].includes(expr.op) && (left === "bool" || right === "bool" || (left !== "any" && right !== "any" && left !== right))) {
-            issues.push(`${expr.op} compares two numbers, texts or dates, not ${describe(left)} and ${describe(right)}`);
+        const [left, right] = [visit(expr.left), visit(expr.right)];
+        switch (expr.op) {
+          case "and": case "or": case "==": case "!=": return leaf("bool");
+          case "??": return { type: left.type === right.type ? left.type : "any", results: unique([...left.results, ...right.results]) };
+          case "<": case "<=": case ">": case ">=":
+            if (left.type === "bool" || right.type === "bool" || (left.type !== "any" && right.type !== "any" && left.type !== right.type)) {
+              issues.push(`${expr.op} compares two numbers, texts or dates, not ${describe(left.type)} and ${describe(right.type)}`);
+            }
+            return leaf("bool");
+          case "+": {
+            const results = unique(left.results.flatMap((a) => right.results.flatMap((b) => plus(a, b) ?? [])));
+            const type = plus(left.type, right.type);
+            if (type === undefined) {
+              issues.push(`+ adds numbers or joins text, not ${describe(left.type)} and ${describe(right.type)}`);
+              return { type: "any", results: results.length ? results : ["any"] };
+            }
+            return { type, results: results.length ? results : [type] };
           }
-          return "bool";
+          default:
+            for (const a of checked(left)) {
+              for (const b of checked(right)) if (!fits(a, "number") || !fits(b, "number")) issues.push(`${expr.op} needs numbers, not ${describe(a)} and ${describe(b)}`);
+            }
+            return leaf("number");
         }
-        const [lefts, rights] = [results(expr.left), results(expr.right)];
-        for (const left of lefts) {
-          for (const right of rights) {
-            if (!fits(left, "number") || !fits(right, "number")) issues.push(`${expr.op} needs numbers, not ${describe(left)} and ${describe(right)}`);
-          }
-        }
-        return "number";
       }
       case "call": {
         if (expr.name === "has") {
@@ -778,24 +785,25 @@ export function check(expr: Expr, name: (key: string) => { type: Type; issue?: s
             const found = name(key.value);
             if (found.issue) issues.push(found.issue);
           }
-          return "bool";
+          return leaf("bool");
         }
         const signature = functions[expr.name];
         expr.args.forEach((arg, index) => {
-          const type = visit(arg);
           const wanted = signature.args[Math.min(index, signature.args.length - 1)];
-          if (!fits(type, wanted)) issues.push(`${expr.name}() argument ${index + 1} must be ${describe(wanted)}, not ${describe(type)}`);
-          if (arg.kind !== "literal" || typeof arg.value !== "string") return;
-          if ((expr.name === "weekdayName" || expr.name === "monthName") && index === 1 && !styles.includes(arg.value)) {
+          for (const type of checked(visit(arg))) {
+            if (!fits(type, wanted)) issues.push(`${expr.name}() argument ${index + 1} must be ${describe(wanted)}, not ${describe(type)}`);
+          }
+          if (arg.kind !== "literal" || typeof arg.value !== "string" || index !== 1) return;
+          if ((expr.name === "weekdayName" || expr.name === "monthName") && !styles.includes(arg.value)) {
             issues.push(`${expr.name}() style must be ${styles.join(", ")}`);
           }
-          if (expr.name === "format" && index === 1 && !formats.has(arg.value)) {
+          if (expr.name === "format" && !formats.has(arg.value)) {
             issues.push(`unknown format "${arg.value}"; use one of ${[...formats].join(", ")}`);
           }
         });
-        return signature.returns;
+        return leaf(signature.returns);
       }
     }
   }
-  return { types: results(expr), issues: [...new Set(issues)] };
+  return { types: visit(expr).results, issues: [...new Set(issues)] };
 }
