@@ -1,0 +1,1612 @@
+{
+  "id": "proof-r4-opus-weather",
+  "formatVersion": 2,
+  "name": "Wetter",
+  "symbol": "cloud.sun.fill",
+  "tint": "#B4BEFE",
+  "version": 1,
+  "summary": "Wetter hier und in den nächsten Stunden, wie das iOS-Wetter-Widget, im Catppuccin-Mocha-Theme.",
+  "dataBindings": [
+    "location.place",
+    "weather.temperature",
+    "weather.icon",
+    "weather.condition",
+    "weather.high",
+    "weather.low",
+    "weather.hour1.time",
+    "weather.hour1.icon",
+    "weather.hour1.temperature",
+    "weather.hour2.time",
+    "weather.hour2.icon",
+    "weather.hour2.temperature",
+    "weather.hour3.time",
+    "weather.hour3.icon",
+    "weather.hour3.temperature",
+    "weather.hour4.time",
+    "weather.hour4.icon",
+    "weather.hour4.temperature",
+    "weather.hour5.time",
+    "weather.hour5.icon",
+    "weather.hour5.temperature",
+    "weather.hour6.time",
+    "weather.hour6.icon",
+    "weather.hour6.temperature",
+    "weather.sunrise",
+    "weather.sunset",
+    "weather.precipitation",
+    "weather.hour1.precipitation",
+    "weather.updated",
+    "weather.symbol"
+  ],
+  "widgets": {
+    "background": "#1E1E2E",
+    "systemSmall": {
+      "type": "zstack",
+      "alignment": "topLeading",
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "when": "=has('weather.temperature')",
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "padding": 4,
+          "color": "#CDD6F4",
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
+          },
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "{=location.place ?? 'Hier'}",
+                  "size": 15,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "minScale": 0.9
+                },
+                {
+                  "type": "icon",
+                  "name": "navigation-arrow",
+                  "weight": "fill",
+                  "size": 17
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "{weather.temperature:number}°",
+              "size": 34,
+              "weight": "regular",
+              "lineLimit": 1,
+              "monospacedDigit": true
+            },
+            {
+              "type": "spacer",
+              "minLength": 0,
+              "layoutPriority": -1
+            },
+            {
+              "type": "zstack",
+              "frame": {
+                "width": 24,
+                "height": 21
+              },
+              "children": [
+                {
+                  "type": "icon",
+                  "name": "{weather.icon}",
+                  "matchSymbol": true,
+                  "fallback": "weather.cloud",
+                  "size": 17,
+                  "colors": {
+                    "cloud": "#CDD6F4",
+                    "sun": "#F9E2AF",
+                    "moon": "#B4BEFE",
+                    "rain": "#74C7EC",
+                    "snow": "#CDD6F4",
+                    "fog": "#A6ADC8",
+                    "bolt": "#F9E2AF",
+                    "sunrise": "#F9E2AF",
+                    "sunset": "#FAB387"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "{weather.condition}",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "minScale": 0.9,
+              "when": "=has('weather.condition')"
+            },
+            {
+              "type": "text",
+              "text": "H: {weather.high:number}° T: {weather.low:number}°",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "monospacedDigit": true,
+              "when": "=has('weather.high') and has('weather.low')"
+            }
+          ]
+        },
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "padding": 4,
+          "when": "=not has('weather.temperature')",
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
+          },
+          "children": [
+            {
+              "type": "icon",
+              "name": "weather.cloud",
+              "matchSymbol": true,
+              "size": 28,
+              "colors": {
+                "cloud": "#CDD6F4",
+                "sun": "#F9E2AF",
+                "moon": "#B4BEFE",
+                "rain": "#74C7EC",
+                "snow": "#CDD6F4",
+                "fog": "#A6ADC8",
+                "bolt": "#F9E2AF",
+                "sunrise": "#F9E2AF",
+                "sunset": "#FAB387"
+              }
+            },
+            {
+              "type": "spacer",
+              "minLength": 0,
+              "layoutPriority": -1
+            },
+            {
+              "type": "text",
+              "text": "Kein Wetter",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "color": "#CDD6F4"
+            },
+            {
+              "type": "text",
+              "text": "Standort in Orbit freigeben",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 2,
+              "color": "#A6ADC8",
+              "layoutPriority": 1
+            }
+          ]
+        }
+      ]
+    },
+    "systemMedium": {
+      "type": "zstack",
+      "alignment": "topLeading",
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "when": "=has('weather.temperature')",
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "padding": 4,
+          "color": "#CDD6F4",
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
+          },
+          "children": [
+            {
+              "type": "hstack",
+              "alignment": "top",
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "vstack",
+                  "alignment": "leading",
+                  "spacing": 0,
+                  "layoutPriority": 1,
+                  "children": [
+                    {
+                      "type": "hstack",
+                      "spacing": 4,
+                      "children": [
+                        {
+                          "type": "text",
+                          "text": "{=location.place ?? 'Hier'}",
+                          "size": 15,
+                          "weight": "semibold",
+                          "lineLimit": 1,
+                          "minScale": 0.9
+                        },
+                        {
+                          "type": "icon",
+                          "name": "navigation-arrow",
+                          "weight": "fill",
+                          "size": 17
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.temperature:number}°",
+                      "size": 28,
+                      "weight": "regular",
+                      "lineLimit": 1,
+                      "monospacedDigit": true
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 8,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "vstack",
+                  "alignment": "trailing",
+                  "spacing": 6,
+                  "layoutPriority": 1,
+                  "children": [
+                    {
+                      "type": "hstack",
+                      "spacing": 7,
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": "{weather.condition}",
+                          "size": 13,
+                          "weight": "semibold",
+                          "lineLimit": 1,
+                          "minScale": 0.9,
+                          "when": "=has('weather.condition')"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "H: {weather.high:number}° T: {weather.low:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "when": "=has('weather.high') and has('weather.low')"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "spacer",
+              "minLength": 0,
+              "layoutPriority": -1
+            },
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "expand": "horizontal",
+              "frame": {
+                "height": 57
+              },
+              "when": "=has('weather.hour1.temperature') and has('weather.hour2.temperature') and has('weather.hour3.temperature') and has('weather.hour4.temperature') and has('weather.hour5.temperature') and has('weather.hour6.temperature')",
+              "children": [
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{weather.hour1.time}",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true
+                    },
+                    {
+                      "type": "zstack",
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.hour1.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.hour1.temperature:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "fixedSize": true
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 0,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{weather.hour2.time}",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true
+                    },
+                    {
+                      "type": "zstack",
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.hour2.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.hour2.temperature:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "fixedSize": true
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 0,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{weather.hour3.time}",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true
+                    },
+                    {
+                      "type": "zstack",
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.hour3.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.hour3.temperature:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "fixedSize": true
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 0,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{weather.hour4.time}",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true
+                    },
+                    {
+                      "type": "zstack",
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.hour4.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.hour4.temperature:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "fixedSize": true
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 0,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{weather.hour5.time}",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true
+                    },
+                    {
+                      "type": "zstack",
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.hour5.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.hour5.temperature:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "fixedSize": true
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 0,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{weather.hour6.time}",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true
+                    },
+                    {
+                      "type": "zstack",
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.hour6.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.hour6.temperature:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "fixedSize": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "padding": 4,
+          "when": "=not has('weather.temperature')",
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
+          },
+          "children": [
+            {
+              "type": "icon",
+              "name": "weather.cloud",
+              "matchSymbol": true,
+              "size": 28,
+              "colors": {
+                "cloud": "#CDD6F4",
+                "sun": "#F9E2AF",
+                "moon": "#B4BEFE",
+                "rain": "#74C7EC",
+                "snow": "#CDD6F4",
+                "fog": "#A6ADC8",
+                "bolt": "#F9E2AF",
+                "sunrise": "#F9E2AF",
+                "sunset": "#FAB387"
+              }
+            },
+            {
+              "type": "spacer",
+              "minLength": 0,
+              "layoutPriority": -1
+            },
+            {
+              "type": "text",
+              "text": "Kein Wetter",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "color": "#CDD6F4"
+            },
+            {
+              "type": "text",
+              "text": "Standort in Orbit freigeben",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 2,
+              "color": "#A6ADC8",
+              "layoutPriority": 1
+            }
+          ]
+        }
+      ]
+    },
+    "systemLarge": {
+      "type": "zstack",
+      "alignment": "topLeading",
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "when": "=has('weather.temperature')",
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "padding": 4,
+          "color": "#CDD6F4",
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
+          },
+          "children": [
+            {
+              "type": "hstack",
+              "alignment": "top",
+              "spacing": 0,
+              "children": [
+                {
+                  "type": "vstack",
+                  "alignment": "leading",
+                  "spacing": 0,
+                  "layoutPriority": 1,
+                  "children": [
+                    {
+                      "type": "hstack",
+                      "spacing": 4,
+                      "children": [
+                        {
+                          "type": "text",
+                          "text": "{=location.place ?? 'Hier'}",
+                          "size": 15,
+                          "weight": "semibold",
+                          "lineLimit": 1,
+                          "minScale": 0.9
+                        },
+                        {
+                          "type": "icon",
+                          "name": "navigation-arrow",
+                          "weight": "fill",
+                          "size": 17
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.temperature:number}°",
+                      "size": 34,
+                      "weight": "regular",
+                      "lineLimit": 1,
+                      "monospacedDigit": true
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 8,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "vstack",
+                  "alignment": "trailing",
+                  "spacing": 6,
+                  "layoutPriority": 1,
+                  "children": [
+                    {
+                      "type": "hstack",
+                      "spacing": 7,
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "text": "{weather.condition}",
+                          "size": 13,
+                          "weight": "semibold",
+                          "lineLimit": 1,
+                          "minScale": 0.9,
+                          "when": "=has('weather.condition')"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "H: {weather.high:number}° T: {weather.low:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "when": "=has('weather.high') and has('weather.low')"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "spacer",
+              "minLength": 12,
+              "layoutPriority": -1
+            },
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "expand": "horizontal",
+              "frame": {
+                "height": 57
+              },
+              "when": "=has('weather.hour1.temperature') and has('weather.hour2.temperature') and has('weather.hour3.temperature') and has('weather.hour4.temperature') and has('weather.hour5.temperature') and has('weather.hour6.temperature')",
+              "children": [
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{weather.hour1.time}",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true
+                    },
+                    {
+                      "type": "zstack",
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.hour1.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.hour1.temperature:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "fixedSize": true
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 0,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{weather.hour2.time}",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true
+                    },
+                    {
+                      "type": "zstack",
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.hour2.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.hour2.temperature:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "fixedSize": true
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 0,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{weather.hour3.time}",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true
+                    },
+                    {
+                      "type": "zstack",
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.hour3.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.hour3.temperature:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "fixedSize": true
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 0,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{weather.hour4.time}",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true
+                    },
+                    {
+                      "type": "zstack",
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.hour4.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.hour4.temperature:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "fixedSize": true
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 0,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{weather.hour5.time}",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true
+                    },
+                    {
+                      "type": "zstack",
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.hour5.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.hour5.temperature:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "fixedSize": true
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "minLength": 0,
+                  "layoutPriority": -1
+                },
+                {
+                  "type": "vstack",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "{weather.hour6.time}",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "fixedSize": true
+                    },
+                    {
+                      "type": "zstack",
+                      "frame": {
+                        "height": 21
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "name": "{weather.hour6.icon}",
+                          "matchSymbol": true,
+                          "fallback": "weather.cloud",
+                          "size": 17,
+                          "colors": {
+                            "cloud": "#CDD6F4",
+                            "sun": "#F9E2AF",
+                            "moon": "#B4BEFE",
+                            "rain": "#74C7EC",
+                            "snow": "#CDD6F4",
+                            "fog": "#A6ADC8",
+                            "bolt": "#F9E2AF",
+                            "sunrise": "#F9E2AF",
+                            "sunset": "#FAB387"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.hour6.temperature:number}°",
+                      "size": 13,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true,
+                      "fixedSize": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "spacer",
+              "minLength": 8,
+              "layoutPriority": -1
+            },
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "divider",
+                  "color": "#313244"
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "frame": {
+                    "height": 30
+                  },
+                  "when": "=has('weather.sunrise')",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "name": "sun-horizon",
+                      "weight": "fill",
+                      "size": 17,
+                      "color": "#F9E2AF"
+                    },
+                    {
+                      "type": "text",
+                      "text": "Sonnenaufgang",
+                      "size": 15,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "layoutPriority": 1
+                    },
+                    {
+                      "type": "spacer",
+                      "minLength": 8,
+                      "layoutPriority": -1
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.sunrise:time}",
+                      "size": 15,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true
+                    }
+                  ]
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "frame": {
+                    "height": 30
+                  },
+                  "when": "=has('weather.sunset')",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "name": "sun-horizon",
+                      "weight": "fill",
+                      "size": 17,
+                      "color": "#FAB387"
+                    },
+                    {
+                      "type": "text",
+                      "text": "Sonnenuntergang",
+                      "size": 15,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "layoutPriority": 1
+                    },
+                    {
+                      "type": "spacer",
+                      "minLength": 8,
+                      "layoutPriority": -1
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.sunset:time}",
+                      "size": 15,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true
+                    }
+                  ]
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "frame": {
+                    "height": 30
+                  },
+                  "when": "=has('weather.precipitation')",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "name": "umbrella",
+                      "weight": "fill",
+                      "size": 17,
+                      "color": "#74C7EC"
+                    },
+                    {
+                      "type": "text",
+                      "text": "Regenrisiko heute",
+                      "size": 15,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "layoutPriority": 1
+                    },
+                    {
+                      "type": "spacer",
+                      "minLength": 8,
+                      "layoutPriority": -1
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.precipitation:unit}",
+                      "size": 15,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true
+                    }
+                  ]
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "frame": {
+                    "height": 30
+                  },
+                  "when": "=has('weather.hour1.precipitation')",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "name": "drop",
+                      "weight": "fill",
+                      "size": 17,
+                      "color": "#74C7EC"
+                    },
+                    {
+                      "type": "text",
+                      "text": "Regen diese Stunde",
+                      "size": 15,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "layoutPriority": 1
+                    },
+                    {
+                      "type": "spacer",
+                      "minLength": 8,
+                      "layoutPriority": -1
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.hour1.precipitation:unit}",
+                      "size": 15,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true
+                    }
+                  ]
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "frame": {
+                    "height": 30
+                  },
+                  "when": "=has('weather.updated')",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "name": "clock",
+                      "weight": "fill",
+                      "size": 17,
+                      "color": "#A6ADC8"
+                    },
+                    {
+                      "type": "text",
+                      "text": "Aktualisiert",
+                      "size": 15,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "color": "#A6ADC8",
+                      "layoutPriority": 1
+                    },
+                    {
+                      "type": "spacer",
+                      "minLength": 8,
+                      "layoutPriority": -1
+                    },
+                    {
+                      "type": "text",
+                      "text": "{weather.updated:time}",
+                      "size": 15,
+                      "weight": "semibold",
+                      "lineLimit": 1,
+                      "monospacedDigit": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 4,
+          "padding": 4,
+          "when": "=not has('weather.temperature')",
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
+          },
+          "children": [
+            {
+              "type": "icon",
+              "name": "weather.cloud",
+              "matchSymbol": true,
+              "size": 28,
+              "colors": {
+                "cloud": "#CDD6F4",
+                "sun": "#F9E2AF",
+                "moon": "#B4BEFE",
+                "rain": "#74C7EC",
+                "snow": "#CDD6F4",
+                "fog": "#A6ADC8",
+                "bolt": "#F9E2AF",
+                "sunrise": "#F9E2AF",
+                "sunset": "#FAB387"
+              }
+            },
+            {
+              "type": "spacer",
+              "minLength": 0,
+              "layoutPriority": -1
+            },
+            {
+              "type": "text",
+              "text": "Kein Wetter",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "color": "#CDD6F4"
+            },
+            {
+              "type": "text",
+              "text": "Standort in Orbit freigeben",
+              "size": 13,
+              "weight": "semibold",
+              "lineLimit": 2,
+              "color": "#A6ADC8",
+              "layoutPriority": 1
+            }
+          ]
+        }
+      ]
+    },
+    "accessoryCircular": {
+      "type": "vstack",
+      "spacing": 0,
+      "children": [
+        {
+          "type": "icon",
+          "name": "{weather.icon}",
+          "matchSymbol": true,
+          "fallback": "weather.cloud",
+          "size": 24,
+          "frame": {
+            "height": 29
+          }
+        },
+        {
+          "type": "text",
+          "text": "{weather.temperature:number}°",
+          "size": 20,
+          "weight": "semibold",
+          "lineLimit": 1,
+          "monospacedDigit": true
+        }
+      ]
+    },
+    "accessoryRectangular": {
+      "type": "zstack",
+      "alignment": "topLeading",
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "when": "=has('weather.temperature')",
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
+          },
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 4,
+              "children": [
+                {
+                  "type": "icon",
+                  "name": "{weather.icon}",
+                  "matchSymbol": true,
+                  "fallback": "weather.cloud",
+                  "size": 14,
+                  "frame": {
+                    "width": 21,
+                    "height": 18
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "{=location.place ?? 'Hier'}",
+                  "size": 15,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "minScale": 0.9
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": "{weather.temperature:number}° {=weather.condition ?? ''}",
+              "size": 15,
+              "weight": "regular",
+              "lineLimit": 1,
+              "minScale": 0.9
+            },
+            {
+              "type": "text",
+              "text": "H: {weather.high:number}° T: {weather.low:number}°",
+              "size": 15,
+              "weight": "regular",
+              "lineLimit": 1,
+              "monospacedDigit": true,
+              "color": "secondary",
+              "when": "=has('weather.high') and has('weather.low')"
+            }
+          ]
+        },
+        {
+          "type": "vstack",
+          "alignment": "leading",
+          "spacing": 0,
+          "when": "=not has('weather.temperature')",
+          "frame": {
+            "maxWidth": "infinity",
+            "maxHeight": "infinity",
+            "alignment": "topLeading"
+          },
+          "children": [
+            {
+              "type": "text",
+              "text": "Kein Wetter",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 1
+            },
+            {
+              "type": "text",
+              "text": "Standort in Orbit freigeben",
+              "size": 15,
+              "lineLimit": 2,
+              "color": "secondary"
+            }
+          ]
+        }
+      ]
+    },
+    "accessoryInline": {
+      "type": "zstack",
+      "alignment": "topLeading",
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "when": "=has('weather.temperature')",
+          "type": "hstack",
+          "children": [
+            {
+              "type": "symbol",
+              "name": "{weather.symbol}",
+              "fallback": "cloud"
+            },
+            {
+              "type": "text",
+              "text": "{weather.temperature:number}° {=weather.condition ?? ''}"
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "when": "=not has('weather.temperature')",
+          "children": [
+            {
+              "type": "symbol",
+              "name": "cloud"
+            },
+            {
+              "type": "text",
+              "text": "Kein Wetter"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
