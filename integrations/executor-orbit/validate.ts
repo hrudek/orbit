@@ -155,7 +155,7 @@ export function templateKeys(text: string): string[] | string {
 }
 
 type InputKind = "text" | "number" | "bool";
-type Scope = { declared: Set<string>; state: Record<string, { kind?: unknown }>; inputs: Map<string, InputKind>; inRepeat?: boolean };
+type Scope = { declared: Set<string>; state: Record<string, { kind?: unknown }>; inputs: Map<string, InputKind>; allInputs: Map<string, InputKind>; inRepeat?: boolean };
 type ParamSchema = { enum?: string[]; $ref?: string; $comment?: string; anyOf?: { type?: string }[] };
 
 const interactiveTypes = new Set(["button", "quickLog", "stepper", "toggle", "field", "form"]);
@@ -201,12 +201,16 @@ function collectInputs(node: unknown, path: string, inputs: Map<string, InputKin
   for (const [relative, child] of nested(component)) collectInputs(child, `${path}.${relative}`, inputs, issues);
 }
 
+/** Adds the inputs drawn whenever `node` is: not those in a switch case or under a `when` inside it. */
 function drawnInputs(node: unknown, inputs: Map<string, InputKind>): Map<string, InputKind> {
   if (typeof node !== "object" || node === null || Array.isArray(node)) return inputs;
   const component = node as Record<string, unknown>;
   const kind = inputKind(component);
   if (kind && typeof component.name === "string" && !inputs.has(component.name)) inputs.set(component.name, kind);
-  if (component.type !== "switch") for (const [, child] of nested(component)) drawnInputs(child, inputs);
+  if (component.type === "switch") return inputs;
+  for (const [, child] of nested(component)) {
+    if (typeof (child as { when?: unknown } | null)?.when !== "string") drawnInputs(child, inputs);
+  }
   return inputs;
 }
 
@@ -290,7 +294,11 @@ function checkInvocation(invocation: unknown, path: string, scope: Scope, issues
     const reference = value as { input?: unknown; data?: unknown };
     if (typeof reference.input === "string") {
       const input = scope.inputs.get(reference.input);
-      if (!input) issues.push({ path: field, message: `no field, stepper or toggle named "${reference.input}"` });
+      if (!input) {
+        issues.push({ path: field, message: scope.allInputs.has(reference.input)
+          ? `input "${reference.input}" can be hidden while this shows (it is in a switch case or a component with when); read it only inside that case or component`
+          : `no field, stepper or toggle named "${reference.input}"` });
+      }
       else if (!(kind === input || (kind === "text" && input === "number"))) {
         issues.push({ path: field, message: `input "${reference.input}" holds ${input}, not ${kind}` });
       }
@@ -319,6 +327,7 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     return;
   }
   const component = node as Record<string, unknown>;
+  if (typeof component.when === "string") scope = { ...scope, inputs: drawnInputs(component, new Map(scope.inputs)) };
   const definition = typeof component.type === "string" ? definitionByType.get(component.type) : undefined;
   if (!definition) {
     issues.push({
@@ -595,6 +604,7 @@ export function validateManifest(manifest: unknown): Issue[] {
     declared: new Set(Array.isArray(dataBindings) ? dataBindings.filter((key) => typeof key === "string") : []),
     state: typeof state === "object" && state !== null && !Array.isArray(state) ? (state as Scope["state"]) : {},
     inputs: new Map(),
+    allInputs: new Map(),
   };
   for (const [stateName, spec] of Object.entries(scope.state)) {
     if (typeof spec !== "object" || spec === null || !namePattern.test(stateName)) continue;
@@ -612,7 +622,7 @@ export function validateManifest(manifest: unknown): Issue[] {
     return !issue;
   };
   if (layout !== undefined && fits(layout, "layout")) {
-    collectInputs(layout, "layout", new Map(), issues);
+    collectInputs(layout, "layout", scope.allInputs, issues);
     drawnInputs(layout, scope.inputs);
     checkNode(layout, "layout", scope, issues);
   }

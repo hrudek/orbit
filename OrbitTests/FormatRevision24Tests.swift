@@ -274,4 +274,27 @@ struct FormatRevision24Tests {
         #expect(ContinuousClock.now - started < .seconds(2))
         #expect(node.unreadable.isEmpty)
     }
+
+    @Test func everyBranchOfAConditionMustFitItsField() throws {
+        #expect(try Self.issues(widget: #"{"type": "text", "text": "x", "color": "=day() > 0 ? 1 : false"}"#) == [
+            "widgets.systemSmall.color: must compute a color name or #RRGGBB, not number",
+            "widgets.systemSmall.color: must compute a color name or #RRGGBB, not true or false",
+        ])
+        #expect(try Self.issues(widget: #"{"type": "number", "value": "=day() > 0 ? 'bad' : false"}"#) == [
+            "widgets.systemSmall.value: must compute a number, not text",
+            "widgets.systemSmall.value: must compute a number, not true or false",
+        ])
+        #expect(try Self.issues(widget: #"{"type": "number", "value": "=has('health.steps.today') ? health.steps.today : 0"}"#).isEmpty)
+    }
+
+    @Test func aHiddenInputGivesNoValue() throws {
+        let layout = try Self.node(#"""
+        {"type": "vstack", "children": [{"type": "field", "name": "msg", "when": "=state.open == 1"},
+         {"type": "toggle", "title": "Open", "name": "open"}]}
+        """#)
+        var context = Self.context()
+        #expect(layout.drawnInputNames(in: context) == ["open"])
+        context.snapshot.merge(["state.open": DataPoint(.number(1), updatedAt: context.date)])
+        #expect(layout.drawnInputNames(in: context) == ["msg", "open"])
+    }
 }

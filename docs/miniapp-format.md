@@ -301,7 +301,9 @@ most 2^53 (9007199254740992) either way reads as its digits without decimals (`3
 `1000000000000000`; `-0` reads as `0`), a `flag` state as `1` or `0`. Other numbers read as Swift's
 `String(Double)` (`2.5`, `1e+16`); match those with `default` instead of a case. Keys inside cases count
 for `dataBindings` like any other. An input (`field`, `stepper` or `toggle`) inside a case is drawn
-only with its case, so only components in the same case can read it with `{"input": …}`. Since revision 2.4
+only with its case, so only components in the same case can read it with `{"input": …}`; the same holds for
+an input in a component with `when` (revision 2.4): only components inside that one read it. A hidden input
+gives an action no value. Since revision 2.4
 `value` can be an [expression](#expressions); its value reads as with `text(…)`:
 `"=weekday() >= 6 ? 'weekend' : 'workday'"`.
 

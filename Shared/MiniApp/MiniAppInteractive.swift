@@ -23,6 +23,8 @@ public final class MiniAppInputs {
 
 extension EnvironmentValues {
     @Entry public var miniAppActions: MiniAppActionHandler? = nil
+    /// The inputs drawn now; a hidden one gives its action no value.
+    @Entry var miniAppDrawnInputs: Set<String> = []
 }
 
 struct ActionButtonView: View {
@@ -32,6 +34,7 @@ struct ActionButtonView: View {
     let actions: [MiniAppInvocation]
     var clears: [String] = []
     @Environment(\.miniAppActions) private var handler
+    @Environment(\.miniAppDrawnInputs) private var drawn
     @Environment(MiniAppInputs.self) private var inputs
     @State private var running = false
 
@@ -63,7 +66,7 @@ struct ActionButtonView: View {
     private func run() {
         guard let handler, !running else { return }
         running = true
-        let values = inputs.values
+        let values = inputs.values.filter { drawn.contains($0.key) }
         Task {
             if await handler.run(actions, values) {
                 for name in clears { inputs.values[name] = nil }
@@ -191,14 +194,7 @@ struct FieldNodeView: View {
 
 extension MiniAppNode {
     var inputNames: [String] {
-        allNodes.compactMap { node in
-            switch node.content {
-            case .field(let field): field.name
-            case .stepper(let stepper): stepper.name
-            case .toggle(let toggle): toggle.name
-            default: nil
-            }
-        }
+        allNodes.compactMap(\.inputName)
     }
 }
 #endif

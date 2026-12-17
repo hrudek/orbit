@@ -708,6 +708,21 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         }
     }
 
+    /// The name of this field, stepper or toggle input.
+    public var inputName: String? {
+        switch content {
+        case .field(let field): field.name
+        case .stepper(let stepper): stepper.name
+        case .toggle(let toggle): toggle.name
+        default: nil
+        }
+    }
+
+    /// The inputs drawn with the given data; a hidden one gives its action no value.
+    public func drawnInputNames(in context: DataContext) -> Set<String> {
+        Set(visibleNodes(in: context).compactMap(\.node.inputName))
+    }
+
     public var allNodes: [MiniAppNode] {
         var nodes: [MiniAppNode] = []
         func add(_ node: MiniAppNode) {

@@ -29,6 +29,17 @@
       "note": "2.3: an input in a case is missing outside the switch"
     },
     {
+      "file": "v1-when-input-outside.json",
+      "valid": false,
+      "path": "layout.children[1].actions[0].params.text",
+      "note": "2.4: an input under a when is missing while the when is false"
+    },
+    {
+      "file": "v1-when-input-same.json",
+      "valid": true,
+      "note": "2.4: a component with when reads the inputs inside it"
+    },
+    {
       "file": "v2-web-minimal.json",
       "valid": true,
       "note": "no layout: web is the app"

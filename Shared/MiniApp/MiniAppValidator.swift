@@ -238,13 +238,14 @@ public enum MiniAppValidator {
         }
     }
 
-    private static func drawnInputs(_ node: MiniAppNode, _ all: [String: InputKind]) -> [String: InputKind] {
+    /// The inputs drawn whenever `root` is: not those in a switch case or under a `when` inside it.
+    private static func drawnInputs(_ root: MiniAppNode, _ all: [String: InputKind]) -> [String: InputKind] {
         var drawn: [String: InputKind] = [:]
-        var pending = [node]
+        var pending = [root]
         while let node = pending.popLast() {
             if let name = inputKind(of: node)?.name, let kind = all[name] { drawn[name] = kind }
             if case .switch = node.content { continue }
-            pending += node.children
+            pending += node.children.filter { $0.when == nil }
         }
         return drawn
     }
@@ -265,6 +266,8 @@ public enum MiniAppValidator {
     }
 
     private static func check(_ node: MiniAppNode, path: String, scope: Scope, interactive: Bool, into issues: inout [Issue]) {
+        var scope = scope
+        if node.when != nil { scope.inputs.merge(drawnInputs(node, scope.allInputs)) { current, _ in current } }
         let declared = scope.declared
         func binding(_ key: String, _ field: String, numeric: Bool) {
             if key.hasPrefix("state.") {
@@ -618,7 +621,9 @@ public enum MiniAppValidator {
                 }
             case .input(let name):
                 guard let kind = scope.inputs[name] else {
-                    issues.append(Issue(path: field, message: "no field, stepper or toggle named \"\(name)\""))
+                    issues.append(Issue(path: field, message: scope.allInputs[name] == nil
+                        ? "no field, stepper or toggle named \"\(name)\""
+                        : "input \"\(name)\" can be hidden while this shows (it is in a switch case or a component with when); read it only inside that case or component"))
                     continue
                 }
                 let fits = switch param.type {

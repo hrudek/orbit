@@ -21,6 +21,7 @@ public struct MiniAppView: View {
         NodeView(node: node, context: context)
             .miniAppTint(tint)
             .environment(inputs)
+            .environment(\.miniAppDrawnInputs, node.drawnInputNames(in: context))
     }
 }
 
