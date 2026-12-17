@@ -347,6 +347,12 @@ JSON.parse(iconsJSON);
 
 const phosphorNames = Object.keys(read.icons).sort().join(" ");
 const glyphNames = Object.keys(glyphs).sort();
+// The factor that shrinks a glyph about the grid's center until its ink fits the grid, for icons without matchSymbol.
+const squareScales = Object.fromEntries(glyphNames.flatMap((name) => {
+  const [x0, y0, x1, y1] = inkBox(glyphs[name].fill);
+  const scale = Math.min(1, ...[128 - x0, x1 - 128, 128 - y0, y1 - 128].map((reach) => 128 / reach));
+  return scale < 1 ? [[name, Math.floor(scale * 1e4) / 1e4]] : [];
+}));
 const generated = "Generated from docs/icons/icons.json by scripts/generate-icons.mjs. Do not edit.";
 const swift = `// ${generated}
 extension MiniAppIcons {
@@ -356,11 +362,15 @@ extension MiniAppIcons {
 ${glyphNames.map((name) => `        ${JSON.stringify(name)},`).join("\n")}
     ]
     static let phosphorNames = Set("${phosphorNames}".split(separator: " ").map(String.init))
+    static let squareScales: [String: Double] = [
+${Object.entries(squareScales).map(([name, scale]) => `        ${JSON.stringify(name)}: ${scale},`).join("\n")}
+    ]
 }
 `;
 const typescript = `// ${generated}
 export const glyphNames: ReadonlySet<string> = new Set(${JSON.stringify(glyphNames)});
 export const phosphorNames: ReadonlySet<string> = new Set("${phosphorNames}".split(" "));
+export const squareScales: Readonly<Record<string, number>> = ${JSON.stringify(squareScales)};
 `;
 
 const outputs = [

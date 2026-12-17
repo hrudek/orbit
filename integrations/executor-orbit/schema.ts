@@ -1402,6 +1402,10 @@ export const manifestSchema = {
           "$ref": "#/$defs/iconName",
           "description": "Drawn when {key} has no value or names no icon. Default question."
         },
+        "matchSymbol": {
+          "type": "boolean",
+          "description": "true: a weather glyph is drawn as large as the matching SF Symbol at font size size, its ink up to a fifth of size past the square (revision 2.4). Otherwise its ink stays inside the square."
+        },
         "padding": {
           "$ref": "#/$defs/length"
         },

@@ -279,13 +279,14 @@ take separate colors.
   component's `color`, else the inherited one.
 - `fallback`: a fixed icon name drawn while `{key}` has no value or names no icon (default `question`).
 
-The icon takes a `size` × `size` square in the layout. Weather glyphs are drawn as large as the matching
-SF Symbol at font size `size` (`weather.cloud` like `cloud.fill`, `weather.partly-day` like
-`cloud.sun.fill`), so their ink may reach up to a fifth of `size` past each side of the square, like a symbol's.
-Leave room for that beside and below text, e.g. stack `spacing` 7 at size 17, or a `frame` a fifth taller than `size` above text.
+The icon takes a `size` × `size` square in the layout, and its ink stays inside it. With `"matchSymbol": true`
+(revision 2.4) a weather glyph is drawn as large as the matching SF Symbol at font size `size` instead
+(`weather.cloud` like `cloud.fill`, `weather.partly-day` like `cloud.sun.fill`), so its ink may reach up to a
+fifth of `size` past each side of the square, like a symbol's. Leave room for that beside and below text, e.g.
+stack `spacing` 7 at size 17, or a `frame` a fifth taller than `size` above text.
 
 ```json
-{ "type": "icon", "name": "weather.partly-day", "size": 17, "colors": { "cloud": "#CDD6F4", "sun": "#F9E2AF" } }
+{ "type": "icon", "name": "weather.partly-day", "size": 17, "matchSymbol": true, "colors": { "cloud": "#CDD6F4", "sun": "#F9E2AF" } }
 ```
 
 icons.json is `{ "version": 1, "grid": 256, "license", "icons": { "<name>": { "<weight>": [ { "d", "role",

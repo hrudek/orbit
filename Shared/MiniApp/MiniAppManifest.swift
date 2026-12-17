@@ -399,6 +399,9 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         /// Layer role to color; a layer whose role has none draws in the inherited color.
         public var colors: [String: MiniAppColor]?
         public var fallback: String?
+        /// Revision 2.4: a weather glyph drawn as large as the matching SF Symbol, its ink past the square; without it
+        /// the glyph shrinks until its ink fits the square.
+        public var matchSymbol: Bool?
 
         /// The data key of a dynamic name such as `{weather.icon}`, nil for a fixed icon name.
         public var templateKey: String? {
@@ -502,7 +505,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case expand, frame, fixedSize, layoutPriority, offset, opacity, when
         case background, cornerRadius, size, renderingMode, colors, fallback, minScale, monospacedDigit, design
         case weight, fill, stroke, lineWidth
-        case columns, direction, spacing, rowSpacing, alignment
+        case columns, direction, spacing, rowSpacing, alignment, matchSymbol
     }
 
     private struct NonNull: Decodable {
@@ -560,7 +563,8 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .vstack, .hstack, .zstack: [(.background, MiniAppFill.self), (.cornerRadius, Double.self)]
         case .text, .number: typography
         case .symbol: [(.renderingMode, MiniAppSymbolRendering.self), (.colors, [MiniAppColor].self), (.fallback, String.self)]
-        case .icon: [(.weight, MiniAppIconWeight.self), (.size, Double.self), (.colors, [String: MiniAppColor].self), (.fallback, String.self)]
+        case .icon: [(.weight, MiniAppIconWeight.self), (.size, Double.self), (.colors, [String: MiniAppColor].self), (.fallback, String.self),
+                     (.matchSymbol, Bool.self)]
         case .shape: [(.fill, MiniAppFill.self), (.stroke, MiniAppColor.self), (.lineWidth, Double.self), (.cornerRadius, Double.self)]
         case .repeat: [(.columns, Int.self), (.direction, MiniAppRepeatDirection.self), (.spacing, Double.self), (.rowSpacing, Double.self),
                        (.alignment, MiniAppAlignment.self)]
@@ -954,7 +958,8 @@ extension MiniAppNode.Icon {
             weight: container.lenient(MiniAppIconWeight.self, forKey: .weight),
             size: container.lenient(Double.self, forKey: .size),
             colors: container.lenient([String: MiniAppColor].self, forKey: .colors),
-            fallback: container.lenient(String.self, forKey: .fallback)
+            fallback: container.lenient(String.self, forKey: .fallback),
+            matchSymbol: container.lenient(Bool.self, forKey: .matchSymbol)
         )
     }
 
