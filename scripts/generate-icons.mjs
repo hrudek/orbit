@@ -347,7 +347,6 @@ JSON.parse(iconsJSON);
 
 const phosphorNames = Object.keys(read.icons).sort().join(" ");
 const glyphNames = Object.keys(glyphs).sort();
-// The factor that shrinks a glyph about the grid's center until its ink fits the grid, for icons without matchSymbol.
 const squareScales = Object.fromEntries(glyphNames.flatMap((name) => {
   const [x0, y0, x1, y1] = inkBox(glyphs[name].fill);
   const scale = Math.min(1, ...[128 - x0, x1 - 128, 128 - y0, y1 - 128].map((reach) => 128 / reach));
