@@ -548,11 +548,15 @@ long chains. The [advent calendar](#recipes) and the [Kalenderblatt](#recipes) u
 Use `icon` for glyphs: Orbit's weather glyphs (`weather.partly-day`, …, with role colors) and the
 Phosphor set (`footprints`, `drop`, `cake`, `calendar-blank`, `sun-horizon`, `umbrella`, `clock`,
 `navigation-arrow`, …; weights `regular`, `fill`, `bold`). Use `weight: "fill"` at small sizes. Use an
-SF `symbol` only where only SF Symbols work: `accessoryInline` and a `gauge`'s `symbol`. Weather glyphs
-are as large as SF Symbols, so their ink reaches up to a fifth of `size` past each side of their square,
-above and below as well as left and right: give them `spacing` 7 beside text at 17 pt, a frame a fifth
-taller than `size` (or that much `spacing`) above or below text, and a frame two fifths wider than
-`size` at a widget edge.
+SF `symbol` only where only SF Symbols work: `accessoryInline` and a `gauge`'s `symbol`.
+
+Give every weather glyph in a new widget `"matchSymbol": true`, as all recipes do. It then draws as large
+as the matching SF Symbol (`weather.partly-day` like `cloud.sun.fill`), the size Apple's weather widgets
+use; without it the ink stays inside the `size` × `size` square and the glyph looks a size too small (only
+widgets from before revision 2.4 rely on that). With `matchSymbol` the ink reaches up to a fifth of `size`
+past each side of the square, above and below as well as left and right: give the glyph `spacing` 7 beside
+text at 17 pt, a frame a fifth taller than `size` (or that much `spacing`) above or below text, and a frame
+two fifths wider than `size` at a widget edge.
 
 ### Anti-patterns
 
@@ -638,7 +642,7 @@ canvases. Free-form names longer than the row (`Garmisch-Partenkirchen`, a long 
 name) end in "…" at `minScale` 0.9; that is the only accepted truncation.
 
 The weather medium widget, the reference layout. `G(key)` stands for the glyph
-`{ "type": "icon", "name": "{key}", "fallback": "weather.cloud", "size": 17, "colors": C }` with
+`{ "type": "icon", "name": "{key}", "fallback": "weather.cloud", "size": 17, "matchSymbol": true, "colors": C }` with
 `C = { "cloud": "#CDD6F4", "sun": "#F9E2AF", "moon": "#B4BEFE", "rain": "#74C7EC", "snow": "#CDD6F4",
 "fog": "#A6ADC8", "bolt": "#F9E2AF", "sunrise": "#F9E2AF", "sunset": "#FAB387" }`; write it out in full.
 
@@ -683,7 +687,7 @@ colors, no background):
 { "type": "vstack", "alignment": "leading", "spacing": 0,
   "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" }, "children": [
   { "type": "hstack", "spacing": 4, "children": [
-    { "type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 14, "frame": { "width": 21, "height": 18 } },
+    { "type": "icon", "name": "{weather.icon}", "fallback": "weather.cloud", "size": 14, "matchSymbol": true, "frame": { "width": 21, "height": 18 } },
     { "type": "text", "text": "{location.place}", "size": 15, "weight": "semibold", "lineLimit": 1, "minScale": 0.9 } ] },
   { "type": "text", "text": "{weather.temperature:number}° {weather.condition}", "size": 15, "lineLimit": 1, "minScale": 0.9 },
   { "type": "text", "text": "H: {weather.high:number}° T: {weather.low:number}°", "size": 15, "lineLimit": 1, "monospacedDigit": true, "color": "secondary" } ] }
@@ -782,7 +786,7 @@ component and its space while it is false or has no value: `"when": "=has('calen
 | `progress` | **`value`**, **`goal`** |
 | `gauge` | **`value`**, **`goal`**, `text`, `symbol`: the lock screen gauge |
 | `symbol` | **`name`**, `style`, `size`, `renderingMode`, `colors`, `fallback` |
-| `icon` | **`name`**, `weight`, `size` (default 17), `colors` (layer role → color), `fallback` (default `question`) |
+| `icon` | **`name`**, `weight`, `size` (default 17), `colors` (layer role → color), `fallback` (default `question`), `matchSymbol` (weather glyphs: `true` draws them as large as the matching SF Symbol; set it on every weather glyph) |
 | `shape` | **`shape`** (`rectangle`, `roundedRectangle`, `capsule`, `circle`), `fill`, `stroke`, `lineWidth`, `cornerRadius`: fills its space, size it with `frame` |
 | `switch` | **`value`** (a data key, `state.<name>` or an expression, no braces), **`cases`** (text → component), `default`, `missing` |
 | `repeat` | **`count`** (1–60 or an expression), **`item`**, `columns`, `direction` (`horizontal`, `vertical`), `spacing`, `rowSpacing`, `alignment` |

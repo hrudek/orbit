@@ -25,6 +25,8 @@ test("the recipe lint catches each rule it checks", () => {
   assert.match(lint("systemSmall", { ...root([text]), alignment: "center" })[0], /alignment leading/);
   assert.match(lint("systemSmall", root([{ type: "text", text: "x", style: "caption" }]))[0], /style in a widget/);
   assert.match(lint("systemSmall", root([{ ...text, weight: "bold" }]))[0], /stops at semibold/);
+  assert.match(lint("systemSmall", root([{ type: "icon", name: "{weather.hour1.icon}", size: 17 }]))[0], /without matchSymbol/);
+  assert.deepEqual(lint("systemSmall", root([{ type: "icon", name: "weather.cloud", size: 17, matchSymbol: true }])), []);
   assert.match(lint("accessoryRectangular", root([text], { expand: "horizontal" })).join(), /expand in a Lock Screen widget/);
   assert.match(lint("accessoryRectangular", root([{ type: "hstack", background: "white", children: [text] }]))[0], /background on the Lock Screen/);
   assert.match(lint("systemSmall", root([{ ...text, minScale: 0.8 }]))[0], /under 11 pt/);

@@ -34,6 +34,9 @@ export function lintWidget(family: string, root: Node, { pinRoot = true, ownBack
     }
     if (fonts.has(node.type ?? "") && "style" in node) problems.push(`${path}: style in a widget, set size`);
     if (fonts.has(node.type ?? "") && heavy.has(node.weight as string)) problems.push(`${path}: weight ${node.weight}, the type scale stops at semibold`);
+    if (node.type === "icon" && /^(weather\.|\{weather\.)/.test(String(node.name)) && node.matchSymbol !== true) {
+      problems.push(`${path}: weather glyph without matchSymbol: true`);
+    }
     if (node.expand === true) problems.push(`${path}: expand: true centers, pin with frame instead`);
     if (accessory && node.expand !== undefined) problems.push(`${path}: expand in a Lock Screen widget`);
     if (accessory && stacks.has(node.type ?? "") && node.background !== undefined) problems.push(`${path}: stack background on the Lock Screen`);
