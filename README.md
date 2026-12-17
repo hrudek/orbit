@@ -43,11 +43,6 @@ swift test                    # with a local Swift 6.4 toolchain
 CI (`.github/workflows/orbit-*.yml`) runs these checks on every PR and on `main`, a simulator smoke test on
 PRs that touch the app, extended simulator tests after merges, and the TestFlight upload from `main`.
 
-The `Widget renders` workflow (manual, and on PRs that touch `docs/examples`, `Shared/MiniApp` or the harness)
-draws every manifest in a directory for every widget family with the app's renderer on a simulator, at @3x with
-the fixed data in `docs/fixtures/sample-data.json`, and uploads the PNGs as the artifact `widget-renders`. Lock
-Screen PNGs show the vibrant mode (luminance as white on black); `-fullColor` PNGs keep the colors.
-
 ### Local simulator on Linux
 
 `scripts/local-simulator.sh` runs the simulator smoke test on Linux with [simbox](https://github.com/anshpay/simbox)
@@ -84,6 +79,16 @@ scripts/local-simulator.sh --stop   # the same, then shut the device down
 
 `SIMBOX`, `X86SIM`, `XCODEGEN`, `DEVICE` (default `orbit-duo`), `DERIVED` and `OUT` override the paths.
 The first boot of a new device takes about seven minutes; the first build about two.
+
+`scripts/local-widget-renders.sh [DIR]` draws every manifest in `DIR` (default `docs/examples`, inside the
+repository) for every widget family with the app's renderer (`OrbitWidgetRenders`) on the same iPhone Duo, at
+@3x with the fixed data in `docs/fixtures/sample-data.json`, into `build/widget-renders` (or `OUT`) with a
+`contact-sheet.png`, and prints which PNGs exist per manifest. Lock Screen PNGs show the vibrant mode
+(luminance as white on black); `-fullColor` PNGs keep the colors. Logs go to `build/widget-renders/logs`.
+
+It builds and renders under `flock` on `~/.cache/orbit-sim.lock` (`ORBIT_SIM_LOCK`), so local simulator jobs that
+take the same lock run one at a time (a build beside a running simulator needs most of the memory); it waits
+up to 45 minutes for the lock.
 
 ## Docs
 
