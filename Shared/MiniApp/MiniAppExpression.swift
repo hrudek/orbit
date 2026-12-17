@@ -166,10 +166,9 @@ public struct MiniAppExpression: Codable, Hashable, Sendable {
         root.flatMap { Self.evaluate($0, in: context) }
     }
 
-    /// The value as text in the format; a data key's own value reads like `{key:format}`, with the key's unit.
+    /// The value as text in the format; with `unit`, a data key's own value reads like `{key:unit}`, with the key's unit.
     public func text(in context: DataContext, as format: MiniAppValueFormat?) -> String? {
-        guard let root, let value = Self.evaluate(root, in: context) else { return nil }
-        return Self.text(value, of: root, in: context, as: format)
+        root.flatMap { Self.text(of: $0, in: context, as: format) }
     }
 
     /// Every data key or state value the expression reads.
@@ -555,9 +554,14 @@ extension MiniAppExpression {
             return (year < 0 ? "-" : "") + pad(abs(year), 4) + "-" + pad(month, 2) + "-" + pad(day, 2)
         case .number(let number):
             if isWhole(number) { return String(Int64(number)) }
-            var whole = floored(abs(number))
-            var millionths = floored((abs(number) - whole) * 1e6 + 0.5)
-            if millionths == 1e6 { (whole, millionths) = (whole + 1, 0) }
+            var whole: Double, millionths: Double
+            if abs(number) * 1e6 < 0x1p53 {
+                let scaled = floored(abs(number) * 1e6 + 0.5)
+                (whole, millionths) = (floored(scaled / 1e6), scaled - floored(scaled / 1e6) * 1e6)
+            } else {
+                (whole, millionths) = (floored(abs(number)), floored((abs(number) - floored(abs(number))) * 1e6 + 0.5))
+                if millionths == 1e6 { (whole, millionths) = (whole + 1, 0) }
+            }
             var fraction = String(Int64(millionths))
             fraction = String(repeating: "0", count: 6 - fraction.count) + fraction
             while fraction.hasSuffix("0") { fraction.removeLast() }
@@ -633,27 +637,34 @@ extension MiniAppExpression {
             guard let left = evaluate(left, in: context), let right = evaluate(right, in: context) else { return nil }
             return comparisons.contains(op) ? compare(op, left, right) : arithmetic(op, left, right, timeZone: context.timeZone)
         case .call("format", let args):
-            guard let value = evaluate(args[0], in: context), case .text(let style)? = evaluate(args[1], in: context),
-                  let format = MiniAppValueFormat(rawValue: style) else { return nil }
-            return .text(text(value, of: args[0], in: context, as: format))
+            guard case .text(let style)? = evaluate(args[1], in: context), let format = MiniAppValueFormat(rawValue: style) else { return nil }
+            return text(of: args[0], in: context, as: format).map(MiniAppValue.text)
         case .call(let name, let args):
             return call(name, args.map { evaluate($0, in: context) }, in: context)
         }
     }
 
-    /// The data key whose value the node returns unchanged: the key itself, the branch a condition takes or the side
-    /// of `??` that has a value.
-    private static func source(_ node: Node, in context: DataContext) -> String? {
-        switch node {
-        case .name(let name): name == "now" || name == "index" ? nil : name
-        case .conditional(let test, let then, let otherwise): source(evaluate(test, in: context)?.isTruthy == true ? then : otherwise, in: context)
-        case .binary("??", let left, let right): source(evaluate(left, in: context) == nil ? right : left, in: context)
-        default: nil
-        }
+    private static func text(of node: Node, in context: DataContext, as format: MiniAppValueFormat?) -> String? {
+        guard format == .unit else { return evaluate(node, in: context).map { context.format($0, as: format) } }
+        let (value, key) = sourced(node, in: context)
+        guard let value else { return nil }
+        return key.map { context.format(key: $0, as: .unit) } ?? context.format(value, as: .unit)
     }
 
-    private static func text(_ value: MiniAppValue, of node: Node, in context: DataContext, as format: MiniAppValueFormat?) -> String {
-        source(node, in: context).map { context.format(key: $0, as: format) } ?? context.format(value, as: format)
+    /// The value, with the data key it is when the node returns a key's value unchanged: the key itself, the branch a
+    /// condition takes or the side of `??` that has a value.
+    private static func sourced(_ node: Node, in context: DataContext) -> (value: MiniAppValue?, key: String?) {
+        switch node {
+        case .name(let name) where name != "now" && name != "index":
+            return (evaluate(node, in: context), name)
+        case .conditional(let test, let then, let otherwise):
+            return sourced(evaluate(test, in: context)?.isTruthy == true ? then : otherwise, in: context)
+        case .binary("??", let left, let right):
+            let first = sourced(left, in: context)
+            return first.value == nil ? sourced(right, in: context) : first
+        default:
+            return (evaluate(node, in: context), nil)
+        }
     }
 
     private static let nameLists = Mutex<[String: [String]]>([:])
@@ -807,13 +818,25 @@ extension MiniAppExpression {
             case .number, .date: "a \(type.rawValue)"
             }
         }
+        func unique(_ types: [ValueType]) -> [ValueType] {
+            types.reduce(into: []) { found, type in if !found.contains(type) { found.append(type) } }
+        }
+        func plus(_ l: ValueType, _ r: ValueType) -> ValueType {
+            if l == .text || r == .text { return .text }
+            if fits(l, .number) && fits(r, .number) { return l == .any || r == .any ? .any : .number }
+            issues.append("+ adds numbers or joins text, not \(describe(l)) and \(describe(r))")
+            return .any
+        }
         func results(_ node: Node) -> [ValueType] {
             switch node {
             case .conditional(let test, let then, let otherwise):
                 _ = visit(test)
-                return results(then) + results(otherwise)
+                return unique(results(then) + results(otherwise))
             case .binary("??", let left, let right):
-                return results(left) + results(right)
+                return unique(results(left) + results(right))
+            case .binary("+", let left, let right):
+                let (ls, rs) = (results(left), results(right))
+                return unique(ls.flatMap { l in rs.map { r in plus(l, r) } })
             default:
                 return [visit(node)]
             }
@@ -836,27 +859,24 @@ extension MiniAppExpression {
                 let type = visit(operand)
                 if !fits(type, .number) { issues.append("- needs a number, not \(describe(type))") }
                 return .number
-            case .conditional, .binary("??", _, _):
-                let types = Set(results(node))
-                return types.count == 1 ? types.first! : .any
+            case .conditional, .binary("??", _, _), .binary("+", _, _):
+                let types = results(node)
+                return types.count == 1 ? types[0] : .any
             case .binary(let op, let left, let right):
-                let (l, r) = (visit(left), visit(right))
-                switch op {
-                case "and", "or", "==", "!=": return .bool
-                case "<", "<=", ">", ">=":
-                    if l == .bool || r == .bool || (l != .any && r != .any && l != r) {
+                guard ["-", "*", "/", "%"].contains(op) else {
+                    let (l, r) = (visit(left), visit(right))
+                    if ["<", "<=", ">", ">="].contains(op), l == .bool || r == .bool || (l != .any && r != .any && l != r) {
                         issues.append("\(op) compares two numbers, texts or dates, not \(describe(l)) and \(describe(r))")
                     }
                     return .bool
-                case "+":
-                    if l == .text || r == .text { return .text }
-                    if fits(l, .number) && fits(r, .number) { return l == .any || r == .any ? .any : .number }
-                    issues.append("+ adds numbers or joins text, not \(describe(l)) and \(describe(r))")
-                    return .any
-                default:
-                    if !fits(l, .number) || !fits(r, .number) { issues.append("\(op) needs numbers, not \(describe(l)) and \(describe(r))") }
-                    return .number
                 }
+                let (ls, rs) = (results(left), results(right))
+                for l in ls {
+                    for r in rs where !fits(l, .number) || !fits(r, .number) {
+                        issues.append("\(op) needs numbers, not \(describe(l)) and \(describe(r))")
+                    }
+                }
+                return .number
             case .call("has", let args):
                 if case .literal(.text(let key)) = args[0], key != "now", key != DataKey.dateNow, let issue = name(key).issue { issues.append(issue) }
                 return .bool
@@ -880,8 +900,7 @@ extension MiniAppExpression {
             }
         }
         guard let root else { return ([.any], error.map { [$0.message] } ?? []) }
-        var types: [ValueType] = []
-        for type in results(root) where !types.contains(type) { types.append(type) }
+        let types = results(root)
         var seen = Set<String>()
         return (types, issues.filter { seen.insert($0).inserted })
     }

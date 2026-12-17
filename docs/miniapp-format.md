@@ -303,8 +303,8 @@ most 2^53 (9007199254740992) either way reads as its digits without decimals (`3
 `String(Double)` (`2.5`, `1e+16`); match those with `default` instead of a case. Keys inside cases count
 for `dataBindings` like any other. An input (`field`, `stepper` or `toggle`) inside a case is drawn
 only with its case, so only components in the same case can read it with `{"input": …}`; the same holds for
-an input in a component with `when` (revision 2.4): only components inside that one read it. A hidden input
-gives an action no value. Since revision 2.4
+an input in a component with `when` (revision 2.4): only components inside that one, or inside a sibling with
+the same `when` text, read it. A hidden input gives an action no value. Since revision 2.4
 `value` can be an [expression](#expressions); its value reads as with `text(…)`:
 `"=weekday() >= 6 ? 'weekend' : 'workday'"`.
 
@@ -481,7 +481,7 @@ read), nested at most 32 levels (a sum of more than about 30 terms nests deeper 
 | `daysUntil(d)`, `daysBetween(a, b)` | Whole calendar days from today to `d` (0 today, negative before), from `a` to `b`, the same across daylight saving changes. |
 | `addDays(d, n)` | The same clock time `n` days later; a time the clock skips moves forward by the gap, a time it repeats is the first one. |
 | `weekdayName(n, style)`, `monthName(n, style)` | Name of weekday 1 to 7 (Monday first) or month 1 to 12 of the Gregorian calendar, in the device language whatever calendar the device uses; `style` `"long"` (default), `"short"` (`Mo`, `Mär`) or `"narrow"`. |
-| `format(x, "format")` | Text like `{x:format}` with a [format](#templates); the last digit rounds half to even (`format(2.5, 'number')` is `2`). A data key's own value, also as the branch a condition or `??` takes, keeps the key's unit (`format(weather.temperature, 'unit')` is `68 °F` in en-US, like `{weather.temperature:unit}` and `{=weather.temperature:unit}`); a computed number has none. |
+| `format(x, "format")` | Text like `{x:format}` with a [format](#templates); the last digit rounds half to even (`format(2.5, 'number')` is `2`). A data key's own value, also as the branch a condition or `??` takes, keeps the key's unit with `unit` (`format(weather.temperature, 'unit')` is `68 °F` in en-US, like `{weather.temperature:unit}` and `{=weather.temperature:unit}`); a computed number has none. |
 | `text(x)` | Plain text: numbers without grouping and with up to 6 decimals (`2.5`), dates as `2026-12-24`. |
 | `pad(n, width)` | A whole number with leading zeros: `pad(5, 2)` is `05`. |
 | `has("key")` | Whether the data key or `state.<name>` has data, written in quotes: `true` for 0 and empty text, `false` without permission or data. The key goes into `dataBindings`. `has("index")` is true inside a repeat's item. |

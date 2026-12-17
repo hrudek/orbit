@@ -455,7 +455,7 @@ export type Environment = {
   timeZone: string;
   locale: string;
   index?: number;
-  /** `key` is the data key whose own value this is, so it reads like `{key:format}`, with the key's unit. */
+  /** `key`, only with `unit`, is the data key whose own value this is, so it reads like `{key:unit}`. */
   format(value: Value, format: string | undefined, key?: string): string;
 };
 
@@ -484,9 +484,14 @@ export function plainText(value: Value, timeZone: string): string {
     return `${year < 0 ? "-" : ""}${pad2(Math.abs(year), 4)}-${pad2(month)}-${pad2(day)}`;
   }
   if (isWhole(value)) return String(value + 0);
-  let whole = Math.floor(Math.abs(value));
-  let millionths = Math.floor((Math.abs(value) - whole) * 1e6 + 0.5);
-  if (millionths === 1e6) [whole, millionths] = [whole + 1, 0];
+  let whole: number, millionths: number;
+  if (Math.abs(value) * 1e6 < 2 ** 53) {
+    const scaled = Math.floor(Math.abs(value) * 1e6 + 0.5);
+    [whole, millionths] = [Math.floor(scaled / 1e6), scaled - Math.floor(scaled / 1e6) * 1e6];
+  } else {
+    [whole, millionths] = [Math.floor(Math.abs(value)), Math.floor((Math.abs(value) - Math.floor(Math.abs(value))) * 1e6 + 0.5)];
+    if (millionths === 1e6) [whole, millionths] = [whole + 1, 0];
+  }
   const fraction = String(millionths).padStart(6, "0").replace(/0+$/, "");
   const sign = value < 0 && whole + millionths > 0 ? "-" : "";
   return sign + String(whole) + (fraction ? "." + fraction : "");
@@ -566,24 +571,31 @@ export function evaluate(expr: Expr, env: Environment): Value | undefined {
     }
     case "call": {
       if (expr.name !== "format") return call(expr.name, expr.args.map((arg) => evaluate(arg, env)), env);
-      const [value, style] = expr.args.map((arg) => evaluate(arg, env));
-      return value === undefined || typeof style !== "string" || !formats.has(style) ? undefined : env.format(value, style, source(expr.args[0], env));
+      const style = evaluate(expr.args[1], env);
+      return typeof style !== "string" || !formats.has(style) ? undefined : formatted(expr.args[0], env, style);
     }
   }
 }
 
-/** The data key whose value the expression returns unchanged: the key itself, the branch a condition takes or the side of `??` that has a value. */
-function source(expr: Expr, env: Environment): string | undefined {
-  if (expr.kind === "name") return expr.name === "now" || expr.name === "index" ? undefined : expr.name;
-  if (expr.kind === "conditional") return source(truthy(evaluate(expr.test, env)) ? expr.then : expr.otherwise, env);
-  if (expr.kind === "binary" && expr.op === "??") return source(evaluate(expr.left, env) === undefined ? expr.right : expr.left, env);
-  return undefined;
+/** The value, with the data key it is when the expression returns a key's value unchanged: the key itself, the branch a condition takes or the side of `??` that has a value. */
+function sourced(expr: Expr, env: Environment): { value: Value | undefined; key?: string } {
+  if (expr.kind === "name" && expr.name !== "now" && expr.name !== "index") return { value: evaluate(expr, env), key: expr.name };
+  if (expr.kind === "conditional") return sourced(truthy(evaluate(expr.test, env)) ? expr.then : expr.otherwise, env);
+  if (expr.kind === "binary" && expr.op === "??") {
+    const first = sourced(expr.left, env);
+    return first.value === undefined ? sourced(expr.right, env) : first;
+  }
+  return { value: evaluate(expr, env) };
 }
 
-/** The value as text in the format; a data key's own value reads like `{key:format}`, with the key's unit. */
+/** The value as text in the format; with `unit`, a data key's own value reads like `{key:unit}`, with the key's unit. */
 export function formatted(expr: Expr, env: Environment, style: string | undefined): string | undefined {
-  const value = evaluate(expr, env);
-  return value === undefined ? undefined : env.format(value, style, source(expr, env));
+  if (style !== "unit") {
+    const value = evaluate(expr, env);
+    return value === undefined ? undefined : env.format(value, style);
+  }
+  const { value, key } = sourced(expr, env);
+  return value === undefined ? undefined : env.format(value, style, key);
 }
 
 function call(name: string, args: (Value | undefined)[], env: Environment): Value | undefined {
@@ -705,18 +717,29 @@ export function check(expr: Expr, name: (key: string) => { type: Type; issue?: s
   const issues: string[] = [];
   const fits = (type: Type, wanted: Type) => type === wanted || type === "any" || wanted === "any";
   const describe = (type: Type) => (type === "bool" ? "true or false" : type === "any" ? "a value" : type === "text" ? "text" : `a ${type}`);
+  const unique = (types: Type[]) => [...new Set(types)];
+  function plus(left: Type, right: Type): Type {
+    if (left === "text" || right === "text") return "text";
+    if (fits(left, "number") && fits(right, "number")) return left === "any" || right === "any" ? "any" : "number";
+    issues.push(`+ adds numbers or joins text, not ${describe(left)} and ${describe(right)}`);
+    return "any";
+  }
   function results(expr: Expr): Type[] {
     if (expr.kind === "conditional") {
       visit(expr.test);
-      return [...results(expr.then), ...results(expr.otherwise)];
+      return unique([...results(expr.then), ...results(expr.otherwise)]);
     }
-    if (expr.kind === "binary" && expr.op === "??") return [...results(expr.left), ...results(expr.right)];
+    if (expr.kind === "binary" && expr.op === "??") return unique([...results(expr.left), ...results(expr.right)]);
+    if (expr.kind === "binary" && expr.op === "+") {
+      const [lefts, rights] = [results(expr.left), results(expr.right)];
+      return unique(lefts.flatMap((left) => rights.map((right) => plus(left, right))));
+    }
     return [visit(expr)];
   }
   function visit(expr: Expr): Type {
-    if (expr.kind === "conditional" || (expr.kind === "binary" && expr.op === "??")) {
-      const types = new Set(results(expr));
-      return types.size === 1 ? [...types][0] : "any";
+    if (expr.kind === "conditional" || (expr.kind === "binary" && (expr.op === "??" || expr.op === "+"))) {
+      const types = results(expr);
+      return types.length === 1 ? types[0] : "any";
     }
     switch (expr.kind) {
       case "literal": return typeof expr.value === "number" ? "number" : typeof expr.value === "string" ? "text" : "bool";
@@ -733,24 +756,20 @@ export function check(expr: Expr, name: (key: string) => { type: Type; issue?: s
         return "number";
       }
       case "binary": {
-        const [left, right] = [visit(expr.left), visit(expr.right)];
-        switch (expr.op) {
-          case "and": case "or": return "bool";
-          case "==": case "!=": return "bool";
-          case "<": case "<=": case ">": case ">=":
-            if (left === "bool" || right === "bool" || (left !== "any" && right !== "any" && left !== right)) {
-              issues.push(`${expr.op} compares two numbers, texts or dates, not ${describe(left)} and ${describe(right)}`);
-            }
-            return "bool";
-          case "+":
-            if (left === "text" || right === "text") return "text";
-            if (fits(left, "number") && fits(right, "number")) return left === "any" || right === "any" ? "any" : "number";
-            issues.push(`+ adds numbers or joins text, not ${describe(left)} and ${describe(right)}`);
-            return "any";
-          default:
-            if (!fits(left, "number") || !fits(right, "number")) issues.push(`${expr.op} needs numbers, not ${describe(left)} and ${describe(right)}`);
-            return "number";
+        if (!["-", "*", "/", "%"].includes(expr.op)) {
+          const [left, right] = [visit(expr.left), visit(expr.right)];
+          if (["<", "<=", ">", ">="].includes(expr.op) && (left === "bool" || right === "bool" || (left !== "any" && right !== "any" && left !== right))) {
+            issues.push(`${expr.op} compares two numbers, texts or dates, not ${describe(left)} and ${describe(right)}`);
+          }
+          return "bool";
         }
+        const [lefts, rights] = [results(expr.left), results(expr.right)];
+        for (const left of lefts) {
+          for (const right of rights) {
+            if (!fits(left, "number") || !fits(right, "number")) issues.push(`${expr.op} needs numbers, not ${describe(left)} and ${describe(right)}`);
+          }
+        }
+        return "number";
       }
       case "call": {
         if (expr.name === "has") {
@@ -778,5 +797,5 @@ export function check(expr: Expr, name: (key: string) => { type: Type; issue?: s
       }
     }
   }
-  return { types: [...new Set(results(expr))], issues: [...new Set(issues)] };
+  return { types: results(expr), issues: [...new Set(issues)] };
 }

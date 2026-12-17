@@ -2088,6 +2088,45 @@
    "expected": {
     "text": "0"
    }
+  },
+  {
+   "template": "{=weather.temperature}",
+   "data": {
+    "weather.temperature": {
+     "number": 20.5
+    }
+   },
+   "expected": {
+    "text": "20,5"
+   }
+  },
+  {
+   "template": "{=weather.temperature:number}",
+   "data": {
+    "weather.temperature": {
+     "number": 20.5
+    }
+   },
+   "expected": {
+    "text": "20"
+   }
+  },
+  {
+   "expr": "=format(weather.temperature, 'number')",
+   "data": {
+    "weather.temperature": {
+     "number": 20.5
+    }
+   },
+   "expected": {
+    "text": "20"
+   }
+  },
+  {
+   "expr": "=text(1.0000015)",
+   "expected": {
+    "text": "1.000002"
+   }
   }
  ]
 }
