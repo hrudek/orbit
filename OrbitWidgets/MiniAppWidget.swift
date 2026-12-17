@@ -179,6 +179,7 @@ struct MiniAppWidgetView: View {
             } else {
                 MiniAppWidgetContent(manifest: manifest, family: family, context: DataContext(snapshot: entry.snapshot, date: entry.date))
                     .widgetURL(OrbitShared.miniAppURL(id: manifest.id))
+                    .modifier(ContentBackdrop(manifest: manifest, family: family, wallpaper: entry.wallpaper))
                     .containerBackground(for: .widget) {
                         WidgetBackdrop(manifest: manifest, family: family, wallpaper: entry.wallpaper)
                     }
@@ -208,6 +209,31 @@ private struct WidgetBackdrop: View {
                 .overlay(Color.black.opacity(manifest.widgets.wallpaper?.dim ?? 0))
         } else {
             MiniAppWidgetBackground(tint: manifest.tintColor, fill: family.isAccessory ? nil : manifest.widgets.background)
+        }
+    }
+}
+
+/// iOS draws the full-color container background lighter than the same color in the content, so the fill or
+/// default background is laid again behind the content, out over the content margins to the widget's edges.
+private struct ContentBackdrop: ViewModifier {
+    let manifest: MiniAppManifest
+    let family: MiniAppWidgetFamily
+    let wallpaper: WidgetWallpaperState
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.widgetContentMargins) private var margins
+
+    func body(content: Content) -> some View {
+        if showsBackground, renderingMode == .fullColor, !family.isAccessory, wallpaper == .fallback {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background {
+                    MiniAppWidgetBackground(tint: manifest.tintColor, fill: manifest.widgets.background)
+                        .padding(EdgeInsets(top: -margins.top, leading: -margins.leading,
+                                            bottom: -margins.bottom, trailing: -margins.trailing))
+                }
+        } else {
+            content
         }
     }
 }
