@@ -31,8 +31,8 @@ container in `Shared/OrbitShared.swift` and the `*.entitlements` files, and `.gi
 
 The code without Apple frameworks (`Shared/`, `Orbit/AI`, `Orbit/Executor` and more) and the tests in
 `OrbitTests/` build on Linux with the open Swift toolchain through `Package.swift`. The Xcode target
-`OrbitTests` in `project.yml` holds only the tests that need Apple frameworks; CI runs them in the extended
-simulator tests.
+`OrbitTests` in `project.yml` holds only the tests that need Apple frameworks; `scripts/local-extended.sh test`
+runs them on the local simulator (see below).
 
 ```sh
 .github/orbit/linux-test.sh   # swift build and swift test in the swift:6.4.3 Docker image, as in CI
@@ -46,8 +46,8 @@ PRs that touch the app, extended simulator tests after merges, and the TestFligh
 ### Local simulator on Linux
 
 `scripts/local-simulator.sh` runs the simulator smoke test on Linux with [simbox](https://github.com/anshpay/simbox)
-and its x86sim engine. It generates the project, builds with x86sim's Xcode into `~/.cache/orbit-derived`
-(incremental, never cleaned), checks the bundle, boots an iPhone Duo (created on the first run), installs
+and its x86sim engine. It generates the project, builds with x86sim's Xcode into the checkout's DerivedData
+(incremental, never cleaned; see below), checks the bundle, boots an iPhone Duo (created on the first run), installs
 and launches Orbit with the demo data and saves `build/local-simulator/iphone-duo.png`. The device stays
 running for the next run; `--stop` shuts it down. The App Intents check of the Watch widgets is skipped
 because x86sim extracts no metadata for them. x86sim runs Apple's SDK and runtimes outside macOS, which
@@ -86,9 +86,27 @@ repository) for every widget family with the app's renderer (`OrbitWidgetRenders
 `contact-sheet.png`, and prints which PNGs exist per manifest. Lock Screen PNGs show the vibrant mode
 (luminance as white on black); `-fullColor` PNGs keep the colors. Logs go to `build/widget-renders/logs`.
 
-It builds and renders under `flock` on `~/.cache/orbit-sim.lock` (`ORBIT_SIM_LOCK`), so local simulator jobs that
-take the same lock run one at a time (a build beside a running simulator needs most of the memory); it waits
-up to 45 minutes for the lock.
+`scripts/local-extended.sh` replaces the extended simulator tests of `orbit-extended.yml` on Linux. Its steps
+run in this order, alone or all at once, and write logs, `junit.xml` and screenshots to `build/local-extended`:
+
+```sh
+scripts/local-extended.sh          # all of the steps below, then a summary with their times
+scripts/local-extended.sh build    # the app as above, plus OrbitTests built for testing
+scripts/local-extended.sh test     # docs/data-bindings.json against the SDK's HealthKit types, then OrbitTests
+scripts/local-extended.sh phone    # scripts/local-simulator.sh on the last build: home with the demo data
+scripts/local-extended.sh watch    # the Watch app with the demo data on orbit-watch, then the watch is stopped
+```
+
+The watch step creates the Apple Watch `orbit-watch` (preset `watch-12-46`, a watchOS 27 runtime:
+`x86sim runtime fetch 24S118`) and pairs it with the phone on its first run, then restarts both: x86sim launches
+the companion Watch app only on a paired watch. The Watch app counts as running when it is still up
+`SETTLE_SECONDS` (default 15) after the launch. A failed test or step makes the script exit non-zero; a failed
+build skips the rest. `WATCH` overrides the watch's name.
+
+The three scripts build and run under `flock` on `~/.cache/orbit-sim.lock` (`ORBIT_SIM_LOCK`), so they run one
+at a time (a build beside a running simulator needs most of the memory); each waits up to 45 minutes for the
+lock. They share the DerivedData of a checkout, `~/.cache/orbit-derived/<hash of its path>`, so worktrees do not
+overwrite each other's builds.
 
 ## Docs
 
