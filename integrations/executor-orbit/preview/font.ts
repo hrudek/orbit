@@ -45,7 +45,7 @@ export function glyphs(font: Font) {
 }
 
 // SF Pro advances of digits and separators in 1/2048 em (regular, semibold, rounded semibold; "#" is the
-// tabular digit), measured with test/probes/*digits* in the Widget renders workflow at 13 pt (Text cut) and
+// tabular digit), measured with test/probes/*digits* in a widget render at 13 pt (Text cut) and
 // 28 pt (Display cut, from 20 pt). Other weights extrapolate along regular → semibold.
 type Measured = Record<string, [number, number, number]>;
 const textCut: Measured = {

@@ -142,8 +142,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
   OrbitTests:
     # Only the tests that need Apple's frameworks (HealthKit, EventKit, ...); the rest of OrbitTests runs on
-    # Linux (Package.swift). Built and run by the extended tests (orbit-extended.yml, scheme OrbitTests), never by
-    # the Orbit scheme the smoke test and TestFlight build. Keep the sources a superset of Package.swift's logic list.
+    # Linux (Package.swift). Built and run by scripts/local-extended.sh (scheme OrbitTests), never by the Orbit
+    # scheme the smoke test and TestFlight build. Keep the sources a superset of Package.swift's logic list.
     type: bundle.unit-test
     platform: iOS
     sources:

@@ -1,5 +1,5 @@
 {
-  "$comment": "Fixed sample data for widget renders (OrbitWidgetRenders, .github/workflows/orbit-widget-renders.yml) and previews; never real user data. `values` set a key; any other key a manifest binds gets `defaults` by its kind and display from docs/data-bindings.json (`symbolName` for keys whose text is an SF Symbol name, `plain` for numbers without a display). Family sizes are iPhone 17 Pro Max points; `margin` is the system content margin. Lock Screen PNGs show the vibrant rendering mode (luminance as white opacity on lockScreenBackground); `-fullColor` PNGs keep the colors.",
+  "$comment": "Fixed sample data for widget renders (OrbitWidgetRenders, scripts/local-widget-renders.sh) and previews; never real user data. `values` set a key; any other key a manifest binds gets `defaults` by its kind and display from docs/data-bindings.json (`symbolName` for keys whose text is an SF Symbol name, `plain` for numbers without a display). Family sizes are iPhone 17 Pro Max points; `margin` is the system content margin. Lock Screen PNGs show the vibrant rendering mode (luminance as white opacity on lockScreenBackground); `-fullColor` PNGs keep the colors.",
   "now": "2026-12-16T16:05:00+01:00",
   "timeZone": "Europe/Berlin",
   "locale": "de_DE",
