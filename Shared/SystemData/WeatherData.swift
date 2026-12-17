@@ -217,8 +217,13 @@ public enum WeatherData {
         columns.sort { ($0.start, $0.sun == nil ? 0 : 1) < ($1.start, $1.sun == nil ? 0 : 1) }
 
         let twelveHour = locale.hourCycle == .oneToTwelve || locale.hourCycle == .zeroToEleven
-        // 12-hour locales get their own order and day period ("오전 6시"); 24-hour ones a bare hour without "Uhr".
-        let hourFormat = twelveHour ? DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale) ?? "h a" : "H"
+        // 12-hour locales get their own order and day period ("오전 6시"); 24-hour ones the bare hour, German ones
+        // with "Uhr" ("13 Uhr") as the iOS Weather widget shows it.
+        let hourFormat = if twelveHour {
+            DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale) ?? "h a"
+        } else {
+            locale.language.languageCode == "de" ? "H 'Uhr'" : "H"
+        }
         let minuteFormat = twelveHour ? DateFormatter.dateFormat(fromTemplate: "jmm", options: 0, locale: locale) ?? "h:mm a" : "H:mm"
         let formatter = DateFormatter()
         formatter.locale = locale

@@ -114,7 +114,7 @@
       "date": "2026-12-16T16:00:00+01:00"
     },
     "weather.hour1.time": {
-      "text": "16"
+      "text": "16 Uhr"
     },
     "weather.hour1.temperature": {
       "number": 10
@@ -150,7 +150,7 @@
       "number": 0
     },
     "weather.hour3.time": {
-      "text": "17"
+      "text": "17 Uhr"
     },
     "weather.hour3.temperature": {
       "number": 9
@@ -168,7 +168,7 @@
       "number": 0
     },
     "weather.hour4.time": {
-      "text": "18"
+      "text": "18 Uhr"
     },
     "weather.hour4.temperature": {
       "number": 8
@@ -186,7 +186,7 @@
       "number": 0
     },
     "weather.hour5.time": {
-      "text": "19"
+      "text": "19 Uhr"
     },
     "weather.hour5.temperature": {
       "number": 7
@@ -204,7 +204,7 @@
       "number": 0
     },
     "weather.hour6.time": {
-      "text": "20"
+      "text": "20 Uhr"
     },
     "weather.hour6.temperature": {
       "number": 7
