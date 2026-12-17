@@ -7,7 +7,7 @@ set -euo pipefail
 # shellcheck source=scripts/lib/local-sim.sh
 source "$(dirname "$(realpath "$0")")/lib/local-sim.sh"
 
-WATCH=${WATCH:-orbit-watch}
+WATCH=${WATCH:-apple-watch}
 
 local_sim_init local-extended
 export SIMBOX X86SIM DEVICE DERIVED OUT=$out
