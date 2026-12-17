@@ -195,7 +195,8 @@ struct FormatRevision24Tests {
         }
         #expect(stack.background == nil)
         #expect(try Self.issues(widget: #"{"type": "text", "text": "x", "color": "=weekday() == 7 ? 'mauve' : 1"}"#)
-            == [#"widgets.systemSmall.color: "mauve" is not a color; use a name such as red or #RRGGBB"#])
+            == ["widgets.systemSmall.color: must compute a color name or #RRGGBB, not number",
+                #"widgets.systemSmall.color: "mauve" is not a color; use a name such as red or #RRGGBB"#])
         #expect(try Self.issues(widget: ##"{"type": "text", "text": "x", "color": "=day() > 1 ? '#+12345' : 'red'"}"##)
             == [##"widgets.systemSmall.color: "#+12345" is not a color; use a name such as red or #RRGGBB"##])
         #expect(try Self.issues(widget: #"{"type": "repeat", "count": 2, "item": {"type": "text", "text": "x", "when": "=has('index')"}}"#).isEmpty)

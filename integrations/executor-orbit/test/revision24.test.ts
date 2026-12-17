@@ -47,6 +47,7 @@ test("a computed color takes its value when that is a color, else the default", 
   assert.equal(layout(node("=weekday() == 3 ? 'mauve' : 'red'"), "r", data, { w: 50, h: 50 }).node.color, undefined);
   assert.equal(layout({ type: "vstack", background: "=1", children: [] }, "r", data, { w: 50, h: 50 }).node.background, undefined);
   assert.deepEqual(issues({ type: "text", text: "x", color: "=weekday() == 7 ? 'mauve' : 1" }), [
+    "widgets.systemSmall.color: must compute a color name or #RRGGBB, not number",
     'widgets.systemSmall.color: "mauve" is not a color; use a name such as red or #RRGGBB',
   ]);
   assert.deepEqual(issues({ type: "text", text: "x", color: "=day() > 1 ? '#+12345' : 'red'" }), [

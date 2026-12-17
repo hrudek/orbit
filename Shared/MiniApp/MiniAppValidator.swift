@@ -293,9 +293,9 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).\(field)", message: "invalid expression: \(error.message)"))
                 return
             }
-            let (type, problems) = expression.check(name: scope.expressionType)
+            let (types, problems) = expression.check(name: scope.expressionType)
             issues += problems.map { Issue(path: "\(path).\(field)", message: $0) }
-            if number, type != .number, type != .any {
+            for type in types where number && type != .number && type != .any {
                 issues.append(Issue(path: "\(path).\(field)", message: "must compute a number, not \(type == .bool ? "true or false" : type.rawValue)"))
             }
         }
@@ -430,9 +430,9 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).\(field)", message: "invalid expression: \(error.message)"))
                 continue
             }
-            let (type, problems) = computed.check(name: scope.expressionType)
+            let (types, problems) = computed.check(name: scope.expressionType)
             issues += problems.map { Issue(path: "\(path).\(field)", message: $0) }
-            if type != .text, type != .any {
+            for type in types where type != .text && type != .any {
                 issues.append(Issue(path: "\(path).\(field)", message: "must compute a color name or #RRGGBB, not \(type == .bool ? "true or false" : type.rawValue)"))
             }
             for text in computed.resultTexts where text.hasPrefix("=") || (try? MiniAppColor(string: text)) == nil {

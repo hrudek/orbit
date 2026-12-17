@@ -700,12 +700,24 @@ export function resultTexts(expr: Expr): string[] {
   return [];
 }
 
-/** The static type of the expression and its problems; `name` types a data key, `index` or `state.<name>`, or reports it. */
-export function check(expr: Expr, name: (key: string) => { type: Type; issue?: string }): { type: Type; issues: string[] } {
+/** The types the expression can result in, one per branch of its conditions and `??`, and its problems; `name` types a data key, `index` or `state.<name>`, or reports it. */
+export function check(expr: Expr, name: (key: string) => { type: Type; issue?: string }): { types: Type[]; issues: string[] } {
   const issues: string[] = [];
   const fits = (type: Type, wanted: Type) => type === wanted || type === "any" || wanted === "any";
   const describe = (type: Type) => (type === "bool" ? "true or false" : type === "any" ? "a value" : type === "text" ? "text" : `a ${type}`);
+  function results(expr: Expr): Type[] {
+    if (expr.kind === "conditional") {
+      visit(expr.test);
+      return [...results(expr.then), ...results(expr.otherwise)];
+    }
+    if (expr.kind === "binary" && expr.op === "??") return [...results(expr.left), ...results(expr.right)];
+    return [visit(expr)];
+  }
   function visit(expr: Expr): Type {
+    if (expr.kind === "conditional" || (expr.kind === "binary" && expr.op === "??")) {
+      const types = new Set(results(expr));
+      return types.size === 1 ? [...types][0] : "any";
+    }
     switch (expr.kind) {
       case "literal": return typeof expr.value === "number" ? "number" : typeof expr.value === "string" ? "text" : "bool";
       case "name": {
@@ -720,16 +732,10 @@ export function check(expr: Expr, name: (key: string) => { type: Type; issue?: s
         if (!fits(operand, "number")) issues.push(`- needs a number, not ${describe(operand)}`);
         return "number";
       }
-      case "conditional": {
-        visit(expr.test);
-        const [then, otherwise] = [visit(expr.then), visit(expr.otherwise)];
-        return then === otherwise ? then : "any";
-      }
       case "binary": {
         const [left, right] = [visit(expr.left), visit(expr.right)];
         switch (expr.op) {
           case "and": case "or": return "bool";
-          case "??": return left === right ? left : "any";
           case "==": case "!=": return "bool";
           case "<": case "<=": case ">": case ">=":
             if (left === "bool" || right === "bool" || (left !== "any" && right !== "any" && left !== right)) {
@@ -772,6 +778,5 @@ export function check(expr: Expr, name: (key: string) => { type: Type; issue?: s
       }
     }
   }
-  const type = visit(expr);
-  return { type, issues: [...new Set(issues)] };
+  return { types: [...new Set(results(expr))], issues: [...new Set(issues)] };
 }

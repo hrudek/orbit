@@ -767,9 +767,9 @@ extension MiniAppExpression {
 
 
 extension MiniAppExpression {
-    /// The static type and the problems of the expression; `name` types a data key, `index` or `state.<name>` and
-    /// reports a problem with it.
-    public func check(name: (String) -> (type: ValueType, issue: String?)) -> (type: ValueType, issues: [String]) {
+    /// The types the expression can result in, one per branch of its conditions and `??`, and its problems; `name`
+    /// types a data key, `index` or `state.<name>` and reports a problem with it.
+    public func check(name: (String) -> (type: ValueType, issue: String?)) -> (types: [ValueType], issues: [String]) {
         var issues: [String] = []
         func fits(_ type: ValueType, _ wanted: ValueType) -> Bool { type == wanted || type == .any || wanted == .any }
         func describe(_ type: ValueType) -> String {
@@ -778,6 +778,17 @@ extension MiniAppExpression {
             case .any: "a value"
             case .text: "text"
             case .number, .date: "a \(type.rawValue)"
+            }
+        }
+        func results(_ node: Node) -> [ValueType] {
+            switch node {
+            case .conditional(let test, let then, let otherwise):
+                _ = visit(test)
+                return results(then) + results(otherwise)
+            case .binary("??", let left, let right):
+                return results(left) + results(right)
+            default:
+                return [visit(node)]
             }
         }
         func visit(_ node: Node) -> ValueType {
@@ -798,15 +809,13 @@ extension MiniAppExpression {
                 let type = visit(operand)
                 if !fits(type, .number) { issues.append("- needs a number, not \(describe(type))") }
                 return .number
-            case .conditional(let test, let then, let otherwise):
-                _ = visit(test)
-                let (a, b) = (visit(then), visit(otherwise))
-                return a == b ? a : .any
+            case .conditional, .binary("??", _, _):
+                let types = Set(results(node))
+                return types.count == 1 ? types.first! : .any
             case .binary(let op, let left, let right):
                 let (l, r) = (visit(left), visit(right))
                 switch op {
                 case "and", "or", "==", "!=": return .bool
-                case "??": return l == r ? l : .any
                 case "<", "<=", ">", ">=":
                     if l == .bool || r == .bool || (l != .any && r != .any && l != r) {
                         issues.append("\(op) compares two numbers, texts or dates, not \(describe(l)) and \(describe(r))")
@@ -843,9 +852,10 @@ extension MiniAppExpression {
                 return signature.returns
             }
         }
-        guard let root else { return (.any, error.map { [$0.message] } ?? []) }
-        let type = visit(root)
+        guard let root else { return ([.any], error.map { [$0.message] } ?? []) }
+        var types: [ValueType] = []
+        for type in results(root) where !types.contains(type) { types.append(type) }
         var seen = Set<String>()
-        return (type, issues.filter { seen.insert($0).inserted })
+        return (types, issues.filter { seen.insert($0).inserted })
     }
 }

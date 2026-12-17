@@ -395,12 +395,16 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
       return;
     }
     for (const message of checked.issues) issues.push({ path: `${path}.${field}`, message });
-    if (number && checked.type !== "number" && checked.type !== "any") {
-      issues.push({ path: `${path}.${field}`, message: `must compute a number, not ${checked.type === "bool" ? "true or false" : checked.type}` });
+    for (const type of checked.types) {
+      if (number && type !== "number" && type !== "any") {
+        issues.push({ path: `${path}.${field}`, message: `must compute a number, not ${type === "bool" ? "true or false" : type}` });
+      }
     }
     if (!color) return;
-    if (checked.type !== "text" && checked.type !== "any") {
-      issues.push({ path: `${path}.${field}`, message: `must compute a color name or #RRGGBB, not ${checked.type === "bool" ? "true or false" : checked.type}` });
+    for (const type of checked.types) {
+      if (type !== "text" && type !== "any") {
+        issues.push({ path: `${path}.${field}`, message: `must compute a color name or #RRGGBB, not ${type === "bool" ? "true or false" : type}` });
+      }
     }
     for (const text of resultTexts(parsed)) {
       if (!isColor(text)) issues.push({ path: `${path}.${field}`, message: `"${text}" is not a color; use a name such as red or #RRGGBB` });

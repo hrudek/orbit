@@ -453,6 +453,18 @@
       "note": "2.4: index is only defined inside a repeat item"
     },
     {
+      "file": "v2-ternary-mixed-number.json",
+      "valid": false,
+      "path": "widgets.systemSmall.value",
+      "note": "2.4: every branch of a condition must compute a number"
+    },
+    {
+      "file": "v2-ternary-mixed-color.json",
+      "valid": false,
+      "path": "widgets.systemSmall.color",
+      "note": "2.4: every branch of a computed color must compute text"
+    },
+    {
       "file": "v2-repeat-count-out-of-range.json",
       "valid": false,
       "path": "widgets.systemSmall.count",
