@@ -24,6 +24,7 @@ test("the recipe lint catches each rule it checks", () => {
   assert.match(lint("systemSmall", { ...root([text]), frame: { maxWidth: "infinity", maxHeight: "infinity" } })[0], /root needs frame/);
   assert.match(lint("systemSmall", { ...root([text]), alignment: "center" })[0], /alignment leading/);
   assert.match(lint("systemSmall", root([{ type: "text", text: "x", style: "caption" }]))[0], /style in a widget/);
+  assert.match(lint("systemSmall", root([{ ...text, weight: "bold" }]))[0], /stops at semibold/);
   assert.match(lint("accessoryRectangular", root([text], { expand: "horizontal" })).join(), /expand in a Lock Screen widget/);
   assert.match(lint("accessoryRectangular", root([{ type: "hstack", background: "white", children: [text] }]))[0], /background on the Lock Screen/);
   assert.match(lint("systemSmall", root([{ ...text, minScale: 0.8 }]))[0], /under 11 pt/);
@@ -31,7 +32,7 @@ test("the recipe lint catches each rule it checks", () => {
   assert.match(lint("systemSmall", root([text, { type: "spacer" }, text]))[0], /spacer next to content/);
   assert.deepEqual(lint("systemSmall", root([{ ...text, layoutPriority: 1 }, { type: "spacer" }, { ...text, layoutPriority: 1 }])), []);
   assert.match(lint("systemSmall", root([{ ...text, size: 52, weight: "regular" }]))[0], /at most 48/);
-  assert.match(lint("systemSmall", root([{ ...text, size: 48, weight: "bold", design: "rounded" }]))[0], /hero weight bold/);
+  assert.match(lint("systemSmall", root([{ ...text, size: 48, weight: "bold", design: "rounded" }])).join(), /hero weight bold/);
   assert.deepEqual(lint("systemSmall", root([{ ...text, size: 48, weight: "semibold", design: "rounded" }])), []);
   assert.deepEqual(lint("accessoryCircular", { type: "vstack", children: [text] }), []);
   const onFill = (node: object) => lintWidget("systemSmall", node as never, { ownBackground: true });
