@@ -27,20 +27,24 @@
         {
           "type": "hstack",
           "spacing": 4,
+          "when": "=has('calendar.next.title')",
           "children": [
             {"type": "icon", "name": "calendar-blank", "weight": "fill", "size": 15},
             {"type": "text", "text": "{calendar.next.start:weekday} {calendar.next.start:time}", "size": 15, "weight": "semibold", "lineLimit": 1, "monospacedDigit": true, "minScale": 0.9}
           ]
         },
-        {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.9},
-        {"type": "text", "text": "{calendar.next.location}", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "minScale": 0.9}
+        {"type": "text", "text": "{calendar.next.title}", "size": 15, "weight": "regular", "lineLimit": 1, "minScale": 0.9, "when": "=has('calendar.next.title')"},
+        {"type": "text", "text": "{calendar.next.location}", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "minScale": 0.9, "when": "=has('calendar.next.title') and has('calendar.next.location')"},
+        {"type": "text", "text": "Keine Termine", "size": 15, "weight": "semibold", "lineLimit": 1, "when": "=not has('calendar.next.title')"},
+        {"type": "text", "text": "bis morgen", "size": 15, "weight": "regular", "lineLimit": 1, "color": "secondary", "when": "=not has('calendar.next.title')"}
       ]
     },
     "accessoryInline": {
       "type": "hstack",
       "children": [
         {"type": "symbol", "name": "{weather.symbol}", "fallback": "cloud"},
-        {"type": "text", "text": "{weather.temperature:number}° {weather.condition}"}
+        {"type": "text", "text": "{weather.temperature:number}° {=weather.condition ?? ''}", "when": "=has('weather.temperature')"},
+        {"type": "text", "text": "Kein Wetter", "when": "=not has('weather.temperature')"}
       ]
     }
   }

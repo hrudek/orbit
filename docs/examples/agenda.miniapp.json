@@ -17,8 +17,14 @@
   "widgets": {
     "systemSmall": {
       "type": "vstack",
-      "spacing": 4,
       "alignment": "leading",
+      "spacing": 2,
+      "padding": 4,
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
       "children": [
         {
           "type": "symbol",
@@ -27,26 +33,70 @@
           "size": 20
         },
         {
-          "type": "number",
+          "type": "spacer",
+          "minLength": 0,
+          "layoutPriority": -1
+        },
+        {
+          "type": "switch",
           "value": "calendar.today.count",
-          "format": "number",
-          "weight": "semibold",
-          "size": 34,
-          "design": "rounded",
-          "monospacedDigit": true
+          "cases": {
+            "0": {
+              "type": "text",
+              "text": "Keine Termine heute",
+              "size": 15,
+              "weight": "semibold",
+              "lineLimit": 2,
+              "layoutPriority": 1
+            }
+          },
+          "default": {
+            "type": "vstack",
+            "alignment": "leading",
+            "spacing": 0,
+            "children": [
+              {
+                "type": "number",
+                "value": "calendar.today.count",
+                "format": "number",
+                "weight": "semibold",
+                "size": 34,
+                "design": "rounded",
+                "monospacedDigit": true,
+                "layoutPriority": 1
+              },
+              {
+                "type": "text",
+                "text": "{=calendar.today.count == 1 ? 'Termin' : 'Termine'} heute",
+                "size": 13,
+                "weight": "semibold",
+                "color": "secondary",
+                "lineLimit": 1
+              }
+            ]
+          },
+          "missing": {
+            "type": "text",
+            "text": "Kalender in Orbit freigeben",
+            "size": 13,
+            "weight": "semibold",
+            "color": "secondary",
+            "lineLimit": 2,
+            "layoutPriority": 1
+          }
         },
         {
           "type": "text",
-          "text": "events today · {reminders.open.count:number} reminders",
+          "text": "{reminders.open.count:number} {=reminders.open.count == 1 ? 'Erinnerung' : 'Erinnerungen'}",
+          "size": 13,
+          "weight": "semibold",
           "color": "secondary",
-          "size": 12
+          "lineLimit": 1,
+          "monospacedDigit": true,
+          "minScale": 0.9,
+          "when": "=has('reminders.open.count')"
         }
-      ],
-      "frame": {
-        "maxWidth": "infinity",
-        "maxHeight": "infinity",
-        "alignment": "topLeading"
-      }
+      ]
     }
   }
 }

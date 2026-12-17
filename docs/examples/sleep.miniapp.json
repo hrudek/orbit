@@ -54,13 +54,16 @@
     "systemSmall": {
       "type": "vstack",
       "alignment": "leading",
-      "spacing": 6,
+      "spacing": 4,
+      "padding": 4,
       "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" },
       "children": [
         { "type": "symbol", "name": "bed.double.fill", "size": 20, "color": "tint" },
         { "type": "spacer", "layoutPriority": -1 },
-        { "type": "number", "value": "health.sleep.asleep", "format": "duration", "size": 17, "weight": "bold", "monospacedDigit": true, "minScale": 0.9 },
-        { "type": "text", "text": "Avg {health.sleep.asleepAvg7d:duration}", "size": 13, "weight": "semibold", "color": "secondary", "lineLimit": 1, "minScale": 0.9 }
+        { "type": "text", "text": "Letzte Nacht", "size": 13, "weight": "semibold", "color": "secondary", "lineLimit": 1 },
+        { "type": "number", "value": "health.sleep.asleep", "format": "duration", "size": 15, "weight": "semibold", "monospacedDigit": true, "minScale": 0.9, "when": "=has('health.sleep.asleep')" },
+        { "type": "text", "text": "Ø {health.sleep.asleepAvg7d:duration}", "size": 13, "weight": "semibold", "color": "secondary", "lineLimit": 1, "minScale": 0.9, "when": "=has('health.sleep.asleepAvg7d')" },
+        { "type": "text", "text": "Keine Daten", "size": 15, "weight": "semibold", "lineLimit": 1, "when": "=not has('health.sleep.asleep')" }
       ]
     },
     "accessoryRectangular": {
@@ -69,11 +72,15 @@
       "spacing": 2,
       "frame": { "maxWidth": "infinity", "maxHeight": "infinity", "alignment": "topLeading" },
       "children": [
-        { "type": "text", "text": "Sleep", "size": 15, "weight": "semibold", "lineLimit": 1 },
-        { "type": "text", "text": "{health.sleep.asleep:duration}", "size": 15, "lineLimit": 1, "monospacedDigit": true },
-        { "type": "text", "text": "Deep {health.sleep.deep:duration}", "size": 15, "color": "secondary", "monospacedDigit": true, "lineLimit": 1 }
+        { "type": "text", "text": "Schlaf", "size": 15, "weight": "semibold", "lineLimit": 1 },
+        { "type": "text", "text": "{health.sleep.asleep:duration}", "size": 15, "lineLimit": 1, "monospacedDigit": true, "when": "=has('health.sleep.asleep')" },
+        { "type": "text", "text": "Tief {health.sleep.deep:duration}", "size": 15, "color": "secondary", "monospacedDigit": true, "lineLimit": 1, "minScale": 0.9, "when": "=has('health.sleep.deep')" },
+        { "type": "text", "text": "Keine Daten", "size": 15, "color": "secondary", "lineLimit": 1, "when": "=not has('health.sleep.asleep')" }
       ]
     },
-    "accessoryInline": { "type": "text", "text": "Sleep {health.sleep.asleep:duration}" }
+    "accessoryInline": { "type": "hstack", "children": [
+      { "type": "text", "text": "Schlaf {health.sleep.asleep:duration}", "when": "=has('health.sleep.asleep')" },
+      { "type": "text", "text": "Schlaf: keine Daten", "when": "=not has('health.sleep.asleep')" }
+    ] }
   }
 }
