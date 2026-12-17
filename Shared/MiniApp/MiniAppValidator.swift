@@ -118,15 +118,13 @@ public enum MiniAppValidator {
 
     static let unreadableMessage = "unreadable value: check its type, option names and colors (#RRGGBB)"
 
-    /// `computed`: whether a solid fill may be a computed color (a stack's background and a shape's fill).
-    /// What is wrong with a field that needs `wanted` and gets an expression with these result types: nothing when
-    /// one of them fits or is unknown.
     private static func unfit(_ types: [MiniAppExpression.ValueType], _ wanted: MiniAppExpression.ValueType, _ noun: String) -> [String] {
         if types.contains(where: { $0 == wanted || $0 == .any }) { return [] }
         if types.isEmpty { return ["must compute \(noun), but no branch has a value"] }
         return types.map { "must compute \(noun), not \($0 == .bool ? "true or false" : $0.rawValue)" }
     }
 
+    /// `computed`: whether a solid fill may be a computed color (a stack's background and a shape's fill).
     private static func checkFill(_ fill: MiniAppFill?, path: String, computed: Bool = true, into issues: inout [Issue]) {
         switch fill {
         case .gradient(let gradient)?:
