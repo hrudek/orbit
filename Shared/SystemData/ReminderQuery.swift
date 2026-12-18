@@ -114,7 +114,7 @@ public struct ReminderQuery: QuerySource {
             if let minPriority, Self.level(reminder.priority) < minPriority.level { return false }
             return match(reminder.title).passes
         }
-        .sorted(by: Self.order)
+        .sorted { Self.order($0, $1, at: date, calendar: calendar) }
         let rows = matching.prefix(limit).map { reminder -> [String: DataValue] in
             var row: [String: DataValue] = [
                 "title": .text(reminder.title), "list": .text(reminder.list), "priority": .number(Double(Self.level(reminder.priority))),
@@ -136,13 +136,19 @@ public struct ReminderQuery: QuerySource {
         return QueryRows(rows: rows, total: matching.count, changes: changes)
     }
 
-    static func order(_ lhs: ReminderItem, _ rhs: ReminderItem) -> Bool {
+    /// Open ones first: overdue ones, then by due date, undated last. Completed ones after them, the latest first.
+    static func order(_ lhs: ReminderItem, _ rhs: ReminderItem, at date: Date, calendar: Calendar) -> Bool {
         switch (lhs.completedAt, rhs.completedAt) {
         case (nil, .some): return true
         case (.some, nil): return false
         case let (left?, right?) where left != right: return left > right
         default: break
         }
+        func isOverdue(_ reminder: ReminderItem) -> Bool {
+            reminder.completedAt == nil && (reminder.overdueAt(calendar: calendar).map { $0 <= date } ?? false)
+        }
+        let (leftOverdue, rightOverdue) = (isOverdue(lhs), isOverdue(rhs))
+        if leftOverdue != rightOverdue { return leftOverdue }
         switch (lhs.due, rhs.due) {
         case let (left?, right?) where left != right: return left < right
         case (.some, nil): return true

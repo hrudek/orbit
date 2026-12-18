@@ -42,6 +42,16 @@ struct ReminderQueryTests {
         #expect(result.rows[4]["days"] == nil)
     }
 
+    @Test func aTimedReminderOverdueTodayComesBeforeAnAllDayOneDueToday() throws {
+        let today = [
+            ReminderItem(title: "All day", due: Fixtures.date("2026-12-17T23:00:00Z"), dueHasTime: false, list: "Home"),
+            ReminderItem(title: "At eight", due: Fixtures.date("2026-12-18T08:00:00Z"), dueHasTime: true, list: "Home"),
+        ]
+        let result = try ReminderQuery(params: [:]).rows(today, at: now, calendar: calendar)
+        #expect(result.rows.map { $0["title"] } == [.text("At eight"), .text("All day")])
+        #expect(result.rows.map { $0["overdue"] } == [.number(1), .number(0)])
+    }
+
     @Test func dueOverdueAndUndatedFilter() throws {
         #expect(try titles(["dueWithinDays": .number(0)]) == ["Rechnung", "Arzt anrufen", "Milch"])
         #expect(try titles(["dueWithinDays": .number(7), "undated": .text("include")]) == ["Rechnung", "Arzt anrufen", "Milch", "Steuer", "Irgendwann"])
