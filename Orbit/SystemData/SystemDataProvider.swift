@@ -96,6 +96,7 @@ final class SystemDataProvider {
         sources[.calendar] = events.map {
             CalendarData.points($0.filter { $0.overlaps(window.start, window.end) }, at: now, calendar: calendar)
         } ?? [:]
+        sources[.upcoming] = events.map { UpcomingData.points($0, at: now, calendar: calendar) } ?? [:]
         sources[.shifts] = events.map { ShiftData.points($0, at: now, calendar: calendar) } ?? [:]
         sources[.reminders] = reminders.map { ReminderData.points($0, at: now, calendar: calendar) } ?? [:]
         sources[.battery] = readers.battery().points(at: now)

@@ -705,6 +705,78 @@ Read with EventKit once calendar access is allowed; widgets read the calendar th
 | `calendar.freeUntil` | date | – | While no timed event is running: the start of the next one (today or tomorrow). |
 | `calendar.busyUntil` | date | – | While a timed event is running: its end, extended by events that follow without a gap. |
 
+### Upcoming events (German: Termine)
+
+The events of all calendars in the next 14 days (today included) that have not ended, sorted by start, a day's all-day events before its timed ones. Events that count as shifts (see Shifts) are left out. Read with EventKit once calendar access is allowed; widgets read the calendar themselves. Slots past the last event read as missing.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `calendar.upcoming1.title` | text | – | Upcoming event n (1 is the soonest) that has not ended, a running one included: its title. |
+| `calendar.upcoming1.start` | date | – | Its start. |
+| `calendar.upcoming1.end` | date | – | Its end. |
+| `calendar.upcoming1.allDay` | number | count | 1 for an all-day event, else 0. |
+| `calendar.upcoming1.days` | number | count | Calendar days from today to its start day; 0 is today or a running event. |
+| `calendar.upcoming1.location` | text | – | Its location, if set. |
+| `calendar.upcoming1.calendar` | text | – | The name of its calendar. |
+| `calendar.upcoming1.color` | text | – | Its calendar color as `#RRGGBB`. |
+| `calendar.upcoming2.title` | text | – | Upcoming event n (1 is the soonest) that has not ended, a running one included: its title. |
+| `calendar.upcoming2.start` | date | – | Its start. |
+| `calendar.upcoming2.end` | date | – | Its end. |
+| `calendar.upcoming2.allDay` | number | count | 1 for an all-day event, else 0. |
+| `calendar.upcoming2.days` | number | count | Calendar days from today to its start day; 0 is today or a running event. |
+| `calendar.upcoming2.location` | text | – | Its location, if set. |
+| `calendar.upcoming2.calendar` | text | – | The name of its calendar. |
+| `calendar.upcoming2.color` | text | – | Its calendar color as `#RRGGBB`. |
+| `calendar.upcoming3.title` | text | – | Upcoming event n (1 is the soonest) that has not ended, a running one included: its title. |
+| `calendar.upcoming3.start` | date | – | Its start. |
+| `calendar.upcoming3.end` | date | – | Its end. |
+| `calendar.upcoming3.allDay` | number | count | 1 for an all-day event, else 0. |
+| `calendar.upcoming3.days` | number | count | Calendar days from today to its start day; 0 is today or a running event. |
+| `calendar.upcoming3.location` | text | – | Its location, if set. |
+| `calendar.upcoming3.calendar` | text | – | The name of its calendar. |
+| `calendar.upcoming3.color` | text | – | Its calendar color as `#RRGGBB`. |
+| `calendar.upcoming4.title` | text | – | Upcoming event n (1 is the soonest) that has not ended, a running one included: its title. |
+| `calendar.upcoming4.start` | date | – | Its start. |
+| `calendar.upcoming4.end` | date | – | Its end. |
+| `calendar.upcoming4.allDay` | number | count | 1 for an all-day event, else 0. |
+| `calendar.upcoming4.days` | number | count | Calendar days from today to its start day; 0 is today or a running event. |
+| `calendar.upcoming4.location` | text | – | Its location, if set. |
+| `calendar.upcoming4.calendar` | text | – | The name of its calendar. |
+| `calendar.upcoming4.color` | text | – | Its calendar color as `#RRGGBB`. |
+| `calendar.upcoming5.title` | text | – | Upcoming event n (1 is the soonest) that has not ended, a running one included: its title. |
+| `calendar.upcoming5.start` | date | – | Its start. |
+| `calendar.upcoming5.end` | date | – | Its end. |
+| `calendar.upcoming5.allDay` | number | count | 1 for an all-day event, else 0. |
+| `calendar.upcoming5.days` | number | count | Calendar days from today to its start day; 0 is today or a running event. |
+| `calendar.upcoming5.location` | text | – | Its location, if set. |
+| `calendar.upcoming5.calendar` | text | – | The name of its calendar. |
+| `calendar.upcoming5.color` | text | – | Its calendar color as `#RRGGBB`. |
+| `calendar.upcoming6.title` | text | – | Upcoming event n (1 is the soonest) that has not ended, a running one included: its title. |
+| `calendar.upcoming6.start` | date | – | Its start. |
+| `calendar.upcoming6.end` | date | – | Its end. |
+| `calendar.upcoming6.allDay` | number | count | 1 for an all-day event, else 0. |
+| `calendar.upcoming6.days` | number | count | Calendar days from today to its start day; 0 is today or a running event. |
+| `calendar.upcoming6.location` | text | – | Its location, if set. |
+| `calendar.upcoming6.calendar` | text | – | The name of its calendar. |
+| `calendar.upcoming6.color` | text | – | Its calendar color as `#RRGGBB`. |
+| `calendar.upcoming7.title` | text | – | Upcoming event n (1 is the soonest) that has not ended, a running one included: its title. |
+| `calendar.upcoming7.start` | date | – | Its start. |
+| `calendar.upcoming7.end` | date | – | Its end. |
+| `calendar.upcoming7.allDay` | number | count | 1 for an all-day event, else 0. |
+| `calendar.upcoming7.days` | number | count | Calendar days from today to its start day; 0 is today or a running event. |
+| `calendar.upcoming7.location` | text | – | Its location, if set. |
+| `calendar.upcoming7.calendar` | text | – | The name of its calendar. |
+| `calendar.upcoming7.color` | text | – | Its calendar color as `#RRGGBB`. |
+| `calendar.upcoming8.title` | text | – | Upcoming event n (1 is the soonest) that has not ended, a running one included: its title. |
+| `calendar.upcoming8.start` | date | – | Its start. |
+| `calendar.upcoming8.end` | date | – | Its end. |
+| `calendar.upcoming8.allDay` | number | count | 1 for an all-day event, else 0. |
+| `calendar.upcoming8.days` | number | count | Calendar days from today to its start day; 0 is today or a running event. |
+| `calendar.upcoming8.location` | text | – | Its location, if set. |
+| `calendar.upcoming8.calendar` | text | – | The name of its calendar. |
+| `calendar.upcoming8.color` | text | – | Its calendar color as `#RRGGBB`. |
+| `calendar.upcoming.count` | number | count | Upcoming events in the next 14 days that have not ended, shifts left out. |
+
 ### Shifts (German: Schichten)
 
 Work shifts among the events of all calendars in the next 14 days, read with EventKit once calendar access is allowed; widgets read the calendar themselves. A shift is an event whose title starts with the word `Früh`, `Spät`, `Nacht` or `Bereitschaft` (any case; `Frühstück` is none) or with a code of 2–4 capital letters and digits, at least one of each, followed by a time (`S3P 17:00 - 0:30 Uhr`). All-day events count too.

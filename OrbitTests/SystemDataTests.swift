@@ -527,11 +527,16 @@ struct SystemRegistryTests {
             CalendarEvent(title: "Früh", start: now.addingTimeInterval(Double($0) * 86_400 + 3600),
                           end: now.addingTimeInterval(Double($0) * 86_400 + 7200), calendar: "Familie")
         }
+        let upcoming = (0..<9).map {
+            CalendarEvent(title: "U\($0)", start: now.addingTimeInterval(Double($0) * 3600), end: now.addingTimeInterval(Double($0) * 3600 + 1800),
+                          location: "Place", calendar: "Personal", color: "#FFFFFF")
+        }
         let reminders = (0..<4).map { ReminderItem(title: "R\($0)", due: now.addingTimeInterval(Double($0) * 3600), dueHasTime: true, list: "L") }
         let birthdays = (1...4).map { Birthday(name: "B\($0)", month: 12, day: 13 + $0, year: 1990) }
         let sources: [SystemDataKey.Source: [String: DataPoint]] = [
             .calendar: CalendarData.points(events, at: now, calendar: calendar)
                 .merging(CalendarData.points(events, at: now.addingTimeInterval(-3600), calendar: calendar)) { new, _ in new },
+            .upcoming: UpcomingData.points(upcoming, at: now, calendar: calendar),
             .shifts: ShiftData.points(shifts, at: now, calendar: calendar),
             .reminders: ReminderData.points(reminders, at: now, calendar: calendar),
             .contacts: BirthdayData.points(birthdays, at: now, timeZone: Fixtures.berlin),
@@ -634,5 +639,87 @@ struct ShiftDataTests {
         let after = values(events, at: "2026-12-12T06:00:00Z")
         #expect(after["shift.next.kind"] == .text("Spät"))
         #expect(after["shift.next2.kind"] == nil)
+    }
+}
+
+struct UpcomingDataTests {
+    let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Fixtures.berlin
+        return calendar
+    }()
+
+    func event(_ title: String, _ start: String, _ end: String, allDay: Bool = false, location: String? = nil) -> CalendarEvent {
+        CalendarEvent(title: title, start: Fixtures.date(start), end: Fixtures.date(end), isAllDay: allDay, location: location,
+                      calendar: "Privat", color: "#FF0000")
+    }
+
+    func values(_ events: [CalendarEvent], at date: String) -> [String: DataValue] {
+        UpcomingData.points(events, at: Fixtures.date(date), calendar: calendar).mapValues(\.value)
+    }
+
+    @Test func listsEventsByDayAllDayFirstWithoutShifts() {
+        let events = [
+            event("Zahnarzt", "2026-12-13T09:00:00Z", "2026-12-13T10:00:00Z", location: "Praxis"),
+            event("Früh 6:00 - 13:30 Uhr", "2026-12-12T05:00:00Z", "2026-12-12T12:30:00Z"),
+            event("S3P 17:00 - 0:30 Uhr", "2026-12-13T16:00:00Z", "2026-12-13T23:30:00Z"),
+            event("Geburtstag Oma", "2026-12-12T23:00:00Z", "2026-12-13T23:00:00Z", allDay: true),
+            event("Frühstück bei Melissa", "2026-12-12T08:00:00Z", "2026-12-12T09:00:00Z"),
+            event("Vorbei", "2026-12-12T07:00:00Z", "2026-12-12T07:30:00Z"),
+            event("Silvester", "2026-12-31T18:00:00Z", "2026-12-31T23:00:00Z"),
+        ]
+        let values = values(events, at: "2026-12-12T08:00:00Z")
+        #expect(values["calendar.upcoming1.title"] == .text("Frühstück bei Melissa"))
+        #expect(values["calendar.upcoming1.days"] == .number(0))
+        #expect(values["calendar.upcoming1.allDay"] == .number(0))
+        #expect(values["calendar.upcoming1.location"] == nil)
+        #expect(values["calendar.upcoming2.title"] == .text("Geburtstag Oma"))
+        #expect(values["calendar.upcoming2.allDay"] == .number(1))
+        #expect(values["calendar.upcoming2.days"] == .number(1))
+        #expect(values["calendar.upcoming3.title"] == .text("Zahnarzt"))
+        #expect(values["calendar.upcoming3.start"] == .date(Fixtures.date("2026-12-13T09:00:00Z")))
+        #expect(values["calendar.upcoming3.end"] == .date(Fixtures.date("2026-12-13T10:00:00Z")))
+        #expect(values["calendar.upcoming3.location"] == .text("Praxis"))
+        #expect(values["calendar.upcoming3.calendar"] == .text("Privat"))
+        #expect(values["calendar.upcoming3.color"] == .text("#FF0000"))
+        #expect(values["calendar.upcoming4.title"] == nil)
+        #expect(values["calendar.upcoming.count"] == .number(3))
+        let expiry = UpcomingData.points(events, at: Fixtures.date("2026-12-12T08:00:00Z"), calendar: calendar)["calendar.upcoming1.title"]?.expiresAt
+        #expect(expiry == Fixtures.date("2026-12-12T09:00:00Z"))
+    }
+
+    @Test func runningEventReadsTodayAndSlotsStopAtEight() {
+        let running = event("Urlaub", "2026-12-10T23:00:00Z", "2026-12-14T23:00:00Z", allDay: true)
+        let later = (1...10).map { event("T\($0)", "2026-12-\(12 + $0)T10:00:00Z", "2026-12-\(12 + $0)T11:00:00Z") }
+        let values = values([running] + later, at: "2026-12-12T08:00:00Z")
+        #expect(values["calendar.upcoming1.title"] == .text("Urlaub"))
+        #expect(values["calendar.upcoming1.days"] == .number(0))
+        #expect(values["calendar.upcoming2.title"] == .text("T1"))
+        #expect(values["calendar.upcoming8.title"] == .text("T7"))
+        #expect(values["calendar.upcoming8.days"] == .number(7))
+        #expect(values["calendar.upcoming9.title"] == nil)
+        #expect(values["calendar.upcoming.count"] == .number(11))
+    }
+
+    @Test func windowEndsAfterFourteenDays() {
+        let events = [
+            event("Letzter Tag", "2026-12-25T10:00:00Z", "2026-12-25T11:00:00Z"),
+            event("Zu spät", "2026-12-26T10:00:00Z", "2026-12-26T11:00:00Z"),
+        ]
+        let values = values(events, at: "2026-12-12T08:00:00Z")
+        #expect(values["calendar.upcoming1.days"] == .number(13))
+        #expect(values["calendar.upcoming.count"] == .number(1))
+    }
+
+    @Test func upcomingKeysBelongToTheirOwnSource() {
+        #expect(SystemDataKey.Source.of(key: "calendar.upcoming1.title") == .upcoming)
+        #expect(SystemDataKey.Source.of(key: "calendar.upcoming.count") == .upcoming)
+        #expect(SystemDataKey.Source.of(key: "calendar.next.title") == .calendar)
+        var snapshot = DataSnapshot()
+        let now = Fixtures.date("2026-12-12T08:00:00Z")
+        snapshot.replace([.upcoming: ["calendar.upcoming.count": DataPoint(.number(2), updatedAt: now)]])
+        snapshot.replace([.calendar: ["calendar.today.count": DataPoint(.number(1), updatedAt: now)]])
+        #expect(snapshot.points["calendar.upcoming.count"]?.value == .number(2))
+        #expect(snapshot.points["calendar.today.count"]?.value == .number(1))
     }
 }

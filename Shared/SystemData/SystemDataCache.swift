@@ -81,9 +81,7 @@ extension DataSnapshot {
     }
 
     public mutating func replace(_ sources: [SystemDataKey.Source: [String: DataPoint]]) {
-        for source in sources.keys {
-            points = points.filter { !$0.key.hasPrefix(source.prefix) }
-        }
+        points = points.filter { SystemDataKey.Source.of(key: $0.key).map { sources[$0] == nil } ?? true }
         for sourcePoints in sources.values {
             merge(sourcePoints)
         }

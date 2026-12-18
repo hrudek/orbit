@@ -208,6 +208,22 @@ Read with EventKit once calendar access is allowed; widgets read the calendar th
 | `calendar.freeUntil` | date | – | While no timed event is running: the start of the next one (today or tomorrow). |
 | `calendar.busyUntil` | date | – | While a timed event is running: its end, extended by events that follow without a gap. |
 
+### Upcoming events (German: Termine)
+
+The events of all calendars in the next 14 days (today included) that have not ended, sorted by start, a day's all-day events before its timed ones. Events that count as shifts (see Shifts) are left out. Read with EventKit once calendar access is allowed; widgets read the calendar themselves. Slots past the last event read as missing.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `calendar.upcoming1.title` … `calendar.upcoming8.title` | text | – | Upcoming event n (1 is the soonest) that has not ended, a running one included: its title. |
+| `calendar.upcoming1.start` … `calendar.upcoming8.start` | date | – | Its start. |
+| `calendar.upcoming1.end` … `calendar.upcoming8.end` | date | – | Its end. |
+| `calendar.upcoming1.allDay` … `calendar.upcoming8.allDay` | number | count | 1 for an all-day event, else 0. |
+| `calendar.upcoming1.days` … `calendar.upcoming8.days` | number | count | Calendar days from today to its start day; 0 is today or a running event. |
+| `calendar.upcoming1.location` … `calendar.upcoming8.location` | text | – | Its location, if set. |
+| `calendar.upcoming1.calendar` … `calendar.upcoming8.calendar` | text | – | The name of its calendar. |
+| `calendar.upcoming1.color` … `calendar.upcoming8.color` | text | – | Its calendar color as `#RRGGBB`. |
+| `calendar.upcoming.count` | number | count | Upcoming events in the next 14 days that have not ended, shifts left out. |
+
 ### Shifts (German: Schichten)
 
 Work shifts among the events of all calendars in the next 14 days, read with EventKit once calendar access is allowed; widgets read the calendar themselves. A shift is an event whose title starts with the word `Früh`, `Spät`, `Nacht` or `Bereitschaft` (any case; `Frühstück` is none) or with a code of 2–4 capital letters and digits, at least one of each, followed by a time (`S3P 17:00 - 0:30 Uhr`). All-day events count too.

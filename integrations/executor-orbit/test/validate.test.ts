@@ -96,6 +96,18 @@ test("accepts shift keys", () => {
   assert.deepEqual(validateManifest(manifest), []);
 });
 
+test("accepts upcoming calendar keys", () => {
+  const manifest = hello();
+  manifest.dataBindings.push("calendar.upcoming1.title", "calendar.upcoming1.start", "calendar.upcoming1.allDay", "calendar.upcoming8.days", "calendar.upcoming8.color", "calendar.upcoming.count");
+  manifest.layout.children.push(
+    { type: "text", text: "{calendar.upcoming1.title} {calendar.upcoming1.start:time} {calendar.upcoming8.color}" },
+    { type: "number", value: "calendar.upcoming1.allDay" },
+    { type: "number", value: "calendar.upcoming8.days" },
+    { type: "number", value: "calendar.upcoming.count" },
+  );
+  assert.deepEqual(validateManifest(manifest), []);
+});
+
 test("explains unknown and non-numeric Health keys", () => {
   const manifest = hello();
   manifest.dataBindings = ["health.heartRate.today", "health.workout.last.type"];

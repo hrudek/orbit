@@ -37,7 +37,7 @@ enum ChatData {
         case .steps, .health: .health
         case .system(let source):
             switch source {
-            case .calendar, .shifts: .calendar
+            case .calendar, .upcoming, .shifts: .calendar
             case .reminders: .reminders
             case .contacts: .contacts
             case .location, .weather: .location
