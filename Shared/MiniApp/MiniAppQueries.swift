@@ -355,20 +355,20 @@ public enum MiniAppQueries {
 
     /// Every app's query values, under stored keys.
     public static func points(for apps: [MiniAppManifest], inputs: QueryInputs, at date: Date, calendar: Calendar,
-                              earlier: [String: DataPoint] = [:]) -> [String: DataPoint] {
+                              earlier: [String: DataPoint] = [:], keeping: Set<Permission> = [.health]) -> [String: DataPoint] {
         apps.reduce(into: [:]) { points, app in
-            points.merge(Self.points(for: app, inputs: inputs, at: date, calendar: calendar, earlier: earlier)) { _, new in new }
+            points.merge(Self.points(for: app, inputs: inputs, at: date, calendar: calendar, earlier: earlier, keeping: keeping)) { _, new in new }
         }
     }
 
-    /// `earlier` holds query values computed before: a Health query that cannot read now (HealthKit while the phone
-    /// is locked) keeps them.
+    /// `earlier` holds query values computed before: a query of a `keeping` permission without its input keeps them,
+    /// such as Health while the phone is locked.
     public static func points(for app: MiniAppManifest, inputs: QueryInputs, at date: Date, calendar: Calendar,
-                              earlier: [String: DataPoint] = [:]) -> [String: DataPoint] {
+                              earlier: [String: DataPoint] = [:], keeping: Set<Permission> = [.health]) -> [String: DataPoint] {
         var points: [String: DataPoint] = [:]
         for (name, query) in app.parsedQueries {
             guard let result = query.rows(inputs, at: date, calendar: calendar) else {
-                if type(of: query).permission == .health {
+                if let permission = type(of: query).permission, keeping.contains(permission) {
                     let own = storedPrefix + app.id + "." + name + "."
                     points.merge(earlier.filter { $0.key.hasPrefix(own) }) { _, kept in kept }
                 }

@@ -23,7 +23,7 @@ final class SystemDataProvider {
     var publish: ([SystemDataKey.Source: [String: DataPoint]]) -> Void = { _ in }
     /// The apps whose queries to compute.
     var apps: () -> [MiniAppManifest] = { [] }
-    /// The query values the snapshot holds, which Health queries keep while HealthKit cannot be read.
+    /// The query values the snapshot holds, which queries keep while their input cannot be or was not yet read.
     var storedQueries: () -> [String: DataPoint] = { [:] }
     /// What HealthKit last gave for Health queries; the Health reader sets it, then recomputes.
     var health: HealthQueryInputs?
@@ -44,6 +44,8 @@ final class SystemDataProvider {
     private var published: [SystemDataKey.Source: [String: DataPoint]] = [:]
     private var ticker: Task<Void, Never>?
     private var lastRefresh: Date?
+    /// The inputs read in this process; until then, such as in a background launch, their stored values stay.
+    private var read: Set<Permission> = []
 
     static let placeDistance: Double = 500
     static let placeLifetime: TimeInterval = 60 * 60
@@ -64,10 +66,14 @@ final class SystemDataProvider {
         lastRefresh = now
         events = await readers.access(.calendar).allowsReading
             ? await readers.events(in: Self.eventWindow(apps(), at: now, calendar: calendar)) : nil
-        reminders = await readers.access(.reminders).allowsReading ? await readers.openReminders() : nil
+        read.insert(.calendar)
+        let open = await readers.access(.reminders).allowsReading ? await readers.openReminders() : nil
         let completedSince = ReminderQuery.completedSince(for: apps().flatMap { $0.parsedQueries(ReminderQuery.self) }, at: now, calendar: calendar)
-        completedReminders = nil
-        if reminders != nil, let completedSince { completedReminders = await readers.completedReminders(since: completedSince) }
+        var completed: [ReminderItem]?
+        if open != nil, let completedSince { completed = await readers.completedReminders(since: completedSince) }
+        reminders = open
+        completedReminders = completed
+        read.insert(.reminders)
         cache.birthdays = await readers.access(.contacts).allowsReading ? await readers.birthdays() : nil
         if await readers.access(.location).allowsReading {
             if let here = await readers.currentLocation() {
@@ -89,24 +95,8 @@ final class SystemDataProvider {
     /// Fetches the executor queries that are due and publishes what changed.
     func refreshExecutorQueries() async {
         guard let executorQueries, await executorQueries.fetch(apps()) else { return }
-        if lastRefresh == nil { publishExecutorQueries() } else { recompute() }
+        recompute()
         queriesFetched()
-    }
-
-    /// Before the first refresh, such as in a background launch, no other source was read: only the executor query
-    /// values change, every other stored value stays.
-    private func publishExecutorQueries() {
-        let apps = apps()
-        let executor = Set(apps.flatMap { app in
-            app.parsedQueries.filter { $0.value is ExecutorQuery }.keys.map { MiniAppQueries.storedKey("query.\($0).", app: app.id) }
-        })
-        var queries = storedQueries().filter { key, _ in
-            SystemDataKey.Source.of(key: key) == .queries && !executor.contains { key.hasPrefix($0) }
-        }
-        let fetched = MiniAppQueries.points(for: apps, inputs: QueryInputs(executor: executorQueries?.results), at: clock(), calendar: calendar)
-        queries.merge(fetched.filter { key, _ in executor.contains { key.hasPrefix($0) } }) { _, new in new }
-        published[.queries] = queries
-        publish([.queries: queries])
     }
 
     private func update(place here: Place, at now: Date) async {
@@ -132,16 +122,22 @@ final class SystemDataProvider {
             sources[source] = [:]
         }
         let window = CalendarData.window(at: now, calendar: calendar)
-        sources[.calendar] = events.map {
-            CalendarData.points($0.filter { $0.overlaps(window.start, window.end) }, at: now, calendar: calendar)
-        } ?? [:]
-        sources[.upcoming] = events.map { UpcomingData.points($0, at: now, calendar: calendar) } ?? [:]
-        sources[.shifts] = events.map { ShiftData.points($0, at: now, calendar: calendar) } ?? [:]
-        sources[.reminders] = reminders.map { ReminderData.points($0, at: now, calendar: calendar) } ?? [:]
+        if read.contains(.calendar) {
+            sources[.calendar] = events.map {
+                CalendarData.points($0.filter { $0.overlaps(window.start, window.end) }, at: now, calendar: calendar)
+            } ?? [:]
+            sources[.upcoming] = events.map { UpcomingData.points($0, at: now, calendar: calendar) } ?? [:]
+            sources[.shifts] = events.map { ShiftData.points($0, at: now, calendar: calendar) } ?? [:]
+        }
+        if read.contains(.reminders) {
+            sources[.reminders] = reminders.map { ReminderData.points($0, at: now, calendar: calendar) } ?? [:]
+        }
         sources[.battery] = readers.battery().points(at: now)
         let inputs = QueryInputs(events: events, health: health, reminders: reminders.map { $0 + (completedReminders ?? []) },
                                  birthdays: cache.birthdays, executor: executorQueries?.results)
-        sources[.queries] = MiniAppQueries.points(for: apps(), inputs: inputs, at: now, calendar: calendar, earlier: storedQueries())
+        let unread = Set<Permission>([.calendar, .reminders]).subtracting(read)
+        sources[.queries] = MiniAppQueries.points(for: apps(), inputs: inputs, at: now, calendar: calendar, earlier: storedQueries(),
+                                                  keeping: unread.union([.health]))
         let changed = sources.filter { source, points in !Self.sameValues(published[source], points) }
         guard !changed.isEmpty else { return }
         published.merge(changed) { _, new in new }
