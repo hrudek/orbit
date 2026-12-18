@@ -85,6 +85,17 @@ test("accepts calendar, reminder, birthday, weather, motion and battery keys", (
   assert.deepEqual(validateManifest(manifest), []);
 });
 
+test("accepts shift keys", () => {
+  const manifest = hello();
+  manifest.dataBindings.push("shift.next.kind", "shift.next.start", "shift.next.days", "shift.day1.kind", "shift.day7.kind", "shift.count7d");
+  manifest.layout.children.push(
+    { type: "text", text: "{shift.next.kind} {shift.next.start:time} · {shift.day1.kind} {shift.day7.kind}" },
+    { type: "number", value: "shift.next.days" },
+    { type: "number", value: "shift.count7d" },
+  );
+  assert.deepEqual(validateManifest(manifest), []);
+});
+
 test("explains unknown and non-numeric Health keys", () => {
   const manifest = hello();
   manifest.dataBindings = ["health.heartRate.today", "health.workout.last.type"];

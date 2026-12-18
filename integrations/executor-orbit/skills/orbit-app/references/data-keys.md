@@ -208,6 +208,39 @@ Read with EventKit once calendar access is allowed; widgets read the calendar th
 | `calendar.freeUntil` | date | – | While no timed event is running: the start of the next one (today or tomorrow). |
 | `calendar.busyUntil` | date | – | While a timed event is running: its end, extended by events that follow without a gap. |
 
+### Shifts (German: Schichten)
+
+Work shifts among the events of all calendars in the next 14 days, read with EventKit once calendar access is allowed; widgets read the calendar themselves. A shift is an event whose title starts with the word `Früh`, `Spät`, `Nacht` or `Bereitschaft` (any case; `Frühstück` is none) or with a code of 2–4 capital letters and digits, at least one of each, followed by a time (`S3P 17:00 - 0:30 Uhr`). All-day events count too.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `shift.next.kind` | text | – | The next shift that has not ended (a running one included): its kind as written, e.g. `Früh` or `S3P`. |
+| `shift.next.title` | text | – | Its full title. |
+| `shift.next.start` | date | – | Its start, from the event, not the title. |
+| `shift.next.end` | date | – | Its end. |
+| `shift.next.days` | number | count | Calendar days from today to its start day; 0 is today or a running shift. |
+| `shift.next.calendar` | text | – | The name of its calendar. |
+| `shift.next2.kind` | text | – | The second shift that has not ended (a running one included): its kind as written, e.g. `Früh` or `S3P`. |
+| `shift.next2.title` | text | – | Its full title. |
+| `shift.next2.start` | date | – | Its start, from the event, not the title. |
+| `shift.next2.end` | date | – | Its end. |
+| `shift.next2.days` | number | count | Calendar days from today to its start day; 0 is today or a running shift. |
+| `shift.next2.calendar` | text | – | The name of its calendar. |
+| `shift.next3.kind` | text | – | The third shift that has not ended (a running one included): its kind as written, e.g. `Früh` or `S3P`. |
+| `shift.next3.title` | text | – | Its full title. |
+| `shift.next3.start` | date | – | Its start, from the event, not the title. |
+| `shift.next3.end` | date | – | Its end. |
+| `shift.next3.days` | number | count | Calendar days from today to its start day; 0 is today or a running shift. |
+| `shift.next3.calendar` | text | – | The name of its calendar. |
+| `shift.day1.kind` | text | – | The kind of the first shift starting today; missing without one. |
+| `shift.day2.kind` | text | – | The kind of the first shift starting tomorrow; missing without one. |
+| `shift.day3.kind` | text | – | The kind of the first shift starting today + 2 days; missing without one. |
+| `shift.day4.kind` | text | – | The kind of the first shift starting today + 3 days; missing without one. |
+| `shift.day5.kind` | text | – | The kind of the first shift starting today + 4 days; missing without one. |
+| `shift.day6.kind` | text | – | The kind of the first shift starting today + 5 days; missing without one. |
+| `shift.day7.kind` | text | – | The kind of the first shift starting today + 6 days; missing without one. |
+| `shift.count7d` | number | count | Shifts starting in the next 7 days, today included. |
+
 ### Reminders
 
 Open reminders from all lists, read with EventKit; widgets read them themselves.

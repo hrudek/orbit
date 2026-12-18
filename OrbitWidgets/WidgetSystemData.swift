@@ -14,7 +14,9 @@ enum WidgetSystemData {
         let calendar = Calendar.autoupdatingCurrent
         let reader = EventKitReader()
         let window = DateInterval(start: calendar.startOfDay(for: now), duration: 3 * 86_400)
-        let events = sources.contains(.calendar) && EventKitReader.calendarAccess == .granted ? reader.events(in: window) : nil
+        let readWindow = sources.contains(.shifts) ? ShiftData.window(at: now, calendar: calendar) : window
+        let events = !sources.isDisjoint(with: [.calendar, .shifts]) && EventKitReader.calendarAccess == .granted
+            ? reader.events(in: readWindow) : nil
         let reminders = sources.contains(.reminders) && EventKitReader.reminderAccess == .granted ? await reader.openReminders() : nil
         let battery = sources.contains(.battery) ? await MainActor.run { BatteryReader.current() } : nil
         var cache = SystemDataCacheStore.shared.load()
@@ -27,7 +29,10 @@ enum WidgetSystemData {
         while entries.count < maximumEntries {
             var snapshot = stored
             var points = cache.points(at: date, timeZone: calendar.timeZone)
-            if let events { points[.calendar] = CalendarData.points(events, at: date, calendar: calendar) }
+            if let events {
+                points[.calendar] = CalendarData.points(events.filter { $0.overlaps(window.start, window.end) }, at: date, calendar: calendar)
+                points[.shifts] = ShiftData.points(events, at: date, calendar: calendar)
+            }
             if let reminders { points[.reminders] = ReminderData.points(reminders, at: date, calendar: calendar) }
             if let battery { points[.battery] = battery.points(at: now) }
             snapshot.replace(points.filter { sources.contains($0.key) })

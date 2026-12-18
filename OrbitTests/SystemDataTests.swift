@@ -523,11 +523,16 @@ struct SystemRegistryTests {
             CalendarEvent(title: "E\($0)", start: now.addingTimeInterval(Double($0) * 3600 - 1800),
                           end: now.addingTimeInterval(Double($0) * 3600 + 1800), location: "Place", calendar: "Personal", color: "#FFFFFF")
         } + [CalendarEvent(title: "Later", start: now.addingTimeInterval(7200), end: now.addingTimeInterval(9000), calendar: "Personal")]
+        let shifts = (0..<7).map {
+            CalendarEvent(title: "Früh", start: now.addingTimeInterval(Double($0) * 86_400 + 3600),
+                          end: now.addingTimeInterval(Double($0) * 86_400 + 7200), calendar: "Familie")
+        }
         let reminders = (0..<4).map { ReminderItem(title: "R\($0)", due: now.addingTimeInterval(Double($0) * 3600), dueHasTime: true, list: "L") }
         let birthdays = (1...4).map { Birthday(name: "B\($0)", month: 12, day: 13 + $0, year: 1990) }
         let sources: [SystemDataKey.Source: [String: DataPoint]] = [
             .calendar: CalendarData.points(events, at: now, calendar: calendar)
                 .merging(CalendarData.points(events, at: now.addingTimeInterval(-3600), calendar: calendar)) { new, _ in new },
+            .shifts: ShiftData.points(shifts, at: now, calendar: calendar),
             .reminders: ReminderData.points(reminders, at: now, calendar: calendar),
             .contacts: BirthdayData.points(birthdays, at: now, timeZone: Fixtures.berlin),
             .location: Place(latitude: 1, longitude: 2, locality: "A", name: "B", updatedAt: now).points,
@@ -552,5 +557,82 @@ struct SystemRegistryTests {
         }
         let registered = DataCatalog.sourceKeys.filter { if case .system = $0.source { true } else { false } }.map(\.key)
         #expect(Set(registered) == written)
+    }
+}
+
+struct ShiftDataTests {
+    let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Fixtures.berlin
+        return calendar
+    }()
+
+    func event(_ title: String, _ start: String, _ end: String, allDay: Bool = false) -> CalendarEvent {
+        CalendarEvent(title: title, start: Fixtures.date(start), end: Fixtures.date(end), isAllDay: allDay, calendar: "Familie & Partner")
+    }
+
+    func values(_ events: [CalendarEvent], at date: String) -> [String: DataValue] {
+        ShiftData.points(events, at: Fixtures.date(date), calendar: calendar).mapValues(\.value)
+    }
+
+    @Test func detectsShiftTitles() {
+        let shifts = ["Früh 6:00 - 13:30 Uhr": "Früh", "Spät 13:00 - 20:30 Uhr": "Spät", "Nacht 20:15 - 06:15 Uhr": "Nacht",
+                      "  nacht 20:15 - 6:15 Uhr": "nacht", "S3P 17:00 - 0:30 Uhr": "S3P", "T4P 10:00 - 17:30 Uhr": "T4P",
+                      "Bereitschaft": "Bereitschaft", "Früh-Dienst": "Früh"]
+        for (title, kind) in shifts {
+            #expect(ShiftData.kind(of: title) == kind, "\(title)")
+        }
+        for title in ["Urlaub", "Urlaub Mama", "Tamara 16 Uhr", "Elena, Jasmina", "Frühstück bei Melissa", "Tapas essen",
+                      "Nachtisch", "S3P", "S3P Treffen", "ABC 10:00", "A1 10", "ab1 10:00", "S3PXY 10:00", "123 10:00"] {
+            #expect(ShiftData.kind(of: title) == nil, "\(title)")
+        }
+    }
+
+    @Test func nextShiftsDaysAndStrip() {
+        let events = [
+            event("Früh 6:00 - 13:30 Uhr", "2026-12-12T05:00:00Z", "2026-12-12T12:30:00Z"),
+            event("Frühstück bei Melissa", "2026-12-13T08:00:00Z", "2026-12-13T10:00:00Z"),
+            event("S3P 17:00 - 0:30 Uhr", "2026-12-13T16:00:00Z", "2026-12-13T23:30:00Z"),
+            event("Urlaub", "2026-12-14T23:00:00Z", "2026-12-15T23:00:00Z", allDay: true),
+            event("Bereitschaft", "2026-12-15T23:00:00Z", "2026-12-16T23:00:00Z", allDay: true),
+            event("Nacht 20:15 - 06:15 Uhr", "2026-12-18T19:15:00Z", "2026-12-19T05:15:00Z"),
+            event("Spät 13:00 - 20:30 Uhr", "2026-12-20T12:00:00Z", "2026-12-20T19:30:00Z"),
+        ]
+        let values = values(events, at: "2026-12-12T13:00:00Z")
+        #expect(values["shift.next.kind"] == .text("S3P"))
+        #expect(values["shift.next.title"] == .text("S3P 17:00 - 0:30 Uhr"))
+        #expect(values["shift.next.start"] == .date(Fixtures.date("2026-12-13T16:00:00Z")))
+        #expect(values["shift.next.end"] == .date(Fixtures.date("2026-12-13T23:30:00Z")))
+        #expect(values["shift.next.days"] == .number(1))
+        #expect(values["shift.next.calendar"] == .text("Familie & Partner"))
+        #expect(values["shift.next2.kind"] == .text("Bereitschaft"))
+        #expect(values["shift.next2.days"] == .number(4))
+        #expect(values["shift.next3.kind"] == .text("Nacht"))
+        #expect(values["shift.next3.days"] == .number(6))
+        #expect(values["shift.day1.kind"] == .text("Früh"))
+        #expect(values["shift.day2.kind"] == .text("S3P"))
+        #expect(values["shift.day3.kind"] == nil)
+        #expect(values["shift.day5.kind"] == .text("Bereitschaft"))
+        #expect(values["shift.day7.kind"] == .text("Nacht"))
+        #expect(values["shift.count7d"] == .number(4))
+        let expiry = ShiftData.points(events, at: Fixtures.date("2026-12-12T13:00:00Z"), calendar: calendar)["shift.next.kind"]?.expiresAt
+        #expect(expiry == Fixtures.date("2026-12-12T23:00:00Z"))
+    }
+
+    @Test func runningShiftStaysNextUntilItEnds() {
+        let events = [
+            event("Nacht 20:15 - 6:15 Uhr", "2026-12-11T19:15:00Z", "2026-12-12T05:15:00Z"),
+            event("Spät 13:00 - 20:30 Uhr", "2026-12-12T12:00:00Z", "2026-12-12T19:30:00Z"),
+        ]
+        let running = ShiftData.points(events, at: Fixtures.date("2026-12-12T03:00:00Z"), calendar: calendar)
+        #expect(running["shift.next.kind"]?.value == .text("Nacht"))
+        #expect(running["shift.next.days"]?.value == .number(0))
+        #expect(running["shift.next2.kind"]?.value == .text("Spät"))
+        #expect(running["shift.day1.kind"]?.value == .text("Spät"))
+        #expect(running["shift.count7d"]?.value == .number(1))
+        #expect(running["shift.next.kind"]?.expiresAt == Fixtures.date("2026-12-12T05:15:00Z"))
+        let after = values(events, at: "2026-12-12T06:00:00Z")
+        #expect(after["shift.next.kind"] == .text("Spät"))
+        #expect(after["shift.next2.kind"] == nil)
     }
 }
