@@ -61,6 +61,17 @@ struct ManifestTests {
         let smallOnly = MiniAppWidgets(systemSmall: widgets.systemSmall)
         #expect(smallOnly.layout(for: .systemMedium) == widgets.systemSmall)
         #expect(smallOnly.layout(for: .accessoryCircular) == nil)
+        #expect(widgets.layout(for: .systemExtraLargePortrait) == widgets.systemMedium)
+        #expect(smallOnly.layout(for: .systemExtraLargePortrait) == widgets.systemSmall)
+    }
+
+    @Test func extraLargePortraitWidgetRoundTrips() throws {
+        let json = #"{"systemSmall": {"type": "text", "text": "S"}, "systemExtraLargePortrait": {"type": "text", "text": "XL"}}"#
+        let widgets = try JSONDecoder().decode(MiniAppWidgets.self, from: Data(json.utf8))
+        #expect(widgets.families == [.systemSmall, .systemExtraLargePortrait])
+        #expect(widgets.layout(for: .systemExtraLargePortrait) == widgets.systemExtraLargePortrait)
+        #expect(widgets.layout(for: .systemLarge) == widgets.systemSmall)
+        #expect(try JSONDecoder().decode(MiniAppWidgets.self, from: JSONEncoder().encode(widgets)) == widgets)
     }
 
     @Test func rejectsNewerFormatVersion() {

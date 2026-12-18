@@ -19,7 +19,7 @@ struct MiniAppWidget: Widget {
     static let families: [WidgetFamily] = [.accessoryCircular, .accessoryRectangular, .accessoryInline]
     #else
     static let families: [WidgetFamily] = [
-        .systemSmall, .systemMedium, .systemLarge,
+        .systemSmall, .systemMedium, .systemLarge, .systemExtraLargePortrait,
         .accessoryCircular, .accessoryRectangular, .accessoryInline,
     ]
     #endif
@@ -260,6 +260,7 @@ extension MiniAppWidgetFamily {
         case .systemSmall: self = .systemSmall
         case .systemMedium: self = .systemMedium
         case .systemLarge: self = .systemLarge
+        case .systemExtraLargePortrait: self = .systemExtraLargePortrait
         #endif
         case .accessoryCircular: self = .accessoryCircular
         case .accessoryRectangular: self = .accessoryRectangular

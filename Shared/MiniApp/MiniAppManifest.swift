@@ -147,13 +147,13 @@ public struct MiniAppWeb: Codable, Hashable, Sendable {
 }
 
 public enum MiniAppWidgetFamily: String, Codable, CaseIterable, Sendable {
-    case systemSmall, systemMedium, systemLarge
+    case systemSmall, systemMedium, systemLarge, systemExtraLargePortrait
     case accessoryCircular, accessoryRectangular, accessoryInline
 
     public var isAccessory: Bool {
         switch self {
         case .accessoryCircular, .accessoryRectangular, .accessoryInline: true
-        case .systemSmall, .systemMedium, .systemLarge: false
+        case .systemSmall, .systemMedium, .systemLarge, .systemExtraLargePortrait: false
         }
     }
 }
@@ -162,6 +162,7 @@ public struct MiniAppWidgets: Codable, Hashable, Sendable {
     public var systemSmall: MiniAppNode?
     public var systemMedium: MiniAppNode?
     public var systemLarge: MiniAppNode?
+    public var systemExtraLargePortrait: MiniAppNode?
     public var accessoryCircular: MiniAppNode?
     public var accessoryRectangular: MiniAppNode?
     public var accessoryInline: MiniAppNode?
@@ -177,6 +178,7 @@ public struct MiniAppWidgets: Codable, Hashable, Sendable {
         case .systemSmall: systemSmall
         case .systemMedium: systemMedium
         case .systemLarge: systemLarge
+        case .systemExtraLargePortrait: systemExtraLargePortrait
         case .accessoryCircular: accessoryCircular
         case .accessoryRectangular: accessoryRectangular
         case .accessoryInline: accessoryInline
@@ -189,6 +191,7 @@ public struct MiniAppWidgets: Codable, Hashable, Sendable {
 
     public func layout(for family: MiniAppWidgetFamily) -> MiniAppNode? {
         switch family {
+        case .systemExtraLargePortrait: systemExtraLargePortrait ?? layout(for: .systemLarge)
         case .systemLarge: systemLarge ?? systemMedium ?? systemSmall
         case .systemMedium: systemMedium ?? systemSmall
         default: self[family]
@@ -814,7 +817,8 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
 
 extension MiniAppWidgets {
     enum CodingKeys: String, CodingKey {
-        case systemSmall, systemMedium, systemLarge, accessoryCircular, accessoryRectangular, accessoryInline, background
+        case systemSmall, systemMedium, systemLarge, systemExtraLargePortrait
+        case accessoryCircular, accessoryRectangular, accessoryInline, background
     }
 
     public init(from decoder: any Decoder) throws {
@@ -823,6 +827,7 @@ extension MiniAppWidgets {
             systemSmall: container.lenient(MiniAppNode.self, forKey: .systemSmall),
             systemMedium: container.lenient(MiniAppNode.self, forKey: .systemMedium),
             systemLarge: container.lenient(MiniAppNode.self, forKey: .systemLarge),
+            systemExtraLargePortrait: container.lenient(MiniAppNode.self, forKey: .systemExtraLargePortrait),
             accessoryCircular: container.lenient(MiniAppNode.self, forKey: .accessoryCircular),
             accessoryRectangular: container.lenient(MiniAppNode.self, forKey: .accessoryRectangular),
             accessoryInline: container.lenient(MiniAppNode.self, forKey: .accessoryInline),
@@ -846,6 +851,7 @@ extension MiniAppWidgets {
         try container.encodeIfPresent(systemSmall, forKey: .systemSmall)
         try container.encodeIfPresent(systemMedium, forKey: .systemMedium)
         try container.encodeIfPresent(systemLarge, forKey: .systemLarge)
+        try container.encodeIfPresent(systemExtraLargePortrait, forKey: .systemExtraLargePortrait)
         try container.encodeIfPresent(accessoryCircular, forKey: .accessoryCircular)
         try container.encodeIfPresent(accessoryRectangular, forKey: .accessoryRectangular)
         try container.encodeIfPresent(accessoryInline, forKey: .accessoryInline)
