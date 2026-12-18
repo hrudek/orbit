@@ -24,6 +24,12 @@
       "margin": 16,
       "cornerRadius": 22
     },
+    "systemExtraLargePortrait": {
+      "width": 364,
+      "height": 594,
+      "margin": 16,
+      "cornerRadius": 22
+    },
     "accessoryCircular": {
       "width": 76,
       "height": 76,

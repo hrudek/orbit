@@ -334,6 +334,7 @@ private extension MiniAppWidgetFamily {
         case .systemSmall: "Small"
         case .systemMedium: "Medium"
         case .systemLarge: "Large"
+        case .systemExtraLargePortrait: "Extra large"
         case .accessoryCircular: "Lock Screen circular"
         case .accessoryRectangular: "Lock Screen rectangular"
         case .accessoryInline: "Lock Screen inline"
@@ -345,6 +346,7 @@ private extension MiniAppWidgetFamily {
         case .systemSmall: CGSize(width: 170, height: 170)
         case .systemMedium: CGSize(width: 364, height: 170)
         case .systemLarge: CGSize(width: 364, height: 382)
+        case .systemExtraLargePortrait: CGSize(width: 364, height: 594)
         case .accessoryCircular: CGSize(width: 76, height: 76)
         case .accessoryRectangular: CGSize(width: 172, height: 76)
         case .accessoryInline: CGSize(width: 257, height: 26)

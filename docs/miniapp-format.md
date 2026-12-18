@@ -44,14 +44,15 @@ components); the Executor validator reports a deeper manifest or `orbit.json` in
 | `dataBindings` | data keys | Every key the layouts read (see [Data keys](#data-keys)). |
 | `state` | object | Optional values the app keeps on the device (see [State](#state)). |
 | `layout` | component | The full-screen app. |
-| `widgets` | object | One optional component per family: `systemSmall`, `systemMedium`, `systemLarge`, `accessoryCircular`, `accessoryRectangular`, `accessoryInline`; and `background`. |
+| `widgets` | object | One optional component per family: `systemSmall`, `systemMedium`, `systemLarge`, `systemExtraLargePortrait`, `accessoryCircular`, `accessoryRectangular`, `accessoryInline`; and `background`. |
 
-A widget family without a layout falls back to the next smaller home screen layout (large → medium →
-small); lock screen families have no fallback. `accessoryInline` shows one line: the first symbol and
-the text of all `text` and `number` components.
+A widget family without a layout falls back to the next smaller home screen layout (extra large portrait
+→ large → medium → small); lock screen families have no fallback. `systemExtraLargePortrait` (iOS 27)
+fills a whole Home Screen page, 4 × 6 cells; older Orbit builds ignore it. `accessoryInline` shows one
+line: the first symbol and the text of all `text` and `number` components.
 
 `widgets.background` (revision 2.2) is a [fill](#colors) for the Home Screen families (small, medium,
-large) and their preview in the app, in place of the default background tinted with `tint`. Lock
+large, extra large portrait) and their preview in the app, in place of the default background tinted with `tint`. Lock
 screen families and the watch keep the system's background. A fill does not change the text color:
 on a dark fill set `"color": "white"` on the root component.
 

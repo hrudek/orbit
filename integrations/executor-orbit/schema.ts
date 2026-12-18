@@ -123,6 +123,10 @@ export const manifestSchema = {
         "systemLarge": {
           "$ref": "#/$defs/node"
         },
+        "systemExtraLargePortrait": {
+          "$ref": "#/$defs/node",
+          "description": "Extra large portrait widget (iOS 27): a whole Home Screen page, 4 × 6 cells. Falls back to systemLarge."
+        },
         "accessoryCircular": {
           "$ref": "#/$defs/node"
         },

@@ -5,16 +5,25 @@ import { draw } from "./draw.js";
 import { geometry, limit, place, truncation, type Finding } from "./findings.js";
 import { layout, repeatCount, selected, type Box, type Fill, type Node } from "./layout.js";
 
+// Extra large portrait is SpringBoard's 4 × 6 cell grid: one large widget plus another two rows of cells.
 export const sizes = {
-  systemSmall: [170, 170], systemMedium: [364, 170], systemLarge: [364, 382],
+  systemSmall: [170, 170], systemMedium: [364, 170], systemLarge: [364, 382], systemExtraLargePortrait: [364, 594],
   accessoryCircular: [76, 76], accessoryRectangular: [172, 76], accessoryInline: [257, 26],
 };
 type Family = keyof typeof sizes;
 // Widget sizes on 6.1-inch iPhones (393 pt wide); the inline line keeps the max width.
 const standard: Partial<Record<Family, number[]>> = {
-  systemSmall: [158, 158], systemMedium: [338, 158], systemLarge: [338, 354], accessoryCircular: [72, 72], accessoryRectangular: [160, 72],
+  systemSmall: [158, 158], systemMedium: [338, 158], systemLarge: [338, 354], systemExtraLargePortrait: [338, 550],
+  accessoryCircular: [72, 72], accessoryRectangular: [160, 72],
 };
-export const devices = { max: sizes, standard: { ...sizes, ...standard } as typeof sizes };
+// iPhone Duo, inner and outer display (SpringBoard's grid for both): the inner display lays widgets out at these
+// sizes and scales them up 1.2 times. Lock Screen sizes as on the 6.1-inch phones.
+const duo: Partial<Record<Family, number[]>> = {
+  ...standard, systemMedium: [334, 158], systemLarge: [334, 354], systemExtraLargePortrait: [334, 550],
+};
+export const devices = {
+  max: sizes, standard: { ...sizes, ...standard } as typeof sizes, duo: { ...sizes, ...duo } as typeof sizes,
+};
 type Device = keyof typeof devices;
 type Manifest = {
   tint: string; name: string; symbol: string; state?: Parameters<typeof samples>[0];
@@ -45,6 +54,7 @@ function inline(node: Node, data: Data): Node {
 export function source(manifest: Manifest, family: Family, data: Data) {
   const { widgets, symbol, name } = manifest;
   let key = family;
+  if (key === "systemExtraLargePortrait" && !widgets[key]) key = "systemLarge";
   if (key === "systemLarge" && !widgets[key]) key = "systemMedium";
   if (key === "systemMedium" && !widgets[key]) key = "systemSmall";
   const children: Node[] = [{ type: "symbol", name: symbol, style: "title2", color: "tint" }];
@@ -131,7 +141,7 @@ export function preview({ files, manifest, data, families, now, locale, device =
   if (families != null && !wanted?.every(f => typeof f === "string")) {
     issues.push({ path: "families", message: "expected an array of widget families or null" });
   } else if (wanted?.some(f => !Object.hasOwn(sizes, f as string))) issues.push({ path: "families", message: "unknown widget family" });
-  if (!Object.hasOwn(devices, device)) issues.push({ path: "device", message: "expected max or standard" });
+  if (!Object.hasOwn(devices, device)) issues.push({ path: "device", message: "expected max, standard or duo" });
   if (issues.length === 0) {
     const app = manifest as Manifest;
     const values = samples(app.state, data as Data, now, locale);

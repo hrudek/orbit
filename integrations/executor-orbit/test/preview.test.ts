@@ -14,7 +14,7 @@ const steps = read("../../docs/examples/steps.miniapp.json");
 test("preview renders each requested family to a 2x PNG, including medium fallback for large", () => {
   const { previews, issues } = preview({ manifest: steps, families: Object.keys(sizes) });
   assert.deepEqual(issues, []);
-  assert.equal(previews.length, 6);
+  assert.equal(previews.length, 7);
   for (const { family, image, findings } of previews) {
     const [w, h] = sizes[family];
     assert.equal(image.type, "image");
@@ -296,11 +296,11 @@ test("a valid tree near the limits previews every family quickly", () => {
   const result = preview({ manifest: { ...reference, widgets: Object.fromEntries(Object.keys(sizes).map(f => [f, tree])) } });
   const { user, system } = process.cpuUsage(started);
   assert.deepEqual(result.issues, []);
-  assert.equal(result.previews.length, 6);
+  assert.equal(result.previews.length, 7);
   assert.ok(user + system < 5e6, `${(user + system) / 1000} ms CPU`);
 });
 
-test("undeclared families fall back like MiniAppWidgets.layout(for:): large to medium to small, the rest to a placeholder", () => {
+test("undeclared families fall back like MiniAppWidgets.layout(for:): extra large portrait to large to medium to small, the rest to a placeholder", () => {
   const text = (t: string) => ({ type: "text", text: t });
   const app = (widgets: object) => ({ tint: "blue", name: "Probe", symbol: "ruler", widgets });
   const used = (widgets: object, family: keyof typeof sizes) => {
@@ -310,9 +310,12 @@ test("undeclared families fall back like MiniAppWidgets.layout(for:): large to m
   assert.equal(used({ systemSmall: text("s") }, "systemLarge"), "widgets.systemSmall:s");
   assert.equal(used({ systemSmall: text("s") }, "systemMedium"), "widgets.systemSmall:s");
   assert.equal(used({ systemSmall: text("s"), systemMedium: text("m") }, "systemLarge"), "widgets.systemMedium:m");
+  assert.equal(used({ systemSmall: text("s"), systemLarge: text("l") }, "systemExtraLargePortrait"), "widgets.systemLarge:l");
+  assert.equal(used({ systemMedium: text("m") }, "systemExtraLargePortrait"), "widgets.systemMedium:m");
   // Nothing falls back to a larger family or from a Home Screen family to the Lock Screen.
   assert.equal(used({ systemLarge: text("l") }, "systemSmall"), "widgets.systemSmall:symbol+text");
   assert.equal(used({ systemLarge: text("l") }, "systemMedium"), "widgets.systemMedium:symbol+text");
+  assert.equal(used({ systemExtraLargePortrait: text("x") }, "systemLarge"), "widgets.systemLarge:symbol+text");
   assert.equal(used({ systemSmall: text("s") }, "accessoryCircular"), "widgets.accessoryCircular:symbol");
   assert.equal(used({ systemSmall: text("s") }, "accessoryRectangular"), "widgets.accessoryRectangular:symbol");
   assert.equal(used({ systemSmall: text("s") }, "accessoryInline"), "widgets.accessoryInline:symbol+text");
@@ -415,6 +418,18 @@ test("device standard previews the 6.1-inch widget sizes", () => {
   assert.deepEqual(previews.map(p => [p.width, p.height]), [[158, 158], [338, 158], [72, 72], [160, 72]]);
   assert.deepEqual(previews.map(p => { const png = decode(Buffer.from(p.image.data, "base64")); return png.width; }), [316, 676, 144, 320]);
   assert.equal(preview({ manifest: steps, device: "huge" }).issues[0].path, "device");
+});
+
+test("extra large portrait follows SpringBoard's 4 × 6 grid on each device, the Duo's widgets 334 pt wide", () => {
+  const families = ["systemSmall", "systemMedium", "systemLarge", "systemExtraLargePortrait"];
+  const canvases = (device: string) => preview({ manifest: steps, families, device }).previews.map(p => [p.width, p.height]);
+  assert.deepEqual(canvases("max"), [[170, 170], [364, 170], [364, 382], [364, 594]]);
+  assert.deepEqual(canvases("standard"), [[158, 158], [338, 158], [338, 354], [338, 550]]);
+  assert.deepEqual(canvases("duo"), [[158, 158], [334, 158], [334, 354], [334, 550]]);
+  // Six rows of cells are the large widget plus its height less one small widget.
+  for (const canvas of Object.values(devices)) {
+    assert.equal(canvas.systemExtraLargePortrait[1], 2 * canvas.systemLarge[1] - canvas.systemSmall[1]);
+  }
 });
 
 test("digits and separators take SF Pro's advances in the Text and Display cuts", () => {

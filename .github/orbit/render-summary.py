@@ -3,7 +3,7 @@ import re
 import sys
 from pathlib import Path
 
-FAMILIES = ['systemSmall', 'systemMedium', 'systemLarge', 'accessoryCircular', 'accessoryRectangular', 'accessoryInline']
+FAMILIES = ['systemSmall', 'systemMedium', 'systemLarge', 'systemExtraLargePortrait', 'accessoryCircular', 'accessoryRectangular', 'accessoryInline']
 
 
 def text(value):
@@ -15,7 +15,7 @@ def summary(directory, output):
     lines = [
         f'### Widget renders of {text(directory)}',
         '',
-        f'PNGs at @3x with docs/fixtures/sample-data.json, and `contact-sheet.png` (`contact-sheet-2.png` and on for more than four manifests), in `{output}`. '
+        f'PNGs at @3x with docs/fixtures/sample-data.json, and `contact-sheet.png` (`contact-sheet-2.png` and on for more than three manifests), in `{output}`. '
         'Lock Screen families in the vibrant mode, `-fullColor` PNGs keep the colors.',
         '',
         '| Manifest |' + ''.join(f' {family} |' for family in FAMILIES),

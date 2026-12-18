@@ -60,7 +60,7 @@ struct WidgetRenderTests {
         }
     }
 
-    static let rowsPerSheet = 4
+    static let rowsPerSheet = 3
 
     /// Output names without `.miniapp.json` or `.json`, and the names that more than one file would use.
     static func outputs(for files: [URL]) -> (outputs: [(file: URL, name: String)], duplicates: [String]) {

@@ -307,8 +307,8 @@ class RenderSummaryTests(unittest.TestCase):
         lines = text.splitlines()
         self.assertFalse(any(line.startswith('#') and not line.startswith('### Widget renders') for line in lines))
         self.assertIn('### Widget renders of docs/examples \\# Injected', lines)
-        self.assertIn('| first \\#\\# Second heading \\| \\`x\\` | yes | missing | missing | missing | missing | missing |', lines)
-        self.assertIn('| weather | yes | yes | missing | missing | missing | missing |', lines)
+        self.assertIn('| first \\#\\# Second heading \\| \\`x\\` | yes | missing | missing | missing | missing | missing | missing |', lines)
+        self.assertIn('| weather | yes | yes | missing | missing | missing | missing | missing |', lines)
 
     def test_names_the_output_directory(self):
         render_summary = module('orbit_render_summary', 'render-summary.py')
