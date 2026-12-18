@@ -1,5 +1,5 @@
 {
-  "$comment": "Title filters of calendar queries (titleStartsWith, titleContains, titleExcludes), shared by OrbitTests/QueryTests.swift and integrations/executor-orbit/test/validate.test.ts. matched is the entry as written; omitted when none.",
+  "$comment": "Title filters of calendar queries (titleStartsWith, titleContains, titleExcludes), shared by OrbitTests/QueryTests.swift and integrations/executor-orbit/test/validate.test.ts. matched is the entry as written; omitted when none. empty: entries that fold to nothing or white space only; both validators reject them in every title filter.",
   "cases": [
     {
       "title": "Früh 6:00 - 13:30",
@@ -384,5 +384,11 @@
       },
       "passes": false
     }
+  ],
+  "empty": [
+    " ",
+    "́",
+    " ́\t",
+    " "
   ]
 }

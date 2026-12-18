@@ -48,6 +48,7 @@ export const sources: Record<string, Source> = {
   calendar: {
     fields: { title: "text", start: "date", end: "date", allDay: "number", days: "number", location: "text", calendar: "text", color: "text", matched: "text" },
     limit: (query) => numberOr(query.limit, 8),
+    issues: titleIssues,
     samples: calendarSamples,
   },
   health: {
@@ -91,6 +92,7 @@ export const sources: Record<string, Source> = {
       notes: "text", completed: "number", completedAt: "date", matched: "text",
     },
     limit: (query) => numberOr(query.limit, 8),
+    issues: titleIssues,
     samples: bySlot(reminderSample),
   },
   birthdays: {
@@ -145,6 +147,18 @@ export function titleMatch(title: string, query: Query): { passes: boolean; matc
   if ((starts && start === undefined) || (contained && inside === undefined)) return { passes: false };
   if (excludes?.some((entry) => contains(folded, fold(entry)))) return { passes: false };
   return { passes: true, matched: start ?? inside };
+}
+
+const titleParams = ["titleStartsWith", "titleContains", "titleExcludes"];
+
+/** Title filter entries that fold to nothing or only white space, as QueryParams.titleEntries rejects them. */
+function titleIssues(query: Query): Problem[] {
+  return titleParams.flatMap((param) => {
+    const entries = query[param];
+    if (!Array.isArray(entries)) return [];
+    const empty = entries.some((entry) => typeof entry === "string" && fold(entry).every((char) => /\p{White_Space}/u.test(char)));
+    return empty ? [{ param, message: "must hold texts with more than white space and accents" }] : [];
+  });
 }
 
 const shape = (key: string) =>

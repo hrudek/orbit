@@ -8,8 +8,8 @@ Part of the `orbit-app` skill: the parameters and fields of every query source. 
 
 - `days` 1–60 (default 14): today and the days after it. `limit` 1–20 (default 8): rows.
 - `calendars`: names, any case (default all). `allDay`: `include` (default), `exclude`, `only`.
-- `titleStartsWith`, `titleContains`, `titleExcludes`: lists of 1–20 plain texts (≤ 40 characters), no
-  regular expressions. Kept: the title starts with a `titleStartsWith` entry as a whole word (`Früh` matches
+- `titleStartsWith`, `titleContains`, `titleExcludes`: lists of 1–20 plain texts (≤ 40 characters, not
+  only white space or accents), no regular expressions. Kept: the title starts with a `titleStartsWith` entry as a whole word (`Früh` matches
   "Früh 6:00" and "Früh-Dienst", not "Frühstück"), contains a `titleContains` entry, and contains no
   `titleExcludes` entry. Any case and accents (`fruh` = `Früh`).
 - `startsFrom`: `now` (default; events that have not ended, a running one included) or `today` (ended

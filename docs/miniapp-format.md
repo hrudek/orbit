@@ -546,7 +546,8 @@ then by start. It reads the calendar permission; without it the query has no val
 | `limit` | `8` | Rows, 1 to 20. |
 | `startsFrom` | `now` | `now`: events that have not ended, a running one included. `today`: every event of today, ended ones too. |
 
-The title filters are lists of 1 to 20 texts of 1 to 40 characters (code points). An event passes when its title
+The title filters are lists of 1 to 20 texts of 1 to 40 characters (code points), each with more than white
+space and accents (`" "` and a lone combining accent are rejected). An event passes when its title
 starts with a `titleStartsWith` entry (if given), contains a `titleContains` entry (if given) and contains no
 `titleExcludes` entry. Titles and entries are compared folded: lowercased, decomposed (Unicode NFD) without
 combining marks, and with final `ς` read as `σ`, so `Früh` also matches "FRUH" and `cafe` matches "Café";

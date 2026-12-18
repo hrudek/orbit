@@ -503,6 +503,20 @@ test("revision 2.5: health, workouts and sleep queries check their parameters as
   assert.match(check({ q: { source: "sleep" } }, "{query.q.value}")[0], /unknown data key "query.q.value"/);
 });
 
+test("revision 2.5: title filter entries of only white space and accents are rejected in every source", () => {
+  const { empty } = read("../../docs/fixtures/title-filters.json");
+  const base = read("../../docs/fixtures/manifests/v2-queries-calendar.json");
+  assert.ok(empty.length >= 3);
+  for (const source of ["calendar", "reminders"]) {
+    for (const param of ["titleStartsWith", "titleContains", "titleExcludes"]) {
+      for (const entry of empty) {
+        const issues = validateManifest({ ...base, queries: { shifts: { source, [param]: ["Früh", entry] } }, widgets: { systemSmall: { type: "text", text: "{query.shifts.count}" } } });
+        assert.deepEqual(issues, [{ path: `queries.shifts.${param}`, message: "must hold texts with more than white space and accents" }], `${source} ${param} ${JSON.stringify(entry)}`);
+      }
+    }
+  }
+});
+
 test("revision 2.5: reminders and birthdays queries check only their own parameters and fields", () => {
   const base = read("../../docs/fixtures/manifests/v2-queries-reminders-birthdays.json");
   const check = (queries: unknown, text = "{query.todo.count}") =>

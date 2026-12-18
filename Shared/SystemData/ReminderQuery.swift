@@ -53,9 +53,9 @@ public struct ReminderQuery: QuerySource {
         completed = reader.choice("completed", default: .exclude)
         completedWithinDays = reader.integer("completedWithinDays", in: 0...60, default: 7)
         minPriority = params["minPriority"] == nil ? nil : reader.choice("minPriority", default: Priority.low)
-        titleStartsWith = CalendarQuery.entries(reader.texts("titleStartsWith", count: 1...20, length: 40, noun: "texts"))
-        titleContains = CalendarQuery.entries(reader.texts("titleContains", count: 1...20, length: 40, noun: "texts"))
-        titleExcludes = CalendarQuery.entries(reader.texts("titleExcludes", count: 1...20, length: 40, noun: "texts"))
+        titleStartsWith = reader.titleEntries("titleStartsWith")
+        titleContains = reader.titleEntries("titleContains")
+        titleExcludes = reader.titleEntries("titleExcludes")
         limit = reader.integer("limit", in: 1...20, default: 8)
         try reader.finish()
     }

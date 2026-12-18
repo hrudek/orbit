@@ -104,6 +104,25 @@ struct QueryTextTests {
         }
     }
 
+    @Test func entriesOfOnlyWhiteSpaceAndAccentsAreRejectedInEverySource() throws {
+        struct Index: Decodable { var empty: [String] }
+        let empty = try JSONDecoder().decode(Index.self, from: Data(contentsOf: Fixtures.docURL("fixtures/title-filters.json"))).empty
+        #expect(empty.count >= 3)
+        for source in ["calendar", "reminders"] {
+            for param in ["titleStartsWith", "titleContains", "titleExcludes"] {
+                for entry in empty {
+                    let query = MiniAppQuery(source: source, params: [param: .list([.text("Früh"), .text(entry)])])
+                    guard case .failure(let failure) = MiniAppQueries.parse(query) else {
+                        Issue.record("\(source) \(param) \(entry.unicodeScalars.map(\.value)) passes")
+                        continue
+                    }
+                    #expect(failure.problems.map(\.param) == [param])
+                    #expect(failure.problems.map(\.message) == [QueryParams.emptyTitleEntry])
+                }
+            }
+        }
+    }
+
     @Test func entriesAreAtMost40CodePoints() {
         let emoji = String(repeating: "👩‍💻", count: 10)
         #expect(emoji.unicodeScalars.count == 30)
