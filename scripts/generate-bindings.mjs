@@ -277,9 +277,22 @@ JSON.parse(schema);
 
 const code = (text) => `\`${text}\``;
 const cell = (text) => text.replace(/\|/g, "\\|");
-function keyTable(keys) {
-  return ["| Key | Kind | Display | |", "|---|---|---|---|",
-    ...keys.map((binding) => `| ${code(binding.key)} | ${binding.kind}${binding.sfSymbol ? " (SF Symbol)" : binding.icon ? " (icon)" : ""} | ${binding.display ?? "–"} | ${cell(binding.summary)} |`)].join("\n");
+// With `compact`, slots `base2.field` … `baseN.field` that repeat `base1.field` exactly share its row.
+const slotKey = (key) => key.match(/^(.*\D)(\d+)\.([^.]+)$/);
+const slotName = (slot, n) => `${slot[1]}${n}.${slot[3]}`;
+const sameBinding = (a, b) => a && b && a.kind === b.kind && a.display === b.display && a.summary === b.summary;
+function keyTable(keys, compact) {
+  const byKey = new Map(keys.map((binding) => [binding.key, binding]));
+  const rows = keys.flatMap((binding) => {
+    const slot = compact && slotKey(binding.key);
+    const repeats = (n) => slot && sameBinding(binding, byKey.get(slotName(slot, n)));
+    if (slot && slot[2] !== "1" && repeats(1)) return [];
+    let last = 1;
+    while (slot?.[2] === "1" && repeats(last + 1)) last += 1;
+    const name = last > 1 ? `${code(binding.key)} … ${code(slotName(slot, last))}` : code(binding.key);
+    return [`| ${name} | ${binding.kind}${binding.sfSymbol ? " (SF Symbol)" : binding.icon ? " (icon)" : ""} | ${binding.display ?? "–"} | ${cell(binding.summary)} |`];
+  });
+  return ["| Key | Kind | Display | |", "|---|---|---|---|", ...rows].join("\n");
 }
 function aggregationTable(name) {
   return ["| Aggregation | Kind | |", "|---|---|---|",
@@ -301,7 +314,7 @@ function typeTable(groups, quantity) {
   ].join("\n")).join("\n\n");
 }
 
-const markdown = `<!-- Generated from docs/data-bindings.json by scripts/generate-bindings.mjs. Do not edit. -->
+const keysMarkdown = (compact) => `<!-- Generated from docs/data-bindings.json by scripts/generate-bindings.mjs. Do not edit. -->
 Values are stored in a fixed unit; \`{key:unit}\` shows a number in its key's display in the
 device's region, \`{key:duration}\` shows seconds as hours and minutes.
 
@@ -311,7 +324,7 @@ ${Object.entries(source.displays).map(([name, text]) => `| ${code(name)} | ${tex
 
 ${source.sources.map((entry) => `### ${withAlias(entry)}
 
-${entry.summary ? `${entry.summary}\n\n` : ""}${keyTable(entry.keys)}`).join("\n\n")}
+${entry.summary ? `${entry.summary}\n\n` : ""}${keyTable(entry.keys, compact)}`).join("\n\n")}
 
 ### Health data by type
 
@@ -347,14 +360,14 @@ Not available:
 ${[...source.unsupported.map((entry) => entry.reason), source.unsupportedWithoutIdentifier,
   "Sleep analysis is not a generic category type: the `health.sleep.*` keys above cover it."].map((text) => `- ${text}`).join("\n")}`;
 
-function withKeySection(relative) {
+function withKeySection(relative, compact = false) {
   const text = readFileSync(path(relative), "utf8");
   const begin = "<!-- data-keys:begin -->\n";
   const end = "\n<!-- data-keys:end -->";
   const start = text.indexOf(begin);
   const stop = text.indexOf(end);
   if (start < 0 || stop < start) fail(`${relative}: data-keys markers not found`);
-  return text.slice(0, start + begin.length) + markdown + text.slice(stop);
+  return text.slice(0, start + begin.length) + keysMarkdown(compact) + text.slice(stop);
 }
 const skillKeysPath = "integrations/executor-orbit/skills/orbit-app/references/data-keys.md";
 const skillActionsPath = "integrations/executor-orbit/skills/orbit-app/references/actions.md";
@@ -504,7 +517,7 @@ const outputs = [
   ["Shared/MiniApp/Actions.generated.swift", actionsSwift],
   ["docs/miniapp.schema.json", fullSchema],
   ["docs/miniapp-format.md", withActionSection(withKeySection("docs/miniapp-format.md"), "docs/miniapp-format.md")],
-  [skillKeysPath, withKeySection(skillKeysPath)],
+  [skillKeysPath, withKeySection(skillKeysPath, true)],
   [skillActionsPath, withActionSection(readFileSync(path(skillActionsPath), "utf8"), skillActionsPath)],
 ];
 const check = process.argv.includes("--check");
