@@ -6,16 +6,27 @@ enum WidgetSystemData {
     static let maximumEntries = 24
 
     static func sources(of manifest: MiniAppManifest?) -> Set<SystemDataKey.Source> {
-        Set(manifest?.dataBindings.compactMap(SystemDataKey.Source.of(key:)) ?? [])
+        var sources = Set(manifest?.dataBindings.compactMap(SystemDataKey.Source.of(key:)) ?? [])
+        if manifest?.parsedQueries.isEmpty == false { sources.insert(.queries) }
+        return sources
     }
 
-    static func entries(for sources: Set<SystemDataKey.Source>, stored: DataSnapshot, at now: Date) async -> [(Date, DataSnapshot)] {
+    /// The timeline of the app's system data and query values; the snapshots read as the app does (`forApp`).
+    static func entries(for manifest: MiniAppManifest?, stored: DataSnapshot, at now: Date) async -> [(Date, DataSnapshot)] {
+        guard let manifest else { return [(now, stored)] }
+        return await entries(for: sources(of: manifest), app: manifest, stored: stored.keepingQueries(of: manifest.id), at: now)
+            .map { ($0.0, $0.1.forApp(manifest.id)) }
+    }
+
+    private static func entries(for sources: Set<SystemDataKey.Source>, app: MiniAppManifest?, stored: DataSnapshot, at now: Date) async -> [(Date, DataSnapshot)] {
         guard !sources.isEmpty else { return [(now, stored)] }
         let calendar = Calendar.autoupdatingCurrent
         let reader = EventKitReader()
         let window = DateInterval(start: calendar.startOfDay(for: now), duration: 3 * 86_400)
-        let readWindow = !sources.isDisjoint(with: [.upcoming, .shifts]) ? ShiftData.window(at: now, calendar: calendar) : window
-        let events = !sources.isDisjoint(with: [.calendar, .upcoming, .shifts]) && EventKitReader.calendarAccess == .granted
+        let queryWindow = CalendarQuery.window(for: app?.parsedQueries(CalendarQuery.self) ?? [], at: now, calendar: calendar)
+        var readWindow = !sources.isDisjoint(with: [.upcoming, .shifts]) ? ShiftData.window(at: now, calendar: calendar) : window
+        if let queryWindow, queryWindow.end > readWindow.end { readWindow = queryWindow }
+        let events = (!sources.isDisjoint(with: [.calendar, .upcoming, .shifts]) || queryWindow != nil) && EventKitReader.calendarAccess == .granted
             ? reader.events(in: readWindow) : nil
         let reminders = sources.contains(.reminders) && EventKitReader.reminderAccess == .granted ? await reader.openReminders() : nil
         let battery = sources.contains(.battery) ? await MainActor.run { BatteryReader.current() } : nil
@@ -36,6 +47,10 @@ enum WidgetSystemData {
             }
             if let reminders { points[.reminders] = ReminderData.points(reminders, at: date, calendar: calendar) }
             if let battery { points[.battery] = battery.points(at: now) }
+            if let app, sources.contains(.queries) {
+                let queries = MiniAppQueries.points(for: app, inputs: QueryInputs(events: events), at: date, calendar: calendar)
+                if !queries.isEmpty { points[.queries] = queries }
+            }
             snapshot.replace(points.filter { sources.contains($0.key) })
             entries.append((date, snapshot))
             guard let next = snapshot.nextSystemChange(after: date), next < now.addingTimeInterval(horizon) else { break }

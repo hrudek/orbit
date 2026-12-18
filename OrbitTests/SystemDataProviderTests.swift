@@ -17,7 +17,11 @@ final class FakeReaders: SystemDataReading {
         requested.append(source)
         access[source] = answers[source] ?? .denied
     }
-    func events(in interval: DateInterval) async -> [CalendarEvent] { events }
+    var intervals: [DateInterval] = []
+    func events(in interval: DateInterval) async -> [CalendarEvent] {
+        intervals.append(interval)
+        return events
+    }
     func openReminders() async -> [ReminderItem] { reminders }
     func birthdays() async -> [Birthday] { birthdayList }
     func currentLocation() async -> Place? { location }
@@ -68,6 +72,22 @@ struct SystemDataProviderTests {
 
     final class Published {
         var snapshot = DataSnapshot()
+    }
+
+    @Test func computesEachAppsQueriesOverTheirLongestWindow() async throws {
+        readers.access = [.calendar: .granted]
+        readers.events = [CalendarEvent(title: "Früh", start: now.addingTimeInterval(3600), end: now.addingTimeInterval(7200), calendar: "Lisa")]
+        let app = try QueryFixtures.manifest(queries: #"{"shifts": {"source": "calendar", "days": 45}}"#)
+        let (provider, snapshot) = provider()
+        provider.apps = { [app] }
+        await provider.refresh()
+        #expect(snapshot().points["query@shift-plan.shifts.1.title"]?.value == .text("Früh"))
+        #expect(snapshot().points["query@shift-plan.shifts.count"]?.value == .number(1))
+        let window = try #require(readers.intervals.last)
+        #expect(window.duration >= 44 * 86_400)
+        readers.access = [.calendar: .denied]
+        await provider.refresh()
+        #expect(snapshot().points.keys.contains { $0.hasPrefix("query@") } == false)
     }
 
     @Test func readsOnlyAllowedSources() async {

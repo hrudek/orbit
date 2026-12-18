@@ -1,4 +1,4 @@
-# App format (formatVersion 1 and 2, revision 2.4)
+# App format (formatVersion 1 and 2, revision 2.5)
 
 An app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
 (`group.dev.rudek.orbit`, folder `MiniApps/<id>.json`) and draws them with one SwiftUI renderer in
@@ -43,6 +43,7 @@ components); the Executor validator reports a deeper manifest or `orbit.json` in
 | `summary` | string | Optional, one line under the name. |
 | `dataBindings` | data keys | Every key the layouts read (see [Data keys](#data-keys)). |
 | `state` | object | Optional values the app keeps on the device (see [State](#state)). |
+| `queries` | object | Optional lists the device computes, such as the next shifts from a calendar (see [Queries](#queries)). |
 | `layout` | component | The full-screen app. |
 | `widgets` | object | One optional component per family: `systemSmall`, `systemMedium`, `systemLarge`, `systemExtraLargePortrait`, `accessoryCircular`, `accessoryRectangular`, `accessoryInline`; and `background`. |
 
@@ -486,6 +487,7 @@ read), nested at most 32 levels (a sum of more than about 30 terms nests deeper 
 | `text(x)` | Plain text: numbers without grouping and with up to 6 decimals (`2.5`), dates as `2026-12-24`. |
 | `pad(n, width)` | A whole number with leading zeros: `pad(5, 2)` is `05`. |
 | `has("key")` | Whether the data key or `state.<name>` has data, written in quotes: `true` for 0 and empty text, `false` without permission or data. The key goes into `dataBindings`. `has("index")` is true inside a repeat's item. |
+| `item("query", n, "field")` | Revision 2.5: the field of row `n` of a [query](#queries), as `query.<query>.<n>.<field>`; the name and field are written in quotes, `n` may be computed: `item("shifts", index + 1, "title")`. No value when `n` is not a whole number from 1 or the row is missing. |
 
 Dates count whole days in the proleptic Gregorian calendar. Unknown functions, wrong argument counts and
 syntax errors make the expression invalid; both validators report them with unknown and undeclared keys,
@@ -497,6 +499,63 @@ with `hour()` every hour, with `minute()`, or `now` shown with its time (`{=now:
 `format(now, 'time')`), every minute. Orbit and the Executor app's widget preview evaluate
 expressions with the same rules; [docs/fixtures/expressions.json](fixtures/expressions.json) holds the cases
 both are tested against.
+
+## Queries
+
+`queries` (revision 2.5) declares up to 10 lists the device computes from its own data, so an app needs
+no new data keys for "the next 8 appointments" or "Lisa's shifts". Each entry is named like a state value
+(`^[a-z][A-Za-z0-9]{0,31}$`) and has a `source` with that source's parameters. Orbit computes queries in the
+app and in the widget extension, where it updates them when an event starts or ends and at midnight, like the
+calendar keys. Each app has its own values: two apps may use the same query name.
+
+```json
+"queries": {
+  "shifts": {
+    "source": "calendar", "calendars": ["Lisa"], "days": 21, "limit": 5,
+    "titleMatches": "^(Früh|Spät|Nacht|Bereitschaft|[A-Z0-9]{2,4}(?= \\d))"
+  }
+}
+```
+
+A query reads as these keys, in templates, operands, switch values, `has()` and actions' `{ "data": … }`. They are
+not listed in `dataBindings`; the validators check them against the query instead.
+
+| Key | Kind | |
+|---|---|---|
+| `query.<name>.count` | number | Rows, at most `limit`. |
+| `query.<name>.total` | number | Every matching row, also past `limit`. |
+| `query.<name>.<n>.<field>` | field's kind | Field of row `n`, from 1 to `limit`; no value past the rows there are. |
+
+In a `repeat` read the rows with `item("<name>", index + 1, "<field>")` and draw `"count": "=query.<name>.count"`
+items. A row's field without a value (an event without a location) has no value either.
+
+### Calendar (`"source": "calendar"`)
+
+The events of all calendars (or `calendars`) from today on, sorted by day, all-day events before timed ones,
+then by start. It reads the calendar permission; without it the query has no values.
+
+| Parameter | Default | |
+|---|---|---|
+| `days` | `14` | Today and the days after it, 1 to 60. |
+| `calendars` | all | Calendar names, 1 to 20, any case. |
+| `titleMatches` | | Keeps events whose title matches the regular expression, any case. |
+| `titleExcludes` | | Leaves out events whose title matches the regular expression, any case. |
+| `allDay` | `include` | `exclude` leaves all-day events out, `only` keeps only them. |
+| `limit` | `8` | Rows, 1 to 20. |
+| `startsFrom` | `now` | `now`: events that have not ended, a running one included. `today`: every event of today, ended ones too. |
+
+Patterns are 1 to 200 characters in the syntax JavaScript (with the `u` flag) and ICU share: groups,
+alternatives, classes, `\d`, `\s`, `\b`, quantifiers and lookahead.
+
+| Field | Kind | |
+|---|---|---|
+| `title` | text | |
+| `start`, `end` | date | |
+| `allDay` | number | 1 for an all-day event, else 0. |
+| `days` | number | Days from today to the event's day: 0 today (also for a running event that began earlier), 1 tomorrow. |
+| `location`, `calendar` | text | `location` only when the event has one. |
+| `color` | text | The calendar's color, `#RRGGBB`. |
+| `match1` | text | The first capture group of `titleMatches`: `Früh` from "Früh 6:00 - 13:30 Uhr" with `^(Früh|Spät)`. |
 
 ## Data keys
 
@@ -1377,6 +1436,7 @@ Long value lists:
 (new data keys, formats, optional fields) raise the revision in the title instead and keep
 `formatVersion`. An older app shows a key it does not know as `–` and an unknown format as `plain`.
 
+- 2.5: [queries](#queries) (`queries`, `query.<name>.…` keys and `item()`). Older apps ignore `queries` and show its keys as `–`; an `item()` makes the expression invalid there.
 - 2.4: [expressions](#expressions) in operands, switch values, templates (`{=…}`), [colors](#colors) and the new `when` on every component; the component `repeat` with `index`; a switch's `missing` and `has("key")` for keys without data. Older apps read an expression operand as an unknown key (`–`, 0 in rings), show a `{=…}` placeholder as `–` (the whole text as written when the expression holds a `:`), ignore `when` (they draw the component), draw a computed color as the default, draw nothing for `repeat` and draw `default` instead of a switch's `missing`.
 - 2.3: layout options on every component (`expand` axes, `frame`, `fixedSize`, `layoutPriority`, `offset`, `opacity`); negative stack `spacing`; text and number `minScale`, `monospacedDigit` and `design`, number `size`; the components `icon` (Orbit's icon set, [docs/icons/icons.json](icons/icons.json)), `shape` and `switch`; data keys of kind "text (icon)"; icons in `regular`, `bold` and `fill` (`thin`, `light` and `duotone` draw as `regular`). Older apps ignore the new fields, read `expand` axes as not expanding, and draw nothing for the new components.
 - 2.2: hourly forecast keys `weather.hour1` … `weather.hour6`; symbol names from data keys (`{weather.symbol}`) with `fallback`; symbol `renderingMode` and `colors`; text `size`; the weights `ultraLight`, `thin` and `light`; fills: `widgets.background` and a stack's `background` and `cornerRadius`; `widgets.background` as the wallpaper (`{"wallpaper": true}`). Older apps ignore these fields: they draw a dynamic symbol name as a missing symbol, the default widget background, `style` instead of `size` and regular instead of the new weights.

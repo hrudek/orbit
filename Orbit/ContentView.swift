@@ -108,7 +108,7 @@ struct ContentView: View {
         }
         .sheet(item: $widgetPreview) { app in
             NavigationStack {
-                WidgetGallery(app: app, snapshot: model.snapshot)
+                WidgetGallery(app: app, snapshot: model.actions.snapshot(model.snapshot, for: app))
                     .toolbar {
                         Button("Done") { widgetPreview = nil }
                     }

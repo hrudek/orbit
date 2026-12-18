@@ -3,7 +3,7 @@ export const manifestSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit app manifest",
-  "description": "formatVersion 1 and 2, revision 2.4. See docs/miniapp-format.md.",
+  "description": "formatVersion 1 and 2, revision 2.5. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -102,6 +102,17 @@ export const manifestSchema = {
       },
       "additionalProperties": {
         "$ref": "#/$defs/stateSpec"
+      }
+    },
+    "queries": {
+      "description": "Revision 2.5: lists computed on the device, by name. Read as query.<name>.count, query.<name>.total and query.<name>.<n>.<field>, or item(\"<name>\", n, \"<field>\") in an expression. See Queries in docs/miniapp-format.md.",
+      "type": "object",
+      "maxProperties": 10,
+      "propertyNames": {
+        "$ref": "#/$defs/stateName"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/query"
       }
     },
     "layout": {
@@ -626,7 +637,7 @@ export const manifestSchema = {
       ]
     },
     "operand": {
-      "description": "A number is a constant, a string is a numeric data key or state.<name>, or (revision 2.4) an expression starting with \"=\".",
+      "description": "A number is a constant, a string is a numeric data key, state.<name> or (revision 2.5) a query value, or (revision 2.4) an expression starting with \"=\".",
       "oneOf": [
         {
           "type": "number"
@@ -636,6 +647,9 @@ export const manifestSchema = {
         },
         {
           "$ref": "#/$defs/stateKey"
+        },
+        {
+          "$ref": "#/$defs/queryKey"
         },
         {
           "$ref": "#/$defs/expression"
@@ -658,6 +672,84 @@ export const manifestSchema = {
       "description": "A value declared in state: state.<name>, or state.<name>.count for a list.",
       "type": "string",
       "pattern": "^state\\.[a-z][A-Za-z0-9]{0,31}(\\.count)?$"
+    },
+    "queryKey": {
+      "description": "Revision 2.5: a value of a query in queries: query.<name>.count (rows), query.<name>.total (every match) or query.<name>.<n>.<field> for n from 1 to its limit.",
+      "type": "string",
+      "pattern": "^query\\.[a-z][A-Za-z0-9]{0,31}\\.(count|total|[1-9][0-9]?\\.[a-z][A-Za-z0-9]{0,31})$"
+    },
+    "query": {
+      "description": "Revision 2.5: one query; source picks its parameters.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/calendarQuery"
+        }
+      ]
+    },
+    "calendarQuery": {
+      "description": "Events of the next days, sorted by day with all-day events first, then by start. Fields: title, start, end, allDay (1 or 0), days (0 today), location, calendar, color, match1 (titleMatches' first capture group).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source"
+      ],
+      "properties": {
+        "source": {
+          "const": "calendar"
+        },
+        "days": {
+          "description": "Today and the days after it, default 14.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "calendars": {
+          "description": "Calendar names, any case; default all calendars.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "titleMatches": {
+          "description": "Keeps events whose title matches this regular expression (any case).",
+          "$ref": "#/$defs/queryPattern"
+        },
+        "titleExcludes": {
+          "description": "Leaves out events whose title matches this regular expression (any case).",
+          "$ref": "#/$defs/queryPattern"
+        },
+        "allDay": {
+          "description": "Default include.",
+          "enum": [
+            "include",
+            "exclude",
+            "only"
+          ]
+        },
+        "limit": {
+          "description": "Rows, default 8.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "startsFrom": {
+          "description": "now (default): events that have not ended, running ones included. today: every event of today, ended ones too.",
+          "enum": [
+            "now",
+            "today"
+          ]
+        }
+      }
+    },
+    "queryPattern": {
+      "description": "A regular expression in the syntax JavaScript (with the u flag) and ICU share, matched without regard to case.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
     },
     "template": {
       "description": "Literal text; {key} or {key:format} inserts a data value, {=expression} or {=expression:format} a computed one (revision 2.4); {{ and }} are literal braces.",
@@ -1649,6 +1741,9 @@ export const manifestSchema = {
             },
             {
               "$ref": "#/$defs/stateKey"
+            },
+            {
+              "$ref": "#/$defs/queryKey"
             },
             {
               "$ref": "#/$defs/expression"

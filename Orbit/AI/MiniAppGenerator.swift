@@ -50,7 +50,7 @@ struct MiniAppPrompt: Sendable {
         for key in ["if", "then", "else"] { root[key] = nil }
         root["description"] = .string("formatVersion 2 web app. See the Web apps section of docs/miniapp-format.md.")
         if case .object(var properties)? = root["properties"] {
-            for key in ["layout", "state"] { properties[key] = nil }
+            for key in ["layout", "state", "queries"] { properties[key] = nil }
             properties["formatVersion"] = .object(["const": .int(MiniAppManifest.webFormatVersion)])
             properties["dataBindings"] = .object(["type": "array", "uniqueItems": true,
                                                   "items": .object(["enum": .array(webSourceKeys.map(JSONValue.string))])])
@@ -112,7 +112,7 @@ struct MiniAppPrompt: Sendable {
 
     static func versionOne(_ document: String) -> String {
         var text = document
-            .replacingOccurrences(of: "(formatVersion 1 and 2, revision 2.4)", with: "(formatVersion 1, revision 1.2)")
+            .replacingOccurrences(of: "(formatVersion 1 and 2, revision 2.5)", with: "(formatVersion 1, revision 1.2)")
             .replacingOccurrences(of: "; `2` is described under [Web apps](#web-apps)", with: "")
             .split(separator: "\n", omittingEmptySubsequences: false)
             .filter { !$0.hasPrefix("- 2.") }

@@ -1,4 +1,4 @@
-// Orbit expressions (format revision 2.4). Shared/MiniApp/MiniAppExpression.swift implements the same language;
+// Orbit expressions (format revision 2.5). Shared/MiniApp/MiniAppExpression.swift implements the same language;
 // docs/fixtures/expressions.json keeps the two in step.
 import { manifestSchema } from "./schema.js";
 
@@ -42,7 +42,11 @@ const functions: Record<string, Signature> = Object.assign(Object.create(null) a
   text: { args: [a], optional: 0, returns: t },
   pad: { args: [n, n], optional: 0, returns: t },
   has: { args: [t], optional: 0, returns: "bool" },
+  item: { args: [t, n, t], optional: 0, returns: a },
 });
+
+/** The key `item(query, slot, field)` reads (revision 2.5). */
+export const itemKey = (query: string, slot: number, field: string) => `query.${query}.${slot}.${field}`;
 
 const colorNames: ReadonlySet<string> = new Set(manifestSchema.$defs.color.oneOf[0].enum);
 /** Whether the text is a color name or #RRGGBB, as a computed color must be. */
@@ -252,6 +256,10 @@ class Parser {
       const [first] = args;
       if (token.text === "has" && (first.kind !== "literal" || typeof first.value !== "string" || first.value === "")) {
         throw new ExpressionError('has() takes a data key in quotes, such as has("health.steps.today")', token.at);
+      }
+      const literal = (arg: Expr) => arg.kind === "literal" && typeof arg.value === "string" && arg.value !== "";
+      if (token.text === "item" && !(literal(first) && literal(args[2]))) {
+        throw new ExpressionError('item() takes a query name and a field in quotes, such as item("shifts", index + 1, "title")', token.at);
       }
       return { kind: "call", name: token.text, args };
     }
@@ -569,6 +577,11 @@ export function evaluate(expr: Expr, env: Environment): Value | undefined {
       return comparisons.has(expr.op) ? compare(expr.op, left, right) : arithmetic(expr.op, left, right, env);
     }
     case "call": {
+      if (expr.name === "item") {
+        const [query, slot, field] = [expr.args[0], evaluate(expr.args[1], env), expr.args[2]];
+        if (query.kind !== "literal" || field.kind !== "literal" || typeof slot !== "number" || !Number.isInteger(slot) || slot < 1 || slot >= 1e15) return undefined;
+        return evaluate({ kind: "name", name: itemKey(String(query.value), slot, String(field.value)) }, env);
+      }
       if (expr.name !== "format") return call(expr.name, expr.args.map((arg) => evaluate(arg, env)), env);
       const style = evaluate(expr.args[1], env);
       return typeof style !== "string" || !formats.has(style) ? undefined : formatted(expr.args[0], env, style);
@@ -778,6 +791,15 @@ export function check(expr: Expr, name: (key: string) => { type: Type; issue?: s
             if (found.issue) issues.push(found.issue);
           }
           return leaf("bool");
+        }
+        if (expr.name === "item") {
+          const [query, slot, field] = expr.args;
+          const index = visit(slot);
+          if (!fits(index.type, "number")) issues.push(`item() argument 2 must be a number, not ${describe(index.type)}`);
+          if (query.kind !== "literal" || field.kind !== "literal") return leaf("any");
+          const found = name(itemKey(String(query.value), 1, String(field.value)));
+          if (found.issue) issues.push(found.issue);
+          return leaf(found.type);
         }
         const signature = functions[expr.name];
         const operands = expr.args.map((arg, index) => {

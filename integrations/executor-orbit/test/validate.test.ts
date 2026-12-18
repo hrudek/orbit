@@ -451,3 +451,25 @@ test("the schema takes a dynamic icon name only from an icon key", () => {
   assert.ok(!icon.validate({ type: "icon", name: "{weather.condition}" }).valid);
   assert.ok(!icon.validate({ type: "icon", name: "{state.icon}" }).valid);
 });
+
+test("revision 2.5: queries take checked parameters and their keys fit the query", () => {
+  const base = read("../../docs/fixtures/manifests/v2-queries-calendar.json");
+  const check = (queries: unknown, text = "{query.shifts.count}") =>
+    validateManifest({ ...base, queries, widgets: { systemSmall: { type: "text", text } } }).map((issue) => `${issue.path}: ${issue.message}`);
+  const shifts = { shifts: { source: "calendar", limit: 3 } };
+  assert.deepEqual(check(shifts, "{query.shifts.1.title} {query.shifts.3.start:time} {query.shifts.total} {=item('shifts', 2, 'match1')}"), []);
+  assert.deepEqual(check({ shifts: { source: "calendar", titleMatches: "[a-" } }), ["queries.shifts.titleMatches: is not a valid regular expression"]);
+  assert.deepEqual(check({ shifts: { source: "calendar", allDay: "sometimes" } }).map((issue) => issue.split(":")[0]), ["queries.shifts.allDay"]);
+  assert.deepEqual(check({ shifts: { source: "calendar", title: "Früh" } }), ["queries.shifts.title: unknown field; the format does not allow it"]);
+  assert.deepEqual(check({ shifts: { source: "mail" } }).map((issue) => issue.split(":")[0]), ["queries.shifts.source"]);
+  const many = Object.fromEntries(Array.from({ length: 11 }, (_, index) => [`q${index}`, { source: "calendar" }]));
+  assert.deepEqual(check({ ...many, shifts: { source: "calendar" } }).map((issue) => issue.split(":")[0]), ["queries"]);
+  assert.deepEqual(check(shifts, "{query.other.count}"), ['widgets.systemSmall.text: query "other" is not declared in queries']);
+  assert.deepEqual(check(shifts, "{query.shifts.4.title}"), ['widgets.systemSmall.text: "query.shifts.4.title": query "shifts" has slots 1 to 3 (its limit)']);
+  assert.match(check(shifts, "{=item('shifts', 1, 'name')}")[0], /calendar queries have no field "name"/);
+  assert.deepEqual(check(shifts, "{=item('shifts', 'one', 'title')}"), ["widgets.systemSmall.text: item() argument 2 must be a number, not text"]);
+  assert.match(check(shifts, "{=item('shifts', 1, text(1))}")[0], /item\(\) takes a query name and a field in quotes/);
+  const number = validateManifest({ ...base, queries: shifts, widgets: { systemSmall: { type: "number", value: "query.shifts.1.title" } } });
+  assert.deepEqual(number, [{ path: "widgets.systemSmall.value", message: '"query.shifts.1.title" is not a number' }]);
+  assert.deepEqual(validateManifest({ ...base, dataBindings: ["query.shifts.count"] }).map((issue) => issue.path), ["dataBindings[0]"]);
+});

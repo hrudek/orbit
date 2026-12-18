@@ -2,6 +2,7 @@ import { Validator, type OutputUnit, type Schema } from "@cfworker/json-schema";
 import { check as checkExpression, isColor, parse, parseTemplate, resultTexts, ExpressionError, type Type } from "./expression.js";
 import { glyphNames, phosphorNames } from "./icons.js";
 import { binding as catalogBinding } from "./preview/data.js";
+import { patternIssues, queryType } from "./queries.js";
 import { manifestSchema } from "./schema.js";
 
 export type Issue = { path: string; message: string };
@@ -163,7 +164,7 @@ export function templateKeys(text: string): string[] | string {
 
 type InputKind = "text" | "number" | "bool";
 type Scope = {
-  declared: Set<string>; state: Record<string, { kind?: unknown }>; inputs: Map<string, InputKind>; allInputs: Map<string, InputKind>;
+  declared: Set<string>; state: Record<string, { kind?: unknown }>; queries: Record<string, unknown>; inputs: Map<string, InputKind>; allInputs: Map<string, InputKind>;
   /** The inputs of the children of the component being checked, by their `when`: siblings with the same `when` are drawn together. */
   siblingInputs?: Map<string, Map<string, InputKind>>;
   inRepeat?: boolean;
@@ -320,6 +321,10 @@ function checkInvocation(invocation: unknown, path: string, scope: Scope, issues
       if (key.startsWith("state.")) {
         held = stateKind(key, scope);
         if (!held) issues.push({ path: field, message: `"${key}" is not declared in state` });
+      } else if (key.startsWith("query.")) {
+        const found = queryType(key, scope.queries);
+        if (found.issue) issues.push({ path: field, message: found.issue });
+        held = found.kind === undefined ? undefined : found.kind === "number" ? "number" : "text";
       } else if (!isDataKey(key)) {
         issues.push({ path: field, message: unknownKey(key) });
       } else {
@@ -394,6 +399,12 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
       else if (numeric && kind !== "number") issues.push({ path: `${path}.${field}`, message: `"${key}" is not a number` });
       return;
     }
+    if (key.startsWith("query.")) {
+      const { kind, issue } = queryType(key, scope.queries);
+      if (issue) issues.push({ path: `${path}.${field}`, message: issue });
+      if (numeric && kind !== undefined && kind !== "number") issues.push({ path: `${path}.${field}`, message: `"${key}" is not a number` });
+      return;
+    }
     if (!isDataKey(key)) {
       issues.push({ path: `${path}.${field}`, message: unknownKey(key) });
       return;
@@ -410,6 +421,10 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     if (key.startsWith("state.")) {
       const kind = stateKind(key, scope);
       return kind ? { type: kind } : { type: "any", issue: `"${key}" is not declared in state` };
+    }
+    if (key.startsWith("query.")) {
+      const { type, issue } = queryType(key, scope.queries);
+      return issue ? { type, issue } : { type };
     }
     if (!isDataKey(key)) return { type: "any", issue: unknownKey(key) };
     const type: Type = numericKeyValidator.validate(key).valid ? "number" : catalogBinding(key)?.kind === "date" ? "date" : "text";
@@ -476,7 +491,7 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
   const key = component.type === "symbol" && typeof component.name === "string" ? /^\{([^{}:]+)\}$/.exec(component.name)?.[1] : undefined;
   if (key !== undefined) {
     if (symbolKeys.includes(key)) binding(key, "name", false);
-    else if (!key.startsWith("state.") && !isDataKey(key)) issues.push({ path: `${path}.name`, message: unknownKey(key) });
+    else if (!key.startsWith("state.") && !key.startsWith("query.") && !isDataKey(key)) issues.push({ path: `${path}.name`, message: unknownKey(key) });
     else issues.push({ path: `${path}.name`, message: `"${key}" does not hold an SF Symbol name; use a symbol key such as ${symbolKeys.slice(0, 3).join(", ")}` });
   }
   if (component.type === "icon") checkIcon(component, path, binding, issues);
@@ -507,7 +522,7 @@ function checkIcon(component: Record<string, unknown>, path: string, binding: (k
     const key = /^\{([^{}:]+)\}$/.exec(name)?.[1];
     if (key === undefined) issues.push({ path: `${path}.name`, message: "a dynamic icon name is exactly one {key}, e.g. {weather.icon}" });
     else if (iconKeys.includes(key)) binding(key, "name", false);
-    else if (!key.startsWith("state.") && !isDataKey(key)) issues.push({ path: `${path}.name`, message: unknownKey(key) });
+    else if (!key.startsWith("state.") && !key.startsWith("query.") && !isDataKey(key)) issues.push({ path: `${path}.name`, message: unknownKey(key) });
     else issues.push({ path: `${path}.name`, message: `"${key}" does not hold an icon name${iconKeys.length ? `; use an icon key such as ${iconKeys.slice(0, 3).join(", ")}` : ""}` });
   } else if (typeof name === "string" && name) {
     known(name, "name");
@@ -611,13 +626,14 @@ export function validateManifest(manifest: unknown): Issue[] {
     for (const [path, key] of badKeys) issues.push({ path, message: unknownKey(key) });
   }
 
-  const { name, dataBindings, state, layout, widgets } = manifest as Record<string, unknown>;
+  const { name, dataBindings, state, queries, layout, widgets } = manifest as Record<string, unknown>;
   if (typeof name === "string" && name.length > 0 && /^[\p{Zs}\t]*$/u.test(name)) {
     issues.push({ path: "name", message: "must not be only whitespace" });
   }
   const scope: Scope = {
     declared: new Set(Array.isArray(dataBindings) ? dataBindings.filter((key) => typeof key === "string") : []),
     state: typeof state === "object" && state !== null && !Array.isArray(state) ? (state as Scope["state"]) : {},
+    queries: typeof queries === "object" && queries !== null && !Array.isArray(queries) ? (queries as Record<string, unknown>) : {},
     inputs: new Map(),
     allInputs: new Map(),
   };
@@ -630,6 +646,7 @@ export function validateManifest(manifest: unknown): Issue[] {
     if (kind !== "number" && (min !== undefined || max !== undefined)) issues.push({ path: `state.${stateName}`, message: "min and max are for number state only" });
     if (typeof min === "number" && typeof max === "number" && min > max) issues.push({ path: `state.${stateName}`, message: "min must not be above max" });
   }
+  for (const [queryName, query] of Object.entries(scope.queries).sort(([a], [b]) => (a < b ? -1 : 1))) issues.push(...patternIssues(queryName, query));
   checkWeb((manifest as Record<string, unknown>).web, issues);
   const fits = (node: unknown, path: string) => {
     const issue = oversized(node, path);

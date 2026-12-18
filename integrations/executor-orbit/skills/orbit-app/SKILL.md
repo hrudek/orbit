@@ -739,7 +739,7 @@ A Lock Screen set (no `background`, no colors):
 
 ## Manifest
 
-All fields except `summary`, `state` and `web` are required. `layout` is required for `formatVersion` 1 and optional for 2, which requires `web` unless the item is widget-only (no `web`, no `layout`, at least one widget). In a package, `orbit.json` holds the manifest without `id` and without `web.html`:
+All fields except `summary`, `state`, `queries` and `web` are required. `layout` is required for `formatVersion` 1 and optional for 2, which requires `web` unless the item is widget-only (no `web`, no `layout`, at least one widget). In a package, `orbit.json` holds the manifest without `id` and without `web.html`:
 
 - `formatVersion`: `1` (declarative layout), or `2` for a web app (`web` required; not allowed in 1) or a widget-only item (neither `web` nor `layout`).
 - `name`: shown in the list, the title bar and the widget picker; the `<Name>` of `Orbit · <Name>`.
@@ -750,6 +750,7 @@ All fields except `summary`, `state` and `web` are required. `layout` is require
 - `dataBindings`: every data key the layouts read, except `date.now`. `[]` when none. A web page that reads
   calendars or reminders lists `"calendar.today.count"` or `"reminders.open.count"`, so Orbit asks for access.
 - `state`: optional, values the app keeps on the phone (see [State and actions](#state-and-actions)).
+- `queries`: optional, lists the phone computes from its calendars (see [Queries](#queries)).
 - `web`: `{ bridgeVersion: 1, actions?, baseStyle? }`, see [3. The page](#3-the-page); the page itself is `ui/index.html`.
 - `layout`: the full-screen component. Optional for `formatVersion` 2.
 - `widgets`: `{}` or components for `systemSmall`, `systemMedium`, `systemLarge`,
@@ -873,6 +874,7 @@ characters and 32 levels deep.
 - Text: `weekdayName(n, style)`, `monthName(n, style)` (`long`, `short`, `narrow`; device language),
   `format(x, 'number')` (any [template format](#templates)), `text(x)`, `pad(n, width)`.
 - `has('key')`: whether the key or `state.<name>` has data (true for 0); the key goes into `dataBindings`.
+- `item('query', n, 'field')`: field of row `n` of a [query](#queries), `n` may be computed.
 
 A widget that reads the date redraws at midnight, with `hour()` every hour, with `minute()` every minute.
 `tools.orbit.validate` reports unknown functions and keys, wrong kinds and `index` outside a repeat.
@@ -889,6 +891,57 @@ parameter is a literal, `{"input": "<name>"}` (a `field`, `stepper` or `toggle` 
 `{"data": "<key>"}` (a declared data key or `state.<name>`). The phone asks the owner once per
 app and category before the first write, asks again before destructive actions, and checks
 every range. Prefer a `quickLog` per common amount plus a `health.undoLast` button for logging apps.
+
+## Queries
+
+When no fixed data key fits ("Lisa's shifts", "the next 8 appointments", "only the Arbeit calendar"),
+declare a query: the phone computes it offline in the app and the widget, and it needs no Orbit update.
+Up to 10 per manifest, named like state (`^[a-z][A-Za-z0-9]{0,31}$`); two apps may use the same name.
+
+`"source": "calendar"` lists events from today on, sorted by day, all-day events first, then by start:
+
+- `days` 1–60 (default 14): today and the days after it. `limit` 1–20 (default 8): rows.
+- `calendars`: names, any case (default all). `allDay`: `include` (default), `exclude`, `only`.
+- `titleMatches` / `titleExcludes`: a regular expression, any case, at most 200 characters, in the syntax
+  JavaScript and ICU share (groups, `|`, classes, `\d`, lookahead `(?= …)`).
+- `startsFrom`: `now` (default; events that have not ended, a running one included) or `today` (ended
+  ones of today too).
+
+Fields: `title`, `start`, `end` (dates), `allDay` (1/0), `days` (0 today, 1 tomorrow), `location`,
+`calendar`, `color` (`#RRGGBB`) and `match1`, the first capture group of `titleMatches` ("Früh" from
+"Früh 6:00 - 13:30 Uhr"). Read `query.<name>.count` (rows, at most `limit`), `query.<name>.total` (all
+matches) and `query.<name>.<n>.<field>` for `n` 1 to `limit`; in a repeat use
+`item('<name>', index + 1, '<field>')`. Query keys never go into `dataBindings`. `tools.orbit.preview`
+fills every row with sample values; pass `data` (such as `"query.shifts.1.title": "Nacht"`) to override.
+
+Shifts of one calendar, with the shift kind from the title:
+
+```json
+{
+  "queries": {
+    "shifts": {
+      "source": "calendar", "calendars": ["Lisa"], "days": 21, "limit": 4,
+      "titleMatches": "^(Früh|Spät|Nacht|Bereitschaft|[A-Z0-9]{2,4}(?= \\d))"
+    }
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack", "alignment": "leading", "spacing": 6,
+      "children": [
+        { "type": "text", "text": "Schichten", "style": "headline" },
+        { "type": "repeat", "count": "=query.shifts.count", "direction": "vertical", "spacing": 4, "alignment": "leading", "item": {
+          "type": "hstack", "spacing": 6, "children": [
+            { "type": "text", "style": "caption", "color": "secondary",
+              "text": "{=item('shifts', index + 1, 'days') == 0 ? 'Heute' : weekdayName(weekday(item('shifts', index + 1, 'start')), 'short')}" },
+            { "type": "text", "style": "subheadline", "lineLimit": 1, "minScale": 0.7, "text": "{=item('shifts', index + 1, 'match1')}" }
+          ]
+        } },
+        { "type": "text", "text": "Keine Schichten", "style": "caption", "when": "=query.shifts.count == 0" }
+      ]
+    }
+  }
+}
+```
 
 ## Actions
 

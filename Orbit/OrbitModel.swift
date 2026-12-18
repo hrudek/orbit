@@ -59,6 +59,7 @@ final class OrbitModel {
         steps.publish = { [weak self] points in self?.publish(points) }
         health.publish = { [weak self] points, answered in self?.publish(points, replacing: answered) }
         systemData.publish = { [weak self] sources in self?.publish(sources) }
+        systemData.apps = { [weak self] in self?.miniApps ?? [] }
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
         actions.healthWritten = { [weak self] spec, params in self?.healthWritten(spec, params) }
         actions.stateChanged = { _ in WidgetCenter.shared.reloadAllTimelines() }
@@ -158,6 +159,7 @@ final class OrbitModel {
         WidgetCenter.shared.reloadAllTimelines()
         sendToWatch()
         Task { await readHealth() }
+        if !demoMode { Task { await systemData.refresh() } }
         Task { await builds.checkArrivals() }
     }
 

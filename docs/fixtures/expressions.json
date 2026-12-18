@@ -2127,6 +2127,183 @@
    "expected": {
     "text": "1.000002"
    }
+  },
+  {
+   "expr": "=item('shifts', 1, 'title')",
+   "data": {
+    "query.shifts.1.title": {
+     "text": "Früh"
+    },
+    "query.shifts.2.title": {
+     "text": "Spät"
+    },
+    "query.shifts.1.start": {
+     "date": "2026-12-17T06:00:00+01:00"
+    },
+    "query.shifts.count": {
+     "number": 2
+    }
+   },
+   "expected": {
+    "text": "Früh"
+   }
+  },
+  {
+   "expr": "=item('shifts', index + 1, 'title')",
+   "data": {
+    "query.shifts.1.title": {
+     "text": "Früh"
+    },
+    "query.shifts.2.title": {
+     "text": "Spät"
+    },
+    "query.shifts.1.start": {
+     "date": "2026-12-17T06:00:00+01:00"
+    },
+    "query.shifts.count": {
+     "number": 2
+    }
+   },
+   "index": 1,
+   "expected": {
+    "text": "Spät"
+   }
+  },
+  {
+   "expr": "=item('shifts', index + 1, 'title')",
+   "data": {
+    "query.shifts.1.title": {
+     "text": "Früh"
+    },
+    "query.shifts.2.title": {
+     "text": "Spät"
+    },
+    "query.shifts.1.start": {
+     "date": "2026-12-17T06:00:00+01:00"
+    },
+    "query.shifts.count": {
+     "number": 2
+    }
+   },
+   "index": 2,
+   "expected": null
+  },
+  {
+   "expr": "=item('shifts', 1.5, 'title')",
+   "data": {
+    "query.shifts.1.title": {
+     "text": "Früh"
+    },
+    "query.shifts.2.title": {
+     "text": "Spät"
+    },
+    "query.shifts.1.start": {
+     "date": "2026-12-17T06:00:00+01:00"
+    },
+    "query.shifts.count": {
+     "number": 2
+    }
+   },
+   "expected": null
+  },
+  {
+   "expr": "=item('shifts', 0, 'title')",
+   "data": {
+    "query.shifts.1.title": {
+     "text": "Früh"
+    },
+    "query.shifts.2.title": {
+     "text": "Spät"
+    },
+    "query.shifts.1.start": {
+     "date": "2026-12-17T06:00:00+01:00"
+    },
+    "query.shifts.count": {
+     "number": 2
+    }
+   },
+   "expected": null
+  },
+  {
+   "expr": "=item(\"shifts\", 1, \"start\")",
+   "data": {
+    "query.shifts.1.title": {
+     "text": "Früh"
+    },
+    "query.shifts.2.title": {
+     "text": "Spät"
+    },
+    "query.shifts.1.start": {
+     "date": "2026-12-17T06:00:00+01:00"
+    },
+    "query.shifts.count": {
+     "number": 2
+    }
+   },
+   "expected": {
+    "date": "2026-12-17T06:00:00+01:00"
+   }
+  },
+  {
+   "expr": "=item('shifts', 1, 'title') ?? 'frei'",
+   "expected": {
+    "text": "frei"
+   }
+  },
+  {
+   "expr": "=query.shifts.count",
+   "data": {
+    "query.shifts.1.title": {
+     "text": "Früh"
+    },
+    "query.shifts.2.title": {
+     "text": "Spät"
+    },
+    "query.shifts.1.start": {
+     "date": "2026-12-17T06:00:00+01:00"
+    },
+    "query.shifts.count": {
+     "number": 2
+    }
+   },
+   "expected": {
+    "number": 2
+   }
+  },
+  {
+   "template": "{=item('shifts', 1, 'start'):time} {query.shifts.2.title}",
+   "data": {
+    "query.shifts.1.title": {
+     "text": "Früh"
+    },
+    "query.shifts.2.title": {
+     "text": "Spät"
+    },
+    "query.shifts.1.start": {
+     "date": "2026-12-17T06:00:00+01:00"
+    },
+    "query.shifts.count": {
+     "number": 2
+    }
+   },
+   "expected": {
+    "text": "06:00 Spät"
+   }
+  },
+  {
+   "expr": "=item('shifts', 1)",
+   "error": true,
+   "expected": null
+  },
+  {
+   "expr": "=item('shifts', 1, text(1))",
+   "error": true,
+   "expected": null
+  },
+  {
+   "expr": "=item('', 1, 'title')",
+   "error": true,
+   "expected": null
   }
  ]
 }

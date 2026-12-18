@@ -19,7 +19,10 @@ public struct WatchPayload: Equatable, Sendable {
         var apps = miniApps
         while true {
             let keys = Set(apps.flatMap(\.dataBindings))
-            let payload = WatchPayload(miniApps: apps, snapshot: DataSnapshot(points: snapshot.points.filter { keys.contains($0.key) }))
+            let queries = Set(apps.filter { $0.queries != nil }.map(\.id))
+            let payload = WatchPayload(miniApps: apps, snapshot: DataSnapshot(points: snapshot.points.filter {
+                keys.contains($0.key) || MiniAppQueries.app(ofStoredKey: $0.key).map(queries.contains) == true
+            }))
             if apps.isEmpty || payload.byteCount <= limit {
                 return (payload, miniApps.dropFirst(apps.count).map(\.name))
             }

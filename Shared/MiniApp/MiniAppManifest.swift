@@ -13,12 +13,14 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
     public var summary: String?
     public var dataBindings: [String]
     public var state: [String: MiniAppStateSpec]?
+    /// Lists computed on the device (revision 2.5), read as `query.<name>.…`; see `MiniAppQueries`.
+    public var queries: [String: MiniAppQuery]?
     public var layout: MiniAppNode
     public var widgets: MiniAppWidgets
     public var web: MiniAppWeb?
 
     enum CodingKeys: String, CodingKey {
-        case formatVersion, id, name, symbol, tint, version, summary, dataBindings, state, layout, widgets, web
+        case formatVersion, id, name, symbol, tint, version, summary, dataBindings, state, queries, layout, widgets, web
     }
 
     public init(from decoder: any Decoder) throws {
@@ -35,6 +37,7 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
         summary = container.lenient(String.self, forKey: .summary)
         dataBindings = container.lenient([String].self, forKey: .dataBindings) ?? []
         state = container.lenient([String: MiniAppStateSpec].self, forKey: .state)
+        queries = container.lenient([String: MiniAppQuery].self, forKey: .queries)
         if formatVersion >= Self.webFormatVersion {
             web = try container.decodeIfPresent(MiniAppWeb.self, forKey: .web)
             layout = try container.decodeIfPresent(MiniAppNode.self, forKey: .layout) ?? .empty
@@ -57,6 +60,7 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
         try container.encodeIfPresent(summary, forKey: .summary)
         try container.encode(dataBindings, forKey: .dataBindings)
         try container.encodeIfPresent(state, forKey: .state)
+        try container.encodeIfPresent(queries, forKey: .queries)
         if formatVersion < Self.webFormatVersion || layout != .empty {
             try container.encode(layout, forKey: .layout)
         }

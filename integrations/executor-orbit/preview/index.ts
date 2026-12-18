@@ -26,7 +26,7 @@ export const devices = {
 };
 type Device = keyof typeof devices;
 type Manifest = {
-  tint: string; name: string; symbol: string; state?: Parameters<typeof samples>[0];
+  tint: string; name: string; symbol: string; state?: Parameters<typeof samples>[0]; queries?: Record<string, unknown>;
   widgets: Partial<Record<Family, Node>> & { background?: Fill | { wallpaper: true; fallback?: Fill } };
 };
 
@@ -144,7 +144,7 @@ export function preview({ files, manifest, data, families, now, locale, device =
   if (!Object.hasOwn(devices, device)) issues.push({ path: "device", message: "expected max, standard or duo" });
   if (issues.length === 0) {
     const app = manifest as Manifest;
-    const values = samples(app.state, data as Data, now, locale);
+    const values = samples(app.state, data as Data, now, locale, app.queries);
     for (const family of Object.keys(sizes) as Family[]) {
       if (wanted ? wanted.includes(family) : app.widgets[family]) previews.push(render(app, family, values, device as Device));
     }
