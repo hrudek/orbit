@@ -1,6 +1,6 @@
 import catalog from "./catalog.json" with { type: "json" };
 import { evaluate, formatted, parse, parseTemplate, plainText, truthy, type Environment, type Value } from "../expression.js";
-import { fieldKind, querySamples } from "../queries.js";
+import { fieldKind, querySamples, queryUnit } from "../queries.js";
 
 type Binding = { kind: string; display?: string; symbol?: string };
 export const bindings: Record<string, Binding> = catalog.bindings;
@@ -87,7 +87,7 @@ function weatherDegrees(value: number, style: string, locale: string) {
 
 /** Text for a value like the app's DataContext.format; `key` is the data key whose own value it is. */
 export function formatValue(value: Value, style = "plain", locale = defaultLocale, timeZone = defaultTimeZone, key?: string): string {
-  const unit = key === undefined ? undefined : binding(key);
+  const unit = key === undefined ? undefined : binding(key) ?? queryUnit(key);
   if (typeof value === "number" && unit?.display === "temperature" && key!.startsWith("weather.") && ["plain", "number", "unit"].includes(style)) {
     return weatherDegrees(value, style, locale);
   }

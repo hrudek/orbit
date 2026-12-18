@@ -240,14 +240,8 @@ final class HealthReader: @unchecked Sendable {
 
     private func sleep(_ windows: HealthWindows) async -> [String: DataPoint] {
         let start = windows.calendar.date(byAdding: .day, value: -8, to: windows.todayStart) ?? windows.weekAgoStart
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: windows.now, options: [])
-        let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: predicate)],
-                                            sortDescriptors: [SortDescriptor(\.startDate)])
         do {
-            let samples = try await query.result(for: store).compactMap { sample in
-                SleepSample.Stage(rawValue: sample.value).map { SleepSample(start: sample.startDate, end: sample.endDate, stage: $0) }
-            }
-            return HealthAggregates.sleep(samples, windows: windows)
+            return HealthAggregates.sleep(try await sleepSamples(since: start, until: windows.now), windows: windows)
         } catch {
             Logger.orbit.error("Reading sleep failed: \(error.localizedDescription)")
             Self.failed(family: "sleep")
@@ -256,14 +250,6 @@ final class HealthReader: @unchecked Sendable {
     }
 
     private func workouts(_ windows: HealthWindows) async -> [String: DataPoint] {
-        let energy = HKQuantityType(.activeEnergyBurned)
-        func activeEnergy(_ workout: HKWorkout) -> Double {
-            workout.statistics(for: energy)?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
-        }
-        let distances = DataCatalog.healthTypes.filter { $0.id.hasPrefix("distance") }.compactMap { Self.sampleType(for: $0) as? HKQuantityType }
-        func distance(_ workout: HKWorkout) -> Double? {
-            distances.lazy.compactMap { workout.statistics(for: $0)?.sumQuantity()?.doubleValue(for: .meter()) }.first
-        }
         var points: [String: DataPoint] = [:]
         func set(_ field: WorkoutField, _ value: DataValue?, expiresAt: Date? = nil) {
             guard let value, let key = DataCatalog.key(for: .workout(field)) else { return }
@@ -283,14 +269,14 @@ final class HealthReader: @unchecked Sendable {
             set(.todayDuration, .number(today.map(\.duration).reduce(0, +)), expiresAt: windows.tomorrowStart)
             set(.weekCount, .number(Double(week.count)), expiresAt: weekEnd)
             set(.weekDuration, .number(week.map(\.duration).reduce(0, +)), expiresAt: weekEnd)
-            set(.weekActiveEnergy, .number(week.map(activeEnergy).reduce(0, +)), expiresAt: weekEnd)
+            set(.weekActiveEnergy, .number(week.map(Self.activeEnergy).reduce(0, +)), expiresAt: weekEnd)
             if let latest {
-                set(.lastType, .text(DataCatalog.workoutActivityNames[latest.workoutActivityType.rawValue] ?? "Training"))
+                set(.lastType, .text(Self.activityName(latest)))
                 set(.lastStart, .date(latest.startDate))
                 set(.lastEnd, .date(latest.endDate))
                 set(.lastDuration, .number(latest.duration))
-                set(.lastActiveEnergy, .number(activeEnergy(latest)))
-                set(.lastDistance, distance(latest).map(DataValue.number))
+                set(.lastActiveEnergy, .number(Self.activeEnergy(latest)))
+                set(.lastDistance, Self.distance(latest).map(DataValue.number))
             }
             return points
         } catch {

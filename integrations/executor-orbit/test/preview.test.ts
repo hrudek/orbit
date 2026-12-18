@@ -615,3 +615,22 @@ test("revision 2.5: queries get sample rows up to their limit, and data override
   assert.deepEqual(issues, []);
   assert.equal(previews.length, 1);
 });
+
+test("revision 2.5: health, workouts and sleep queries get plausible sample rows in the field's display", () => {
+  const queries = {
+    steps: { source: "health", type: "stepCount", bucket: "day" },
+    heart: { source: "health", type: "heartRate", aggregate: "max", days: 7 },
+    runs: { source: "workouts", activity: "running", limit: 2 },
+    sleep: { source: "sleep", nights: 3 },
+  };
+  const data = samples({}, {}, "2026-12-18T09:00:00+01:00", "de-DE", queries);
+  assert.equal(data["query.steps.count"], 7);
+  assert.equal(data["query.steps.7.date"], "2026-12-18T00:00:00.000Z");
+  assert.equal(data["query.steps.value"], [1, 2, 3, 4, 5, 6, 7].reduce((sum, slot) => sum + (data[`query.steps.${slot}.value`] as number), 0));
+  assert.equal(data["query.heart.count"], 1);
+  assert.equal(data["query.heart.value"], data["query.heart.1.value"]);
+  assert.deepEqual([data["query.runs.1.type"], data["query.runs.2.type"]], ["Running", "Running"]);
+  assert.equal(data["query.sleep.count"], 3);
+  assert.match(template(data, "{query.runs.1.distance:unit}"), /^\d+,\d+\s+km$/);
+  assert.match(template(data, "{query.sleep.3.asleep:unit}"), /^\d+ Std\., \d+ Min\.$/);
+});

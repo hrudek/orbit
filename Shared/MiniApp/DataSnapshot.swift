@@ -166,7 +166,7 @@ public struct DataContext: Sendable {
             }
             return self.format(.number(degrees), as: format)
         }
-        return self.format(value, as: format, display: binding?.display, symbol: binding?.symbol)
+        return self.format(value, as: format, display: binding?.display ?? MiniAppQueries.display(of: key), symbol: binding?.symbol)
     }
 
     public func format(_ value: DataValue, as format: MiniAppValueFormat?, display: DataDisplay? = nil, symbol: String? = nil) -> String {
