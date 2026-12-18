@@ -34,11 +34,7 @@ struct OrbitRoot: View {
             }
         }
         .onOpenURL { url in
-            if let link = OrbitShared.linkToOpen(in: url) {
-                UIApplication.shared.open(link)
-            } else {
-                route { $0.open(url) }
-            }
+            route { $0.open(url) }
         }
         .onAppIntentExecution(OpenOrbitAppIntent.self) { intent in
             route { $0.openApp(intent.target.id) }

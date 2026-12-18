@@ -361,8 +361,9 @@ Calendar app at an event's start (iOS has no link to one event):
 ```
 
 `"link": "=calendarURL(calendar.next.start)"` does the same for `calendar.next`, `calendar.upcoming1` and the
-other event keys. The tap opens Orbit, which opens the link. `link` works only in `widgets`; in `layout` use a
-[button](#interactive-components) with `system.openURL`. Older apps ignore it.
+other event keys. The tap opens the link in its app, such as Calendar, without opening Orbit. `link` works
+only in `widgets`; in `layout` use a [button](#interactive-components) with `system.openURL`. Older apps ignore
+it.
 
 What a tap on a widget does:
 

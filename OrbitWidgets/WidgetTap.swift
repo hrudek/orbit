@@ -16,8 +16,9 @@ struct RefreshWidgetIntent: AppIntent {
 }
 
 /// What a tap on the widget does. Medium and larger Home Screen widgets open a tapped component's `link` and
-/// refresh anywhere else; a small one opens its first drawn link, else refreshes. Lock Screen widgets and
-/// complications take no buttons, so they open the app.
+/// refresh anywhere else; a small one opens its first drawn link, else refreshes. Links open through
+/// `OpenLinkIntent`, so Orbit stays closed. Lock Screen widgets and complications take no buttons, so they open
+/// the app.
 struct WidgetTap: ViewModifier {
     let manifest: MiniAppManifest
     let family: MiniAppWidgetFamily
@@ -27,19 +28,29 @@ struct WidgetTap: ViewModifier {
     func body(content: Content) -> some View {
         if family.isAccessory {
             content.widgetURL(OrbitShared.miniAppURL(id: manifest.id))
-        } else if family == .systemSmall, let link = manifest.widgets.layout(for: family)?.firstLink(in: context) {
-            content.widgetURL(OrbitShared.openURL(for: link))
         } else {
-            // Out over the content margins, so a tap at the widget's edge refreshes too instead of opening Orbit.
-            Button(intent: RefreshWidgetIntent()) {
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(margins)
-                    .contentShape(Rectangle())
+            #if os(iOS)
+            if family == .systemSmall, let link = manifest.widgets.layout(for: family)?.firstLink(in: context) {
+                wholeWidget(content, intent: OpenLinkIntent(url: link))
+            } else {
+                wholeWidget(content, intent: RefreshWidgetIntent())
             }
-            .buttonStyle(Unstyled())
-            .padding(EdgeInsets(top: -margins.top, leading: -margins.leading, bottom: -margins.bottom, trailing: -margins.trailing))
+            #else
+            wholeWidget(content, intent: RefreshWidgetIntent())
+            #endif
         }
+    }
+
+    /// Out over the content margins, so a tap at the widget's edge runs the intent too instead of opening Orbit.
+    private func wholeWidget(_ content: Content, intent: some AppIntent) -> some View {
+        Button(intent: intent) {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(margins)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(Unstyled())
+        .padding(EdgeInsets(top: -margins.top, leading: -margins.leading, bottom: -margins.bottom, trailing: -margins.trailing))
     }
 }
 

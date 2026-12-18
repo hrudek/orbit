@@ -38,5 +38,16 @@ struct MiniAppRendererTests {
         let choice = #"{"type": "switch", "value": "weather.condition", "cases": {"Rain": {"type": "text", "text": "a", "layoutPriority": 5}}}"#
         #expect(try priorities(choice) == [5])
     }
+
+    #if os(iOS)
+    @Test func widgetLinksOpenThemselvesNotOrbit() async throws {
+        let calendar = try #require(URL(string: "calshow:819102615"))
+        #expect(OpenLinkIntent.openAppWhenRun == false)
+        _ = try await OpenLinkIntent(url: calendar).perform()
+        await #expect(throws: URLError.self) {
+            _ = try await OpenLinkIntent(url: URL(string: "javascript:alert(1)")!).perform()
+        }
+    }
+    #endif
 }
 #endif

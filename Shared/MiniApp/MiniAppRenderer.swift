@@ -1,5 +1,8 @@
 #if canImport(SwiftUI)
 import SwiftUI
+#if os(iOS)
+import AppIntents
+#endif
 #if canImport(WidgetKit)
 import WidgetKit
 #endif
@@ -586,8 +589,13 @@ extension View {
 
     @ViewBuilder fileprivate func link(_ url: URL?) -> some View {
         if let url {
-            Link(destination: OrbitShared.openURL(for: url)) { self }
+            #if os(iOS)
+            Button(intent: OpenLinkIntent(url: url)) { self }
                 .buttonStyle(.plain)
+            #else
+            Link(destination: url) { self }
+                .buttonStyle(.plain)
+            #endif
         } else {
             self
         }
