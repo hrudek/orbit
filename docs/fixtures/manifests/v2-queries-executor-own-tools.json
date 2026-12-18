@@ -1,0 +1,32 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-queries",
+  "name": "Fixture",
+  "symbol": "envelope",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "mails": {
+      "source": "executor",
+      "path": "tools.executor.apps.list",
+      "input": {
+        "max": 5
+      },
+      "rows": "messages",
+      "fields": {
+        "subject": "subject",
+        "sender": "from.name",
+        "received": "date"
+      },
+      "limit": 3,
+      "refreshMinutes": 15
+    }
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "text",
+      "text": "{query.mails.count}"
+    }
+  }
+}

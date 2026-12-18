@@ -1,0 +1,20 @@
+{
+  "$comment": "Texts in an executor query's result that read as dates: YYYY-MM-DDTHH:MM:SS, an optional fraction, then Z or ±HH:MM. date is the instant in UTC with milliseconds, null for a text. Shared by OrbitTests/ExecutorQueryTests.swift and integrations/executor-orbit/test/preview.test.ts.",
+  "cases": [
+    { "text": "2026-12-18T09:30:00Z", "date": "2026-12-18T09:30:00.000Z" },
+    { "text": "2026-12-18T09:30:00.250Z", "date": "2026-12-18T09:30:00.250Z" },
+    { "text": "2026-12-18T10:30:00+01:00", "date": "2026-12-18T09:30:00.000Z" },
+    { "text": "2026-12-18T10:30:00.5+01:00", "date": "2026-12-18T09:30:00.500Z" },
+    { "text": "2026-12-18T09:30:00-05:30", "date": "2026-12-18T15:00:00.000Z" },
+    { "text": "2026-12-18T09:30Z", "date": null },
+    { "text": "2026-12-18T09:30:00", "date": null },
+    { "text": "2026-12-18T09:30:00+0100", "date": null },
+    { "text": "2026-12-18T09:30:00.Z", "date": null },
+    { "text": "2026-12-18", "date": null },
+    { "text": "2026-12-18 09:30:00Z", "date": null },
+    { "text": "2026-12-18t09:30:00z", "date": null },
+    { "text": " 2026-12-18T09:30:00Z", "date": null },
+    { "text": "2026-13-18T09:30:00Z", "date": null },
+    { "text": "Thu, 18 Dec 2026 09:30:00 +0000", "date": null }
+  ]
+}

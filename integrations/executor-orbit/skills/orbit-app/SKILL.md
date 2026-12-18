@@ -910,6 +910,7 @@ Sources, one per `source`; each source's parameters, fields and more examples ar
 - `health`: one Health type's value over the last days, or per day or week (`type`, `aggregate`, `days`, `bucket`).
 - `workouts`: workouts of the last days, newest first (`days`, `activity`, `limit`).
 - `sleep`: one row per night, oldest first (`nights`).
+- `executor`: an Executor tool's result, fetched by the app, shown offline (`path`, `input`, `rows`, `fields`).
 
 Title filters (`titleStartsWith`, `titleContains`, `titleExcludes`) are lists of plain texts, no regular
 expressions; field `matched` is the entry that matched.
@@ -946,6 +947,7 @@ Shifts of one calendar, with the shift kind from the title:
   }
 }
 ```
+
 ## Actions
 
 Every action id with its parameters, ranges and permission category, and what is not possible, is in

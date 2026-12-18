@@ -5,8 +5,13 @@ import type { Type } from "./expression.js";
 type Kind = "number" | "text" | "date";
 type Row = Record<string, string | number>;
 type Problem = { param: string; message: string };
+type Found = { kind?: Kind; issue?: string };
 type Source = {
   fields: Record<string, Kind>;
+  /** A row field's kind (none: known once the rows are read) or what is wrong with it; default: `fields`. */
+  field?: (query: Query, field: string) => Found;
+  /** query.<name>.<value> not in `summary`; without it a source has none. */
+  value?: (query: Query, value: string) => Found;
   /** Values of the whole query, query.<name>.<field>. */
   summary?: Record<string, Kind>;
   /** What `unit` shows a field as, as MiniAppQueries.fieldDisplays. */
@@ -14,8 +19,8 @@ type Source = {
   limit: (query: Query) => number;
   /** What the schema cannot check, as the source's init(params:) in Swift reports it. */
   issues?: (query: Query) => Problem[];
-  /** Plausible rows for the preview's sample data, `limit` of them. */
-  samples: (query: Query, now: string, limit: number) => { rows: Row[]; total: number; summary?: Row };
+  /** Plausible rows for the preview's sample data, `limit` of them; `filled`: the slots the preview's data fills. */
+  samples: (query: Query, now: string, limit: number, filled: number) => { rows: Row[]; total: number; summary?: Row };
 };
 export type Query = Record<string, unknown>;
 
@@ -100,7 +105,38 @@ export const sources: Record<string, Source> = {
     limit: (query) => numberOr(query.limit, 8),
     samples: bySlot(birthdaySample),
   },
+  executor: {
+    fields: {},
+    field: executorField,
+    summary: { updated: "date", error: "text" },
+    value: (query, value) =>
+      query.rows !== undefined ? { issue: "a query with rows has only count, total, updated and error besides its rows" } : executorField(query, value),
+    limit: (query) => numberOr(query.limit, 10),
+    issues: ({ path, input, fields }) => [
+      ...(typeof path === "string" && /^tools(\.executor\.|\["executor"\])/.test(path) ? [{ param: "path", message: "cannot call Executor's own tools (tools.executor.*)" }] : []),
+      ...(input && new TextEncoder().encode(JSON.stringify(input)).length > 4096 ? [{ param: "input", message: "must be at most 4096 bytes as JSON" }] : []),
+      ...Object.keys(fields && typeof fields === "object" ? fields : {}).filter((field) => ["count", "total", "updated", "error"].includes(field))
+        .map((field) => ({ param: "fields", message: `"${field}" is not a field name: not count, total, updated or error` })),
+    ],
+    samples: executorSamples,
+  },
 };
+
+const fieldName = /^[a-z][A-Za-z0-9]{0,31}$/;
+function executorField(query: Query, field: string): Found {
+  const fields = query.fields;
+  if (fields && typeof fields === "object") {
+    return Object.hasOwn(fields, field) ? {} : { issue: `this query's fields are ${Object.keys(fields).sort().join(", ")}` };
+  }
+  return fieldName.test(field) ? {} : { issue: `"${field}" is not a field name: letters and digits, starting with a small letter` };
+}
+
+/** The kind Orbit gives an executor result's value, as ExecutorQuery.dataValue: docs/fixtures/executor-dates.json checks the dates on both sides. */
+export function inferKind(value: unknown): Kind {
+  if (typeof value === "number") return "number";
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value))
+    ? "date" : "text";
+}
 
 export const sourceOf = (query: unknown): Source | undefined => {
   const name = (query as Query | null)?.source;
@@ -173,18 +209,28 @@ export function queryType(key: string, queries: Record<string, unknown>): { type
   if (parts.length === 3 && (slot === "count" || slot === "total")) return { type: "number", kind: "number" };
   const summary = sourceOf(queries[name])?.summary;
   if (parts.length === 3 && summary && Object.hasOwn(summary, slot)) return { type: summary[slot], kind: summary[slot] };
+  if (parts.length === 3 && !/^[+-]?\d+$/.test(slot)) {
+    const source = sourceOf(queries[name]);
+    if (!source) return { type: "any" };
+    if (!source.value) return { type: "any", issue: shape(key) };
+    return found(key, source.value(queries[name] as Query, slot));
+  }
   if (parts.length !== 4 || !/^[1-9][0-9]*$/.test(slot)) return { type: "any", issue: shape(key) };
   const query = queries[name] as Query;
   const source = sourceOf(query);
   if (!source) return { type: "any" };
   const limit = limitOf(query);
   if (Number(slot) > limit) return { type: "any", issue: `"${key}": query "${name}" has slots 1 to ${limit} (its limit)` };
+  if (source.field) return found(key, source.field(query, field));
   if (!Object.hasOwn(source.fields, field)) {
     return { type: "any", issue: `"${key}": ${query.source} queries have no field "${field}"; use one of ${Object.keys(source.fields).sort().join(", ")}` };
   }
   const kind = source.fields[field];
   return { type: kind, kind };
 }
+
+const found = (key: string, { kind, issue }: Found): { type: Type; kind?: Kind; issue?: string } =>
+  issue ? { type: "any", issue: `"${key}": ${issue}` } : { type: kind ?? "any", kind };
 
 /** The kind of a query field, for sample data; field names keep one kind across sources. */
 export function fieldKind(key: string): Kind | undefined {
@@ -335,11 +381,26 @@ function birthdaySample(query: Query, slot: number, day: Date): Row {
   return { name: sampleNames[(slot - 1) % sampleNames.length], date: new Date(day.getTime() + days * dayMs).toISOString(), days, age: 30 + slot * 4 };
 }
 
+/**
+ * Sample values for an executor query: its `fields` as "<field> <n>" in every slot up to the limit, or as many empty
+ * slots as the preview's data fills when it has no fields; the real values come from that data.
+ */
+function executorSamples(query: Query, now: string, limit: number, filled: number) {
+  const fields = query.fields && typeof query.fields === "object" ? Object.keys(query.fields) : [];
+  const rows: Row[] = Array.from({ length: fields.length ? limit : filled }, (_, index) =>
+    Object.fromEntries(fields.map((field) => [field, `${field} ${index + 1}`])));
+  return { rows, total: rows.length, summary: { updated: now } };
+}
+
 /** Plausible rows for a query, as the preview's sample data: every slot up to the limit filled. */
-export function querySamples(name: string, query: unknown, now: string): Record<string, string | number> {
+export function querySamples(name: string, query: unknown, now: string, data: Record<string, unknown> = {}): Record<string, string | number> {
   const source = sourceOf(query);
   if (!source) return {};
-  const { rows, total, summary } = source.samples(query as Query, now, limitOf(query as Query));
+  const limit = limitOf(query as Query);
+  const filled = Math.max(0, ...Object.keys(data).map((key) => key.split("."))
+    .filter((parts) => parts.length === 4 && parts[0] === "query" && parts[1] === name).map((parts) => Number(parts[2]))
+    .filter((slot) => Number.isInteger(slot) && slot >= 1 && slot <= limit));
+  const { rows, total, summary } = source.samples(query as Query, now, limit, filled);
   const values: Record<string, string | number> = { [`query.${name}.count`]: rows.length, [`query.${name}.total`]: total };
   for (const [field, value] of Object.entries(summary ?? {})) values[`query.${name}.${field}`] = value;
   rows.forEach((row, index) => {
