@@ -10,8 +10,8 @@ extension ActionCatalog {
     public static let perActionPerMinute = 12
     public static let textLength = 500
     public static let listLength = 100
-    /// Schemes `system.openURL` opens; the schema requires a literal link to match `^(https|http|mailto|tel|sms|maps|orbit|calshow):`.
-    public static let urlSchemes: Set<String> = ["https", "http", "mailto", "tel", "sms", "maps", "orbit", "calshow"]
+    /// Schemes `system.openURL` opens; the schema requires a literal link to match `^(https|http|mailto|tel|sms|maps|orbit|calshow|weather):`.
+    public static let urlSchemes: Set<String> = ["https", "http", "mailto", "tel", "sms", "maps", "orbit", "calshow", "weather"]
 
     public static let categories: [ActionCategoryInfo] = [
         ActionCategoryInfo(category: .health, title: "Health", symbol: "heart.fill", needsGrant: true, permission: "Health: write access, asked per data type the first time an action saves it."),

@@ -350,9 +350,10 @@ A week strip from Monday: `"count": 7`, the day `{=day(addDays(today(), index + 
 ### Links
 
 In a Home Screen widget, `link` (revision 2.6) on any component opens a link when that component is tapped:
-a link starting with https:, http:, mailto:, tel:, sms:, maps:, orbit: or calshow:, at most 2000 characters,
-or an [expression](#expressions) that computes one. Its usual value is `calendarURL(d)`, which opens the
-Calendar app at an event's start (iOS has no link to one event):
+a link starting with https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow: or weather:, at most 2000
+characters, or an [expression](#expressions) that computes one. `"link": "weather://"` opens the Weather app.
+Its usual value is `calendarURL(d)`, which opens the Calendar app at an event's start (iOS has no link to one
+event):
 
 ```json
 { "type": "repeat", "count": "=query.events.count", "direction": "vertical",
@@ -361,8 +362,9 @@ Calendar app at an event's start (iOS has no link to one event):
 ```
 
 `"link": "=calendarURL(calendar.next.start)"` does the same for `calendar.next`, `calendar.upcoming1` and the
-other event keys. The tap opens Orbit, which opens the link. `link` works only in `widgets`; in `layout` use a
-[button](#interactive-components) with `system.openURL`. Older apps ignore it.
+other event keys. The tap opens the link in its app, such as Calendar, without opening Orbit. `link` works
+only in `widgets`; in `layout` use a [button](#interactive-components) with `system.openURL`. Older apps ignore
+it.
 
 What a tap on a widget does:
 
@@ -1602,7 +1604,7 @@ Needs the owner's grant for this app. None from iOS; Orbit asks before an app op
 
 | Action | Parameters | |
 |---|---|---|
-| `system.openURL` | **`url`**: text ≤ 2000, a link. A link starting with https:, http:, mailto:, tel:, sms:, maps:, orbit: or calshow: (Calendar at a date, see calendarURL). Shortcuts go through system.runShortcut. | Open link |
+| `system.openURL` | **`url`**: text ≤ 2000, a link. A link starting with https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow: (Calendar at a date, see calendarURL) or weather: (weather:// opens the Weather app). Shortcuts go through system.runShortcut. | Open link |
 | `system.runShortcut` | **`name`**: text ≤ 100. The shortcut's name.<br>`input`: text ≤ 500. Optional text passed as input. | Run shortcut |
 
 ### This app

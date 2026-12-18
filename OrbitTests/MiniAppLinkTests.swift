@@ -24,6 +24,7 @@ struct MiniAppLinkTests {
 
     @Test func opensOnlyTheSchemesOpenURLOpens() {
         #expect(MiniAppLink.allowed("calshow:819102615")?.absoluteString == "calshow:819102615")
+        #expect(MiniAppLink.allowed("weather://")?.absoluteString == "weather://")
         #expect(MiniAppLink.allowed("https://example.com/a?b=c") != nil)
         #expect(MiniAppLink.allowed(" tel:+4912345 ") != nil)
         #expect(MiniAppLink.allowed("javascript:alert(1)") == nil)
@@ -52,17 +53,5 @@ struct MiniAppLinkTests {
         ]}
         """#)
         #expect(layout.firstLink(in: DataContext(snapshot: DataSnapshot()))?.absoluteString == "calshow:1")
-    }
-
-    @Test func widgetLinksRoundTripThroughOrbit() throws {
-        let link = try #require(URL(string: "https://example.com/a?b=c&d=e#f"))
-        let wrapped = OrbitShared.openURL(for: link)
-        #expect(wrapped.scheme == "orbit" && wrapped.host() == "open")
-        #expect(OrbitShared.linkToOpen(in: wrapped) == link)
-        let calendar = try #require(URL(string: "calshow:819102615"))
-        #expect(OrbitShared.linkToOpen(in: OrbitShared.openURL(for: calendar)) == calendar)
-        #expect(OrbitShared.linkToOpen(in: URL(string: "orbit://open?url=javascript%3Aalert(1)")!) == nil)
-        #expect(OrbitShared.linkToOpen(in: URL(string: "orbit://miniapp/x")!) == nil)
-        #expect(OrbitRoute(url: wrapped) == nil)
     }
 }

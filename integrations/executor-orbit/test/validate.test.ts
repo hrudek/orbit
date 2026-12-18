@@ -235,6 +235,7 @@ test("accepts only allowed link schemes, like the app", () => {
   const link = (url: string) => withActions({ type: "button", title: "Open", actions: [{ action: "system.openURL", params: { url } }] });
   assert.deepEqual(link("https://example.com/a"), []);
   assert.deepEqual(link("mailto:me@example.com"), []);
+  assert.deepEqual(link("weather://"), []);
   for (const url of ["shortcuts://run-shortcut?name=x", "ftp://example.com", "javascript:alert(1)", "HTTPS://example.com"]) {
     assert.ok(link(url).some((issue) => issue.path.startsWith("layout.children[4].actions[0].params.url")), url);
   }
