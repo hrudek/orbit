@@ -24,6 +24,7 @@ struct MiniAppLinkTests {
 
     @Test func opensOnlyTheSchemesOpenURLOpens() {
         #expect(MiniAppLink.allowed("calshow:819102615")?.absoluteString == "calshow:819102615")
+        #expect(MiniAppLink.allowed("weather://")?.absoluteString == "weather://")
         #expect(MiniAppLink.allowed("https://example.com/a?b=c") != nil)
         #expect(MiniAppLink.allowed(" tel:+4912345 ") != nil)
         #expect(MiniAppLink.allowed("javascript:alert(1)") == nil)

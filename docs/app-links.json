@@ -983,16 +983,23 @@
       "hasIosApp": true,
       "bundleId": "com.apple.weather",
       "schemes": [],
-      "unverifiedSchemes": [],
+      "unverifiedSchemes": [
+        "weather"
+      ],
       "universalLinkDomains": [],
-      "deepLinks": [],
+      "deepLinks": [
+        {
+          "purpose": "Open Weather",
+          "url": "weather://"
+        }
+      ],
       "shortcutsFallback": "'Open App' > Weather.",
       "confidence": "low",
       "sources": [
         "https://support.apple.com/guide/shortcuts/welcome/ios"
       ],
       "verifiedAt": "2026-12-13",
-      "notes": "No scheme verified; use Open App."
+      "notes": "weather:// opens Weather; only community sources document it."
     },
     {
       "id": "clock",

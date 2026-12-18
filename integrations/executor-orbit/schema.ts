@@ -1391,11 +1391,11 @@ export const manifestSchema = {
       }
     },
     "link": {
-      "description": "Revision 2.6: in a Home Screen widget, a tap on the component opens this link (https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow:), or the link an expression computes, such as \"=calendarURL(calendar.next.start)\". See Links in docs/miniapp-format.md.",
+      "description": "Revision 2.6: in a Home Screen widget, a tap on the component opens this link (https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow:, weather:), or the link an expression computes, such as \"=calendarURL(calendar.next.start)\". See Links in docs/miniapp-format.md.",
       "anyOf": [
         {
           "type": "string",
-          "pattern": "^(https|http|mailto|tel|sms|maps|orbit|calshow):",
+          "pattern": "^(https|http|mailto|tel|sms|maps|orbit|calshow|weather):",
           "maxLength": 2000
         },
         {
@@ -4440,7 +4440,7 @@ export const manifestSchema = {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 2000,
-                        "pattern": "^(https|http|mailto|tel|sms|maps|orbit|calshow):"
+                        "pattern": "^(https|http|mailto|tel|sms|maps|orbit|calshow|weather):"
                       },
                       {
                         "$ref": "#/$defs/paramRef"
