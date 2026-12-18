@@ -44,7 +44,7 @@ struct SelectMiniAppIntent: WidgetConfigurationIntent {
 
 struct MiniAppEntity: AppEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "App" }
-    static var defaultQuery: MiniAppQuery { MiniAppQuery() }
+    static var defaultQuery: MiniAppEntityQuery { MiniAppEntityQuery() }
 
     let id: String
     let name: String
@@ -65,7 +65,7 @@ struct MiniAppEntity: AppEntity {
     }
 }
 
-struct MiniAppQuery: EntityQuery {
+struct MiniAppEntityQuery: EntityQuery {
     func entities(for identifiers: [MiniAppEntity.ID]) async throws -> [MiniAppEntity] {
         MiniAppPicker.options(for: identifiers, in: MiniAppCatalog.load(), placeholderName: MiniAppCatalog.placeholderName)
             .map(MiniAppEntity.init)
@@ -125,7 +125,7 @@ struct MiniAppProvider: AppIntentTimelineProvider {
         let now = Date.now
         let manifest = MiniAppCatalog.manifest(for: configuration)
         let stored = await WidgetData.snapshot(for: manifest, stored: SnapshotStore.shared.load(), at: now)
-        var snapshot = await WidgetSystemData.entries(for: WidgetSystemData.sources(of: manifest), stored: stored, at: now)[0].1
+        var snapshot = await WidgetSystemData.entries(for: manifest, stored: stored, at: now)[0].1
         if context.isPreview, snapshot.points.isEmpty {
             snapshot.merge(DataSnapshot.steps(6_843, at: now))
         }
@@ -142,7 +142,7 @@ struct MiniAppProvider: AppIntentTimelineProvider {
         let wallpaper = MiniAppCatalog.wallpaper(for: configuration, manifest: manifest, family: context.family)
         let clock = manifest.map { WidgetClock.clock(of: $0.widgets) } ?? .none
         let clockDates = WidgetClock.dates(for: clock, after: now, before: midnight, calendar: .current) + [midnight]
-        let entries = WidgetClock.entries(await WidgetSystemData.entries(for: sources, stored: stored, at: now), adding: clockDates)
+        let entries = WidgetClock.entries(await WidgetSystemData.entries(for: manifest, stored: stored, at: now), adding: clockDates)
             .map { MiniAppEntry(date: $0.0, manifest: manifest, snapshot: $0.1, wallpaper: wallpaper) }
         let hourly = WidgetData.readsHealth(manifest) || !sources.isEmpty
         let nextHour = Calendar.current.dateInterval(of: .hour, for: now)?.end ?? now.addingTimeInterval(60 * 60)

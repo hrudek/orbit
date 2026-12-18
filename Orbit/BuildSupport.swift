@@ -18,7 +18,7 @@ extension OrbitModel {
         builds.missingAccess = { [weak self] manifest in
             guard let self, !demoMode else { return [] }
             await permissions.refresh()
-            let needed = Set(manifest.dataBindings.compactMap(ChatData.permission(for:)))
+            let needed = Set(manifest.dataBindings.compactMap(ChatData.permission(for:))).union(manifest.queryPermissions)
             return Permission.allCases.filter { needed.contains($0) && !(permissions.access[$0]?.allowsReading ?? true) }
         }
         builds.beginBackgroundWork = { title, expired in

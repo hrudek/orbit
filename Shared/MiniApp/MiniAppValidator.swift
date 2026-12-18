@@ -37,7 +37,9 @@ public enum MiniAppValidator {
         }
         let state = manifest.state ?? [:]
         checkState(state, into: &issues)
-        var scope = Scope(declared: Set(manifest.dataBindings), state: state, inputs: [:])
+        let queries = (manifest.queries ?? [:]).mapValues(MiniAppQueries.parse)
+        checkQueries(queries, into: &issues)
+        var scope = Scope(declared: Set(manifest.dataBindings), state: state, inputs: [:], queries: queries)
         func fits(_ node: MiniAppNode, _ path: String) -> Bool {
             guard let issue = oversized(node, path: path) else { return true }
             issues.append(issue)
@@ -189,6 +191,7 @@ public enum MiniAppValidator {
         var declared: Set<String>
         var state: [String: MiniAppStateSpec]
         var inputs: [String: InputKind]
+        var queries: [String: Result<any QuerySource, QueryProblems>] = [:]
         var allInputs: [String: InputKind] = [:]
         /// The inputs of the children of the component being checked, by the UTF-8 bytes of their `when`: siblings with
         /// the same `when` are drawn together.
@@ -202,13 +205,28 @@ public enum MiniAppValidator {
                 guard let kind = stateKind(key) else { return (.any, "\"\(key)\" is not declared in state") }
                 return (kind == .number ? .number : .text, nil)
             }
+            if key.hasPrefix(MiniAppQueries.prefix) {
+                let (kind, issue) = queryKind(key)
+                return (kind.map(Self.valueType) ?? .any, issue)
+            }
             guard let kind = DataCatalog.binding(for: key)?.kind else { return (.any, "unknown data key \"\(key)\"") }
-            let type: MiniAppExpression.ValueType = switch kind {
+            return (Self.valueType(kind), declared.contains(key) || key == DataKey.dateNow ? nil : "\"\(key)\" is missing from dataBindings")
+        }
+
+        static func valueType(_ kind: DataKey.Kind) -> MiniAppExpression.ValueType {
+            switch kind {
             case .number: .number
             case .date: .date
             case .text: .text
             }
-            return (type, declared.contains(key) || key == DataKey.dateNow ? nil : "\"\(key)\" is missing from dataBindings")
+        }
+
+        /// The kind of a `query.…` key (nil when its query's parameters are invalid) and what is wrong with it.
+        func queryKind(_ key: String) -> (kind: DataKey.Kind?, issue: String?) {
+            switch MiniAppQueries.kind(of: key, in: queries) {
+            case .success(let kind): (kind, nil)
+            case .failure(let problem): (nil, problem.message)
+            }
         }
 
         func stateKind(_ key: String) -> DataKey.Kind? {
@@ -216,6 +234,19 @@ public enum MiniAppValidator {
             guard parts.first == "state", parts.count == 2 || parts.count == 3, let spec = state[parts[1]] else { return nil }
             if parts.count == 3 { return parts[2] == "count" && spec.kind == .list ? .number : nil }
             return spec.kind == .text || spec.kind == .list ? .text : .number
+        }
+    }
+
+    private static func checkQueries(_ queries: [String: Result<any QuerySource, QueryProblems>], into issues: inout [Issue]) {
+        if queries.count > MiniAppQueries.maxQueries {
+            issues.append(Issue(path: "queries", message: "at most \(MiniAppQueries.maxQueries) queries"))
+        }
+        for (name, parsed) in queries.sorted(by: { $0.key < $1.key }) {
+            let path = "queries.\(name)"
+            if !isValidName(name) { issues.append(Issue(path: path, message: "name must match ^[a-z][A-Za-z0-9]{0,31}$")) }
+            if case .failure(let failure) = parsed {
+                issues += failure.problems.map { Issue(path: $0.param.isEmpty ? path : "\(path).\($0.param)", message: $0.message) }
+            }
         }
     }
 
@@ -299,6 +330,14 @@ public enum MiniAppValidator {
                 }
                 return
             }
+            if key.hasPrefix(MiniAppQueries.prefix) {
+                let (kind, issue) = scope.queryKind(key)
+                if let issue { issues.append(Issue(path: "\(path).\(field)", message: issue)) }
+                if numeric, let kind, kind != .number {
+                    issues.append(Issue(path: "\(path).\(field)", message: "\"\(key)\" is not a number"))
+                }
+                return
+            }
             guard let kind = DataCatalog.binding(for: key)?.kind else {
                 issues.append(Issue(path: "\(path).\(field)", message: "unknown data key \"\(key)\""))
                 return
@@ -362,7 +401,7 @@ public enum MiniAppValidator {
             let found = DataCatalog.binding(for: key)
             if found?.isSymbolName == true {
                 binding(key, "name", numeric: false)
-            } else if found == nil, !key.hasPrefix("state.") {
+            } else if found == nil, !key.hasPrefix("state."), !key.hasPrefix(MiniAppQueries.prefix) {
                 issues.append(Issue(path: "\(path).name", message: "unknown data key \"\(key)\""))
             } else {
                 let keys = DataCatalog.symbolNameKeys.prefix(3).joined(separator: ", ")
@@ -378,7 +417,7 @@ public enum MiniAppValidator {
             let found = DataCatalog.binding(for: key)
             if found?.isIconName == true {
                 binding(key, "name", numeric: false)
-            } else if found == nil, !key.hasPrefix("state.") {
+            } else if found == nil, !key.hasPrefix("state."), !key.hasPrefix(MiniAppQueries.prefix) {
                 issues.append(Issue(path: "\(path).name", message: "unknown data key \"\(key)\""))
             } else {
                 let keys = DataCatalog.iconNameKeys.prefix(3).joined(separator: ", ")
@@ -658,6 +697,10 @@ public enum MiniAppValidator {
                 if key.hasPrefix("state.") {
                     kind = scope.stateKind(key)
                     if kind == nil { issues.append(Issue(path: field, message: "\"\(key)\" is not declared in state")) }
+                } else if key.hasPrefix(MiniAppQueries.prefix) {
+                    let (found, issue) = scope.queryKind(key)
+                    if let issue { issues.append(Issue(path: field, message: issue)) }
+                    kind = found
                 } else {
                     kind = DataCatalog.binding(for: key)?.kind
                     if kind == nil {

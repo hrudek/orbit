@@ -20,6 +20,8 @@ protocol SystemDataReading: AnyObject {
 @MainActor
 final class SystemDataProvider {
     var publish: ([SystemDataKey.Source: [String: DataPoint]]) -> Void = { _ in }
+    /// The apps whose queries to compute.
+    var apps: () -> [MiniAppManifest] = { [] }
 
     let readers: any SystemDataReading
     private let weather: WeatherClient
@@ -51,7 +53,7 @@ final class SystemDataProvider {
         let now = clock()
         lastRefresh = now
         events = await readers.access(.calendar).allowsReading
-            ? await readers.events(in: ShiftData.window(at: now, calendar: calendar)) : nil
+            ? await readers.events(in: Self.eventWindow(apps(), at: now, calendar: calendar)) : nil
         reminders = await readers.access(.reminders).allowsReading ? await readers.openReminders() : nil
         cache.birthdays = await readers.access(.contacts).allowsReading ? await readers.birthdays() : nil
         if await readers.access(.location).allowsReading {
@@ -100,10 +102,19 @@ final class SystemDataProvider {
         sources[.shifts] = events.map { ShiftData.points($0, at: now, calendar: calendar) } ?? [:]
         sources[.reminders] = reminders.map { ReminderData.points($0, at: now, calendar: calendar) } ?? [:]
         sources[.battery] = readers.battery().points(at: now)
+        sources[.queries] = MiniAppQueries.points(for: apps(), inputs: QueryInputs(events: events), at: now, calendar: calendar)
         let changed = sources.filter { source, points in !Self.sameValues(published[source], points) }
         guard !changed.isEmpty else { return }
         published.merge(changed) { _, new in new }
         publish(changed)
+    }
+
+    /// The 14 days of the shift and upcoming keys, longer when a calendar query asks for more.
+    static func eventWindow(_ apps: [MiniAppManifest], at now: Date, calendar: Calendar) -> DateInterval {
+        let shifts = ShiftData.window(at: now, calendar: calendar)
+        guard let queries = CalendarQuery.window(for: apps.flatMap { $0.parsedQueries(CalendarQuery.self) }, at: now, calendar: calendar),
+              queries.end > shifts.end else { return shifts }
+        return queries
     }
 
     func startLiveUpdates() {

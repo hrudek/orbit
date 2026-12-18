@@ -600,3 +600,18 @@ test("an inline line of 19 characters fits beside its symbol at xxxLarge and 20 
   }
   assert.match(readFileSync("skills/orbit-app/SKILL.md", "utf8"), /`accessoryInline` \| one line, at most 19 characters/);
 });
+
+test("revision 2.5: queries get sample rows up to their limit, and data overrides them", () => {
+  const queries = { shifts: { source: "calendar", limit: 3, titleStartsWith: ["Früh", "Spät", "S3P"] }, events: { source: "calendar" } };
+  const data = samples({}, { "query.shifts.2.title": "Nacht" }, "2026-12-18T09:00:00+01:00", "de-DE", queries);
+  assert.equal(data["query.shifts.count"], 3);
+  assert.equal(data["query.events.count"], 8);
+  assert.equal(data["query.shifts.4.title"], undefined);
+  assert.equal(template(data, "{query.shifts.1.matched} {query.shifts.2.title} {query.shifts.2.matched}"), "Früh Nacht Spät");
+  assert.equal(template(data, "{=item('shifts', 1, 'start'):time} {=daysUntil(item('shifts', 3, 'start'))}"), "07:00 1");
+  assert.equal(template(data, "{query.events.1.title}"), "Team-Meeting");
+  const manifest = read("../../docs/fixtures/manifests/v2-queries-calendar.json");
+  const { issues, previews } = preview({ manifest });
+  assert.deepEqual(issues, []);
+  assert.equal(previews.length, 1);
+});

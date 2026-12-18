@@ -1,0 +1,53 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-queries",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "shifts": {
+      "source": "calendar",
+      "days": 21,
+      "limit": 4,
+      "calendars": [
+        "Lisa"
+      ],
+      "titleStartsWith": ["Früh", "Spät", "Nacht", "Bereitschaft", "S3P", "T4P"]
+    }
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "text",
+          "text": "{query.shifts.1.matched} {query.shifts.1.start:time}"
+        },
+        {
+          "type": "repeat",
+          "count": "=min(query.shifts.count, 4)",
+          "item": {
+            "type": "text",
+            "text": "{=weekdayName(weekday(item('shifts', index + 1, 'start')), 'short')} {=item('shifts', index + 1, 'matched') ?? item('shifts', index + 1, 'title')}"
+          }
+        },
+        {
+          "type": "switch",
+          "value": "query.shifts.1.matched",
+          "cases": {
+            "Früh": {
+              "type": "text",
+              "text": "early"
+            }
+          },
+          "default": {
+            "type": "text",
+            "text": "{query.shifts.total}"
+          }
+        }
+      ]
+    }
+  }
+}

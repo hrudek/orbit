@@ -85,7 +85,7 @@ final class ActionRunner {
     }
 
     func snapshot(_ base: DataSnapshot, for app: MiniAppManifest, now: Date = .now) -> DataSnapshot {
-        base.with(state: state(of: app), specs: app.state, now: now)
+        base.forApp(app.id).with(state: state(of: app), specs: app.state, now: now)
     }
 
     private func applyState(_ action: String, _ params: [String: ActionValue], app: MiniAppManifest) throws {

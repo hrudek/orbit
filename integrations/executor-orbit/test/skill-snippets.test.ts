@@ -90,3 +90,13 @@ for (const span of templateSpans) {
     assert.deepEqual(validateManifest(manifestFor({ systemSmall: node }, span)), []);
   });
 }
+
+test("the Queries example validates and previews without findings", () => {
+  const section = skill.slice(skill.indexOf("\n## Queries\n"), skill.indexOf("\n## Actions\n"));
+  const fence = /```json\n([\s\S]*?)```/.exec(section)![1];
+  const manifest = { formatVersion: 2, id: "shifts", name: "Schichten", symbol: "calendar", tint: "#CBA6F7", version: 1, dataBindings: [], ...JSON.parse(fence) };
+  assert.deepEqual(validateManifest(manifest), []);
+  for (const { family, findings } of preview({ manifest, now: "2026-12-16T16:05:00+01:00" }).previews) {
+    assert.deepEqual(findings.filter((f) => f.rule !== "sf-symbol-approximate"), [], family);
+  }
+});

@@ -1,0 +1,388 @@
+{
+  "$comment": "Title filters of calendar queries (titleStartsWith, titleContains, titleExcludes), shared by OrbitTests/QueryTests.swift and integrations/executor-orbit/test/validate.test.ts. matched is the entry as written; omitted when none.",
+  "cases": [
+    {
+      "title": "Früh 6:00 - 13:30",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": true,
+      "matched": "Früh"
+    },
+    {
+      "title": "  früh-dienst",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": true,
+      "matched": "Früh"
+    },
+    {
+      "title": "FRUH",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": true,
+      "matched": "Früh"
+    },
+    {
+      "title": "Frühstück mit Anna",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": false
+    },
+    {
+      "title": "Spätschicht",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": false
+    },
+    {
+      "title": "SPÄT 14:00",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": true,
+      "matched": "Spät"
+    },
+    {
+      "title": "S3P 7:00",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": true,
+      "matched": "S3P"
+    },
+    {
+      "title": "S3PX",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": false
+    },
+    {
+      "title": "Bereitschaft (Wochenende)",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": true,
+      "matched": "Bereitschaft"
+    },
+    {
+      "title": "Nacht",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": true,
+      "matched": "Nacht"
+    },
+    {
+      "title": "Dienst Nacht",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": false
+    },
+    {
+      "title": " Nacht",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": true,
+      "matched": "Nacht"
+    },
+    {
+      "title": "Früh 6:00",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": true,
+      "matched": "Früh"
+    },
+    {
+      "title": "Früh2",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": false
+    },
+    {
+      "title": "Früh·Spät",
+      "query": {
+        "titleStartsWith": [
+          "Früh",
+          "Spät",
+          "Nacht",
+          "Bereitschaft",
+          "S3P",
+          "T4P"
+        ]
+      },
+      "passes": true,
+      "matched": "Früh"
+    },
+    {
+      "title": "Zahnarzt Dr. Berg",
+      "query": {
+        "titleContains": [
+          "zahn",
+          "arzt"
+        ]
+      },
+      "passes": true,
+      "matched": "zahn"
+    },
+    {
+      "title": "Hausarzt",
+      "query": {
+        "titleContains": [
+          "zahn",
+          "arzt"
+        ]
+      },
+      "passes": true,
+      "matched": "arzt"
+    },
+    {
+      "title": "Sport",
+      "query": {
+        "titleContains": [
+          "zahn",
+          "arzt"
+        ]
+      },
+      "passes": false
+    },
+    {
+      "title": "Früh frei",
+      "query": {
+        "titleStartsWith": [
+          "Früh"
+        ],
+        "titleExcludes": [
+          "frei"
+        ]
+      },
+      "passes": false
+    },
+    {
+      "title": "Früh",
+      "query": {
+        "titleStartsWith": [
+          "Früh"
+        ],
+        "titleContains": [
+          "x"
+        ]
+      },
+      "passes": false
+    },
+    {
+      "title": "Früh x",
+      "query": {
+        "titleStartsWith": [
+          "Früh"
+        ],
+        "titleContains": [
+          "x"
+        ]
+      },
+      "passes": true,
+      "matched": "Früh"
+    },
+    {
+      "title": "Team x",
+      "query": {
+        "titleContains": [
+          "X"
+        ],
+        "titleExcludes": [
+          "urlaub"
+        ]
+      },
+      "passes": true,
+      "matched": "X"
+    },
+    {
+      "title": "URLAUB",
+      "query": {
+        "titleExcludes": [
+          "Urlaub"
+        ]
+      },
+      "passes": false
+    },
+    {
+      "title": "Yoga",
+      "query": {
+        "titleExcludes": [
+          "Urlaub"
+        ]
+      },
+      "passes": true
+    },
+    {
+      "title": "Yoga",
+      "query": {},
+      "passes": true
+    },
+    {
+      "title": "ΟΔΟΣ",
+      "query": {
+        "titleContains": [
+          "οδος"
+        ]
+      },
+      "passes": true,
+      "matched": "οδος"
+    },
+    {
+      "title": "Café",
+      "query": {
+        "titleStartsWith": [
+          "cafe"
+        ]
+      },
+      "passes": true,
+      "matched": "cafe"
+    },
+    {
+      "title": "İstanbul",
+      "query": {
+        "titleStartsWith": [
+          "istanbul"
+        ]
+      },
+      "passes": true,
+      "matched": "istanbul"
+    },
+    {
+      "title": "Straße",
+      "query": {
+        "titleContains": [
+          "strasse"
+        ]
+      },
+      "passes": false
+    },
+    {
+      "title": "😀 Party",
+      "query": {
+        "titleContains": [
+          "😀"
+        ]
+      },
+      "passes": true,
+      "matched": "😀"
+    },
+    {
+      "title": "Früh",
+      "query": {
+        "titleStartsWith": [
+          "Früh 6"
+        ]
+      },
+      "passes": false
+    }
+  ]
+}

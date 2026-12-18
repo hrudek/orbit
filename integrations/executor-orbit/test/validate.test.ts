@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { Validator, type Schema } from "@cfworker/json-schema";
 import { manifestSchema } from "../schema.js";
 import { assemblePackage } from "../package.js";
+import { titleMatch } from "../queries.js";
 import { hasDocumentTag, maxWebHtmlBytes, templateKeys, validateManifest } from "../validate.js";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
@@ -450,4 +451,34 @@ test("the schema takes a dynamic icon name only from an icon key", () => {
   assert.ok(icon.validate({ type: "icon", name: "{weather.icon}" }).valid);
   assert.ok(!icon.validate({ type: "icon", name: "{weather.condition}" }).valid);
   assert.ok(!icon.validate({ type: "icon", name: "{state.icon}" }).valid);
+});
+
+test("revision 2.5: queries take checked parameters and their keys fit the query", () => {
+  const base = read("../../docs/fixtures/manifests/v2-queries-calendar.json");
+  const check = (queries: unknown, text = "{query.shifts.count}") =>
+    validateManifest({ ...base, queries, widgets: { systemSmall: { type: "text", text } } }).map((issue) => `${issue.path}: ${issue.message}`);
+  const shifts = { shifts: { source: "calendar", limit: 3 } };
+  assert.deepEqual(check(shifts, "{query.shifts.1.title} {query.shifts.3.start:time} {query.shifts.total} {=item('shifts', 2, 'matched')}"), []);
+  assert.deepEqual(check({ shifts: { source: "calendar", titleContains: "zahn" } }).map((issue) => issue.split(":")[0]), ["queries.shifts.titleContains"]);
+  assert.deepEqual(check({ shifts: { source: "calendar", titleStartsWith: ["a".repeat(41)] } }).map((issue) => issue.split(":")[0]), ["queries.shifts.titleStartsWith[0]"]);
+  assert.deepEqual(check({ shifts: { source: "calendar", titleContains: ["👩‍💻".repeat(10)] } }), []);
+  assert.deepEqual(check({ shifts: { source: "calendar", allDay: "sometimes" } }).map((issue) => issue.split(":")[0]), ["queries.shifts.allDay"]);
+  assert.deepEqual(check({ shifts: { source: "calendar", title: "Früh" } }), ["queries.shifts.title: unknown field; the format does not allow it"]);
+  assert.deepEqual(check({ shifts: { source: "mail" } }).map((issue) => issue.split(":")[0]), ["queries.shifts.source"]);
+  const many = Object.fromEntries(Array.from({ length: 11 }, (_, index) => [`q${index}`, { source: "calendar" }]));
+  assert.deepEqual(check({ ...many, shifts: { source: "calendar" } }).map((issue) => issue.split(":")[0]), ["queries"]);
+  assert.deepEqual(check(shifts, "{query.other.count}"), ['widgets.systemSmall.text: query "other" is not declared in queries']);
+  assert.deepEqual(check(shifts, "{query.shifts.4.title}"), ['widgets.systemSmall.text: "query.shifts.4.title": query "shifts" has slots 1 to 3 (its limit)']);
+  assert.match(check(shifts, "{=item('shifts', 1, 'name')}")[0], /calendar queries have no field "name"/);
+  assert.deepEqual(check(shifts, "{=item('shifts', 'one', 'title')}"), ["widgets.systemSmall.text: item() argument 2 must be a number, not text"]);
+  assert.match(check(shifts, "{=item('shifts', 1, text(1))}")[0], /item\(\) takes a query name and a field in quotes/);
+  const number = validateManifest({ ...base, queries: shifts, widgets: { systemSmall: { type: "number", value: "query.shifts.1.title" } } });
+  assert.deepEqual(number, [{ path: "widgets.systemSmall.value", message: '"query.shifts.1.title" is not a number' }]);
+  assert.deepEqual(validateManifest({ ...base, dataBindings: ["query.shifts.count"] }).map((issue) => issue.path), ["dataBindings[0]"]);
+});
+
+test("revision 2.5: shared title filter cases fold case and accents and match whole words at the start", () => {
+  const { cases } = read("../../docs/fixtures/title-filters.json");
+  assert.ok(cases.length > 20);
+  for (const { title, query, passes, matched } of cases) assert.deepEqual(titleMatch(title, query), passes ? { passes, matched } : { passes }, title);
 });

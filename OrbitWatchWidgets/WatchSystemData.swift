@@ -5,7 +5,8 @@ enum WidgetSystemData {
         []
     }
 
-    static func entries(for sources: Set<SystemDataKey.Source>, stored: DataSnapshot, at now: Date) async -> [(Date, DataSnapshot)] {
-        [(now, stored)]
+    /// The watch reads what the phone sent; an app's query values read as `query.…` (`forApp`).
+    static func entries(for manifest: MiniAppManifest?, stored: DataSnapshot, at now: Date) async -> [(Date, DataSnapshot)] {
+        [(now, manifest.map { stored.forApp($0.id) } ?? stored)]
     }
 }

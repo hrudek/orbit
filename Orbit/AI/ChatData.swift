@@ -42,7 +42,7 @@ enum ChatData {
             case .contacts: .contacts
             case .location, .weather: .location
             case .motion: .motion
-            case .battery: nil
+            case .battery, .queries: nil
             }
         case .clock, nil: nil
         }

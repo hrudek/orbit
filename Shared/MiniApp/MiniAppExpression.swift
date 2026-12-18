@@ -99,6 +99,7 @@ public struct MiniAppExpression: Codable, Hashable, Sendable {
             "text": Signature(args: [.any], returns: .text),
             "pad": Signature(args: [.number, .number], returns: .text),
             "has": Signature(args: [.text], returns: .bool),
+            "item": Signature(args: [.text, .number, .text], returns: .any),
         ]
         for name in dateParts { table[name] = Signature(args: [.date], optional: 1, returns: .number) }
         return table
@@ -460,6 +461,11 @@ extension MiniAppExpression {
                         throw MiniAppExpression.Error(message: "has() takes a data key in quotes, such as has(\"health.steps.today\")", at: current.at)
                     }
                 }
+                if current.text == "item" {
+                    guard case .literal(.text(let query)) = args[0], !query.isEmpty, case .literal(.text(let field)) = args[2], !field.isEmpty else {
+                        throw MiniAppExpression.Error(message: "item() takes a query name and a field in quotes, such as item(\"shifts\", index + 1, \"title\")", at: current.at)
+                    }
+                }
                 return .call(current.text, args)
             case .symbol where current.text == "(":
                 let inner = try expression()
@@ -606,6 +612,11 @@ extension MiniAppExpression {
         }
     }
 
+    /// The key `item(query, slot, field)` reads.
+    static func itemKey(_ query: String, _ slot: Int, _ field: String) -> String {
+        "\(MiniAppQueries.prefix)\(query).\(slot).\(field)"
+    }
+
     static func evaluate(_ node: Node, in context: DataContext) -> MiniAppValue? {
         switch node {
         case .literal(let value):
@@ -638,6 +649,10 @@ extension MiniAppExpression {
         case .call("format", let args):
             guard case .text(let style)? = evaluate(args[1], in: context), let format = MiniAppValueFormat(rawValue: style) else { return nil }
             return text(of: args[0], in: context, as: format).map(MiniAppValue.text)
+        case .call("item", let args):
+            guard case .literal(.text(let query)) = args[0], case .literal(.text(let field)) = args[2],
+                  case .number(let slot)? = evaluate(args[1], in: context), slot >= 1, slot < magnitude, slot.rounded() == slot else { return nil }
+            return evaluate(.name(itemKey(query, Int(slot), field)), in: context)
         case .call(let name, let args):
             return call(name, args.map { evaluate($0, in: context) }, in: context)
         }
@@ -877,6 +892,13 @@ extension MiniAppExpression {
             case .call("has", let args):
                 if case .literal(.text(let key)) = args[0], key != "now", key != DataKey.dateNow, let issue = name(key).issue { issues.append(issue) }
                 return leaf(.bool)
+            case .call("item", let args):
+                let slot = visit(args[1])
+                if !fits(slot.type, .number) { issues.append("item() argument 2 must be a number, not \(describe(slot.type))") }
+                guard case .literal(.text(let query)) = args[0], case .literal(.text(let field)) = args[2] else { return leaf(.any) }
+                let found = name(Self.itemKey(query, 1, field))
+                if let issue = found.issue { issues.append(issue) }
+                return leaf(found.type)
             case .call(let function, let args):
                 let signature = Self.functions[function]!
                 var operands: [(results: [ValueType], wanted: ValueType)] = []

@@ -1,0 +1,26 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-queries",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "shifts": {
+      "source": "calendar",
+      "days": 90
+    }
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "text",
+          "text": "{query.shifts.count}"
+        }
+      ]
+    }
+  }
+}

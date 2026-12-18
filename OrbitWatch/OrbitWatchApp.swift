@@ -38,7 +38,7 @@ struct WatchHome: View {
             .navigationTitle("Orbit")
             .navigationDestination(for: String.self) { id in
                 if let app = model.miniApps.first(where: { $0.id == id }) {
-                    WatchMiniAppScreen(app: app, snapshot: model.snapshot)
+                    WatchMiniAppScreen(app: app, snapshot: model.snapshot.forApp(app.id))
                 } else {
                     ContentUnavailableView("App not found", systemImage: "circle.hexagongrid",
                                            description: Text("Open Orbit on your iPhone to sync."))

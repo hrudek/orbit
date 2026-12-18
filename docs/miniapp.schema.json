@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit app manifest",
-  "description": "formatVersion 1 and 2, revision 2.4. See docs/miniapp-format.md.",
+  "description": "formatVersion 1 and 2, revision 2.5. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["formatVersion", "id", "name", "symbol", "tint", "version", "dataBindings", "widgets"],
@@ -32,6 +32,13 @@
       "maxProperties": 20,
       "propertyNames": { "$ref": "#/$defs/stateName" },
       "additionalProperties": { "$ref": "#/$defs/stateSpec" }
+    },
+    "queries": {
+      "description": "Revision 2.5: lists computed on the device, by name. Read as query.<name>.count, query.<name>.total and query.<name>.<n>.<field>, or item(\"<name>\", n, \"<field>\") in an expression. See Queries in docs/miniapp-format.md.",
+      "type": "object",
+      "maxProperties": 10,
+      "propertyNames": { "$ref": "#/$defs/stateName" },
+      "additionalProperties": { "$ref": "#/$defs/query" }
     },
     "layout": { "$ref": "#/$defs/node" },
     "web": { "$ref": "#/$defs/web" },
@@ -522,8 +529,8 @@
       ]
     },
     "operand": {
-      "description": "A number is a constant, a string is a numeric data key or state.<name>, or (revision 2.4) an expression starting with \"=\".",
-      "oneOf": [{ "type": "number" }, { "$ref": "#/$defs/numericKey" }, { "$ref": "#/$defs/stateKey" }, { "$ref": "#/$defs/expression" }]
+      "description": "A number is a constant, a string is a numeric data key, state.<name> or (revision 2.5) a query value, or (revision 2.4) an expression starting with \"=\".",
+      "oneOf": [{ "type": "number" }, { "$ref": "#/$defs/numericKey" }, { "$ref": "#/$defs/stateKey" }, { "$ref": "#/$defs/queryKey" }, { "$ref": "#/$defs/expression" }]
     },
     "expression": {
       "description": "Revision 2.4: \"=\" and a formula over data keys, state.<name>, index, now and functions, such as \"=daysUntil(nextDate(12, 24))\". See Expressions in docs/miniapp-format.md.",
@@ -541,6 +548,38 @@
       "description": "A value declared in state: state.<name>, or state.<name>.count for a list.",
       "type": "string",
       "pattern": "^state\\.[a-z][A-Za-z0-9]{0,31}(\\.count)?$"
+    },
+    "queryKey": {
+      "description": "Revision 2.5: a value of a query in queries: query.<name>.count (rows), query.<name>.total (every match) or query.<name>.<n>.<field> for n from 1 to its limit.",
+      "type": "string",
+      "pattern": "^query\\.[a-z][A-Za-z0-9]{0,31}\\.(count|total|[1-9][0-9]?\\.[a-z][A-Za-z0-9]{0,31})$"
+    },
+    "query": {
+      "description": "Revision 2.5: one query; source picks its parameters.",
+      "oneOf": [{ "$ref": "#/$defs/calendarQuery" }]
+    },
+    "calendarQuery": {
+      "description": "Events of the next days, sorted by day with all-day events first, then by start. Fields: title, start, end, allDay (1 or 0), days (0 today), location, calendar, color, matched (the titleStartsWith entry that matched, else the titleContains one, as written).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source"],
+      "properties": {
+        "source": { "const": "calendar" },
+        "days": { "description": "Today and the days after it, default 14.", "type": "integer", "minimum": 1, "maximum": 60 },
+        "calendars": { "description": "Calendar names, any case; default all calendars.", "type": "array", "minItems": 1, "maxItems": 20, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
+        "titleStartsWith": { "description": "Keeps events whose title, without leading white space, starts with one of these followed by its end or a character that is no letter or digit: Früh matches \"Früh 6:00\", not \"Frühstück\". Compared lowercased and without accents.", "$ref": "#/$defs/titleTexts" },
+        "titleContains": { "description": "Keeps events whose title contains one of these, compared lowercased and without accents.", "$ref": "#/$defs/titleTexts" },
+        "titleExcludes": { "description": "Leaves out events whose title contains one of these, compared lowercased and without accents.", "$ref": "#/$defs/titleTexts" },
+        "allDay": { "description": "Default include.", "enum": ["include", "exclude", "only"] },
+        "limit": { "description": "Rows, default 8.", "type": "integer", "minimum": 1, "maximum": 20 },
+        "startsFrom": { "description": "now (default): events that have not ended, running ones included. today: every event of today, ended ones too.", "enum": ["now", "today"] }
+      }
+    },
+    "titleTexts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": { "type": "string", "minLength": 1, "maxLength": 40 }
     },
     "template": {
       "description": "Literal text; {key} or {key:format} inserts a data value, {=expression} or {=expression:format} a computed one (revision 2.4); {{ and }} are literal braces.",
@@ -883,7 +922,7 @@
         "type": { "const": "switch" },
         "value": {
           "description": "A data key or state.<name>, without braces, or (revision 2.4) an expression starting with \"=\".",
-          "anyOf": [{ "$ref": "#/$defs/dataKey" }, { "$ref": "#/$defs/stateKey" }, { "$ref": "#/$defs/expression" }]
+          "anyOf": [{ "$ref": "#/$defs/dataKey" }, { "$ref": "#/$defs/stateKey" }, { "$ref": "#/$defs/queryKey" }, { "$ref": "#/$defs/expression" }]
         },
         "cases": { "type": "object", "minProperties": 1, "additionalProperties": { "$ref": "#/$defs/node" } },
         "default": { "$ref": "#/$defs/node" },

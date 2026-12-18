@@ -2,7 +2,7 @@ import Foundation
 
 public enum SystemDataKey {
     public enum Source: String, CaseIterable, Sendable {
-        case calendar, upcoming, shifts, reminders, contacts, location, weather, motion, battery
+        case calendar, upcoming, shifts, reminders, contacts, location, weather, motion, battery, queries
 
         public var prefix: String {
             switch self {
@@ -15,6 +15,7 @@ public enum SystemDataKey {
             case .weather: "weather."
             case .motion: "motion."
             case .battery: "device.battery."
+            case .queries: "query@"
             }
         }
 
