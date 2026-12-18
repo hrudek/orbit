@@ -577,6 +577,47 @@
       "valid": false,
       "path": "widgets.systemSmall.children[0].text",
       "note": "2.5: slots go up to the query's limit"
+    },
+    {
+      "file": "v2-queries-patterns.json",
+      "valid": true,
+      "note": "2.5: patterns ICU and JavaScript both read the same: a bounded lookbehind, an optional or repeated group without a quantifier inside"
+    },
+    {
+      "file": "v2-queries-pattern-lookbehind-unbounded.json",
+      "valid": false,
+      "path": "queries.shifts.titleMatches",
+      "note": "2.5: (?<=Dienst: +)\\w+ is rejected: the phone's ICU reads it differently, refuses it or takes seconds on it"
+    },
+    {
+      "file": "v2-queries-pattern-unicode-escape.json",
+      "valid": false,
+      "path": "queries.shifts.titleMatches",
+      "note": "2.5: \\u{1F4BC} is rejected: the phone's ICU reads it differently, refuses it or takes seconds on it"
+    },
+    {
+      "file": "v2-queries-pattern-any-class.json",
+      "valid": false,
+      "path": "queries.shifts.titleMatches",
+      "note": "2.5: [^] is rejected: the phone's ICU reads it differently, refuses it or takes seconds on it"
+    },
+    {
+      "file": "v2-queries-pattern-empty-class.json",
+      "valid": false,
+      "path": "queries.shifts.titleMatches",
+      "note": "2.5: [] is rejected: the phone's ICU reads it differently, refuses it or takes seconds on it"
+    },
+    {
+      "file": "v2-queries-pattern-nested-quantifier.json",
+      "valid": false,
+      "path": "queries.shifts.titleMatches",
+      "note": "2.5: ^(\\w+\\s?)+$ is rejected: the phone's ICU reads it differently, refuses it or takes seconds on it"
+    },
+    {
+      "file": "v2-queries-pattern-nested-quantifier-range.json",
+      "valid": false,
+      "path": "queries.shifts.titleMatches",
+      "note": "2.5: (a{2,}b)* is rejected: the phone's ICU reads it differently, refuses it or takes seconds on it"
     }
   ],
   "generated": [

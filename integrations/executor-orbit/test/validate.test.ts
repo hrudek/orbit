@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { Validator, type Schema } from "@cfworker/json-schema";
 import { manifestSchema } from "../schema.js";
 import { assemblePackage } from "../package.js";
+import { unsupported } from "../queries.js";
 import { hasDocumentTag, maxWebHtmlBytes, templateKeys, validateManifest } from "../validate.js";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
@@ -472,4 +473,13 @@ test("revision 2.5: queries take checked parameters and their keys fit the query
   const number = validateManifest({ ...base, queries: shifts, widgets: { systemSmall: { type: "number", value: "query.shifts.1.title" } } });
   assert.deepEqual(number, [{ path: "widgets.systemSmall.value", message: '"query.shifts.1.title" is not a number' }]);
   assert.deepEqual(validateManifest({ ...base, dataBindings: ["query.shifts.count"] }).map((issue) => issue.path), ["dataBindings[0]"]);
+});
+
+test("revision 2.5: patterns the phone's ICU reads differently, refuses or takes seconds on are rejected", () => {
+  for (const pattern of ["(?<=Dienst: +)\\w+", "(?<=a*)b", "(?<!x{2,})y", "\\u{1F4BC}", "[^]", "[]", "^(\\w+\\s?)+$", "(a+)*", "((ab)+c){2,}", "(?:x{1,3})+"]) {
+    assert.ok(unsupported(pattern), pattern);
+  }
+  for (const pattern of ["^(Früh|Spät|Nacht|Bereitschaft|[A-Z0-9]{2,4}(?= \\d))", "(?<=Dienst: )\\w+", "(a+)?", "(Früh|Spät)+", "[\\]]+", "\\(a+\\)+", "x{2}", "(?<name>a)b+"]) {
+    assert.equal(unsupported(pattern), undefined, pattern);
+  }
 });

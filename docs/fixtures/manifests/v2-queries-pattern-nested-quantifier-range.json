@@ -1,0 +1,21 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-queries",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "shifts": {
+      "source": "calendar",
+      "titleMatches": "(a{2,}b)*"
+    }
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "text",
+      "text": "{query.shifts.count}"
+    }
+  }
+}

@@ -544,8 +544,11 @@ then by start. It reads the calendar permission; without it the query has no val
 | `limit` | `8` | Rows, 1 to 20. |
 | `startsFrom` | `now` | `now`: events that have not ended, a running one included. `today`: every event of today, ended ones too. |
 
-Patterns are 1 to 200 characters in the syntax JavaScript (with the `u` flag) and ICU share: groups,
-alternatives, classes, `\d`, `\s`, `\b`, quantifiers and lookahead.
+Patterns are 1 to 200 characters; the phone matches them with ICU against the first 200 characters of a
+title. Use groups, alternatives, classes, `\d`, `\s`, `\b`, quantifiers, lookahead and lookbehind of a
+bounded length. Both validators reject what ICU reads differently from JavaScript or can take seconds on:
+`\u{…}` escapes, `[]` and `[^]`, `+`, `*` or `{n,}` inside a lookbehind, and a repeated group that holds a
+quantifier, such as `(\w+\s?)+`.
 
 | Field | Kind | |
 |---|---|---|

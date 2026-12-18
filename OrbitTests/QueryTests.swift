@@ -81,6 +81,24 @@ struct QueryParsingTests {
     }
 }
 
+struct QueryPatternTests {
+    @Test func patternsICUReadsDifferentlyOrSlowlyAreRefused() {
+        for pattern in ["(?<=Dienst: +)\\w+", "(?<=a*)b", "(?<!x{2,})y", "\\u{1F4BC}", "[^]", "[]", "^(\\w+\\s?)+$", "(a+)*", "((ab)+c){2,}", "(?:x{1,3})+"] {
+            #expect(QueryPattern.unsupported(pattern) != nil, "\(pattern)")
+        }
+        for pattern in ["^(Früh|Spät|Nacht|Bereitschaft|[A-Z0-9]{2,4}(?= \\d))", "(?<=Dienst: )\\w+", "(a+)?", "(Früh|Spät)+", "[\\]]+", "\\(a+\\)+", "x{2}", "(?<name>a)b+"] {
+            #expect(QueryPattern.unsupported(pattern) == nil, "\(pattern)")
+            #expect(QueryPattern(pattern) != nil, "\(pattern)")
+        }
+    }
+
+    @Test func patternsReadTheFirst200Characters() throws {
+        let pattern = try #require(QueryPattern("x$"))
+        #expect(pattern.matches(String(repeating: "a", count: 199) + "x"))
+        #expect(!pattern.matches(String(repeating: "a", count: 200) + "x"))
+    }
+}
+
 struct QueryValidationTests {
     func issues(_ queries: String, widget: String = #"{"type": "text", "text": "{query.shifts.count}"}"#) throws -> [String] {
         MiniAppValidator.issues(in: try QueryFixtures.manifest(queries: queries, widget: widget)).map(\.description)

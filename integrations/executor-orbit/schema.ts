@@ -746,7 +746,7 @@ export const manifestSchema = {
       }
     },
     "queryPattern": {
-      "description": "A regular expression in the syntax JavaScript (with the u flag) and ICU share, matched without regard to case.",
+      "description": "A regular expression, matched by ICU on the phone without regard to case against the first 200 characters of a title. Not allowed: \\u{…}, [] and [^], +, * or {n,} inside a lookbehind, a repeated group that holds a quantifier.",
       "type": "string",
       "minLength": 1,
       "maxLength": 200

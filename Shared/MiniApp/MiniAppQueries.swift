@@ -177,11 +177,15 @@ public struct QueryParams {
 
     public static let patternLength = 200
 
-    /// A case-insensitive regular expression; patterns use the syntax ICU and JavaScript share.
+    /// A case-insensitive regular expression, read by ICU on the phone.
     public mutating func pattern(_ name: String) -> QueryPattern? {
         guard let value = value(name) else { return nil }
         guard case .text(let text) = value, (1...Self.patternLength).contains(text.count) else {
             fail(name, "must be a regular expression of 1 to \(Self.patternLength) characters")
+            return nil
+        }
+        if let problem = QueryPattern.unsupported(text) {
+            fail(name, problem)
             return nil
         }
         guard let pattern = QueryPattern(text) else {
@@ -210,16 +214,98 @@ public struct QueryPattern: @unchecked Sendable {
         self.regex = regex
     }
 
+    /// Patterns see at most this many characters of a text, which bounds the time a match takes.
+    public static let textLength = 200
+
     public func matches(_ text: String) -> Bool {
-        regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+        let text = String(text.prefix(Self.textLength))
+        return regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
     /// The first capture group of the first match; nil when nothing matches, the pattern has no group or the group
     /// did not take part.
     public func firstGroup(in text: String) -> String? {
+        let text = String(text.prefix(Self.textLength))
         guard let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), match.numberOfRanges > 1,
               let group = Range(match.range(at: 1), in: text) else { return nil }
         return String(text[group])
+    }
+
+    /// What the Executor validator would let through but ICU reads differently, refuses or can take seconds on:
+    /// the same check as `unsupported` in integrations/executor-orbit/queries.ts.
+    public static func unsupported(_ pattern: String) -> String? {
+        let units = Array(pattern.utf16)
+        func at(_ index: Int) -> UInt16? { index < units.count ? units[index] : nil }
+        func char(_ text: String) -> UInt16 { text.utf16.first! }
+        func isDigit(_ unit: UInt16?) -> Bool { unit.map { (48...57).contains($0) } ?? false }
+        /// A quantifier at `index`: its length, whether it repeats (more than once) and whether it is unbounded.
+        func quantifier(_ index: Int) -> (length: Int, repeats: Bool, unbounded: Bool)? {
+            var length: Int, repeats: Bool, unbounded: Bool
+            switch at(index) {
+            case char("*"), char("+"): (length, repeats, unbounded) = (1, true, true)
+            case char("?"): (length, repeats, unbounded) = (1, false, false)
+            case char("{"):
+                var end = index + 1
+                var low = 0
+                guard isDigit(at(end)) else { return nil }
+                while isDigit(at(end)) { low = low * 10 + Int(at(end)! - 48); end += 1 }
+                var high: Int? = low
+                if at(end) == char(",") {
+                    end += 1
+                    high = nil
+                    if isDigit(at(end)) {
+                        var value = 0
+                        while isDigit(at(end)) { value = value * 10 + Int(at(end)! - 48); end += 1 }
+                        high = value
+                    }
+                }
+                guard at(end) == char("}") else { return nil }
+                length = end - index + 1
+                unbounded = high == nil
+                repeats = unbounded || high! > 1
+            default: return nil
+            }
+            if at(index + length) == char("?") || at(index + length) == char("+") { length += 1 }
+            return (length, repeats, unbounded)
+        }
+        struct Group { var lookbehind = false, quantified = false, unbounded = false }
+        var groups = [Group()]
+        var index = 0
+        while index < units.count {
+            let unit = units[index]
+            if unit == char("\\") {
+                if at(index + 1) == char("u"), at(index + 2) == char("{") { return "uses \\u{…}, which the phone does not read; write the character itself" }
+                index += 2
+            } else if unit == char("[") {
+                var end = index + 1
+                if at(end) == char("^") { end += 1 }
+                if at(end) == char("]") { return "uses [] or [^], which the phone reads differently" }
+                while let next = at(end), next != char("]") { end += next == char("\\") ? 2 : 1 }
+                index = end + 1
+            } else if unit == char("(") {
+                let lookbehind = at(index + 1) == char("?") && at(index + 2) == char("<") && (at(index + 3) == char("=") || at(index + 3) == char("!"))
+                groups.append(Group(lookbehind: lookbehind))
+                index += 1
+            } else if unit == char(")"), groups.count > 1 {
+                let group = groups.removeLast()
+                if group.lookbehind, group.unbounded { return "a lookbehind needs a bounded length: no +, * or {n,} inside it" }
+                index += 1
+                let repeated = quantifier(index)
+                if repeated?.repeats == true, group.quantified {
+                    return "repeats a group that holds a quantifier, such as (a+)+, which can take seconds on a long title"
+                }
+                groups[groups.count - 1].quantified = groups[groups.count - 1].quantified || group.quantified || repeated != nil
+                groups[groups.count - 1].unbounded = groups[groups.count - 1].unbounded || group.unbounded || repeated?.unbounded == true
+                index += repeated?.length ?? 0
+            } else if let found = quantifier(index), index > 0, units[index - 1] != char("(") {
+                groups[groups.count - 1].quantified = true
+                groups[groups.count - 1].unbounded = groups[groups.count - 1].unbounded || found.unbounded
+                index += found.length
+            } else {
+                index += 1
+            }
+        }
+        return nil
     }
 }
 

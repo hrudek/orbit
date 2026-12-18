@@ -1,0 +1,27 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-queries",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "shifts": {
+      "source": "calendar",
+      "titleMatches": "(?<=Dienst: )\\w+",
+      "titleExcludes": "(Früh|Spät)+ ?(frei)?"
+    },
+    "kinds": {
+      "source": "calendar",
+      "titleMatches": "^(a+)?[^\\]x]{1,3}(?<!x{2})\\b",
+      "titleExcludes": "^[A-Z]{2,4}\\d+$"
+    }
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "text",
+      "text": "{query.shifts.count}"
+    }
+  }
+}

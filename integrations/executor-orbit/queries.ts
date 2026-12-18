@@ -21,18 +21,82 @@ export const sourceOf = (query: unknown): Source | undefined => {
 
 export const limitOf = (query: Query): number => (typeof query.limit === "number" ? query.limit : sourceOf(query)!.limit);
 
-/** What is wrong with a query's regular expressions; JavaScript's syntax with the u flag stands in for ICU's. */
+/** A quantifier at `index`: its length, whether it repeats (more than once) and whether it is unbounded. */
+function quantifier(pattern: string, index: number): { length: number; repeats: boolean; unbounded: boolean } | undefined {
+  let found: { length: number; repeats: boolean; unbounded: boolean } | undefined;
+  const char = pattern[index];
+  if (char === "*" || char === "+") found = { length: 1, repeats: true, unbounded: true };
+  else if (char === "?") found = { length: 1, repeats: false, unbounded: false };
+  else if (char === "{") {
+    const match = /^\{(\d+)(,(\d*))?\}/.exec(pattern.slice(index));
+    if (!match) return undefined;
+    const unbounded = match[2] !== undefined && match[3] === "";
+    const high = match[2] === undefined ? Number(match[1]) : Number(match[3]);
+    found = { length: match[0].length, repeats: unbounded || high > 1, unbounded };
+  } else return undefined;
+  if (pattern[index + found.length] === "?" || pattern[index + found.length] === "+") found.length += 1;
+  return found;
+}
+
+/**
+ * What ICU, which matches patterns on the phone, reads differently, refuses or can take seconds on, though
+ * JavaScript accepts it: the same check as QueryPattern.unsupported in Shared/MiniApp/MiniAppQueries.swift.
+ */
+export function unsupported(pattern: string): string | undefined {
+  const groups = [{ lookbehind: false, quantified: false, unbounded: false }];
+  let index = 0;
+  while (index < pattern.length) {
+    const char = pattern[index];
+    const top = groups[groups.length - 1];
+    if (char === "\\") {
+      if (pattern.startsWith("u{", index + 1)) return "uses \\u{…}, which the phone does not read; write the character itself";
+      index += 2;
+    } else if (char === "[") {
+      let end = index + 1;
+      if (pattern[end] === "^") end += 1;
+      if (pattern[end] === "]") return "uses [] or [^], which the phone reads differently";
+      while (end < pattern.length && pattern[end] !== "]") end += pattern[end] === "\\" ? 2 : 1;
+      index = end + 1;
+    } else if (char === "(") {
+      groups.push({ lookbehind: pattern.startsWith("(?<=", index) || pattern.startsWith("(?<!", index), quantified: false, unbounded: false });
+      index += 1;
+    } else if (char === ")" && groups.length > 1) {
+      const group = groups.pop()!;
+      if (group.lookbehind && group.unbounded) return "a lookbehind needs a bounded length: no +, * or {n,} inside it";
+      index += 1;
+      const repeated = quantifier(pattern, index);
+      if (repeated?.repeats && group.quantified) return "repeats a group that holds a quantifier, such as (a+)+, which can take seconds on a long title";
+      const parent = groups[groups.length - 1];
+      parent.quantified ||= group.quantified || repeated !== undefined;
+      parent.unbounded ||= group.unbounded || repeated?.unbounded === true;
+      index += repeated?.length ?? 0;
+    } else {
+      const found = index > 0 && pattern[index - 1] !== "(" ? quantifier(pattern, index) : undefined;
+      if (found) {
+        top.quantified = true;
+        top.unbounded ||= found.unbounded;
+        index += found.length;
+      } else index += 1;
+    }
+  }
+  return undefined;
+}
+
+/** What is wrong with a query's regular expressions: what ICU lacks, then JavaScript's own syntax check. */
 export function patternIssues(name: string, query: unknown): { path: string; message: string }[] {
   const source = sourceOf(query);
   if (!source) return [];
   return source.patterns.flatMap((param) => {
     const pattern = (query as Query)[param];
     if (typeof pattern !== "string" || !pattern) return [];
+    const path = `queries.${name}.${param}`;
+    const problem = unsupported(pattern);
+    if (problem) return [{ path, message: problem }];
     try {
       new RegExp(pattern, "iu");
       return [];
     } catch {
-      return [{ path: `queries.${name}.${param}`, message: "is not a valid regular expression" }];
+      return [{ path, message: "is not a valid regular expression" }];
     }
   });
 }

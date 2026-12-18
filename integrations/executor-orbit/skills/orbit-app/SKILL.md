@@ -902,8 +902,9 @@ Up to 10 per manifest, named like state (`^[a-z][A-Za-z0-9]{0,31}$`); two apps m
 
 - `days` 1–60 (default 14): today and the days after it. `limit` 1–20 (default 8): rows.
 - `calendars`: names, any case (default all). `allDay`: `include` (default), `exclude`, `only`.
-- `titleMatches` / `titleExcludes`: a regular expression, any case, at most 200 characters, in the syntax
-  JavaScript and ICU share (groups, `|`, classes, `\d`, lookahead `(?= …)`).
+- `titleMatches` / `titleExcludes`: a regular expression (ICU on the phone), any case, at most 200
+  characters: groups, `|`, classes, `\d`, lookahead `(?= …)`. Not allowed: `\u{…}`, `[]`, `[^]`, `+`/`*`
+  inside a lookbehind, and a repeated group holding a quantifier such as `(\w+ ?)+`.
 - `startsFrom`: `now` (default; events that have not ended, a running one included) or `today` (ended
   ones of today too).
 
