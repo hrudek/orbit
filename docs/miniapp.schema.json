@@ -575,7 +575,7 @@
       }
     },
     "queryPattern": {
-      "description": "A regular expression, matched by ICU on the phone without regard to case against the first 200 characters of a title. Not allowed: \\u{…}, [] and [^], +, * or {n,} inside a lookbehind, a repeated group that holds a quantifier.",
+      "description": "A regular expression, matched by ICU on the phone without regard to case against the first 200 characters of a title. Only a subset that ICU and JavaScript read alike and that runs fast (miniapp-format.md, Queries): characters, ., ^, $, \\d \\D \\w \\W \\s \\S \\b \\B \\n \\t, a backslash before punctuation, classes, groups (...) (?:...) (?=...) (?!...), | and quantifiers up to {100}; a repeated group holds no quantifier or |, and quantifier ranges multiplied stay at most 1000 with * and + as 200.",
       "type": "string",
       "minLength": 1,
       "maxLength": 200

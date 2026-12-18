@@ -459,7 +459,7 @@ test("revision 2.5: queries take checked parameters and their keys fit the query
     validateManifest({ ...base, queries, widgets: { systemSmall: { type: "text", text } } }).map((issue) => `${issue.path}: ${issue.message}`);
   const shifts = { shifts: { source: "calendar", limit: 3 } };
   assert.deepEqual(check(shifts, "{query.shifts.1.title} {query.shifts.3.start:time} {query.shifts.total} {=item('shifts', 2, 'match1')}"), []);
-  assert.deepEqual(check({ shifts: { source: "calendar", titleMatches: "[a-" } }), ["queries.shifts.titleMatches: is not a valid regular expression"]);
+  assert.deepEqual(check({ shifts: { source: "calendar", titleMatches: "[a-" } }), ["queries.shifts.titleMatches: has a [ without its ]"]);
   assert.deepEqual(check({ shifts: { source: "calendar", allDay: "sometimes" } }).map((issue) => issue.split(":")[0]), ["queries.shifts.allDay"]);
   assert.deepEqual(check({ shifts: { source: "calendar", title: "Früh" } }), ["queries.shifts.title: unknown field; the format does not allow it"]);
   assert.deepEqual(check({ shifts: { source: "mail" } }).map((issue) => issue.split(":")[0]), ["queries.shifts.source"]);
@@ -475,11 +475,17 @@ test("revision 2.5: queries take checked parameters and their keys fit the query
   assert.deepEqual(validateManifest({ ...base, dataBindings: ["query.shifts.count"] }).map((issue) => issue.path), ["dataBindings[0]"]);
 });
 
-test("revision 2.5: patterns the phone's ICU reads differently, refuses or takes seconds on are rejected", () => {
-  for (const pattern of ["(?<=Dienst: +)\\w+", "(?<=a*)b", "(?<!x{2,})y", "\\u{1F4BC}", "[^]", "[]", "^(\\w+\\s?)+$", "(a+)*", "((ab)+c){2,}", "(?:x{1,3})+"]) {
+test("revision 2.5: shared pattern cases: only the subset ICU and JavaScript read alike and run fast passes", () => {
+  const dir = "../../docs/fixtures/manifests";
+  const { patterns } = read(`${dir}/cases.json`);
+  const check = (pattern: string) => {
+    const manifest = read(`${dir}/${patterns.from}`);
+    manifest.queries.shifts.titleMatches = pattern;
+    return validateManifest(manifest);
+  };
+  for (const pattern of patterns.accept) assert.deepEqual(check(pattern), [], pattern);
+  for (const pattern of patterns.reject) {
+    assert.equal(check(pattern)[0]?.path, patterns.path, pattern);
     assert.ok(unsupported(pattern), pattern);
-  }
-  for (const pattern of ["^(Früh|Spät|Nacht|Bereitschaft|[A-Z0-9]{2,4}(?= \\d))", "(?<=Dienst: )\\w+", "(a+)?", "(Früh|Spät)+", "[\\]]+", "\\(a+\\)+", "x{2}", "(?<name>a)b+"]) {
-    assert.equal(unsupported(pattern), undefined, pattern);
   }
 });

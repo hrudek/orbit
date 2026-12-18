@@ -545,10 +545,22 @@ then by start. It reads the calendar permission; without it the query has no val
 | `startsFrom` | `now` | `now`: events that have not ended, a running one included. `today`: every event of today, ended ones too. |
 
 Patterns are 1 to 200 characters; the phone matches them with ICU against the first 200 characters of a
-title. Use groups, alternatives, classes, `\d`, `\s`, `\b`, quantifiers, lookahead and lookbehind of a
-bounded length. Both validators reject what ICU reads differently from JavaScript or can take seconds on:
-`\u{…}` escapes, `[]` and `[^]`, `+`, `*` or `{n,}` inside a lookbehind, and a repeated group that holds a
-quantifier, such as `(\w+\s?)+`.
+title, the Executor preview with JavaScript. Both validators accept only a subset that the two read alike
+and that stays fast on a long title:
+
+- characters; `.`, `^`, `$`; the escapes `\d \D \w \W \s \S \b \B \n \t`, and a backslash before one of
+  `^ $ \ . * + ? ( ) [ ] { } | /` for that character (`]`, `{` and `}` always need it);
+- classes `[...]` and `[^...]` of characters, ranges such as `a-z` and those escapes (`\-` too; not `\b`,
+  not empty, no `[` inside: write `\[`);
+- groups `(...)`, `(?:...)`, lookahead `(?=...)` and `(?!...)`, and `|`;
+- quantifiers `?`, `*`, `+`, `{n}`, `{n,}`, `{n,m}` with n ≤ m ≤ 100, each optionally lazy (`+?`).
+
+A group repeated more than once holds no quantifier and no `|`: write `[ab]+`, not `(a|b)+`. The ranges of
+all quantifiers multiplied are at most 1000, counting `*`, `+` and `{n,}` as 200, `?` as 2 and `{n,m}` as
+m − n + 1, so a pattern has one `*`, `+` or `{n,}` at most: write `(\w{1,20}) (\w{1,20})` for two words.
+Measured on 200-character titles, such patterns take under 50 ms in ICU. `\w`, `\d` and `\b` cover all
+letters and digits on the phone but only ASCII ones in the preview, and on the phone `ß` also matches
+`ss`.
 
 | Field | Kind | |
 |---|---|---|

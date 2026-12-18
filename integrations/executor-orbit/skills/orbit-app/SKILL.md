@@ -903,8 +903,11 @@ Up to 10 per manifest, named like state (`^[a-z][A-Za-z0-9]{0,31}$`); two apps m
 - `days` 1–60 (default 14): today and the days after it. `limit` 1–20 (default 8): rows.
 - `calendars`: names, any case (default all). `allDay`: `include` (default), `exclude`, `only`.
 - `titleMatches` / `titleExcludes`: a regular expression (ICU on the phone), any case, at most 200
-  characters: groups, `|`, classes, `\d`, lookahead `(?= …)`. Not allowed: `\u{…}`, `[]`, `[^]`, `+`/`*`
-  inside a lookbehind, and a repeated group holding a quantifier such as `(\w+ ?)+`.
+  characters, from this subset: characters, `.`, `^`, `$`, `\d \D \w \W \s \S \b \B \n \t`, `\` before
+  punctuation (`\]`, `\{`, `\}` always), classes `[a-z\d]`, groups `( )`, `(?: )`, `(?= )`, `(?! )`, `|`, and
+  quantifiers `? * + {n} {n,} {n,m}` (m ≤ 100). A repeated group holds no quantifier or `|` (`[ab]+`, not
+  `(a|b)+`); quantifier ranges multiplied stay ≤ 1000 with `*`/`+` as 200, so use one `+` and write
+  `\w{1,20}` for the others. The validator names what is outside the subset.
 - `startsFrom`: `now` (default; events that have not ended, a running one included) or `today` (ended
   ones of today too).
 

@@ -82,13 +82,34 @@ struct QueryParsingTests {
 }
 
 struct QueryPatternTests {
-    @Test func patternsICUReadsDifferentlyOrSlowlyAreRefused() {
-        for pattern in ["(?<=Dienst: +)\\w+", "(?<=a*)b", "(?<!x{2,})y", "\\u{1F4BC}", "[^]", "[]", "^(\\w+\\s?)+$", "(a+)*", "((ab)+c){2,}", "(?:x{1,3})+"] {
-            #expect(QueryPattern.unsupported(pattern) != nil, "\(pattern)")
+    struct Patterns: Decodable {
+        var from: String
+        var path: String
+        var accept: [String]
+        var reject: [String]
+    }
+
+    /// The shared cases in docs/fixtures/manifests/cases.json, which the Executor validator checks too.
+    @Test func onlyTheSubsetICUAndJavaScriptReadAlikeAndRunFastPasses() throws {
+        struct Index: Decodable { var patterns: Patterns }
+        let patterns = try JSONDecoder().decode(Index.self, from: Data(contentsOf: Fixtures.docURL("fixtures/manifests/cases.json"))).patterns
+        let base = try JSONSerialization.jsonObject(with: Data(contentsOf: Fixtures.docURL("fixtures/manifests/\(patterns.from)"))) as! [String: Any]
+        func issues(_ pattern: String) throws -> [String] {
+            var manifest = base
+            var queries = manifest["queries"] as! [String: Any]
+            var shifts = queries["shifts"] as! [String: Any]
+            shifts["titleMatches"] = pattern
+            queries["shifts"] = shifts
+            manifest["queries"] = queries
+            return MiniAppValidator.issues(in: try MiniAppManifest.decode(JSONSerialization.data(withJSONObject: manifest))).map(\.path)
         }
-        for pattern in ["^(Früh|Spät|Nacht|Bereitschaft|[A-Z0-9]{2,4}(?= \\d))", "(?<=Dienst: )\\w+", "(a+)?", "(Früh|Spät)+", "[\\]]+", "\\(a+\\)+", "x{2}", "(?<name>a)b+"] {
-            #expect(QueryPattern.unsupported(pattern) == nil, "\(pattern)")
+        for pattern in patterns.accept {
+            #expect(try issues(pattern) == [], "\(pattern)")
             #expect(QueryPattern(pattern) != nil, "\(pattern)")
+        }
+        for pattern in patterns.reject {
+            #expect(try issues(pattern).first == patterns.path, "\(pattern)")
+            #expect(QueryPattern.unsupported(pattern) != nil, "\(pattern)")
         }
     }
 
@@ -125,7 +146,7 @@ struct QueryValidationTests {
         #expect(try issues(#"{"shifts": {"source": "mail"}}"#) == ["queries.shifts.source: must be one of calendar"])
         #expect(try issues(#"{"shifts": {"days": 3}}"#) == [#"queries.shifts: missing required field "source""#])
         #expect(try issues(#"{"shifts": {"source": "calendar", "titleMatches": "[a-"}}"#)
-            == ["queries.shifts.titleMatches: is not a valid regular expression"])
+            == ["queries.shifts.titleMatches: has a [ without its ]"])
         let names = (0...10).map { "\"q\($0)\": {\"source\": \"calendar\"}" }.joined(separator: ", ")
         #expect(try issues("{\(names), \"shifts\": {\"source\": \"calendar\"}}") == ["queries: at most 10 queries"])
         #expect(try issues(#"{"shifts": {"source": "calendar"}, "Bad-Name": {"source": "calendar"}}"#)
