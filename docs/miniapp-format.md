@@ -43,7 +43,7 @@ components); the Executor validator reports a deeper manifest or `orbit.json` in
 | `summary` | string | Optional, one line under the name. |
 | `dataBindings` | data keys | Every key the layouts read (see [Data keys](#data-keys)). |
 | `state` | object | Optional values the app keeps on the device (see [State](#state)). |
-| `queries` | object | Optional lists the device computes, such as the next shifts from a calendar (see [Queries](#queries)). |
+| `queries` | object | Optional lists the device computes, such as the next shifts from a calendar or the reminders due today (see [Queries](#queries)). |
 | `layout` | component | The full-screen app. |
 | `widgets` | object | One optional component per family: `systemSmall`, `systemMedium`, `systemLarge`, `systemExtraLargePortrait`, `accessoryCircular`, `accessoryRectangular`, `accessoryInline`; and `background`. |
 
@@ -563,6 +563,58 @@ not "Frühstück". The phone and the Executor preview compare alike.
 | `location`, `calendar` | text | `location` only when the event has one. |
 | `color` | text | The calendar's color, `#RRGGBB`. |
 | `matched` | text | The `titleStartsWith` entry that matched, as written (the first in the list that matches), else the `titleContains` one: `Früh` for "Früh 6:00 - 13:30 Uhr". |
+
+### Reminders (`"source": "reminders"`)
+
+Open reminders of all lists (or `lists`), and on request recently completed ones. Open ones come first, by
+due date, so overdue ones lead and undated ones follow the dated ones; at the same due date the higher
+priority, then the title. Completed ones follow, the latest first. It reads the reminders permission;
+without it the query has no values.
+
+| Parameter | Default | |
+|---|---|---|
+| `lists` | all | List names, 1 to 20, any case. |
+| `dueWithinDays` | any | Keeps open reminders due by the end of the day this many days from today, 0 to 60 (0: today), overdue ones included. |
+| `overdue` | `include` | Open reminders past their due date (a date without a time is past at the end of its day): `exclude` leaves them out, `only` keeps only them. |
+| `undated` | `include`, with `dueWithinDays` `exclude` | Open reminders without a due date: `include`, `exclude` or `only`. |
+| `completed` | `exclude` | `include` adds completed reminders after the open ones, `only` keeps only them. |
+| `completedWithinDays` | `7` | With `completed`: reminders completed today and this many days before it, 0 to 60. |
+| `minPriority` | | `low`, `medium` or `high`: keeps reminders with at least this priority. |
+| `titleStartsWith`, `titleContains`, `titleExcludes` | | As for calendar queries. |
+| `limit` | `8` | Rows, 1 to 20. |
+
+The due filters (`dueWithinDays`, `overdue`, `undated`) apply to open reminders only. The values update when
+a reminder becomes overdue and at midnight.
+
+| Field | Kind | |
+|---|---|---|
+| `title`, `list` | text | |
+| `due` | date | Only when the reminder has a due date; midnight for a date without a time. |
+| `days` | number | Days from today to the due day: 0 today, 1 tomorrow, -1 yesterday. Only with a due date. |
+| `overdue` | number | 1 for an open reminder past its due date, else 0. Only with a due date. |
+| `color` | text | The list's color, `#RRGGBB`. |
+| `priority` | number | 0 none, 1 low, 2 medium, 3 high. |
+| `notes` | text | The first line of the notes, at most 100 characters; only when there are notes. |
+| `completed` | number | 1 for a completed reminder, else 0. |
+| `completedAt` | date | When it was completed; only for completed ones. |
+| `matched` | text | The `titleStartsWith` or `titleContains` entry that matched, as for calendar queries. |
+
+### Birthdays (`"source": "birthdays"`)
+
+Your contacts' birthdays from today on, the soonest first, then by name. It reads the contacts permission;
+without it the query has no values. The values update at midnight.
+
+| Parameter | Default | |
+|---|---|---|
+| `days` | `30` | Today and the days after it, 1 to 366. |
+| `limit` | `8` | Rows, 1 to 20. |
+
+| Field | Kind | |
+|---|---|---|
+| `name` | text | |
+| `date` | date | The day of the birthday, midnight. |
+| `days` | number | Days from today: 0 today, 1 tomorrow. |
+| `age` | number | The age on that day; only when the contact's birth year is known. |
 
 ### Health, workouts and sleep (`"source": "health"`, `"workouts"`, `"sleep"`)
 

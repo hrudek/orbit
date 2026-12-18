@@ -9,6 +9,7 @@ protocol SystemDataReading: AnyObject {
     func request(_ source: Permission) async
     func events(in interval: DateInterval) async -> [CalendarEvent]
     func openReminders() async -> [ReminderItem]
+    func completedReminders(since start: Date) async -> [ReminderItem]
     func birthdays() async -> [Birthday]
     func currentLocation() async -> Place?
     func geocode(_ place: Place) async -> Place
@@ -35,6 +36,7 @@ final class SystemDataProvider {
     private var cache: SystemDataCache
     private var events: [CalendarEvent]?
     private var reminders: [ReminderItem]?
+    private var completedReminders: [ReminderItem]?
     private var published: [SystemDataKey.Source: [String: DataPoint]] = [:]
     private var ticker: Task<Void, Never>?
     private var lastRefresh: Date?
@@ -59,6 +61,9 @@ final class SystemDataProvider {
         events = await readers.access(.calendar).allowsReading
             ? await readers.events(in: Self.eventWindow(apps(), at: now, calendar: calendar)) : nil
         reminders = await readers.access(.reminders).allowsReading ? await readers.openReminders() : nil
+        let completedSince = ReminderQuery.completedSince(for: apps().flatMap { $0.parsedQueries(ReminderQuery.self) }, at: now, calendar: calendar)
+        completedReminders = nil
+        if reminders != nil, let completedSince { completedReminders = await readers.completedReminders(since: completedSince) }
         cache.birthdays = await readers.access(.contacts).allowsReading ? await readers.birthdays() : nil
         if await readers.access(.location).allowsReading {
             if let here = await readers.currentLocation() {
@@ -106,8 +111,9 @@ final class SystemDataProvider {
         sources[.shifts] = events.map { ShiftData.points($0, at: now, calendar: calendar) } ?? [:]
         sources[.reminders] = reminders.map { ReminderData.points($0, at: now, calendar: calendar) } ?? [:]
         sources[.battery] = readers.battery().points(at: now)
-        sources[.queries] = MiniAppQueries.points(for: apps(), inputs: QueryInputs(events: events, health: health), at: now,
-                                                     calendar: calendar, earlier: storedQueries())
+        let inputs = QueryInputs(events: events, health: health, reminders: reminders.map { $0 + (completedReminders ?? []) },
+                                 birthdays: cache.birthdays)
+        sources[.queries] = MiniAppQueries.points(for: apps(), inputs: inputs, at: now, calendar: calendar, earlier: storedQueries())
         let changed = sources.filter { source, points in !Self.sameValues(published[source], points) }
         guard !changed.isEmpty else { return }
         published.merge(changed) { _, new in new }

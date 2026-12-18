@@ -34,6 +34,7 @@ skill returned, as in `skills({ app: "orbit", name: "orbit-app", file: "referenc
 | `references/harness.md` | you test a page before deploying it |
 | `references/data-keys.md` | you choose data keys for `dataBindings`, templates or `orbit.data.get` |
 | `references/actions.md` | you write `actions` (logging, reminders, calendar, shortcuts, state) |
+| `references/queries.md` | you write `queries`: each source's parameters, fields and examples |
 | `recipes/<name>.json` | the owner asks to start a widget from a [recipe](#recipes) or an example |
 
 ## 1. The package
@@ -750,7 +751,7 @@ All fields except `summary`, `state`, `queries` and `web` are required. `layout`
 - `dataBindings`: every data key the layouts read, except `date.now`. `[]` when none. A web page that reads
   calendars or reminders lists `"calendar.today.count"` or `"reminders.open.count"`, so Orbit asks for access.
 - `state`: optional, values the app keeps on the phone (see [State and actions](#state-and-actions)).
-- `queries`: optional, lists the phone computes from its calendars and Health data (see [Queries](#queries)).
+- `queries`: optional, lists the phone computes from its calendars, reminders, contacts' birthdays and Health data (see [Queries](#queries)).
 - `web`: `{ bridgeVersion: 1, actions?, baseStyle? }`, see [3. The page](#3-the-page); the page itself is `ui/index.html`.
 - `layout`: the full-screen component. Optional for `formatVersion` 2.
 - `widgets`: `{}` or components for `systemSmall`, `systemMedium`, `systemLarge`,
@@ -894,25 +895,26 @@ every range. Prefer a `quickLog` per common amount plus a `health.undoLast` butt
 
 ## Queries
 
-When no fixed data key fits ("Lisa's shifts", "the next 8 appointments", "steps of the last 7 days"),
+When no fixed data key fits ("Lisa's shifts", "the next 8 appointments", "steps of the last 7 days",
+"what is due on the Einkauf list", "birthdays of the next 2 months"),
 declare a query: the phone computes it offline in the app and the widget, and it needs no Orbit update.
 Up to 10 per manifest, named like state (`^[a-z][A-Za-z0-9]{0,31}$`); two apps may use the same name.
 
-`"source": "calendar"` lists events from today on, sorted by day, all-day events first, then by start:
+Sources, one per `source`; each source's parameters, fields and more examples are in
+`skills({ app: "orbit", name: "orbit-app", file: "references/queries.md", version, revision })`. Read it before you write a query.
 
-- `days` 1–60 (default 14): today and the days after it. `limit` 1–20 (default 8): rows.
-- `calendars`: names, any case (default all). `allDay`: `include` (default), `exclude`, `only`.
-- `titleStartsWith`, `titleContains`, `titleExcludes`: lists of 1–20 plain texts (≤ 40 characters), no
-  regular expressions. Kept: the title starts with a `titleStartsWith` entry as a whole word (`Früh` matches
-  "Früh 6:00" and "Früh-Dienst", not "Frühstück"), contains a `titleContains` entry, and contains no
-  `titleExcludes` entry. Any case and accents (`fruh` = `Früh`).
-- `startsFrom`: `now` (default; events that have not ended, a running one included) or `today` (ended
-  ones of today too).
+- `calendar`: events from today on (`days`, `calendars`, `allDay`, `startsFrom`, title filters).
+- `reminders`: open reminders by due date, optionally completed ones (`lists`, `dueWithinDays`, `overdue`,
+  `undated`, `completed`, `minPriority`, title filters).
+- `birthdays`: contacts' birthdays from today on (`days`, `limit`).
+- `health`: one Health type's value over the last days, or per day or week (`type`, `aggregate`, `days`, `bucket`).
+- `workouts`: workouts of the last days, newest first (`days`, `activity`, `limit`).
+- `sleep`: one row per night, oldest first (`nights`).
 
-Fields: `title`, `start`, `end` (dates), `allDay` (1/0), `days` (0 today, 1 tomorrow), `location`,
-`calendar`, `color` (`#RRGGBB`) and `matched`: the `titleStartsWith` entry that matched, as written, else the
-`titleContains` one (`item('shifts', 1, 'matched')` is "Früh" for "Früh 6:00 - 13:30 Uhr"). Read `query.<name>.count` (rows, at most `limit`), `query.<name>.total` (all
-matches) and `query.<name>.<n>.<field>` for `n` 1 to `limit`; in a repeat use
+Title filters (`titleStartsWith`, `titleContains`, `titleExcludes`) are lists of plain texts, no regular
+expressions; field `matched` is the entry that matched.
+
+Read `query.<name>.count` (rows, at most `limit`), `query.<name>.total` (all matches) and `query.<name>.<n>.<field>` for `n` 1 to `limit`; in a repeat use
 `item('<name>', index + 1, '<field>')`. Query keys never go into `dataBindings`. `tools.orbit.preview`
 fills every row with sample values; pass `data` (such as `"query.shifts.1.title": "Nacht"`) to override.
 
@@ -944,49 +946,6 @@ Shifts of one calendar, with the shift kind from the title:
   }
 }
 ```
-
-Health sources (Health permission) are cached by the app, so widgets show them while the phone is locked;
-values are in the fixed units of the `health.*` keys (m, kcal, s).
-
-- `"source": "health"`: `type` (required; a Health data by type id such as `stepCount`, `heartRate`,
-  `mindfulSession`), `aggregate` (cumulative `sum`/`avg` per day; discrete `avg`/`min`/`max`/`latest`;
-  categories `count`/`duration`), and `days` 1–90 (default 1: one row) or `bucket` `day`/`week` with
-  `buckets` 1–31 (default 7; rows oldest first, the last today's). Fields `date`, `value`;
-  `query.<name>.value` is the whole window's value.
-- `"source": "workouts"`: `days` 1–90 (default 7), `activity` (`Running`, `Yoga`, any case), `limit` 1–20
-  (default 5); newest first. Fields `type`, `start`, `end`, `duration`, `activeEnergy`, `distance` (use `unit`).
-- `"source": "sleep"`: `nights` 1–14 (default 7), oldest first, the last ended today. Fields `date`, `asleep`,
-  `inBed`, `deep`, `rem`, `core`, `awake` (seconds, 0 without sleep), `bedtime`, `wakeTime`.
-
-Steps of the last 7 days as bars:
-
-```json
-{
-  "queries": { "steps": { "source": "health", "type": "stepCount", "bucket": "day" } },
-  "widgets": { "systemMedium": { "type": "hstack", "spacing": 12, "children": [
-    { "type": "vstack", "alignment": "leading", "children": [
-      { "type": "text", "text": "Schritte", "style": "headline" },
-      { "type": "number", "value": "query.steps.value", "style": "title2" } ] },
-    { "type": "repeat", "count": 7, "direction": "vertical", "spacing": 3, "item": { "type": "hstack", "spacing": 6, "children": [
-      { "type": "text", "style": "caption2", "minScale": 0.6, "frame": { "width": 22 }, "text": "{=weekdayName(weekday(item('steps', index + 1, 'date')), 'short')}" },
-      { "type": "progress", "value": "=item('steps', index + 1, 'value') ?? 0", "goal": 10000 } ] } }
-  ] } }
-}
-```
-
-Sleep of the last 7 nights as rings:
-
-```json
-{
-  "queries": { "sleep": { "source": "sleep" } },
-  "widgets": { "systemSmall": { "type": "vstack", "alignment": "leading", "spacing": 8, "children": [
-    { "type": "text", "text": "{query.sleep.7.asleep:duration}", "style": "headline", "lineLimit": 1, "minScale": 0.5 },
-    { "type": "repeat", "count": 7, "spacing": 4, "item": {
-      "type": "ring", "value": "=item('sleep', index + 1, 'asleep')", "goal": 28800, "size": 14, "lineWidth": 3 } }
-  ] } }
-}
-```
-
 ## Actions
 
 Every action id with its parameters, ranges and permission category, and what is not possible, is in

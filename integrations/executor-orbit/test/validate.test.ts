@@ -502,3 +502,22 @@ test("revision 2.5: health, workouts and sleep queries check their parameters as
   assert.deepEqual(check({ q: { source: "sleep", nights: 3 } }, "{query.q.3.asleep} {query.q.1.bedtime:time}"), []);
   assert.match(check({ q: { source: "sleep" } }, "{query.q.value}")[0], /unknown data key "query.q.value"/);
 });
+
+test("revision 2.5: reminders and birthdays queries check only their own parameters and fields", () => {
+  const base = read("../../docs/fixtures/manifests/v2-queries-reminders-birthdays.json");
+  const check = (queries: unknown, text = "{query.todo.count}") =>
+    validateManifest({ ...base, queries, widgets: { systemSmall: { type: "text", text } } }).map((issue) => `${issue.path}: ${issue.message}`);
+  const todo = { todo: { source: "reminders", completed: "include", limit: 3 } };
+  assert.deepEqual(check(todo, "{query.todo.1.title} {query.todo.1.due:date} {query.todo.3.completedAt:time} {=item('todo', 2, 'days') < 0 ? 'late' : ''}"), []);
+  assert.deepEqual(check({ todo: { source: "reminders", limit: 30 } }), ["queries.todo.limit: 30 is greater than 20"]);
+  assert.deepEqual(check({ todo: { source: "reminders", undated: "sometimes" } }), ["queries.todo.undated: must be one of include, exclude, only"]);
+  assert.deepEqual(check({ todo: { source: "reminders", days: 3 } }), ["queries.todo.days: unknown field; the format does not allow it"]);
+  assert.deepEqual(check({ todo: { source: "reminders", titleMatches: "^Milch" } }), ["queries.todo.titleMatches: unknown field; the format does not allow it"]);
+  assert.deepEqual(check({ todo: { source: "reminders", titleContains: "Milch" } }).map((issue) => issue.split(":")[0]), ["queries.todo.titleContains"]);
+  assert.match(check(todo, "{query.todo.1.start}")[0], /reminders queries have no field "start"/);
+  const people = { todo: { source: "birthdays", days: 366 } };
+  assert.deepEqual(check(people, "{query.todo.1.name} {query.todo.1.date:date} {=item('todo', 1, 'age') + 1}"), []);
+  assert.deepEqual(check({ todo: { source: "birthdays", days: 367 } }), ["queries.todo.days: 367 is greater than 366"]);
+  assert.deepEqual(check({ todo: { source: "birthdays", lists: ["Home"] } }), ["queries.todo.lists: unknown field; the format does not allow it"]);
+  assert.deepEqual(check({ todo: { source: "mail" } }), ["queries.todo.source: must be one of calendar, health, workouts, sleep, reminders, birthdays"]);
+});

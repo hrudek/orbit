@@ -1,0 +1,49 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-queries-home",
+  "name": "Fixture",
+  "symbol": "checklist",
+  "tint": "orange",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "todo": {
+      "source": "reminders",
+      "lists": ["Einkauf"],
+      "dueWithinDays": 3,
+      "undated": "include",
+      "minPriority": "low",
+      "titleExcludes": ["Test"],
+      "limit": 3
+    },
+    "done": {
+      "source": "reminders",
+      "completed": "only",
+      "completedWithinDays": 1
+    },
+    "people": {
+      "source": "birthdays",
+      "days": 60,
+      "limit": 2
+    }
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "repeat",
+          "count": "=query.todo.count",
+          "item": {
+            "type": "text",
+            "text": "{=item('todo', index + 1, 'overdue') == 1 ? '!' : ''}{=item('todo', index + 1, 'title')} {=item('todo', index + 1, 'days') ?? ''}"
+          }
+        },
+        {
+          "type": "text",
+          "text": "{query.done.count} {query.done.1.completedAt:time} {query.people.1.name} {query.people.1.date:date} {=item('people', 1, 'age') ?? ''}"
+        }
+      ]
+    }
+  }
+}

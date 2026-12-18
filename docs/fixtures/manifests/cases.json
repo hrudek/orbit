@@ -561,6 +561,23 @@
       "note": "2.5: a calendar query read by keys, item() in a repeat and a switch on matched"
     },
     {
+      "file": "v2-queries-reminders-birthdays.json",
+      "valid": true,
+      "note": "2.5: reminders and birthdays queries read by keys and item()"
+    },
+    {
+      "file": "v2-queries-reminders-bad-priority.json",
+      "valid": false,
+      "path": "queries.todo.minPriority",
+      "note": "2.5: minPriority is low, medium or high"
+    },
+    {
+      "file": "v2-queries-birthdays-bad-days.json",
+      "valid": false,
+      "path": "queries.people.days",
+      "note": "2.5: birthdays days is 1 to 366"
+    },
+    {
       "file": "v2-queries-bad-title-texts.json",
       "valid": false,
       "path": "queries.shifts.titleStartsWith",

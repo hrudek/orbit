@@ -92,8 +92,9 @@ for (const span of templateSpans) {
 }
 
 const querySection = skill.slice(skill.indexOf("\n## Queries\n"), skill.indexOf("\n## Actions\n"));
-const queryFences = [...querySection.matchAll(/```json\n([\s\S]*?)```/g)].map((match) => match[1]);
-test("the Queries section has its examples", () => assert.equal(queryFences.length, 3));
+const queryReference = readFileSync("skills/orbit-app/references/queries.md", "utf8");
+const queryFences = [...(querySection + queryReference).matchAll(/```json\n([\s\S]*?)```/g)].map((match) => match[1]);
+test("the Queries section and references/queries.md have their examples", () => assert.equal(queryFences.length, 4));
 for (const [index, fence] of queryFences.entries()) {
   test(`Queries example ${index + 1} validates and previews without findings`, () => {
     const manifest = { formatVersion: 2, id: "queries", name: "Queries", symbol: "calendar", tint: "#CBA6F7", version: 1, dataBindings: [], ...JSON.parse(fence) };

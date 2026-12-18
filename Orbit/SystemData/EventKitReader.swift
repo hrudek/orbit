@@ -25,11 +25,22 @@ final class EventKitReader: @unchecked Sendable {
         }
     }
 
+    func completedReminders(since start: Date) async -> [ReminderItem] {
+        let predicate = store.predicateForCompletedReminders(withCompletionDateStarting: start, ending: nil, calendars: nil)
+        return await withCheckedContinuation { continuation in
+            store.fetchReminders(matching: predicate) { reminders in
+                continuation.resume(returning: (reminders ?? []).map(Self.item))
+            }
+        }
+    }
+
     static func item(_ reminder: EKReminder) -> ReminderItem {
         let components = reminder.dueDateComponents
         let due = components.flatMap { ($0.calendar ?? .current).date(from: $0) }
         return ReminderItem(title: reminder.title ?? "", due: due, dueHasTime: components?.hour != nil,
-                            list: reminder.calendar?.title ?? "")
+                            list: reminder.calendar?.title ?? "", priority: reminder.priority, notes: reminder.notes,
+                            color: reminder.calendar?.cgColor.flatMap(Self.hex),
+                            completedAt: reminder.isCompleted ? reminder.completionDate ?? .distantPast : nil)
     }
 
     static func hex(_ color: CGColor) -> String? {

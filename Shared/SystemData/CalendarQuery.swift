@@ -56,6 +56,12 @@ public struct CalendarQuery: QuerySource {
     /// Whether a title passes the filters, and the entry it matched: of titleStartsWith first, else of titleContains,
     /// each the first in its list that matches.
     func match(_ title: String) -> (passes: Bool, matched: String?) {
+        Self.match(title, startsWith: titleStartsWith, contains: titleContains, excludes: titleExcludes)
+    }
+
+    /// The same for any source's title filters.
+    static func match(_ title: String, startsWith titleStartsWith: [TitleEntry]?, contains titleContains: [TitleEntry]?,
+                      excludes titleExcludes: [TitleEntry]?) -> (passes: Bool, matched: String?) {
         let folded = QueryText.fold(title)
         let start = titleStartsWith?.first { QueryText.startsWith(folded, $0.folded) }
         let contained = titleContains?.first { QueryText.contains(folded, $0.folded) }
