@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit app manifest",
-  "description": "formatVersion 1 and 2, revision 2.5. See docs/miniapp-format.md.",
+  "description": "formatVersion 1 and 2, revision 2.6. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["formatVersion", "id", "name", "symbol", "tint", "version", "dataBindings", "widgets"],
@@ -766,6 +766,7 @@
         "alignment": { "$ref": "#/$defs/alignment" }
       }
     },
+    "link": { "description": "Revision 2.6: in a Home Screen widget, a tap on the component opens this link (https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow:), or the link an expression computes, such as \"=calendarURL(calendar.next.start)\". See Links in docs/miniapp-format.md.", "anyOf": [{ "type": "string", "pattern": "^(https|http|mailto|tel|sms|maps|orbit|calshow):", "maxLength": 2000 }, { "$ref": "#/$defs/expression" }] },
     "offset": {
       "description": "Moves the drawn component by points without changing its layout (revision 2.3).",
       "type": "object",
@@ -820,6 +821,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -846,6 +848,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -871,6 +874,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -892,6 +896,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -913,6 +918,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -944,6 +950,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -987,6 +994,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -1010,6 +1018,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -1035,6 +1044,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -1063,6 +1073,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -1081,6 +1092,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -1098,6 +1110,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -1127,6 +1140,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -1149,6 +1163,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -1174,6 +1189,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -1196,6 +1212,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -1218,6 +1235,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -1241,6 +1259,7 @@
         "layoutPriority": { "type": "number", "minimum": -10, "maximum": 10, "description": "Higher priority children get space first (revision 2.3)." },
         "offset": { "$ref": "#/$defs/offset" },
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "link": { "$ref": "#/$defs/link" },
         "when": { "$ref": "#/$defs/condition" }
       }
     },
@@ -1332,7 +1351,7 @@
         {"if":{"required":["action"],"properties":{"action":{"const":"contacts.create"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["givenName"],"properties":{"givenName":{"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"$ref":"#/$defs/paramRef"}]},"familyName":{"anyOf":[{"type":"string","minLength":0,"maxLength":100},{"$ref":"#/$defs/paramRef"}]},"phone":{"anyOf":[{"type":"string","minLength":0,"maxLength":40},{"$ref":"#/$defs/paramRef"}]},"email":{"anyOf":[{"type":"string","minLength":0,"maxLength":200},{"$ref":"#/$defs/paramRef"}]}}}}}},
         {"if":{"required":["action"],"properties":{"action":{"const":"notifications.schedule"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["name","title","inMinutes"],"properties":{"name":{"anyOf":[{"type":"string","minLength":1,"maxLength":40},{"$ref":"#/$defs/paramRef"}]},"title":{"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"$ref":"#/$defs/paramRef"}]},"body":{"anyOf":[{"type":"string","minLength":0,"maxLength":300},{"$ref":"#/$defs/paramRef"}]},"inMinutes":{"anyOf":[{"type":"number","minimum":1,"maximum":10080},{"$ref":"#/$defs/paramRef"}]}}}}}},
         {"if":{"required":["action"],"properties":{"action":{"const":"notifications.cancel"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["name"],"properties":{"name":{"anyOf":[{"type":"string","minLength":1,"maxLength":40},{"$ref":"#/$defs/paramRef"}]}}}}}},
-        {"if":{"required":["action"],"properties":{"action":{"const":"system.openURL"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["url"],"properties":{"url":{"anyOf":[{"type":"string","minLength":1,"maxLength":2000,"pattern":"^(https|http|mailto|tel|sms|maps|orbit):"},{"$ref":"#/$defs/paramRef"}]}}}}}},
+        {"if":{"required":["action"],"properties":{"action":{"const":"system.openURL"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["url"],"properties":{"url":{"anyOf":[{"type":"string","minLength":1,"maxLength":2000,"pattern":"^(https|http|mailto|tel|sms|maps|orbit|calshow):"},{"$ref":"#/$defs/paramRef"}]}}}}}},
         {"if":{"required":["action"],"properties":{"action":{"const":"system.runShortcut"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["name"],"properties":{"name":{"anyOf":[{"type":"string","minLength":1,"maxLength":100},{"$ref":"#/$defs/paramRef"}]},"input":{"anyOf":[{"type":"string","minLength":0,"maxLength":500},{"$ref":"#/$defs/paramRef"}]}}}}}},
         {"if":{"required":["action"],"properties":{"action":{"const":"system.haptic"}}},"then":{"properties":{"params":{"type":"object","additionalProperties":false,"properties":{"style":{"enum":["success","warning","error","light","medium","heavy","selection"]}}}}}},
         {"if":{"required":["action"],"properties":{"action":{"const":"system.copy"}}},"then":{"required":["params"],"properties":{"params":{"type":"object","additionalProperties":false,"required":["text"],"properties":{"text":{"anyOf":[{"type":"string","minLength":1,"maxLength":2000},{"$ref":"#/$defs/paramRef"}]}}}}}},

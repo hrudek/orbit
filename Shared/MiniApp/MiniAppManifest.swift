@@ -213,6 +213,8 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     public var layoutPriority: Double?
     public var offset: MiniAppOffset?
     public var opacity: Double?
+    /// Revision 2.6: in a Home Screen widget, a tap on the component opens this link.
+    public var link: MiniAppLink?
     /// Revision 2.4: the component draws only while this expression is true.
     public var when: MiniAppExpression?
     /// Options of revision 2.2 and later that were present but could not be read, so the validator can report them.
@@ -505,11 +507,11 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case type, padding, color, expand, frame, fixedSize, layoutPriority, offset, opacity, when
+        case type, padding, color, expand, frame, fixedSize, layoutPriority, offset, opacity, link, when
     }
 
     private enum OptionKeys: String, CodingKey {
-        case expand, frame, fixedSize, layoutPriority, offset, opacity, when
+        case expand, frame, fixedSize, layoutPriority, offset, opacity, link, when
         case background, cornerRadius, size, renderingMode, colors, fallback, minScale, monospacedDigit, design
         case weight, fill, stroke, lineWidth
         case columns, direction, spacing, rowSpacing, alignment, matchSymbol
@@ -553,6 +555,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         layoutPriority = container.lenient(Double.self, forKey: .layoutPriority)
         offset = container.lenient(MiniAppOffset.self, forKey: .offset)
         opacity = container.lenient(Double.self, forKey: .opacity)
+        link = container.lenient(MiniAppLink.self, forKey: .link)
         when = container.lenient(MiniAppExpression.self, forKey: .when)
         unreadable = Self.unreadableOptions(of: content, in: decoder)
     }
@@ -561,7 +564,8 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         guard let container = try? decoder.container(keyedBy: OptionKeys.self) else { return [] }
         let common: [(OptionKeys, any Decodable.Type)] = [
             (.expand, MiniAppAxes.self), (.frame, MiniAppFrame.self), (.fixedSize, MiniAppAxes.self),
-            (.layoutPriority, Double.self), (.offset, MiniAppOffset.self), (.opacity, Double.self), (.when, MiniAppExpression.self),
+            (.layoutPriority, Double.self), (.offset, MiniAppOffset.self), (.opacity, Double.self), (.link, MiniAppLink.self),
+            (.when, MiniAppExpression.self),
         ]
         let typography: [(OptionKeys, any Decodable.Type)] = [
             (.size, Double.self), (.minScale, Double.self), (.monospacedDigit, Bool.self), (.design, MiniAppFontDesign.self),
@@ -667,6 +671,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         try container.encodeIfPresent(layoutPriority, forKey: .layoutPriority)
         try container.encodeIfPresent(offset, forKey: .offset)
         try container.encodeIfPresent(opacity, forKey: .opacity)
+        try container.encodeIfPresent(link, forKey: .link)
         try container.encodeIfPresent(when, forKey: .when)
         switch content {
         case .vstack(let stack), .hstack(let stack), .zstack(let stack): try stack.encode(to: encoder)
@@ -745,9 +750,10 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     }
 
     /// How often this component's own fields change with the clock alone (revision 2.4): `when`, operands,
-    /// templates, a computed switch value, repeat count and computed colors.
+    /// templates, a computed switch value, repeat count, computed colors and a computed link.
     public var clock: MiniAppExpression.Clock {
         var found = when.map { [$0.clock] } ?? []
+        if case .computed(let expression)? = link { found.append(expression.clock) }
         func add(_ operand: MiniAppOperand) {
             if case .expression(let expression) = operand { found.append(expression.clock) }
         }

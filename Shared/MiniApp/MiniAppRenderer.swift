@@ -71,6 +71,7 @@ public struct MiniAppWidgetContent: View {
                 MiniAppInlineView(node: layout, context: context)
             } else {
                 MiniAppView(node: layout, context: context, tint: manifest.tintColor)
+                    .environment(\.miniAppOpensLinks, family.opensLinks)
             }
         } else if family == .accessoryInline {
             Label(manifest.name, systemImage: manifest.symbol)
@@ -194,6 +195,7 @@ struct NodeView: View {
     let node: MiniAppNode
     let context: DataContext
     @Environment(\.miniAppTint) private var tint
+    @Environment(\.miniAppOpensLinks) private var opensLinks
 
     init(node: MiniAppNode, context: DataContext) {
         self.node = node.resolvingColors(in: context)
@@ -203,7 +205,8 @@ struct NodeView: View {
     var body: some View {
         if context.shows(node.when) {
             content
-                .modifier(NodeModifiers(node: node, tint: tint, layoutPriority: Self.layoutPriority(of: node, in: context)))
+                .modifier(NodeModifiers(node: node, tint: tint, layoutPriority: Self.layoutPriority(of: node, in: context),
+                                        link: opensLinks ? node.link?.url(in: context) : nil))
         }
     }
 
@@ -462,6 +465,7 @@ private struct NodeModifiers: ViewModifier {
     let node: MiniAppNode
     let tint: Color
     let layoutPriority: Double?
+    let link: URL?
 
     func body(content: Content) -> some View {
         content
@@ -477,6 +481,7 @@ private struct NodeModifiers: ViewModifier {
             .foregroundStyle(optional: node.color?.color(tint: tint))
             .offset(x: CGFloat(node.offset?.x ?? 0), y: CGFloat(node.offset?.y ?? 0))
             .opacity(node.opacity ?? 1)
+            .link(link)
             .layoutPriority(optional: layoutPriority)
     }
 
@@ -550,6 +555,19 @@ private struct GaugeView: View {
 
 extension EnvironmentValues {
     @Entry var miniAppTint: Color = .accentColor
+    /// Whether a tap on a component with a `link` opens it: in the Home Screen widgets that take taps per element.
+    @Entry var miniAppOpensLinks = false
+}
+
+extension MiniAppWidgetFamily {
+    /// Medium and larger widgets open the link of the tapped component; a small widget opens one link wherever it is
+    /// tapped (`MiniAppNode.firstLink`), and Lock Screen widgets only open Orbit.
+    public var opensLinks: Bool {
+        switch self {
+        case .systemMedium, .systemLarge, .systemExtraLargePortrait: true
+        default: false
+        }
+    }
 }
 
 extension View {
@@ -564,6 +582,15 @@ extension View {
     /// Only a set priority: a default of 0 would hide the priority of the view inside, such as a switch's case.
     @ViewBuilder fileprivate func layoutPriority(optional priority: Double?) -> some View {
         if let priority { layoutPriority(priority) } else { self }
+    }
+
+    @ViewBuilder fileprivate func link(_ url: URL?) -> some View {
+        if let url {
+            Link(destination: OrbitShared.openURL(for: url)) { self }
+                .buttonStyle(.plain)
+        } else {
+            self
+        }
     }
 
     @ViewBuilder fileprivate func monospacedDigit(_ enabled: Bool) -> some View {

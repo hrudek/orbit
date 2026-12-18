@@ -36,6 +36,7 @@ const functions: Record<string, Signature> = Object.assign(Object.create(null) a
   daysUntil: { args: [d], optional: 0, returns: n },
   daysBetween: { args: [d, d], optional: 0, returns: n },
   addDays: { args: [d, n], optional: 0, returns: d },
+  calendarURL: { args: [d], optional: 0, returns: t },
   weekdayName: { args: [n, t], optional: 1, returns: t },
   monthName: { args: [n, t], optional: 1, returns: t },
   format: { args: [a, t], optional: 0, returns: t },
@@ -675,6 +676,12 @@ function call(name: string, args: (Value | undefined)[], env: Environment): Valu
       const { days, seconds, fraction } = local(value, env.timeZone);
       if (!inRange(days + count)) return undefined;
       return { date: instant(days + count, seconds, env.timeZone) + fraction };
+    }
+    case "calendarURL": {
+      // calshow: counts seconds from 2001-01-01 UTC.
+      const value = date(0);
+      const seconds = value === undefined ? undefined : Math.floor(value - 978_307_200);
+      return seconds === undefined || Math.abs(seconds) >= 1e15 ? undefined : `calshow:${seconds + 0}`;
     }
     case "weekdayName": case "monthName": {
       const value = number(0), style = args.length > 1 ? args[1] : "long";

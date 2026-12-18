@@ -93,6 +93,7 @@ public struct MiniAppExpression: Codable, Hashable, Sendable {
             "daysUntil": Signature(args: [.date], returns: .number),
             "daysBetween": Signature(args: [.date, .date], returns: .number),
             "addDays": Signature(args: [.date, .number], returns: .date),
+            "calendarURL": Signature(args: [.date], returns: .text),
             "weekdayName": Signature(args: [.number, .text], optional: 1, returns: .text),
             "monthName": Signature(args: [.number, .text], optional: 1, returns: .text),
             "format": Signature(args: [.any, .text], returns: .text),
@@ -212,6 +213,7 @@ public struct MiniAppExpression: Codable, Hashable, Sendable {
                 let own: Clock = switch name {
                 case "minute": .minute
                 case "hour": .hour
+                case "calendarURL": .none
                 case "format" where Self.carriesTime(args[0]) && Self.showsTime(Self.format(args[1])): .minute
                 case _ where Self.functions[name]?.args.contains(.date) == true || name == "today" || name == "nextDate": .day
                 default: .none
@@ -769,6 +771,9 @@ extension MiniAppExpression {
             let local = CivilCalendar.local(value, in: timeZone)
             guard CivilCalendar.inRange(local.days + count) else { return nil }
             return .date(CivilCalendar.instant(days: local.days + count, seconds: local.seconds, in: timeZone).addingTimeInterval(local.fraction))
+        case "calendarURL":
+            guard let seconds = date(0)?.timeIntervalSinceReferenceDate.rounded(.down), abs(seconds) < magnitude else { return nil }
+            return .text("calshow:\(Int(seconds))")
         case "weekdayName", "monthName":
             guard let value = number(0) else { return nil }
             let style: String

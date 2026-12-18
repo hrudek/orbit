@@ -191,8 +191,9 @@ struct MiniAppWidgetView: View {
                     .containerBackground(Color(red: Double(marker.red) / 255, green: Double(marker.green) / 255,
                                                blue: Double(marker.blue) / 255), for: .widget)
             } else {
-                MiniAppWidgetContent(manifest: manifest, family: family, context: DataContext(snapshot: entry.snapshot, date: entry.date))
-                    .widgetURL(OrbitShared.miniAppURL(id: manifest.id))
+                let context = DataContext(snapshot: entry.snapshot, date: entry.date)
+                MiniAppWidgetContent(manifest: manifest, family: family, context: context)
+                    .modifier(WidgetTap(manifest: manifest, family: family, context: context))
                     .modifier(ContentBackdrop(manifest: manifest, family: family, wallpaper: entry.wallpaper))
                     .containerBackground(for: .widget) {
                         WidgetBackdrop(manifest: manifest, family: family, wallpaper: entry.wallpaper)

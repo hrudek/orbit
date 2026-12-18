@@ -28,6 +28,25 @@ public enum OrbitShared {
         return url.pathComponents.dropFirst().first
     }
 
+    /// WidgetKit hands a widget's taps to the app that contains it, so a widget link goes through Orbit, which
+    /// opens it: `orbit://open?url=<link>`.
+    public static func openURL(for link: URL) -> URL {
+        var components = URLComponents()
+        components.scheme = urlScheme
+        components.host = "open"
+        let value = link.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-._~:/"))) ?? ""
+        components.percentEncodedQueryItems = [URLQueryItem(name: "url", value: value)]
+        return components.url!
+    }
+
+    /// The link an `openURL(for:)` URL carries, if Orbit may open it (`MiniAppLink.allowed`).
+    public static func linkToOpen(in url: URL) -> URL? {
+        guard url.scheme == urlScheme, url.host() == "open",
+              let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value
+        else { return nil }
+        return MiniAppLink.allowed(text)
+    }
+
     static func stableUUID(_ name: String) -> UUID {
         func fnv(_ seed: UInt64) -> UInt64 {
             var hash = seed

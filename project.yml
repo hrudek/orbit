@@ -277,6 +277,7 @@ targets:
       - Orbit/Health
       - OrbitWidgets/MiniAppWidget.swift
       - OrbitWidgets/WidgetData.swift
+      - OrbitWidgets/WidgetTap.swift
     info:
       path: OrbitWatchWidgets/Info.plist
       properties:
