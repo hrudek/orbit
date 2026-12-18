@@ -482,3 +482,23 @@ test("revision 2.5: shared title filter cases fold case and accents and match wh
   assert.ok(cases.length > 20);
   for (const { title, query, passes, matched } of cases) assert.deepEqual(titleMatch(title, query), passes ? { passes, matched } : { passes }, title);
 });
+
+test("revision 2.5: health, workouts and sleep queries check their parameters as the phone does", () => {
+  const base = read("../../docs/fixtures/manifests/v2-queries-calendar.json");
+  const check = (queries: unknown, text = "{query.q.count}") =>
+    validateManifest({ ...base, queries, widgets: { systemSmall: { type: "text", text } } }).map((issue) => `${issue.path}: ${issue.message}`);
+  const steps = { q: { source: "health", type: "stepCount", bucket: "week", buckets: 4 } };
+  assert.deepEqual(check(steps, "{query.q.value} {query.q.4.value} {query.q.1.date:date}"), []);
+  assert.deepEqual(check(steps, "{query.q.5.value}"), ['widgets.systemSmall.text: "query.q.5.value": query "q" has slots 1 to 4 (its limit)']);
+  assert.deepEqual(check({ q: { source: "health", type: "stepCount", aggregate: "max" } }), ["queries.q.aggregate: stepCount is a cumulative quantity; use one of sum, avg"]);
+  assert.deepEqual(check({ q: { source: "health", type: "heartRate", aggregate: "count" } }), ["queries.q.aggregate: heartRate is a discrete quantity; use one of avg, min, max, latest"]);
+  assert.match(check({ q: { source: "health", type: "steps" } })[0], /^queries\.q\.type: must be a quantity or category type id/);
+  assert.deepEqual(check({ q: { source: "health" } }).map((issue) => issue.split(":")[0]), ["queries.q"]);
+  assert.deepEqual(check({ q: { source: "health", type: "stepCount", bucket: "day", days: 3 } }), ["queries.q.days: a bucketed query covers its buckets; leave out days"]);
+  assert.deepEqual(check({ q: { source: "health", type: "stepCount", buckets: 3 } }), ["queries.q.buckets: needs bucket (day or week)"]);
+  assert.deepEqual(check({ q: { source: "health", type: "stepCount", days: 91 } }).map((issue) => issue.split(":")[0]), ["queries.q.days"]);
+  assert.deepEqual(check({ q: { source: "workouts", activity: "running" } }, "{query.q.5.distance} {query.q.1.type}"), []);
+  assert.deepEqual(check({ q: { source: "workouts", activity: "Jogging" } }), ['queries.q.activity: "Jogging" is not a workout activity; use a name such as Running, Cycling or Yoga']);
+  assert.deepEqual(check({ q: { source: "sleep", nights: 3 } }, "{query.q.3.asleep} {query.q.1.bedtime:time}"), []);
+  assert.match(check({ q: { source: "sleep" } }, "{query.q.value}")[0], /unknown data key "query.q.value"/);
+});

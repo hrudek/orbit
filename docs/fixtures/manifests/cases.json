@@ -577,6 +577,41 @@
       "valid": false,
       "path": "widgets.systemSmall.children[0].text",
       "note": "2.5: slots go up to the query's limit"
+    },
+    {
+      "file": "v2-queries-health.json",
+      "valid": true,
+      "note": "2.5: health, workouts and sleep queries read by keys, item() and their summary value"
+    },
+    {
+      "file": "v2-queries-health-bad-aggregate.json",
+      "valid": false,
+      "path": "queries.steps.aggregate",
+      "note": "2.5: a cumulative type sums or averages"
+    },
+    {
+      "file": "v2-queries-health-bad-type.json",
+      "valid": false,
+      "path": "queries.steps.type",
+      "note": "2.5: type is a Health type id"
+    },
+    {
+      "file": "v2-queries-health-days-and-bucket.json",
+      "valid": false,
+      "path": "queries.steps.days",
+      "note": "2.5: a bucketed query takes no days"
+    },
+    {
+      "file": "v2-queries-workouts-bad-activity.json",
+      "valid": false,
+      "path": "queries.steps.activity",
+      "note": "2.5: activity is a workout activity name"
+    },
+    {
+      "file": "v2-queries-sleep-bad-field.json",
+      "valid": false,
+      "path": "widgets.systemMedium.children[0].text",
+      "note": "2.5: sleep queries have no title"
     }
   ],
   "generated": [

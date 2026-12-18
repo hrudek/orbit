@@ -2,7 +2,7 @@ import { Validator, type OutputUnit, type Schema } from "@cfworker/json-schema";
 import { check as checkExpression, isColor, parse, parseTemplate, resultTexts, ExpressionError, type Type } from "./expression.js";
 import { glyphNames, phosphorNames } from "./icons.js";
 import { binding as catalogBinding } from "./preview/data.js";
-import { queryType } from "./queries.js";
+import { queryIssues, queryType } from "./queries.js";
 import { manifestSchema } from "./schema.js";
 
 export type Issue = { path: string; message: string };
@@ -27,7 +27,21 @@ export function versionOne(shared: unknown): ManifestSchema {
   return root as ManifestSchema;
 }
 
-const schema = versionOne(manifestSchema);
+/** Picks a query's definition by its source, as byType does for nodes: oneOf reports every other source's mismatches. */
+function bySource(root: ManifestSchema): ManifestSchema {
+  const names = (root.$defs.query as { oneOf: { $ref: string }[] }).oneOf.map(({ $ref }) => $ref.replace("#/$defs/", ""));
+  const source = (name: string) => (root.$defs[name] as { properties: { source: { const: string } } }).properties.source.const;
+  root.$defs.query = {
+    description: root.$defs.query.description,
+    type: "object",
+    required: ["source"],
+    properties: { source: { enum: names.map(source) } },
+    allOf: names.map((name) => ({ if: { required: ["source"], properties: { source: { const: source(name) } } }, then: { $ref: `#/$defs/${name}` } })),
+  };
+  return root;
+}
+
+const schema = bySource(versionOne(manifestSchema));
 
 const dateNow = "date.now";
 
@@ -59,7 +73,7 @@ const fullSchema = byType(schema);
 const full = new Validator(fullSchema, "2020-12", false);
 const fullQuick = new Validator(fullSchema, "2020-12", true);
 const top = new Validator(shallow, "2020-12", false);
-const sharedSchema = manifestSchema as unknown as ManifestSchema;
+const sharedSchema = bySource(structuredClone(manifestSchema) as unknown as ManifestSchema);
 const sharedShallow = structuredClone(sharedSchema);
 sharedShallow.$defs.node = shallow.$defs.node;
 const sharedFullSchema = byType(sharedSchema);
@@ -646,6 +660,7 @@ export function validateManifest(manifest: unknown): Issue[] {
     if (kind !== "number" && (min !== undefined || max !== undefined)) issues.push({ path: `state.${stateName}`, message: "min and max are for number state only" });
     if (typeof min === "number" && typeof max === "number" && min > max) issues.push({ path: `state.${stateName}`, message: "min must not be above max" });
   }
+  for (const [queryName, query] of Object.entries(scope.queries).sort(([a], [b]) => (a < b ? -1 : 1))) issues.push(...queryIssues(queryName, query));
   checkWeb((manifest as Record<string, unknown>).web, issues);
   const fits = (node: unknown, path: string) => {
     const issue = oversized(node, path);

@@ -1,0 +1,79 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-queries",
+  "name": "Fixture",
+  "symbol": "heart",
+  "tint": "red",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "steps": {
+      "source": "health",
+      "type": "stepCount",
+      "bucket": "day",
+      "buckets": 7
+    },
+    "heart": {
+      "source": "health",
+      "type": "heartRate",
+      "aggregate": "max",
+      "days": 7
+    },
+    "mindful": {
+      "source": "health",
+      "type": "mindfulSession",
+      "aggregate": "duration",
+      "bucket": "week",
+      "buckets": 4
+    },
+    "runs": {
+      "source": "workouts",
+      "activity": "running",
+      "days": 30,
+      "limit": 3
+    },
+    "sleep": {
+      "source": "sleep",
+      "nights": 7
+    }
+  },
+  "widgets": {
+    "systemMedium": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "text",
+          "text": "{query.steps.value:number} steps, max {query.heart.value} bpm"
+        },
+        {
+          "type": "repeat",
+          "count": 7,
+          "direction": "vertical",
+          "spacing": 2,
+          "item": {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "text",
+                "text": "{=weekdayName(weekday(item('steps', index + 1, 'date')), 'short')}"
+              },
+              {
+                "type": "progress",
+                "value": "=item('steps', index + 1, 'value') ?? 0",
+                "goal": 10000
+              }
+            ]
+          }
+        },
+        {
+          "type": "text",
+          "text": "{query.runs.1.type} {query.runs.1.distance:unit} {query.runs.1.duration:duration} {query.mindful.4.value:duration}"
+        },
+        {
+          "type": "text",
+          "text": "{query.sleep.7.asleep:duration}, in bed {query.sleep.7.bedtime:time}"
+        }
+      ]
+    }
+  }
+}

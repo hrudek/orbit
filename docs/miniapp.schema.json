@@ -550,13 +550,13 @@
       "pattern": "^state\\.[a-z][A-Za-z0-9]{0,31}(\\.count)?$"
     },
     "queryKey": {
-      "description": "Revision 2.5: a value of a query in queries: query.<name>.count (rows), query.<name>.total (every match) or query.<name>.<n>.<field> for n from 1 to its limit.",
+      "description": "Revision 2.5: a value of a query in queries: query.<name>.count (rows), query.<name>.total (every match), query.<name>.<n>.<field> for n from 1 to its limit, or a whole-query value such as a health query's query.<name>.value.",
       "type": "string",
-      "pattern": "^query\\.[a-z][A-Za-z0-9]{0,31}\\.(count|total|[1-9][0-9]?\\.[a-z][A-Za-z0-9]{0,31})$"
+      "pattern": "^query\\.[a-z][A-Za-z0-9]{0,31}\\.([a-z][A-Za-z0-9]{0,31}|[1-9][0-9]?\\.[a-z][A-Za-z0-9]{0,31})$"
     },
     "query": {
       "description": "Revision 2.5: one query; source picks its parameters.",
-      "oneOf": [{ "$ref": "#/$defs/calendarQuery" }]
+      "oneOf": [{ "$ref": "#/$defs/calendarQuery" }, { "$ref": "#/$defs/healthQuery" }, { "$ref": "#/$defs/workoutsQuery" }, { "$ref": "#/$defs/sleepQuery" }]
     },
     "calendarQuery": {
       "description": "Events of the next days, sorted by day with all-day events first, then by start. Fields: title, start, end, allDay (1 or 0), days (0 today), location, calendar, color, matched (the titleStartsWith entry that matched, else the titleContains one, as written).",
@@ -580,6 +580,42 @@
       "minItems": 1,
       "maxItems": 20,
       "items": { "type": "string", "minLength": 1, "maxLength": 40 }
+    },
+    "healthQuery": {
+      "description": "One Health type's statistic over the last days (today included), or a series of day or week buckets, oldest first; values in the type's fixed unit, as health.<type>.* keys. Fields: date (the bucket's start), value. query.<name>.value is the whole window's value.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "type"],
+      "properties": {
+        "source": { "const": "health" },
+        "type": { "description": "A quantity or category type id from docs/data-bindings.json, such as stepCount, heartRate or mindfulSession.", "type": "string", "minLength": 1, "maxLength": 100 },
+        "aggregate": { "description": "Cumulative quantities: sum (default) or avg (per day). Discrete quantities: avg (default), min, max or latest. Categories: count (default) or duration (seconds).", "enum": ["sum", "avg", "min", "max", "latest", "count", "duration"] },
+        "days": { "description": "Today and the days before it, default 1; not with bucket.", "type": "integer", "minimum": 1, "maximum": 90 },
+        "bucket": { "description": "day or week (calendar weeks): one row per bucket, the last one today's.", "enum": ["day", "week"] },
+        "buckets": { "description": "Rows of a bucketed query, default 7.", "type": "integer", "minimum": 1, "maximum": 31 }
+      }
+    },
+    "workoutsQuery": {
+      "description": "Workouts that started in the last days (today included), newest first. Fields: type (the activity, as health.workout.lastType), start, end, duration (seconds), activeEnergy (kcal), distance (meters, when recorded).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source"],
+      "properties": {
+        "source": { "const": "workouts" },
+        "days": { "description": "Today and the days before it, default 7.", "type": "integer", "minimum": 1, "maximum": 90 },
+        "activity": { "description": "Only workouts of this activity, any case, such as Running, Cycling or Yoga.", "type": "string", "minLength": 1, "maxLength": 100 },
+        "limit": { "description": "Rows, default 5.", "type": "integer", "minimum": 1, "maximum": 20 }
+      }
+    },
+    "sleepQuery": {
+      "description": "One row per night, oldest first; the last one is the night that ended today. Each is the longest sleep that ended on that day; a night without sleep has date and zeros. Fields: date (the wake-up day), asleep, inBed, deep, rem, core, awake (seconds), bedtime, wakeTime.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source"],
+      "properties": {
+        "source": { "const": "sleep" },
+        "nights": { "description": "Rows, default 7.", "type": "integer", "minimum": 1, "maximum": 14 }
+      }
     },
     "template": {
       "description": "Literal text; {key} or {key:format} inserts a data value, {=expression} or {=expression:format} a computed one (revision 2.4); {{ and }} are literal braces.",

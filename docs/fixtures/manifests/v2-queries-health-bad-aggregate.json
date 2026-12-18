@@ -1,0 +1,27 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-queries",
+  "name": "Fixture",
+  "symbol": "heart",
+  "tint": "red",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "steps": {
+      "source": "health",
+      "type": "stepCount",
+      "aggregate": "max"
+    }
+  },
+  "widgets": {
+    "systemMedium": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "text",
+          "text": "{query.steps.count}"
+        }
+      ]
+    }
+  }
+}

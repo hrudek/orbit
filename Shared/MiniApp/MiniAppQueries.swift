@@ -78,20 +78,25 @@ public struct QueryRows: Sendable {
     public var total: Int
     /// When the rows can change on their own, such as an event starting or ending.
     public var changes: [Date]
+    /// Values of the whole query, read as `query.<name>.<field>`, such as a health series' total.
+    public var summary: [String: DataValue]
 
-    public init(rows: [[String: DataValue]], total: Int, changes: [Date]) {
+    public init(rows: [[String: DataValue]], total: Int, changes: [Date], summary: [String: DataValue] = [:]) {
         self.rows = rows
         self.total = total
         self.changes = changes
+        self.summary = summary
     }
 }
 
 /// The data a query source reads; nil while it cannot be read (no permission, not loaded).
 public struct QueryInputs: Sendable {
     public var events: [CalendarEvent]?
+    public var health: HealthQueryInputs?
 
-    public init(events: [CalendarEvent]? = nil) {
+    public init(events: [CalendarEvent]? = nil, health: HealthQueryInputs? = nil) {
         self.events = events
+        self.health = health
     }
 }
 
@@ -100,6 +105,8 @@ public struct QueryInputs: Sendable {
 public protocol QuerySource: Sendable {
     static var name: String { get }
     static var fields: [String: DataKey.Kind] { get }
+    /// The fields of the whole query, `query.<name>.<field>`; none by default.
+    static var summary: [String: DataKey.Kind] { get }
     /// The access the source reads, which Orbit asks for when it installs an app with such a query.
     static var permission: Permission? { get }
     /// Throws `QueryProblems`.
@@ -107,6 +114,10 @@ public protocol QuerySource: Sendable {
     /// The most rows the query exposes: slots 1 to `limit`.
     var limit: Int { get }
     func rows(_ inputs: QueryInputs, at date: Date, calendar: Calendar) -> QueryRows?
+}
+
+extension QuerySource {
+    public static var summary: [String: DataKey.Kind] { [:] }
 }
 
 /// A source in the registry.
@@ -157,6 +168,15 @@ public struct QueryParams {
             return fallback
         }
         return choice
+    }
+
+    public mutating func text(_ name: String, length: Int = 100) -> String? {
+        guard let value = value(name) else { return nil }
+        guard case .text(let text) = value, (1...length).contains(text.unicodeScalars.count) else {
+            fail(name, "must be a text of 1 to \(length) characters")
+            return nil
+        }
+        return text
     }
 
     /// A list of texts; `length` counts Unicode scalars (code points), as JSON Schema's maxLength does.
@@ -228,11 +248,22 @@ public enum QueryText {
 /// `query.<name>.count` (rows, at most the limit), `query.<name>.total` (every match) and
 /// `query.<name>.<n>.<field>` for n from 1 to the limit, or `item("<name>", n, "<field>")` in an expression.
 public enum MiniAppQueries {
-    public static let sources = [QuerySourceEntry(CalendarQuery.self)]
+    public static let sources = [
+        QuerySourceEntry(CalendarQuery.self), QuerySourceEntry(HealthQuery.self), QuerySourceEntry(WorkoutsQuery.self),
+        QuerySourceEntry(SleepQuery.self),
+    ]
     public static let maxQueries = 10
     public static let prefix = "query."
     /// The snapshot keeps every app's values apart: `query@<app id>.<name>.…`; `DataSnapshot.forApp` reads them back.
     static let storedPrefix = SystemDataKey.Source.queries.prefix
+
+    /// What `:unit` shows a query field as, by its name: fields keep one meaning across sources.
+    static let fieldDisplays = WorkoutsQuery.displays.merging(SleepQuery.displays) { first, _ in first }
+
+    public static func display(of key: String) -> DataDisplay? {
+        let parts = key.split(separator: ".")
+        return parts.count == 4 && parts[0] == "query" ? fieldDisplays[String(parts[3])] : nil
+    }
 
     public static func source(named name: String) -> QuerySourceEntry? {
         sources.first { $0.name == name }
@@ -271,6 +302,7 @@ public enum MiniAppQueries {
             return .failure(KeyProblem(message: "query \"\(parts[1])\" is not declared in queries"))
         }
         if parts.count == 3, parts[2] == "count" || parts[2] == "total" { return .success(.number) }
+        if parts.count == 3, case .success(let query) = parsed, let kind = type(of: query).summary[parts[2]] { return .success(kind) }
         guard parts.count == 4, let slot = Int(parts[2]), String(slot) == parts[2] else { return .failure(KeyProblem(message: shape(key))) }
         guard case .success(let query) = parsed else { return .success(nil) }
         guard (1...query.limit).contains(slot) else {
@@ -293,19 +325,32 @@ public enum MiniAppQueries {
     }
 
     /// Every app's query values, under stored keys.
-    public static func points(for apps: [MiniAppManifest], inputs: QueryInputs, at date: Date, calendar: Calendar) -> [String: DataPoint] {
-        apps.reduce(into: [:]) { points, app in points.merge(Self.points(for: app, inputs: inputs, at: date, calendar: calendar)) { _, new in new } }
+    public static func points(for apps: [MiniAppManifest], inputs: QueryInputs, at date: Date, calendar: Calendar,
+                              earlier: [String: DataPoint] = [:]) -> [String: DataPoint] {
+        apps.reduce(into: [:]) { points, app in
+            points.merge(Self.points(for: app, inputs: inputs, at: date, calendar: calendar, earlier: earlier)) { _, new in new }
+        }
     }
 
-    public static func points(for app: MiniAppManifest, inputs: QueryInputs, at date: Date, calendar: Calendar) -> [String: DataPoint] {
+    /// `earlier` holds query values computed before: a Health query that cannot read now (HealthKit while the phone
+    /// is locked) keeps them.
+    public static func points(for app: MiniAppManifest, inputs: QueryInputs, at date: Date, calendar: Calendar,
+                              earlier: [String: DataPoint] = [:]) -> [String: DataPoint] {
         var points: [String: DataPoint] = [:]
         for (name, query) in app.parsedQueries {
-            guard let result = query.rows(inputs, at: date, calendar: calendar) else { continue }
+            guard let result = query.rows(inputs, at: date, calendar: calendar) else {
+                if type(of: query).permission == .health {
+                    let own = storedPrefix + app.id + "." + name + "."
+                    points.merge(earlier.filter { $0.key.hasPrefix(own) }) { _, kept in kept }
+                }
+                continue
+            }
             let expiry = result.changes.filter { $0 > date }.min()
             var values: [String: DataValue] = [
                 "\(name).count": .number(Double(result.rows.count)),
                 "\(name).total": .number(Double(result.total)),
             ]
+            for (field, value) in result.summary { values["\(name).\(field)"] = value }
             for (index, row) in result.rows.prefix(query.limit).enumerated() {
                 for (field, value) in row { values["\(name).\(index + 1).\(field)"] = value }
             }

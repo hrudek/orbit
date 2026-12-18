@@ -60,6 +60,12 @@ final class OrbitModel {
         health.publish = { [weak self] points, answered in self?.publish(points, replacing: answered) }
         systemData.publish = { [weak self] sources in self?.publish(sources) }
         systemData.apps = { [weak self] in self?.miniApps ?? [] }
+        systemData.storedQueries = { [weak self] in self?.snapshot.points ?? [:] }
+        health.apps = { [weak self] in self?.miniApps ?? [] }
+        health.publishQueries = { [weak self] inputs in
+            self?.systemData.health = inputs
+            self?.systemData.recompute()
+        }
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
         actions.healthWritten = { [weak self] spec, params in self?.healthWritten(spec, params) }
         actions.stateChanged = { _ in WidgetCenter.shared.reloadAllTimelines() }

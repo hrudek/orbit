@@ -30,6 +30,10 @@ enum WidgetSystemData {
             ? reader.events(in: readWindow) : nil
         let reminders = sources.contains(.reminders) && EventKitReader.reminderAccess == .granted ? await reader.openReminders() : nil
         let battery = sources.contains(.battery) ? await MainActor.run { BatteryReader.current() } : nil
+        // HealthKit cannot be read while the phone is locked; the queries then keep the values the app stored.
+        let healthQueries = HealthQueryRequest(app.map { [$0] } ?? [], at: now, calendar: calendar)
+        let health = !healthQueries.isEmpty && HealthReader.isAvailable
+            ? await HealthReader().queryInputs(for: healthQueries, now: now, calendar: calendar) : nil
         var cache = SystemDataCacheStore.shared.load()
         if sources.contains(.weather) {
             await refreshWeather(&cache, at: now)
@@ -48,7 +52,8 @@ enum WidgetSystemData {
             if let reminders { points[.reminders] = ReminderData.points(reminders, at: date, calendar: calendar) }
             if let battery { points[.battery] = battery.points(at: now) }
             if let app, sources.contains(.queries) {
-                let queries = MiniAppQueries.points(for: app, inputs: QueryInputs(events: events), at: date, calendar: calendar)
+                let queries = MiniAppQueries.points(for: app, inputs: QueryInputs(events: events, health: health), at: date,
+                                                    calendar: calendar, earlier: stored.points)
                 if !queries.isEmpty { points[.queries] = queries }
             }
             snapshot.replace(points.filter { sources.contains($0.key) })

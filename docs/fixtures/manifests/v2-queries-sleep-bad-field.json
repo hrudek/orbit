@@ -1,0 +1,25 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-queries",
+  "name": "Fixture",
+  "symbol": "heart",
+  "tint": "red",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "sleep": {
+      "source": "sleep"
+    }
+  },
+  "widgets": {
+    "systemMedium": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "text",
+          "text": "{query.sleep.1.title}"
+        }
+      ]
+    }
+  }
+}

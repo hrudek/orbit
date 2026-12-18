@@ -58,4 +58,4 @@ for (const [name, weights] of Object.entries(icons)) {
   }
 }
 for (const name in icons) icons[name] = deflateSync(JSON.stringify(icons[name])).toString("base64");
-writeFileSync(new URL("../preview/catalog.json", import.meta.url), JSON.stringify({ bindings, grid, icons, ink, license, samples, now, timeZone, locale }));
+writeFileSync(new URL("../preview/catalog.json", import.meta.url), JSON.stringify({ bindings, grid, icons, ink, license, samples, now, timeZone, locale, workoutActivities: Object.values(source.workoutActivities) }));

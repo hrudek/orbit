@@ -13,6 +13,9 @@ final class HealthAccess {
     private(set) var recordsRequested = UserDefaults.standard.bool(forKey: HealthAccess.recordsRequestedKey)
     private static let recordsRequestedKey = "health.recordsRequested"
     var publish: ([String: DataPoint], Set<String>) -> Void = { _, _ in }
+    /// The apps whose Health queries to read, and where their inputs go.
+    var apps: () -> [MiniAppManifest] = { [] }
+    var publishQueries: (HealthQueryInputs) -> Void = { _ in }
 
     @ObservationIgnored private let reader = HealthReader()
     @ObservationIgnored private var observed: Set<HKSampleType> = []
@@ -45,16 +48,24 @@ final class HealthAccess {
     func refresh(_ keys: Set<String>) async {
         guard state == .requested || recordsRequested else { return }
         let sources = DataCatalog.healthSources(in: keys)
-        guard !sources.isEmpty else { return }
-        let read = await reader.read(sources)
-        readKeys.formUnion(sources.keys)
-        publish(read.points, read.answered(Set(sources.keys)))
+        if !sources.isEmpty {
+            let read = await reader.read(sources)
+            readKeys.formUnion(sources.keys)
+            publish(read.points, read.answered(Set(sources.keys)))
+        }
+        let queries = queryRequest()
+        if !queries.isEmpty { publishQueries(await reader.queryInputs(for: queries)) }
+    }
+
+    private func queryRequest() -> HealthQueryRequest {
+        HealthQueryRequest(apps(), at: .now, calendar: .autoupdatingCurrent)
     }
 
     func observe(_ keys: Set<String>) {
         guard state == .requested || recordsRequested else { return }
         observedKeys.formUnion(keys)
-        let types = HealthReader.sampleTypes(for: Array(DataCatalog.healthSources(in: keys).values)).subtracting(observed)
+        let types = HealthReader.sampleTypes(for: Array(DataCatalog.healthSources(in: keys).values))
+            .union(HealthReader.sampleTypes(for: queryRequest())).subtracting(observed)
         for type in types {
             observed.insert(type)
             let query = HKObserverQuery(sampleType: type, predicate: nil) { [weak self] _, completion, error in

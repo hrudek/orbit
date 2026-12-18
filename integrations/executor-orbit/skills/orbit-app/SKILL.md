@@ -750,7 +750,7 @@ All fields except `summary`, `state`, `queries` and `web` are required. `layout`
 - `dataBindings`: every data key the layouts read, except `date.now`. `[]` when none. A web page that reads
   calendars or reminders lists `"calendar.today.count"` or `"reminders.open.count"`, so Orbit asks for access.
 - `state`: optional, values the app keeps on the phone (see [State and actions](#state-and-actions)).
-- `queries`: optional, lists the phone computes from its calendars (see [Queries](#queries)).
+- `queries`: optional, lists the phone computes from its calendars and Health data (see [Queries](#queries)).
 - `web`: `{ bridgeVersion: 1, actions?, baseStyle? }`, see [3. The page](#3-the-page); the page itself is `ui/index.html`.
 - `layout`: the full-screen component. Optional for `formatVersion` 2.
 - `widgets`: `{}` or components for `systemSmall`, `systemMedium`, `systemLarge`,
@@ -894,7 +894,7 @@ every range. Prefer a `quickLog` per common amount plus a `health.undoLast` butt
 
 ## Queries
 
-When no fixed data key fits ("Lisa's shifts", "the next 8 appointments", "only the Arbeit calendar"),
+When no fixed data key fits ("Lisa's shifts", "the next 8 appointments", "steps of the last 7 days"),
 declare a query: the phone computes it offline in the app and the widget, and it needs no Orbit update.
 Up to 10 per manifest, named like state (`^[a-z][A-Za-z0-9]{0,31}$`); two apps may use the same name.
 
@@ -942,6 +942,48 @@ Shifts of one calendar, with the shift kind from the title:
       ]
     }
   }
+}
+```
+
+Health sources (Health permission) are cached by the app, so widgets show them while the phone is locked;
+values are in the fixed units of the `health.*` keys (m, kcal, s).
+
+- `"source": "health"`: `type` (required; a Health data by type id such as `stepCount`, `heartRate`,
+  `mindfulSession`), `aggregate` (cumulative `sum`/`avg` per day; discrete `avg`/`min`/`max`/`latest`;
+  categories `count`/`duration`), and `days` 1–90 (default 1: one row) or `bucket` `day`/`week` with
+  `buckets` 1–31 (default 7; rows oldest first, the last today's). Fields `date`, `value`;
+  `query.<name>.value` is the whole window's value.
+- `"source": "workouts"`: `days` 1–90 (default 7), `activity` (`Running`, `Yoga`, any case), `limit` 1–20
+  (default 5); newest first. Fields `type`, `start`, `end`, `duration`, `activeEnergy`, `distance` (use `unit`).
+- `"source": "sleep"`: `nights` 1–14 (default 7), oldest first, the last ended today. Fields `date`, `asleep`,
+  `inBed`, `deep`, `rem`, `core`, `awake` (seconds, 0 without sleep), `bedtime`, `wakeTime`.
+
+Steps of the last 7 days as bars:
+
+```json
+{
+  "queries": { "steps": { "source": "health", "type": "stepCount", "bucket": "day" } },
+  "widgets": { "systemMedium": { "type": "hstack", "spacing": 12, "children": [
+    { "type": "vstack", "alignment": "leading", "children": [
+      { "type": "text", "text": "Schritte", "style": "headline" },
+      { "type": "number", "value": "query.steps.value", "style": "title2" } ] },
+    { "type": "repeat", "count": 7, "direction": "vertical", "spacing": 3, "item": { "type": "hstack", "spacing": 6, "children": [
+      { "type": "text", "style": "caption2", "minScale": 0.6, "frame": { "width": 22 }, "text": "{=weekdayName(weekday(item('steps', index + 1, 'date')), 'short')}" },
+      { "type": "progress", "value": "=item('steps', index + 1, 'value') ?? 0", "goal": 10000 } ] } }
+  ] } }
+}
+```
+
+Sleep of the last 7 nights as rings:
+
+```json
+{
+  "queries": { "sleep": { "source": "sleep" } },
+  "widgets": { "systemSmall": { "type": "vstack", "alignment": "leading", "spacing": 8, "children": [
+    { "type": "text", "text": "{query.sleep.7.asleep:duration}", "style": "headline", "lineLimit": 1, "minScale": 0.5 },
+    { "type": "repeat", "count": 7, "spacing": 4, "item": {
+      "type": "ring", "value": "=item('sleep', index + 1, 'asleep')", "goal": 28800, "size": 14, "lineWidth": 3 } }
+  ] } }
 }
 ```
 

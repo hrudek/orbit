@@ -22,6 +22,10 @@ final class SystemDataProvider {
     var publish: ([SystemDataKey.Source: [String: DataPoint]]) -> Void = { _ in }
     /// The apps whose queries to compute.
     var apps: () -> [MiniAppManifest] = { [] }
+    /// The query values the snapshot holds, which Health queries keep while HealthKit cannot be read.
+    var storedQueries: () -> [String: DataPoint] = { [:] }
+    /// What HealthKit last gave for Health queries; the Health reader sets it, then recomputes.
+    var health: HealthQueryInputs?
 
     let readers: any SystemDataReading
     private let weather: WeatherClient
@@ -102,7 +106,8 @@ final class SystemDataProvider {
         sources[.shifts] = events.map { ShiftData.points($0, at: now, calendar: calendar) } ?? [:]
         sources[.reminders] = reminders.map { ReminderData.points($0, at: now, calendar: calendar) } ?? [:]
         sources[.battery] = readers.battery().points(at: now)
-        sources[.queries] = MiniAppQueries.points(for: apps(), inputs: QueryInputs(events: events), at: now, calendar: calendar)
+        sources[.queries] = MiniAppQueries.points(for: apps(), inputs: QueryInputs(events: events, health: health), at: now,
+                                                     calendar: calendar, earlier: storedQueries())
         let changed = sources.filter { source, points in !Self.sameValues(published[source], points) }
         guard !changed.isEmpty else { return }
         published.merge(changed) { _, new in new }
