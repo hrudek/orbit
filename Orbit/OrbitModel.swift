@@ -66,6 +66,10 @@ final class OrbitModel {
             self?.systemData.health = inputs
             self?.systemData.recompute()
         }
+        if !demoMode {
+            systemData.executorQueries = ExecutorQueryFetcher { [weak self] in self?.executor.queryCaller() }
+            systemData.queriesFetched = { [weak self] in self?.reloadWidgetsIfNeeded(force: true) }
+        }
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
         actions.healthWritten = { [weak self] spec, params in self?.healthWritten(spec, params) }
         actions.stateChanged = { _ in WidgetCenter.shared.reloadAllTimelines() }
@@ -325,6 +329,7 @@ final class OrbitModel {
         steps.stopLiveUpdates()
         systemData.stopLiveUpdates()
         reloadWidgetsIfNeeded(force: true)
+        if !demoMode { QueryRefreshTask.schedule(miniApps) }
     }
 
     private func publish(_ points: [String: DataPoint], replacing answered: Set<String> = []) {

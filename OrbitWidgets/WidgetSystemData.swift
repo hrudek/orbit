@@ -34,6 +34,7 @@ enum WidgetSystemData {
         let completedSince = ReminderQuery.completedSince(for: reminderQueries, at: now, calendar: calendar)
         var completed: [ReminderItem] = []
         if reminders != nil, let completedSince { completed = await reader.completedReminders(since: completedSince) }
+        let executor = app?.parsedQueries(ExecutorQuery.self).isEmpty == false ? ExecutorQueryStore.shared.load() : nil
         let battery = sources.contains(.battery) ? await MainActor.run { BatteryReader.current() } : nil
         // HealthKit cannot be read while the phone is locked; the queries then keep the values the app stored.
         let healthQueries = HealthQueryRequest(app.map { [$0] } ?? [], at: now, calendar: calendar)
@@ -57,7 +58,8 @@ enum WidgetSystemData {
             if let reminders { points[.reminders] = ReminderData.points(reminders, at: date, calendar: calendar) }
             if let battery { points[.battery] = battery.points(at: now) }
             if let app, sources.contains(.queries) {
-                let inputs = QueryInputs(events: events, health: health, reminders: reminders.map { $0 + completed }, birthdays: cache.birthdays)
+                let inputs = QueryInputs(events: events, health: health, reminders: reminders.map { $0 + completed }, birthdays: cache.birthdays,
+                                         executor: executor)
                 let queries = MiniAppQueries.points(for: app, inputs: inputs, at: date, calendar: calendar, earlier: stored.points)
                 if !queries.isEmpty { points[.queries] = queries }
             }

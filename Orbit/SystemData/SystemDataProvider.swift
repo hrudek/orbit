@@ -27,6 +27,10 @@ final class SystemDataProvider {
     var storedQueries: () -> [String: DataPoint] = { [:] }
     /// What HealthKit last gave for Health queries; the Health reader sets it, then recomputes.
     var health: HealthQueryInputs?
+    /// Fetches the apps' executor queries; nil without Executor (tests, demo).
+    var executorQueries: ExecutorQueryFetcher?
+    /// After executor query results changed and were published.
+    var queriesFetched: () -> Void = {}
 
     let readers: any SystemDataReading
     private let weather: WeatherClient
@@ -79,6 +83,30 @@ final class SystemDataProvider {
             log("Saving the system data cache failed: \(error.localizedDescription)")
         }
         recompute()
+        if executorQueries != nil { Task { await refreshExecutorQueries() } }
+    }
+
+    /// Fetches the executor queries that are due and publishes what changed.
+    func refreshExecutorQueries() async {
+        guard let executorQueries, await executorQueries.fetch(apps()) else { return }
+        if lastRefresh == nil { publishExecutorQueries() } else { recompute() }
+        queriesFetched()
+    }
+
+    /// Before the first refresh, such as in a background launch, no other source was read: only the executor query
+    /// values change, every other stored value stays.
+    private func publishExecutorQueries() {
+        let apps = apps()
+        let executor = Set(apps.flatMap { app in
+            app.parsedQueries.filter { $0.value is ExecutorQuery }.keys.map { MiniAppQueries.storedKey("query.\($0).", app: app.id) }
+        })
+        var queries = storedQueries().filter { key, _ in
+            SystemDataKey.Source.of(key: key) == .queries && !executor.contains { key.hasPrefix($0) }
+        }
+        let fetched = MiniAppQueries.points(for: apps, inputs: QueryInputs(executor: executorQueries?.results), at: clock(), calendar: calendar)
+        queries.merge(fetched.filter { key, _ in executor.contains { key.hasPrefix($0) } }) { _, new in new }
+        published[.queries] = queries
+        publish([.queries: queries])
     }
 
     private func update(place here: Place, at now: Date) async {
@@ -112,7 +140,7 @@ final class SystemDataProvider {
         sources[.reminders] = reminders.map { ReminderData.points($0, at: now, calendar: calendar) } ?? [:]
         sources[.battery] = readers.battery().points(at: now)
         let inputs = QueryInputs(events: events, health: health, reminders: reminders.map { $0 + (completedReminders ?? []) },
-                                 birthdays: cache.birthdays)
+                                 birthdays: cache.birthdays, executor: executorQueries?.results)
         sources[.queries] = MiniAppQueries.points(for: apps(), inputs: inputs, at: now, calendar: calendar, earlier: storedQueries())
         let changed = sources.filter { source, points in !Self.sameValues(published[source], points) }
         guard !changed.isEmpty else { return }

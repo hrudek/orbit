@@ -46,6 +46,8 @@ targets:
         UILaunchScreen: {}
         BGTaskSchedulerPermittedIdentifiers:
           - $(PRODUCT_BUNDLE_IDENTIFIER).build.*
+          - $(PRODUCT_BUNDLE_IDENTIFIER).queries
+        UIBackgroundModes: [fetch]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
         UISupportedInterfaceOrientations:

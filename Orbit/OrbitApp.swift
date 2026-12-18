@@ -24,6 +24,7 @@ struct OrbitApp: App {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        QueryRefreshTask.register()
         OrbitModel.shared.launched()
         MetricKitCollector.shared.start()
         return true
