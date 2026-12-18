@@ -525,6 +525,7 @@ not listed in `dataBindings`; the validators check them against the query instea
 | `query.<name>.count` | number | Rows, at most `limit`. |
 | `query.<name>.total` | number | Every matching row, also past `limit`. |
 | `query.<name>.<n>.<field>` | field's kind | Field of row `n`, from 1 to `limit`; no value past the rows there are. |
+| `query.<name>.<field>` | field's kind | A value of the whole query, where the source has one: `query.<name>.value` of a health query. |
 
 In a `repeat` read the rows with `item("<name>", index + 1, "<field>")` and draw `"count": "=query.<name>.count"`
 items. A row's field without a value (an event without a location) has no value either.
@@ -562,6 +563,60 @@ not "Frühstück". The phone and the Executor preview compare alike.
 | `location`, `calendar` | text | `location` only when the event has one. |
 | `color` | text | The calendar's color, `#RRGGBB`. |
 | `matched` | text | The `titleStartsWith` entry that matched, as written (the first in the list that matches), else the `titleContains` one: `Früh` for "Früh 6:00 - 13:30 Uhr". |
+
+### Health, workouts and sleep (`"source": "health"`, `"workouts"`, `"sleep"`)
+
+These read the Health permission; until Health access was asked for they have no values. The app reads them
+when it opens, when Health data changes (HealthKit's background delivery, at most hourly) and when a
+widget reloads while the phone is unlocked, and caches the values: a widget shows the cached values while the
+phone is locked, when HealthKit cannot be read. Values are in the fixed units of the `health.*` keys (meters,
+kcal, seconds, the type's unit in [Health data by type](#health-data-by-type)); `unit` formats `duration`,
+`distance`, `activeEnergy` and the sleep durations in their display, a health query's `value` shows as a
+plain number.
+
+`"source": "health"`: one Health type's value over the last days or per day or week.
+
+| Parameter | Default | |
+|---|---|---|
+| `type` | required | A quantity or category type id from [Health data by type](#health-data-by-type), such as `stepCount`, `heartRate`, `bodyMass` or `mindfulSession`. |
+| `aggregate` | by kind | Cumulative types: `sum` (default) or `avg`, the sum per day. Discrete types: `avg` (default), `min`, `max` or `latest`. Categories: `count` (default) or `duration`, the time the entries cover, in seconds. |
+| `days` | `1` | 1 to 90: one row for today and the days before it. Not with `bucket`. |
+| `bucket` | | `day` or `week` (calendar weeks, starting on the device's first weekday): one row per bucket, oldest first, the last one today's or this week's so far. |
+| `buckets` | `7` | Rows of a bucketed query, 1 to 31. |
+
+| Field | Kind | |
+|---|---|---|
+| `date` | date | The start of the day, week or window. |
+| `value` | number | The aggregate. Sums, counts and durations are 0 without data; a discrete type's average, minimum, maximum and latest value have no value then. |
+
+`query.<name>.value` is the whole window's value: the sum of all buckets, the per-day average over all days,
+the lowest, highest or latest of them.
+
+`"source": "workouts"`: the workouts that started in the last days, newest first.
+
+| Parameter | Default | |
+|---|---|---|
+| `days` | `7` | Today and the days before it, 1 to 90. |
+| `activity` | all | One activity, any case, named as `health.workout.lastType` gives it: `Running`, `Cycling`, `Yoga`, `Swimming`, … |
+| `limit` | `5` | Rows, 1 to 20. |
+
+| Field | Kind | |
+|---|---|---|
+| `type` | text | The activity, such as `Running`. |
+| `start`, `end` | date | |
+| `duration` | number | Seconds. |
+| `activeEnergy` | number | kcal. |
+| `distance` | number | Meters; only when the workout recorded a distance. |
+
+`"source": "sleep"`: `nights` (1 to 14, default 7) rows, one per night, oldest first; the last is the night
+that ended today. A night is the longest sleep that ended on that day, its phases merged as for the
+`health.sleep.*` keys.
+
+| Field | Kind | |
+|---|---|---|
+| `date` | date | The start of the wake-up day. |
+| `asleep`, `inBed`, `deep`, `rem`, `core`, `awake` | number | Seconds; 0 for a night without sleep. |
+| `bedtime`, `wakeTime` | date | Only for a night with sleep. |
 
 ## Data keys
 
