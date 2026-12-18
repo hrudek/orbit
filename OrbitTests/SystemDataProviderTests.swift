@@ -8,6 +8,7 @@ final class FakeReaders: SystemDataReading {
     var requested: [Permission] = []
     var events: [CalendarEvent] = []
     var reminders: [ReminderItem] = []
+    var completed: [ReminderItem] = []
     var birthdayList: [Birthday] = []
     var location: Place?
     var geocoded = 0
@@ -23,6 +24,11 @@ final class FakeReaders: SystemDataReading {
         return events
     }
     func openReminders() async -> [ReminderItem] { reminders }
+    var completedSince: [Date] = []
+    func completedReminders(since start: Date) async -> [ReminderItem] {
+        completedSince.append(start)
+        return completed
+    }
     func birthdays() async -> [Birthday] { birthdayList }
     func currentLocation() async -> Place? { location }
     func geocode(_ place: Place) async -> Place {
@@ -86,6 +92,30 @@ struct SystemDataProviderTests {
         let window = try #require(readers.intervals.last)
         #expect(window.duration >= 44 * 86_400)
         readers.access = [.calendar: .denied]
+        await provider.refresh()
+        #expect(snapshot().points.keys.contains { $0.hasPrefix("query@") } == false)
+    }
+
+    @Test func remindersAndBirthdaysQueriesReadCompletedRemindersAndTheBirthdays() async throws {
+        readers.access = [.reminders: .granted, .contacts: .granted]
+        readers.reminders = [ReminderItem(title: "Milch", due: nil, dueHasTime: false, list: "Einkauf")]
+        readers.completed = [ReminderItem(title: "Müll", due: nil, dueHasTime: false, list: "Home", completedAt: now.addingTimeInterval(-3600))]
+        readers.birthdayList = [Birthday(name: "Ada", month: 12, day: 13)]
+        let app = try QueryFixtures.manifest(id: "home", queries: #"""
+        {"todo": {"source": "reminders", "completed": "include"}, "people": {"source": "birthdays"}}
+        """#)
+        let (provider, snapshot) = provider()
+        await provider.refresh()
+        #expect(readers.completedSince.isEmpty)
+        provider.apps = { [app] }
+        await provider.refresh()
+        #expect(readers.completedSince.count == 1)
+        let points = snapshot().points
+        #expect(points["query@home.todo.count"]?.value == .number(2))
+        #expect(points["query@home.todo.2.title"]?.value == .text("Müll"))
+        #expect(points["query@home.people.1.name"]?.value == .text("Ada"))
+        #expect(points["reminders.open.count"]?.value == .number(1))
+        readers.access = [:]
         await provider.refresh()
         #expect(snapshot().points.keys.contains { $0.hasPrefix("query@") } == false)
     }

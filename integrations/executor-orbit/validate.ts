@@ -27,21 +27,7 @@ export function versionOne(shared: unknown): ManifestSchema {
   return root as ManifestSchema;
 }
 
-/** Picks a query's definition by its source, as byType does for nodes: oneOf reports every other source's mismatches. */
-function bySource(root: ManifestSchema): ManifestSchema {
-  const names = (root.$defs.query as { oneOf: { $ref: string }[] }).oneOf.map(({ $ref }) => $ref.replace("#/$defs/", ""));
-  const source = (name: string) => (root.$defs[name] as { properties: { source: { const: string } } }).properties.source.const;
-  root.$defs.query = {
-    description: root.$defs.query.description,
-    type: "object",
-    required: ["source"],
-    properties: { source: { enum: names.map(source) } },
-    allOf: names.map((name) => ({ if: { required: ["source"], properties: { source: { const: source(name) } } }, then: { $ref: `#/$defs/${name}` } })),
-  };
-  return root;
-}
-
-const schema = bySource(versionOne(manifestSchema));
+const schema = versionOne(manifestSchema);
 
 const dateNow = "date.now";
 
@@ -73,7 +59,7 @@ const fullSchema = byType(schema);
 const full = new Validator(fullSchema, "2020-12", false);
 const fullQuick = new Validator(fullSchema, "2020-12", true);
 const top = new Validator(shallow, "2020-12", false);
-const sharedSchema = bySource(structuredClone(manifestSchema) as unknown as ManifestSchema);
+const sharedSchema = structuredClone(manifestSchema) as unknown as ManifestSchema;
 const sharedShallow = structuredClone(sharedSchema);
 sharedShallow.$defs.node = shallow.$defs.node;
 const sharedFullSchema = byType(sharedSchema);

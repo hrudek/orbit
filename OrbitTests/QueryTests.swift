@@ -104,6 +104,25 @@ struct QueryTextTests {
         }
     }
 
+    @Test func entriesOfOnlyWhiteSpaceAndAccentsAreRejectedInEverySource() throws {
+        struct Index: Decodable { var empty: [String] }
+        let empty = try JSONDecoder().decode(Index.self, from: Data(contentsOf: Fixtures.docURL("fixtures/title-filters.json"))).empty
+        #expect(empty.count >= 3)
+        for source in ["calendar", "reminders"] {
+            for param in ["titleStartsWith", "titleContains", "titleExcludes"] {
+                for entry in empty {
+                    let query = MiniAppQuery(source: source, params: [param: .list([.text("Früh"), .text(entry)])])
+                    guard case .failure(let failure) = MiniAppQueries.parse(query) else {
+                        Issue.record("\(source) \(param) \(entry.unicodeScalars.map(\.value)) passes")
+                        continue
+                    }
+                    #expect(failure.problems.map(\.param) == [param])
+                    #expect(failure.problems.map(\.message) == [QueryParams.emptyTitleEntry])
+                }
+            }
+        }
+    }
+
     @Test func entriesAreAtMost40CodePoints() {
         let emoji = String(repeating: "👩‍💻", count: 10)
         #expect(emoji.unicodeScalars.count == 30)
@@ -135,7 +154,7 @@ struct QueryValidationTests {
 
     @Test func badParametersAndNamesAreReported() throws {
         #expect(try issues(#"{"shifts": {"source": "calendar", "days": 90}}"#) == ["queries.shifts.days: must be a whole number from 1 to 60"])
-        #expect(try issues(#"{"shifts": {"source": "mail"}}"#) == ["queries.shifts.source: must be one of calendar, health, workouts, sleep"])
+        #expect(try issues(#"{"shifts": {"source": "mail"}}"#) == ["queries.shifts.source: must be one of calendar, health, workouts, sleep, reminders, birthdays"])
         #expect(try issues(#"{"shifts": {"days": 3}}"#) == [#"queries.shifts: missing required field "source""#])
         #expect(try issues(#"{"shifts": {"source": "calendar", "titleContains": "zahn"}}"#)
             == ["queries.shifts.titleContains: must be a list of 1 to 20 texts"])
@@ -273,10 +292,10 @@ struct QueryResolutionTests {
         let dentist = try QueryFixtures.manifest(id: "dentist", queries: #"{"list": {"source": "calendar", "titleContains": ["zahn"]}}"#)
         let snapshot = snapshot([shifts, dentist])
         #expect(snapshot.points["query.list.count"] == nil)
-        #expect(DataContext(snapshot: snapshot.forApp("shifts")).value(for: "query.list.count") == .number(2))
-        #expect(DataContext(snapshot: snapshot.forApp("dentist")).value(for: "query.list.count") == .number(1))
-        #expect(DataContext(snapshot: snapshot.forApp("dentist")).value(for: "query.list.1.title") == .text("Zahnarzt"))
-        #expect(DataContext(snapshot: snapshot.forApp("other")).value(for: "query.list.count") == nil)
+        #expect(DataContext(snapshot: snapshot.forApp("shifts"), date: now).value(for: "query.list.count") == .number(2))
+        #expect(DataContext(snapshot: snapshot.forApp("dentist"), date: now).value(for: "query.list.count") == .number(1))
+        #expect(DataContext(snapshot: snapshot.forApp("dentist"), date: now).value(for: "query.list.1.title") == .text("Zahnarzt"))
+        #expect(DataContext(snapshot: snapshot.forApp("other"), date: now).value(for: "query.list.count") == nil)
         #expect(snapshot.keepingQueries(of: "dentist").points.keys.allSatisfy { !$0.hasPrefix("query@shifts.") })
         #expect(MiniAppQueries.app(ofStoredKey: "query@dentist.list.count") == "dentist")
     }

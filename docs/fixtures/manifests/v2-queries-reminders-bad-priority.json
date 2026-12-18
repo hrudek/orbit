@@ -1,0 +1,21 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-queries-home",
+  "name": "Fixture",
+  "symbol": "checklist",
+  "tint": "orange",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "todo": {
+      "source": "reminders",
+      "minPriority": "urgent"
+    }
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "text",
+      "text": "{query.todo.count}"
+    }
+  }
+}

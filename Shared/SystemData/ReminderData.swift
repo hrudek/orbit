@@ -5,12 +5,24 @@ public struct ReminderItem: Codable, Hashable, Sendable {
     public var due: Date?
     public var dueHasTime: Bool
     public var list: String
+    /// EventKit's: 0 none, 1 to 4 high, 5 medium, 6 to 9 low.
+    public var priority: Int
+    public var notes: String?
+    /// The list's color, `#RRGGBB`.
+    public var color: String?
+    /// When it was completed; nil while it is open.
+    public var completedAt: Date?
 
-    public init(title: String, due: Date?, dueHasTime: Bool, list: String) {
+    public init(title: String, due: Date?, dueHasTime: Bool, list: String, priority: Int = 0, notes: String? = nil,
+                color: String? = nil, completedAt: Date? = nil) {
         self.title = title
         self.due = due
         self.dueHasTime = dueHasTime
         self.list = list
+        self.priority = priority
+        self.notes = notes
+        self.color = color
+        self.completedAt = completedAt
     }
 
     func overdueAt(calendar: Calendar) -> Date? {

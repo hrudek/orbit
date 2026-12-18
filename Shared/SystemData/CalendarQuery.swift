@@ -35,9 +35,9 @@ public struct CalendarQuery: QuerySource {
         var reader = QueryParams(params)
         days = reader.integer("days", in: 1...60, default: 14)
         calendars = reader.texts("calendars", count: 1...20, length: 100).map { Set($0.map { $0.lowercased() }) }
-        titleStartsWith = Self.entries(reader.texts("titleStartsWith", count: 1...20, length: 40, noun: "texts"))
-        titleContains = Self.entries(reader.texts("titleContains", count: 1...20, length: 40, noun: "texts"))
-        titleExcludes = Self.entries(reader.texts("titleExcludes", count: 1...20, length: 40, noun: "texts"))
+        titleStartsWith = reader.titleEntries("titleStartsWith")
+        titleContains = reader.titleEntries("titleContains")
+        titleExcludes = reader.titleEntries("titleExcludes")
         allDay = reader.choice("allDay", default: .include)
         limit = reader.integer("limit", in: 1...20, default: 8)
         startsFrom = reader.choice("startsFrom", default: .now)
@@ -56,6 +56,12 @@ public struct CalendarQuery: QuerySource {
     /// Whether a title passes the filters, and the entry it matched: of titleStartsWith first, else of titleContains,
     /// each the first in its list that matches.
     func match(_ title: String) -> (passes: Bool, matched: String?) {
+        Self.match(title, startsWith: titleStartsWith, contains: titleContains, excludes: titleExcludes)
+    }
+
+    /// The same for any source's title filters.
+    static func match(_ title: String, startsWith titleStartsWith: [TitleEntry]?, contains titleContains: [TitleEntry]?,
+                      excludes titleExcludes: [TitleEntry]?) -> (passes: Bool, matched: String?) {
         let folded = QueryText.fold(title)
         let start = titleStartsWith?.first { QueryText.startsWith(folded, $0.folded) }
         let contained = titleContains?.first { QueryText.contains(folded, $0.folded) }
@@ -110,5 +116,19 @@ public struct CalendarQuery: QuerySource {
         }
         let changes = events.flatMap { [$0.start, $0.end] } + [tomorrow]
         return QueryRows(rows: rows, total: matching.count, changes: changes)
+    }
+}
+
+extension QueryParams {
+    public static let emptyTitleEntry = "must hold texts with more than white space and accents"
+
+    /// A title filter: 1 to 20 texts of 1 to 40 characters, each with more than white space once folded.
+    mutating func titleEntries(_ name: String) -> [CalendarQuery.TitleEntry]? {
+        guard let entries = CalendarQuery.entries(texts(name, count: 1...20, length: 40, noun: "texts")) else { return nil }
+        guard entries.allSatisfy({ $0.folded.contains { !$0.properties.isWhitespace } }) else {
+            fail(name, Self.emptyTitleEntry)
+            return nil
+        }
+        return entries
     }
 }

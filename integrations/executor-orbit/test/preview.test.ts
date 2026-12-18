@@ -634,3 +634,24 @@ test("revision 2.5: health, workouts and sleep queries get plausible sample rows
   assert.match(template(data, "{query.runs.1.distance:unit}"), /^\d+,\d+\s+km$/);
   assert.match(template(data, "{query.sleep.3.asleep:unit}"), /^\d+ Std\., \d+ Min\.$/);
 });
+
+test("revision 2.5: reminders and birthdays queries get sample rows of their own fields", () => {
+  const queries = {
+    todo: { source: "reminders", limit: 3, lists: ["Einkauf"] },
+    done: { source: "reminders", completed: "only", limit: 2, titleStartsWith: ["Müll", "Altglas"] },
+    people: { source: "birthdays", limit: 2 },
+  };
+  const data = samples({}, {}, "2026-12-18T09:00:00+01:00", "de-DE", queries);
+  assert.equal(data["query.todo.count"], 3);
+  assert.equal(data["query.todo.1.list"], "Einkauf");
+  assert.equal(data["query.todo.1.overdue"], 1);
+  assert.equal(template(data, "{=item('todo', 1, 'days')} {=item('todo', 2, 'days')} {query.todo.2.due:time}"), "-1 0 10:00");
+  assert.equal(data["query.done.1.completed"], 1);
+  assert.equal(data["query.done.1.due"], undefined);
+  assert.equal(template(data, "{query.done.1.matched} {query.done.2.matched}"), "Müll Altglas");
+  assert.equal(data["query.todo.1.matched"], undefined);
+  assert.equal(template(data, "{query.people.2.name} {=item('people', 2, 'days')} {query.people.1.age}"), "Jonas Keller 3 34");
+  const { issues, previews } = preview({ manifest: read("../../docs/fixtures/manifests/v2-queries-reminders-birthdays.json") });
+  assert.deepEqual(issues, []);
+  assert.equal(previews.length, 1);
+});

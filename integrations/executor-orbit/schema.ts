@@ -679,19 +679,113 @@ export const manifestSchema = {
       "pattern": "^query\\.[a-z][A-Za-z0-9]{0,31}\\.([a-z][A-Za-z0-9]{0,31}|[1-9][0-9]?\\.[a-z][A-Za-z0-9]{0,31})$"
     },
     "query": {
-      "description": "Revision 2.5: one query; source picks its parameters.",
-      "oneOf": [
+      "description": "Revision 2.5: one query; source picks its parameters, and only that source's are checked.",
+      "type": "object",
+      "required": [
+        "source"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "calendar",
+            "health",
+            "workouts",
+            "sleep",
+            "reminders",
+            "birthdays"
+          ]
+        }
+      },
+      "allOf": [
         {
-          "$ref": "#/$defs/calendarQuery"
+          "if": {
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "const": "calendar"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/calendarQuery"
+          }
         },
         {
-          "$ref": "#/$defs/healthQuery"
+          "if": {
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "const": "health"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/healthQuery"
+          }
         },
         {
-          "$ref": "#/$defs/workoutsQuery"
+          "if": {
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "const": "workouts"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/workoutsQuery"
+          }
         },
         {
-          "$ref": "#/$defs/sleepQuery"
+          "if": {
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "const": "sleep"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/sleepQuery"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "const": "reminders"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/remindersQuery"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "const": "birthdays"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/birthdaysQuery"
+          }
         }
       ]
     },
@@ -755,6 +849,117 @@ export const manifestSchema = {
             "now",
             "today"
           ]
+        }
+      }
+    },
+    "remindersQuery": {
+      "description": "Open reminders, and with completed recently completed ones. Open ones first, by due date (overdue first, undated last), then completed ones, the latest first. Fields: title, due, days (due day from today, negative when overdue), overdue (1 or 0), list, color, priority (0 none, 1 low, 2 medium, 3 high), notes (first line), completed (1 or 0), completedAt, matched (the titleStartsWith entry that matched, else the titleContains one, as written).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source"
+      ],
+      "properties": {
+        "source": {
+          "const": "reminders"
+        },
+        "lists": {
+          "description": "List names, any case; default all lists.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "dueWithinDays": {
+          "description": "Keeps open reminders due by the end of the day this many days from today (0 today), overdue ones included; default any due date.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "overdue": {
+          "description": "Open reminders past their due date. Default include.",
+          "enum": [
+            "include",
+            "exclude",
+            "only"
+          ]
+        },
+        "undated": {
+          "description": "Open reminders without a due date. Default include, exclude with dueWithinDays.",
+          "enum": [
+            "include",
+            "exclude",
+            "only"
+          ]
+        },
+        "completed": {
+          "description": "Completed reminders. Default exclude.",
+          "enum": [
+            "include",
+            "exclude",
+            "only"
+          ]
+        },
+        "completedWithinDays": {
+          "description": "Completed reminders of today and this many days before it, default 7; read with completed include or only.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "minPriority": {
+          "description": "Keeps reminders with at least this priority.",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "titleStartsWith": {
+          "description": "Keeps reminders whose title starts with one of these followed by its end or a character that is no letter or digit, as for calendar queries.",
+          "$ref": "#/$defs/titleTexts"
+        },
+        "titleContains": {
+          "description": "Keeps reminders whose title contains one of these, compared lowercased and without accents.",
+          "$ref": "#/$defs/titleTexts"
+        },
+        "titleExcludes": {
+          "description": "Leaves out reminders whose title contains one of these, compared lowercased and without accents.",
+          "$ref": "#/$defs/titleTexts"
+        },
+        "limit": {
+          "description": "Rows, default 8.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        }
+      }
+    },
+    "birthdaysQuery": {
+      "description": "Contacts' birthdays of the next days, the soonest first. Fields: name, date, days (0 today), age (when the contact's birth year is known).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source"
+      ],
+      "properties": {
+        "source": {
+          "const": "birthdays"
+        },
+        "days": {
+          "description": "Today and the days after it, default 30.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 366
+        },
+        "limit": {
+          "description": "Rows, default 8.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
         }
       }
     },

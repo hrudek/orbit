@@ -1,0 +1,22 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-queries-home",
+  "name": "Fixture",
+  "symbol": "checklist",
+  "tint": "orange",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "people": {
+      "source": "birthdays",
+      "days": 400,
+      "limit": 2
+    }
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "text",
+      "text": "{query.people.1.name}"
+    }
+  }
+}

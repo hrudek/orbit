@@ -24,7 +24,8 @@ public struct UpcomingBirthday: Hashable, Sendable {
 public enum BirthdayData {
     public static let window = 30
 
-    public static func upcoming(_ birthdays: [Birthday], at date: Date, timeZone: TimeZone) -> [UpcomingBirthday] {
+    /// The birthdays of today and the `days` days after it.
+    public static func upcoming(_ birthdays: [Birthday], at date: Date, timeZone: TimeZone, within days: Int = window) -> [UpcomingBirthday] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let today = calendar.startOfDay(for: date)
@@ -37,9 +38,9 @@ public enum BirthdayData {
                 guard let later = occurrence(of: birthday, in: year, calendar: calendar) else { return nil }
                 next = later
             }
-            guard let days = calendar.dateComponents([.day], from: today, to: next).day, days <= window else { return nil }
+            guard let away = calendar.dateComponents([.day], from: today, to: next).day, away <= days else { return nil }
             let age = birthday.year.flatMap { $0 > 0 && $0 <= year ? year - $0 : nil }
-            return UpcomingBirthday(name: birthday.name, date: next, days: days, age: age)
+            return UpcomingBirthday(name: birthday.name, date: next, days: away, age: age)
         }
         .sorted { ($0.days, $0.name) < ($1.days, $1.name) }
     }

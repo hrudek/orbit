@@ -174,9 +174,14 @@ struct MiniAppGeneratorTests {
         let full = prompt.system(interactive: true)
         let slim = prompt.system(interactive: false)
         #expect(full.contains("| `health.logWater` |"))
-        #expect(full.contains("\"allOf\""))
+        func invocation(_ interactive: Bool) -> [String: JSONValue]? {
+            guard case .object(let root) = prompt.schema(interactive: interactive), case .object(let defs)? = root["$defs"],
+                  case .object(let invocation)? = defs["invocation"] else { return nil }
+            return invocation
+        }
+        #expect(invocation(true)?["allOf"] != nil)
         #expect(!slim.contains("| `health.logWater` |"))
-        #expect(!slim.contains("\"allOf\""))
+        #expect(invocation(false).map { $0["allOf"] == nil } == true)
         #expect(slim.contains("Available action ids"))
         for action in ActionCatalog.actions {
             #expect(slim.contains(action.id))

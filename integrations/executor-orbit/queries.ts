@@ -48,6 +48,7 @@ export const sources: Record<string, Source> = {
   calendar: {
     fields: { title: "text", start: "date", end: "date", allDay: "number", days: "number", location: "text", calendar: "text", color: "text", matched: "text" },
     limit: (query) => numberOr(query.limit, 8),
+    issues: titleIssues,
     samples: calendarSamples,
   },
   health: {
@@ -84,6 +85,20 @@ export const sources: Record<string, Source> = {
     displays: { asleep: "duration", inBed: "duration", deep: "duration", rem: "duration", core: "duration", awake: "duration" },
     limit: (query) => numberOr(query.nights, 7),
     samples: sleepSamples,
+  },
+  reminders: {
+    fields: {
+      title: "text", due: "date", days: "number", overdue: "number", list: "text", color: "text", priority: "number",
+      notes: "text", completed: "number", completedAt: "date", matched: "text",
+    },
+    limit: (query) => numberOr(query.limit, 8),
+    issues: titleIssues,
+    samples: bySlot(reminderSample),
+  },
+  birthdays: {
+    fields: { name: "text", date: "date", days: "number", age: "number" },
+    limit: (query) => numberOr(query.limit, 8),
+    samples: bySlot(birthdaySample),
   },
 };
 
@@ -132,6 +147,18 @@ export function titleMatch(title: string, query: Query): { passes: boolean; matc
   if ((starts && start === undefined) || (contained && inside === undefined)) return { passes: false };
   if (excludes?.some((entry) => contains(folded, fold(entry)))) return { passes: false };
   return { passes: true, matched: start ?? inside };
+}
+
+const titleParams = ["titleStartsWith", "titleContains", "titleExcludes"];
+
+/** Title filter entries that fold to nothing or only white space, as QueryParams.titleEntries rejects them. */
+function titleIssues(query: Query): Problem[] {
+  return titleParams.flatMap((param) => {
+    const entries = query[param];
+    if (!Array.isArray(entries)) return [];
+    const empty = entries.some((entry) => typeof entry === "string" && fold(entry).every((char) => /\p{White_Space}/u.test(char)));
+    return empty ? [{ param, message: "must hold texts with more than white space and accents" }] : [];
+  });
 }
 
 const shape = (key: string) =>
@@ -260,6 +287,52 @@ function sleepSamples(_query: Query, now: string, limit: number) {
     });
   }
   return { rows, total: limit };
+}
+
+/** Rows of a source that makes each row on its own: `sample` gives row `slot` (from 1), `day` is the start of today. */
+function bySlot(sample: (query: Query, slot: number, day: Date) => Row) {
+  return (query: Query, now: string, limit: number) => ({
+    rows: Array.from({ length: limit }, (_, index) => sample(query, index + 1, startOfDay(now))),
+    total: limit + 2,
+  });
+}
+
+/** The titleStartsWith and titleContains entries, as sample titles that pass the filters. */
+const titleWords = (query: Query): string[] =>
+  ["titleStartsWith", "titleContains"].flatMap((param) => (Array.isArray(query[param]) ? (query[param] as string[]) : []));
+
+const firstName = (names: unknown): string | undefined => (Array.isArray(names) && typeof names[0] === "string" ? names[0] : undefined);
+
+function withMatched(row: Row, query: Query): Row {
+  const { matched } = titleMatch(String(row.title), query);
+  if (matched !== undefined) row.matched = matched;
+  return row;
+}
+
+const sampleReminders = ["Milch kaufen", "Steuererklärung", "Paket abholen", "Oma anrufen", "Rechnung zahlen", "Blumen gießen", "Auto waschen", "Geschenk besorgen"];
+
+function reminderSample(query: Query, slot: number, day: Date): Row {
+  const { lists, completed, undated, overdue } = query;
+  const words = titleWords(query);
+  const row: Row = {
+    title: words.length ? words[(slot - 1) % words.length] : sampleReminders[(slot - 1) % sampleReminders.length],
+    list: firstName(lists) ?? "Erinnerungen", color: "#FF9500", priority: slot === 1 ? 3 : 0, completed: completed === "only" ? 1 : 0,
+  };
+  if (slot % 3 === 1) row.notes = "2 Liter, laktosefrei";
+  if (completed === "only") {
+    row.completedAt = new Date(day.getTime() - (slot - 1) * dayMs + 9 * 3_600_000).toISOString();
+  } else if (undated !== "only") {
+    const days = overdue === "only" ? -slot : overdue === "exclude" ? slot - 1 : slot - 2;
+    Object.assign(row, { due: new Date(day.getTime() + days * dayMs + 9 * 3_600_000).toISOString(), days, overdue: days < 0 ? 1 : 0 });
+  }
+  return withMatched(row, query);
+}
+
+const sampleNames = ["Anna Berger", "Jonas Keller", "Mia Wolf", "Paul Richter", "Lea Hoffmann", "Ben Schäfer", "Emma Koch", "Noah Bauer"];
+
+function birthdaySample(query: Query, slot: number, day: Date): Row {
+  const days = (slot - 1) * 3;
+  return { name: sampleNames[(slot - 1) % sampleNames.length], date: new Date(day.getTime() + days * dayMs).toISOString(), days, age: 30 + slot * 4 };
 }
 
 /** Plausible rows for a query, as the preview's sample data: every slot up to the limit filled. */

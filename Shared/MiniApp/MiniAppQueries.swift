@@ -93,10 +93,16 @@ public struct QueryRows: Sendable {
 public struct QueryInputs: Sendable {
     public var events: [CalendarEvent]?
     public var health: HealthQueryInputs?
+    /// Open reminders and the completed ones `ReminderQuery.completedSince` asks for.
+    public var reminders: [ReminderItem]?
+    public var birthdays: [Birthday]?
 
-    public init(events: [CalendarEvent]? = nil, health: HealthQueryInputs? = nil) {
+    public init(events: [CalendarEvent]? = nil, health: HealthQueryInputs? = nil, reminders: [ReminderItem]? = nil,
+                birthdays: [Birthday]? = nil) {
         self.events = events
         self.health = health
+        self.reminders = reminders
+        self.birthdays = birthdays
     }
 }
 
@@ -250,7 +256,7 @@ public enum QueryText {
 public enum MiniAppQueries {
     public static let sources = [
         QuerySourceEntry(CalendarQuery.self), QuerySourceEntry(HealthQuery.self), QuerySourceEntry(WorkoutsQuery.self),
-        QuerySourceEntry(SleepQuery.self),
+        QuerySourceEntry(SleepQuery.self), QuerySourceEntry(ReminderQuery.self), QuerySourceEntry(BirthdayQuery.self),
     ]
     public static let maxQueries = 10
     public static let prefix = "query."

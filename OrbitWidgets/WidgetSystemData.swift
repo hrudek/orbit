@@ -28,7 +28,12 @@ enum WidgetSystemData {
         if let queryWindow, queryWindow.end > readWindow.end { readWindow = queryWindow }
         let events = (!sources.isDisjoint(with: [.calendar, .upcoming, .shifts]) || queryWindow != nil) && EventKitReader.calendarAccess == .granted
             ? reader.events(in: readWindow) : nil
-        let reminders = sources.contains(.reminders) && EventKitReader.reminderAccess == .granted ? await reader.openReminders() : nil
+        let reminderQueries = app?.parsedQueries(ReminderQuery.self) ?? []
+        let reminders = (sources.contains(.reminders) || !reminderQueries.isEmpty) && EventKitReader.reminderAccess == .granted
+            ? await reader.openReminders() : nil
+        let completedSince = ReminderQuery.completedSince(for: reminderQueries, at: now, calendar: calendar)
+        var completed: [ReminderItem] = []
+        if reminders != nil, let completedSince { completed = await reader.completedReminders(since: completedSince) }
         let battery = sources.contains(.battery) ? await MainActor.run { BatteryReader.current() } : nil
         // HealthKit cannot be read while the phone is locked; the queries then keep the values the app stored.
         let healthQueries = HealthQueryRequest(app.map { [$0] } ?? [], at: now, calendar: calendar)
@@ -52,8 +57,8 @@ enum WidgetSystemData {
             if let reminders { points[.reminders] = ReminderData.points(reminders, at: date, calendar: calendar) }
             if let battery { points[.battery] = battery.points(at: now) }
             if let app, sources.contains(.queries) {
-                let queries = MiniAppQueries.points(for: app, inputs: QueryInputs(events: events, health: health), at: date,
-                                                    calendar: calendar, earlier: stored.points)
+                let inputs = QueryInputs(events: events, health: health, reminders: reminders.map { $0 + completed }, birthdays: cache.birthdays)
+                let queries = MiniAppQueries.points(for: app, inputs: inputs, at: date, calendar: calendar, earlier: stored.points)
                 if !queries.isEmpty { points[.queries] = queries }
             }
             snapshot.replace(points.filter { sources.contains($0.key) })

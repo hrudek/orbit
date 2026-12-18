@@ -6,6 +6,7 @@ final class DemoSystemDataReaders: SystemDataReading {
     func request(_ source: Permission) async {}
     func events(in interval: DateInterval) async -> [CalendarEvent] { [] }
     func openReminders() async -> [ReminderItem] { [] }
+    func completedReminders(since start: Date) async -> [ReminderItem] { [] }
     func birthdays() async -> [Birthday] { [] }
     func currentLocation() async -> Place? { nil }
     func geocode(_ place: Place) async -> Place { place }

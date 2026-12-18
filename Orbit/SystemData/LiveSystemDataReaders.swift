@@ -65,6 +65,10 @@ final class LiveSystemDataReaders: NSObject, SystemDataReading, CLLocationManage
         await eventKit.openReminders()
     }
 
+    func completedReminders(since start: Date) async -> [ReminderItem] {
+        await eventKit.completedReminders(since: start)
+    }
+
     func birthdays() async -> [Birthday] {
         await Task.detached {
             let store = CNContactStore()
