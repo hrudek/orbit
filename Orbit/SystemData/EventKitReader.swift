@@ -7,13 +7,15 @@ final class EventKitReader: @unchecked Sendable {
     static var calendarAccess: DataAccess { DataAccess(EKEventStore.authorizationStatus(for: .event)) }
     static var reminderAccess: DataAccess { DataAccess(EKEventStore.authorizationStatus(for: .reminder)) }
 
-    func events(in interval: DateInterval) -> [CalendarEvent] {
+    /// The events of every calendar, or with `selection` only of those calendars.
+    func events(in interval: DateInterval, calendars selection: CalendarSelection? = nil) -> [CalendarEvent] {
         let predicate = store.predicateForEvents(withStart: interval.start, end: interval.end, calendars: nil)
-        return store.events(matching: predicate).map { event in
+        let events = store.events(matching: predicate).map { event in
             CalendarEvent(title: event.title ?? "", start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
                           location: event.location, calendar: event.calendar?.title ?? "",
-                          color: event.calendar?.cgColor.flatMap(Self.hex))
+                          color: event.calendar?.cgColor.flatMap(Self.hex), calendarID: event.calendar?.calendarIdentifier)
         }
+        return selection?.events(events) ?? events
     }
 
     func openReminders() async -> [ReminderItem] {

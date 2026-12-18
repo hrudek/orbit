@@ -12,13 +12,18 @@ enum WidgetSystemData {
     }
 
     /// The timeline of the app's system data and query values; the snapshots read as the app does (`forApp`).
-    static func entries(for manifest: MiniAppManifest?, stored: DataSnapshot, at now: Date) async -> [(Date, DataSnapshot)] {
+    /// With `calendars`, every calendar value (calendar, upcoming, shift keys and calendar queries) comes from only
+    /// those calendars.
+    static func entries(for manifest: MiniAppManifest?, stored: DataSnapshot, at now: Date,
+                        calendars: CalendarSelection? = nil) async -> [(Date, DataSnapshot)] {
         guard let manifest else { return [(now, stored)] }
-        return await entries(for: sources(of: manifest), app: manifest, stored: stored.keepingQueries(of: manifest.id), at: now)
+        return await entries(for: sources(of: manifest), app: manifest, stored: stored.keepingQueries(of: manifest.id), at: now,
+                             calendars: calendars)
             .map { ($0.0, $0.1.forApp(manifest.id)) }
     }
 
-    private static func entries(for sources: Set<SystemDataKey.Source>, app: MiniAppManifest?, stored: DataSnapshot, at now: Date) async -> [(Date, DataSnapshot)] {
+    private static func entries(for sources: Set<SystemDataKey.Source>, app: MiniAppManifest?, stored: DataSnapshot, at now: Date,
+                                calendars: CalendarSelection?) async -> [(Date, DataSnapshot)] {
         guard !sources.isEmpty else { return [(now, stored)] }
         let calendar = Calendar.autoupdatingCurrent
         let reader = EventKitReader()
@@ -27,7 +32,7 @@ enum WidgetSystemData {
         var readWindow = !sources.isDisjoint(with: [.upcoming, .shifts]) ? ShiftData.window(at: now, calendar: calendar) : window
         if let queryWindow, queryWindow.end > readWindow.end { readWindow = queryWindow }
         let events = (!sources.isDisjoint(with: [.calendar, .upcoming, .shifts]) || queryWindow != nil) && EventKitReader.calendarAccess == .granted
-            ? reader.events(in: readWindow) : nil
+            ? reader.events(in: readWindow, calendars: calendars) : nil
         let reminderQueries = app?.parsedQueries(ReminderQuery.self) ?? []
         let reminders = (sources.contains(.reminders) || !reminderQueries.isEmpty) && EventKitReader.reminderAccess == .granted
             ? await reader.openReminders() : nil

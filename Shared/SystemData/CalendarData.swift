@@ -8,9 +8,11 @@ public struct CalendarEvent: Codable, Hashable, Sendable {
     public var location: String?
     public var calendar: String
     public var color: String?
+    /// EventKit's `calendarIdentifier` of the event's calendar.
+    public var calendarID: String?
 
     public init(title: String, start: Date, end: Date, isAllDay: Bool = false, location: String? = nil,
-                calendar: String, color: String? = nil) {
+                calendar: String, color: String? = nil, calendarID: String? = nil) {
         self.title = title
         self.start = start
         self.end = max(end, start)
@@ -18,6 +20,7 @@ public struct CalendarEvent: Codable, Hashable, Sendable {
         self.location = location
         self.calendar = calendar
         self.color = color
+        self.calendarID = calendarID
     }
 
     func overlaps(_ start: Date, _ end: Date) -> Bool {
