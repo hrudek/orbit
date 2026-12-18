@@ -545,6 +545,11 @@ final class ExecutorService {
         isConnected ? browser : nil
     }
 
+    /// The caller for executor queries, which never asks for approval.
+    func queryCaller() -> (any ExecutorToolCalling)? {
+        isConnected ? client : nil
+    }
+
     func webExecutor() -> WebExecutor? {
         guard isConnected else { return nil }
         return WebExecutor(caller: client, browser: browser, approve: approver)

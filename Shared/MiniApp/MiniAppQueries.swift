@@ -96,13 +96,16 @@ public struct QueryInputs: Sendable {
     /// Open reminders and the completed ones `ReminderQuery.completedSince` asks for.
     public var reminders: [ReminderItem]?
     public var birthdays: [Birthday]?
+    /// What the app last fetched for executor queries, by `ExecutorQuery.cacheKey`.
+    public var executor: [String: ExecutorQueryResult]?
 
     public init(events: [CalendarEvent]? = nil, health: HealthQueryInputs? = nil, reminders: [ReminderItem]? = nil,
-                birthdays: [Birthday]? = nil) {
+                birthdays: [Birthday]? = nil, executor: [String: ExecutorQueryResult]? = nil) {
         self.events = events
         self.health = health
         self.reminders = reminders
         self.birthdays = birthdays
+        self.executor = executor
     }
 }
 
@@ -120,9 +123,26 @@ public protocol QuerySource: Sendable {
     /// The most rows the query exposes: slots 1 to `limit`.
     var limit: Int { get }
     func rows(_ inputs: QueryInputs, at date: Date, calendar: Calendar) -> QueryRows?
+    /// The kind of a row field (nil: known only once the rows are read), or why the query has no such field.
+    func fieldKind(_ field: String) -> Result<DataKey.Kind?, MiniAppQueries.KeyProblem>
+    /// The kind of `query.<name>.<value>` besides count and total, or why there is none; nil when the source has no
+    /// such value. Default: `summary`.
+    func valueKind(_ value: String) -> Result<DataKey.Kind?, MiniAppQueries.KeyProblem>?
 }
 
 extension QuerySource {
+    public func fieldKind(_ field: String) -> Result<DataKey.Kind?, MiniAppQueries.KeyProblem> {
+        guard let kind = Self.fields[field] else {
+            let fields = Self.fields.keys.sorted().joined(separator: ", ")
+            return .failure(.init(message: "\(Self.name) queries have no field \"\(field)\"; use one of \(fields)"))
+        }
+        return .success(kind)
+    }
+
+    public func valueKind(_ value: String) -> Result<DataKey.Kind?, MiniAppQueries.KeyProblem>? {
+        Self.summary[value].map { .success($0) }
+    }
+
     public static var summary: [String: DataKey.Kind] { [:] }
 }
 
@@ -147,7 +167,7 @@ public struct QueryParams {
         self.values = values
     }
 
-    private mutating func value(_ name: String) -> QueryValue? {
+    public mutating func value(_ name: String) -> QueryValue? {
         read.insert(name)
         return values[name]
     }
@@ -257,6 +277,7 @@ public enum MiniAppQueries {
     public static let sources = [
         QuerySourceEntry(CalendarQuery.self), QuerySourceEntry(HealthQuery.self), QuerySourceEntry(WorkoutsQuery.self),
         QuerySourceEntry(SleepQuery.self), QuerySourceEntry(ReminderQuery.self), QuerySourceEntry(BirthdayQuery.self),
+        QuerySourceEntry(ExecutorQuery.self),
     ]
     public static let maxQueries = 10
     public static let prefix = "query."
@@ -308,18 +329,20 @@ public enum MiniAppQueries {
             return .failure(KeyProblem(message: "query \"\(parts[1])\" is not declared in queries"))
         }
         if parts.count == 3, parts[2] == "count" || parts[2] == "total" { return .success(.number) }
-        if parts.count == 3, case .success(let query) = parsed, let kind = type(of: query).summary[parts[2]] { return .success(kind) }
+        if parts.count == 3, Int(parts[2]) == nil {
+            guard case .success(let query) = parsed else { return .success(nil) }
+            switch query.valueKind(parts[2]) {
+            case .success(let kind)?: return .success(kind)
+            case .failure(let problem)?: return .failure(KeyProblem(message: "\"\(key)\": \(problem.message)"))
+            case nil: return .failure(KeyProblem(message: shape(key)))
+            }
+        }
         guard parts.count == 4, let slot = Int(parts[2]), String(slot) == parts[2] else { return .failure(KeyProblem(message: shape(key))) }
         guard case .success(let query) = parsed else { return .success(nil) }
         guard (1...query.limit).contains(slot) else {
             return .failure(KeyProblem(message: "\"\(key)\": query \"\(parts[1])\" has slots 1 to \(query.limit) (its limit)"))
         }
-        let source = type(of: query)
-        guard let kind = source.fields[parts[3]] else {
-            let fields = source.fields.keys.sorted().joined(separator: ", ")
-            return .failure(KeyProblem(message: "\"\(key)\": \(source.name) queries have no field \"\(parts[3])\"; use one of \(fields)"))
-        }
-        return .success(kind)
+        return query.fieldKind(parts[3]).mapError { KeyProblem(message: "\"\(key)\": \($0.message)") }
     }
 
     public struct KeyProblem: Error, Sendable {

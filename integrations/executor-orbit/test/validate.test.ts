@@ -533,5 +533,26 @@ test("revision 2.5: reminders and birthdays queries check only their own paramet
   assert.deepEqual(check(people, "{query.todo.1.name} {query.todo.1.date:date} {=item('todo', 1, 'age') + 1}"), []);
   assert.deepEqual(check({ todo: { source: "birthdays", days: 367 } }), ["queries.todo.days: 367 is greater than 366"]);
   assert.deepEqual(check({ todo: { source: "birthdays", lists: ["Home"] } }), ["queries.todo.lists: unknown field; the format does not allow it"]);
-  assert.deepEqual(check({ todo: { source: "mail" } }), ["queries.todo.source: must be one of calendar, health, workouts, sleep, reminders, birthdays"]);
+  assert.deepEqual(check({ todo: { source: "mail" } }), ["queries.todo.source: must be one of calendar, health, workouts, sleep, reminders, birthdays, executor"]);
+});
+
+test("revision 2.5: executor queries check their parameters, fields and values", () => {
+  const base = read("../../docs/fixtures/manifests/v2-queries-executor.json");
+  const check = (queries: unknown, text = "{query.mails.count}") =>
+    validateManifest({ ...base, queries, widgets: { systemSmall: { type: "text", text } } }).map((issue) => `${issue.path}: ${issue.message}`);
+  const mails = { mails: { source: "executor", path: "tools.orbit-mail.important", rows: "messages", fields: { subject: "subject", sender: "from.name" }, limit: 3 } };
+  assert.deepEqual(check(mails, "{query.mails.1.subject} {query.mails.3.sender} {query.mails.updated:time} {query.mails.error} {=item('mails', 2, 'subject')}"), []);
+  assert.deepEqual(check(mails, "{query.mails.1.body}"), ['widgets.systemSmall.text: "query.mails.1.body": this query\'s fields are sender, subject']);
+  assert.deepEqual(check(mails, "{query.mails.subject}"), ['widgets.systemSmall.text: "query.mails.subject": a query with rows has only count, total, updated and error besides its rows']);
+  const weather = { weather: { source: "executor", path: 'tools["open-weather"].now' } };
+  assert.deepEqual(check(weather, "{query.weather.temperature} {query.weather.1.summary}"), []);
+  assert.match(check(weather, "{query.weather.Temp}")[0], /is not a field name/);
+  assert.deepEqual(check({ mails: { ...mails.mails, path: "tools.executor.apps.list" } }), ["queries.mails.path: cannot call Executor's own tools (tools.executor.*)"]);
+  assert.deepEqual(check({ mails: { ...mails.mails, fields: { count: "n" } } }), ['queries.mails.fields: "count" is not a field name: not count, total, updated or error']);
+  assert.deepEqual(check({ mails: { ...mails.mails, input: { text: "x".repeat(5000) } } }), ["queries.mails.input: must be at most 4096 bytes as JSON"]);
+  for (const [param, value] of [["refreshMinutes", 10], ["rows", "a..b"], ["limit", 21], ["path", "mail.important"], ["days", 3]] as const) {
+    assert.deepEqual(check({ mails: { ...mails.mails, [param]: value } }).map((issue) => issue.split(":")[0]), [`queries.mails.${param}`], param);
+  }
+  assert.deepEqual(check({ mails: { source: "executor" } }).map((issue) => issue.split(":")[0]), ["queries.mails"]);
+  assert.deepEqual(check({ shifts: { source: "calendar", allDay: "sometimes" } }, "{query.shifts.count}").map((issue) => issue.split(":")[0]), ["queries.shifts.allDay"]);
 });

@@ -6,6 +6,7 @@ import { bindings, format, samples, template } from "../preview/data.js";
 import { devices, preview, render, sizes, source } from "../preview/index.js";
 import { layout } from "../preview/layout.js";
 import { reference } from "./reference.js";
+import { inferKind } from "../queries.js";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const weather = read("../../docs/fixtures/weather-legacy.json");
@@ -654,4 +655,25 @@ test("revision 2.5: reminders and birthdays queries get sample rows of their own
   const { issues, previews } = preview({ manifest: read("../../docs/fixtures/manifests/v2-queries-reminders-birthdays.json") });
   assert.deepEqual(issues, []);
   assert.equal(previews.length, 1);
+});
+
+test("revision 2.5: executor queries get sample rows from their fields or from data, and ISO dates read as dates", () => {
+  const queries = {
+    mails: { source: "executor", path: "tools.orbit-mail.important", rows: "messages", fields: { subject: "subject" }, limit: 2 },
+    weather: { source: "executor", path: "tools.weather.now", limit: 5 },
+  };
+  const data = samples({}, { "query.weather.1.at": "2026-12-18T07:30:00Z", "query.weather.2.summary": "Regen" }, "2026-12-18T09:00:00+01:00", "de-DE", queries);
+  assert.equal(data["query.mails.count"], 2);
+  assert.equal(data["query.mails.2.subject"], "subject 2");
+  assert.equal(data["query.weather.count"], 2);
+  assert.equal(template(data, "{query.weather.1.at:time} {query.weather.2.summary} {query.mails.updated:time}"), "08:30 Regen 09:00");
+  const { issues, previews } = preview({ manifest: read("../../docs/fixtures/manifests/v2-queries-executor.json") });
+  assert.deepEqual(issues, []);
+  assert.equal(previews.length, 1);
+});
+
+test("executor query texts read as dates only in the form docs/fixtures/executor-dates.json shares with the phone", () => {
+  const { cases } = read("../../docs/fixtures/executor-dates.json") as { cases: { text: string; date: string | null }[] };
+  for (const { text, date } of cases) assert.equal(inferKind(text), date === null ? "text" : "date", text);
+  for (const { text, date } of cases) if (date !== null) assert.equal(new Date(text).toISOString(), date, text);
 });

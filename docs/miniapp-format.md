@@ -502,8 +502,9 @@ both are tested against.
 
 ## Queries
 
-`queries` (revision 2.5) declares up to 10 lists the device computes from its own data, so an app needs
-no new data keys for "the next 8 appointments" or "Lisa's shifts". Each entry is named like a state value
+`queries` (revision 2.5) declares up to 10 lists the device computes from its own data or fetches from
+Executor, so an app needs no new data keys for "the next 8 appointments", "Lisa's shifts" or "my important
+unread mails". Each entry is named like a state value
 (`^[a-z][A-Za-z0-9]{0,31}$`) and has a `source` with that source's parameters. Orbit computes queries in the
 app and in the widget extension, where it updates them when an event starts or ends and at midnight, like the
 calendar keys. Each app has its own values: two apps may use the same query name.
@@ -670,6 +671,70 @@ that ended today. A night is the longest sleep that ended on that day, its phase
 | `date` | date | The start of the wake-up day. |
 | `asleep`, `inBed`, `deep`, `rem`, `core`, `awake` | number | Seconds; 0 for a night without sleep. |
 | `bedtime`, `wakeTime` | date | Only for a night with sleep. |
+
+### Executor (`"source": "executor"`)
+
+The result of an Executor tool, such as a server tool of the app's own Executor app or a tool of a connected
+service. The app fetches it when it opens, while it is open and in the background as iOS allows, at most
+every `refreshMinutes`, and keeps it in the App Group: widgets show the last result offline and never fetch
+themselves. Queries with the same `path`, `input`, `rows` and `fields` share one fetch. The tool must run
+without approval: when Executor asks for approval or input, Orbit cancels the request, the query has no rows
+and `error` says why. Any other failure (offline, a failed tool) keeps the last rows and sets `error`.
+
+| Parameter | Default | |
+|---|---|---|
+| `path` | required | The tool, `tools.<app>.<tool>` or `tools["<app>"].<tool>`; not `tools.executor.*`. |
+| `input` | `{}` | The tool's input exactly as `search` shows its type, the same on every fetch, at most 4096 bytes as JSON. Tools of MCP-backed apps take `{ "accountId": "acc_…", "input": { … } }`. |
+| `refreshMinutes` | `30` | Minutes between fetches, 15 to 1440. |
+| `rows` | | A dot path to the list in the result whose entries are the rows, such as `messages` or `data.items`. |
+| `fields` | | Field names to dot paths in a row, such as `{ "sender": "from.name" }`, 1 to 20. |
+| `limit` | `10` | Rows, 1 to 20. |
+
+A tool of an MCP-backed app returns `{ "content": [{ "type": "text", "text": "…" }], "structuredContent"?: … }`;
+Orbit reads its `structuredContent`, else the JSON in its text, else the text, and `rows` and `fields` paths
+start there. GitHub's `list_branches` gives `[{ "name": …, "sha": …, "protected": … }]` in its text: no `rows`,
+fields `name`, `sha` and `protected`. An `isError` result is a failed fetch.
+
+Without `rows`, a list result is the rows; any other result is one row, whose fields also read as
+`query.<name>.<field>`. Without `fields`, a row's fields are its own top-level numbers, texts and flags whose
+names fit `^[a-z][A-Za-z0-9]{0,31}$`, at most 20; an entry that is a plain value is the field `value`. Dot
+paths are 1 to 8 names or list indexes (`items.0.title`), joined by dots.
+
+Values have the kind of the JSON value: numbers, flags as 1 or 0, texts of the form
+`YYYY-MM-DDTHH:MM:SS`, an optional fraction, then `Z` or `±HH:MM` (`2026-12-18T09:30:00Z`,
+`2026-12-18T10:30:00.5+01:00`) as dates (docs/fixtures/executor-dates.json), other texts as texts cut to 200 characters. Objects,
+lists and null have no value. A result keeps at most 20 rows and about 16 KB; rows past that are left out,
+`total` still counts the whole list. The validators know the field names when `fields` is given and accept
+any field name otherwise; a field's kind is only known once the result is read.
+
+| Key | Kind | |
+|---|---|---|
+| `query.<name>.updated` | date | When the shown result was fetched; none before the first or after an approval request. |
+| `query.<name>.error` | text | Why the last fetch failed; none after a successful one. |
+| `query.<name>.<field>` | value's kind | A field of a one-row result (no `rows`, not a list); not `count`, `total`, `updated` or `error`. |
+
+When no tool returns what the widget needs, write a server tool in the widget's own Executor app (`index.ts`,
+the `app-authoring` skill of the `executor` app) that returns only what the widget shows, and point the
+query at it. A mail widget whose Executor app `orbit-mail` has a tool `important` returning
+`{ "messages": [{ "subject": …, "from": { "name": … }, "date": "2026-12-18T08:15:00Z" }] }`:
+
+```ts
+const important = query({ description: "Important unread mails, newest first, for the widget.", input: object({}) },
+  async (ctx) => ({ messages: await readImportantUnread(ctx) }));
+export default defineApp({}, { tools: router({ important }, { title: "Orbit · Mail" }) });
+```
+
+```json
+"queries": {
+  "mails": {
+    "source": "executor", "path": "tools.orbit-mail.important", "rows": "messages", "limit": 4,
+    "fields": { "subject": "subject", "sender": "from.name", "received": "date" }
+  }
+}
+```
+
+The widget repeats `query.mails.count` rows of `item('mails', index + 1, 'sender')` and `…'subject')`, shows
+`{query.mails.updated:time}` and, `when` `has('query.mails.error')`, the error.
 
 ## Data keys
 

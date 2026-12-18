@@ -103,3 +103,43 @@ Sleep of the last 7 nights as rings:
   ] } }
 }
 ```
+
+## Executor
+
+`"source": "executor"` shows an Executor tool's result. The app fetches it at most every `refreshMinutes` (when
+it opens, while open, in the background as iOS allows) and keeps it: widgets show the last result offline.
+
+- `path` (required): `tools.<app>.<tool>` or `tools["<app>"].<tool>`, not `tools.executor.*`.
+- `input` (default `{}`): the tool's input as `search` shows it, fixed, ≤ 4096 bytes. Tools of MCP-backed apps
+  take `{ "accountId": "acc_…", "input": { … } }`.
+- `refreshMinutes` 15–1440 (default 30). `limit` 1–20 (default 10).
+- `rows`: dot path to the list of rows (`messages`, `data.items`). Without it a list result is the rows, any
+  other result one row whose fields also read as `query.<name>.<field>`.
+- `fields`: names (`^[a-z][A-Za-z0-9]{0,31}$`) to dot paths in a row (`{ "sender": "from.name" }`), 1–20.
+  Without it a row's fields are its top-level numbers, texts and flags; a plain entry is `value`.
+
+An MCP-backed tool returns `{ "content": [{ "type": "text", "text": "…" }], "structuredContent"?: … }`: Orbit
+reads `structuredContent`, else the JSON in the text, else the text, and paths start there (GitHub's
+`list_branches` text is `[{ "name", "sha", "protected" }]`: no `rows`). Kinds come from the JSON: numbers,
+flags as 1/0, `YYYY-MM-DDTHH:MM:SS[.fff](Z|±HH:MM)` as dates, other texts (≤ 200 characters). At most 20 rows,
+about 16 KB.
+
+`query.<name>.updated` (date) is when the shown result was fetched, `query.<name>.error` (text) why the last
+fetch failed. A tool that asks for approval or input gives no rows and an error: allow it without approval.
+
+When no tool returns what the widget needs, write a server tool in the widget's own Executor app (`index.ts`,
+`app-authoring` skill) that returns only that. Mails from `orbit-mail`'s tool `important`, returning
+`{ "messages": [{ "subject", "from": { "name" }, "date" }] }`:
+
+```json
+{
+  "queries": { "mails": { "source": "executor", "path": "tools.orbit-mail.important", "rows": "messages", "limit": 4,
+    "fields": { "subject": "subject", "sender": "from.name", "received": "date" } } },
+  "widgets": { "systemMedium": { "type": "vstack", "alignment": "leading", "spacing": 4, "children": [
+    { "type": "text", "text": "Mail · {query.mails.updated:time}", "style": "headline" },
+    { "type": "text", "text": "{query.mails.error}", "style": "caption", "lineLimit": 2, "when": "=has('query.mails.error')" },
+    { "type": "repeat", "count": "=query.mails.count", "direction": "vertical", "spacing": 2, "alignment": "leading", "item": {
+      "type": "text", "style": "caption", "lineLimit": 1, "text": "{=item('mails', index + 1, 'sender')}: {=item('mails', index + 1, 'subject')}" } }
+  ] } }
+}
+```

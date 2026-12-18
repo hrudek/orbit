@@ -154,7 +154,7 @@ struct QueryValidationTests {
 
     @Test func badParametersAndNamesAreReported() throws {
         #expect(try issues(#"{"shifts": {"source": "calendar", "days": 90}}"#) == ["queries.shifts.days: must be a whole number from 1 to 60"])
-        #expect(try issues(#"{"shifts": {"source": "mail"}}"#) == ["queries.shifts.source: must be one of calendar, health, workouts, sleep, reminders, birthdays"])
+        #expect(try issues(#"{"shifts": {"source": "mail"}}"#) == ["queries.shifts.source: must be one of calendar, health, workouts, sleep, reminders, birthdays, executor"])
         #expect(try issues(#"{"shifts": {"days": 3}}"#) == [#"queries.shifts: missing required field "source""#])
         #expect(try issues(#"{"shifts": {"source": "calendar", "titleContains": "zahn"}}"#)
             == ["queries.shifts.titleContains: must be a list of 1 to 20 texts"])

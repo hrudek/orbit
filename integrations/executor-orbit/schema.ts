@@ -674,7 +674,7 @@ export const manifestSchema = {
       "pattern": "^state\\.[a-z][A-Za-z0-9]{0,31}(\\.count)?$"
     },
     "queryKey": {
-      "description": "Revision 2.5: a value of a query in queries: query.<name>.count (rows), query.<name>.total (every match), query.<name>.<n>.<field> for n from 1 to its limit, or a whole-query value such as a health query's query.<name>.value.",
+      "description": "Revision 2.5: a value of a query in queries: query.<name>.count (rows), query.<name>.total (every match), query.<name>.<n>.<field> for n from 1 to its limit, or a whole-query value such as a health query's query.<name>.value or an executor query's updated, error or a field of its one-row result.",
       "type": "string",
       "pattern": "^query\\.[a-z][A-Za-z0-9]{0,31}\\.([a-z][A-Za-z0-9]{0,31}|[1-9][0-9]?\\.[a-z][A-Za-z0-9]{0,31})$"
     },
@@ -692,7 +692,8 @@ export const manifestSchema = {
             "workouts",
             "sleep",
             "reminders",
-            "birthdays"
+            "birthdays",
+            "executor"
           ]
         }
       },
@@ -785,6 +786,21 @@ export const manifestSchema = {
           },
           "then": {
             "$ref": "#/$defs/birthdaysQuery"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "const": "executor"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/executorQuery"
           }
         }
       ]
@@ -962,6 +978,66 @@ export const manifestSchema = {
           "maximum": 20
         }
       }
+    },
+    "executorQuery": {
+      "description": "The result of an Executor tool, which Orbit fetches every refreshMinutes and keeps for the widgets. rows picks a list in the result, each entry a row; without it a list result is the rows and any other result is one row whose fields also read as query.<name>.<field>. fields maps field names to paths in a row; without it a row's fields are its own top-level numbers, texts and flags whose names fit ^[a-z][A-Za-z0-9]{0,31}$ (a list of plain values: value). Values read as numbers (flags 1 or 0), dates (ISO 8601 with a time and an offset) or texts (at most 200 characters); at most 20 rows. Also query.<name>.updated (the last fetch) and query.<name>.error (why it failed; the rows stay, except when Executor asks for approval).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "path"
+      ],
+      "properties": {
+        "source": {
+          "const": "executor"
+        },
+        "path": {
+          "description": "The Executor tool, such as tools.orbit-mail.important or tools[\"google-calendar\"].listEvents; not tools.executor.*. It must run without approval.",
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 300,
+          "pattern": "^tools[.\\[]\\S*$"
+        },
+        "input": {
+          "description": "The tool's input, the same on every fetch; at most 4096 bytes as JSON.",
+          "type": "object"
+        },
+        "refreshMinutes": {
+          "description": "Minutes between fetches, default 30.",
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 1440
+        },
+        "rows": {
+          "description": "The list in the result whose entries are the rows.",
+          "$ref": "#/$defs/queryDotPath"
+        },
+        "fields": {
+          "description": "Field names (not count, total, updated or error) to paths in a row.",
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 20,
+          "propertyNames": {
+            "pattern": "^[a-z][A-Za-z0-9]{0,31}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/queryDotPath"
+          }
+        },
+        "limit": {
+          "description": "Rows, default 10.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        }
+      }
+    },
+    "queryDotPath": {
+      "description": "Names or list indexes joined by dots, such as messages or data.items.0.title; at most 8.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+){0,7}$"
     },
     "titleTexts": {
       "type": "array",

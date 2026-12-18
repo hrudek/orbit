@@ -629,6 +629,29 @@
       "valid": false,
       "path": "widgets.systemMedium.children[0].text",
       "note": "2.5: sleep queries have no title"
+    },
+    {
+      "file": "v2-queries-executor.json",
+      "valid": true,
+      "note": "2.5: executor queries with rows and fields, a bracket path, a one-row result's top-level value, updated and error"
+    },
+    {
+      "file": "v2-queries-executor-unknown-field.json",
+      "valid": false,
+      "path": "widgets.systemSmall.text",
+      "note": "2.5: an executor query with fields has only those"
+    },
+    {
+      "file": "v2-queries-executor-own-tools.json",
+      "valid": false,
+      "path": "queries.mails.path",
+      "note": "2.5: an executor query cannot call Executor's own tools"
+    },
+    {
+      "file": "v2-queries-executor-refresh.json",
+      "valid": false,
+      "path": "queries.mails.refreshMinutes",
+      "note": "2.5: refreshMinutes is 15 to 1440"
     }
   ],
   "generated": [

@@ -1,12 +1,14 @@
 import catalog from "./catalog.json" with { type: "json" };
 import { evaluate, formatted, parse, parseTemplate, plainText, truthy, type Environment, type Value } from "../expression.js";
-import { fieldKind, querySamples, queryUnit } from "../queries.js";
+import { fieldKind, inferKind, querySamples, queryUnit } from "../queries.js";
 
 type Binding = { kind: string; display?: string; symbol?: string };
 export const bindings: Record<string, Binding> = catalog.bindings;
 /** The binding of a data key; only the catalog's own keys, never Object.prototype's. */
 export const binding = (key: string): Binding | undefined => (Object.hasOwn(bindings, key) ? bindings[key] : undefined);
-const isDate = (key: string) => (binding(key)?.kind ?? fieldKind(key)) === "date";
+/** Whether a key reads as a date; a query field of unknown kind as Orbit infers it from the value. */
+const isDate = (key: string, value: unknown) =>
+  (binding(key)?.kind ?? fieldKind(key) ?? (key.startsWith("query.") ? inferKind(value) : undefined)) === "date";
 export type Data = Record<string, string | number | null>;
 type State = Record<string, { kind?: string; initial?: string | number | boolean; min?: number; max?: number }>;
 export const defaultTimeZone: string = catalog.timeZone;
@@ -18,7 +20,7 @@ const indexKey = "@index";
 // lists start empty and expose their count. Queries fill every slot up to their limit.
 export function samples(state: State = {}, overrides: Data = {}, now = catalog.now, locale = defaultLocale, queries: Record<string, unknown> = {}): Data {
   const values: Data = { ...catalog.samples };
-  for (const [name, query] of Object.entries(queries)) Object.assign(values, querySamples(name, query, now));
+  for (const [name, query] of Object.entries(queries)) Object.assign(values, querySamples(name, query, now, overrides));
   for (const [name, { kind, initial, min, max }] of Object.entries(state)) {
     const key = "state." + name;
     if (kind === "flag") values[key] = initial === true ? 1 : 0;
@@ -108,7 +110,7 @@ export function formatValue(value: Value, style = "plain", locale = defaultLocal
 function dataValue(data: Data, key: string): Value | undefined {
   const value = Object.hasOwn(data, key) ? data[key] : undefined;
   if (value == null) return undefined;
-  if (typeof value === "number" || !isDate(key)) return value;
+  if (typeof value === "number" || !isDate(key, value)) return value;
   const time = Date.parse(value);
   return Number.isFinite(time) ? { date: time / 1000 } : undefined;
 }
@@ -190,7 +192,7 @@ export function rawText(data: Data, key: string): string | undefined {
     }
     return String(value);
   }
-  if (!isDate(key)) return value;
+  if (!isDate(key, value)) return value;
   const date = new Date(value);
   return Number.isFinite(date.valueOf()) ? date.toISOString().replace(/\.\d{3}Z$/, "Z") : undefined;
 }
