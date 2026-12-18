@@ -2,11 +2,12 @@ import Foundation
 
 public enum SystemDataKey {
     public enum Source: String, CaseIterable, Sendable {
-        case calendar, shifts, reminders, contacts, location, weather, motion, battery
+        case calendar, upcoming, shifts, reminders, contacts, location, weather, motion, battery
 
         public var prefix: String {
             switch self {
             case .calendar: "calendar."
+            case .upcoming: "calendar.upcoming"
             case .shifts: "shift."
             case .reminders: "reminders."
             case .contacts: "contacts."
@@ -18,7 +19,7 @@ public enum SystemDataKey {
         }
 
         public static func of(key: String) -> Source? {
-            allCases.first { key.hasPrefix($0.prefix) }
+            allCases.filter { key.hasPrefix($0.prefix) }.max { $0.prefix.count < $1.prefix.count }
         }
     }
 

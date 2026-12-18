@@ -208,6 +208,22 @@ Read with EventKit once calendar access is allowed; widgets read the calendar th
 | `calendar.freeUntil` | date | – | While no timed event is running: the start of the next one (today or tomorrow). |
 | `calendar.busyUntil` | date | – | While a timed event is running: its end, extended by events that follow without a gap. |
 
+### Upcoming events (German: Termine)
+
+The events of all calendars in the next 14 days (today included) that have not ended, sorted by start, a day's all-day events before its timed ones. Events that count as shifts (see Shifts) are left out. Read with EventKit once calendar access is allowed; widgets read the calendar themselves. Slots past the last event read as missing.
+
+| Key | Kind | Display | |
+|---|---|---|---|
+| `calendar.upcoming1.title` … `calendar.upcoming8.title` | text | – | Upcoming event n (1 is the soonest) that has not ended, a running one included: its title. |
+| `calendar.upcoming1.start` … `calendar.upcoming8.start` | date | – | Its start. |
+| `calendar.upcoming1.end` … `calendar.upcoming8.end` | date | – | Its end. |
+| `calendar.upcoming1.allDay` … `calendar.upcoming8.allDay` | number | count | 1 for an all-day event, else 0. |
+| `calendar.upcoming1.days` … `calendar.upcoming8.days` | number | count | Calendar days from today to its start day; 0 is today or a running event. |
+| `calendar.upcoming1.location` … `calendar.upcoming8.location` | text | – | Its location, if set. |
+| `calendar.upcoming1.calendar` … `calendar.upcoming8.calendar` | text | – | The name of its calendar. |
+| `calendar.upcoming1.color` … `calendar.upcoming8.color` | text | – | Its calendar color as `#RRGGBB`. |
+| `calendar.upcoming.count` | number | count | Upcoming events in the next 14 days that have not ended, shifts left out. |
+
 ### Shifts (German: Schichten)
 
 Work shifts among the events of all calendars in the next 14 days, read with EventKit once calendar access is allowed; widgets read the calendar themselves. A shift is an event whose title starts with the word `Früh`, `Spät`, `Nacht` or `Bereitschaft` (any case; `Frühstück` is none) or with a code of 2–4 capital letters and digits, at least one of each, followed by a time (`S3P 17:00 - 0:30 Uhr`). All-day events count too.
@@ -309,41 +325,16 @@ A 2-day Open-Meteo forecast for the last known location (rounded to about 1 km),
 | `weather.sunrise` | date | – | Today's sunrise. |
 | `weather.sunset` | date | – | Today's sunset. |
 | `weather.hour1.time` | text | – | Current hour without leading zeros: `6 Uhr` in German, `6` in other 24-hour locales, `4 PM` in 12-hour ones. |
-| `weather.hour1.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
-| `weather.hour1.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
-| `weather.hour1.icon` | text (icon) | – | Its Orbit icon name. |
-| `weather.hour1.condition` | text | – | Its localized condition or sun event. |
-| `weather.hour1.precipitation` | number | percent | Its chance of precipitation. |
+| `weather.hour1.temperature` … `weather.hour6.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
+| `weather.hour1.symbol` … `weather.hour6.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
+| `weather.hour1.icon` … `weather.hour6.icon` | text (icon) | – | Its Orbit icon name. |
+| `weather.hour1.condition` … `weather.hour6.condition` | text | – | Its localized condition or sun event. |
+| `weather.hour1.precipitation` … `weather.hour6.precipitation` | number | percent | Its chance of precipitation. |
 | `weather.hour2.time` | text | – | Column 2 time, e.g. `16 Uhr` in German, `16` in other 24-hour locales, `4 PM` in 12-hour ones. Sun events include minutes without `Uhr`, e.g. `16:25` or `4:25 PM`. |
-| `weather.hour2.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
-| `weather.hour2.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
-| `weather.hour2.icon` | text (icon) | – | Its Orbit icon name. |
-| `weather.hour2.condition` | text | – | Its localized condition or sun event. |
-| `weather.hour2.precipitation` | number | percent | Its chance of precipitation. |
 | `weather.hour3.time` | text | – | Column 3 time, e.g. `16 Uhr` in German, `16` in other 24-hour locales, `4 PM` in 12-hour ones. Sun events include minutes without `Uhr`, e.g. `16:25` or `4:25 PM`. |
-| `weather.hour3.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
-| `weather.hour3.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
-| `weather.hour3.icon` | text (icon) | – | Its Orbit icon name. |
-| `weather.hour3.condition` | text | – | Its localized condition or sun event. |
-| `weather.hour3.precipitation` | number | percent | Its chance of precipitation. |
 | `weather.hour4.time` | text | – | Column 4 time, e.g. `16 Uhr` in German, `16` in other 24-hour locales, `4 PM` in 12-hour ones. Sun events include minutes without `Uhr`, e.g. `16:25` or `4:25 PM`. |
-| `weather.hour4.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
-| `weather.hour4.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
-| `weather.hour4.icon` | text (icon) | – | Its Orbit icon name. |
-| `weather.hour4.condition` | text | – | Its localized condition or sun event. |
-| `weather.hour4.precipitation` | number | percent | Its chance of precipitation. |
 | `weather.hour5.time` | text | – | Column 5 time, e.g. `16 Uhr` in German, `16` in other 24-hour locales, `4 PM` in 12-hour ones. Sun events include minutes without `Uhr`, e.g. `16:25` or `4:25 PM`. |
-| `weather.hour5.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
-| `weather.hour5.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
-| `weather.hour5.icon` | text (icon) | – | Its Orbit icon name. |
-| `weather.hour5.condition` | text | – | Its localized condition or sun event. |
-| `weather.hour5.precipitation` | number | percent | Its chance of precipitation. |
 | `weather.hour6.time` | text | – | Column 6 time, e.g. `16 Uhr` in German, `16` in other 24-hour locales, `4 PM` in 12-hour ones. Sun events include minutes without `Uhr`, e.g. `16:25` or `4:25 PM`. |
-| `weather.hour6.temperature` | number | temperature | Its temperature (for a sunrise or sunset column, that hour's). |
-| `weather.hour6.symbol` | text (SF Symbol) | – | Its SF Symbol name (night variants at night, `sunrise.fill` or `sunset.fill`). |
-| `weather.hour6.icon` | text (icon) | – | Its Orbit icon name. |
-| `weather.hour6.condition` | text | – | Its localized condition or sun event. |
-| `weather.hour6.precipitation` | number | percent | Its chance of precipitation. |
 | `weather.updated` | date | – | When the forecast was fetched. |
 
 ### Motion
