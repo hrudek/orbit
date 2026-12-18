@@ -19,8 +19,10 @@ final class FakeReaders: SystemDataReading {
         access[source] = answers[source] ?? .denied
     }
     var intervals: [DateInterval] = []
+    var whileReadingEvents: () -> Void = {}
     func events(in interval: DateInterval) async -> [CalendarEvent] {
         intervals.append(interval)
+        whileReadingEvents()
         return events
     }
     func openReminders() async -> [ReminderItem] { reminders }
@@ -118,6 +120,59 @@ struct SystemDataProviderTests {
         readers.access = [:]
         await provider.refresh()
         #expect(snapshot().points.keys.contains { $0.hasPrefix("query@") } == false)
+    }
+
+    /// A snapshot from an earlier process, and a fresh provider over it whose calendar and reminders were not read yet.
+    func coldLaunch() throws -> (SystemDataProvider, () -> DataSnapshot, DataSnapshot) {
+        let stored = DataSnapshot(points: [
+            "calendar.next.title": DataPoint(.text("Zahnarzt"), updatedAt: now),
+            "calendar.upcoming.count": DataPoint(.number(1), updatedAt: now),
+            "shift.count7d": DataPoint(.number(4), updatedAt: now),
+            "reminders.open.count": DataPoint(.number(3), updatedAt: now),
+            "query@home.shifts.count": DataPoint(.number(2), updatedAt: now),
+            "query@home.shifts.1.title": DataPoint(.text("Früh"), updatedAt: now),
+            "query@home.todo.count": DataPoint(.number(3), updatedAt: now),
+        ])
+        let app = try QueryFixtures.manifest(id: "home", queries: #"{"shifts": {"source": "calendar"}, "todo": {"source": "reminders"}}"#)
+        let clock = Clock(now)
+        let provider = SystemDataProvider(readers: readers, weather: weather.client, cacheStore: store,
+                                          calendar: Calendar(identifier: .gregorian), clock: { clock.now })
+        let published = Published()
+        published.snapshot = stored
+        provider.apps = { [app] }
+        provider.storedQueries = { published.snapshot.points }
+        provider.publish = { published.snapshot.replace($0) }
+        readers.access = [.calendar: .granted, .reminders: .granted]
+        readers.events = [CalendarEvent(title: "Doctor", start: now.addingTimeInterval(3600), end: now.addingTimeInterval(7200), calendar: "Personal")]
+        return (provider, { published.snapshot }, stored)
+    }
+
+    static let unreadKeys = ["calendar.next.title", "calendar.upcoming.count", "shift.count7d", "reminders.open.count",
+                             "query@home.shifts.count", "query@home.shifts.1.title", "query@home.todo.count"]
+
+    @Test func aRecomputeBeforeTheFirstReadKeepsTheStoredCalendarAndReminders() async throws {
+        let (provider, snapshot, stored) = try coldLaunch()
+        provider.health = HealthQueryInputs()
+        provider.recompute()
+        for key in Self.unreadKeys { #expect(snapshot().points[key] == stored.points[key], "\(key)") }
+        #expect(snapshot().points["device.battery.level"] != nil)
+        await provider.refresh()
+        #expect(snapshot().points["calendar.next.title"]?.value == .text("Doctor"))
+        #expect(snapshot().points["reminders.open.count"]?.value == .number(0))
+        #expect(snapshot().points["query@home.shifts.1.title"]?.value == .text("Doctor"))
+        #expect(snapshot().points["query@home.todo.count"]?.value == .number(0))
+    }
+
+    @Test func aRecomputeDuringTheFirstCalendarReadKeepsTheStoredValues() async throws {
+        let (provider, snapshot, stored) = try coldLaunch()
+        var during: [String: DataPoint] = [:]
+        readers.whileReadingEvents = {
+            provider.recompute()
+            during = snapshot().points
+        }
+        await provider.refresh()
+        for key in Self.unreadKeys { #expect(during[key] == stored.points[key], "\(key)") }
+        #expect(snapshot().points["calendar.next.title"]?.value == .text("Doctor"))
     }
 
     @Test func readsOnlyAllowedSources() async {
