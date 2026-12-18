@@ -51,7 +51,7 @@ final class SystemDataProvider {
         let now = clock()
         lastRefresh = now
         events = await readers.access(.calendar).allowsReading
-            ? await readers.events(in: CalendarData.window(at: now, calendar: calendar)) : nil
+            ? await readers.events(in: ShiftData.window(at: now, calendar: calendar)) : nil
         reminders = await readers.access(.reminders).allowsReading ? await readers.openReminders() : nil
         cache.birthdays = await readers.access(.contacts).allowsReading ? await readers.birthdays() : nil
         if await readers.access(.location).allowsReading {
@@ -92,7 +92,11 @@ final class SystemDataProvider {
         for source in [SystemDataKey.Source.contacts, .location, .weather] where sources[source] == nil {
             sources[source] = [:]
         }
-        sources[.calendar] = events.map { CalendarData.points($0, at: now, calendar: calendar) } ?? [:]
+        let window = CalendarData.window(at: now, calendar: calendar)
+        sources[.calendar] = events.map {
+            CalendarData.points($0.filter { $0.overlaps(window.start, window.end) }, at: now, calendar: calendar)
+        } ?? [:]
+        sources[.shifts] = events.map { ShiftData.points($0, at: now, calendar: calendar) } ?? [:]
         sources[.reminders] = reminders.map { ReminderData.points($0, at: now, calendar: calendar) } ?? [:]
         sources[.battery] = readers.battery().points(at: now)
         let changed = sources.filter { source, points in !Self.sameValues(published[source], points) }

@@ -37,7 +37,7 @@ enum ChatData {
         case .steps, .health: .health
         case .system(let source):
             switch source {
-            case .calendar: .calendar
+            case .calendar, .shifts: .calendar
             case .reminders: .reminders
             case .contacts: .contacts
             case .location, .weather: .location
@@ -123,6 +123,10 @@ enum ChatData {
          ["calendar.today.count", "calendar.today.remaining", "calendar.tomorrow.count", "calendar.next.title",
           "calendar.next.start", "calendar.next.end", "calendar.next.location", "calendar.next2.title", "calendar.next2.start",
           "calendar.next3.title", "calendar.next3.start", "calendar.freeUntil", "calendar.busyUntil"]),
+        (["shift", "shifts"],
+         ["schicht", "schichten", "dienst", "fruhschicht", "spatschicht", "nachtschicht"],
+         ["shift.next.kind", "shift.next.start", "shift.next.end", "shift.next.days", "shift.next2.kind",
+          "shift.next2.start", "shift.next3.kind", "shift.next3.start", "shift.count7d"]),
         (["reminder", "reminders", "todo", "todos", "tasks", "task", "overdue"],
          ["erinnerung", "erinnerungen", "aufgabe", "aufgaben", "uberfallig"],
          ["reminders.open.count", "reminders.today.count", "reminders.overdue.count", "reminders.next.title",
