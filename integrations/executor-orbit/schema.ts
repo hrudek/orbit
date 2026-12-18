@@ -687,7 +687,7 @@ export const manifestSchema = {
       ]
     },
     "calendarQuery": {
-      "description": "Events of the next days, sorted by day with all-day events first, then by start. Fields: title, start, end, allDay (1 or 0), days (0 today), location, calendar, color, match1 (titleMatches' first capture group).",
+      "description": "Events of the next days, sorted by day with all-day events first, then by start. Fields: title, start, end, allDay (1 or 0), days (0 today), location, calendar, color, matched (the titleStartsWith entry that matched, else the titleContains one, as written).",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -714,13 +714,17 @@ export const manifestSchema = {
             "maxLength": 100
           }
         },
-        "titleMatches": {
-          "description": "Keeps events whose title matches this regular expression (any case).",
-          "$ref": "#/$defs/queryPattern"
+        "titleStartsWith": {
+          "description": "Keeps events whose title, without leading white space, starts with one of these followed by its end or a character that is no letter or digit: Früh matches \"Früh 6:00\", not \"Frühstück\". Compared lowercased and without accents.",
+          "$ref": "#/$defs/titleTexts"
+        },
+        "titleContains": {
+          "description": "Keeps events whose title contains one of these, compared lowercased and without accents.",
+          "$ref": "#/$defs/titleTexts"
         },
         "titleExcludes": {
-          "description": "Leaves out events whose title matches this regular expression (any case).",
-          "$ref": "#/$defs/queryPattern"
+          "description": "Leaves out events whose title contains one of these, compared lowercased and without accents.",
+          "$ref": "#/$defs/titleTexts"
         },
         "allDay": {
           "description": "Default include.",
@@ -745,11 +749,15 @@ export const manifestSchema = {
         }
       }
     },
-    "queryPattern": {
-      "description": "A regular expression, matched by ICU on the phone without regard to case against the first 200 characters of a title. Only a subset that ICU and JavaScript read alike and that runs fast (miniapp-format.md, Queries): characters, ., ^, $, \\d \\D \\w \\W \\s \\S \\b \\B \\n \\t, a backslash before punctuation, classes, groups (...) (?:...) (?=...) (?!...), | and quantifiers up to {100}; a repeated group holds no quantifier or |, and quantifier ranges multiplied stay at most 1000 with * and + as 200.",
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 200
+    "titleTexts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40
+      }
     },
     "template": {
       "description": "Literal text; {key} or {key:format} inserts a data value, {=expression} or {=expression:format} a computed one (revision 2.4); {{ and }} are literal braces.",

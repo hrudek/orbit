@@ -159,40 +159,21 @@ public struct QueryParams {
         return choice
     }
 
-    public mutating func texts(_ name: String, count: ClosedRange<Int>, length: Int) -> [String]? {
+    /// A list of texts; `length` counts Unicode scalars (code points), as JSON Schema's maxLength does.
+    public mutating func texts(_ name: String, count: ClosedRange<Int>, length: Int, noun: String = "names") -> [String]? {
         guard let value = value(name) else { return nil }
         guard case .list(let items) = value, count.contains(items.count) else {
-            fail(name, "must be a list of \(count.lowerBound) to \(count.upperBound) names")
+            fail(name, "must be a list of \(count.lowerBound) to \(count.upperBound) \(noun)")
             return nil
         }
         let texts = items.compactMap { item -> String? in
-            if case .text(let text) = item, !text.isEmpty, text.count <= length { text } else { nil }
+            if case .text(let text) = item, !text.isEmpty, text.unicodeScalars.count <= length { text } else { nil }
         }
         guard texts.count == items.count else {
-            fail(name, "must hold names of 1 to \(length) characters")
+            fail(name, "must hold \(noun) of 1 to \(length) characters")
             return nil
         }
         return texts
-    }
-
-    public static let patternLength = 200
-
-    /// A case-insensitive regular expression, read by ICU on the phone.
-    public mutating func pattern(_ name: String) -> QueryPattern? {
-        guard let value = value(name) else { return nil }
-        guard case .text(let text) = value, (1...Self.patternLength).contains(text.count) else {
-            fail(name, "must be a regular expression of 1 to \(Self.patternLength) characters")
-            return nil
-        }
-        if let problem = QueryPattern.unsupported(text) {
-            fail(name, problem)
-            return nil
-        }
-        guard let pattern = QueryPattern(text) else {
-            fail(name, "is not a valid regular expression")
-            return nil
-        }
-        return pattern
     }
 
     /// Fails on parameters the source did not read.
@@ -204,214 +185,42 @@ public struct QueryParams {
     }
 }
 
-public struct QueryPattern: @unchecked Sendable {
-    public let source: String
-    private let regex: NSRegularExpression
-
-    public init?(_ source: String) {
-        guard let regex = try? NSRegularExpression(pattern: source, options: [.caseInsensitive]) else { return nil }
-        self.source = source
-        self.regex = regex
-    }
-
-    /// Patterns see at most this many characters of a text.
-    public static let textLength = 200
-
-    public func matches(_ text: String) -> Bool {
-        let text = String(text.prefix(Self.textLength))
-        return regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
-    }
-
-    /// The first capture group of the first match; nil when nothing matches, the pattern has no group or the group
-    /// did not take part.
-    public func firstGroup(in text: String) -> String? {
-        let text = String(text.prefix(Self.textLength))
-        guard let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), match.numberOfRanges > 1,
-              let group = Range(match.range(at: 1), in: text) else { return nil }
-        return String(text[group])
-    }
-
-    private static let classEscapes = "dDwWsS"
-    private static let plainEscapes = "nt"
-    /// Characters with a meaning of their own: outside a class they need a backslash to stand for themselves.
-    private static let syntax = "^$\\.*+?()[]{}|/"
-
-    /// Whether a pattern stays inside the subset that ICU and JavaScript (the Executor validator and preview) read
-    /// alike, and that runs fast on a 200-character title; nil when it does, else what is outside it. The same check
-    /// as `unsupported` in integrations/executor-orbit/queries.ts: keep the two identical.
-    ///
-    /// The subset: characters; \d \D \w \W \s \S \b \B \n \t and a backslash before one of ^ $ \ . * + ? ( ) [ ] { } | /;
-    /// `.`, `^`, `$`; classes [...] and [^...] of characters, ranges such as a-z and those escapes (no \b, and - also
-    /// escapes); groups (...), (?:...), (?=...) and (?!...); `|`; quantifiers ? * + {n} {n,} {n,m} (n, m ≤ 100), each
-    /// optionally lazy (?). A group repeated more than once holds no quantifier and no `|`, and the ranges of all
-    /// quantifiers multiplied are at most 1000, counting * + {n,} as 200, ? as 2 and {n,m} as m - n + 1: ICU backtracks
-    /// through every way to split a title among them, and measured on 200-character titles that stays under 50 ms.
-    public static func unsupported(_ pattern: String) -> String? {
-        let chars = Array(pattern.unicodeScalars)
-        if chars.count > 200 { return "must be at most 200 characters" }
-        func at(_ index: Int) -> Character? { index < chars.count ? Character(chars[index]) : nil }
-        func isDigit(_ char: Character?) -> Bool { char.map { ("0"..."9").contains($0) } ?? false }
-        func among(_ char: Character, _ set: String) -> Bool { set.contains(char) }
-        /// An open group: whether it is a lookahead and holds a quantifier or `|`; the outermost entry is the pattern.
-        struct Group { var lookahead = false, complex = false, empty = true }
-        enum Last { case none, atom, lookahead, group }
-        var groups = [Group()]
-        /// The ranges of the quantifiers so far multiplied: a bound on how far ICU backtracks on one title.
-        var cost = 1
-        /// What the last item was: none at a start, a `|` or an anchor; else something a quantifier may follow.
-        var last = Last.none
-        var lastComplex = false
-        var index = 0
-        while index < chars.count {
-            let char = Character(chars[index])
-            let top = groups.count - 1
-            switch char {
-            case "\\":
-                guard let next = at(index + 1) else { return "ends in a lone \\" }
-                if next == "b" || next == "B" {
-                    last = .none
-                } else if among(next, classEscapes) || among(next, plainEscapes) || among(next, syntax) {
-                    last = .atom
-                } else {
-                    return "uses \\\(next); the supported escapes are \\d \\D \\w \\W \\s \\S \\b \\B \\n \\t and \\ before ^ $ \\ . * + ? ( ) [ ] { } | /"
-                }
-                groups[top].empty = false
-                lastComplex = false
-                index += 2
-            case "[":
-                switch classEnd(chars, index) {
-                case .failure(let problem): return problem.message
-                case .success(let end): index = end
-                }
-                groups[top].empty = false
-                last = .atom
-                lastComplex = false
-            case "(":
-                var lookahead = false
-                var length = 1
-                if at(index + 1) == "?" {
-                    let mark = at(index + 2)
-                    if mark == ":" {
-                        length = 3
-                    } else if mark == "=" || mark == "!" {
-                        (lookahead, length) = (true, 3)
-                    } else {
-                        return "uses (?" + (mark.map(String.init) ?? "") + "; the supported groups are (...), (?:...), (?=...) and (?!...)"
-                    }
-                }
-                groups.append(Group(lookahead: lookahead))
-                last = .none
-                index += length
-            case ")":
-                if groups.count == 1 { return "has a ) without its (" }
-                let group = groups.removeLast()
-                if group.empty { return "has an empty group ()" }
-                groups[top - 1].empty = false
-                groups[top - 1].complex = groups[top - 1].complex || group.complex
-                last = group.lookahead ? .lookahead : .group
-                lastComplex = group.complex
-                index += 1
-            case "|":
-                groups[top].complex = true
-                last = .none
-                index += 1
-            case "^", "$":
-                groups[top].empty = false
-                last = .none
-                index += 1
-            case "*", "+", "?", "{":
-                var length = 1
-                var repeats = char != "?"
-                var range = char == "?" ? 2 : 200
-                if char == "{" {
-                    var end = index + 1
-                    func number() -> Int? {
-                        let begin = end
-                        while isDigit(at(end)) { end += 1 }
-                        guard end > begin, end - begin <= 3 else { return nil }
-                        return Int(String(String.UnicodeScalarView(chars[begin..<end])))
-                    }
-                    let low = number()
-                    var high = low
-                    if at(end) == "," {
-                        end += 1
-                        high = isDigit(at(end)) ? number() : nil
-                    }
-                    guard let low, at(end) == "}" else {
-                        return "has a { that is not a quantifier {n}, {n,} or {n,m}; write \\{ for the character"
-                    }
-                    if low > 100 || high.map({ $0 > 100 || $0 < low }) == true { return "has a quantifier {n,m} outside 0 ≤ n ≤ m ≤ 100" }
-                    repeats = high.map { $0 > 1 } ?? true
-                    range = high.map { $0 - low + 1 } ?? 200
-                    length = end - index + 1
-                }
-                if last == .none || last == .lookahead { return "has a quantifier that does not follow a character, class or group" }
-                if at(index + length) == "?" { length += 1 }
-                if at(index + length) == "+" { return "uses a possessive quantifier such as a++, which the format does not support" }
-                if last == .group, repeats, lastComplex {
-                    return "repeats a group that holds a quantifier or |, such as (a+)+ or (a|b)+, which can take seconds on a long title; write (a|b) as a class [ab]"
-                }
-                groups[top].complex = true
-                cost *= range
-                if cost > 1000 { return "has quantifiers that together can take seconds on a long title: their ranges multiplied may be at most 1000, where *, + and {n,} count 200, ? 2 and {n,m} m-n+1; write {1,20} instead of a second +" }
-                last = .none
-                index += length
-            case "]", "}":
-                return "has a lone \(char); write \\\(char) for the character"
-            default:
-                groups[top].empty = false
-                last = .atom
-                lastComplex = false
-                index += 1
+/// Title filters (`titleStartsWith`, `titleContains`, `titleExcludes`): plain text, compared folded. The same as
+/// `fold` and `titleMatch` in integrations/executor-orbit/queries.ts; docs/fixtures/title-filters.json checks both.
+public enum QueryText {
+    /// Lowercased (Unicode default mapping), decomposed (NFD), without combining marks (\p{M}), final sigma ς read
+    /// as σ, as Unicode scalars: "Früh", "FRUH" and "fruh" fold alike.
+    public static func fold(_ text: String) -> [Unicode.Scalar] {
+        text.lowercased().decomposedStringWithCanonicalMapping.unicodeScalars.compactMap { scalar in
+            switch scalar.properties.generalCategory {
+            case .nonspacingMark, .spacingMark, .enclosingMark: nil
+            default: scalar == "\u{03C2}" ? "\u{03C3}" : scalar
             }
         }
-        if groups.count > 1 { return "has a ( without its )" }
-        return nil
     }
 
-    private struct Problem: Error { let message: String }
+    static func isLetterOrDigit(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.properties.generalCategory {
+        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+             .decimalNumber, .letterNumber, .otherNumber: true
+        default: false
+        }
+    }
 
-    /// The index after a class that starts at `start`, or what is outside the subset in it.
-    private static func classEnd(_ chars: [Unicode.Scalar], _ start: Int) -> Result<Int, Problem> {
-        let message = Problem(message: "has a class [...] with something other than characters, ranges such as a-z and the escapes \\d \\D \\w \\W \\s \\S \\n \\t and \\ before punctuation")
-        func at(_ index: Int) -> Character? { index < chars.count ? Character(chars[index]) : nil }
-        var index = start + 1
-        if at(index) == "^" { index += 1 }
-        let first = index
-        var dashes = 0
-        if at(index) == "]" { return .failure(Problem(message: "has an empty class [] or [^]")) }
-        if at(index) == ":" { return .failure(message) }
-        /// One member at `index`: a single character (with its code point and whether a range may not end in it) or a class escape.
-        func member() -> (length: Int, point: UInt32?, dash: Bool)? {
-            guard let char = at(index), char != "[", char != "]" else { return nil }
-            if char == "&", at(index + 1) == "&" { return nil }
-            if char == "-" {
-                if index != first, at(index + 1) != "]", at(index + 1) != nil { return nil }
-                dashes += 1
-                if dashes > 1 { return nil }
-            }
-            if char != "\\" { return (1, chars[index].value, char == "-" || char == "&") }
-            guard let next = at(index + 1) else { return nil }
-            if classEscapes.contains(next) { return (2, nil, false) }
-            if next == "n" { return (2, 10, false) }
-            if next == "t" { return (2, 9, false) }
-            if syntax.contains(next) || next == "-" { return (2, chars[index + 1].value, next == "-") }
-            return nil
-        }
-        while at(index) != "]" {
-            if at(index) == nil { return .failure(Problem(message: "has a [ without its ]")) }
-            guard let low = member() else { return .failure(message) }
-            index += low.length
-            if at(index) == "-", let after = at(index + 1), after != "]" {
-                index += 1
-                guard let high = member(), let lowPoint = low.point, let highPoint = high.point, !low.dash, !high.dash else {
-                    return .failure(message)
-                }
-                if highPoint < lowPoint { return .failure(Problem(message: "has a range such as z-a that runs backwards")) }
-                index += high.length
-            }
-        }
-        return .success(index + 1)
+    /// Whether the title, without leading white space, starts with the entry followed by its end or a character
+    /// that is no letter or digit: "Früh" matches "Früh 6:00" and "früh-dienst" but not "Frühstück".
+    public static func startsWith(_ title: [Unicode.Scalar], _ entry: [Unicode.Scalar]) -> Bool {
+        let start = title.firstIndex { !$0.properties.isWhitespace } ?? title.endIndex
+        let rest = title[start...]
+        guard rest.starts(with: entry) else { return false }
+        let next = rest.index(rest.startIndex, offsetBy: entry.count)
+        return next == rest.endIndex || !isLetterOrDigit(rest[next])
+    }
+
+    public static func contains(_ title: [Unicode.Scalar], _ entry: [Unicode.Scalar]) -> Bool {
+        guard !entry.isEmpty else { return true }
+        guard entry.count <= title.count else { return false }
+        return (0...(title.count - entry.count)).contains { title[$0..<($0 + entry.count)].elementsEqual(entry) }
     }
 }
 

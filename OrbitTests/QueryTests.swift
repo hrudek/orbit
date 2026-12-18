@@ -48,7 +48,7 @@ struct QueryParsingTests {
         let query = try QueryFixtures.query([:])
         #expect(query.days == 14)
         #expect(query.calendars == nil)
-        #expect(query.titleMatches == nil)
+        #expect(query.titleStartsWith == nil)
         #expect(query.allDay == .include)
     }
 
@@ -63,8 +63,10 @@ struct QueryParsingTests {
             (["calendars": .text("Work")], "calendars"),
             (["calendars": .list([])], "calendars"),
             (["calendars": .list([.number(1)])], "calendars"),
-            (["titleMatches": .text("(unclosed")], "titleMatches"),
-            (["titleExcludes": .text(String(repeating: "a", count: 201))], "titleExcludes"),
+            (["titleStartsWith": .text("Früh")], "titleStartsWith"),
+            (["titleContains": .list(Array(repeating: .text("a"), count: 21))], "titleContains"),
+            (["titleExcludes": .list([.text(String(repeating: "a", count: 41))])], "titleExcludes"),
+            (["titleMatches": .text("^Früh")], "titleMatches"),
             (["title": .text("Früh")], "title"),
         ]
         func problems(_ params: [String: QueryValue]) -> [String] {
@@ -81,42 +83,32 @@ struct QueryParsingTests {
     }
 }
 
-struct QueryPatternTests {
-    struct Patterns: Decodable {
-        var from: String
-        var path: String
-        var accept: [String]
-        var reject: [String]
+struct QueryTextTests {
+    struct Case: Decodable {
+        var title: String
+        var query: [String: [String]]
+        var passes: Bool
+        var matched: String?
     }
 
-    /// The shared cases in docs/fixtures/manifests/cases.json, which the Executor validator checks too.
-    @Test func onlyTheSubsetICUAndJavaScriptReadAlikeAndRunFastPasses() throws {
-        struct Index: Decodable { var patterns: Patterns }
-        let patterns = try JSONDecoder().decode(Index.self, from: Data(contentsOf: Fixtures.docURL("fixtures/manifests/cases.json"))).patterns
-        let base = try JSONSerialization.jsonObject(with: Data(contentsOf: Fixtures.docURL("fixtures/manifests/\(patterns.from)"))) as! [String: Any]
-        func issues(_ pattern: String) throws -> [String] {
-            var manifest = base
-            var queries = manifest["queries"] as! [String: Any]
-            var shifts = queries["shifts"] as! [String: Any]
-            shifts["titleMatches"] = pattern
-            queries["shifts"] = shifts
-            manifest["queries"] = queries
-            return MiniAppValidator.issues(in: try MiniAppManifest.decode(JSONSerialization.data(withJSONObject: manifest))).map(\.path)
-        }
-        for pattern in patterns.accept {
-            #expect(try issues(pattern) == [], "\(pattern)")
-            #expect(QueryPattern(pattern) != nil, "\(pattern)")
-        }
-        for pattern in patterns.reject {
-            #expect(try issues(pattern).first == patterns.path, "\(pattern)")
-            #expect(QueryPattern.unsupported(pattern) != nil, "\(pattern)")
+    /// The shared cases in docs/fixtures/title-filters.json, which the Executor app's tests check too.
+    @Test func titleFiltersFoldCaseAndAccentsAndMatchWholeWordsAtTheStart() throws {
+        struct Index: Decodable { var cases: [Case] }
+        let cases = try JSONDecoder().decode(Index.self, from: Data(contentsOf: Fixtures.docURL("fixtures/title-filters.json"))).cases
+        #expect(cases.count > 20)
+        for item in cases {
+            let query = try CalendarQuery(params: item.query.mapValues { .list($0.map(QueryValue.text)) })
+            let result = query.match(item.title)
+            #expect(result.passes == item.passes, "\(item.title)")
+            #expect(result.matched == item.matched, "\(item.title)")
         }
     }
 
-    @Test func patternsReadTheFirst200Characters() throws {
-        let pattern = try #require(QueryPattern("x$"))
-        #expect(pattern.matches(String(repeating: "a", count: 199) + "x"))
-        #expect(!pattern.matches(String(repeating: "a", count: 200) + "x"))
+    @Test func entriesAreAtMost40CodePoints() {
+        let emoji = String(repeating: "👩‍💻", count: 10)
+        #expect(emoji.unicodeScalars.count == 30)
+        #expect((try? CalendarQuery(params: ["titleContains": .list([.text(emoji)])])) != nil)
+        #expect((try? CalendarQuery(params: ["titleContains": .list([.text(String(repeating: "a", count: 41))])])) == nil)
     }
 }
 
@@ -125,14 +117,14 @@ struct QueryValidationTests {
         MiniAppValidator.issues(in: try QueryFixtures.manifest(queries: queries, widget: widget)).map(\.description)
     }
 
-    let shifts = #"{"shifts": {"source": "calendar", "limit": 3, "titleMatches": "^(Früh|Spät|Nacht|Bereitschaft|[A-Z0-9]{2,4}(?= \\d))"}}"#
+    let shifts = #"{"shifts": {"source": "calendar", "limit": 3, "titleStartsWith": ["Früh", "Spät", "Nacht", "Bereitschaft", "S3P", "T4P"]}}"#
 
     @Test func aCalendarQueryAndItsKeysPass() throws {
         let widget = #"""
         {"type": "vstack", "children": [
-          {"type": "text", "text": "{query.shifts.1.match1} {query.shifts.1.start:time} {query.shifts.total}"},
+          {"type": "text", "text": "{query.shifts.1.matched} {query.shifts.1.start:time} {query.shifts.total}"},
           {"type": "number", "value": "query.shifts.count"},
-          {"type": "switch", "value": "query.shifts.1.match1", "cases": {"Früh": {"type": "text", "text": "early"}}},
+          {"type": "switch", "value": "query.shifts.1.matched", "cases": {"Früh": {"type": "text", "text": "early"}}},
           {"type": "repeat", "count": "=query.shifts.count", "item":
             {"type": "text", "text": "{=item('shifts', index + 1, 'title')} {=format(item('shifts', index + 1, 'start'), 'time')}",
              "when": "=has('query.shifts.1.title') and item('shifts', index + 1, 'days') >= 0"}}
@@ -145,8 +137,8 @@ struct QueryValidationTests {
         #expect(try issues(#"{"shifts": {"source": "calendar", "days": 90}}"#) == ["queries.shifts.days: must be a whole number from 1 to 60"])
         #expect(try issues(#"{"shifts": {"source": "mail"}}"#) == ["queries.shifts.source: must be one of calendar"])
         #expect(try issues(#"{"shifts": {"days": 3}}"#) == [#"queries.shifts: missing required field "source""#])
-        #expect(try issues(#"{"shifts": {"source": "calendar", "titleMatches": "[a-"}}"#)
-            == ["queries.shifts.titleMatches: has a [ without its ]"])
+        #expect(try issues(#"{"shifts": {"source": "calendar", "titleContains": "zahn"}}"#)
+            == ["queries.shifts.titleContains: must be a list of 1 to 20 texts"])
         let names = (0...10).map { "\"q\($0)\": {\"source\": \"calendar\"}" }.joined(separator: ", ")
         #expect(try issues("{\(names), \"shifts\": {\"source\": \"calendar\"}}") == ["queries: at most 10 queries"])
         #expect(try issues(#"{"shifts": {"source": "calendar"}, "Bad-Name": {"source": "calendar"}}"#)
@@ -188,7 +180,7 @@ struct CalendarQueryTests {
         QueryFixtures.event("Zahnarzt", "2026-12-19T09:00:00Z", "2026-12-19T10:00:00Z", calendar: "Home", location: "Praxis"),
         QueryFixtures.event("Nacht", "2027-01-05T21:00:00Z", "2027-01-06T05:00:00Z", calendar: "Lisa"),
     ]
-    let shiftPattern = QueryValue.text("^(Früh|Spät|Nacht|Bereitschaft|[A-Z0-9]{2,4}(?= \\d))")
+    let shifts = QueryValue.list(["Früh", "Spät", "Nacht", "Bereitschaft", "S3P", "T4P"].map(QueryValue.text))
 
     func rows(_ params: [String: QueryValue], at date: String? = nil) throws -> QueryRows {
         try QueryFixtures.query(params).rows(events, at: Fixtures.date(date ?? now), calendar: calendar)
@@ -198,10 +190,10 @@ struct CalendarQueryTests {
         result.rows.compactMap { if case .text(let title)? = $0["title"] { title } else { nil } }
     }
 
-    @Test func titlePatternKeepsShiftsAndCapturesTheirKind() throws {
-        let result = try rows(["titleMatches": shiftPattern])
+    @Test func titleStartsWithKeepsShiftsAndNamesTheirKind() throws {
+        let result = try rows(["titleStartsWith": shifts])
         #expect(titles(result) == ["Früh 6:00 - 13:30 Uhr", "S3P 17:00 - 0:30 Uhr", "Spät"])
-        #expect(result.rows.map { $0["match1"] } == [.text("Früh"), .text("S3P"), .text("Spät")])
+        #expect(result.rows.map { $0["matched"] } == [.text("Früh"), .text("S3P"), .text("Spät")])
         #expect(result.rows[0]["days"] == .number(0))
         #expect(result.rows[1]["days"] == .number(1))
         #expect(result.rows[0]["start"] == .date(Fixtures.date("2026-12-18T05:00:00Z")))
@@ -217,15 +209,15 @@ struct CalendarQueryTests {
     }
 
     @Test func excludesCalendarsAllDayAndLimitFilter() throws {
-        #expect(titles(try rows(["titleExcludes": .text("^früh")])).contains { $0.hasPrefix("Früh") } == false)
+        #expect(titles(try rows(["titleExcludes": .list([.text("früh")])])).contains { $0.hasPrefix("Früh") } == false)
         #expect(titles(try rows(["calendars": .list([.text("home")])])) == ["Zahnarzt"])
         #expect(titles(try rows(["allDay": .text("only")])) == ["Urlaub"])
         #expect(titles(try rows(["allDay": .text("exclude")])).contains("Urlaub") == false)
         let limited = try rows(["limit": .number(2)])
         #expect(titles(limited) == ["Urlaub", "Früh 6:00 - 13:30 Uhr"])
         #expect(limited.total == 5)
-        #expect(titles(try rows(["days": .number(60), "titleMatches": .text("nacht")])) == ["Nacht"])
-        #expect(try rows(["titleMatches": .text("^Urlaub$")]).rows[0]["match1"] == nil)
+        #expect(titles(try rows(["days": .number(60), "titleContains": .list([.text("NACHT")])])) == ["Nacht"])
+        #expect(try rows(["titleExcludes": .list([.text("früh")])]).rows[0]["matched"] == nil)
         #expect(try rows(["calendars": .list([.text("Home")])]).rows[0]["location"] == .text("Praxis"))
     }
 
@@ -262,23 +254,23 @@ struct QueryResolutionTests {
     }
 
     @Test func keysTemplatesAndItemReadTheAppsRows() throws {
-        let app = try QueryFixtures.manifest(queries: #"{"shifts": {"source": "calendar", "titleMatches": "^(Früh|Spät)"}}"#)
+        let app = try QueryFixtures.manifest(queries: #"{"shifts": {"source": "calendar", "titleStartsWith": ["Früh", "Spät"]}}"#)
         let context = DataContext(snapshot: snapshot([app]).forApp(app.id), date: now, locale: Fixtures.german, timeZone: Fixtures.berlin)
         #expect(context.value(for: "query.shifts.count") == .number(2))
         #expect(context.value(for: "health.steps.today") == .number(5))
-        #expect(try TextTemplate("{query.shifts.1.match1} ab {query.shifts.1.start:time}").parts.count == 3)
-        let item = try MiniAppExpression("=item('shifts', index + 1, 'match1')")
+        #expect(try TextTemplate("{query.shifts.1.matched} ab {query.shifts.1.start:time}").parts.count == 3)
+        let item = try MiniAppExpression("=item('shifts', index + 1, 'matched')")
         #expect(item.evaluate(in: context.with(index: 1)) == .text("Spät"))
         #expect(item.evaluate(in: context.with(index: 2)) == nil)
-        #expect(try MiniAppExpression("=item('shifts', 1.5, 'match1')").evaluate(in: context) == nil)
+        #expect(try MiniAppExpression("=item('shifts', 1.5, 'matched')").evaluate(in: context) == nil)
         #expect(try MiniAppExpression("=has('query.shifts.2.title')").evaluate(in: context) == .bool(true))
         #expect(try MiniAppExpression("=item('shifts', 1, 'start')").evaluate(in: context) == .date(Fixtures.date("2026-12-18T05:00:00Z")))
         #expect(context.number(.expression(try MiniAppExpression("=query.shifts.count"))) == 2)
     }
 
     @Test func appsWithTheSameQueryNameKeepTheirOwnValues() throws {
-        let shifts = try QueryFixtures.manifest(id: "shifts", queries: #"{"list": {"source": "calendar", "titleMatches": "^(Früh|Spät)"}}"#)
-        let dentist = try QueryFixtures.manifest(id: "dentist", queries: #"{"list": {"source": "calendar", "titleMatches": "zahn"}}"#)
+        let shifts = try QueryFixtures.manifest(id: "shifts", queries: #"{"list": {"source": "calendar", "titleStartsWith": ["Früh", "Spät"]}}"#)
+        let dentist = try QueryFixtures.manifest(id: "dentist", queries: #"{"list": {"source": "calendar", "titleContains": ["zahn"]}}"#)
         let snapshot = snapshot([shifts, dentist])
         #expect(snapshot.points["query.list.count"] == nil)
         #expect(DataContext(snapshot: snapshot.forApp("shifts")).value(for: "query.list.count") == .number(2))

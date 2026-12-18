@@ -9,7 +9,7 @@
   "queries": {
     "shifts": {
       "source": "calendar",
-      "titleMatches": "^(Früh"
+      "titleStartsWith": "Früh"
     }
   },
   "widgets": {

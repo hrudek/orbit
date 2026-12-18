@@ -2,7 +2,7 @@ import { Validator, type OutputUnit, type Schema } from "@cfworker/json-schema";
 import { check as checkExpression, isColor, parse, parseTemplate, resultTexts, ExpressionError, type Type } from "./expression.js";
 import { glyphNames, phosphorNames } from "./icons.js";
 import { binding as catalogBinding } from "./preview/data.js";
-import { patternIssues, queryType } from "./queries.js";
+import { queryType } from "./queries.js";
 import { manifestSchema } from "./schema.js";
 
 export type Issue = { path: string; message: string };
@@ -646,7 +646,6 @@ export function validateManifest(manifest: unknown): Issue[] {
     if (kind !== "number" && (min !== undefined || max !== undefined)) issues.push({ path: `state.${stateName}`, message: "min and max are for number state only" });
     if (typeof min === "number" && typeof max === "number" && min > max) issues.push({ path: `state.${stateName}`, message: "min must not be above max" });
   }
-  for (const [queryName, query] of Object.entries(scope.queries).sort(([a], [b]) => (a < b ? -1 : 1))) issues.push(...patternIssues(queryName, query));
   checkWeb((manifest as Record<string, unknown>).web, issues);
   const fits = (node: unknown, path: string) => {
     const issue = oversized(node, path);

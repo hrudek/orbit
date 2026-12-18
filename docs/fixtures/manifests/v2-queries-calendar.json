@@ -14,7 +14,7 @@
       "calendars": [
         "Lisa"
       ],
-      "titleMatches": "^(Früh|Spät|Nacht|Bereitschaft|[A-Z0-9]{2,4}(?= \\d))"
+      "titleStartsWith": ["Früh", "Spät", "Nacht", "Bereitschaft", "S3P", "T4P"]
     }
   },
   "widgets": {
@@ -23,19 +23,19 @@
       "children": [
         {
           "type": "text",
-          "text": "{query.shifts.1.match1} {query.shifts.1.start:time}"
+          "text": "{query.shifts.1.matched} {query.shifts.1.start:time}"
         },
         {
           "type": "repeat",
           "count": "=min(query.shifts.count, 4)",
           "item": {
             "type": "text",
-            "text": "{=weekdayName(weekday(item('shifts', index + 1, 'start')), 'short')} {=item('shifts', index + 1, 'match1') ?? item('shifts', index + 1, 'title')}"
+            "text": "{=weekdayName(weekday(item('shifts', index + 1, 'start')), 'short')} {=item('shifts', index + 1, 'matched') ?? item('shifts', index + 1, 'title')}"
           }
         },
         {
           "type": "switch",
-          "value": "query.shifts.1.match1",
+          "value": "query.shifts.1.matched",
           "cases": {
             "Früh": {
               "type": "text",

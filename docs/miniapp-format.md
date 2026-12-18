@@ -512,7 +512,7 @@ calendar keys. Each app has its own values: two apps may use the same query name
 "queries": {
   "shifts": {
     "source": "calendar", "calendars": ["Lisa"], "days": 21, "limit": 5,
-    "titleMatches": "^(Früh|Spät|Nacht|Bereitschaft|[A-Z0-9]{2,4}(?= \\d))"
+    "titleStartsWith": ["Früh", "Spät", "Nacht", "Bereitschaft", "S3P", "T4P"]
   }
 }
 ```
@@ -538,29 +538,20 @@ then by start. It reads the calendar permission; without it the query has no val
 |---|---|---|
 | `days` | `14` | Today and the days after it, 1 to 60. |
 | `calendars` | all | Calendar names, 1 to 20, any case. |
-| `titleMatches` | | Keeps events whose title matches the regular expression, any case. |
-| `titleExcludes` | | Leaves out events whose title matches the regular expression, any case. |
+| `titleStartsWith` | | Keeps events whose title starts with one of these texts as a whole word (see below). |
+| `titleContains` | | Keeps events whose title contains one of these texts. |
+| `titleExcludes` | | Leaves out events whose title contains one of these texts. |
 | `allDay` | `include` | `exclude` leaves all-day events out, `only` keeps only them. |
 | `limit` | `8` | Rows, 1 to 20. |
 | `startsFrom` | `now` | `now`: events that have not ended, a running one included. `today`: every event of today, ended ones too. |
 
-Patterns are 1 to 200 characters; the phone matches them with ICU against the first 200 characters of a
-title, the Executor preview with JavaScript. Both validators accept only a subset that the two read alike
-and that stays fast on a long title:
-
-- characters; `.`, `^`, `$`; the escapes `\d \D \w \W \s \S \b \B \n \t`, and a backslash before one of
-  `^ $ \ . * + ? ( ) [ ] { } | /` for that character (`]`, `{` and `}` always need it);
-- classes `[...]` and `[^...]` of characters, ranges such as `a-z` and those escapes (`\-` too; not `\b`,
-  not empty, no `[` inside: write `\[`);
-- groups `(...)`, `(?:...)`, lookahead `(?=...)` and `(?!...)`, and `|`;
-- quantifiers `?`, `*`, `+`, `{n}`, `{n,}`, `{n,m}` with n ≤ m ≤ 100, each optionally lazy (`+?`).
-
-A group repeated more than once holds no quantifier and no `|`: write `[ab]+`, not `(a|b)+`. The ranges of
-all quantifiers multiplied are at most 1000, counting `*`, `+` and `{n,}` as 200, `?` as 2 and `{n,m}` as
-m − n + 1, so a pattern has one `*`, `+` or `{n,}` at most: write `(\w{1,20}) (\w{1,20})` for two words.
-Measured on 200-character titles, such patterns take under 50 ms in ICU. `\w`, `\d` and `\b` cover all
-letters and digits on the phone but only ASCII ones in the preview, and on the phone `ß` also matches
-`ss`.
+The title filters are lists of 1 to 20 texts of 1 to 40 characters (code points). An event passes when its title
+starts with a `titleStartsWith` entry (if given), contains a `titleContains` entry (if given) and contains no
+`titleExcludes` entry. Titles and entries are compared folded: lowercased, decomposed (Unicode NFD) without
+combining marks, and with final `ς` read as `σ`, so `Früh` also matches "FRUH" and `cafe` matches "Café";
+`ß` stays `ß`. `titleStartsWith` skips the title's leading white space and needs the entry to be followed by
+the title's end or a character that is no letter or digit: `Früh` matches "Früh 6:00" and "Früh-Dienst" but
+not "Frühstück". The phone and the Executor preview compare alike.
 
 | Field | Kind | |
 |---|---|---|
@@ -570,7 +561,7 @@ letters and digits on the phone but only ASCII ones in the preview, and on the p
 | `days` | number | Days from today to the event's day: 0 today (also for a running event that began earlier), 1 tomorrow. |
 | `location`, `calendar` | text | `location` only when the event has one. |
 | `color` | text | The calendar's color, `#RRGGBB`. |
-| `match1` | text | The first capture group of `titleMatches`: `Früh` from "Früh 6:00 - 13:30 Uhr" with `^(Früh|Spät)`. |
+| `matched` | text | The `titleStartsWith` entry that matched, as written (the first in the list that matches), else the `titleContains` one: `Früh` for "Früh 6:00 - 13:30 Uhr". |
 
 ## Data keys
 

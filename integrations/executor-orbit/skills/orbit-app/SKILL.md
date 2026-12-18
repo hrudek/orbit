@@ -902,18 +902,16 @@ Up to 10 per manifest, named like state (`^[a-z][A-Za-z0-9]{0,31}$`); two apps m
 
 - `days` 1–60 (default 14): today and the days after it. `limit` 1–20 (default 8): rows.
 - `calendars`: names, any case (default all). `allDay`: `include` (default), `exclude`, `only`.
-- `titleMatches` / `titleExcludes`: a regular expression (ICU on the phone), any case, at most 200
-  characters, from this subset: characters, `.`, `^`, `$`, `\d \D \w \W \s \S \b \B \n \t`, `\` before
-  punctuation (`\]`, `\{`, `\}` always), classes `[a-z\d]`, groups `( )`, `(?: )`, `(?= )`, `(?! )`, `|`, and
-  quantifiers `? * + {n} {n,} {n,m}` (m ≤ 100). A repeated group holds no quantifier or `|` (`[ab]+`, not
-  `(a|b)+`); quantifier ranges multiplied stay ≤ 1000 with `*`/`+` as 200, so use one `+` and write
-  `\w{1,20}` for the others. The validator names what is outside the subset.
+- `titleStartsWith`, `titleContains`, `titleExcludes`: lists of 1–20 plain texts (≤ 40 characters), no
+  regular expressions. Kept: the title starts with a `titleStartsWith` entry as a whole word (`Früh` matches
+  "Früh 6:00" and "Früh-Dienst", not "Frühstück"), contains a `titleContains` entry, and contains no
+  `titleExcludes` entry. Any case and accents (`fruh` = `Früh`).
 - `startsFrom`: `now` (default; events that have not ended, a running one included) or `today` (ended
   ones of today too).
 
 Fields: `title`, `start`, `end` (dates), `allDay` (1/0), `days` (0 today, 1 tomorrow), `location`,
-`calendar`, `color` (`#RRGGBB`) and `match1`, the first capture group of `titleMatches` ("Früh" from
-"Früh 6:00 - 13:30 Uhr"). Read `query.<name>.count` (rows, at most `limit`), `query.<name>.total` (all
+`calendar`, `color` (`#RRGGBB`) and `matched`: the `titleStartsWith` entry that matched, as written, else the
+`titleContains` one (`item('shifts', 1, 'matched')` is "Früh" for "Früh 6:00 - 13:30 Uhr"). Read `query.<name>.count` (rows, at most `limit`), `query.<name>.total` (all
 matches) and `query.<name>.<n>.<field>` for `n` 1 to `limit`; in a repeat use
 `item('<name>', index + 1, '<field>')`. Query keys never go into `dataBindings`. `tools.orbit.preview`
 fills every row with sample values; pass `data` (such as `"query.shifts.1.title": "Nacht"`) to override.
@@ -925,7 +923,7 @@ Shifts of one calendar, with the shift kind from the title:
   "queries": {
     "shifts": {
       "source": "calendar", "calendars": ["Lisa"], "days": 21, "limit": 4,
-      "titleMatches": "^(Früh|Spät|Nacht|Bereitschaft|[A-Z0-9]{2,4}(?= \\d))"
+      "titleStartsWith": ["Früh", "Spät", "Nacht", "Bereitschaft", "S3P", "T4P"]
     }
   },
   "widgets": {
@@ -937,7 +935,7 @@ Shifts of one calendar, with the shift kind from the title:
           "type": "hstack", "spacing": 6, "children": [
             { "type": "text", "style": "caption", "color": "secondary",
               "text": "{=item('shifts', index + 1, 'days') == 0 ? 'Heute' : weekdayName(weekday(item('shifts', index + 1, 'start')), 'short')}" },
-            { "type": "text", "style": "subheadline", "lineLimit": 1, "minScale": 0.7, "text": "{=item('shifts', index + 1, 'match1')}" }
+            { "type": "text", "style": "subheadline", "lineLimit": 1, "minScale": 0.7, "text": "{=item('shifts', index + 1, 'matched')}" }
           ]
         } },
         { "type": "text", "text": "Keine Schichten", "style": "caption", "when": "=query.shifts.count == 0" }

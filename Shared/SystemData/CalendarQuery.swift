@@ -18,13 +18,15 @@ public struct CalendarQuery: QuerySource {
     public static let permission: Permission? = .calendar
     public static let fields: [String: DataKey.Kind] = [
         "title": .text, "start": .date, "end": .date, "allDay": .number, "days": .number,
-        "location": .text, "calendar": .text, "color": .text, "match1": .text,
+        "location": .text, "calendar": .text, "color": .text, "matched": .text,
     ]
     public var days: Int
     /// Lowercased calendar names; nil for all calendars.
     public var calendars: Set<String>?
-    public var titleMatches: QueryPattern?
-    public var titleExcludes: QueryPattern?
+    /// Title filters as written, each with its folded form (`QueryText.fold`).
+    public var titleStartsWith: [TitleEntry]?
+    public var titleContains: [TitleEntry]?
+    public var titleExcludes: [TitleEntry]?
     public var allDay: AllDay
     public var limit: Int
     public var startsFrom: Start
@@ -33,12 +35,34 @@ public struct CalendarQuery: QuerySource {
         var reader = QueryParams(params)
         days = reader.integer("days", in: 1...60, default: 14)
         calendars = reader.texts("calendars", count: 1...20, length: 100).map { Set($0.map { $0.lowercased() }) }
-        titleMatches = reader.pattern("titleMatches")
-        titleExcludes = reader.pattern("titleExcludes")
+        titleStartsWith = Self.entries(reader.texts("titleStartsWith", count: 1...20, length: 40, noun: "texts"))
+        titleContains = Self.entries(reader.texts("titleContains", count: 1...20, length: 40, noun: "texts"))
+        titleExcludes = Self.entries(reader.texts("titleExcludes", count: 1...20, length: 40, noun: "texts"))
         allDay = reader.choice("allDay", default: .include)
         limit = reader.integer("limit", in: 1...20, default: 8)
         startsFrom = reader.choice("startsFrom", default: .now)
         try reader.finish()
+    }
+
+    public struct TitleEntry: Sendable, Equatable {
+        public let text: String
+        let folded: [Unicode.Scalar]
+    }
+
+    static func entries(_ texts: [String]?) -> [TitleEntry]? {
+        texts?.map { TitleEntry(text: $0, folded: QueryText.fold($0)) }
+    }
+
+    /// Whether a title passes the filters, and the entry it matched: of titleStartsWith first, else of titleContains,
+    /// each the first in its list that matches.
+    func match(_ title: String) -> (passes: Bool, matched: String?) {
+        let folded = QueryText.fold(title)
+        let start = titleStartsWith?.first { QueryText.startsWith(folded, $0.folded) }
+        let contained = titleContains?.first { QueryText.contains(folded, $0.folded) }
+        if titleStartsWith != nil, start == nil { return (false, nil) }
+        if titleContains != nil, contained == nil { return (false, nil) }
+        if titleExcludes?.contains(where: { QueryText.contains(folded, $0.folded) }) == true { return (false, nil) }
+        return (true, (start ?? contained)?.text)
     }
 
     /// The events to read for these queries: from the start of today over the most days any of them asks for.
@@ -64,9 +88,7 @@ public struct CalendarQuery: QuerySource {
             case .only: if !event.isAllDay { return false }
             }
             if let calendars, !calendars.contains(event.calendar.lowercased()) { return false }
-            if let titleMatches, !titleMatches.matches(event.title) { return false }
-            if let titleExcludes, titleExcludes.matches(event.title) { return false }
-            return true
+            return match(event.title).passes
         }
         .map { (day: calendar.startOfDay(for: $0.start), event: $0) }
         .sorted {
@@ -83,7 +105,7 @@ public struct CalendarQuery: QuerySource {
             ]
             if let location = event.location, !location.isEmpty { row["location"] = .text(location) }
             if let color = event.color { row["color"] = .text(color) }
-            if let group = titleMatches?.firstGroup(in: event.title) { row["match1"] = .text(group) }
+            if let matched = match(event.title).matched { row["matched"] = .text(matched) }
             return row
         }
         let changes = events.flatMap { [$0.start, $0.end] } + [tomorrow]
