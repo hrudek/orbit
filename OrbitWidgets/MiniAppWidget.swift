@@ -44,7 +44,7 @@ struct SelectMiniAppIntent: WidgetConfigurationIntent {
 
 struct MiniAppEntity: AppEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "App" }
-    static var defaultQuery: MiniAppQuery { MiniAppQuery() }
+    static var defaultQuery: MiniAppEntityQuery { MiniAppEntityQuery() }
 
     let id: String
     let name: String
@@ -65,7 +65,7 @@ struct MiniAppEntity: AppEntity {
     }
 }
 
-struct MiniAppQuery: EntityQuery {
+struct MiniAppEntityQuery: EntityQuery {
     func entities(for identifiers: [MiniAppEntity.ID]) async throws -> [MiniAppEntity] {
         MiniAppPicker.options(for: identifiers, in: MiniAppCatalog.load(), placeholderName: MiniAppCatalog.placeholderName)
             .map(MiniAppEntity.init)
