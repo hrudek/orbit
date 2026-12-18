@@ -209,8 +209,9 @@ with the loop below. Do not deploy a widget you have not looked at in the previe
    or read base64 from the result: there is none to read.
    Run these passes, each one call over all declared families, and fix every finding in each:
    - **Both canvases:** `device: "max"` (the default: 6.7-inch phones) and `device: "standard"` (6.1-inch:
-     small 158 × 158, medium 338 × 158, large 338 × 354, circular 72 × 72, rectangular 160 × 72). Do not
-     check the smaller canvas by hand.
+     small 158 × 158, medium 338 × 158, large 338 × 354, extra large portrait 338 × 550, circular 72 × 72,
+     rectangular 160 × 72). Do not check the smaller canvas by hand. With `systemExtraLargePortrait` declared,
+     also `device: "duo"` (iPhone Duo: medium 334 × 158, large 334 × 354, extra large portrait 334 × 550).
    - **Long values:** `data` (key → string, number or `null`) with the longest realistic values in the
      request's language: a long place or event name (`Garmisch-Partenkirchen`), the longest weather condition
      (`Schneeschauer`, `Teils bewölkt`; in English `Partly cloudy`), `-12` degrees with `weather.high` `-8`
@@ -274,8 +275,9 @@ Decide these before you write JSON:
    icon 15 + spacing 5 + 6 = 124 pt; "Schritte heute" (89) with a 15 pt icon and spacing 4 gives 114 pt; an
    English "Days until Christmas" (130) gives 156 pt. Then preview with long values on `device: "standard"`. Repeated cells
    come from a [`repeat`](#computed-values-and-repetition), not from copies.
-3. **The height budget.** Content height is 130 pt for small and medium (138 minus the root's padding)
-   and 342 pt for large on the large phones, 118 and 314 pt on the 6.1-inch phones; budget for the smaller. Label row 16 + hero 57 (48 pt) + one meta line 16 = 89 leaves 41 pt for the
+3. **The height budget.** Content height is 130 pt for small and medium (138 minus the root's padding),
+   342 pt for large and 554 pt for extra large portrait on the large phones, 118, 314 and 510 pt on the
+   6.1-inch phones; budget for the smaller. Label row 16 + hero 57 (48 pt) + one meta line 16 = 89 leaves 41 pt for the
    spacer in small; a 4-row grid of 28 pt cells with 6 pt gaps takes 130 pt, a whole medium column.
    Write the sums down ([Height budget](#height-budget)).
 4. **The palette.** One background, one text color, one muted color and one accent that means the
@@ -296,13 +298,16 @@ Decide these before you write JSON:
 ### Canvas
 
 Sizes in points; the system adds a 16 pt margin on each side of Home Screen widgets. The preview renders
-the large phones by default and the 6.1-inch phones with `device: "standard"`; preview both.
+the large phones by default and the 6.1-inch phones with `device: "standard"`; preview both. The iPhone
+Duo (`device: "duo"`) uses the 6.1-inch sizes with medium, large and extra large portrait 334 pt wide; its
+inner display draws them 1.2 times larger, so a layout that fits the 6.1-inch canvas fits there too.
 
 | Family | Large phones | 6.1-inch phones | Content area (large phones) |
 |---|---|---|---|
 | `systemSmall` | 170 × 170 | 158 × 158 | 138 × 138 |
 | `systemMedium` | 364 × 170 | 338 × 158 | 332 × 138 |
 | `systemLarge` | 364 × 382 | 338 × 354 | 332 × 350 |
+| `systemExtraLargePortrait` | 364 × 594 | 338 × 550 | 332 × 562 |
 | `accessoryCircular` | 76 × 76 | 72 × 72 | the whole circle, no margin |
 | `accessoryRectangular` | 172 × 76 | 160 × 72 | the whole box, no margin |
 | `accessoryInline` | one line, at most 19 characters | | |
@@ -319,6 +324,7 @@ slack. Content heights inside that `padding: 4`:
 |---|---|---|
 | `systemSmall`, `systemMedium` | 130 pt | 118 pt |
 | `systemLarge` | 342 pt | 314 pt |
+| `systemExtraLargePortrait` | 554 pt | 510 pt |
 
 Budget for the 6.1-inch column: what fits there fits the large phones too. A text line is about 1.2 × its size: 11 → 13, 13 → 16, 15 → 18, 17 → 20, 22 → 26, 28 → 34,
 34 → 41, 48 → 57 pt. Icons take their `size`; fixed `frame` heights count as written. Example for the
@@ -439,6 +445,10 @@ mode) and use `primary`, `secondary` and the app's `tint`.
 - **Large:** the medium content plus a list or detail rows (icon, label, trailing value). Weather has no
   multi-day keys, so a large weather widget is the medium head and hour strip plus detail rows for today:
   sunrise, sunset, rain risk today, rain this hour and the update time.
+- **Extra large portrait** (`systemExtraLargePortrait`, iOS 27): a whole Home Screen page, 4 × 6 cells,
+  the large width and about 1.6 times its height. The large content plus what a page has room for: a
+  longer list (the agenda's next eight events), a month grid above the day's events, all detail rows. Use
+  the room for more items, not bigger type: the hero keeps its large-widget size.
 - **Lock Screen** (`accessory*`): monochrome. iOS draws it in one tone over the wallpaper: colors turn
   into shades of white and `widgets.background` is not drawn. A stack `background` is drawn, but as a
   white or gray block, so no stack has a `background` there; build hierarchy with weight and `secondary`.
@@ -479,8 +489,9 @@ placeholder for the number. Its unit sign may stay (`–°`, `–%`); a word bes
     { "type": "text", "text": "Standort in Orbit freigeben", "size": 13, "weight": "semibold", "lineLimit": 2, "color": "#A6ADC8" } ] } ] }
 ```
 
-Declare every family the idea suits (Lock Screen too, where a glance is useful); large falls back to
-medium and medium to small, so a missing large shows the medium layout stretched.
+Declare every family the idea suits (Lock Screen too, where a glance is useful); extra large portrait
+falls back to large, large to medium and medium to small, so a missing large shows the medium layout
+stretched.
 
 ### Computed values and repetition
 
@@ -742,8 +753,8 @@ All fields except `summary`, `state` and `web` are required. `layout` is require
 - `web`: `{ bridgeVersion: 1, actions?, baseStyle? }`, see [3. The page](#3-the-page); the page itself is `ui/index.html`.
 - `layout`: the full-screen component. Optional for `formatVersion` 2.
 - `widgets`: `{}` or components for `systemSmall`, `systemMedium`, `systemLarge`,
-  `accessoryCircular`, `accessoryRectangular`, `accessoryInline`. Large falls back to medium,
-  medium to small; lock screen families have no fallback. `accessoryInline` shows one line: the
+  `systemExtraLargePortrait`, `accessoryCircular`, `accessoryRectangular`, `accessoryInline`. Extra
+  large portrait falls back to large, large to medium, medium to small; lock screen families have no fallback. `accessoryInline` shows one line: the
   first symbol and the text of all `text` and `number` components. `widgets.background` (a
   [fill](#colors)) replaces the default tinted background of the Home Screen families. Or
   `{"wallpaper": true, "dim": 0.2, "fallback": <fill>}` (only `wallpaper` required; `dim` 0 to 0.6)

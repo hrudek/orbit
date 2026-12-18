@@ -36,8 +36,8 @@ return await tools.orbit.preview({
 });
 ```
 
-Omit `families` for all declared layouts. Explicit requests use Orbit's fallback order from large
-to medium to small, then the app symbol and name. Accessories use their own layout or the app
+Omit `families` for all declared layouts. Explicit requests use Orbit's fallback order from extra large
+portrait to large to medium to small, then the app symbol and name. Accessories use their own layout or the app
 symbol. Inline combines the first visible SF Symbol with the visible text and numbers on one line.
 The iPhone 17-class profile follows the point sizes in `Orbit/MiniAppScreen.swift`. PNGs are 2×.
 
@@ -46,6 +46,7 @@ The iPhone 17-class profile follows the point sizes in `Orbit/MiniAppScreen.swif
 | systemSmall | 170 | 170 | 16 |
 | systemMedium | 364 | 170 | 16 |
 | systemLarge | 364 | 382 | 16 |
+| systemExtraLargePortrait | 364 | 594 | 16 |
 | accessoryCircular | 76 | 76 | 0 |
 | accessoryRectangular | 172 | 76 | 0 |
 | accessoryInline | 257 | 26 | 0 |
