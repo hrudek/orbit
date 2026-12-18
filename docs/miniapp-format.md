@@ -1,4 +1,4 @@
-# App format (formatVersion 1 and 2, revision 2.5)
+# App format (formatVersion 1 and 2, revision 2.6)
 
 An app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
 (`group.dev.rudek.orbit`, folder `MiniApps/<id>.json`) and draws them with one SwiftUI renderer in
@@ -182,7 +182,8 @@ Every component is an object with a `type`. All components also take `padding` (
 `color` (foreground color for it and its children), `expand` (`true` fills the available space), the
 [layout options](#layout-options) `frame`, `fixedSize`, `layoutPriority`, `offset` and `opacity`, and (revision 2.4)
 `when`: an [expression](#expressions); while it is false or has no value the component is not drawn and takes no
-space, as if it were not there (`"when": "=daysUntil(nextDate(12, 24)) == 0"`).
+space, as if it were not there (`"when": "=daysUntil(nextDate(12, 24)) == 0"`). In widgets, (revision 2.6)
+`link` makes the component tappable: see [Links](#links).
 
 | `type` | Fields | Notes |
 |---|---|---|
@@ -346,6 +347,34 @@ A week strip from Monday: `"count": 7`, the day `{=day(addDays(today(), index + 
 [advent calendar](examples/advent-countdown.miniapp.json) and the
 [Kalenderblatt](examples/kalenderblatt.miniapp.json) examples use both.
 
+### Links
+
+In a Home Screen widget, `link` (revision 2.6) on any component opens a link when that component is tapped:
+a link starting with https:, http:, mailto:, tel:, sms:, maps:, orbit: or calshow:, at most 2000 characters,
+or an [expression](#expressions) that computes one. Its usual value is `calendarURL(d)`, which opens the
+Calendar app at an event's start (iOS has no link to one event):
+
+```json
+{ "type": "repeat", "count": "=query.events.count", "direction": "vertical",
+  "item": { "type": "hstack", "link": "=calendarURL(item('events', index + 1, 'start'))",
+            "children": [ { "type": "text", "text": "{=item('events', index + 1, 'title')}" } ] } }
+```
+
+`"link": "=calendarURL(calendar.next.start)"` does the same for `calendar.next`, `calendar.upcoming1` and the
+other event keys. The tap opens Orbit, which opens the link. `link` works only in `widgets`; in `layout` use a
+[button](#interactive-components) with `system.openURL`. Older apps ignore it.
+
+What a tap on a widget does:
+
+- Medium, large and extra large: a component with a link opens it (don't nest components with links); a tap
+  anywhere else refreshes the widget in place: it reads the calendar, reminders, Health and the executor
+  query results again, and the weather once it is older than 30 minutes. It does not open Orbit.
+- Small: iOS gives it one tap target, so it opens its first drawn link wherever it is tapped, or refreshes
+  without one.
+- Lock Screen and Watch: open the app; links are ignored.
+
+A computed link with no value or another scheme is no link: a tap there refreshes.
+
 ### Interactive components
 
 These run [actions](#actions) or change [state](#state). They belong in `layout` only: widgets, the
@@ -481,6 +510,7 @@ read), nested at most 32 levels (a sum of more than about 30 terms nests deeper 
 | `date(y, m, d)` | The start of that day; months and days roll over (`date(2026, 13, 1)` is 1 January 2027, day 0 the last day of the month before). |
 | `nextDate(m, d)` | This year's `date(year(), m, d)`, or next year's once it is past; today counts. |
 | `daysUntil(d)`, `daysBetween(a, b)` | Whole calendar days from today to `d` (0 today, negative before), from `a` to `b`, the same across daylight saving changes. |
+| `calendarURL(d)` | Revision 2.6: the link that opens the Calendar app at `d`, as `calshow:` and the whole seconds since 2001-01-01 UTC (`calshow:819759600` for `date(2026, 12, 24)` in Berlin), for a [link](#links). |
 | `addDays(d, n)` | The same clock time `n` days later; a time the clock skips moves forward by the gap, a time it repeats is the first one. |
 | `weekdayName(n, style)`, `monthName(n, style)` | Name of weekday 1 to 7 (Monday first) or month 1 to 12 of the Gregorian calendar, in the device language whatever calendar the device uses; `style` `"long"` (default), `"short"` (`Mo`, `Mär`) or `"narrow"`. |
 | `format(x, "format")` | Text like `{x:format}` with a [format](#templates); the last digit rounds half to even (`format(2.5, 'number')` is `2`). A data key's own value, also as the branch a condition or `??` takes, keeps the key's unit with `unit` (`format(weather.temperature, 'unit')` is `68 °F` in en-US, like `{weather.temperature:unit}` and `{=weather.temperature:unit}`); a computed number has none. |
@@ -1572,7 +1602,7 @@ Needs the owner's grant for this app. None from iOS; Orbit asks before an app op
 
 | Action | Parameters | |
 |---|---|---|
-| `system.openURL` | **`url`**: text ≤ 2000, a link. A link starting with https:, http:, mailto:, tel:, sms:, maps: or orbit:. Shortcuts go through system.runShortcut. | Open link |
+| `system.openURL` | **`url`**: text ≤ 2000, a link. A link starting with https:, http:, mailto:, tel:, sms:, maps:, orbit: or calshow: (Calendar at a date, see calendarURL). Shortcuts go through system.runShortcut. | Open link |
 | `system.runShortcut` | **`name`**: text ≤ 100. The shortcut's name.<br>`input`: text ≤ 500. Optional text passed as input. | Run shortcut |
 
 ### This app
@@ -1615,6 +1645,7 @@ Long value lists:
 (new data keys, formats, optional fields) raise the revision in the title instead and keep
 `formatVersion`. An older app shows a key it does not know as `–` and an unknown format as `plain`.
 
+- 2.6: [links](#links) in widgets (`link` on every component), `calendarURL()` and calshow: links for `system.openURL`. Older apps ignore `link`; a `calendarURL()` makes the expression invalid there.
 - 2.5: [queries](#queries) (`queries`, `query.<name>.…` keys and `item()`). Older apps ignore `queries` and show its keys as `–`; an `item()` makes the expression invalid there.
 - 2.4: [expressions](#expressions) in operands, switch values, templates (`{=…}`), [colors](#colors) and the new `when` on every component; the component `repeat` with `index`; a switch's `missing` and `has("key")` for keys without data. Older apps read an expression operand as an unknown key (`–`, 0 in rings), show a `{=…}` placeholder as `–` (the whole text as written when the expression holds a `:`), ignore `when` (they draw the component), draw a computed color as the default, draw nothing for `repeat` and draw `default` instead of a switch's `missing`.
 - 2.3: layout options on every component (`expand` axes, `frame`, `fixedSize`, `layoutPriority`, `offset`, `opacity`); negative stack `spacing`; text and number `minScale`, `monospacedDigit` and `design`, number `size`; the components `icon` (Orbit's icon set, [docs/icons/icons.json](icons/icons.json)), `shape` and `switch`; data keys of kind "text (icon)"; icons in `regular`, `bold` and `fill` (`thin`, `light` and `duotone` draw as `regular`). Older apps ignore the new fields, read `expand` axes as not expanding, and draw nothing for the new components.

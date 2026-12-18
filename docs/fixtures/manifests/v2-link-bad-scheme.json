@@ -1,0 +1,19 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-link",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "calendar.next.title",
+    "calendar.next.start"
+  ],
+  "widgets": {
+    "systemSmall": {
+      "type": "text",
+      "text": "x",
+      "link": "javascript:alert(1)"
+    }
+  }
+}

@@ -2304,6 +2304,39 @@
    "expr": "=item('', 1, 'title')",
    "error": true,
    "expected": null
+  },
+  {
+   "expr": "=calendarURL(date(2026, 12, 24))",
+   "expected": {
+    "text": "calshow:819759600"
+   }
+  },
+  {
+   "expr": "=calendarURL(calendar.next.start)",
+   "data": {
+    "calendar.next.start": {
+     "date": "2026-12-16T09:30:15+01:00"
+    }
+   },
+   "expected": {
+    "text": "calshow:819102615"
+   }
+  },
+  {
+   "expr": "=calendarURL(date(1999, 12, 31))",
+   "timeZone": "UTC",
+   "expected": {
+    "text": "calshow:-31708800"
+   }
+  },
+  {
+   "expr": "=calendarURL(calendar.next.start)",
+   "expected": null
+  },
+  {
+   "expr": "=calendarURL()",
+   "error": true,
+   "expected": null
   }
  ]
 }

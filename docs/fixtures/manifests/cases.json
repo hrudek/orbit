@@ -652,6 +652,29 @@
       "valid": false,
       "path": "queries.mails.refreshMinutes",
       "note": "2.5: refreshMinutes is 15 to 1440"
+    },
+    {
+      "file": "v2-link.json",
+      "valid": true,
+      "note": "2.6: a literal link, a computed calendar link and one per repeated row"
+    },
+    {
+      "file": "v2-link-bad-scheme.json",
+      "valid": false,
+      "path": "widgets.systemSmall.link",
+      "note": "2.6: a link has a scheme system.openURL opens"
+    },
+    {
+      "file": "v2-link-not-text.json",
+      "valid": false,
+      "path": "widgets.systemSmall.link",
+      "note": "2.6: a computed link is text"
+    },
+    {
+      "file": "v1-link-in-layout.json",
+      "valid": false,
+      "path": "layout.children[0].link",
+      "note": "2.6: links work only in widgets"
     }
   ],
   "generated": [

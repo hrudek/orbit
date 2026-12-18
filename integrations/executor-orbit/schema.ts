@@ -3,7 +3,7 @@ export const manifestSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit app manifest",
-  "description": "formatVersion 1 and 2, revision 2.5. See docs/miniapp-format.md.",
+  "description": "formatVersion 1 and 2, revision 2.6. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -1390,6 +1390,19 @@ export const manifestSchema = {
         }
       }
     },
+    "link": {
+      "description": "Revision 2.6: in a Home Screen widget, a tap on the component opens this link (https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow:), or the link an expression computes, such as \"=calendarURL(calendar.next.start)\". See Links in docs/miniapp-format.md.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(https|http|mailto|tel|sms|maps|orbit|calshow):",
+          "maxLength": 2000
+        },
+        {
+          "$ref": "#/$defs/expression"
+        }
+      ]
+    },
     "offset": {
       "description": "Moves the drawn component by points without changing its layout (revision 2.3).",
       "type": "object",
@@ -1545,6 +1558,9 @@ export const manifestSchema = {
           "minimum": 0,
           "maximum": 1
         },
+        "link": {
+          "$ref": "#/$defs/link"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -1622,6 +1638,9 @@ export const manifestSchema = {
           "minimum": 0,
           "maximum": 1
         },
+        "link": {
+          "$ref": "#/$defs/link"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -1698,6 +1717,9 @@ export const manifestSchema = {
           "minimum": 0,
           "maximum": 1
         },
+        "link": {
+          "$ref": "#/$defs/link"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -1762,6 +1784,9 @@ export const manifestSchema = {
           "minimum": 0,
           "maximum": 1
         },
+        "link": {
+          "$ref": "#/$defs/link"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -1820,6 +1845,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "link": {
+          "$ref": "#/$defs/link"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -1922,6 +1950,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "link": {
+          "$ref": "#/$defs/link"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -2043,6 +2074,9 @@ export const manifestSchema = {
           "minimum": 0,
           "maximum": 1
         },
+        "link": {
+          "$ref": "#/$defs/link"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -2113,6 +2147,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "link": {
+          "$ref": "#/$defs/link"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -2192,6 +2229,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "link": {
+          "$ref": "#/$defs/link"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -2282,6 +2322,9 @@ export const manifestSchema = {
           "minimum": 0,
           "maximum": 1
         },
+        "link": {
+          "$ref": "#/$defs/link"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -2330,6 +2373,9 @@ export const manifestSchema = {
           "minimum": 0,
           "maximum": 1
         },
+        "link": {
+          "$ref": "#/$defs/link"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -2374,6 +2420,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "link": {
+          "$ref": "#/$defs/link"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -2450,6 +2499,9 @@ export const manifestSchema = {
           "minimum": 0,
           "maximum": 1
         },
+        "link": {
+          "$ref": "#/$defs/link"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -2515,6 +2567,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "link": {
+          "$ref": "#/$defs/link"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -2594,6 +2649,9 @@ export const manifestSchema = {
           "minimum": 0,
           "maximum": 1
         },
+        "link": {
+          "$ref": "#/$defs/link"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -2662,6 +2720,9 @@ export const manifestSchema = {
           "minimum": 0,
           "maximum": 1
         },
+        "link": {
+          "$ref": "#/$defs/link"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -2723,6 +2784,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "link": {
+          "$ref": "#/$defs/link"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -2791,6 +2855,9 @@ export const manifestSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "link": {
+          "$ref": "#/$defs/link"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -4373,7 +4440,7 @@ export const manifestSchema = {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 2000,
-                        "pattern": "^(https|http|mailto|tel|sms|maps|orbit):"
+                        "pattern": "^(https|http|mailto|tel|sms|maps|orbit|calshow):"
                       },
                       {
                         "$ref": "#/$defs/paramRef"

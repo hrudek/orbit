@@ -430,7 +430,7 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     const type: Type = numericKeyValidator.validate(key).valid ? "number" : catalogBinding(key)?.kind === "date" ? "date" : "text";
     return key === dateNow || declared.has(key) ? { type } : { type, issue: `"${key}" is missing from dataBindings` };
   };
-  const expression = (source: string, field: string, number = false, color = false) => {
+  const expression = (source: string, field: string, number = false, color = false, link = false) => {
     let checked: ReturnType<typeof checkExpression>;
     let parsed: ReturnType<typeof parse>;
     try {
@@ -443,6 +443,7 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     }
     for (const message of checked.issues) issues.push({ path: `${path}.${field}`, message });
     if (number) for (const message of unfit(checked.types, "number", "a number")) issues.push({ path: `${path}.${field}`, message });
+    if (link) for (const message of unfit(checked.types, "text", "a link")) issues.push({ path: `${path}.${field}`, message });
     if (!color) return;
     for (const message of unfit(checked.types, "text", "a color name or #RRGGBB")) issues.push({ path: `${path}.${field}`, message });
     for (const text of resultTexts(parsed)) {
@@ -459,6 +460,10 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     computedColor(component.stroke, "stroke");
   }
   if (typeof component.when === "string" && component.when) expression(component.when, "when");
+  if (typeof component.link === "string" && component.link.startsWith("=")) expression(component.link, "link", false, false, true);
+  if (component.link !== undefined && interactive) {
+    issues.push({ path: `${path}.link`, message: "only works in widgets; in layout use a button with system.openURL" });
+  }
   if (component.type === "repeat" && component.count !== undefined && !(typeof component.count === "string" && component.count.startsWith("=")) && !(Number.isInteger(component.count) && (component.count as number) >= 1 && (component.count as number) <= 60)) {
     issues.push({ path: `${path}.count`, message: "must be a whole number from 1 to 60, or an expression" });
   }

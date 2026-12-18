@@ -79,7 +79,7 @@ Needs the owner's grant for this app. None from iOS; Orbit asks before an app op
 
 | Action | Parameters | |
 |---|---|---|
-| `system.openURL` | **`url`**: text ≤ 2000, a link. A link starting with https:, http:, mailto:, tel:, sms:, maps: or orbit:. Shortcuts go through system.runShortcut. | Open link |
+| `system.openURL` | **`url`**: text ≤ 2000, a link. A link starting with https:, http:, mailto:, tel:, sms:, maps:, orbit: or calshow: (Calendar at a date, see calendarURL). Shortcuts go through system.runShortcut. | Open link |
 | `system.runShortcut` | **`name`**: text ≤ 100. The shortcut's name.<br>`input`: text ≤ 500. Optional text passed as input. | Run shortcut |
 
 ### This app

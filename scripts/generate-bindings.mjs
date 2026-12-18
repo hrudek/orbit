@@ -462,8 +462,18 @@ const renderedInvocation = JSON.stringify(invocationHead, null, 2).replace(/\n}$
 const invocationStart = schema.indexOf('    "invocation": {');
 const invocationEnd = schema.indexOf('    "inputRef": {');
 if (invocationStart < 0 || invocationEnd < invocationStart) fail("docs/miniapp.schema.json: invocation and inputRef definitions not found");
-const fullSchema = schema.slice(0, invocationStart) +
-  `    "invocation": ${renderedInvocation},\n` + schema.slice(invocationEnd);
+/** JSON on one line, spaced like the hand-written schema. */
+const inline = (value) => Array.isArray(value) ? `[${value.map(inline).join(", ")}]`
+  : value && typeof value === "object" ? `{ ${Object.entries(value).map(([key, item]) => `${JSON.stringify(key)}: ${inline(item)}`).join(", ")} }`
+  : JSON.stringify(value);
+const linkDefinition = {
+  description: `Revision 2.6: in a Home Screen widget, a tap on the component opens this link (${urlSchemes.map((scheme) => `${scheme}:`).join(", ")}), or the link an expression computes, such as "=calendarURL(calendar.next.start)". See Links in docs/miniapp-format.md.`,
+  anyOf: [{ type: "string", pattern: urlPattern, maxLength: 2000 }, ref("expression")],
+};
+if (!/^    "link": \{.*\},$/m.test(schema)) fail("docs/miniapp.schema.json: link definition not found");
+const fullSchema = (schema.slice(0, invocationStart) +
+  `    "invocation": ${renderedInvocation},\n` + schema.slice(invocationEnd))
+  .replace(/^    "link": \{.*\},$/m, `    "link": ${inline(linkDefinition)},`);
 JSON.parse(fullSchema);
 
 function paramText(param) {

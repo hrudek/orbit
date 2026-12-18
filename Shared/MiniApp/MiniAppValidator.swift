@@ -486,6 +486,22 @@ public enum MiniAppValidator {
         }
         within(node.layoutPriority, -10...10, "layoutPriority")
         within(node.opacity, 0...1, "opacity")
+        switch node.link {
+        case .url(let text)?:
+            if MiniAppLink.allowed(text) == nil {
+                let schemes = ActionCatalog.urlSchemes.sorted().map { "\($0):" }.joined(separator: ", ")
+                issues.append(Issue(path: "\(path).link", message: "must be a link of at most \(MiniAppLink.maxLength) characters starting with one of \(schemes)"))
+            }
+        case .computed(let computed)?:
+            expression(computed, "link")
+            if computed.error == nil {
+                issues += unfit(computed.check(name: scope.expressionType).types, .text, "a link").map { Issue(path: "\(path).link", message: $0) }
+            }
+        case nil: break
+        }
+        if node.link != nil, interactive {
+            issues.append(Issue(path: "\(path).link", message: "only works in widgets; in layout use a button with system.openURL"))
+        }
         for (field, computed) in node.computedColors {
             if let error = computed.error {
                 issues.append(Issue(path: "\(path).\(field)", message: "invalid expression: \(error.message)"))

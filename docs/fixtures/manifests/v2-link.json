@@ -1,0 +1,50 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-link",
+  "name": "Fixture",
+  "symbol": "calendar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "calendar.next.title",
+    "calendar.next.start"
+  ],
+  "queries": {
+    "events": {
+      "source": "calendar",
+      "limit": 5
+    }
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "text",
+      "text": "{calendar.next.title}",
+      "link": "=calendarURL(calendar.next.start)"
+    },
+    "systemLarge": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "text",
+          "text": "Website",
+          "link": "https://example.com"
+        },
+        {
+          "type": "repeat",
+          "count": "=query.events.count",
+          "direction": "vertical",
+          "item": {
+            "type": "hstack",
+            "link": "=calendarURL(item('events', index + 1, 'start'))",
+            "children": [
+              {
+                "type": "text",
+                "text": "{=item('events', index + 1, 'title')}"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

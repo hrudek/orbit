@@ -777,6 +777,14 @@ height, minWidth, maxWidth, minHeight, maxHeight, alignment }`, `maxWidth`/`maxH
 background, color, offset, opacity, layoutPriority. `when` (an [expression](#expressions)) hides the
 component and its space while it is false or has no value: `"when": "=has('calendar.next2.title')"`.
 
+`link` (widgets only) makes a component tappable: a link (https:, http:, mailto:, tel:, sms:, maps:, orbit:,
+calshow:) or an expression that computes one. Put it on each event row so a tap opens the Calendar app at
+that event's start: `"link": "=calendarURL(item('events', index + 1, 'start'))"` in a repeat over a calendar
+query, or `"=calendarURL(calendar.next.start)"` for a key. Medium and larger widgets open the tapped
+component's link (don't nest links) and refresh their data on a tap anywhere else, without opening Orbit; a
+small widget opens its first drawn link wherever it is tapped, else refreshes; Lock Screen widgets ignore
+`link` and open the app. In `layout` it is an error: use a button with `system.openURL`.
+
 | `type` | Fields (required in bold) |
 |---|---|
 | `vstack`, `hstack`, `zstack` | **`children`**, `spacing` (down to -40), `alignment`, `background` (a fill), `cornerRadius` |
@@ -871,7 +879,8 @@ characters and 32 levels deep.
 - Dates (device time zone): `day(d)`, `month(d)`, `year(d)`, `hour(d)`, `minute(d)` (without `d`: now),
   `weekday(d)` (1 Monday … 7 Sunday), `week(d)`, `weekYear(d)` (ISO), `dayOfYear(d)`, `daysInYear(d)`,
   `daysInMonth(d)`, `today()`, `date(y, m, d)`, `nextDate(m, d)` (this year's, or next year's once past;
-  today counts), `daysUntil(d)`, `daysBetween(a, b)`, `addDays(d, n)`.
+  today counts), `daysUntil(d)`, `daysBetween(a, b)`, `addDays(d, n)`, `calendarURL(d)` (the
+  `calshow:` link that opens Calendar at `d`, for `link`).
 - Text: `weekdayName(n, style)`, `monthName(n, style)` (`long`, `short`, `narrow`; device language),
   `format(x, 'number')` (any [template format](#templates)), `text(x)`, `pad(n, width)`.
 - `has('key')`: whether the key or `state.<name>` has data (true for 0); the key goes into `dataBindings`.
