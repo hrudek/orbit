@@ -1,4 +1,5 @@
-// Builds docs/icons/icons.json (Phosphor icons from npm plus Orbit's weather glyphs) and the name lists the
+// Builds docs/icons/icons.json (Phosphor icons and simple-icons brand logos from npm plus Orbit's weather glyphs) and
+// the name lists the
 // validators use. --check compares instead of writing; --preview <file.html> writes the weather glyphs as an HTML
 // page for drawing them.
 import { execFileSync } from "node:child_process";
@@ -9,9 +10,17 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const phosphor = {
+  name: "@phosphor-icons/core",
   version: "2.1.1",
   integrity: "sha512-v4ARvrip4qBCImOE5rmPUylOEK4iiED9ZyKjcvzuezqMaiRASCHKcRIuvvxL/twvLpkfnEODCOJp5dM4eZilxQ==",
 };
+const simpleIcons = {
+  name: "simple-icons",
+  version: "16.41.0",
+  integrity: "sha512-29nOUWjDlGmcPn2IOPbYRsvDDPnQgtI3WHv2Fm/BD4eVe8rtdf+h07v4rAEco0B/jx9H3vsFjPbKZzrbzs/xbQ==",
+};
+const brands = { "brand.anthropic": "anthropic.svg", "brand.claude": "claude.svg", "brand.deepseek": "deepseek.svg" };
+const phosphorBrands = { "brand.openai": "open-ai-logo" };
 const weights = ["regular", "fill", "bold"];
 const roles = ["main", "cloud", "sun", "moon", "rain", "snow", "fog", "bolt", "sunrise", "sunset"];
 
@@ -21,13 +30,13 @@ const fail = (message) => {
   process.exit(1);
 };
 
-function unpackPhosphor() {
+function unpack({ name, version, integrity: expected }) {
   const dir = mkdtempSync(join(tmpdir(), "orbit-icons-"));
-  const [packed] = JSON.parse(execFileSync("npm", ["pack", `@phosphor-icons/core@${phosphor.version}`, "--json", "--pack-destination", dir],
+  const [packed] = JSON.parse(execFileSync("npm", ["pack", `${name}@${version}`, "--json", "--pack-destination", dir],
     { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }));
   const tarball = join(dir, packed.filename);
   const integrity = `sha512-${createHash("sha512").update(readFileSync(tarball)).digest("base64")}`;
-  if (integrity !== phosphor.integrity) fail(`@phosphor-icons/core@${phosphor.version} has integrity ${integrity}, expected ${phosphor.integrity}`);
+  if (integrity !== expected) fail(`${name}@${version} has integrity ${integrity}, expected ${expected}`);
   execFileSync("tar", ["-xzf", tarball, "-C", dir]);
   return { root: join(dir, "package"), cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
@@ -61,6 +70,63 @@ function readPhosphor(root) {
   return { icons, license: readFileSync(join(root, "LICENSE"), "utf8").replace(/\r\n/g, "\n") };
 }
 
+const arity = { M: 2, L: 2, T: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, A: 7, Z: 0 };
+
+function scaledAbsolute(d, scale, file) {
+  let index = 0;
+  const skip = () => { while (index < d.length && /[\s,]/.test(d[index])) index++; };
+  const read = (flag) => {
+    skip();
+    const match = (flag ? /^[01]/ : /^[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/).exec(d.slice(index));
+    if (!match) fail(`${file}: bad path data at ${index}`);
+    index += match[0].length;
+    return Number(match[0]);
+  };
+  const out = [];
+  let current = [0, 0];
+  let start = [0, 0];
+  let command;
+  for (skip(); index < d.length; skip()) {
+    if (/[a-zA-Z]/.test(d[index])) command = d[index++];
+    else if (!command || /z/i.test(command)) fail(`${file}: number without a command at ${index}`);
+    const upper = command.toUpperCase();
+    if (!(upper in arity)) fail(`${file}: unknown command ${command}`);
+    const relative = command !== upper;
+    const args = Array.from({ length: arity[upper] }, (_, k) => read(upper === "A" && (k === 3 || k === 4)));
+    const [ox, oy] = relative ? current : [0, 0];
+    let points;
+    switch (upper) {
+      case "Z": points = []; current = start; break;
+      case "H": points = [[args[0] + ox, current[1]]]; break;
+      case "V": points = [[current[0], args[0] + oy]]; break;
+      case "A": points = [[args[5] + ox, args[6] + oy]]; break;
+      default: points = Array.from({ length: args.length / 2 }, (_, k) => [args[2 * k] + ox, args[2 * k + 1] + oy]);
+    }
+    if (points.length) current = points.at(-1);
+    if (upper === "M") start = current;
+    const scaled = (p) => point([p[0] * scale, p[1] * scale]);
+    if (upper === "Z") out.push("Z");
+    else if (upper === "H" || upper === "V") out.push(`L${scaled(current)}`);
+    else if (upper === "A") out.push(`A${number(args[0] * scale)} ${number(args[1] * scale)} ${number(args[2])} ${args[3]} ${args[4]} ${scaled(current)}`);
+    else out.push(`${upper}${points.map(scaled).join(" ")}`);
+    if (upper === "M") command = relative ? "l" : "L";
+  }
+  return out.join("");
+}
+
+function readBrands(root) {
+  const icons = {};
+  for (const [name, file] of Object.entries(brands)) {
+    const svg = readFileSync(join(root, "icons", file), "utf8");
+    if (!/viewBox="0 0 24 24"/.test(svg)) fail(`${file}: expected viewBox 0 0 24 24`);
+    const paths = [...svg.matchAll(/<path\s+d="([^"]+)"/g)];
+    if (paths.length !== 1) fail(`${file}: expected one path`);
+    icons[name] = { fill: [{ d: scaledAbsolute(paths[0][1], grid / 24, file), role: "main", opacity: 1 }] };
+  }
+  return { icons, license: readFileSync(join(root, "LICENSE.md"), "utf8").replace(/\r\n/g, "\n") };
+}
+
+const grid = 256;
 const gap = 14;
 const number = (value) => String(Math.round(value * 100) / 100);
 const point = ([x, y]) => `${number(x)} ${number(y)}`;
@@ -316,26 +382,35 @@ if (preview > 0) {
   process.exit(0);
 }
 
-const { root, cleanup } = unpackPhosphor();
-let read;
-try {
-  read = readPhosphor(root);
-} finally {
-  cleanup();
+function readPackage(source, reader) {
+  const { root, cleanup } = unpack(source);
+  try {
+    return reader(root);
+  } finally {
+    cleanup();
+  }
+}
+const read = readPackage(phosphor, readPhosphor);
+const brandRead = readPackage(simpleIcons, readBrands);
+for (const [name, icon] of Object.entries(phosphorBrands)) {
+  if (!read.icons[icon]) fail(`${name}: no Phosphor icon ${icon}`);
+  brandRead.icons[name] = { fill: read.icons[icon].fill };
 }
 const icons = { ...read.icons };
-for (const [name, glyph] of Object.entries(glyphs)) {
+for (const [name, glyph] of Object.entries({ ...glyphs, ...brandRead.icons })) {
   if (icons[name]) fail(`${name} is already a Phosphor icon`);
   for (const { role } of glyph.fill) if (!roles.includes(role)) fail(`${name}: unknown role ${role}`);
   icons[name] = glyph;
 }
 const names = Object.keys(icons).sort();
 const license = `Phosphor Icons ${phosphor.version} (npm @phosphor-icons/core), MIT, see docs/icons/PHOSPHOR-LICENSE.txt. ` +
+  `The brand.anthropic, brand.claude and brand.deepseek logos are from Simple Icons ${simpleIcons.version} (npm simple-icons), ` +
+  "CC0 1.0, see docs/icons/SIMPLE-ICONS-LICENSE.md; brand.openai is Phosphor's open-ai-logo. The logos are trademarks of their owners. " +
   "The weather.* glyphs are drawn for Orbit, MIT, see LICENSE.";
 const iconsJSON = [
   "{",
   `  "version": 1,`,
-  `  "grid": 256,`,
+  `  "grid": ${grid},`,
   `  "license": ${JSON.stringify(license)},`,
   `  "icons": {`,
   names.map((name) => `    ${JSON.stringify(name)}: ${JSON.stringify(icons[name])}`).join(",\n"),
@@ -346,8 +421,8 @@ const iconsJSON = [
 JSON.parse(iconsJSON);
 
 const phosphorNames = Object.keys(read.icons).sort().join(" ");
-const glyphNames = Object.keys(glyphs).sort();
-const squareScales = Object.fromEntries(glyphNames.flatMap((name) => {
+const glyphNames = [...Object.keys(glyphs), ...Object.keys(brandRead.icons)].sort();
+const squareScales = Object.fromEntries(Object.keys(glyphs).sort().flatMap((name) => {
   const [x0, y0, x1, y1] = inkBox(glyphs[name].fill);
   const scale = Math.min(1, ...[128 - x0, x1 - 128, 128 - y0, y1 - 128].map((reach) => 128 / reach));
   return scale < 1 ? [[name, Math.floor(scale * 1e4) / 1e4]] : [];
@@ -375,6 +450,7 @@ export const squareScales: Readonly<Record<string, number>> = ${JSON.stringify(s
 const outputs = [
   ["docs/icons/icons.json", iconsJSON],
   ["docs/icons/PHOSPHOR-LICENSE.txt", read.license],
+  ["docs/icons/SIMPLE-ICONS-LICENSE.md", brandRead.license],
   ["Shared/MiniApp/Icons.generated.swift", swift],
   ["integrations/executor-orbit/icons.ts", typescript],
 ];

@@ -26,6 +26,30 @@ test("preview renders each requested family to a 2x PNG, including medium fallba
   }
 });
 
+test("provider logos validate and draw in their brand colors", () => {
+  const logo = (name: string, main?: string) => ({ type: "icon", name, size: 40, ...(main ? { colors: { main } } : {}) });
+  const manifest = { ...reference, widgets: { systemSmall: { type: "hstack", spacing: 8, children: [
+    logo("brand.claude", "#D97757"), logo("brand.deepseek", "#4D6BFE"), logo("brand.anthropic"),
+  ] } } };
+  const { previews, issues } = preview({ manifest, families: ["systemSmall"] });
+  assert.deepEqual(issues, []);
+  const [{ image, findings }] = previews;
+  assert.deepEqual(findings.map(f => f.rule), []);
+  const png = decode(Buffer.from(image.data, "base64"));
+  const near = ([r, g, b]: number[], hex: string) => [1, 3, 5].every((i, k) => Math.abs([r, g, b][k] - parseInt(hex.slice(i, i + 2), 16)) < 8);
+  const count = (hex: string) => {
+    let n = 0;
+    for (let i = 0; i < png.data.length; i += png.channels) if (near([png.data[i], png.data[i + 1], png.data[i + 2]], hex)) n++;
+    return n;
+  };
+  assert.ok(count("#D97757") > 1000, "claude");
+  assert.ok(count("#4D6BFE") > 1000, "deepseek");
+  for (const name of ["brand.claude", "brand.openai"]) {
+    const shown = widget({ type: "icon", name, size: 40, matchSymbol: true });
+    assert.deepEqual(rules(shown), [], name);
+  }
+});
+
 test("preview accepts packages and reports invalid inputs before rendering", () => {
   const { id, ...manifest } = weather;
   const files = [{ path: "orbit.json", content: JSON.stringify({ package: { formatVersion: 1 }, manifest }) }];

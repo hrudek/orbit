@@ -3,6 +3,10 @@ extension MiniAppIcons {
     static let weights: [String] = ["regular", "fill", "bold"]
     static let roles: [String] = ["main", "cloud", "sun", "moon", "rain", "snow", "fog", "bolt", "sunrise", "sunset"]
     static let glyphNames: Set<String> = [
+        "brand.anthropic",
+        "brand.claude",
+        "brand.deepseek",
+        "brand.openai",
         "weather.clear-day",
         "weather.clear-night",
         "weather.cloud",
