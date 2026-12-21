@@ -271,13 +271,15 @@ take separate colors.
   see [docs/icons/PHOSPHOR-LICENSE.txt](icons/PHOSPHOR-LICENSE.txt)), or one of Orbit's weather glyphs:
   `weather.clear-day`, `weather.clear-night`, `weather.partly-day`, `weather.partly-night`, `weather.cloud`,
   `weather.fog`, `weather.drizzle`, `weather.rain`, `weather.snow`, `weather.storm`, `weather.sunrise`,
-  `weather.sunset`. Or exactly `{key}` for a data key whose values are icon names, such as
+  `weather.sunset`. Or a provider logo: `brand.anthropic`, `brand.claude`, `brand.deepseek` (from
+  [Simple Icons](https://simpleicons.org), CC0, see [docs/icons/SIMPLE-ICONS-LICENSE.md](icons/SIMPLE-ICONS-LICENSE.md))
+  and `brand.openai` (Phosphor's `open-ai-logo`), each only for the provider it names. Or exactly `{key}` for a data key whose values are icon names, such as
   `weather.icon` and `weather.hour1.icon` … `weather.hour6.icon` (the [Data keys](#data-keys) tables mark
   them "text (icon)"); the key goes into `dataBindings`.
 - `weight`: `regular` (default), `bold` or `fill` for Phosphor icons. `thin`, `light` and `duotone`
-  are accepted for older apps and drawn as `regular`. Weather glyphs have only `fill` and draw every
-  weight as `fill`.
-- `colors`: layer role to [color](#colors). Phosphor icons have one role, `main`. Weather glyph layers have the roles `cloud`, `sun`, `moon`,
+  are accepted for older apps and drawn as `regular`. Weather glyphs and provider logos have only `fill`
+  and draw every weight as `fill`.
+- `colors`: layer role to [color](#colors). Phosphor icons and provider logos have one role, `main`. Weather glyph layers have the roles `cloud`, `sun`, `moon`,
   `rain`, `snow`, `fog`, `bolt`, `sunrise` and `sunset`. A layer whose role has no entry draws in the
   component's `color`, else the inherited one.
 - `fallback`: a fixed icon name drawn while `{key}` has no value or names no icon (default `question`).
@@ -294,8 +296,8 @@ stack `spacing` 7 at size 17, or a `frame` a fifth taller than `size` above text
 
 icons.json is `{ "version": 1, "grid": 256, "license", "icons": { "<name>": { "<weight>": [ { "d", "role",
 "opacity" } ] } } }`: each layer is SVG path data in a 256 × 256 grid, filled with the nonzero rule,
-drawn in order. `scripts/generate-icons.mjs` builds it from the pinned npm package `@phosphor-icons/core`
-and the weather glyphs it draws itself, which may leave the grid; tools that preview widgets read the same file.
+drawn in order. `scripts/generate-icons.mjs` builds it from the pinned npm packages `@phosphor-icons/core`
+and `simple-icons` (24-unit logos scaled to the grid) and the weather glyphs it draws itself, which may leave the grid; tools that preview widgets read the same file.
 
 ### Switch
 
