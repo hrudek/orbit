@@ -40,7 +40,6 @@ enum OrbitDestination: Hashable {
     case apps
     case settings
     case aiProvider(AIProviderKind)
-    case transparentWidgets
     case logs
 
     var isMiniApp: Bool {
@@ -51,7 +50,7 @@ enum OrbitDestination: Hashable {
 
     var isInSettings: Bool {
         switch self {
-        case .settings, .setup, .aiProvider, .transparentWidgets: true
+        case .settings, .setup, .aiProvider: true
         case .overview, .miniApp, .apps, .logs: false
         }
     }
@@ -79,7 +78,6 @@ struct OrbitRoute: Equatable {
         case .overview: []
         case .setup: [.settings, destination]
         case .aiProvider: [.settings, destination]
-        case .transparentWidgets: [.settings, .setup(.widgets), destination]
         default: [destination]
         }
     }

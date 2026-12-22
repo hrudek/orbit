@@ -211,8 +211,7 @@ struct MiniAppPrompt: Sendable {
         - Include systemSmall, and systemMedium, accessoryRectangular or accessoryCircular when they fit the data.
         - For a designed look, widgets.background takes a color or gradient (then set color white on the root for \
         contrast), text a size in points and thin weights, and a symbol a data key as its name ({weather.symbol}) with \
-        renderingMode multicolor. A weather widget like the iOS one shows weather.hour1 … weather.hour6 as columns. \
-        For a transparent widget over the wallpaper, widgets.background is {"wallpaper": true, "dim": 0.2} with white text.
+        renderingMode multicolor. A weather widget like the iOS one shows weather.hour1 … weather.hour6 as columns.
         - Pick a fitting SF Symbol, a tint and a short lowercase id (letters, digits, dashes).
         - If the request needs data no data key provides, do not build a manifest. Report it instead: call the \
         report_missing_data tool if it is available, otherwise reply with {"missingData": {"data": "<what is missing>", \

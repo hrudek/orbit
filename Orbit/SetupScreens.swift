@@ -35,13 +35,6 @@ struct WidgetsScreen: View {
             } header: {
                 Text("Lock Screen")
             }
-            Section {
-                NavigationLink(value: OrbitDestination.transparentWidgets) {
-                    Label("Transparent widgets", systemImage: "square.dashed")
-                }
-            } footer: {
-                Text("Widgets of apps with a wallpaper background show the Home Screen wallpaper behind them.")
-            }
             Section("Apps with a widget") {
                 let withWidgets = apps.filter { !$0.widgets.families.isEmpty }
                 ForEach(withWidgets) { app in

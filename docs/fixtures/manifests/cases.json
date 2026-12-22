@@ -96,23 +96,6 @@
       "note": "2.2: a background gradient color must be #RRGGBB"
     },
     {
-      "file": "v2-background-wallpaper.json",
-      "valid": true,
-      "note": "2.2: a wallpaper background with dim and a gradient fallback"
-    },
-    {
-      "file": "v2-background-wallpaper-bad-dim.json",
-      "valid": false,
-      "path": "widgets.background.dim",
-      "note": "2.2: a wallpaper dim is 0 to 0.6"
-    },
-    {
-      "file": "v2-background-wallpaper-bad-fallback.json",
-      "valid": false,
-      "path": "widgets.background.fallback",
-      "note": "2.2: a wallpaper fallback is a fill"
-    },
-    {
       "file": "v2-text-size-out-of-range.json",
       "valid": false,
       "path": "widgets.systemSmall.children[0].size",
@@ -420,24 +403,6 @@
       "valid": false,
       "path": "widgets.background",
       "note": "2.2: a background has no null either"
-    },
-    {
-      "file": "v2-background-wallpaper-dim-null.json",
-      "valid": false,
-      "path": "widgets.background.dim",
-      "note": "2.2: a wallpaper dim is a number, never null"
-    },
-    {
-      "file": "v2-background-wallpaper-fallback-null.json",
-      "valid": false,
-      "path": "widgets.background.fallback",
-      "note": "2.2: a wallpaper fallback is a fill, never null"
-    },
-    {
-      "file": "v2-background-wallpaper-fallback-direction-null.json",
-      "valid": false,
-      "path": "widgets.background.fallback",
-      "note": "2.2: no null inside a wallpaper fallback either"
     },
     {
       "file": "v2-format-2-4.json",

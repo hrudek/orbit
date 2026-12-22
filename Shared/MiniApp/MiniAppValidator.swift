@@ -53,14 +53,7 @@ public enum MiniAppValidator {
         for field in manifest.widgets.unreadable {
             issues.append(Issue(path: "widgets.\(field)", message: unreadableMessage))
         }
-        if let wallpaper = manifest.widgets.wallpaper {
-            if let dim = wallpaper.dim, !MiniAppWallpaper.dimRange.contains(dim) {
-                issues.append(Issue(path: "widgets.background.dim", message: "must be 0 to 0.6"))
-            }
-            checkFill(wallpaper.fallback, path: "widgets.background.fallback", computed: false, into: &issues)
-        } else {
-            checkFill(manifest.widgets.background, path: "widgets.background", computed: false, into: &issues)
-        }
+        checkFill(manifest.widgets.background, path: "widgets.background", computed: false, into: &issues)
         if manifest.tint.isComputed { issues.append(Issue(path: "tint", message: MiniAppColor.computedOnly)) }
         for family in manifest.widgets.families where fits(manifest.widgets[family]!, "widgets.\(family.rawValue)") {
             check(manifest.widgets[family]!, path: "widgets.\(family.rawValue)", scope: scope, interactive: false, into: &issues)

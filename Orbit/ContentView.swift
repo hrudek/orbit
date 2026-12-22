@@ -791,10 +791,6 @@ struct ContentView: View {
             SettingsPageView(title: kind.title, subtitle: AIProviderBadge(kind, model: model).text, back: goBack) {
                 AIProviderScreen(kind: kind, model: model)
             }
-        case .transparentWidgets:
-            SettingsPageView(title: "Transparent widgets", back: goBack) {
-                TransparentWidgetsScreen(apps: model.miniApps)
-            }
         case .miniApp:
             detail(for: destination)
                 .navigationTransition(.zoom(sourceID: destination, in: miniAppZoom))
@@ -851,7 +847,7 @@ struct ContentView: View {
             ExecutorScreen(executor: model.executor)
         case .setup(.ai):
             AIProvidersScreen(model: model)
-        case .overview, .apps, .settings, .aiProvider, .transparentWidgets, .logs:
+        case .overview, .apps, .settings, .aiProvider, .logs:
             EmptyView()
         }
     }
