@@ -53,7 +53,7 @@
         "accessoryCircular": { "$ref": "#/$defs/node" },
         "accessoryRectangular": { "$ref": "#/$defs/node" },
         "accessoryInline": { "$ref": "#/$defs/node" },
-        "background": { "$ref": "#/$defs/widgetBackground", "description": "Background of the Home Screen families (revision 2.2); lock screen families keep the system's." }
+        "background": { "$ref": "#/$defs/fill", "description": "Background of the Home Screen families (revision 2.2); lock screen families keep the system's." }
       }
     }
   },
@@ -717,22 +717,6 @@
     "nodeFill": {
       "description": "A fill, or (revision 2.4) an expression that computes a color name or #RRGGBB.",
       "anyOf": [{ "$ref": "#/$defs/fill" }, { "$ref": "#/$defs/expression" }]
-    },
-    "widgetBackground": {
-      "description": "A fill, or the calibrated Home Screen wallpaper behind the widget so it looks transparent; fallback (a fill) until Orbit has a crop.",
-      "anyOf": [
-        { "$ref": "#/$defs/fill" },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["wallpaper"],
-          "properties": {
-            "wallpaper": { "const": true },
-            "dim": { "type": "number", "minimum": 0, "maximum": 0.6, "description": "Black overlay opacity over the wallpaper, for contrast." },
-            "fallback": { "$ref": "#/$defs/fill" }
-          }
-        }
-      ]
     },
     "format": { "enum": ["plain", "number", "decimal", "percent", "time", "date", "weekday", "duration", "unit"] },
     "textStyle": {

@@ -18,6 +18,13 @@ final class EventKitReader: @unchecked Sendable {
         return selection?.events(events) ?? events
     }
 
+    func calendarChoices() -> [CalendarChoice] {
+        guard Self.calendarAccess == .granted else { return [] }
+        return store.calendars(for: .event)
+            .map { CalendarChoice(id: $0.calendarIdentifier, name: $0.title, source: $0.source?.title ?? "") }
+            .sorted { ($0.source, $0.name) < ($1.source, $1.name) }
+    }
+
     func openReminders() async -> [ReminderItem] {
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
         return await withCheckedContinuation { continuation in

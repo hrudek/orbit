@@ -791,10 +791,6 @@ struct ContentView: View {
             SettingsPageView(title: kind.title, subtitle: AIProviderBadge(kind, model: model).text, back: goBack) {
                 AIProviderScreen(kind: kind, model: model)
             }
-        case .transparentWidgets:
-            SettingsPageView(title: "Transparent widgets", back: goBack) {
-                TransparentWidgetsScreen(apps: model.miniApps)
-            }
         case .miniApp:
             detail(for: destination)
                 .navigationTransition(.zoom(sourceID: destination, in: miniAppZoom))
@@ -813,7 +809,8 @@ struct ContentView: View {
                 MiniAppScreen(app: app, snapshot: model.actions.snapshot(model.snapshot, for: app), healthNotice: model.healthNotice(for: app),
                               slug: model.executor.slug(of: app.id),
                               pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
-                              actions: model.actions, executor: model.executor, health: model, canEdit: !((app.isWebApp || app.isWidgetOnly) && model.aiProvider == .appleIntelligence),
+                              actions: model.actions, executor: model.executor, health: model,
+                              settings: model.settings[app.id] ?? MiniAppSettings(), canEdit: !((app.isWebApp || app.isWidgetOnly) && model.aiProvider == .appleIntelligence),
                               justBuilt: justBuilt == app.id, canGoBack: canGoBack, close: goBack,
                               closeApp: { path.removeAll { $0 == .miniApp(app.id) } }, home: goHome) { action in
                     switch action {
@@ -824,6 +821,7 @@ struct ContentView: View {
                     case .requestHealth: Task { await model.requestHealthAccess() }
                     case .requestHealthRecords: Task { await model.requestHealthRecordAccess() }
                     case .togglePin(let place): togglePin(.miniApp(app.id), place)
+                    case .saveSettings(let settings): model.saveSettings(settings, for: app.id)
                     }
                 }
             } else {
@@ -851,7 +849,7 @@ struct ContentView: View {
             ExecutorScreen(executor: model.executor)
         case .setup(.ai):
             AIProvidersScreen(model: model)
-        case .overview, .apps, .settings, .aiProvider, .transparentWidgets, .logs:
+        case .overview, .apps, .settings, .aiProvider, .logs:
             EmptyView()
         }
     }

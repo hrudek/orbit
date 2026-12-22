@@ -98,6 +98,47 @@ struct SystemDataProviderTests {
         #expect(snapshot().points.keys.contains { $0.hasPrefix("query@") } == false)
     }
 
+    @Test func anAppReadsOnlyItsCalendarsAndOthersAll() async throws {
+        func event(_ title: String, in id: String, after hours: Double) -> CalendarEvent {
+            CalendarEvent(title: title, start: now.addingTimeInterval(hours * 3600), end: now.addingTimeInterval(hours * 3600 + 600), calendar: id, calendarID: id)
+        }
+        readers.access = [.calendar: .granted]
+        readers.events = [event("Meeting", in: "work", after: 1), event("Dentist", in: "private", after: 2)]
+        func app(_ id: String) throws -> MiniAppManifest {
+            var app = try QueryFixtures.manifest(id: id, queries: #"{"list": {"source": "calendar"}}"#)
+            app.dataBindings += ["calendar.next.title", "calendar.next2.title", "calendar.upcoming1.title"]
+            return app
+        }
+        let apps = [try app("mine"), try app("other")]
+        var selection = CalendarSelection(["private"])
+        let (provider, snapshot) = provider()
+        provider.apps = { apps }
+        provider.calendars = { $0 == "mine" ? selection : nil }
+        await provider.refresh()
+        let mine = snapshot().forApp("mine").points.mapValues(\.value)
+        #expect(mine["calendar.next.title"] == .text("Dentist"))
+        #expect(mine["calendar.next2.title"] == nil)
+        #expect(mine["calendar.upcoming1.title"] == .text("Dentist"))
+        #expect(mine["query.list.count"] == .number(1))
+        #expect(snapshot().keepingQueries(of: "mine").points["calendar.next.title"]?.value == .text("Dentist"))
+        let other = snapshot().forApp("other").points.mapValues(\.value)
+        #expect(other["calendar.next.title"] == .text("Meeting"))
+        #expect(other["query.list.count"] == .number(2))
+        #expect(!other.keys.contains { $0.hasPrefix("calendar@") })
+
+        let watch = WatchPayload(miniApps: [apps[0]], snapshot: snapshot()).trimmed().payload.snapshot
+        #expect(watch.forApp("mine").points["calendar.next.title"]?.value == .text("Dentist"))
+
+        selection = CalendarSelection(["deleted"])
+        provider.recompute()
+        #expect(snapshot().forApp("mine").points["calendar.next.title"] == nil)
+        #expect(snapshot().forApp("mine").points["query.list.count"]?.value == .number(0))
+
+        selection = nil
+        provider.recompute()
+        #expect(snapshot().forApp("mine").points["calendar.next.title"]?.value == .text("Meeting"))
+    }
+
     @Test func remindersAndBirthdaysQueriesReadCompletedRemindersAndTheBirthdays() async throws {
         readers.access = [.reminders: .granted, .contacts: .granted]
         readers.reminders = [ReminderItem(title: "Milch", due: nil, dueHasTime: false, list: "Einkauf")]

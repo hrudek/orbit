@@ -23,6 +23,8 @@ final class SystemDataProvider {
     var publish: ([SystemDataKey.Source: [String: DataPoint]]) -> Void = { _ in }
     /// The apps whose queries to compute.
     var apps: () -> [MiniAppManifest] = { [] }
+    /// The calendars an app shows, nil for all of them.
+    var calendars: (String) -> CalendarSelection? = { _ in nil }
     /// The query values the snapshot holds, which queries keep while their input cannot be or was not yet read.
     var storedQueries: () -> [String: DataPoint] = { [:] }
     /// What HealthKit last gave for Health queries; the Health reader sets it, then recomputes.
@@ -128,6 +130,7 @@ final class SystemDataProvider {
             } ?? [:]
             sources[.upcoming] = events.map { UpcomingData.points($0, at: now, calendar: calendar) } ?? [:]
             sources[.shifts] = events.map { ShiftData.points($0, at: now, calendar: calendar) } ?? [:]
+            sources[.appCalendars] = appCalendarPoints(at: now)
         }
         if read.contains(.reminders) {
             sources[.reminders] = reminders.map { ReminderData.points($0, at: now, calendar: calendar) } ?? [:]
@@ -137,11 +140,19 @@ final class SystemDataProvider {
                                  birthdays: cache.birthdays, executor: executorQueries?.results)
         let unread = Set<Permission>([.calendar, .reminders]).subtracting(read)
         sources[.queries] = MiniAppQueries.points(for: apps(), inputs: inputs, at: now, calendar: calendar, earlier: storedQueries(),
-                                                  keeping: unread.union([.health]))
+                                                  keeping: unread.union([.health]), calendars: calendars)
         let changed = sources.filter { source, points in !Self.sameValues(published[source], points) }
         guard !changed.isEmpty else { return }
         published.merge(changed) { _, new in new }
         publish(changed)
+    }
+
+    private func appCalendarPoints(at now: Date) -> [String: DataPoint] {
+        guard let events else { return [:] }
+        return apps().filter(\.readsCalendar).reduce(into: [:]) { points, app in
+            guard let selection = calendars(app.id) else { return }
+            points.merge(AppCalendarData.points(for: app, events: events, selection: selection, at: now, calendar: calendar)) { _, new in new }
+        }
     }
 
     /// The 14 days of the shift and upcoming keys, longer when a calendar query asks for more.

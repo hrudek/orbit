@@ -2,7 +2,10 @@ import Foundation
 
 public enum SystemDataKey {
     public enum Source: String, CaseIterable, Sendable {
-        case calendar, upcoming, shifts, reminders, contacts, location, weather, motion, battery, queries
+        case calendar, upcoming, shifts, reminders, contacts, location, weather, motion, battery, queries, appCalendars
+
+        /// The sources computed from calendar events.
+        public static let calendarEvents: Set<Source> = [.calendar, .upcoming, .shifts]
 
         public var prefix: String {
             switch self {
@@ -16,6 +19,7 @@ public enum SystemDataKey {
             case .motion: "motion."
             case .battery: "device.battery."
             case .queries: "query@"
+            case .appCalendars: "calendar@"
             }
         }
 

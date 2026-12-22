@@ -353,10 +353,13 @@ public enum MiniAppQueries {
         "unknown data key \"\(key)\"; a query reads as query.<name>.count, query.<name>.total or query.<name>.<n>.<field>"
     }
 
-    /// Every app's query values, under stored keys.
+    /// Every app's query values, under stored keys; calendar queries read only the app's `calendars`.
     public static func points(for apps: [MiniAppManifest], inputs: QueryInputs, at date: Date, calendar: Calendar,
-                              earlier: [String: DataPoint] = [:], keeping: Set<Permission> = [.health]) -> [String: DataPoint] {
+                              earlier: [String: DataPoint] = [:], keeping: Set<Permission> = [.health],
+                              calendars: (String) -> CalendarSelection? = { _ in nil }) -> [String: DataPoint] {
         apps.reduce(into: [:]) { points, app in
+            var inputs = inputs
+            if let events = inputs.events, let selection = calendars(app.id) { inputs.events = selection.events(events) }
             points.merge(Self.points(for: app, inputs: inputs, at: date, calendar: calendar, earlier: earlier, keeping: keeping)) { _, new in new }
         }
     }
@@ -407,19 +410,20 @@ extension MiniAppManifest {
 }
 
 extension DataSnapshot {
-    /// The snapshot as one app reads it: its own query values as `query.<name>.…`, no other app's.
+    /// The snapshot as one app reads it: its own query values as `query.<name>.…`, no other app's, and calendar
+    /// values from its calendars.
     public func forApp(_ id: String) -> DataSnapshot {
         let stored = MiniAppQueries.storedPrefix, own = stored + id + "."
-        var scoped = points.filter { !$0.key.hasPrefix(stored) }
+        var scoped = withOwnCalendars(of: id).points.filter { !$0.key.hasPrefix(stored) }
         for (key, point) in points where key.hasPrefix(own) {
             scoped[MiniAppQueries.prefix + key.dropFirst(own.count)] = point
         }
         return DataSnapshot(points: scoped)
     }
 
-    /// The snapshot without other apps' query values, still under stored keys.
+    /// The snapshot without other apps' query values, still under stored keys, and with the app's calendar values.
     public func keepingQueries(of id: String) -> DataSnapshot {
         let stored = MiniAppQueries.storedPrefix, own = stored + id + "."
-        return DataSnapshot(points: points.filter { !$0.key.hasPrefix(stored) || $0.key.hasPrefix(own) })
+        return DataSnapshot(points: withOwnCalendars(of: id).points.filter { !$0.key.hasPrefix(stored) || $0.key.hasPrefix(own) })
     }
 }

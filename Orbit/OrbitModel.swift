@@ -14,6 +14,7 @@ final class OrbitModel {
     private(set) var shortcuts: [AppShortcut] = []
     private(set) var pins = AppPins()
     private(set) var snapshot: DataSnapshot
+    private(set) var settings: [String: MiniAppSettings]
     let demoMode: Bool
     let steps = StepCounter()
     let health = HealthAccess()
@@ -29,6 +30,7 @@ final class OrbitModel {
     let builds = BuildQueue()
 
     @ObservationIgnored private let miniAppStore = MiniAppStore.shared
+    @ObservationIgnored private let settingsStore = MiniAppSettingsStore.shared
     @ObservationIgnored private let shortcutStore = ShortcutStore.shared
     @ObservationIgnored private let snapshotStore = SnapshotStore.shared
     @ObservationIgnored private let reloadPolicy = WidgetReloadPolicy()
@@ -50,6 +52,7 @@ final class OrbitModel {
         shortcuts = shortcutStore.all()
         pins = demoMode ? AppPinStore.demo : AppPinStore().load(migrating: stored)
         snapshot = snapshotStore.load()
+        settings = settingsStore.all()
         executor = ExecutorService(store: KeychainExecutorCredentialStore(), clientVersion: Bundle.main.marketingVersion)
         let live = LiveSystemDataReaders(health: health)
         let readers: any SystemDataReading = demoMode ? DemoSystemDataReaders() : live
@@ -60,6 +63,7 @@ final class OrbitModel {
         health.publish = { [weak self] points, answered in self?.publish(points, replacing: answered) }
         systemData.publish = { [weak self] sources in self?.publish(sources) }
         systemData.apps = { [weak self] in self?.miniApps ?? [] }
+        systemData.calendars = { [weak self] in self?.settings[$0]?.calendars }
         systemData.storedQueries = { [weak self] in self?.snapshot.points ?? [:] }
         health.apps = { [weak self] in self?.miniApps ?? [] }
         health.publishQueries = { [weak self] inputs in
@@ -98,8 +102,23 @@ final class OrbitModel {
         try await executor.delete(id: id)
         pins.remove(.miniApp(id))
         savePins()
+        if settings[id] != nil { saveSettings(MiniAppSettings(), for: id) }
         miniAppsChanged()
         Task { await removeWebsiteData(keeping: miniApps) }
+    }
+
+    func saveSettings(_ new: MiniAppSettings, for id: String) {
+        do {
+            try settingsStore.save(new, for: id)
+        } catch {
+            Logger.orbit.error("Saving the settings of \(id, privacy: .public) failed: \(error.localizedDescription)")
+            return
+        }
+        settings = settingsStore.all()
+        if !demoMode { systemData.recompute() }
+        WidgetCenter.shared.reloadAllTimelines()
+        sendToWatch()
+        NotificationCenter.default.post(name: .orbitMiniAppSettingsChanged, object: nil)
     }
 
     var reservedMiniAppIDs: Set<String> {
@@ -409,6 +428,7 @@ private final class MemoryAPIKeyStore: APIKeyStore, @unchecked Sendable {
 
 extension Notification.Name {
     static let orbitHealthDataChanged = Notification.Name("OrbitHealthDataChanged")
+    static let orbitMiniAppSettingsChanged = Notification.Name("OrbitMiniAppSettingsChanged")
 }
 
 extension OrbitModel: WebHealth {

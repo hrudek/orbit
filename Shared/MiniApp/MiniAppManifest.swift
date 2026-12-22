@@ -170,11 +170,8 @@ public struct MiniAppWidgets: Codable, Hashable, Sendable {
     public var accessoryCircular: MiniAppNode?
     public var accessoryRectangular: MiniAppNode?
     public var accessoryInline: MiniAppNode?
-    /// Home Screen widget background (revision 2.2); lock screen families keep the system's. With `wallpaper`
-    /// this is its fallback.
+    /// Home Screen widget background (revision 2.2); lock screen families keep the system's.
     public var background: MiniAppFill?
-    /// `{"wallpaper": true}`: the calibrated Home Screen wallpaper crop behind the widget, if there is one.
-    public var wallpaper: MiniAppWallpaper?
     public var unreadable: [String] = []
 
     public subscript(family: MiniAppWidgetFamily) -> MiniAppNode? {
@@ -843,16 +840,11 @@ extension MiniAppWidgets {
             accessoryInline: container.lenient(MiniAppNode.self, forKey: .accessoryInline),
             background: container.lenient(MiniAppFill.self, forKey: .background)
         )
-        if background == nil, container.contains(.background) {
-            if let wallpaper = container.lenient(MiniAppWallpaper.self, forKey: .background), wallpaper.wallpaper {
-                self.wallpaper = wallpaper
-                background = wallpaper.fallback
-            } else {
-                unreadable = MiniAppWallpaper.unreadableFields(in: container, forKey: .background)
-            }
-        }
-        if unreadable.isEmpty, let null = MiniAppNode.nullField(in: container, forKey: .background) {
-            unreadable = [wallpaper == nil ? "background" : null.split(separator: ".").prefix(2).joined(separator: ".")]
+        guard container.contains(.background) else { return }
+        if let legacy = container.lenient(LegacyWallpaperBackground.self, forKey: .background) {
+            background = legacy.fallback
+        } else if background == nil || MiniAppNode.nullField(in: container, forKey: .background) != nil {
+            unreadable = ["background"]
         }
     }
 
@@ -865,11 +857,7 @@ extension MiniAppWidgets {
         try container.encodeIfPresent(accessoryCircular, forKey: .accessoryCircular)
         try container.encodeIfPresent(accessoryRectangular, forKey: .accessoryRectangular)
         try container.encodeIfPresent(accessoryInline, forKey: .accessoryInline)
-        if let wallpaper {
-            try container.encode(wallpaper, forKey: .background)
-        } else {
-            try container.encodeIfPresent(background, forKey: .background)
-        }
+        try container.encodeIfPresent(background, forKey: .background)
     }
 }
 
@@ -1374,38 +1362,21 @@ public struct MiniAppOffset: Codable, Hashable, Sendable {
     }
 }
 
-/// `widgets.background` as `{"wallpaper": true, "dim": 0.2, "fallback": <fill>}`: the widget shows the part of the
-/// Home Screen wallpaper behind it, cropped from a screenshot the user calibrated in Orbit, so it looks transparent.
-public struct MiniAppWallpaper: Codable, Hashable, Sendable {
-    public static let dimRange: ClosedRange<Double> = 0...0.6
-
-    public var wallpaper: Bool
-    /// Black overlay opacity over the crop, for contrast.
-    public var dim: Double?
-    /// Drawn until a crop exists for the widget's position; the default background when absent.
-    public var fallback: MiniAppFill?
-
-    public init(wallpaper: Bool = true, dim: Double? = nil, fallback: MiniAppFill? = nil) {
-        self.wallpaper = wallpaper
-        self.dim = dim
-        self.fallback = fallback
-    }
+/// The removed `widgets.background` form `{"wallpaper": true, "fallback": <fill>}`. Stored manifests may still have
+/// it; it reads as its fallback, or as no background.
+private struct LegacyWallpaperBackground: Decodable {
+    let fallback: MiniAppFill?
 
     enum CodingKeys: String, CodingKey {
-        case wallpaper, dim, fallback
+        case wallpaper, fallback
     }
 
-    /// The fields of an unreadable background, relative to `widgets`: the wallpaper fields that are wrong, or the
-    /// whole background when it is neither a fill nor a wallpaper object.
-    static func unreadableFields<Key>(in container: KeyedDecodingContainer<Key>, forKey key: Key) -> [String] {
-        guard let fields = try? container.nestedContainer(keyedBy: CodingKeys.self, forKey: key), fields.contains(.wallpaper) else {
-            return ["background"]
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        guard try container.decode(Bool.self, forKey: .wallpaper) else {
+            throw DecodingError.dataCorruptedError(forKey: .wallpaper, in: container, debugDescription: "Expected true")
         }
-        var unreadable: [String] = []
-        if (try? fields.decode(Bool.self, forKey: .wallpaper)) != true { unreadable.append("background.wallpaper") }
-        if fields.contains(.dim), (try? fields.decode(Double.self, forKey: .dim)) == nil { unreadable.append("background.dim") }
-        if fields.contains(.fallback), (try? fields.decode(MiniAppFill.self, forKey: .fallback)) == nil { unreadable.append("background.fallback") }
-        return unreadable.isEmpty ? ["background"] : unreadable
+        fallback = container.lenient(MiniAppFill.self, forKey: .fallback)
     }
 }
 

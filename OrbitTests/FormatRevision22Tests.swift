@@ -144,4 +144,25 @@ struct FormatRevision22Tests {
         #expect(name(.init(name: "{weather.hour2.symbol}")) == MiniAppNode.Symbol.defaultFallback)
         #expect(name(.init(name: "custom.symbol")) == "custom.symbol")
     }
+
+    @Test func theRemovedWallpaperBackgroundReadsAsItsFallback() throws {
+        func manifest(_ background: String) throws -> MiniAppManifest {
+            try MiniAppManifest.decode(Data("""
+            {"formatVersion": 2, "id": "w", "name": "W", "symbol": "cloud", "tint": "blue", "version": 1, "dataBindings": [],
+             "widgets": {"systemSmall": {"type": "text", "text": "Hi"}, "background": \(background)}}
+            """.utf8))
+        }
+        let gradient = try manifest(##"{"wallpaper": true, "dim": 0.25, "fallback": {"colors": ["#1E1E2E", "black"]}}"##)
+        #expect(gradient.widgets.background == .gradient(.init(colors: [.hex(0x1E1E2E), .named(.black)])))
+        #expect(MiniAppValidator.issues(in: gradient).isEmpty)
+        #expect(try MiniAppManifest.decode(gradient.encoded()) == gradient)
+        #expect(!String(decoding: try gradient.encoded(), as: UTF8.self).contains("wallpaper"))
+
+        for background in [#"{"wallpaper": true}"#, #"{"wallpaper": true, "dim": null, "fallback": null}"#, ##"{"wallpaper": true, "fallback": "#12"}"##] {
+            let plain = try manifest(background)
+            #expect(plain.widgets.background == nil)
+            #expect(MiniAppValidator.issues(in: plain).isEmpty)
+        }
+        #expect(MiniAppValidator.issues(in: try manifest(#"{"image": "wall.png"}"#)).map(\.path) == ["widgets.background"])
+    }
 }

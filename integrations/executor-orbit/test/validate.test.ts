@@ -42,20 +42,6 @@ test("revision 2.2: accepts the weather widget, checks dynamic symbols, palettes
   ]);
 });
 
-test("revision 2.2: a wallpaper background with an optional dim and fallback", () => {
-  const background = (value: unknown) => {
-    const manifest = hello();
-    manifest.widgets = { systemSmall: { type: "text", text: "Hi" }, background: value };
-    return validateManifest(manifest);
-  };
-  assert.deepEqual(background({ wallpaper: true }), []);
-  assert.deepEqual(background({ wallpaper: true, dim: 0.6, fallback: { colors: ["#1E1E2E", "black"], direction: "diagonal" } }), []);
-  assert.deepEqual(background({ wallpaper: true, dim: 0.7 }).map((issue) => issue.path), ["widgets.background.dim"]);
-  assert.deepEqual(background({ wallpaper: true, dim: "dark" }).map((issue) => issue.path), ["widgets.background.dim"]);
-  assert.deepEqual(background({ wallpaper: true, fallback: { colors: ["red"] } }).map((issue) => issue.path), ["widgets.background.fallback"]);
-  assert.deepEqual(background({ wallpaper: false, blur: 3 }).map((issue) => issue.path), ["widgets.background.wallpaper", "widgets.background.blur"]);
-});
-
 test("accepts the sleep example and generic Health keys", () => {
   assert.deepEqual(validateManifest(read("../../docs/examples/sleep.miniapp.json")), []);
   const manifest = hello();

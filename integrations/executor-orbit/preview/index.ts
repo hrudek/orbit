@@ -27,7 +27,7 @@ export const devices = {
 type Device = keyof typeof devices;
 type Manifest = {
   tint: string; name: string; symbol: string; state?: Parameters<typeof samples>[0]; queries?: Record<string, unknown>;
-  widgets: Partial<Record<Family, Node>> & { background?: Fill | { wallpaper: true; fallback?: Fill } };
+  widgets: Partial<Record<Family, Node>> & { background?: Fill };
 };
 
 function inline(node: Node, data: Data): Node {
@@ -84,9 +84,7 @@ export function render(manifest: Manifest, family: Family, data: Data, device: D
     box.children.forEach(checkDynamicType);
   }
   checkDynamicType(layout(node, path, data, proposal, "xxxLarge"));
-  const bg = manifest.widgets.background;
-  const fill = typeof bg === "object" && "wallpaper" in bg ? bg.fallback : bg;
-  const image = draw(root, bounds, fill, manifest.tint, findings, accessory, family === "accessoryCircular");
+  const image = draw(root, bounds, manifest.widgets.background, manifest.tint, findings, accessory, family === "accessoryCircular");
   return { family, width, height, image, findings: limit(findings) };
 }
 

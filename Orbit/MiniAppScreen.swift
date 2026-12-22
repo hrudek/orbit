@@ -10,6 +10,7 @@ struct MiniAppScreen: View {
     let actions: ActionRunner
     let executor: ExecutorService
     let health: any WebHealth
+    let settings: MiniAppSettings
     var canEdit = true
     var justBuilt = false
     var canGoBack = false
@@ -20,10 +21,12 @@ struct MiniAppScreen: View {
     @Environment(\.orbitTheme) private var theme
     @Environment(\.orbitSystemColumn) private var hasSystemColumn
     @State private var grantsShown = false
+    @State private var settingsShown = false
 
     enum Action {
         case showWidgets, edit, delete, showVersions, requestHealth, requestHealthRecords
         case togglePin(PinPlace)
+        case saveSettings(MiniAppSettings)
     }
 
     private var status: String { "Executor" }
@@ -41,6 +44,9 @@ struct MiniAppScreen: View {
             .modifier(MiniAppActionPrompts(runner: actions))
             .sheet(isPresented: $grantsShown) {
                 MiniAppGrantsSheet(app: app, runner: actions)
+            }
+            .sheet(isPresented: $settingsShown) {
+                MiniAppSettingsSheet(app: app, settings: settings) { perform(.saveSettings($0)) }
             }
     }
 
@@ -231,6 +237,9 @@ struct MiniAppScreen: View {
             }
             if !app.isWidgetOnly {
                 PinMenuItems(app: .miniApp(app), isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
+            }
+            if app.hasSettings {
+                Button("Settings …", systemImage: "gearshape") { settingsShown = true }
             }
             if !app.actionIDs.isEmpty {
                 Button("Action Permissions", systemImage: "hand.raised") { grantsShown = true }
