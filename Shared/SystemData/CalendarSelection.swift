@@ -1,10 +1,10 @@
 import Foundation
 
-/// The calendars a widget shows, picked in its settings by `calendarIdentifier`; no pick shows every calendar.
+/// The calendars an app and its widgets show, picked in the app's settings by `calendarIdentifier`; no pick shows every calendar.
 public struct CalendarSelection: Hashable, Sendable {
     public var calendarIDs: Set<String>
 
-    /// `nil` for no pick, so a widget configured before the setting existed keeps every calendar.
+    /// `nil` for no pick, so an app without the setting keeps every calendar.
     public init?(_ calendarIDs: [String]?) {
         guard let calendarIDs, !calendarIDs.isEmpty else { return nil }
         self.calendarIDs = Set(calendarIDs)
@@ -15,7 +15,7 @@ public struct CalendarSelection: Hashable, Sendable {
     }
 }
 
-/// A calendar of the device as the widget's calendar picker lists it.
+/// A calendar of the device as an app's calendar picker lists it.
 public struct CalendarChoice: Hashable, Sendable {
     public var id: String
     public var name: String
@@ -28,8 +28,8 @@ public struct CalendarChoice: Hashable, Sendable {
         self.source = source
     }
 
-    /// The name, with the account added where another calendar has the same name (two holiday calendars), so a
-    /// widget's settings tell them apart.
+    /// The name, with the account added where another calendar has the same name (two holiday calendars), so the
+    /// picker tells them apart.
     public static func titles(of choices: [CalendarChoice]) -> [String: String] {
         let counts = Dictionary(choices.map { ($0.name, 1) }, uniquingKeysWith: +)
         return Dictionary(choices.map { choice in

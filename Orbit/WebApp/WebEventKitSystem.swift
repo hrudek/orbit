@@ -2,11 +2,11 @@ import EventKit
 import Foundation
 
 final class WebEventKitSystem: WebSystem, @unchecked Sendable {
-    static let shared = WebEventKitSystem()
-
     private let store: EKEventStore
+    private let appID: String
 
-    init(store: EKEventStore = EKEventStore()) {
+    init(appID: String, store: EKEventStore = EKEventStore()) {
+        self.appID = appID
         self.store = store
     }
 
@@ -148,7 +148,9 @@ final class WebEventKitSystem: WebSystem, @unchecked Sendable {
     func events(from: Date, to: Date, calendar: String?) async throws -> [WebEvent] {
         try await access(.event)
         let predicate = store.predicateForEvents(withStart: from, end: to, calendars: try calendars(.event, named: calendar))
-        return store.events(matching: predicate).map(Self.item)
+        let events = store.events(matching: predicate)
+        guard let selection = MiniAppSettingsStore.shared.load(appID).calendars else { return events.map(Self.item) }
+        return events.filter { $0.calendar.map { selection.calendarIDs.contains($0.calendarIdentifier) } ?? false }.map(Self.item)
     }
 
     func calendars() async throws -> [WebList] {
