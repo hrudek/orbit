@@ -363,7 +363,9 @@ it.
 
 `completeReminder` (revision 2.7) on any component completes a reminder in place when that component is tapped.
 Its value is an expression that computes the reminder's `id`, a field of a [reminders query](#reminders-source-reminders).
-The next refresh, right after the tap, drops the row. `reminderURL(id)` is the link that opens the reminder in the
+The row then stays where it is for about 5 seconds with `completed` 1, also in a query without completed reminders,
+and a second tap in that time makes the reminder open again. Draw the circle from `completed`, so the row shows as
+done. `reminderURL(id)` is the link that opens the reminder in the
 Reminders app; Apple does not document its scheme, only forum posts describe it. The open reminders of the default
 list, each with a circle that completes it and a title that opens it (`"todo": { "source": "reminders",
 "defaultList": "only" }`):
@@ -371,16 +373,18 @@ list, each with a circle that completes it and a title that opens it (`"todo": {
 ```json
 { "type": "repeat", "count": "=query.todo.count", "direction": "vertical", "alignment": "leading",
   "item": { "type": "hstack", "spacing": 4, "children": [
-    { "type": "symbol", "name": "circle", "size": 13, "frame": { "width": 28, "height": 28 },
-      "completeReminder": "=item('todo', index + 1, 'id')" },
+    { "type": "switch", "value": "=item('todo', index + 1, 'completed')",
+      "cases": { "1": { "type": "symbol", "name": "checkmark.circle.fill", "size": 13 } },
+      "default": { "type": "symbol", "name": "circle", "size": 13 },
+      "frame": { "width": 28, "height": 28 }, "completeReminder": "=item('todo', index + 1, 'id')" },
     { "type": "text", "text": "{=item('todo', index + 1, 'title')}", "lineLimit": 1,
       "link": "=reminderURL(item('todo', index + 1, 'id'))" } ] } }
 ```
 
 The component's whole frame takes the tap, so give a small circle a larger `frame`. The tap asks for no
 confirmation and needs no grant, only the Reminders permission; a reminder that is already completed or deleted
-stays as it is, and a repeating one moves on to its next date. When its due date is no longer the one the widget
-shows, as on a second tap before the refresh, the tap only refreshes. `completeReminder` works only in `widgets` and not
+stays as it is, and a repeating one moves on to its next date, which the widget shows once the 5 seconds are over.
+A tap on a row that is out of date, such as a completed one after its 5 seconds, only refreshes. `completeReminder` works only in `widgets` and not
 on a component with `link`. Older apps ignore it.
 
 What a tap on a widget does:
@@ -637,7 +641,8 @@ without it the query has no values.
 | `titleStartsWith`, `titleContains`, `titleExcludes` | | As for calendar queries. |
 | `limit` | `8` | Rows, 1 to 20. |
 
-The due filters (`dueWithinDays`, `overdue`, `undated`) apply to open reminders only. The values update when
+A reminder completed by a tap in a widget keeps its row there for about 5 seconds, with `completed` 1 (see
+[Links](#links)). The due filters (`dueWithinDays`, `overdue`, `undated`) apply to open reminders only. The values update when
 a reminder becomes overdue and at midnight.
 
 | Field | Kind | |

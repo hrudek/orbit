@@ -644,7 +644,7 @@
     {
       "file": "v2-complete-reminder.json",
       "valid": true,
-      "note": "2.7: rows of the default list with a circle that completes and a title that opens the reminder"
+      "note": "2.7: rows of the default list with a circle that completes and a title that opens the reminder; in systemMedium a check while the row is completed"
     },
     {
       "file": "v2-complete-reminder-with-link.json",
