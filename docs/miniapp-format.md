@@ -1,4 +1,4 @@
-# App format (formatVersion 1 and 2, revision 2.7)
+# App format (formatVersion 1 and 2, revision 2.8)
 
 An app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
 (`group.dev.rudek.orbit`, folder `MiniApps/<id>.json`) and draws them with one SwiftUI renderer in
@@ -658,6 +658,7 @@ a reminder becomes overdue and at midnight.
 | `completedAt` | date | When it was completed; only for completed ones. |
 | `matched` | text | The `titleStartsWith` or `titleContains` entry that matched, as for calendar queries. |
 | `id` | text | Revision 2.7: the reminder's id, for `completeReminder` and `reminderURL()` (see [Links](#links)). |
+| `location` | text | Revision 2.8: the place of the reminder's location alarm (arriving or leaving), else its own location; the first line, only when there is one. |
 
 ### Birthdays (`"source": "birthdays"`)
 
@@ -1673,6 +1674,7 @@ Long value lists:
 (new data keys, formats, optional fields) raise the revision in the title instead and keep
 `formatVersion`. An older app shows a key it does not know as `–` and an unknown format as `plain`.
 
+- 2.8: the reminders query's `location`. Older apps reject an app whose manifest uses it and keep the version they have.
 - 2.7: `completeReminder` on every component in widgets, `reminderURL()` and x-apple-reminderkit: links (see [Links](#links)); the reminders query's `defaultList` and `id`. Older apps ignore `completeReminder`; they reject an app whose manifest uses any of the others and keep the version they have.
 - 2.6: [links](#links) in widgets (`link` on every component), `calendarURL()` and calshow: links for `system.openURL`. Older apps ignore `link`; a `calendarURL()` makes the expression invalid there.
 - 2.5: [queries](#queries) (`queries`, `query.<name>.…` keys and `item()`). Older apps ignore `queries` and show its keys as `–`; an `item()` makes the expression invalid there.

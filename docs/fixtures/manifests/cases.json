@@ -669,6 +669,11 @@
       "valid": false,
       "path": "queries.todo.defaultList",
       "note": "2.7: defaultList is include, exclude or only"
+    },
+    {
+      "file": "v2-queries-reminders-location.json",
+      "valid": true,
+      "note": "2.8: a reminder's place"
     }
   ],
   "generated": [

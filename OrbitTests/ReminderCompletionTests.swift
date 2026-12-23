@@ -180,6 +180,12 @@ struct ReminderCompletionTests {
         #expect(try JSONDecoder().decode([ReminderCompletion].self, from: Data(contentsOf: url)).isEmpty)
     }
 
+    @Test func aCompletionStoredWithoutALocationStillDecodes() throws {
+        let stored = #"[{"item":{"title":"Milch","dueHasTime":false,"list":"Home","priority":0,"id":"milk","inDefaultList":true},"completedAt":0}]"#
+        let item = try #require(JSONDecoder().decode([ReminderCompletion].self, from: Data(stored.utf8)).first).item
+        #expect(item == ReminderItem(title: "Milch", due: nil, dueHasTime: false, list: "Home", id: "milk", inDefaultList: true))
+    }
+
     @Test func aCompletionNoWidgetShowsIsForgotten() throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "completions-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: url) }

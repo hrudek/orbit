@@ -42,6 +42,23 @@ struct ReminderQueryTests {
         #expect(result.rows[4]["days"] == nil)
     }
 
+    @Test func aRowHasALocationOnlyWhenTheReminderHasAPlace() throws {
+        let places = [ReminderItem(title: "Milch", due: now, dueHasTime: true, list: "Home", location: "Rewe"),
+                      ReminderItem(title: "Müll", due: nil, dueHasTime: false, list: "Home")]
+        let app = try QueryFixtures.manifest(id: "todo", queries: #"{"todos": {"source": "reminders"}}"#)
+        let points = MiniAppQueries.points(for: app, inputs: QueryInputs(reminders: places), at: now, calendar: calendar)
+        let context = DataContext(snapshot: DataSnapshot(points: points).forApp("todo"), date: now)
+        #expect(TextTemplate.render("{=item('todos', 1, 'location')}", in: context) == "Rewe")
+        #expect(try ReminderQuery(params: [:]).rows(places, at: now, calendar: calendar).rows.map { $0["location"] } == [.text("Rewe"), nil])
+    }
+
+    @Test func thePlaceIsTheFirstLineOfTheFirstTextThatIsNotBlank() {
+        #expect(ReminderData.location(alarmPlaces: [nil, " \n", "\n Rewe \r\nHauptstraße 5", "Büro"], own: "Zuhause") == "Rewe")
+        #expect(ReminderData.location(alarmPlaces: [nil, " "], own: " Zuhause\n12345 Ort") == "Zuhause")
+        #expect(ReminderData.location(alarmPlaces: ["\t"], own: " \n ") == nil)
+        #expect(ReminderData.location(alarmPlaces: [], own: nil) == nil)
+    }
+
     @Test func aTimedReminderOverdueTodayComesBeforeAnAllDayOneDueToday() throws {
         let today = [
             ReminderItem(title: "All day", due: Fixtures.date("2026-12-17T23:00:00Z"), dueHasTime: false, list: "Home"),
