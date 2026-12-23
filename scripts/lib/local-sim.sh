@@ -3,6 +3,9 @@
 # DerivedData, the simulator lock and the device. Setup: README.md, "Local simulator on Linux".
 
 SIMBOX=${SIMBOX:-$(command -v simbox || echo "$HOME/code/simbox/.venv/bin/simbox")}
+# On Linux, sweetpad (x86sim's Swift Build) prefers a swiftly toolchain of its pinned version over the one x86sim
+# installed; on Arch that one can lack libraries. Point it at an empty folder, so x86sim's is used (as in ios-sim).
+export SWIFTLY_HOME_DIR=${X86SIM_SWIFTLY_HOME_DIR:-$HOME/.local/share/x86sim-dev/no-swiftly}
 X86SIM=${X86SIM:-$HOME/.local/share/simbox/engine/x86sim/current/x86sim.AppImage}
 # The machine's shared devices, used by every iOS project (ios-sim in the dotfiles uses the same ones).
 DEVICE=${DEVICE:-iphone-duo}
