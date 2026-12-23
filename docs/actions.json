@@ -7,7 +7,7 @@
     "textLength": 500,
     "listLength": 100
   },
-  "urlSchemes": ["https", "http", "mailto", "tel", "sms", "maps", "orbit", "calshow", "weather"],
+  "urlSchemes": ["https", "http", "mailto", "tel", "sms", "maps", "orbit", "calshow", "weather", "x-apple-reminderkit"],
   "categories": [
     { "id": "health", "title": "Health", "symbol": "heart.fill", "grant": true, "permission": "Health: write access, asked per data type the first time an action saves it." },
     { "id": "calendar", "title": "Calendar", "symbol": "calendar", "grant": true, "permission": "Calendar: full access (EventKit)." },
@@ -151,7 +151,7 @@
       "params": [{ "name": "name", "type": "text", "required": true, "maxLength": 40, "summary": "The name given to schedule." }] },
 
     { "id": "system.openURL", "category": "shortcuts", "title": "Open link", "grant": "open links and other apps",
-      "params": [{ "name": "url", "type": "text", "required": true, "maxLength": 2000, "format": "url", "summary": "A link starting with https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow: (Calendar at a date, see calendarURL) or weather: (weather:// opens the Weather app). Shortcuts go through system.runShortcut." }] },
+      "params": [{ "name": "url", "type": "text", "required": true, "maxLength": 2000, "format": "url", "summary": "A link starting with https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow: (Calendar at a date, see calendarURL), weather: (weather:// opens the Weather app) or x-apple-reminderkit: (one reminder, see reminderURL). Shortcuts go through system.runShortcut." }] },
     { "id": "system.runShortcut", "category": "shortcuts", "title": "Run shortcut", "grant": "run Shortcuts",
       "params": [
         { "name": "name", "type": "text", "required": true, "maxLength": 100, "summary": "The shortcut's name." },

@@ -23,7 +23,8 @@ Fields: `title`, `start`, `end` (dates), `allDay` (1/0), `days` (0 today, 1 tomo
 
 `"source": "reminders"` lists open reminders by due date (overdue first, undated last), then completed ones:
 
-- `lists`: names, any case (default all). `limit` 1–20 (default 8). `minPriority`: `low`, `medium`, `high`.
+- `lists`: names, any case (default all). `defaultList`: `include` (default), `exclude`, `only` (just the list new
+  reminders go to, whatever its name). `limit` 1–20 (default 8). `minPriority`: `low`, `medium`, `high`.
 - `dueWithinDays` 0–60: open ones due by the end of that day (0 today), overdue included; undated ones
   then only with `undated: "include"`. `overdue` and `undated`: `include` (default), `exclude`, `only`.
 - `completed`: `exclude` (default), `include` (after the open ones), `only`; `completedWithinDays` 0–60
@@ -31,7 +32,8 @@ Fields: `title`, `start`, `end` (dates), `allDay` (1/0), `days` (0 today, 1 tomo
 
 Fields: `title`, `due` (date), `days` (0 today, -1 yesterday), `overdue` (1/0), `list`, `color`,
 `priority` (0 none, 1 low, 2 medium, 3 high), `notes` (first line), `completed` (1/0), `completedAt`,
-`matched`. `due`, `days` and `overdue` only for reminders with a due date.
+`matched`, `id` (for `completeReminder` and `reminderURL(id)`, see [Components](SKILL.md#components)). `due`,
+`days` and `overdue` only for reminders with a due date.
 
 `"source": "birthdays"` lists contacts' birthdays from today on, the soonest first: `days` 1–366 (default
 30), `limit` 1–20 (default 8). Fields: `name`, `date`, `days` (0 today), `age` (when the birth year is known).

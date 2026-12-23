@@ -212,6 +212,9 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     public var opacity: Double?
     /// Revision 2.6: in a Home Screen widget, a tap on the component opens this link.
     public var link: MiniAppLink?
+    /// Revision 2.7: in a medium or larger Home Screen widget, a tap on the component completes the reminder whose id
+    /// this expression computes.
+    public var completeReminder: MiniAppExpression?
     /// Revision 2.4: the component draws only while this expression is true.
     public var when: MiniAppExpression?
     /// Options of revision 2.2 and later that were present but could not be read, so the validator can report them.
@@ -504,11 +507,11 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case type, padding, color, expand, frame, fixedSize, layoutPriority, offset, opacity, link, when
+        case type, padding, color, expand, frame, fixedSize, layoutPriority, offset, opacity, link, completeReminder, when
     }
 
     private enum OptionKeys: String, CodingKey {
-        case expand, frame, fixedSize, layoutPriority, offset, opacity, link, when
+        case expand, frame, fixedSize, layoutPriority, offset, opacity, link, completeReminder, when
         case background, cornerRadius, size, renderingMode, colors, fallback, minScale, monospacedDigit, design
         case weight, fill, stroke, lineWidth
         case columns, direction, spacing, rowSpacing, alignment, matchSymbol
@@ -553,6 +556,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         offset = container.lenient(MiniAppOffset.self, forKey: .offset)
         opacity = container.lenient(Double.self, forKey: .opacity)
         link = container.lenient(MiniAppLink.self, forKey: .link)
+        completeReminder = container.lenient(MiniAppExpression.self, forKey: .completeReminder)
         when = container.lenient(MiniAppExpression.self, forKey: .when)
         unreadable = Self.unreadableOptions(of: content, in: decoder)
     }
@@ -562,7 +566,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         let common: [(OptionKeys, any Decodable.Type)] = [
             (.expand, MiniAppAxes.self), (.frame, MiniAppFrame.self), (.fixedSize, MiniAppAxes.self),
             (.layoutPriority, Double.self), (.offset, MiniAppOffset.self), (.opacity, Double.self), (.link, MiniAppLink.self),
-            (.when, MiniAppExpression.self),
+            (.completeReminder, MiniAppExpression.self), (.when, MiniAppExpression.self),
         ]
         let typography: [(OptionKeys, any Decodable.Type)] = [
             (.size, Double.self), (.minScale, Double.self), (.monospacedDigit, Bool.self), (.design, MiniAppFontDesign.self),
@@ -669,6 +673,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         try container.encodeIfPresent(offset, forKey: .offset)
         try container.encodeIfPresent(opacity, forKey: .opacity)
         try container.encodeIfPresent(link, forKey: .link)
+        try container.encodeIfPresent(completeReminder, forKey: .completeReminder)
         try container.encodeIfPresent(when, forKey: .when)
         switch content {
         case .vstack(let stack), .hstack(let stack), .zstack(let stack): try stack.encode(to: encoder)

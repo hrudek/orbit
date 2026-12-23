@@ -58,7 +58,7 @@ targets:
         NSHealthUpdateUsageDescription: Orbit saves Health data only when you tap a button in a mini-app you allowed to, such as logging water or your mood, and deletes only entries that mini-app saved.
         NSMotionUsageDescription: Orbit uses motion data for the step counter and shows in mini-apps whether you are walking, running, cycling or driving.
         NSCalendarsFullAccessUsageDescription: Orbit shows your next events in mini-apps and widgets, and adds or changes events only when you use a mini-app you allowed to.
-        NSRemindersFullAccessUsageDescription: Orbit shows open and due reminders in mini-apps and widgets, and adds or completes reminders only when you use a mini-app you allowed to.
+        NSRemindersFullAccessUsageDescription: Orbit shows open and due reminders in mini-apps and widgets, and adds or completes reminders only when you use a mini-app you allowed to or tap a reminder in a widget.
         NSLocationWhenInUseUsageDescription: Orbit shows your place and its weather in mini-apps and widgets. For the weather, your location rounded to about one kilometer is sent to Open-Meteo.
         NSContactsUsageDescription: Orbit shows upcoming birthdays of your contacts in mini-apps and widgets, and adds a contact only when you use a mini-app you allowed to.
         NFCReaderUsageDescription: Orbit reads NFC tags to open mini-apps and run their actions.
@@ -153,6 +153,7 @@ targets:
       - OrbitTests/HealthKitTests.swift
       - OrbitTests/PermissionMappingTests.swift
       - OrbitTests/MiniAppRendererTests.swift
+      - OrbitTests/ReminderEventKitTests.swift
       - Shared
       - Orbit/Navigation.swift
       - Orbit/Design/Appearance.swift
@@ -223,7 +224,7 @@ targets:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
         NSHealthShareUsageDescription: Orbit reads your Health data to show it in your widgets.
         NSCalendarsFullAccessUsageDescription: Orbit shows your next events in widgets.
-        NSRemindersFullAccessUsageDescription: Orbit shows due reminders in widgets.
+        NSRemindersFullAccessUsageDescription: Orbit shows due reminders in widgets and completes one when you tap it.
         NSLocationWhenInUseUsageDescription: Orbit shows the weather where you are in widgets.
         NSWidgetWantsLocation: true
     settings:

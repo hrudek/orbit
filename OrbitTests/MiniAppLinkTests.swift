@@ -24,6 +24,7 @@ struct MiniAppLinkTests {
 
     @Test func opensOnlyTheSchemesOpenURLOpens() {
         #expect(MiniAppLink.allowed("calshow:819102615")?.absoluteString == "calshow:819102615")
+        #expect(MiniAppLink.allowed("x-apple-reminderkit://REMCDReminder/4F2A-1") != nil)
         #expect(MiniAppLink.allowed("weather://")?.absoluteString == "weather://")
         #expect(MiniAppLink.allowed("https://example.com/a?b=c") != nil)
         #expect(MiniAppLink.allowed(" tel:+4912345 ") != nil)
@@ -41,6 +42,51 @@ struct MiniAppLinkTests {
         #expect(MiniAppLink(string: "=calendarURL(calendar.next.start)").url(in: context)?.absoluteString == "calshow:819102615")
         #expect(MiniAppLink(string: "=calendarURL(calendar.next2.start)").url(in: context) == nil)
         #expect(MiniAppLink(string: "='javascript:' + 'x'").url(in: context) == nil)
+    }
+
+    private func todos(id: String?) -> DataContext {
+        DataContext(snapshot: DataSnapshot(points: id.map { ["query.todo.1.id": DataPoint(.text($0), updatedAt: .now)] } ?? [:]))
+    }
+
+    @Test func linksToAReminderByItsID() {
+        let link = MiniAppLink(string: "=reminderURL(item('todo', 1, 'id'))")
+        #expect(link.url(in: todos(id: "4F2A-1"))?.absoluteString == "x-apple-reminderkit://REMCDReminder/4F2A-1")
+        #expect(link.url(in: todos(id: nil)) == nil)
+    }
+
+    @Test func aTapCompletesTheReminderWithAnID() throws {
+        let circle = try node(#"{"type": "symbol", "name": "circle", "completeReminder": "=item('todo', 1, 'id')"}"#)
+        #expect(circle.tap(in: todos(id: "4F2A-1")) == .completeReminder(id: "4F2A-1", due: nil))
+        #expect(circle.tap(in: todos(id: nil)) == nil)
+        let encoded = try JSONEncoder().encode(circle)
+        #expect(try JSONDecoder().decode(MiniAppNode.self, from: encoded).completeReminder == circle.completeReminder)
+        let unreadable = try node(#"{"type": "symbol", "name": "circle", "completeReminder": 12}"#)
+        #expect(unreadable.completeReminder == nil)
+        #expect(unreadable.unreadable == ["completeReminder"])
+    }
+
+    @Test func aTapCompletesOnlyTheOccurrenceTheWidgetShows() throws {
+        let circle = try node(#"{"type": "symbol", "name": "circle", "completeReminder": "=item('todo', 2, 'id')"}"#)
+        let today = Date(timeIntervalSinceReferenceDate: 819_100_800), tomorrow = today.addingTimeInterval(86_400)
+        let context = DataContext(snapshot: DataSnapshot(points: [
+            "query.todo.1.id": .text("A"), "query.todo.1.due": .date(tomorrow),
+            "query.todo.2.id": .text("B"), "query.todo.2.due": .date(today),
+        ].mapValues { DataPoint($0, updatedAt: today) }), date: today)
+        #expect(circle.tap(in: context) == .completeReminder(id: "B", due: today))
+        #expect(ReminderData.isShown(due: today, shown: today))
+        #expect(!ReminderData.isShown(due: tomorrow, shown: today))
+        #expect(!ReminderData.isShown(due: nil, shown: today))
+        #expect(ReminderData.isShown(due: nil, shown: nil))
+        #expect(ReminderData.isShown(due: today, shown: nil))
+    }
+
+    @Test func onlyMediumAndLargerHomeScreenWidgetsRunTapsOnComponents() {
+        #expect(MiniAppWidgetFamily.allCases.filter { $0.opensLinks } == [.systemMedium, .systemLarge, .systemExtraLargePortrait])
+    }
+
+    @Test func aSmallWidgetNeverCompletesAReminder() throws {
+        let layout = try node(#"{"type": "hstack", "children": [{"type": "symbol", "name": "circle", "completeReminder": "=item('todo', 1, 'id')"}]}"#)
+        #expect(layout.firstLink(in: todos(id: "4F2A-1")) == nil)
     }
 
     @Test func aSmallWidgetOpensTheFirstDrawnLink() throws {

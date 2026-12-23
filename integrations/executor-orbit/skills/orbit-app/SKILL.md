@@ -781,13 +781,18 @@ background, color, offset, opacity, layoutPriority. `when` (an [expression](#exp
 component and its space while it is false or has no value: `"when": "=has('calendar.next2.title')"`.
 
 `link` (widgets only) makes a component tappable: a link (https:, http:, mailto:, tel:, sms:, maps:, orbit:,
-calshow:, weather:) or an expression that computes one; `"weather://"` opens the Weather app. Put it on each
+calshow:, weather:, x-apple-reminderkit:) or an expression that computes one; `"weather://"` opens the Weather app. Put it on each
 event row so a tap opens the Calendar app at that event's start:
 `"link": "=calendarURL(item('events', index + 1, 'start'))"` in a repeat over a calendar query, or
 `"=calendarURL(calendar.next.start)"` for a key. Medium and larger widgets open the tapped
 component's link (don't nest links) and refresh their data on a tap anywhere else, without opening Orbit; a
 small widget opens its first drawn link wherever it is tapped, else refreshes; Lock Screen widgets ignore
 `link` and open the app. In `layout` it is an error: use a button with `system.openURL`.
+
+`completeReminder` (widgets only, not with `link` on the same component) completes a reminder in place when the
+component is tapped: `"completeReminder": "=item('todo', index + 1, 'id')"` over a reminders query. The whole
+frame takes the tap, so give a 13 pt circle symbol a 28 pt `frame`. Beside it, the title opens the
+reminder with `"link": "=reminderURL(item('todo', index + 1, 'id'))"`. Small widgets never complete a reminder.
 
 | `type` | Fields (required in bold) |
 |---|---|
@@ -887,6 +892,7 @@ characters and 32 levels deep.
   `daysInMonth(d)`, `today()`, `date(y, m, d)`, `nextDate(m, d)` (this year's, or next year's once past;
   today counts), `daysUntil(d)`, `daysBetween(a, b)`, `addDays(d, n)`, `calendarURL(d)` (the
   `calshow:` link that opens Calendar at `d`, for `link`).
+- `reminderURL(id)`: the link that opens the reminder with that `id` in Reminders, for `link`.
 - Text: `weekdayName(n, style)`, `monthName(n, style)` (`long`, `short`, `narrow`; device language),
   `format(x, 'number')` (any [template format](#templates)), `text(x)`, `pad(n, width)`.
 - `has('key')`: whether the key or `state.<name>` has data (true for 0); the key goes into `dataBindings`.

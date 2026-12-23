@@ -1,0 +1,21 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-bad-default-list",
+  "name": "Fixture",
+  "symbol": "checklist",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "todo": {
+      "source": "reminders",
+      "defaultList": true
+    }
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "text",
+      "text": "{query.todo.count}"
+    }
+  }
+}

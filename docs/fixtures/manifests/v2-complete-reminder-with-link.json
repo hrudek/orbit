@@ -1,0 +1,24 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-complete-reminder-with-link",
+  "name": "Fixture",
+  "symbol": "checklist",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "todo": {
+      "source": "reminders",
+      "defaultList": "only",
+      "limit": 5
+    }
+  },
+  "widgets": {
+    "systemMedium": {
+      "type": "text",
+      "text": "x",
+      "link": "https://example.com",
+      "completeReminder": "=item('todo', 1, 'id')"
+    }
+  }
+}

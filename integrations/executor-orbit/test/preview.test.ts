@@ -672,6 +672,8 @@ test("revision 2.5: reminders and birthdays queries get sample rows of their own
   assert.equal(data["query.todo.1.overdue"], 1);
   assert.equal(template(data, "{=item('todo', 1, 'days')} {=item('todo', 2, 'days')} {query.todo.2.due:time}"), "-1 0 10:00");
   assert.equal(data["query.done.1.completed"], 1);
+  assert.match(template(data, "{=reminderURL(item('todo', 2, 'id'))}"), /^x-apple-reminderkit:\/\/REMCDReminder\/[0-9-]+$/);
+  assert.notEqual(data["query.todo.1.id"], data["query.todo.2.id"]);
   assert.equal(data["query.done.1.due"], undefined);
   assert.equal(template(data, "{query.done.1.matched} {query.done.2.matched}"), "Müll Altglas");
   assert.equal(data["query.todo.1.matched"], undefined);

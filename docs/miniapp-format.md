@@ -1,4 +1,4 @@
-# App format (formatVersion 1 and 2, revision 2.6)
+# App format (formatVersion 1 and 2, revision 2.7)
 
 An app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
 (`group.dev.rudek.orbit`, folder `MiniApps/<id>.json`) and draws them with one SwiftUI renderer in
@@ -175,7 +175,7 @@ Every component is an object with a `type`. All components also take `padding` (
 [layout options](#layout-options) `frame`, `fixedSize`, `layoutPriority`, `offset` and `opacity`, and (revision 2.4)
 `when`: an [expression](#expressions); while it is false or has no value the component is not drawn and takes no
 space, as if it were not there (`"when": "=daysUntil(nextDate(12, 24)) == 0"`). In widgets, (revision 2.6)
-`link` makes the component tappable: see [Links](#links).
+`link` makes the component tappable, and (revision 2.7) `completeReminder` completes a reminder: see [Links](#links).
 
 | `type` | Fields | Notes |
 |---|---|---|
@@ -344,8 +344,9 @@ A week strip from Monday: `"count": 7`, the day `{=day(addDays(today(), index + 
 ### Links
 
 In a Home Screen widget, `link` (revision 2.6) on any component opens a link when that component is tapped:
-a link starting with https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow: or weather:, at most 2000
-characters, or an [expression](#expressions) that computes one. `"link": "weather://"` opens the Weather app.
+a link starting with https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow:, weather: or
+x-apple-reminderkit:, at most 2000 characters, or an [expression](#expressions) that computes one.
+`"link": "weather://"` opens the Weather app.
 Its usual value is `calendarURL(d)`, which opens the Calendar app at an event's start (iOS has no link to one
 event):
 
@@ -360,14 +361,37 @@ other event keys. The tap opens the link in its app, such as Calendar, without o
 only in `widgets`; in `layout` use a [button](#interactive-components) with `system.openURL`. Older apps ignore
 it.
 
+`completeReminder` (revision 2.7) on any component completes a reminder in place when that component is tapped.
+Its value is an expression that computes the reminder's `id`, a field of a [reminders query](#reminders-source-reminders).
+The next refresh, right after the tap, drops the row. `reminderURL(id)` is the link that opens the reminder in the
+Reminders app; Apple does not document its scheme, only forum posts describe it. The open reminders of the default
+list, each with a circle that completes it and a title that opens it (`"todo": { "source": "reminders",
+"defaultList": "only" }`):
+
+```json
+{ "type": "repeat", "count": "=query.todo.count", "direction": "vertical", "alignment": "leading",
+  "item": { "type": "hstack", "spacing": 4, "children": [
+    { "type": "symbol", "name": "circle", "size": 13, "frame": { "width": 28, "height": 28 },
+      "completeReminder": "=item('todo', index + 1, 'id')" },
+    { "type": "text", "text": "{=item('todo', index + 1, 'title')}", "lineLimit": 1,
+      "link": "=reminderURL(item('todo', index + 1, 'id'))" } ] } }
+```
+
+The component's whole frame takes the tap, so give a small circle a larger `frame`. The tap asks for no
+confirmation and needs no grant, only the Reminders permission; a reminder that is already completed or deleted
+stays as it is, and a repeating one moves on to its next date. When its due date is no longer the one the widget
+shows, as on a second tap before the refresh, the tap only refreshes. `completeReminder` works only in `widgets` and not
+on a component with `link`. Older apps ignore it.
+
 What a tap on a widget does:
 
-- Medium, large and extra large: a component with a link opens it (don't nest components with links); a tap
-  anywhere else refreshes the widget in place: it reads the calendar, reminders, Health and the executor
+- Medium, large and extra large: a component with a link opens it, one with `completeReminder` completes its
+  reminder (don't nest such components); a tap anywhere else refreshes the widget in place: it reads the calendar,
+  reminders, Health and the executor
   query results again, and the weather once it is older than 30 minutes. It does not open Orbit.
 - Small: iOS gives it one tap target, so it opens its first drawn link wherever it is tapped, or refreshes
-  without one.
-- Lock Screen and Watch: open the app; links are ignored.
+  without one. It never completes a reminder.
+- Lock Screen and Watch: open the app; `link` and `completeReminder` are ignored.
 
 A computed link with no value or another scheme is no link: a tap there refreshes.
 
@@ -507,6 +531,7 @@ read), nested at most 32 levels (a sum of more than about 30 terms nests deeper 
 | `nextDate(m, d)` | This year's `date(year(), m, d)`, or next year's once it is past; today counts. |
 | `daysUntil(d)`, `daysBetween(a, b)` | Whole calendar days from today to `d` (0 today, negative before), from `a` to `b`, the same across daylight saving changes. |
 | `calendarURL(d)` | Revision 2.6: the link that opens the Calendar app at `d`, as `calshow:` and the whole seconds since 2001-01-01 UTC (`calshow:819759600` for `date(2026, 12, 24)` in Berlin), for a [link](#links). |
+| `reminderURL(id)` | Revision 2.7: the link that opens the Reminders app at the reminder with that `id`, `x-apple-reminderkit://REMCDReminder/<id>`, for a [link](#links); no value without an id. |
 | `addDays(d, n)` | The same clock time `n` days later; a time the clock skips moves forward by the gap, a time it repeats is the first one. |
 | `weekdayName(n, style)`, `monthName(n, style)` | Name of weekday 1 to 7 (Monday first) or month 1 to 12 of the Gregorian calendar, in the device language whatever calendar the device uses; `style` `"long"` (default), `"short"` (`Mo`, `Mär`) or `"narrow"`. |
 | `format(x, "format")` | Text like `{x:format}` with a [format](#templates); the last digit rounds half to even (`format(2.5, 'number')` is `2`). A data key's own value, also as the branch a condition or `??` takes, keeps the key's unit with `unit` (`format(weather.temperature, 'unit')` is `68 °F` in en-US, like `{weather.temperature:unit}` and `{=weather.temperature:unit}`); a computed number has none. |
@@ -602,6 +627,7 @@ without it the query has no values.
 | Parameter | Default | |
 |---|---|---|
 | `lists` | all | List names, 1 to 20, any case. |
+| `defaultList` | `include` | Revision 2.7: reminders of the default list, the one new reminders go to, whatever its name: `exclude` leaves them out, `only` keeps only them (no rows while there is no default list). |
 | `dueWithinDays` | any | Keeps open reminders due by the end of the day this many days from today, 0 to 60 (0: today), overdue ones included. |
 | `overdue` | `include` | Open reminders past their due date (a date without a time is past at the end of its day): `exclude` leaves them out, `only` keeps only them. |
 | `undated` | `include`, with `dueWithinDays` `exclude` | Open reminders without a due date: `include`, `exclude` or `only`. |
@@ -626,6 +652,7 @@ a reminder becomes overdue and at midnight.
 | `completed` | number | 1 for a completed reminder, else 0. |
 | `completedAt` | date | When it was completed; only for completed ones. |
 | `matched` | text | The `titleStartsWith` or `titleContains` entry that matched, as for calendar queries. |
+| `id` | text | Revision 2.7: the reminder's id, for `completeReminder` and `reminderURL()` (see [Links](#links)). |
 
 ### Birthdays (`"source": "birthdays"`)
 
@@ -1598,7 +1625,7 @@ Needs the owner's grant for this app. None from iOS; Orbit asks before an app op
 
 | Action | Parameters | |
 |---|---|---|
-| `system.openURL` | **`url`**: text ≤ 2000, a link. A link starting with https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow: (Calendar at a date, see calendarURL) or weather: (weather:// opens the Weather app). Shortcuts go through system.runShortcut. | Open link |
+| `system.openURL` | **`url`**: text ≤ 2000, a link. A link starting with https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow: (Calendar at a date, see calendarURL), weather: (weather:// opens the Weather app) or x-apple-reminderkit: (one reminder, see reminderURL). Shortcuts go through system.runShortcut. | Open link |
 | `system.runShortcut` | **`name`**: text ≤ 100. The shortcut's name.<br>`input`: text ≤ 500. Optional text passed as input. | Run shortcut |
 
 ### This app
@@ -1641,6 +1668,7 @@ Long value lists:
 (new data keys, formats, optional fields) raise the revision in the title instead and keep
 `formatVersion`. An older app shows a key it does not know as `–` and an unknown format as `plain`.
 
+- 2.7: `completeReminder` on every component in widgets, `reminderURL()` and x-apple-reminderkit: links (see [Links](#links)); the reminders query's `defaultList` and `id`. Older apps ignore `completeReminder`; they reject an app whose manifest uses any of the others and keep the version they have.
 - 2.6: [links](#links) in widgets (`link` on every component), `calendarURL()` and calshow: links for `system.openURL`. Older apps ignore `link`; a `calendarURL()` makes the expression invalid there.
 - 2.5: [queries](#queries) (`queries`, `query.<name>.…` keys and `item()`). Older apps ignore `queries` and show its keys as `–`; an `item()` makes the expression invalid there.
 - 2.4: [expressions](#expressions) in operands, switch values, templates (`{=…}`), [colors](#colors) and the new `when` on every component; the component `repeat` with `index`; a switch's `missing` and `has("key")` for keys without data. Older apps read an expression operand as an unknown key (`–`, 0 in rings), show a `{=…}` placeholder as `–` (the whole text as written when the expression holds a `:`), ignore `when` (they draw the component), draw a computed color as the default, draw nothing for `repeat` and draw `default` instead of a switch's `missing`.

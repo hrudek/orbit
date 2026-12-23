@@ -37,6 +37,7 @@ const functions: Record<string, Signature> = Object.assign(Object.create(null) a
   daysBetween: { args: [d, d], optional: 0, returns: n },
   addDays: { args: [d, n], optional: 0, returns: d },
   calendarURL: { args: [d], optional: 0, returns: t },
+  reminderURL: { args: [t], optional: 0, returns: t },
   weekdayName: { args: [n, t], optional: 1, returns: t },
   monthName: { args: [n, t], optional: 1, returns: t },
   format: { args: [a, t], optional: 0, returns: t },
@@ -683,6 +684,7 @@ function call(name: string, args: (Value | undefined)[], env: Environment): Valu
       const seconds = value === undefined ? undefined : Math.floor(value - 978_307_200);
       return seconds === undefined || Math.abs(seconds) >= 1e15 ? undefined : `calshow:${seconds + 0}`;
     }
+    case "reminderURL": return typeof args[0] === "string" && args[0] ? `x-apple-reminderkit://REMCDReminder/${args[0]}` : undefined;
     case "weekdayName": case "monthName": {
       const value = number(0), style = args.length > 1 ? args[1] : "long";
       if (value === undefined || typeof style !== "string") return undefined;

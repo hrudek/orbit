@@ -26,30 +26,29 @@ final class EventKitReader: @unchecked Sendable {
     }
 
     func openReminders() async -> [ReminderItem] {
-        let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
-        return await withCheckedContinuation { continuation in
-            store.fetchReminders(matching: predicate) { reminders in
-                continuation.resume(returning: (reminders ?? []).map(Self.item))
-            }
-        }
+        await reminders(matching: store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil))
     }
 
     func completedReminders(since start: Date) async -> [ReminderItem] {
-        let predicate = store.predicateForCompletedReminders(withCompletionDateStarting: start, ending: nil, calendars: nil)
+        await reminders(matching: store.predicateForCompletedReminders(withCompletionDateStarting: start, ending: nil, calendars: nil))
+    }
+
+    private func reminders(matching predicate: NSPredicate) async -> [ReminderItem] {
+        let defaultList = store.defaultCalendarForNewReminders()?.calendarIdentifier
         return await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
-                continuation.resume(returning: (reminders ?? []).map(Self.item))
+                continuation.resume(returning: (reminders ?? []).map { Self.item($0, defaultList: defaultList) })
             }
         }
     }
 
-    static func item(_ reminder: EKReminder) -> ReminderItem {
-        let components = reminder.dueDateComponents
-        let due = components.flatMap { ($0.calendar ?? .current).date(from: $0) }
-        return ReminderItem(title: reminder.title ?? "", due: due, dueHasTime: components?.hour != nil,
-                            list: reminder.calendar?.title ?? "", priority: reminder.priority, notes: reminder.notes,
-                            color: reminder.calendar?.cgColor.flatMap(Self.hex),
-                            completedAt: reminder.isCompleted ? reminder.completionDate ?? .distantPast : nil)
+    static func item(_ reminder: EKReminder, defaultList: String?) -> ReminderItem {
+        ReminderItem(title: reminder.title ?? "", due: reminder.dueDate, dueHasTime: reminder.dueDateComponents?.hour != nil,
+                     list: reminder.calendar?.title ?? "", priority: reminder.priority, notes: reminder.notes,
+                     color: reminder.calendar?.cgColor.flatMap(Self.hex),
+                     completedAt: reminder.isCompleted ? reminder.completionDate ?? .distantPast : nil,
+                     id: reminder.calendarItemIdentifier,
+                     inDefaultList: defaultList != nil && reminder.calendar?.calendarIdentifier == defaultList)
     }
 
     static func hex(_ color: CGColor) -> String? {

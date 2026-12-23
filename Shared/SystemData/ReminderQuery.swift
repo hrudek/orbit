@@ -25,12 +25,15 @@ public struct ReminderQuery: QuerySource {
     public static let fields: [String: DataKey.Kind] = [
         "title": .text, "due": .date, "days": .number, "overdue": .number, "list": .text, "color": .text,
         "priority": .number, "notes": .text, "completed": .number, "completedAt": .date, "matched": .text,
+        "id": .text,
     ]
     /// The most characters of `notes`.
     public static let notesLength = 100
 
     /// Lowercased list names; nil for all lists.
     public var lists: Set<String>?
+    /// Reminders of the default list, the one new reminders go to; `only` keeps none while there is no default list.
+    public var defaultList: Filter
     /// Keeps open reminders due by the end of the day this many days from today; nil for any due date.
     public var dueWithinDays: Int?
     public var overdue: Filter
@@ -47,6 +50,7 @@ public struct ReminderQuery: QuerySource {
     public init(params: [String: QueryValue]) throws {
         var reader = QueryParams(params)
         lists = reader.texts("lists", count: 1...20, length: 100).map { Set($0.map { $0.lowercased() }) }
+        defaultList = reader.choice("defaultList", default: .include)
         dueWithinDays = params["dueWithinDays"] == nil ? nil : reader.integer("dueWithinDays", in: 0...60, default: 0)
         overdue = reader.choice("overdue", default: .include)
         undated = reader.choice("undated", default: dueWithinDays == nil ? .include : .exclude)
@@ -104,13 +108,21 @@ public struct ReminderQuery: QuerySource {
             case .only: return isOverdue
             }
         }
+        func keepsList(_ reminder: ReminderItem) -> Bool {
+            if let lists, !lists.contains(reminder.list.lowercased()) { return false }
+            switch defaultList {
+            case .include: return true
+            case .exclude: return !reminder.inDefaultList
+            case .only: return reminder.inDefaultList
+            }
+        }
         func keepsCompleted(_ completedAt: Date) -> Bool {
             completed != .exclude && completedAt >= completedSince
         }
         let matching = reminders.filter { reminder in
             if let completedAt = reminder.completedAt { guard keepsCompleted(completedAt) else { return false } }
             else if !keepsOpen(reminder) { return false }
-            if let lists, !lists.contains(reminder.list.lowercased()) { return false }
+            guard keepsList(reminder) else { return false }
             if let minPriority, Self.level(reminder.priority) < minPriority.level { return false }
             return match(reminder.title).passes
         }
@@ -126,6 +138,7 @@ public struct ReminderQuery: QuerySource {
                 let isOverdue = reminder.completedAt == nil && (reminder.overdueAt(calendar: calendar).map { $0 <= date } ?? false)
                 row["overdue"] = .number(isOverdue ? 1 : 0)
             }
+            if let id = reminder.id { row["id"] = .text(id) }
             if let completedAt = reminder.completedAt { row["completedAt"] = .date(completedAt) }
             if let notes = reminder.notes.flatMap(Self.shortNotes) { row["notes"] = .text(notes) }
             if let color = reminder.color { row["color"] = .text(color) }
