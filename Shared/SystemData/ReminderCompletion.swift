@@ -5,8 +5,8 @@ public struct ReminderCompletion: Codable, Hashable, Sendable {
     /// What brings a repeating reminder back: EventKit moves it to its next date and adds a completed copy.
     public struct Series: Codable, Hashable, Sendable {
         public var copyID: String
-        /// The due date it moved to.
-        public var nextDue: Date?
+        /// Its schedule right after the completion, as EventKit saved it.
+        public var moved: Schedule
         public var due: DateComponents?
         public var start: DateComponents?
         public var alarms: [Alarm]
@@ -14,12 +14,56 @@ public struct ReminderCompletion: Codable, Hashable, Sendable {
         public var occurrences: Int?
     }
 
+    /// What an undo writes; it only runs while this is as the completion left it.
+    public struct Schedule: Codable, Hashable, Sendable {
+        public var due: Date?
+        public var dueHasTime: Bool
+        public var start: Date?
+        /// EventKit returns these in any order.
+        public var alarms: [Alarm]
+        public var rules: [Rule]
+
+        func isSame(as other: Schedule) -> Bool {
+            func counts(_ alarms: [Alarm]) -> [Alarm: Int] { Dictionary(alarms.map { ($0, 1) }, uniquingKeysWith: +) }
+            return due == other.due && dueHasTime == other.dueHasTime && start == other.start && rules == other.rules
+                && counts(alarms) == counts(other.alarms)
+        }
+    }
+
+    public struct Rule: Codable, Hashable, Sendable {
+        /// EventKit's raw value.
+        public var frequency: Int
+        public var interval: Int
+        public var weekdays: [Weekday] = []
+        public var monthDays: [Int] = []
+        public var months: [Int] = []
+        public var weeks: [Int] = []
+        public var yearDays: [Int] = []
+        public var positions: [Int] = []
+        public var occurrences: Int?
+        public var end: Date?
+    }
+
+    public struct Weekday: Codable, Hashable, Sendable {
+        public var day: Int
+        public var week: Int
+    }
+
     /// What tells an alarm from the others of its reminder.
     public struct Alarm: Codable, Hashable, Sendable {
         /// The time of an alarm at a fixed one; EventKit moves these along with the due date.
         public var date: Date?
         public var offset: TimeInterval
-        public var place: String?
+        public var place: Place?
+    }
+
+    public struct Place: Codable, Hashable, Sendable {
+        public var title: String?
+        public var latitude: Double?
+        public var longitude: Double?
+        public var radius: Double
+        /// EventKit's raw value: arriving or leaving.
+        public var proximity: Int
     }
 
     public static let visibleTime: TimeInterval = 5
@@ -47,6 +91,12 @@ public struct ReminderCompletion: Codable, Hashable, Sendable {
 
     public var hiddenAt: Date {
         (shownAt ?? completedAt.addingTimeInterval(Self.reloadTime)).addingTimeInterval(Self.renderTime + Self.visibleTime)
+    }
+
+    /// The copy of `item` that completing it added to `completed`; nil when there is none or more than one candidate.
+    static func copy(of item: ReminderItem, in completed: [ReminderItem], earlier: Set<String?>) -> ReminderItem? {
+        let candidates = completed.filter { !earlier.contains($0.id) && $0.title == item.title && $0.due == item.due }
+        return candidates.count == 1 ? candidates[0] : nil
     }
 
     func matches(_ id: String?) -> Bool {

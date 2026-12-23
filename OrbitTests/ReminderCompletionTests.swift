@@ -23,7 +23,7 @@ struct ReminderCompletionTests {
         var next = item
         next.due = item.due?.addingTimeInterval(86_400)
         var completion = completion(item)
-        completion.series = .init(copyID: "copy", nextDue: next.due, alarms: [])
+        completion.series = .init(copyID: "copy", moved: .init(due: next.due, dueHasTime: true, alarms: [], rules: []), alarms: [])
         return (next, completion)
     }
 
@@ -124,6 +124,38 @@ struct ReminderCompletionTests {
         #expect(effect("milk", due: milk.due, completed: true, now: next, [series], after: 4) == .undo(series))
         #expect(effect("copy", due: milk.due, completed: true, now: done(milk, id: "copy"), [series], after: 4) == .undo(series))
         #expect(effect("milk", due: next.due, now: next, [series], after: 4) == .refresh)
+    }
+
+    @Test func anEditOfTheScheduleRefusesTheUndo() throws {
+        let moved = ReminderCompletion.Schedule(
+            due: milk.due, dueHasTime: true, start: milk.due,
+            alarms: [.init(date: milk.due, offset: 0), .init(offset: -600), .init(offset: -600)],
+            rules: [.init(frequency: 0, interval: 1, occurrences: 2)])
+        func edited(_ edit: (inout ReminderCompletion.Schedule) -> Void) -> Bool {
+            var current = moved
+            edit(&current)
+            return !current.isSame(as: moved)
+        }
+        let stored = try JSONDecoder().decode(ReminderCompletion.Schedule.self, from: JSONEncoder().encode(moved))
+        #expect(stored.isSame(as: moved))
+        #expect(!edited { $0.alarms.reverse() })
+        #expect(edited { $0.alarms.append(.init(offset: -3600)) })
+        #expect(edited { $0.alarms.removeLast() })
+        #expect(edited { $0.alarms[1] = $0.alarms[0] })
+        #expect(edited { $0.rules = [.init(frequency: 1, interval: 1)] })
+        #expect(edited { $0.rules[0].occurrences = 3 })
+        #expect(edited { $0.rules = [] })
+        #expect(edited { $0.due = nil })
+        #expect(edited { $0.dueHasTime = false })
+        #expect(edited { $0.start = nil })
+    }
+
+    @Test func onlyASingleNewCopyIsTheCompletedOne() {
+        let copy = done(milk, id: "copy"), twin = done(milk, id: "twin"), other = done(call)
+        #expect(ReminderCompletion.copy(of: milk, in: [other, copy], earlier: []) == copy)
+        #expect(ReminderCompletion.copy(of: milk, in: [twin, copy], earlier: ["twin"]) == copy)
+        #expect(ReminderCompletion.copy(of: milk, in: [twin, copy], earlier: []) == nil)
+        #expect(ReminderCompletion.copy(of: milk, in: [other], earlier: []) == nil)
     }
 
     @Test func aTapAfterTheTimeOnlyRefreshes() {
