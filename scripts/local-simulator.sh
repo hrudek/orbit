@@ -58,7 +58,7 @@ check_intents() {
   local appex=$1 metadata type
   metadata=$(find "$appex" -type d -name Metadata.appintents | head -n 1)
   [[ -n "$metadata" ]] || { echo "No App Intents metadata in $(basename "$appex")"; return 1; }
-  for type in SelectMiniAppIntent MiniAppEntity MiniAppEntityQuery OpenLinkIntent; do
+  for type in SelectMiniAppIntent MiniAppEntity MiniAppEntityQuery OpenLinkIntent CompleteReminderIntent; do
     grep -rqa "$type" "$metadata" || { echo "$type is missing from the App Intents metadata of $(basename "$appex")"; return 1; }
   done
 }

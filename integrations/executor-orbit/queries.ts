@@ -95,6 +95,7 @@ export const sources: Record<string, Source> = {
     fields: {
       title: "text", due: "date", days: "number", overdue: "number", list: "text", color: "text", priority: "number",
       notes: "text", completed: "number", completedAt: "date", matched: "text",
+      id: "text",
     },
     limit: (query) => numberOr(query.limit, 8),
     issues: titleIssues,
@@ -362,6 +363,7 @@ function reminderSample(query: Query, slot: number, day: Date): Row {
   const words = titleWords(query);
   const row: Row = {
     title: words.length ? words[(slot - 1) % words.length] : sampleReminders[(slot - 1) % sampleReminders.length],
+    id: `00000000-0000-4000-8000-${String(slot).padStart(12, "0")}`,
     list: firstName(lists) ?? "Erinnerungen", color: "#FF9500", priority: slot === 1 ? 3 : 0, completed: completed === "only" ? 1 : 0,
   };
   if (slot % 3 === 1) row.notes = "2 Liter, laktosefrei";

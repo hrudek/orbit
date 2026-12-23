@@ -2337,6 +2337,25 @@
    "expr": "=calendarURL()",
    "error": true,
    "expected": null
+  },
+  {
+   "expr": "=reminderURL('4F2A-1')",
+   "expected": {
+    "text": "x-apple-reminderkit://REMCDReminder/4F2A-1"
+   }
+  },
+  {
+   "expr": "=reminderURL('')",
+   "expected": null
+  },
+  {
+   "expr": "=reminderURL(calendar.next.title)",
+   "expected": null
+  },
+  {
+   "expr": "=reminderURL()",
+   "error": true,
+   "expected": null
   }
  ]
 }

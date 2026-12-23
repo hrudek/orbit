@@ -209,7 +209,7 @@ struct NodeView: View {
         if context.shows(node.when) {
             content
                 .modifier(NodeModifiers(node: node, tint: tint, layoutPriority: Self.layoutPriority(of: node, in: context),
-                                        link: opensLinks ? node.link?.url(in: context) : nil))
+                                        tap: opensLinks ? node.tap(in: context) : nil))
         }
     }
 
@@ -468,7 +468,7 @@ private struct NodeModifiers: ViewModifier {
     let node: MiniAppNode
     let tint: Color
     let layoutPriority: Double?
-    let link: URL?
+    let tap: MiniAppTap?
 
     func body(content: Content) -> some View {
         content
@@ -482,9 +482,10 @@ private struct NodeModifiers: ViewModifier {
                 }
             }
             .foregroundStyle(optional: node.color?.color(tint: tint))
+            .contentShape(for: tap)
             .offset(x: CGFloat(node.offset?.x ?? 0), y: CGFloat(node.offset?.y ?? 0))
             .opacity(node.opacity ?? 1)
-            .link(link)
+            .tap(tap)
             .layoutPriority(optional: layoutPriority)
     }
 
@@ -558,19 +559,9 @@ private struct GaugeView: View {
 
 extension EnvironmentValues {
     @Entry var miniAppTint: Color = .accentColor
-    /// Whether a tap on a component with a `link` opens it: in the Home Screen widgets that take taps per element.
+    /// Whether a tap on a component with a `link` or `completeReminder` runs it: in the Home Screen widgets that
+    /// take taps per element.
     @Entry var miniAppOpensLinks = false
-}
-
-extension MiniAppWidgetFamily {
-    /// Medium and larger widgets open the link of the tapped component; a small widget opens one link wherever it is
-    /// tapped (`MiniAppNode.firstLink`), and Lock Screen widgets only open Orbit.
-    public var opensLinks: Bool {
-        switch self {
-        case .systemMedium, .systemLarge, .systemExtraLargePortrait: true
-        default: false
-        }
-    }
 }
 
 extension View {
@@ -587,8 +578,9 @@ extension View {
         if let priority { layoutPriority(priority) } else { self }
     }
 
-    @ViewBuilder fileprivate func link(_ url: URL?) -> some View {
-        if let url {
+    @ViewBuilder fileprivate func tap(_ tap: MiniAppTap?) -> some View {
+        switch tap {
+        case .open(let url)?:
             #if os(iOS)
             Button(intent: OpenLinkIntent(url: url)) { self }
                 .buttonStyle(.plain)
@@ -596,9 +588,21 @@ extension View {
             Link(destination: url) { self }
                 .buttonStyle(.plain)
             #endif
-        } else {
+        case .completeReminder(let id)?:
+            #if os(iOS)
+            Button(intent: CompleteReminderIntent(id: id)) { self }
+                .buttonStyle(.plain)
+            #else
+            self
+            #endif
+        case nil:
             self
         }
+    }
+
+    /// The whole frame of a component that completes a reminder takes the tap, its transparent parts too.
+    @ViewBuilder fileprivate func contentShape(for tap: MiniAppTap?) -> some View {
+        if case .completeReminder? = tap { contentShape(Rectangle()) } else { self }
     }
 
     @ViewBuilder fileprivate func monospacedDigit(_ enabled: Bool) -> some View {

@@ -1,0 +1,23 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-complete-reminder-not-text",
+  "name": "Fixture",
+  "symbol": "checklist",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "todo": {
+      "source": "reminders",
+      "defaultList": "only",
+      "limit": 5
+    }
+  },
+  "widgets": {
+    "systemMedium": {
+      "type": "text",
+      "text": "x",
+      "completeReminder": "=item('todo', 1, 'days')"
+    }
+  }
+}

@@ -94,6 +94,7 @@ public struct MiniAppExpression: Codable, Hashable, Sendable {
             "daysBetween": Signature(args: [.date, .date], returns: .number),
             "addDays": Signature(args: [.date, .number], returns: .date),
             "calendarURL": Signature(args: [.date], returns: .text),
+            "reminderURL": Signature(args: [.text], returns: .text),
             "weekdayName": Signature(args: [.number, .text], optional: 1, returns: .text),
             "monthName": Signature(args: [.number, .text], optional: 1, returns: .text),
             "format": Signature(args: [.any, .text], returns: .text),
@@ -774,6 +775,9 @@ extension MiniAppExpression {
         case "calendarURL":
             guard let seconds = date(0)?.timeIntervalSinceReferenceDate.rounded(.down), abs(seconds) < magnitude else { return nil }
             return .text("calshow:\(Int(seconds))")
+        case "reminderURL":
+            guard case .text(let id)? = args[0], !id.isEmpty else { return nil }
+            return .text("x-apple-reminderkit://REMCDReminder/\(id)")
         case "weekdayName", "monthName":
             guard let value = number(0) else { return nil }
             let style: String

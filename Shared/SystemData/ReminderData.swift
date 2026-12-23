@@ -12,9 +12,13 @@ public struct ReminderItem: Codable, Hashable, Sendable {
     public var color: String?
     /// When it was completed; nil while it is open.
     public var completedAt: Date?
+    /// EventKit's calendarItemIdentifier.
+    public var id: String?
+    /// Whether its list is the one new reminders go to, whatever the lists are called.
+    public var inDefaultList: Bool
 
     public init(title: String, due: Date?, dueHasTime: Bool, list: String, priority: Int = 0, notes: String? = nil,
-                color: String? = nil, completedAt: Date? = nil) {
+                color: String? = nil, completedAt: Date? = nil, id: String? = nil, inDefaultList: Bool = false) {
         self.title = title
         self.due = due
         self.dueHasTime = dueHasTime
@@ -23,6 +27,8 @@ public struct ReminderItem: Codable, Hashable, Sendable {
         self.notes = notes
         self.color = color
         self.completedAt = completedAt
+        self.id = id
+        self.inDefaultList = inDefaultList
     }
 
     func overdueAt(calendar: Calendar) -> Date? {

@@ -3,7 +3,7 @@ export const manifestSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit app manifest",
-  "description": "formatVersion 1 and 2, revision 2.6. See docs/miniapp-format.md.",
+  "description": "formatVersion 1 and 2, revision 2.7. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -869,7 +869,7 @@ export const manifestSchema = {
       }
     },
     "remindersQuery": {
-      "description": "Open reminders, and with completed recently completed ones. Open ones first, by due date (overdue first, undated last), then completed ones, the latest first. Fields: title, due, days (due day from today, negative when overdue), overdue (1 or 0), list, color, priority (0 none, 1 low, 2 medium, 3 high), notes (first line), completed (1 or 0), completedAt, matched (the titleStartsWith entry that matched, else the titleContains one, as written).",
+      "description": "Open reminders, and with completed recently completed ones. Open ones first, by due date (overdue first, undated last), then completed ones, the latest first. Fields: title, due, days (due day from today, negative when overdue), overdue (1 or 0), list, color, priority (0 none, 1 low, 2 medium, 3 high), notes (first line), completed (1 or 0), completedAt, matched (the titleStartsWith entry that matched, else the titleContains one, as written), id (revision 2.7, for completeReminder and reminderURL).",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -889,6 +889,14 @@ export const manifestSchema = {
             "minLength": 1,
             "maxLength": 100
           }
+        },
+        "defaultList": {
+          "description": "Revision 2.7: reminders of the default list, the one new reminders go to, whatever its name. Default include; only keeps just that list and has no rows without a default list.",
+          "enum": [
+            "include",
+            "exclude",
+            "only"
+          ]
         },
         "dueWithinDays": {
           "description": "Keeps open reminders due by the end of the day this many days from today (0 today), overdue ones included; default any due date.",
@@ -1362,17 +1370,21 @@ export const manifestSchema = {
       }
     },
     "link": {
-      "description": "Revision 2.6: in a Home Screen widget, a tap on the component opens this link (https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow:, weather:), or the link an expression computes, such as \"=calendarURL(calendar.next.start)\". See Links in docs/miniapp-format.md.",
+      "description": "Revision 2.6: in a Home Screen widget, a tap on the component opens this link (https:, http:, mailto:, tel:, sms:, maps:, orbit:, calshow:, weather:, x-apple-reminderkit:), or the link an expression computes, such as \"=calendarURL(calendar.next.start)\". See Links in docs/miniapp-format.md.",
       "anyOf": [
         {
           "type": "string",
-          "pattern": "^(https|http|mailto|tel|sms|maps|orbit|calshow|weather):",
+          "pattern": "^(https|http|mailto|tel|sms|maps|orbit|calshow|weather|x-apple-reminderkit):",
           "maxLength": 2000
         },
         {
           "$ref": "#/$defs/expression"
         }
       ]
+    },
+    "completeReminder": {
+      "$ref": "#/$defs/expression",
+      "description": "Revision 2.7: in a medium or larger Home Screen widget, a tap on the component completes the reminder whose id this expression computes, such as \"=item('todo', index + 1, 'id')\". Not together with link. See Links in docs/miniapp-format.md."
     },
     "offset": {
       "description": "Moves the drawn component by points without changing its layout (revision 2.3).",
@@ -1532,6 +1544,9 @@ export const manifestSchema = {
         "link": {
           "$ref": "#/$defs/link"
         },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -1612,6 +1627,9 @@ export const manifestSchema = {
         "link": {
           "$ref": "#/$defs/link"
         },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -1691,6 +1709,9 @@ export const manifestSchema = {
         "link": {
           "$ref": "#/$defs/link"
         },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -1758,6 +1779,9 @@ export const manifestSchema = {
         "link": {
           "$ref": "#/$defs/link"
         },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -1819,6 +1843,9 @@ export const manifestSchema = {
         },
         "link": {
           "$ref": "#/$defs/link"
+        },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -1924,6 +1951,9 @@ export const manifestSchema = {
         },
         "link": {
           "$ref": "#/$defs/link"
+        },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -2048,6 +2078,9 @@ export const manifestSchema = {
         "link": {
           "$ref": "#/$defs/link"
         },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -2121,6 +2154,9 @@ export const manifestSchema = {
         },
         "link": {
           "$ref": "#/$defs/link"
+        },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -2203,6 +2239,9 @@ export const manifestSchema = {
         },
         "link": {
           "$ref": "#/$defs/link"
+        },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -2296,6 +2335,9 @@ export const manifestSchema = {
         "link": {
           "$ref": "#/$defs/link"
         },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -2347,6 +2389,9 @@ export const manifestSchema = {
         "link": {
           "$ref": "#/$defs/link"
         },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -2394,6 +2439,9 @@ export const manifestSchema = {
         },
         "link": {
           "$ref": "#/$defs/link"
+        },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -2473,6 +2521,9 @@ export const manifestSchema = {
         "link": {
           "$ref": "#/$defs/link"
         },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -2541,6 +2592,9 @@ export const manifestSchema = {
         },
         "link": {
           "$ref": "#/$defs/link"
+        },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -2623,6 +2677,9 @@ export const manifestSchema = {
         "link": {
           "$ref": "#/$defs/link"
         },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -2694,6 +2751,9 @@ export const manifestSchema = {
         "link": {
           "$ref": "#/$defs/link"
         },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
+        },
         "when": {
           "$ref": "#/$defs/condition"
         }
@@ -2758,6 +2818,9 @@ export const manifestSchema = {
         },
         "link": {
           "$ref": "#/$defs/link"
+        },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -2829,6 +2892,9 @@ export const manifestSchema = {
         },
         "link": {
           "$ref": "#/$defs/link"
+        },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
         },
         "when": {
           "$ref": "#/$defs/condition"
@@ -4411,7 +4477,7 @@ export const manifestSchema = {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 2000,
-                        "pattern": "^(https|http|mailto|tel|sms|maps|orbit|calshow|weather):"
+                        "pattern": "^(https|http|mailto|tel|sms|maps|orbit|calshow|weather|x-apple-reminderkit):"
                       },
                       {
                         "$ref": "#/$defs/paramRef"

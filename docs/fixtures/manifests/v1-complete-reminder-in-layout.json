@@ -1,0 +1,28 @@
+{
+  "formatVersion": 1,
+  "id": "fixture-complete-reminder-in-layout",
+  "name": "Fixture v1",
+  "symbol": "star",
+  "tint": "green",
+  "version": 1,
+  "dataBindings": [
+    "health.steps.today"
+  ],
+  "layout": {
+    "type": "vstack",
+    "children": [
+      {
+        "type": "number",
+        "value": "health.steps.today",
+        "format": "number",
+        "completeReminder": "='some-id'"
+      }
+    ]
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "text",
+      "text": "{health.steps.today:number}"
+    }
+  }
+}

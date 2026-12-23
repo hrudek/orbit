@@ -495,6 +495,22 @@ public enum MiniAppValidator {
         if node.link != nil, interactive {
             issues.append(Issue(path: "\(path).link", message: "only works in widgets; in layout use a button with system.openURL"))
         }
+        if let computed = node.completeReminder {
+            if !computed.source.hasPrefix("=") {
+                issues.append(Issue(path: "\(path).completeReminder", message: "must be an expression starting with ="))
+            } else {
+                expression(computed, "completeReminder")
+                if computed.error == nil {
+                    issues += unfit(computed.check(name: scope.expressionType).types, .text, "a reminder's id")
+                        .map { Issue(path: "\(path).completeReminder", message: $0) }
+                }
+            }
+            if interactive {
+                issues.append(Issue(path: "\(path).completeReminder", message: "only works in widgets; in layout use a button with reminders.setCompleted"))
+            } else if node.link != nil {
+                issues.append(Issue(path: "\(path).completeReminder", message: "cannot be on a component with link; a tap does one of them"))
+            }
+        }
         for (field, computed) in node.computedColors {
             if let error = computed.error {
                 issues.append(Issue(path: "\(path).\(field)", message: "invalid expression: \(error.message)"))

@@ -87,8 +87,28 @@ struct ReminderQueryTests {
         #expect(limited.total == 5)
     }
 
+    @Test func defaultListFiltersByTheListNotItsName() throws {
+        let reminders = [
+            ReminderItem(title: "Mine", due: nil, dueHasTime: false, list: "Erinnerungen", id: "A", inDefaultList: true),
+            ReminderItem(title: "Shared", due: nil, dueHasTime: false, list: "Erinnerungen", id: "B"),
+        ]
+        func titles(_ filter: String?, _ reminders: [ReminderItem]) throws -> [DataValue?] {
+            try ReminderQuery(params: filter.map { ["defaultList": .text($0)] } ?? [:]).rows(reminders, at: now, calendar: calendar).rows.map { $0["title"] }
+        }
+        #expect(try titles("only", reminders) == [.text("Mine")])
+        #expect(try titles("exclude", reminders) == [.text("Shared")])
+        #expect(try titles(nil, reminders) == [.text("Mine"), .text("Shared")])
+        #expect(try titles("only", [reminders[1]]) == [])
+    }
+
+    @Test func rowsHoldTheReminderID() throws {
+        let item = ReminderItem(title: "Milch", due: nil, dueHasTime: false, list: "Home", id: "4F2A-1")
+        #expect(try ReminderQuery(params: [:]).rows([item], at: now, calendar: calendar).rows[0]["id"] == .text("4F2A-1"))
+    }
+
     @Test func badParametersNameTheirField() {
         let cases: [([String: QueryValue], String)] = [
+            (["defaultList": .bool(true)], "defaultList"),
             (["dueWithinDays": .number(61)], "dueWithinDays"),
             (["dueWithinDays": .number(-1)], "dueWithinDays"),
             (["overdue": .text("sometimes")], "overdue"),

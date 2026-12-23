@@ -640,6 +640,35 @@
       "valid": false,
       "path": "layout.children[0].link",
       "note": "2.6: links work only in widgets"
+    },
+    {
+      "file": "v2-complete-reminder.json",
+      "valid": true,
+      "note": "2.7: rows of the default list with a circle that completes and a title that opens the reminder"
+    },
+    {
+      "file": "v2-complete-reminder-with-link.json",
+      "valid": false,
+      "path": "widgets.systemMedium.completeReminder",
+      "note": "2.7: a tap does one thing, so not with link"
+    },
+    {
+      "file": "v2-complete-reminder-not-text.json",
+      "valid": false,
+      "path": "widgets.systemMedium.completeReminder",
+      "note": "2.7: a reminder's id is text"
+    },
+    {
+      "file": "v1-complete-reminder-in-layout.json",
+      "valid": false,
+      "path": "layout.children[0].completeReminder",
+      "note": "2.7: completeReminder works only in widgets"
+    },
+    {
+      "file": "v2-queries-reminders-bad-default-list.json",
+      "valid": false,
+      "path": "queries.todo.defaultList",
+      "note": "2.7: defaultList is include, exclude or only"
     }
   ],
   "generated": [

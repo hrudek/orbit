@@ -1,0 +1,135 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-complete-reminder",
+  "name": "Fixture",
+  "symbol": "checklist",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "todo": {
+      "source": "reminders",
+      "defaultList": "only",
+      "limit": 5
+    }
+  },
+  "widgets": {
+    "systemMedium": {
+      "type": "vstack",
+      "alignment": "leading",
+      "children": [
+        {
+          "type": "text",
+          "text": "To-dos",
+          "style": "headline"
+        },
+        {
+          "type": "repeat",
+          "count": "=query.todo.count",
+          "direction": "vertical",
+          "alignment": "leading",
+          "item": {
+            "type": "hstack",
+            "spacing": 4,
+            "children": [
+              {
+                "type": "symbol",
+                "name": "circle",
+                "size": 13,
+                "frame": {
+                  "width": 28,
+                  "height": 28
+                },
+                "completeReminder": "=item('todo', index + 1, 'id')"
+              },
+              {
+                "type": "text",
+                "text": "{=item('todo', index + 1, 'title')}",
+                "lineLimit": 1,
+                "link": "=reminderURL(item('todo', index + 1, 'id'))"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "systemLarge": {
+      "type": "vstack",
+      "alignment": "leading",
+      "children": [
+        {
+          "type": "text",
+          "text": "To-dos",
+          "style": "headline"
+        },
+        {
+          "type": "repeat",
+          "count": "=query.todo.count",
+          "direction": "vertical",
+          "alignment": "leading",
+          "item": {
+            "type": "hstack",
+            "spacing": 4,
+            "children": [
+              {
+                "type": "symbol",
+                "name": "circle",
+                "size": 13,
+                "frame": {
+                  "width": 28,
+                  "height": 28
+                },
+                "completeReminder": "=item('todo', index + 1, 'id')"
+              },
+              {
+                "type": "text",
+                "text": "{=item('todo', index + 1, 'title')}",
+                "lineLimit": 1,
+                "link": "=reminderURL(item('todo', index + 1, 'id'))"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "systemExtraLargePortrait": {
+      "type": "vstack",
+      "alignment": "leading",
+      "children": [
+        {
+          "type": "text",
+          "text": "To-dos",
+          "style": "headline"
+        },
+        {
+          "type": "repeat",
+          "count": "=query.todo.count",
+          "direction": "vertical",
+          "alignment": "leading",
+          "item": {
+            "type": "hstack",
+            "spacing": 4,
+            "children": [
+              {
+                "type": "symbol",
+                "name": "circle",
+                "size": 13,
+                "frame": {
+                  "width": 28,
+                  "height": 28
+                },
+                "completeReminder": "=item('todo', index + 1, 'id')"
+              },
+              {
+                "type": "text",
+                "text": "{=item('todo', index + 1, 'title')}",
+                "lineLimit": 1,
+                "link": "=reminderURL(item('todo', index + 1, 'id'))"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

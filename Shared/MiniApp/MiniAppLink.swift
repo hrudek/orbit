@@ -50,9 +50,32 @@ public enum MiniAppLink: Codable, Hashable, Sendable {
     }
 }
 
+/// What a tap on one component of a widget does.
+enum MiniAppTap: Hashable, Sendable {
+    case open(URL)
+    case completeReminder(id: String)
+}
+
 extension MiniAppNode {
+    func tap(in context: DataContext) -> MiniAppTap? {
+        if let url = link?.url(in: context) { return .open(url) }
+        guard case .text(let id)? = completeReminder?.evaluate(in: context), !id.isEmpty else { return nil }
+        return .completeReminder(id: id)
+    }
+
     /// The link of the first drawn component that has one, for a widget that opens one link wherever it is tapped.
     public func firstLink(in context: DataContext) -> URL? {
         visibleNodes(in: context).lazy.compactMap { $0.node.link?.url(in: $0.context) }.first
+    }
+}
+
+extension MiniAppWidgetFamily {
+    /// Medium and larger widgets run the tapped component's `link` or `completeReminder`; a small widget opens one link
+    /// wherever it is tapped (`MiniAppNode.firstLink`), and Lock Screen widgets only open Orbit.
+    public var opensLinks: Bool {
+        switch self {
+        case .systemMedium, .systemLarge, .systemExtraLargePortrait: true
+        default: false
+        }
     }
 }
