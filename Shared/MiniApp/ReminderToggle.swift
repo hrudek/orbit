@@ -38,7 +38,7 @@ actor ReminderToggle {
         }
     }
 
-    /// nil when the completion cannot be undone: a repeating reminder whose completed copy is not found.
+    /// nil when the completion cannot be undone: a repeating reminder without exactly one new completed copy.
     private static func complete(_ reminder: EKReminder, _ item: ReminderItem, in reader: EventKitReader) async throws -> ReminderCompletion? {
         let (due, start, alarms) = (reminder.dueDateComponents, reminder.startDateComponents, (reminder.alarms ?? []).map(\.saved))
         let occurrences = reminder.recurrenceRules?.first?.recurrenceEnd.flatMap { $0.occurrenceCount > 0 ? $0.occurrenceCount : nil }
@@ -47,15 +47,16 @@ actor ReminderToggle {
         reminder.isCompleted = true
         try reader.store.save(reminder, commit: true)
         if reminder.isCompleted { return ReminderCompletion(item: item, completedAt: .now) }
-        let copy = await reader.completedReminders(since: since)
-            .first { !earlier.contains($0.id) && $0.title == item.title && $0.due == item.due }
-        guard let copyID = copy?.id else { return nil }
-        let series = ReminderCompletion.Series(copyID: copyID, nextDue: reminder.dueDate, due: due, start: start, alarms: alarms,
+        let saved = EKEventStore()
+        guard let copyID = ReminderCompletion.copy(of: item, in: await reader.completedReminders(since: since), earlier: earlier)?.id,
+              let moved = (saved.calendarItem(withIdentifier: reminder.calendarItemIdentifier) as? EKReminder)?.schedule else { return nil }
+        let series = ReminderCompletion.Series(copyID: copyID, moved: moved, due: due, start: start, alarms: alarms,
                                                occurrences: occurrences)
         return ReminderCompletion(item: item, completedAt: .now, series: series)
     }
 
-    /// Does nothing when the reminder changed since: it is open again, or its series moved on.
+    /// Changes nothing when the reminder is open again. A repeating one must still be open with the dates, alarms and rules
+    /// the completion left, and its completed copy must still be there.
     private static func undo(_ completion: ReminderCompletion, in store: EKEventStore) throws {
         guard let id = completion.item.id, let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else { return }
         guard let series = completion.series else {
@@ -64,7 +65,7 @@ actor ReminderToggle {
             try store.save(reminder, commit: true)
             return
         }
-        guard !reminder.isCompleted, reminder.dueDate == series.nextDue,
+        guard !reminder.isCompleted, reminder.schedule.isSame(as: series.moved),
               let copy = store.calendarItem(withIdentifier: series.copyID) as? EKReminder, copy.isCompleted else { return }
         reminder.startDateComponents = series.start
         reminder.dueDateComponents = series.due
@@ -82,13 +83,33 @@ actor ReminderToggle {
     }
 }
 
+extension EKReminder {
+    fileprivate var schedule: ReminderCompletion.Schedule {
+        .init(due: dueDate, dueHasTime: dueDateComponents?.hour != nil,
+              start: startDateComponents.flatMap { ($0.calendar ?? .current).date(from: $0) },
+              alarms: (alarms ?? []).map(\.saved), rules: (recurrenceRules ?? []).map(\.saved))
+    }
+}
+
 extension EKAlarm {
     fileprivate var saved: ReminderCompletion.Alarm {
-        .init(date: absoluteDate, offset: relativeOffset, place: structuredLocation?.title)
+        .init(date: absoluteDate, offset: relativeOffset, place: structuredLocation.map {
+            .init(title: $0.title, latitude: $0.geoLocation?.coordinate.latitude, longitude: $0.geoLocation?.coordinate.longitude,
+                  radius: $0.radius, proximity: proximity.rawValue)
+        })
     }
 }
 
 extension EKRecurrenceRule {
+    fileprivate var saved: ReminderCompletion.Rule {
+        func numbers(_ values: [NSNumber]?) -> [Int] { (values ?? []).map(\.intValue) }
+        return .init(frequency: frequency.rawValue, interval: interval,
+                     weekdays: (daysOfTheWeek ?? []).map { .init(day: $0.dayOfTheWeek.rawValue, week: $0.weekNumber) },
+                     monthDays: numbers(daysOfTheMonth), months: numbers(monthsOfTheYear), weeks: numbers(weeksOfTheYear),
+                     yearDays: numbers(daysOfTheYear), positions: numbers(setPositions),
+                     occurrences: recurrenceEnd?.occurrenceCount, end: recurrenceEnd?.endDate)
+    }
+
     /// A new rule: EventKit does not save a changed `recurrenceEnd` of an existing one.
     fileprivate func ending(after occurrences: Int) -> EKRecurrenceRule {
         EKRecurrenceRule(recurrenceWith: frequency, interval: interval, daysOfTheWeek: daysOfTheWeek, daysOfTheMonth: daysOfTheMonth,
