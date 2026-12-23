@@ -194,6 +194,7 @@ targets:
       - OrbitWidgetRenders
       - Shared
       - Orbit/Health
+      - Orbit/SystemData/EventKitReader.swift
     dependencies:
       - target: OrbitRenderHost
     settings:

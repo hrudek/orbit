@@ -33,9 +33,20 @@
             "spacing": 4,
             "children": [
               {
-                "type": "symbol",
-                "name": "circle",
-                "size": 13,
+                "type": "switch",
+                "value": "=item('todo', index + 1, 'completed')",
+                "cases": {
+                  "1": {
+                    "type": "symbol",
+                    "name": "checkmark.circle.fill",
+                    "size": 13
+                  }
+                },
+                "default": {
+                  "type": "symbol",
+                  "name": "circle",
+                  "size": 13
+                },
                 "frame": {
                   "width": 28,
                   "height": 28

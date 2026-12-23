@@ -47,6 +47,8 @@ enum WidgetSystemData {
             await refreshWeather(&cache, at: now)
         }
 
+        let completions = reminders == nil || reminderQueries.isEmpty ? [] : (try? ReminderCompletionStore.shared.show(at: .now)) ?? []
+
         var entries: [(Date, DataSnapshot)] = []
         var date = now
         while entries.count < maximumEntries {
@@ -60,8 +62,8 @@ enum WidgetSystemData {
             if let reminders { points[.reminders] = ReminderData.points(reminders, at: date, calendar: calendar) }
             if let battery { points[.battery] = battery.points(at: now) }
             if let app, sources.contains(.queries) {
-                let inputs = QueryInputs(events: events, health: health, reminders: reminders.map { $0 + completed }, birthdays: cache.birthdays,
-                                         executor: executor)
+                let inputs = QueryInputs(events: events, health: health, reminders: reminders.map { $0 + completed },
+                                         completions: completions, birthdays: cache.birthdays, executor: executor)
                 let queries = MiniAppQueries.points(for: app, inputs: inputs, at: date, calendar: calendar, earlier: stored.points)
                 if !queries.isEmpty { points[.queries] = queries }
             }
