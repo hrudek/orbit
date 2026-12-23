@@ -95,15 +95,18 @@ public struct QueryInputs: Sendable {
     public var health: HealthQueryInputs?
     /// Open reminders and the completed ones `ReminderQuery.completedSince` asks for.
     public var reminders: [ReminderItem]?
+    /// The completions whose rows a widget still shows.
+    public var completions: [ReminderCompletion]
     public var birthdays: [Birthday]?
     /// What the app last fetched for executor queries, by `ExecutorQuery.cacheKey`.
     public var executor: [String: ExecutorQueryResult]?
 
     public init(events: [CalendarEvent]? = nil, health: HealthQueryInputs? = nil, reminders: [ReminderItem]? = nil,
-                birthdays: [Birthday]? = nil, executor: [String: ExecutorQueryResult]? = nil) {
+                completions: [ReminderCompletion] = [], birthdays: [Birthday]? = nil, executor: [String: ExecutorQueryResult]? = nil) {
         self.events = events
         self.health = health
         self.reminders = reminders
+        self.completions = completions
         self.birthdays = birthdays
         self.executor = executor
     }

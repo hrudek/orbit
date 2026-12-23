@@ -3,8 +3,8 @@ import AppIntents
 import EventKit
 import WidgetKit
 
-/// Completes the reminder of a tapped widget component (`completeReminder`) without opening Orbit, then reloads the
-/// widgets so its row disappears.
+/// Completes the reminder of a tapped widget component (`completeReminder`) without opening Orbit, or undoes that within
+/// a few seconds, then reloads the widgets.
 public struct CompleteReminderIntent: AppIntent {
     public static var title: LocalizedStringResource { "Complete Reminder" }
     public static var isDiscoverable: Bool { false }
@@ -15,22 +15,20 @@ public struct CompleteReminderIntent: AppIntent {
     /// The due date the widget shows for it.
     @Parameter(title: "Due") public var due: Date?
 
+    /// Whether the widget shows it as completed.
+    @Parameter(title: "Completed", default: false) public var completed: Bool
+
     public init() {}
 
-    public init(id: String, due: Date?) {
+    public init(id: String, due: Date?, completed: Bool) {
         self.id = id
         self.due = due
+        self.completed = completed
     }
 
-    /// A deleted or already completed reminder, or a later occurrence than the widget shows, stays as it is.
     public func perform() async throws -> some IntentResult {
         defer { WidgetCenter.shared.reloadAllTimelines() }
-        let store = EKEventStore()
-        if let reminder = store.calendarItem(withIdentifier: id) as? EKReminder, !reminder.isCompleted,
-           ReminderData.isShown(due: reminder.dueDate, shown: due) {
-            reminder.isCompleted = true
-            try store.save(reminder, commit: true)
-        }
+        try await ReminderToggle.shared.tap(id: id, due: due, completed: completed)
         return .result()
     }
 }

@@ -56,7 +56,7 @@ struct MiniAppLinkTests {
 
     @Test func aTapCompletesTheReminderWithAnID() throws {
         let circle = try node(#"{"type": "symbol", "name": "circle", "completeReminder": "=item('todo', 1, 'id')"}"#)
-        #expect(circle.tap(in: todos(id: "4F2A-1")) == .completeReminder(id: "4F2A-1", due: nil))
+        #expect(circle.tap(in: todos(id: "4F2A-1")) == .completeReminder(id: "4F2A-1", due: nil, completed: false))
         #expect(circle.tap(in: todos(id: nil)) == nil)
         let encoded = try JSONEncoder().encode(circle)
         #expect(try JSONDecoder().decode(MiniAppNode.self, from: encoded).completeReminder == circle.completeReminder)
@@ -65,14 +65,14 @@ struct MiniAppLinkTests {
         #expect(unreadable.unreadable == ["completeReminder"])
     }
 
-    @Test func aTapCompletesOnlyTheOccurrenceTheWidgetShows() throws {
+    @Test func aTapCarriesTheOccurrenceTheWidgetShows() throws {
         let circle = try node(#"{"type": "symbol", "name": "circle", "completeReminder": "=item('todo', 2, 'id')"}"#)
         let today = Date(timeIntervalSinceReferenceDate: 819_100_800), tomorrow = today.addingTimeInterval(86_400)
         let context = DataContext(snapshot: DataSnapshot(points: [
             "query.todo.1.id": .text("A"), "query.todo.1.due": .date(tomorrow),
-            "query.todo.2.id": .text("B"), "query.todo.2.due": .date(today),
+            "query.todo.2.id": .text("B"), "query.todo.2.due": .date(today), "query.todo.2.completed": .number(1),
         ].mapValues { DataPoint($0, updatedAt: today) }), date: today)
-        #expect(circle.tap(in: context) == .completeReminder(id: "B", due: today))
+        #expect(circle.tap(in: context) == .completeReminder(id: "B", due: today, completed: true))
         #expect(ReminderData.isShown(due: today, shown: today))
         #expect(!ReminderData.isShown(due: tomorrow, shown: today))
         #expect(!ReminderData.isShown(due: nil, shown: today))

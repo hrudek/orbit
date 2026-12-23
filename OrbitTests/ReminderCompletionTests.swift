@@ -1,0 +1,158 @@
+import Foundation
+import Testing
+
+struct ReminderCompletionTests {
+    let calendar = QueryFixtures.calendar
+    let now = Fixtures.date("2026-12-18T09:00:00Z")
+    let milk = ReminderItem(title: "Milch", due: Fixtures.date("2026-12-18T16:00:00Z"), dueHasTime: true, list: "Home", id: "milk")
+    let call = ReminderItem(title: "Arzt", due: Fixtures.date("2026-12-18T08:00:00Z"), dueHasTime: true, list: "Home", id: "call")
+    let someday = ReminderItem(title: "Irgendwann", due: nil, dueHasTime: false, list: "Home", id: "someday")
+
+    func done(_ item: ReminderItem, id: String? = nil) -> ReminderItem {
+        var item = item
+        item.completedAt = now
+        item.id = id ?? item.id
+        return item
+    }
+
+    func completion(_ item: ReminderItem, shownAfter delay: TimeInterval? = 0) -> ReminderCompletion {
+        ReminderCompletion(item: item, completedAt: now, shownAt: delay.map { now.addingTimeInterval($0) })
+    }
+
+    func repeating(_ item: ReminderItem) -> (next: ReminderItem, completion: ReminderCompletion) {
+        var next = item
+        next.due = item.due?.addingTimeInterval(86_400)
+        var completion = completion(item)
+        completion.series = .init(copyID: "copy", nextDue: next.due, alarms: [])
+        return (next, completion)
+    }
+
+    func rows(_ reminders: [ReminderItem], _ completions: [ReminderCompletion], _ params: [String: QueryValue] = [:],
+              after seconds: TimeInterval = 0) throws -> QueryRows {
+        try ReminderQuery(params: params).rows(reminders, completions: completions, at: now.addingTimeInterval(seconds), calendar: calendar)
+    }
+
+    func ids(_ result: QueryRows) -> [String] {
+        result.rows.compactMap { if case .text(let id)? = $0["id"] { id } else { nil } }
+    }
+
+    @Test func aCompletedRowKeepsItsPlaceUntilItsTimeIsUp() throws {
+        let kept = try rows([milk, someday], [completion(call)])
+        #expect(ids(kept) == ["call", "milk", "someday"])
+        #expect(kept.rows.map { $0["completed"] } == [.number(1), .number(0), .number(0)])
+        #expect(kept.rows[0]["completedAt"] == .date(now))
+        #expect(kept.rows[0]["overdue"] == .number(0))
+        #expect(kept.total == 3)
+        #expect(ids(try rows([milk, someday], [completion(call)], after: 5.9)) == ["call", "milk", "someday"])
+        #expect(ids(try rows([milk, someday], [completion(call)], after: 6)) == ["milk", "someday"])
+    }
+
+    @Test func theRowDrawsACheckWhileItIsCompleted() throws {
+        let icon = try JSONDecoder().decode(MiniAppNode.self, from: Data(#"""
+        {"type": "switch", "value": "=item('todo', 1, 'completed')", "completeReminder": "=item('todo', 1, 'id')",
+         "cases": {"1": {"type": "symbol", "name": "checkmark.circle.fill"}}, "default": {"type": "symbol", "name": "circle"}}
+        """#.utf8))
+        guard case .switch(let choice) = icon.content else { Issue.record("no switch"); return }
+        for (seconds, check, due) in [(0.0, true, call.due), (6, false, milk.due)] {
+            let app = try QueryFixtures.manifest(id: "todo", queries: #"{"todo": {"source": "reminders"}}"#), date = now.addingTimeInterval(seconds)
+            let points = MiniAppQueries.points(for: app, inputs: QueryInputs(reminders: [milk], completions: [completion(call)]), at: date, calendar: calendar)
+            let context = DataContext(snapshot: DataSnapshot(points: points).forApp("todo"), date: date)
+            #expect((choice.selected(in: context) == choice.cases["1"]) == check)
+            #expect(icon.tap(in: context) == .completeReminder(id: check ? "call" : "milk", due: due, completed: check))
+        }
+    }
+
+    @Test func aCompletedRowPassesTheQuerysFilters() throws {
+        #expect(ids(try rows([], [completion(someday), completion(milk)], ["undated": .text("exclude")])) == ["milk"])
+        #expect(ids(try rows([], [completion(milk)], ["lists": .list([.text("Work")])])).isEmpty)
+    }
+
+    @Test func aCompletedRowAppearsOnce() throws {
+        let current = [someday, done(milk)], kept = [completion(milk)]
+        #expect(ids(try rows(current, kept, ["completed": .text("include")])) == ["milk", "someday"])
+        #expect(ids(try rows(current, kept, ["completed": .text("include")], after: 6)) == ["someday", "milk"])
+        #expect(ids(try rows(current, kept, ["completed": .text("only")])) == ["milk"])
+    }
+
+    @Test func aRepeatingReminderShowsTheCompletedOccurrenceThenTheNextOne() throws {
+        let (next, completion) = repeating(milk)
+        let current = [next, done(milk, id: "copy")]
+        let kept = try rows(current, [completion], ["completed": .text("include")])
+        #expect(ids(kept) == ["milk"])
+        #expect(kept.rows[0]["due"] == milk.due.map(DataValue.date))
+        #expect(kept.rows[0]["completed"] == .number(1))
+        let later = try rows([next], [completion], after: 6)
+        #expect(later.rows.map { $0["due"] } == [next.due.map(DataValue.date)])
+        #expect(later.rows.map { $0["completed"] } == [.number(0)])
+        #expect(ids(try rows(current, [completion], ["completed": .text("only")])) == ["copy"])
+    }
+
+    @Test func everyCompletedRowEndsAtItsOwnTimelineEntry() throws {
+        let completions = [completion(call, shownAfter: 1), completion(milk, shownAfter: 3)]
+        let app = try QueryFixtures.manifest(id: "todo", queries: #"{"todo": {"source": "reminders"}}"#)
+        var date = now, entries: [(TimeInterval, DataValue?)] = []
+        while entries.count < 3 {
+            let points = MiniAppQueries.points(for: app, inputs: QueryInputs(reminders: [someday], completions: completions), at: date, calendar: calendar)
+            let snapshot = DataSnapshot(points: points)
+            entries.append((date.timeIntervalSince(now), snapshot.forApp("todo").points["query.todo.count"]?.value))
+            date = try #require(snapshot.nextSystemChange(after: date))
+        }
+        #expect(entries.map(\.0) == [0, 7, 9])
+        #expect(entries.map(\.1) == [.number(3), .number(2), .number(1)])
+        #expect(date == calendar.startOfDay(for: now).addingTimeInterval(86_400))
+    }
+
+    func effect(_ id: String, due: Date?, completed: Bool = false, now current: ReminderItem?, _ recent: [ReminderCompletion] = [],
+                after seconds: TimeInterval = 0) -> ReminderTapEffect {
+        .of(id: id, due: due, completed: completed, reminder: current, recent: recent, at: now.addingTimeInterval(seconds))
+    }
+
+    @Test func aTapCompletesOnlyTheOpenReminderItShows() {
+        #expect(effect("milk", due: milk.due, now: milk) == .complete)
+        #expect(effect("someday", due: nil, now: someday) == .complete)
+        #expect(effect("milk", due: milk.due, now: done(milk)) == .refresh)
+        #expect(effect("milk", due: milk.due, now: repeating(milk).next) == .refresh)
+        #expect(effect("milk", due: milk.due, now: nil) == .refresh)
+        #expect(effect("milk", due: milk.due, completed: true, now: milk) == .refresh)
+    }
+
+    @Test func aSecondTapInTimeUndoes() {
+        let kept = completion(milk)
+        #expect(effect("milk", due: milk.due, completed: true, now: done(milk), [kept], after: 4) == .undo(kept))
+        #expect(effect("milk", due: milk.due, now: done(milk), [kept], after: 0.2) == .undo(kept))
+        let (next, series) = repeating(milk)
+        #expect(effect("milk", due: milk.due, completed: true, now: next, [series], after: 4) == .undo(series))
+        #expect(effect("copy", due: milk.due, completed: true, now: done(milk, id: "copy"), [series], after: 4) == .undo(series))
+        #expect(effect("milk", due: next.due, now: next, [series], after: 4) == .refresh)
+    }
+
+    @Test func aTapAfterTheTimeOnlyRefreshes() {
+        let (next, series) = repeating(milk)
+        #expect(effect("milk", due: milk.due, completed: true, now: done(milk), [completion(milk)], after: 7) == .refresh)
+        #expect(effect("milk", due: milk.due, completed: true, now: next, [series], after: 7) == .refresh)
+        #expect(effect("milk", due: milk.due, now: next, [series], after: 7) == .refresh)
+    }
+
+    @Test func theTimeStartsWhenAWidgetFirstShowsTheCompletion() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "completions-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = ReminderCompletionStore(url: url)
+        try store.add(completion(milk, shownAfter: nil))
+        #expect(try store.show(at: now.addingTimeInterval(2)).map(\.hiddenAt) == [now.addingTimeInterval(8)])
+        var second = completion(call, shownAfter: nil)
+        second.completedAt = now.addingTimeInterval(3)
+        try store.add(second)
+        #expect(try store.show(at: now.addingTimeInterval(4)).map(\.hiddenAt) == [8, 10].map(now.addingTimeInterval))
+        #expect(try store.recent(at: now.addingTimeInterval(9)).map(\.item) == [call])
+        try store.remove(second, at: now.addingTimeInterval(9))
+        #expect(try JSONDecoder().decode([ReminderCompletion].self, from: Data(contentsOf: url)).isEmpty)
+    }
+
+    @Test func aCompletionNoWidgetShowsIsForgotten() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "completions-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = ReminderCompletionStore(url: url)
+        try store.add(completion(milk, shownAfter: nil))
+        #expect(try store.show(at: now.addingTimeInterval(60)).isEmpty)
+    }
+}

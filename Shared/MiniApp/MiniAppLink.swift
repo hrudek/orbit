@@ -53,14 +53,15 @@ public enum MiniAppLink: Codable, Hashable, Sendable {
 /// What a tap on one component of a widget does.
 enum MiniAppTap: Hashable, Sendable {
     case open(URL)
-    case completeReminder(id: String, due: Date?)
+    case completeReminder(id: String, due: Date?, completed: Bool)
 }
 
 extension MiniAppNode {
     func tap(in context: DataContext) -> MiniAppTap? {
         if let url = link?.url(in: context) { return .open(url) }
         guard case .text(let id)? = completeReminder?.evaluate(in: context), !id.isEmpty else { return nil }
-        return .completeReminder(id: id, due: context.reminderDue(id: id))
+        let row = context.reminderRow(id: id)
+        return .completeReminder(id: id, due: row.due, completed: row.completed)
     }
 
     /// The link of the first drawn component that has one, for a widget that opens one link wherever it is tapped.
@@ -70,12 +71,14 @@ extension MiniAppNode {
 }
 
 extension DataContext {
-    /// The `due` of the query row with that `id`.
-    fileprivate func reminderDue(id: String) -> Date? {
+    /// `due` and `completed` of the query row with that `id`.
+    fileprivate func reminderRow(id: String) -> (due: Date?, completed: Bool) {
         for (key, point) in snapshot.points where key.hasPrefix(MiniAppQueries.prefix) && key.hasSuffix(".id") && point.value == .text(id) {
-            if case .date(let due)? = value(for: key.dropLast(2) + "due") { return due }
+            let row = key.dropLast(2)
+            let due: Date? = if case .date(let due)? = value(for: row + "due") { due } else { nil }
+            return (due, value(for: row + "completed") == .number(1))
         }
-        return nil
+        return (nil, false)
     }
 }
 

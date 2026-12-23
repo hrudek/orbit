@@ -86,10 +86,14 @@ public struct ReminderQuery: QuerySource {
     }
 
     public func rows(_ inputs: QueryInputs, at date: Date, calendar: Calendar) -> QueryRows? {
-        inputs.reminders.map { rows($0, at: date, calendar: calendar) }
+        inputs.reminders.map { rows($0, completions: inputs.completions, at: date, calendar: calendar) }
     }
 
-    func rows(_ reminders: [ReminderItem], at date: Date, calendar: Calendar) -> QueryRows {
+    /// The row of a recent completion stays where it was, with `completed` 1, in place of what EventKit now has for that
+    /// reminder: the completed one, or the next occurrence and the completed copy.
+    func rows(_ current: [ReminderItem], completions: [ReminderCompletion] = [], at date: Date, calendar: Calendar) -> QueryRows {
+        let kept = completed == .only ? [] : completions.filter { $0.hiddenAt > date }
+        let reminders = current.filter { reminder in !kept.contains { $0.matches(reminder.id) } } + kept.map(\.item)
         let today = calendar.startOfDay(for: date)
         func day(_ offset: Int) -> Date {
             calendar.date(byAdding: .day, value: offset, to: today) ?? today.addingTimeInterval(Double(offset) * 86_400)
@@ -128,24 +132,26 @@ public struct ReminderQuery: QuerySource {
         }
         .sorted { Self.order($0, $1, at: date, calendar: calendar) }
         let rows = matching.prefix(limit).map { reminder -> [String: DataValue] in
+            let completedAt = reminder.completedAt ?? kept.first { $0.item == reminder }?.completedAt
             var row: [String: DataValue] = [
                 "title": .text(reminder.title), "list": .text(reminder.list), "priority": .number(Double(Self.level(reminder.priority))),
-                "completed": .number(reminder.completedAt == nil ? 0 : 1),
+                "completed": .number(completedAt == nil ? 0 : 1),
             ]
             if let due = reminder.due {
                 row["due"] = .date(due)
                 row["days"] = .number(Double(calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: due)).day ?? 0))
-                let isOverdue = reminder.completedAt == nil && (reminder.overdueAt(calendar: calendar).map { $0 <= date } ?? false)
+                let isOverdue = completedAt == nil && (reminder.overdueAt(calendar: calendar).map { $0 <= date } ?? false)
                 row["overdue"] = .number(isOverdue ? 1 : 0)
             }
             if let id = reminder.id { row["id"] = .text(id) }
-            if let completedAt = reminder.completedAt { row["completedAt"] = .date(completedAt) }
+            if let completedAt { row["completedAt"] = .date(completedAt) }
             if let notes = reminder.notes.flatMap(Self.shortNotes) { row["notes"] = .text(notes) }
             if let color = reminder.color { row["color"] = .text(color) }
             if let matched = match(reminder.title).matched { row["matched"] = .text(matched) }
             return row
         }
-        let changes = reminders.filter { $0.completedAt == nil }.compactMap { $0.overdueAt(calendar: calendar) } + [day(1)]
+        let changes = reminders.filter { $0.completedAt == nil }.compactMap { $0.overdueAt(calendar: calendar) }
+            + kept.map(\.hiddenAt) + [day(1)]
         return QueryRows(rows: rows, total: matching.count, changes: changes)
     }
 
