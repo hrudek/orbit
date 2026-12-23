@@ -53,19 +53,29 @@ public enum MiniAppLink: Codable, Hashable, Sendable {
 /// What a tap on one component of a widget does.
 enum MiniAppTap: Hashable, Sendable {
     case open(URL)
-    case completeReminder(id: String)
+    case completeReminder(id: String, due: Date?)
 }
 
 extension MiniAppNode {
     func tap(in context: DataContext) -> MiniAppTap? {
         if let url = link?.url(in: context) { return .open(url) }
         guard case .text(let id)? = completeReminder?.evaluate(in: context), !id.isEmpty else { return nil }
-        return .completeReminder(id: id)
+        return .completeReminder(id: id, due: context.reminderDue(id: id))
     }
 
     /// The link of the first drawn component that has one, for a widget that opens one link wherever it is tapped.
     public func firstLink(in context: DataContext) -> URL? {
         visibleNodes(in: context).lazy.compactMap { $0.node.link?.url(in: $0.context) }.first
+    }
+}
+
+extension DataContext {
+    /// The `due` of the query row with that `id`.
+    fileprivate func reminderDue(id: String) -> Date? {
+        for (key, point) in snapshot.points where key.hasPrefix(MiniAppQueries.prefix) && key.hasSuffix(".id") && point.value == .text(id) {
+            if case .date(let due)? = value(for: key.dropLast(2) + "due") { return due }
+        }
+        return nil
     }
 }
 

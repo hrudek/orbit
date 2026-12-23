@@ -15,9 +15,10 @@ struct RefreshWidgetIntent: AppIntent {
     }
 }
 
-/// What a tap on the widget does. Medium and larger Home Screen widgets open a tapped component's `link` and
-/// refresh anywhere else; a small one opens its first drawn link, else refreshes. Links open through
-/// `OpenLinkIntent`, so Orbit stays closed. Lock Screen widgets and complications take no buttons, so they open
+/// What a tap on the widget does. Medium and larger Home Screen widgets open a tapped component's `link` or
+/// complete its `completeReminder`, and refresh anywhere else; a small one opens its first drawn link, else
+/// refreshes. Links open through `OpenLinkIntent` and reminders complete through `CompleteReminderIntent`, so Orbit
+/// stays closed. Lock Screen widgets and complications take no buttons, so they open
 /// the app.
 struct WidgetTap: ViewModifier {
     let manifest: MiniAppManifest

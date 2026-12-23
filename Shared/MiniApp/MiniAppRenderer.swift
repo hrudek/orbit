@@ -588,9 +588,9 @@ extension View {
             Link(destination: url) { self }
                 .buttonStyle(.plain)
             #endif
-        case .completeReminder(let id)?:
+        case .completeReminder(let id, let due)?:
             #if os(iOS)
-            Button(intent: CompleteReminderIntent(id: id)) { self }
+            Button(intent: CompleteReminderIntent(id: id, due: due)) { self }
                 .buttonStyle(.plain)
             #else
             self

@@ -12,21 +12,32 @@ public struct CompleteReminderIntent: AppIntent {
 
     @Parameter(title: "Reminder") public var id: String
 
+    /// The due date the widget shows for it.
+    @Parameter(title: "Due") public var due: Date?
+
     public init() {}
 
-    public init(id: String) {
+    public init(id: String, due: Date?) {
         self.id = id
+        self.due = due
     }
 
-    /// A deleted or already completed reminder stays as it is: the widget may show an older state.
+    /// A deleted or already completed reminder, or a later occurrence than the widget shows, stays as it is.
     public func perform() async throws -> some IntentResult {
         defer { WidgetCenter.shared.reloadAllTimelines() }
         let store = EKEventStore()
-        if let reminder = store.calendarItem(withIdentifier: id) as? EKReminder, !reminder.isCompleted {
+        if let reminder = store.calendarItem(withIdentifier: id) as? EKReminder, !reminder.isCompleted,
+           ReminderData.isShown(due: reminder.dueDate, shown: due) {
             reminder.isCompleted = true
             try store.save(reminder, commit: true)
         }
         return .result()
+    }
+}
+
+extension EKReminder {
+    var dueDate: Date? {
+        dueDateComponents.flatMap { ($0.calendar ?? .current).date(from: $0) }
     }
 }
 #endif

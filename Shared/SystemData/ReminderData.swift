@@ -39,6 +39,12 @@ public struct ReminderItem: Codable, Hashable, Sendable {
 }
 
 public enum ReminderData {
+    /// Whether a reminder due at `due` is still the occurrence a widget shows: a repeating one keeps its id when it
+    /// moves to its next date. Without a shown date there is nothing to compare; a repeating reminder always has one.
+    static func isShown(due: Date?, shown: Date?) -> Bool {
+        shown == nil || shown == due
+    }
+
     public static func points(_ reminders: [ReminderItem], at date: Date, calendar: Calendar) -> [String: DataPoint] {
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date.addingTimeInterval(86_400)
         let overdueTimes = reminders.compactMap { $0.overdueAt(calendar: calendar) }

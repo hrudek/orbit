@@ -379,7 +379,8 @@ list, each with a circle that completes it and a title that opens it (`"todo": {
 
 The component's whole frame takes the tap, so give a small circle a larger `frame`. The tap asks for no
 confirmation and needs no grant, only the Reminders permission; a reminder that is already completed or deleted
-stays as it is, and a repeating one moves on to its next date. `completeReminder` works only in `widgets` and not
+stays as it is, and a repeating one moves on to its next date. When its due date is no longer the one the widget
+shows, as on a second tap before the refresh, the tap only refreshes. `completeReminder` works only in `widgets` and not
 on a component with `link`. Older apps ignore it.
 
 What a tap on a widget does:

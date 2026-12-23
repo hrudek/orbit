@@ -43,14 +43,12 @@ final class EventKitReader: @unchecked Sendable {
     }
 
     static func item(_ reminder: EKReminder, defaultList: String?) -> ReminderItem {
-        let components = reminder.dueDateComponents
-        let due = components.flatMap { ($0.calendar ?? .current).date(from: $0) }
-        return ReminderItem(title: reminder.title ?? "", due: due, dueHasTime: components?.hour != nil,
-                            list: reminder.calendar?.title ?? "", priority: reminder.priority, notes: reminder.notes,
-                            color: reminder.calendar?.cgColor.flatMap(Self.hex),
-                            completedAt: reminder.isCompleted ? reminder.completionDate ?? .distantPast : nil,
-                            id: reminder.calendarItemIdentifier,
-                            inDefaultList: defaultList != nil && reminder.calendar?.calendarIdentifier == defaultList)
+        ReminderItem(title: reminder.title ?? "", due: reminder.dueDate, dueHasTime: reminder.dueDateComponents?.hour != nil,
+                     list: reminder.calendar?.title ?? "", priority: reminder.priority, notes: reminder.notes,
+                     color: reminder.calendar?.cgColor.flatMap(Self.hex),
+                     completedAt: reminder.isCompleted ? reminder.completionDate ?? .distantPast : nil,
+                     id: reminder.calendarItemIdentifier,
+                     inDefaultList: defaultList != nil && reminder.calendar?.calendarIdentifier == defaultList)
     }
 
     static func hex(_ color: CGColor) -> String? {
