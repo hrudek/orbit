@@ -25,7 +25,7 @@ public struct ReminderQuery: QuerySource {
     public static let fields: [String: DataKey.Kind] = [
         "title": .text, "due": .date, "days": .number, "overdue": .number, "list": .text, "color": .text,
         "priority": .number, "notes": .text, "completed": .number, "completedAt": .date, "matched": .text,
-        "id": .text,
+        "id": .text, "location": .text,
     ]
     /// The most characters of `notes`.
     public static let notesLength = 100
@@ -146,6 +146,7 @@ public struct ReminderQuery: QuerySource {
             if let id = reminder.id { row["id"] = .text(id) }
             if let completedAt { row["completedAt"] = .date(completedAt) }
             if let notes = reminder.notes.flatMap(Self.shortNotes) { row["notes"] = .text(notes) }
+            if let location = reminder.location { row["location"] = .text(location) }
             if let color = reminder.color { row["color"] = .text(color) }
             if let matched = match(reminder.title).matched { row["matched"] = .text(matched) }
             return row
@@ -181,8 +182,7 @@ public struct ReminderQuery: QuerySource {
 
     /// The first non-empty line, at most `notesLength` characters.
     static func shortNotes(_ notes: String) -> String? {
-        guard let line = notes.split(whereSeparator: \.isNewline).lazy.map({ $0.trimmingCharacters(in: .whitespaces) })
-            .first(where: { !$0.isEmpty }) else { return nil }
+        guard let line = ReminderData.firstLine(notes) else { return nil }
         return line.count > notesLength ? String(line.prefix(notesLength - 1)) + "…" : line
     }
 }

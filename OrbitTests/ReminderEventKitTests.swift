@@ -21,5 +21,28 @@ struct ReminderEventKitTests {
         #expect(!EventKitReader.item(mine, defaultList: nil).inDefaultList)
         #expect(EventKitReader.item(mine, defaultList: nil).id == mine.calendarItemIdentifier)
     }
+
+    @Test func thePlaceIsTheLocationAlarmsElseTheRemindersOwn() {
+        func location(alarms: [String?], own: String? = nil) -> String? {
+            let reminder = EKReminder(eventStore: EKEventStore())
+            reminder.location = own
+            reminder.addAlarm(EKAlarm(relativeOffset: -600))
+            for title in alarms {
+                let alarm = EKAlarm()
+                let place = EKStructuredLocation()
+                place.title = title
+                alarm.structuredLocation = place
+                alarm.proximity = .enter
+                reminder.addAlarm(alarm)
+            }
+            return EventKitReader.item(reminder, defaultList: nil).location
+        }
+        #expect(location(alarms: ["Rewe\nHauptstraße 5"], own: "Zuhause") == "Rewe")
+        #expect(location(alarms: [" ", "Rewe"]) == "Rewe")
+        #expect(location(alarms: [], own: " Zuhause ") == "Zuhause")
+        #expect(location(alarms: [nil], own: "Zuhause") == "Zuhause")
+        #expect(location(alarms: [" "], own: "\n") == nil)
+        #expect(location(alarms: []) == nil)
+    }
 }
 #endif

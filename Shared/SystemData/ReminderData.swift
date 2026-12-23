@@ -8,6 +8,8 @@ public struct ReminderItem: Codable, Hashable, Sendable {
     /// EventKit's: 0 none, 1 to 4 high, 5 medium, 6 to 9 low.
     public var priority: Int
     public var notes: String?
+    /// The place of its location alarm, else its own location, one line.
+    public var location: String?
     /// The list's color, `#RRGGBB`.
     public var color: String?
     /// When it was completed; nil while it is open.
@@ -18,13 +20,14 @@ public struct ReminderItem: Codable, Hashable, Sendable {
     public var inDefaultList: Bool
 
     public init(title: String, due: Date?, dueHasTime: Bool, list: String, priority: Int = 0, notes: String? = nil,
-                color: String? = nil, completedAt: Date? = nil, id: String? = nil, inDefaultList: Bool = false) {
+                location: String? = nil, color: String? = nil, completedAt: Date? = nil, id: String? = nil, inDefaultList: Bool = false) {
         self.title = title
         self.due = due
         self.dueHasTime = dueHasTime
         self.list = list
         self.priority = priority
         self.notes = notes
+        self.location = location
         self.color = color
         self.completedAt = completedAt
         self.id = id
@@ -39,6 +42,15 @@ public struct ReminderItem: Codable, Hashable, Sendable {
 }
 
 public enum ReminderData {
+    /// The first text that is not blank, cut to its first line that is not.
+    static func location(alarmPlaces: [String?], own: String?) -> String? {
+        (alarmPlaces + [own]).lazy.compactMap { $0.flatMap(firstLine) }.first
+    }
+
+    static func firstLine(_ text: String) -> String? {
+        text.split(whereSeparator: \.isNewline).lazy.map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+    }
+
     /// Whether a reminder due at `due` is still the occurrence a widget shows: a repeating one keeps its id when it
     /// moves to its next date. Without a shown date there is nothing to compare; a repeating reminder always has one.
     static func isShown(due: Date?, shown: Date?) -> Bool {

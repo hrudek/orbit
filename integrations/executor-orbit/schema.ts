@@ -3,7 +3,7 @@ export const manifestSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit app manifest",
-  "description": "formatVersion 1 and 2, revision 2.7. See docs/miniapp-format.md.",
+  "description": "formatVersion 1 and 2, revision 2.8. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -869,7 +869,7 @@ export const manifestSchema = {
       }
     },
     "remindersQuery": {
-      "description": "Open reminders, and with completed recently completed ones. Open ones first, by due date (overdue first, undated last), then completed ones, the latest first. Fields: title, due, days (due day from today, negative when overdue), overdue (1 or 0), list, color, priority (0 none, 1 low, 2 medium, 3 high), notes (first line), completed (1 or 0), completedAt, matched (the titleStartsWith entry that matched, else the titleContains one, as written), id (revision 2.7, for completeReminder and reminderURL).",
+      "description": "Open reminders, and with completed recently completed ones. Open ones first, by due date (overdue first, undated last), then completed ones, the latest first. Fields: title, due, days (due day from today, negative when overdue), overdue (1 or 0), list, color, priority (0 none, 1 low, 2 medium, 3 high), notes (first line), completed (1 or 0), completedAt, matched (the titleStartsWith entry that matched, else the titleContains one, as written), id (revision 2.7, for completeReminder and reminderURL), location (revision 2.8, only when the reminder has a place).",
       "type": "object",
       "additionalProperties": false,
       "required": [

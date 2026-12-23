@@ -112,7 +112,7 @@ struct MiniAppPrompt: Sendable {
 
     static func versionOne(_ document: String) -> String {
         var text = document
-            .replacingOccurrences(of: "(formatVersion 1 and 2, revision 2.7)", with: "(formatVersion 1, revision 1.2)")
+            .replacingOccurrences(of: "(formatVersion 1 and 2, revision 2.8)", with: "(formatVersion 1, revision 1.2)")
             .replacingOccurrences(of: "; `2` is described under [Web apps](#web-apps)", with: "")
             .split(separator: "\n", omittingEmptySubsequences: false)
             .filter { !$0.hasPrefix("- 2.") }

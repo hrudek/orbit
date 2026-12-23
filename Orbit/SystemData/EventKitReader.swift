@@ -45,6 +45,8 @@ final class EventKitReader: @unchecked Sendable {
     static func item(_ reminder: EKReminder, defaultList: String?) -> ReminderItem {
         ReminderItem(title: reminder.title ?? "", due: reminder.dueDate, dueHasTime: reminder.dueDateComponents?.hour != nil,
                      list: reminder.calendar?.title ?? "", priority: reminder.priority, notes: reminder.notes,
+                     location: ReminderData.location(alarmPlaces: (reminder.alarms ?? []).map { $0.structuredLocation?.title },
+                                                     own: reminder.location),
                      color: reminder.calendar?.cgColor.flatMap(Self.hex),
                      completedAt: reminder.isCompleted ? reminder.completionDate ?? .distantPast : nil,
                      id: reminder.calendarItemIdentifier,

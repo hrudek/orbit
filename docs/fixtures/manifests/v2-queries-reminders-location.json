@@ -1,0 +1,22 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-reminder-location",
+  "name": "Fixture",
+  "symbol": "checklist",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "queries": {
+    "todos": {
+      "source": "reminders",
+      "limit": 3
+    }
+  },
+  "widgets": {
+    "systemSmall": {
+      "type": "text",
+      "text": "{=item('todos', 1, 'location')}",
+      "when": "=item('todos', 1, 'location') != ''"
+    }
+  }
+}
