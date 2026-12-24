@@ -93,6 +93,7 @@ private struct LibraryRow: View {
     @State private var deleting = false
     @State private var failure: String?
     @Environment(Navigator.self) private var navigator
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let source = "library:\(item.id)"
@@ -107,7 +108,7 @@ private struct LibraryRow: View {
                         Text(detail)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     }
                     Spacer(minLength: 0)
                 }

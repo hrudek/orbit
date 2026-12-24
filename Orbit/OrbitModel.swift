@@ -94,6 +94,8 @@ final class OrbitModel {
     }
 
     private func removeWebsiteData(keeping apps: [MiniAppManifest]) async {
+        // Listing the stores crashes in a process that has not set up WebKit yet; the default store does that.
+        _ = WKWebsiteDataStore.default()
         let keep = Set(apps.map(WebAppDocument.dataStoreID(for:)))
         for id in await WKWebsiteDataStore.allDataStoreIdentifiers where !keep.contains(id) {
             try? await WKWebsiteDataStore.remove(forIdentifier: id)

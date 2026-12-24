@@ -254,23 +254,30 @@ private struct AddedView: View {
     let model: OrbitModel
     @Environment(Navigator.self) private var navigator
 
+    private var onBoard: Bool { model.board.tiles.contains { $0.appID == app.id } }
+
     var body: some View {
         ContentUnavailableView {
             VStack(spacing: OrbitSpacing.m) {
                 LauncherIcon(item: .miniApp(app), size: 72)
                 Text("\(app.name) is \(place)")
+                    .font(.title2.bold())
             }
+            .padding(.bottom, OrbitSpacing.xs)
+        } description: {
+            if onBoard { Text("Its widget is on your Board.") }
         } actions: {
             Button(app.isWidgetOnly ? "View Widgets" : "Open") { navigator.open(app) }
                 .orbitProminent()
                 .controlSize(.large)
-            if let family = app.boardFamily(first: model.board.tiles.isEmpty), !model.board.tiles.contains(where: { $0.appID == app.id }) {
+            if let family = app.boardFamily(first: model.board.tiles.isEmpty), !onBoard {
                 Button("Add to Board") { model.updateBoard { $0.setTile(app.id, family: family) } }
             }
             if !app.permissions.isEmpty {
                 NavigationLink("Review Data Access", value: OrbitPage.setup(.permissions))
             }
         }
-        .toolbar { CloseButton() }
+        .background(Color.orbitCanvas.ignoresSafeArea())
+        .toolbar { CloseButton(navigator: navigator) }
     }
 }

@@ -507,14 +507,6 @@ final class BuildQueue {
         return state.isActive && !state.isRunning
     }
 
-    #if DEBUG
-    func setState(_ state: BuildState, of build: MiniAppBuild) {
-        build.task?.cancel()
-        build.task = nil
-        build.state = state
-    }
-    #endif
-
     private func finishAgent(_ build: MiniAppBuild, manifest: MiniAppManifest, attempt: Int) async {
         build.named(manifest)
         build.missingAccess = await missingAccess(manifest)

@@ -16,24 +16,26 @@ struct BoardScreen: View {
         let content = BoardContent(model.board, items: items)
         let layout = BoardLayout(width: width, accessibility: typeSize.isAccessibilitySize)
         ScrollView {
-            VStack(spacing: OrbitSpacing.xl) {
+            VStack(alignment: .leading, spacing: OrbitSpacing.xl) {
                 if let activity = model.activity(arrivals: true) {
                     ActivityRow(status: activity, model: model)
                         .frame(maxWidth: layout.width)
+                        .padding(.horizontal, BoardLayout.margin)
                 }
                 if content.isEmpty {
                     BoardEmptyState(model: model, items: items)
-                        .frame(maxWidth: layout.width)
+                        .frame(maxWidth: .infinity)
                 } else {
                     if !content.launch.isEmpty {
                         LaunchStrip(items: content.launch, favorites: content.launchesFavorites, model: model, layout: layout)
                     }
                     if !content.tiles.isEmpty {
                         tiles(content.tiles, layout: layout)
+                            .padding(.leading, BoardLayout.margin)
                     }
                 }
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, OrbitSpacing.xs)
             .padding(.bottom, OrbitSpacing.xl)
             .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: model.board)
@@ -65,11 +67,12 @@ struct BoardScreen: View {
                 ForEach(BoardContent.rows(tiles, single: layout.single), id: \.first?.id) { row in
                     HStack(alignment: .top, spacing: BoardLayout.gap) {
                         ForEach(row) { tile in
-                            BoardTileView(tile: tile, model: model, date: timeline.date, size: layout.size(of: tile.family), tapped: tapped)
+                            BoardTileView(tile: tile, model: model, date: timeline.date, size: layout.size(of: tile.family),
+                                          captionWidth: layout.accessibility ? layout.module : nil, tapped: tapped)
                         }
                         if row.count == 1, row[0].family == .systemSmall, !layout.single { Spacer(minLength: 0) }
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .frame(width: layout.width)
@@ -121,7 +124,7 @@ private struct LaunchStrip: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        if layout.single, layout.columns == 1, layout.accessibility {
+        if layout.accessibility {
             VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
                 ForEach(items) { item in
                     button(item) {
@@ -134,6 +137,7 @@ private struct LaunchStrip: View {
                 }
             }
             .frame(width: layout.width)
+            .padding(.leading, BoardLayout.margin)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(title)
         } else {
@@ -157,7 +161,7 @@ private struct LaunchStrip: View {
             .scrollIndicators(.hidden)
             .scrollTargetBehavior(.viewAligned)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .contentMargins(.horizontal, layout.inset - OrbitSpacing.s, for: .scrollContent)
+            .contentMargins(.horizontal, BoardLayout.margin - OrbitSpacing.s, for: .scrollContent)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(title)
         }
@@ -212,6 +216,8 @@ private struct BoardTileView: View {
     let model: OrbitModel
     let date: Date
     let size: CGSize
+    /// Large text gets the whole row under a small face.
+    let captionWidth: CGFloat?
     let tapped: @MainActor (MiniAppTap) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(Navigator.self) private var navigator
@@ -222,14 +228,14 @@ private struct BoardTileView: View {
 
     var body: some View {
         let context = DataContext(snapshot: model.actions.snapshot(model.snapshot, for: app, now: date), date: date)
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             face(context)
                 .contentShape(.contextMenuPreview, .rect(cornerRadius: BoardLayout.corner, style: .continuous))
                 .contextMenu { menu }
                 .orbitZoomSource(source)
             caption
         }
-        .frame(width: size.width)
+        .frame(width: captionWidth ?? size.width)
     }
 
     @ViewBuilder private func face(_ context: DataContext) -> some View {

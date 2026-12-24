@@ -68,30 +68,14 @@ private struct StandaloneApp: View {
 
     var body: some View {
         let app = launch.app(in: model.miniApps)
-        RunningApp(app: app, model: model, close: close)
-            .background(Color.orbitCanvas.ignoresSafeArea())
-            .modifier(ExecutorApprovalAlert(executor: model.executor, active: true))
-            .tint(.orbitInk)
-            .accessibilityAction(.escape, close)
-            .overlay(alignment: .topLeading) {
-                HStack(spacing: 0) {
-                    control("xmark", label: "Close app", action: close)
-                    if let app, WebAppHistory.shared.canGoBack(app.id) {
-                        control("chevron.backward", label: "Back in \(app.name)") { WebAppHistory.shared.goBack(app.id) }
-                    }
-                }
-            }
-    }
-
-    private func control(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.caption.weight(.semibold))
-                .frame(width: 26, height: 26)
-                .background(.regularMaterial, in: Circle())
-                .orbitHitTarget()
+        NavigationStack {
+            RunningApp(app: app, model: model, close: close)
+                .navigationTitle(app?.name ?? "")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { RunnerControls(app: app, close: close) }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        .modifier(ExecutorApprovalAlert(executor: model.executor, active: true))
+        .tint(.orbitInk)
+        .accessibilityAction(.escape, close)
     }
 }

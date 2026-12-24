@@ -1,9 +1,11 @@
 import Foundation
 
-/// The measures of the Board in a window of a given width: one centered module, or two side by side.
+/// The measures of the Board in a window of a given width: one module, or two side by side, from the leading edge.
 struct BoardLayout: Equatable {
     static let gap: CGFloat = 12
     static let corner: CGFloat = 22
+    /// Where the large title and the lists start.
+    static let margin: CGFloat = 20
 
     let accessibility: Bool
     let columns: Int
@@ -11,17 +13,14 @@ struct BoardLayout: Equatable {
     let width: CGFloat
     /// Whether each tile gets a row of its own.
     let single: Bool
-    /// From the edge of the window to the content.
-    let inset: CGFloat
 
     init(width window: CGFloat, accessibility: Bool) {
         self.accessibility = accessibility
-        let available = max(0, window - 2 * (window >= 600 ? 24 : 20))
-        columns = available >= 668 && !accessibility ? 2 : 1
-        width = min(available, columns == 2 ? 792 : 388)
+        let available = max(0, window - 2 * Self.margin)
+        columns = available >= 616 && !accessibility ? 2 : 1
+        width = min(available, columns == 2 ? 896 : 440)
         module = columns == 2 ? (width - 16) / 2 : width
-        single = accessibility || module < 312
-        inset = (window - width) / 2
+        single = accessibility || module < 300
     }
 
     func size(of family: MiniAppWidgetFamily) -> CGSize {

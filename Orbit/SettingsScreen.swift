@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsScreen: View {
     let model: OrbitModel
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         let device = LogsModel.shared.deviceInfo
@@ -29,7 +30,7 @@ struct SettingsScreen: View {
             }
         }
         .navigationTitle("Settings")
-        .toolbar { CloseButton() }
+        .toolbar { CloseButton(navigator: navigator) }
     }
 
     private func row(_ area: SetupArea) -> some View {

@@ -31,17 +31,8 @@ struct AppRunner: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button("Close App", systemImage: "xmark", role: .close, action: close)
-        }
-        .visibilityPriority(.high)
+        RunnerControls(app: model.manifest(id: id), close: close)
         if let app = model.manifest(id: id) {
-            if WebAppHistory.shared.canGoBack(id) {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Back in \(app.name)", systemImage: "chevron.backward") { WebAppHistory.shared.goBack(id) }
-                }
-                .visibilityPriority(.high)
-            }
             ToolbarOverflowMenu {
                 Button("App Info", systemImage: "info.circle") { navigator.runnerPath.append(.info(id)) }
                 FavoriteButton(ref: .miniApp(id), model: model)
@@ -55,6 +46,25 @@ struct AppRunner: View {
                     Button("Change App", systemImage: "wand.and.outline") { navigator.add([.describe(id)]) }
                 }
             }
+        }
+    }
+}
+
+/// Close and, inside a web app's subpage, Back.
+struct RunnerControls: ToolbarContent {
+    let app: MiniAppManifest?
+    let close: () -> Void
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button("Close App", systemImage: "xmark", role: .close, action: close)
+        }
+        .visibilityPriority(.high)
+        if let app, WebAppHistory.shared.canGoBack(app.id) {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Back in \(app.name)", systemImage: "chevron.backward") { WebAppHistory.shared.goBack(app.id) }
+            }
+            .visibilityPriority(.high)
         }
     }
 }

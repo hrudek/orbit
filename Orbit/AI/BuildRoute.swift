@@ -18,10 +18,7 @@ enum BuildStatusText {
     }
 
     static func message(for error: any Error) -> String {
-        if let error = error as? LocalizedError, let description = error.errorDescription {
-            return description
-        }
-        return "Couldn't build the app: \(error.localizedDescription)"
+        (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
     }
 
     static func threadStatus(_ status: String) -> String {

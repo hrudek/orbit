@@ -36,16 +36,17 @@ struct AddScreen: View {
             }
         }
         .navigationTitle("Add")
-        .toolbar { CloseButton() }
+        .toolbar { CloseButton(navigator: navigator) }
     }
 }
 
+/// Closes the whole sheet, from a pushed page too.
 struct CloseButton: ToolbarContent {
-    @Environment(\.dismiss) private var dismiss
+    let navigator: Navigator
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(role: .close) { dismiss() }
+            Button(role: .close) { navigator.sheet = nil }
         }
     }
 }

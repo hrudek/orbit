@@ -168,12 +168,11 @@ struct BoardStateTests {
 }
 
 struct BoardLayoutTests {
-    @Test(arguments: [(402, 1, 362, false), (320, 1, 280, true), (440, 1, 388, false), (707, 1, 388, false),
-                      (720, 2, 328, false), (1000, 2, 388, false)] as [(CGFloat, Int, CGFloat, Bool)])
+    @Test(arguments: [(402, 1, 362, false), (320, 1, 280, true), (440, 1, 400, false), (600, 1, 440, false),
+                      (669, 2, 306.5, false), (1000, 2, 440, false)] as [(CGFloat, Int, CGFloat, Bool)])
     func modulesFitTheWindow(_ window: CGFloat, _ columns: Int, _ module: CGFloat, _ single: Bool) {
         let layout = BoardLayout(width: window, accessibility: false)
         #expect(layout.columns == columns && layout.module == module && layout.single == single)
-        #expect(layout.width + 2 * layout.inset == window)
     }
 
     @Test func accessibilityTextGetsOneColumn() {
