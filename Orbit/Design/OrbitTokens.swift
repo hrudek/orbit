@@ -7,10 +7,8 @@ enum OrbitSpacing {
     static let m: CGFloat = 16
     static let l: CGFloat = 20
     static let xl: CGFloat = 24
-    static let xxl: CGFloat = 32
 
     static let minTarget: CGFloat = 44
-    static let smallControl: CGFloat = 32
 }
 
 enum OrbitMotion {

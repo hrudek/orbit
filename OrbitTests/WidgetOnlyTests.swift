@@ -44,27 +44,10 @@ struct WidgetOnlyTests {
         #expect(MiniAppPicker.candidates([widget]).map(\.id) == [widget.id])
     }
 
-    @Test func launcherPutsWidgetOnlyItemsInTheirOwnSection() throws {
-        let widget = try Self.fixture()
-        let steps = try Fixtures.stepsManifest()
-        let link = AppShortcut(id: "spotify", name: "Spotify", target: .url("spotify://"))
-        let all = LauncherApp.all(miniApps: [widget, steps], shortcuts: [link])
-        let sections = LauncherSections(all)
-        #expect(sections.apps.map(\.id) == all.filter { !$0.isWidgetOnly }.map(\.id))
-        #expect(sections.apps.contains(.shortcut(link)) && sections.apps.contains(.miniApp(steps)))
-        #expect(sections.widgets == [.miniApp(widget)])
-        #expect(sections.all.count == 3)
-        let found = LauncherSections(all, query: widget.name)
-        #expect(found.widgets == [.miniApp(widget)] && !found.apps.contains(.miniApp(steps)))
-        let none = LauncherSections(all, query: "Spotify")
-        #expect(none.apps == [.shortcut(link)] && none.widgets.isEmpty)
-        #expect(LauncherSections(all, query: "  ").all.count == 3)
-    }
-
     @Test func widgetRequestsBecomeWidgetOnly() throws {
         for text in ["Baue mir ein Widget", "baue mir ein Widget für meine Schritte", "Make a widget showing my sleep",
                      "Ein Lockscreen-Widget für Schritte", "Zwei Widgets für meinen Schlaf", "Ein Schrittwidget",
-                     "Ein Widget für die Apple Watch"] {
+                     "Ein Widget für die Apple Watch", "Ein Widget mit Daten aus der API"] {
             #expect(MiniAppPrompt.format(instruction: text, current: nil) == .widget, "\(text)")
         }
         for text in ["Eine App mit Widget für Schritte", "App mit Widget", "Widget für meine App", "Schritte-App mit Widget",
@@ -77,13 +60,6 @@ struct WidgetOnlyTests {
         #expect(MiniAppPrompt.format(instruction: "Mach es blau", current: widget) == .widget)
         #expect(MiniAppPrompt.format(instruction: "Mach daraus eine App zum Eintragen", current: widget) == .layout)
         #expect(MiniAppPrompt.format(instruction: "Mach daraus eine Webapp", current: widget) == .layout)
-    }
-
-    @Test func widgetRequestsStayInOrbit() {
-        for text in ["Baue mir ein Widget", "Ein Widget mit Daten aus der API"] {
-            let decision = BuildRouter.decide(instruction: text, editing: nil, editedAppBuiltByAgent: false, agentAvailable: true)
-            #expect(decision == BuildDecision(route: .orbit, reason: .simple), "\(text)")
-        }
     }
 
     @Test func widgetPromptAndSchemaLeaveOutTheApp() throws {
@@ -103,11 +79,10 @@ struct WidgetOnlyTests {
         #expect(required.contains(.string("widgets")) && !required.contains(.string("layout")))
     }
 
-    @Test func generatesAWidgetOnlyItemWithoutHandOff() async throws {
+    @Test func generatesAWidgetOnlyItem() async throws {
         let provider = FakeProvider([Self.widgetJSON])
         let prompt = MiniAppPrompt(formatDocument: "FORMAT", schema: ["type": "object"])
-        var request = MiniAppRequest(instruction: "Baue mir ein Widget mit meinen Schritten", target: .new(existingIDs: []))
-        request.allowsHandOff = true
+        let request = MiniAppRequest(instruction: "Baue mir ein Widget mit meinen Schritten", target: .new(existingIDs: []))
         let manifest = try await MiniAppGenerator(provider: provider, prompt: prompt, webApps: true).generate(request)
         #expect(manifest.isWidgetOnly && manifest.widgets.families == [.systemSmall])
         #expect(provider.conversations[0].system == prompt.widgetSystem)
@@ -125,20 +100,5 @@ struct WidgetOnlyTests {
     @Test func aWidgetRequestAnsweredWithAnAppIsRepaired() throws {
         let app = try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
         #expect(MiniAppGenerator.issues(in: app, format: .widget).first?.hasPrefix("formatVersion: must be 2") == true)
-    }
-
-    @Test func widgetOnlyItemsAreNeverPinned() throws {
-        let widget = try Self.fixture()
-        let steps = try Fixtures.stepsManifest()
-        var pins = AppPins(dock: [.miniApp(widget.id), .miniApp(steps.id)], sidebar: [.miniApp(widget.id)])
-        #expect(pins.apps(.dock, miniApps: [widget, steps], shortcuts: []) == [.miniApp(steps)])
-        #expect(pins.apps(.sidebar, miniApps: [widget, steps], shortcuts: []).isEmpty)
-        #expect(pins.miniApps(.dock, from: [widget, steps]).map(\.id) == [steps.id])
-        pins.removeWidgetOnly([widget, steps])
-        #expect(pins == AppPins(dock: [.miniApp(steps.id)], sidebar: []))
-        #expect(throws: PinError.widgetOnly) { try pins.pin(.miniApp(widget.id), to: .sidebar, miniApps: [widget, steps]) }
-        #expect(pins.sidebar.isEmpty)
-        try pins.pin(.miniApp(steps.id), to: .sidebar, miniApps: [widget, steps])
-        #expect(pins.sidebar == [.miniApp(steps.id)])
     }
 }

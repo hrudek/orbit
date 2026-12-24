@@ -349,9 +349,9 @@ struct MiniAppPrompt: Sendable {
 
     # Layout: iPhone and the unfolded iPhone Duo
 
-    The same page runs on the phone (393 px wide) and unfolded on the Duo (about 1000×700 or 700×1000) with a system \
-    column on the right. Orbit pads <body> by --orbit-safe-top/right/bottom/left, which cover its floating bar and that \
-    column: keep that padding when you style body, and use .orbit-safe-* on fixed or full-bleed parts. Nothing scrolls \
+    The same page runs on the phone (393 px wide) and unfolded on the Duo (about 1000×700 or 700×1000), where \
+    Orbit's bar can sit at the side. Orbit pads <body> by --orbit-safe-top/right/bottom/left, which cover the bar \
+    wherever it is: keep that padding when you style body, and use .orbit-safe-* on fixed or full-bleed parts. Nothing scrolls \
     sideways. One column on the phone; unfolded, use the width, not a stretched phone column. <html> gets the class \
     orbit-wide from 600 px content width and --orbit-content-width; prefer the kit's layouts to own breakpoints.
     - List/detail: <main class="orbit-page wide"><div class="orbit-split"><section>list</section><section \
@@ -520,24 +520,6 @@ struct MiniAppPrompt: Sendable {
         """
     }
 
-    static func handOffRule(format: MiniAppFormat) -> String {
-        let bigger = format == .web
-            ? "new native iOS features that window.orbit does not offer, or very large apps (many record types, heavy logic)"
-            : "several screens or flows, nontrivial logic, external APIs or integrations, games, larger apps that manage records"
-        let yours = format == .web
-            ? "Apps and dashboards over reminders, calendars, connected services (orbit.executor) or a public API you "
-                + "build yourself, also with several screens (list, detail, add form as pushState subpages); iPhone data "
-                + "the page cannot reach (location, contacts …) is missing data, not a hand-off."
-            : "Simple apps and dashboards that show existing data, such as steps from Health or today's events, you "
-                + "build yourself."
-        return """
-        # Too big for one manifest
-        A coding agent on the owner's server can build bigger apps: \(bigger). If the request is one of \
-        those, or you cannot build it well as one manifest, do not write a manifest. Call the hand_off_to_coding_agent tool \
-        if it is available, otherwise reply with {"handOff": {"reason": "<one short English sentence why>"}}. \(yours)
-        """
-    }
-
     func repair(_ issues: [String]) -> String {
         """
         The manifest is not valid yet:
@@ -568,7 +550,6 @@ struct MiniAppRequest: Sendable {
     var instruction: String
     var current: MiniAppManifest?
     var target: Target
-    var allowsHandOff = false
 }
 
 struct MiniAppGenerator: Sendable {
@@ -594,7 +575,6 @@ struct MiniAppGenerator: Sendable {
             system += "\n\n" + (await ConnectedTools.section(for: request.instruction, isEdit: request.current != nil,
                                                              browser: executorTools))
         }
-        if request.allowsHandOff, format != .widget { system += "\n\n" + MiniAppPrompt.handOffRule(format: format) }
         var conversation = AIConversation(system: system,
                                           turns: [.user(prompt.user(instruction: request.instruction, current: request.current, format: format))],
                                           request: request, schema: prompt.schema(format: format, interactive: interactive))
@@ -610,9 +590,6 @@ struct MiniAppGenerator: Sendable {
                 conversation.turns.append(.assistant(reply))
                 if let missing = ManifestExtractor.missingData(from: reply.text) {
                     throw missing
-                }
-                if request.allowsHandOff, let handOff = ManifestExtractor.handOff(from: reply.text) {
-                    throw handOff
                 }
                 let issues: [String]
                 var designErrors: [String] = []

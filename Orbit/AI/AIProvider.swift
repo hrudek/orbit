@@ -30,21 +30,6 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
         case .appleIntelligence: ""
         }
     }
-
-    var defaultFastModel: String {
-        switch self {
-        case .anthropic: "claude-haiku-5-5"
-        case .deepseek, .chatgpt, .appleIntelligence: defaultModel
-        }
-    }
-
-    func fastModel(in models: [AIModelInfo]) -> String {
-        guard self == .chatgpt else { return defaultFastModel }
-        for tier in ["nano", "mini", "fast", "flash"] {
-            if let model = models.first(where: { $0.id.localizedCaseInsensitiveContains(tier) }) { return model.id }
-        }
-        return defaultFastModel
-    }
 }
 
 enum AITurn: Hashable, Sendable {

@@ -233,29 +233,3 @@ enum LauncherApp: Identifiable, Hashable, Sendable {
         return false
     }
 }
-
-struct LauncherSections: Equatable, Sendable {
-    var apps: [LauncherApp]
-    var widgets: [LauncherApp]
-
-    init(_ all: [LauncherApp], query: String = "") {
-        let matches = all.filter { $0.matches(query) }
-        apps = matches.filter { !$0.isWidgetOnly }
-        widgets = matches.filter(\.isWidgetOnly)
-    }
-
-    var all: [LauncherApp] { apps + widgets }
-}
-
-extension AppPins {
-    func apps(_ place: PinPlace, miniApps: [MiniAppManifest], shortcuts: [AppShortcut]) -> [LauncherApp] {
-        let apps = Dictionary(miniApps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let links = Dictionary(shortcuts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return ids(place).compactMap { ref in
-            switch ref.kind {
-            case .miniApp: apps[ref.id].flatMap { $0.isWidgetOnly ? nil : LauncherApp.miniApp($0) }
-            case .shortcut: links[ref.id].map(LauncherApp.shortcut)
-            }
-        }
-    }
-}

@@ -54,7 +54,6 @@ final class ExecutorService {
     var codingAgent: CodingAgent {
         didSet {
             agentStore.save(codingAgent)
-            agentPausedUntil = nil
         }
     }
     private(set) var agentChecks: [CodingAgent: AgentCheck] = [:]
@@ -80,7 +79,6 @@ final class ExecutorService {
     @ObservationIgnored private let discoveryStore: ExecutorDiscoveryStore
     @ObservationIgnored private var detection: Task<Void, Never>?
     @ObservationIgnored private var detectionError: (any Error)?
-    @ObservationIgnored private var agentPausedUntil: Date?
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored var miniAppsChanged: @MainActor () -> Void = {}
     @ObservationIgnored private var approvalContinuation: CheckedContinuation<ExecutorApproval.Decision, Never>?
@@ -261,7 +259,6 @@ final class ExecutorService {
                 _ = try ExecutorClient.mcpToolValue(try await performAgent(tools.status, input: OpenCodeRequest.statusInput(accountID: accountID)))
             }
             agentChecks[agent] = .works
-            if agent == codingAgent { agentPausedUntil = nil }
         } catch {
             agentChecks[agent] = .failed(Self.message(for: error))
         }
@@ -390,56 +387,41 @@ final class ExecutorService {
     }
 
     var canBuildWithAgent: Bool {
-        isConnected && (discovery.isReady(codingAgent) || isDetecting) && (agentPausedUntil.map { $0 < .now } ?? true)
+        isConnected && discovery.isReady(codingAgent)
     }
 
     func createAppBuild(instruction: String, app: MiniAppManifest?, source: String, requestID: UUID) async throws -> AgentTask {
         let agent = codingAgent
-        return try await pausingAgentOnFailure {
-            let accountID = try await agentAccountID(agent)
-            let title = AgentBuildPrompt.title(instruction: instruction, app: app)
-            switch agent {
-            case .t3Code:
-                let message = buildPrompt(instruction: instruction, app: app, source: source)
-                let value = try await performAgent(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
-                    title: title, message: message, accountID: accountID, clientRequestID: requestID))
-                return try T3AppBuildRequest.task(fromLaunch: value, title: title, accountID: accountID, now: .now)
-            case .openCode:
-                let tools = try openCodeTools()
-                let value = try await performAgent(tools.create, input: OpenCodeRequest.createInput(
-                    title: title, buildID: requestID, tools: tools, accountID: accountID))
-                return try OpenCodeRequest.task(fromCreate: value, title: title, accountID: accountID, now: .now)
-            }
+        let accountID = try await agentAccountID(agent)
+        let title = AgentBuildPrompt.title(instruction: instruction, app: app)
+        switch agent {
+        case .t3Code:
+            let message = buildPrompt(instruction: instruction, app: app, source: source)
+            let value = try await performAgent(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
+                title: title, message: message, accountID: accountID, clientRequestID: requestID))
+            return try T3AppBuildRequest.task(fromLaunch: value, title: title, accountID: accountID, now: .now)
+        case .openCode:
+            let tools = try openCodeTools()
+            let value = try await performAgent(tools.create, input: OpenCodeRequest.createInput(
+                title: title, buildID: requestID, tools: tools, accountID: accountID))
+            return try OpenCodeRequest.task(fromCreate: value, title: title, accountID: accountID, now: .now)
         }
     }
 
     func startAppBuild(_ task: AgentTask, instruction: String, app: MiniAppManifest?, source: String) async throws -> AgentTask {
         guard task.status == AgentTask.created else { return task }
-        return try await pausingAgentOnFailure {
-            let tools = try openCodeTools()
-            let accountID = try await accountID(of: task)
-            _ = try ExecutorClient.mcpToolValue(try await performAgent(tools.prompt, input: OpenCodeRequest.promptInput(
-                sessionID: task.threadID, message: buildPrompt(instruction: instruction, app: app, source: source),
-                tools: tools, accountID: accountID)))
-            var started = task
-            started.status = "running"
-            return started
-        }
+        let tools = try openCodeTools()
+        let accountID = try await accountID(of: task)
+        _ = try ExecutorClient.mcpToolValue(try await performAgent(tools.prompt, input: OpenCodeRequest.promptInput(
+            sessionID: task.threadID, message: buildPrompt(instruction: instruction, app: app, source: source),
+            tools: tools, accountID: accountID)))
+        var started = task
+        started.status = "running"
+        return started
     }
 
     private func buildPrompt(instruction: String, app: MiniAppManifest?, source: String) -> String {
         AgentBuildPrompt.prompt(instruction: instruction, app: app, slug: app.flatMap { slug(of: $0.id) }, source: source)
-    }
-
-    private func pausingAgentOnFailure(_ work: () async throws -> AgentTask) async throws -> AgentTask {
-        do {
-            let task = try await work()
-            agentPausedUntil = nil
-            return task
-        } catch {
-            if !(error is CancellationError), !TransientFailure.isTransient(error) { agentPausedUntil = .now.addingTimeInterval(10 * 60) }
-            throw error
-        }
     }
 
     private func accountID(of task: AgentTask) async throws -> String {
@@ -459,9 +441,9 @@ final class ExecutorService {
         }
     }
 
-    func endAppBuild(_ task: AgentTask, stop: Bool, reason: String?) {
+    func endAppBuild(_ task: AgentTask, stop: Bool) {
         var pending = cleanupStore.load().filter { $0.task.threadID != task.threadID }
-        pending.append(AgentCleanup(task: task, stop: stop, reason: reason))
+        pending.append(AgentCleanup(task: task, stop: stop))
         cleanupStore.save(pending)
         Task { await retryCleanups() }
     }
@@ -498,7 +480,7 @@ final class ExecutorService {
             switch task.codingAgent {
             case .t3Code:
                 stopPath = ExecutorConfig.Tool.t3ThreadInterrupt
-                stopInput = T3AppBuildRequest.interruptInput(threadID: task.threadID, accountID: accountID, reason: cleanup.reason)
+                stopInput = T3AppBuildRequest.interruptInput(threadID: task.threadID, accountID: accountID)
                 endPath = ExecutorConfig.Tool.t3ThreadOrganize
                 endInput = T3AppBuildRequest.archiveInput(threadID: task.threadID, accountID: accountID)
             case .openCode:
@@ -542,11 +524,6 @@ final class ExecutorService {
             needsSignIn = true
             throw ExecutorError.unauthorized
         }
-    }
-
-    func chatTools() -> ExecutorChatTools? {
-        guard isConnected else { return nil }
-        return ExecutorChatTools(caller: client, browser: browser, approve: approver)
     }
 
     func toolSearch() -> (any ExecutorBrowsing)? {
@@ -593,7 +570,6 @@ final class ExecutorService {
 struct AgentCleanup: Codable, Equatable, Sendable {
     var task: AgentTask
     var stop: Bool
-    var reason: String?
 }
 
 struct AgentCleanupStore {

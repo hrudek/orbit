@@ -113,7 +113,7 @@ enum OrbitPublishError: LocalizedError, Equatable {
         switch self {
         case .pending: "Not saved – retrying."
         case .changedElsewhere: "The app changed elsewhere. Your change is saved as a draft."
-        case .needsT3: "This app has server tools or its own files; T3 Code edits it."
+        case .needsT3: "This app has server tools or its own files; send the change to your coding agent."
         case .otherAccount: "This draft belongs to another Executor account."
         case .failed(let message): message
         }

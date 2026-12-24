@@ -169,7 +169,7 @@ struct BoardStore {
             return stored
         }
         if let data { defaults.set(data, forKey: Self.recoveryKey) }
-        let board = BoardState(favorites: AppPinStore(defaults: defaults).legacyFavorites(), apps: apps)
+        let board = BoardState(favorites: AppPins.favorites(in: defaults), apps: apps)
         save(board)
         return board
     }

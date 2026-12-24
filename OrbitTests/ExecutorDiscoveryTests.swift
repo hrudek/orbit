@@ -103,7 +103,7 @@ struct ExecutorDiscoveryTests {
         #expect(launch.input["input"]?["message"]?.string?.contains(#"skills({ app: "orbit", name: "orbit-app" })"#) == true)
         #expect(task.codingAgent == .t3Code)
         service.selectAccount("acc_b", for: .t3Code)
-        service.endAppBuild(task, stop: false, reason: nil)
+        service.endAppBuild(task, stop: false)
         await service.retryCleanups()
         let archive = try #require(client.executor.calls.last)
         #expect(archive.path == ExecutorConfig.Tool.t3ThreadOrganize)
@@ -122,7 +122,7 @@ struct ExecutorDiscoveryTests {
         let pending = AgentCleanupStore(defaults: defaults)
 
         client.executor.failures[ExecutorConfig.Tool.t3ThreadInterrupt] = .network("offline")
-        service.endAppBuild(task, stop: true, reason: nil)
+        service.endAppBuild(task, stop: true)
         #expect(pending.load().map(\.stop) == [true])
         await service.retryCleanups()
         #expect(pending.load().map(\.stop) == [true])
@@ -149,7 +149,7 @@ struct ExecutorDiscoveryTests {
         await service.detect()
         let task = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: UUID())
         client.executor.failures[ExecutorConfig.Tool.t3ThreadInterrupt] = .toolFailed("Upstream timed out")
-        service.endAppBuild(task, stop: true, reason: nil)
+        service.endAppBuild(task, stop: true)
         await service.retryCleanups()
         let pending = AgentCleanupStore(defaults: defaults)
         #expect(pending.load().map(\.stop) == [true])
@@ -166,7 +166,7 @@ struct ExecutorDiscoveryTests {
         await service.detect()
         let task = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: UUID())
         await service.disconnect()
-        service.endAppBuild(task, stop: true, reason: nil)
+        service.endAppBuild(task, stop: true)
         await service.retryCleanups()
         #expect(AgentCleanupStore(defaults: defaults).load().map(\.task) == [task])
     }
@@ -196,7 +196,7 @@ struct ExecutorDiscoveryTests {
         #expect(prompt.input["input"]?["body"]?["text"]?.string?.contains("orbit-app") == true)
         task = try await service.refreshAppBuild(task)
         #expect(task.status == "running")
-        service.endAppBuild(task, stop: false, reason: nil)
+        service.endAppBuild(task, stop: false)
         await service.retryCleanups()
         #expect(client.executor.calls.last?.path == "tools.opencode.session.remove")
         #expect(client.executor.calls.last?.input["input"] == ["path": ["sessionID": .string(session)]])
@@ -234,7 +234,7 @@ struct ExecutorDiscoveryTests {
         #expect(!service.accountsChecked)
     }
 
-    @MainActor @Test func buildsMayGoToTheAgentWhileTheAccountIsStillLookedUp() async {
+    @MainActor @Test func buildsWaitUntilTheAgentsAccountIsFound() async {
         let client = FakeExecutorBrowser([], search: Self.search(accounts: "service: acc_a (devbox)"))
         let gate = Gate()
         client.browser.beforeSearch = { await gate.wait() }
@@ -242,7 +242,7 @@ struct ExecutorDiscoveryTests {
         #expect(!service.canBuildWithAgent)
         let detection = Task { await service.detect() }
         while !service.isDetecting { await Task.yield() }
-        #expect(service.canBuildWithAgent)
+        #expect(!service.canBuildWithAgent)
         await gate.open()
         await detection.value
         #expect(service.canBuildWithAgent)
@@ -258,7 +258,7 @@ struct ExecutorDiscoveryTests {
             _ = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "", requestID: UUID())
         }
         #expect(client.executor.calls.filter { $0.path == ExecutorConfig.Tool.t3ThreadLaunch }.count == 1)
-        #expect(!service.canBuildWithAgent)
+        #expect(service.canBuildWithAgent)
     }
 
     @MainActor @Test func aFailedSyncSaysWhetherTheNetworkIsDown() async {

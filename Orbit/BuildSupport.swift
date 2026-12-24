@@ -28,7 +28,7 @@ extension OrbitModel {
             guard let self else { throw CancellationError() }
             return try makeGenerator()
         }
-        builds.movedToBackground = { [weak self] in self?.askForBuildNotificationsOnce() }
+        builds.enqueued = { [weak self] in self?.askForBuildNotificationsOnce() }
         if !demoMode {
             builds.agent = ExecutorAgentAppBuilds(executor: executor, manifest: { [weak self] id in self?.manifest(id: id) })
         }

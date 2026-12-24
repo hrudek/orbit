@@ -235,9 +235,9 @@ struct BriefScreen: View {
         Section {
             if !executor.isConnected {
                 NavigationLink(executor.needsSignIn ? "Sign In Again" : "Connect Executor", value: OrbitPage.setup(.executor))
-            } else if executor.discovery.isReady(agent) {
+            } else if executor.canBuildWithAgent {
                 Button("Send to \(agent.title)", systemImage: "paperplane") { confirmingAgent = true }
-                    .disabled(!executor.canBuildWithAgent || model.demoMode)
+                    .disabled(model.demoMode)
                     .confirmationDialog("Send to \(agent.title)?", isPresented: $confirmingAgent, titleVisibility: .visible) {
                         Button("Send") { send { model.builds.enqueueAgent($0, original: app) } }
                     } message: {
@@ -262,7 +262,7 @@ struct BriefScreen: View {
     }
 
     @ViewBuilder private var generator: some View {
-        if executor.isConnected, let provider = model.aiProvider, !(target.map(executor.needsAgent) ?? false) {
+        if executor.isConnected, let provider = model.aiProvider, canBuildInOrbit(with: provider) {
             Section {
                 DisclosureGroup("Build in Orbit", isExpanded: $showsGenerator) {
                     Text("\(provider.title) writes a simple app from Orbit’s components and publishes it to \(executor.organization ?? "Executor").")
@@ -271,15 +271,20 @@ struct BriefScreen: View {
                     Button("Build with \(provider.title)") {
                         do {
                             let generator = try model.makeGenerator()
-                            send { model.builds.enqueue($0, original: app, generator: generator, observer: nil) }
+                            send { model.builds.enqueue($0, original: app, generator: generator) }
                         } catch {
-                            failure = MiniAppComposer.message(for: error)
+                            failure = BuildStatusText.message(for: error)
                         }
                     }
                     .disabled(model.demoMode)
                 }
             }
         }
+    }
+
+    private func canBuildInOrbit(with provider: AIProviderKind) -> Bool {
+        guard let app else { return true }
+        return !executor.needsAgent(app.id) && (provider != .appleIntelligence || !(app.isWebApp || app.isWidgetOnly))
     }
 
     private func copy() {

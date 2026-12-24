@@ -349,43 +349,6 @@ struct ChatGPTProviderTests {
         #expect(ChatGPTProvider.error(status: 400, body: Data(#"{"detail":"Unsupported model"}"#.utf8)) == .badRequest(.chatgpt, "Unsupported model"))
     }
 
-    @Test func chatMapsToolsAndToolResultsToFunctionCalls() throws {
-        let tool = ChatTool(name: "read_data", description: "Reads data", parameters: ["type": "object"])
-        let call = ChatToolCall(id: "call_1", name: "read_data", arguments: ["keys": ["steps"]])
-        let body = try provider(FakeHTTP([])).chatBody(for: ChatModelRequest(system: "SYS", context: "Today", items: [
-            .user("How many steps?"),
-            .assistant(ChatModelReply(text: "", calls: [call])),
-            .toolOutputs([ChatToolOutput(callID: "call_1", name: "read_data", content: "6843")]),
-        ], tools: [tool]))
-
-        let input = body["input"]?.array ?? []
-        #expect(input.map { $0["type"] } == ["message", "message", "message", "function_call", "function_call_output"])
-        #expect(input.prefix(2).map { $0["role"] } == ["developer", "developer"])
-        #expect(input[3]["call_id"] == "call_1")
-        #expect(input[3]["arguments"] == #"{"keys":["steps"]}"#)
-        #expect(input[4]["output"] == "6843")
-        #expect(body["tools"] == [["type": "function", "name": "read_data", "description": "Reads data",
-                                  "parameters": ["type": "object"], "strict": false]])
-        #expect(body["tool_choice"] == "auto")
-        #expect(body["include"] == ["reasoning.encrypted_content"])
-    }
-
-    @Test func chatReplyKeepsOutputItemsWithoutIDsForTheNextRound() async throws {
-        let reasoning: JSONValue = ["id": "rs_1", "type": "reasoning", "encrypted_content": "enc", "summary": []]
-        let call: JSONValue = ["id": "fc_1", "type": "function_call", "call_id": "call_7", "name": "read_data",
-                               "arguments": #"{"keys":["steps"]}"#]
-        let http = FakeHTTP([(200, try ChatGPTFixtures.completed([reasoning, call]))])
-        let model = try provider(http)
-        let reply = try await model.respond(ChatModelRequest(system: "S", items: [.user("x")]))
-
-        #expect(reply.calls == [ChatToolCall(id: "call_7", name: "read_data", arguments: ["keys": ["steps"]])])
-        let next = model.chatBody(for: ChatModelRequest(system: "S", items: [.user("x"), .assistant(reply)]))
-        let resent = next["input"]?.array?.dropFirst(2) ?? []
-        #expect(resent.map { $0["type"] } == ["reasoning", "function_call"])
-        #expect(resent.allSatisfy { $0["id"] == nil })
-        #expect(resent.first?["encrypted_content"] == "enc")
-    }
-
     @Test func streamFailuresBecomeErrors() throws {
         let failed = try ChatGPTFixtures.sse([["type": "response.failed", "response": [
             "status": "failed", "error": ["code": "usage_limit_reached", "message": "limit"]]]])

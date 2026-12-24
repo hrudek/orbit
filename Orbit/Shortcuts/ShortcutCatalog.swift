@@ -131,18 +131,6 @@ enum ShortcutCatalog {
         entries.first { $0.id == id }
     }
 
-    static func entry(named text: String) -> ShortcutCatalogEntry? {
-        if let exact = entry(exactly: text) { return exact }
-        let query = key(text)
-        guard query.count >= 4 else { return nil }
-        let close = entries.filter { entry in
-            keys(entry).contains { name in
-                name.count >= 4 && (name.hasPrefix(query) || query.hasPrefix(name) || ShortcutMatching.similar(query, name))
-            }
-        }
-        return close.count == 1 ? close[0] : nil
-    }
-
     static func entry(exactly text: String) -> ShortcutCatalogEntry? {
         let query = key(text)
         guard !query.isEmpty else { return nil }
@@ -162,29 +150,11 @@ enum ShortcutCatalog {
         }
     }
 
-    static func closest(to text: String, limit: Int = 2) -> [String] {
-        let words = ShortcutMatching.words(text).filter { !ignored.contains($0) }
-        let queries = Set([words.joined()] + words).filter { $0.count >= 3 }
-        guard !queries.isEmpty else { return [] }
-        var found: [(name: String, distance: Int)] = []
-        for entry in entries {
-            var best: (name: String, distance: Int)?
-            for label in [entry.name] + entry.germanAliases + entry.aliases {
-                let name = key(label)
-                for query in queries {
-                    let distance = ShortcutMatching.distance(query, name)
-                    if distance <= 2, distance * 3 <= name.count, distance < (best?.distance ?? .max) {
-                        best = (label, distance)
-                    }
-                }
-            }
-            if let best { found.append(best) }
-        }
-        return found.sorted { $0.distance < $1.distance }.prefix(limit).map(\.name)
-    }
-
     static func key(_ text: String) -> String {
-        ShortcutMatching.words(text).filter { !ignored.contains($0) }.joined()
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .replacingOccurrences(of: "ß", with: "ss")
+            .split { !$0.isLetter && !$0.isNumber }
+            .map(String.init).filter { !ignored.contains($0) }.joined()
     }
 
     private static let ignored = Set(["app", "apps", "the", "a", "an", "my", "ios", "ipados", "iphone", "ipad"]).union(germanIgnored)

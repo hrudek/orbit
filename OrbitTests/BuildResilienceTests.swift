@@ -110,7 +110,7 @@ struct BuildResilienceTests {
         let t3 = FakeAgent()
         t3.refreshError = ExecutorError.network("The network connection was lost.")
         let queue = queue(t3)
-        let build = queue.enqueue(request("Build me a card game"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        let build = queue.enqueueAgent(request("Build me a card game"), original: nil)
         await wait { t3.refreshes >= 5 }
         #expect(build.state == .handedOff)
         #expect(build.notice?.contains("Can't reach T3 Code") == true)
@@ -128,7 +128,7 @@ struct BuildResilienceTests {
         let t3 = FakeAgent()
         t3.status = "failed"
         let queue = queue(t3)
-        let build = queue.enqueue(request("Build me a card game"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        let build = queue.enqueueAgent(request("Build me a card game"), original: nil)
         await wait { build.failure != nil }
         #expect(build.failure?.contains("reported the thread as failed") == true)
     }
@@ -137,7 +137,7 @@ struct BuildResilienceTests {
         let t3 = FakeAgent()
         t3.launchErrors = [URLError(.networkConnectionLost), ExecutorError.server(503)]
         let queue = queue(t3)
-        let build = queue.enqueue(request("Build me a card game"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        let build = queue.enqueueAgent(request("Build me a card game"), original: nil)
         await wait { build.agentTask != nil }
         #expect(build.route == .agent)
         #expect(t3.launched.count == 3)
@@ -149,7 +149,7 @@ struct BuildResilienceTests {
         let t3 = FakeAgent()
         let store = MemoryBuildStore()
         let first = queue(t3, store: store)
-        let build = first.enqueue(request("Build me a card game"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        let build = first.enqueueAgent(request("Build me a card game"), original: nil)
         await wait { store.records.first?.agentTask != nil }
         let record = try #require(store.records.first)
         #expect(record.id == build.id)
@@ -162,10 +162,10 @@ struct BuildResilienceTests {
         let recorder = Recorder()
         let second = queue(relaunched, store: store, recorder: recorder)
         second.restore()
-        let restored = try #require(second.background.first)
+        let restored = try #require(second.builds.first)
         #expect(restored.id == build.id)
         #expect(restored.state == .handedOff)
-        #expect(restored.decision?.reason == .restored)
+        #expect(restored.route == .agent)
         relaunched.publishes = try app()
         await wait { restored.state == .done }
         #expect(restored.state == .done)
@@ -194,7 +194,7 @@ struct BuildResilienceTests {
         agent.status = "failed"
         let store = MemoryBuildStore()
         let queue = queue(agent, store: store)
-        let build = queue.enqueue(request("Build me a card game"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        let build = queue.enqueueAgent(request("Build me a card game"), original: nil)
         await wait { build.failure != nil }
         agent.status = "running"
         queue.retry(build)
@@ -212,7 +212,7 @@ struct BuildResilienceTests {
         agent.startGate = gate
         let store = MemoryBuildStore()
         let first = queue(agent, store: store)
-        let build = first.enqueue(request("Build me a card game"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        let build = first.enqueueAgent(request("Build me a card game"), original: nil)
         #expect(store.records.map(\.id) == [build.id])
         await wait { store.records.first?.agentTask != nil }
         let record = try #require(store.records.first)
@@ -245,7 +245,7 @@ struct BuildResilienceTests {
         t3.status = "failed"
         let recorder = Recorder()
         let queue = queue(t3, recorder: recorder)
-        let build = queue.enqueue(request("Build me a card game"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        let build = queue.enqueueAgent(request("Build me a card game"), original: nil)
         await wait { build.failure != nil }
         t3.synced = try app()
         await queue.checkArrivals()
@@ -259,7 +259,7 @@ struct BuildResilienceTests {
         t3.refreshError = URLError(.timedOut)
         let queue = queue(t3)
         queue.agentPollInterval = .seconds(60)
-        let build = queue.enqueue(request("Build me a card game"), original: nil, generator: generator(FakeProvider([])), observer: nil)
+        let build = queue.enqueueAgent(request("Build me a card game"), original: nil)
         await wait { build.agentTask != nil }
         t3.synced = try app()
         await queue.checkArrivals()
@@ -274,7 +274,7 @@ struct BuildResilienceTests {
         queue.isAppActive = { recorder.active }
         let provider = FakeProvider([AIFixtures.manifestJSON])
         provider.errors = [URLError(.networkConnectionLost)]
-        let build = queue.enqueue(request("A greeting"), original: nil, generator: generator(provider), observer: nil)
+        let build = queue.enqueue(request("A greeting"), original: nil, generator: generator(provider))
         await wait { build.state == .paused }
         #expect(build.state == .paused)
         #expect(build.failure == nil)
@@ -293,7 +293,7 @@ struct BuildResilienceTests {
         let queue = queue(recorder: recorder)
         let provider = FakeProvider([AIFixtures.manifestJSON])
         provider.errors = [AIError.network("lost"), URLError(.timedOut)]
-        let build = queue.enqueue(request("A greeting"), original: nil, generator: generator(provider), observer: nil)
+        let build = queue.enqueue(request("A greeting"), original: nil, generator: generator(provider))
         await wait { build.state == .done }
         #expect(build.state == .done)
         #expect(provider.conversations.count == 3)
@@ -304,7 +304,7 @@ struct BuildResilienceTests {
         queue.maxRetries = 1
         let provider = FakeProvider([])
         provider.errors = [AIError.network("lost"), AIError.network("lost again")]
-        let build = queue.enqueue(request("A greeting"), original: nil, generator: generator(provider), observer: nil)
+        let build = queue.enqueue(request("A greeting"), original: nil, generator: generator(provider))
         await wait { build.failure != nil }
         #expect(build.failure?.hasPrefix("Writing the app failed:") == true)
     }
@@ -314,7 +314,7 @@ struct BuildResilienceTests {
         let queue = queue(recorder: recorder)
         let slow = FakeProvider([AIFixtures.manifestJSON])
         slow.delay = .seconds(30)
-        let build = queue.enqueue(request("A greeting"), original: nil, generator: generator(slow), observer: nil)
+        let build = queue.enqueue(request("A greeting"), original: nil, generator: generator(slow))
         #expect(build.state == .writing)
         await wait { recorder.expire != nil }
         recorder.expire?()
@@ -332,9 +332,8 @@ struct BuildResilienceTests {
         let queue = queue(store: store)
         queue.makeGenerator = { generator(FakeProvider([AIFixtures.manifestJSON])) }
         queue.restore()
-        let build = try #require(queue.background.first)
+        let build = try #require(queue.builds.first)
         #expect(build.state == .paused)
-        #expect(BuildStatusText.pillDetail(for: build.state) == "· paused – tap to resume")
         queue.becameActive()
         await wait { build.state == .done }
         #expect(build.state == .done)

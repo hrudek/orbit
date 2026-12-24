@@ -137,13 +137,13 @@ struct BoardStateTests {
     @Test func oldPinsBecomeFavoritesOnceAndStayUntouched() throws {
         let defaults = BoardFixtures.defaults()
         let legacy = Data(#"{"dock":["miniapp:steps","broken",7,"shortcut:steps","miniapp:gone"],"sidebar":["miniapp:steps","miniapp:face","miniapp:sleep"]}"#.utf8)
-        defaults.set(legacy, forKey: AppPinStore.key)
+        defaults.set(legacy, forKey: AppPins.key)
         let apps = [try app("steps"), try app("sleep"), try app("face", .accessoryCircular, widgetOnly: true)]
         let store = BoardStore(defaults: defaults)
         var board = store.load(apps: apps)
         #expect(board.favorites == [.miniApp("steps"), .shortcut("steps"), .miniApp("gone"), .miniApp("sleep")])
         #expect(board.unseen.isEmpty)
-        #expect(defaults.data(forKey: AppPinStore.key) == legacy)
+        #expect(defaults.data(forKey: AppPins.key) == legacy)
         board.favorites = []
         store.save(board)
         #expect(store.load(apps: apps).favorites.isEmpty)

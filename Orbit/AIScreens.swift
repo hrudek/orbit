@@ -327,7 +327,7 @@ struct AIProviderScreen: View {
             try change()
             message = nil
         } catch {
-            message = MiniAppComposer.message(for: error)
+            message = BuildStatusText.message(for: error)
         }
         masked = model.apiKeys.maskedKey(for: kind)
         test = .idle
@@ -341,7 +341,7 @@ struct AIProviderScreen: View {
                 try await model.makeProvider(kind).testConnection()
                 test = .passed
             } catch {
-                test = .failed(MiniAppComposer.message(for: error))
+                test = .failed(BuildStatusText.message(for: error))
             }
             reloadSignIn()
         }
@@ -446,7 +446,7 @@ private struct ChatGPTSignInRows: View {
             } catch is CancellationError {
                 phase = .idle
             } catch {
-                phase = .failed(MiniAppComposer.message(for: error))
+                phase = .failed(BuildStatusText.message(for: error))
             }
         }
     }

@@ -752,7 +752,7 @@ struct LegacyWipeTests {
         for item in LegacyWipe.applicationSupportItems { try Data("x".utf8).write(to: support.appending(path: item)) }
         for item in LegacyWipe.appGroupItems { try Data("x".utf8).write(to: group.appending(path: item)) }
         let defaults = try #require(UserDefaults(suiteName: "wipe-\(UUID())"))
-        AppPinStore(defaults: defaults).save(AppPins(dock: [.miniApp("steps"), .shortcut("maps"), .miniApp(orbitID)]))
+        defaults.set(try JSONEncoder().encode(AppPins(dock: [.miniApp("steps"), .shortcut("maps"), .miniApp(orbitID)])), forKey: AppPins.key)
         let wipe = LegacyWipe(miniApps: phone.store.manifests, installed: phone.store, applicationSupport: support, appGroup: group,
                               defaults: defaults)
 
@@ -760,7 +760,7 @@ struct LegacyWipeTests {
         #expect(phone.store.manifests.all().map(\.id) == [orbitID])
         for item in LegacyWipe.applicationSupportItems { #expect(!FileManager.default.fileExists(atPath: support.appending(path: item).path)) }
         for item in LegacyWipe.appGroupItems { #expect(!FileManager.default.fileExists(atPath: group.appending(path: item).path)) }
-        #expect(AppPinStore(defaults: defaults).load(migrating: []).dock == [.shortcut("maps"), .miniApp(orbitID)])
+        #expect(AppPins.favorites(in: defaults) == [.shortcut("maps"), .miniApp(orbitID)])
 
         try phone.store.manifests.save(Fixtures.stepsManifest())
         #expect(!wipe.run())

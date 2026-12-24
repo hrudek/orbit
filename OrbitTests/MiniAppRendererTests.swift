@@ -40,6 +40,27 @@ struct MiniAppRendererTests {
     }
 
     #if os(iOS)
+    @Test func aTapInAWidgetDrawnByTheAppRunsThroughTheHandler() throws {
+        let node = try JSONDecoder().decode(MiniAppNode.self, from: Data(#"{"type": "text", "text": "Calendar", "link": "calshow:1"}"#.utf8))
+        var taps: [MiniAppTap] = []
+        let view = NodeView(node: node, context: DataContext(snapshot: DataSnapshot(points: [:])))
+            .environment(\.miniAppOpensLinks, true)
+            .environment(\.miniAppTapHandler, MiniAppTapHandler { taps.append($0) })
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+        window.rootViewController = UIHostingController(rootView: view)
+        window.isHidden = false
+        window.layoutIfNeeded()
+        let button = try #require(Self.button(in: window))
+        #expect(button.accessibilityActivate())
+        #expect(taps == [.open(try #require(URL(string: "calshow:1")))])
+    }
+
+    private static func button(in element: NSObject) -> NSObject? {
+        if element.accessibilityTraits.contains(.button) { return element }
+        let children = (element.accessibilityElements as? [NSObject] ?? []) + ((element as? UIView)?.subviews ?? [])
+        return children.lazy.compactMap(button).first
+    }
+
     @Test func widgetLinksOpenThemselvesNotOrbit() async throws {
         let calendar = try #require(URL(string: "calshow:819102615"))
         #expect(OpenLinkIntent.openAppWhenRun == false)

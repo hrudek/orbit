@@ -41,8 +41,6 @@ enum AgentBuildPrompt {
         """)
         return parts.joined(separator: "\n\n")
     }
-
-    static let switchedToOrbitReason = "The owner built the app in Orbit instead."
 }
 
 enum T3AppBuildRequest {
@@ -63,10 +61,8 @@ enum T3AppBuildRequest {
         wrap(["threadId": .string(threadID), "limit": 1], accountID: accountID)
     }
 
-    static func interruptInput(threadID: String, accountID: String, reason: String?) -> JSONValue {
-        var input: [String: JSONValue] = ["threadId": .string(threadID), "stop": true]
-        if let reason { input["reason"] = .string(reason) }
-        return wrap(.object(input), accountID: accountID)
+    static func interruptInput(threadID: String, accountID: String) -> JSONValue {
+        wrap(["threadId": .string(threadID), "stop": true], accountID: accountID)
     }
 
     static func archiveInput(threadID: String, accountID: String) -> JSONValue {
@@ -182,14 +178,12 @@ enum OpenCodeRequest {
 @MainActor
 protocol AgentAppBuilding: AnyObject {
     var agent: CodingAgent { get }
-    var isAvailable: Bool { get }
-    func isBuiltByAgent(_ appID: String) -> Bool
     func create(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> AgentTask
     func start(_ task: AgentTask, request: MiniAppRequest, source: String) async throws -> AgentTask
     func refresh(_ task: AgentTask) async throws -> AgentTask
     func published(source: String) async -> MiniAppManifest?
     func arrived(source: String) -> MiniAppManifest?
-    func end(_ task: AgentTask, stop: Bool, reason: String?)
+    func end(_ task: AgentTask, stop: Bool)
 }
 
 @MainActor
@@ -203,12 +197,6 @@ final class ExecutorAgentAppBuilds: AgentAppBuilding {
     }
 
     var agent: CodingAgent { executor.codingAgent }
-
-    var isAvailable: Bool { executor.canBuildWithAgent }
-
-    func isBuiltByAgent(_ appID: String) -> Bool {
-        executor.needsAgent(appID)
-    }
 
     func create(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> AgentTask {
         try await executor.createAppBuild(instruction: request.instruction, app: request.current, source: source, requestID: requestID)
@@ -231,7 +219,7 @@ final class ExecutorAgentAppBuilds: AgentAppBuilding {
         executor.appID(builtBy: source).flatMap(manifest)
     }
 
-    func end(_ task: AgentTask, stop: Bool, reason: String?) {
-        executor.endAppBuild(task, stop: stop, reason: reason)
+    func end(_ task: AgentTask, stop: Bool) {
+        executor.endAppBuild(task, stop: stop)
     }
 }
