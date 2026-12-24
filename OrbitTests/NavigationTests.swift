@@ -123,6 +123,9 @@ struct NavigationTests {
 
     @Test func rejectsUnknownLinks() {
         #expect(OrbitRoute(url: URL(string: "https://miniapp/steps")!) == nil)
+        for route in ["miniapp/steps/extra", "widgets/steps/extra", "app/steps/extra", "miniapp/-bad", "widgets/Bad%20ID"] {
+            #expect(OrbitRoute(route: route) == nil, "\(route)")
+        }
         #expect(OrbitRoute(route: "miniapp") == nil)
         #expect(OrbitRoute(route: "settings/steps") == nil)
         #expect(OrbitRoute(route: "watch/steps") == nil)

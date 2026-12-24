@@ -73,7 +73,7 @@ private struct StandaloneApp: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { RunnerControls(app: app, close: close) }
         }
-        .modifier(ExecutorApprovalAlert(executor: model.executor, active: true))
+        .modifier(ExecutorApprovalAlert(executor: model.executor, active: !model.actions.isAsking))
         .tint(.orbitInk)
         .accessibilityAction(.escape, close)
     }

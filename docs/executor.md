@@ -1,7 +1,7 @@
 # Executor
 
 Orbit connects to [Executor](https://executor.sh) under **Settings › Executor** (`orbit://executor`).
-Every Orbit app is its own Executor app (`Orbit · <Name>`, slug `orbit-…`); Executor's `orbit` app checks their
+Every synced app is its own Executor app (`Orbit · <Name>`, slug `orbit-…`); Executor's `orbit` app checks their
 packages with `orbit.validate`, and a coding agent app (`t3-code` or `opencode`) builds the ideas you send it.
 Apps added from a JSON file (`local-<uuid>`) live only on the phone; sync never touches or uploads them.
 The client contract (endpoints, ids, responses) is `integrations/executor-orbit/IOS-CLIENT.md`.

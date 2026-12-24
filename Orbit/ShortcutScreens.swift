@@ -169,7 +169,7 @@ struct ShortcutEditor: View {
                 Toggle(Self.toggleTitle(knownArtwork), isOn: $showsAppIcon)
             }
             Button("Find App Store Icon…", systemImage: "magnifyingglass") { findingIcon = true }
-                .sheet(isPresented: $findingIcon) {
+                .navigationDestination(isPresented: $findingIcon) {
                     AppIconSearch(query: name, search: searchAppIcons) { app in
                         appStoreID = app?.trackId
                         showsAppIcon = app != nil
@@ -285,55 +285,48 @@ struct AppIconSearch: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    TextField("App name", text: $query)
-                        .autocorrectionDisabled()
-                        .submitLabel(.search)
-                        .onSubmit(run)
+        List {
+            Section {
+                TextField("App name", text: $query)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .onSubmit(run)
+            }
+            Section {
+                if searching {
+                    Label { Text("Searching App Store …") } icon: { ProgressView() }
+                        .foregroundStyle(.secondary)
+                } else if let failure {
+                    Text(failure)
+                        .foregroundStyle(.secondary)
+                    Button("Retry", systemImage: "arrow.clockwise", action: run)
+                } else if results?.isEmpty == true, let searched {
+                    Text("No apps found for “\(searched)”.")
+                        .foregroundStyle(.secondary)
                 }
-                Section {
-                    if searching {
-                        Label { Text("Searching App Store …") } icon: { ProgressView() }
-                            .foregroundStyle(.secondary)
-                    } else if let failure {
-                        Text(failure)
-                            .foregroundStyle(.secondary)
-                        Button("Retry", systemImage: "arrow.clockwise", action: run)
-                    } else if results?.isEmpty == true, let searched {
-                        Text("No apps found for “\(searched)”.")
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(results ?? [], id: \.trackId) { app in
-                        Button {
-                            choose(app)
-                            dismiss()
-                        } label: {
-                            AppStoreResultRow(app: app)
-                        }
-                        .foregroundStyle(.primary)
-                    }
-                } footer: {
-                    Text("Searches the App Store for the name above. Pick the app whose icon this shortcut shows.")
-                }
-                Section {
-                    Button("No App Icon", role: .destructive) {
-                        choose(nil)
+                ForEach(results ?? [], id: \.trackId) { app in
+                    Button {
+                        choose(app)
                         dismiss()
+                    } label: {
+                        AppStoreResultRow(app: app)
                     }
+                    .foregroundStyle(.primary)
+                }
+            } footer: {
+                Text("Searches the App Store for the name above. Pick the app whose icon this shortcut shows.")
+            }
+            Section {
+                Button("No App Icon", role: .destructive) {
+                    choose(nil)
+                    dismiss()
                 }
             }
-            .navigationTitle("App Store Icon")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
-            .onAppear(perform: run)
-            .onDisappear { running?.cancel() }
         }
+        .navigationTitle("App Store Icon")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear(perform: run)
+        .onDisappear { running?.cancel() }
     }
 
     private func run() {

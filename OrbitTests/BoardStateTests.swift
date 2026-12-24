@@ -179,4 +179,24 @@ struct BoardLayoutTests {
         let layout = BoardLayout(width: 1000, accessibility: true)
         #expect(layout.columns == 1 && layout.single)
     }
+
+    @Test func tapTargetsGrowWhereThereIsRoomAndNeverOverlap() {
+        let bounds = CGRect(x: 0, y: 0, width: 364, height: 170)
+        let alone = TapTargets.enlarged([CGRect(x: 100, y: 60, width: 30, height: 20)], in: bounds)
+        #expect(alone == [CGRect(x: 93, y: 48, width: 44, height: 44)])
+        let corner = TapTargets.enlarged([CGRect(x: 16, y: 0, width: 200, height: 20)], in: bounds)
+        #expect(corner == [CGRect(x: 16, y: 0, width: 200, height: 44)])
+        let rows = (0..<5).map { CGRect(x: 16, y: 16 + CGFloat($0) * 22, width: 200, height: 20) }
+        let targets = TapTargets.enlarged(rows + [CGRect(x: 230, y: 20, width: 20, height: 20)], in: bounds)
+        for (index, target) in targets.enumerated() {
+            #expect(bounds.contains(target))
+            for other in targets.dropFirst(index + 1) { #expect(target.intersection(other).width * target.intersection(other).height == 0) }
+        }
+        #expect(targets[1].height == 22 && targets[4].height == 44)
+    }
+
+    @Test func aGlyphHasOneColorForBothAppearances() {
+        #expect(!IconGlyph.isDark(onLuminances: [0.13, 0.2]))
+        #expect(IconGlyph.isDark(onLuminances: [0.42, 0.45]))
+    }
 }

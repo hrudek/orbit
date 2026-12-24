@@ -13,14 +13,30 @@ final class Navigator {
         var id: Self { self }
     }
 
-    enum Editor: Identifiable {
+    enum Panel: Identifiable {
         case board
         case shortcut(AppShortcut?)
+        case settings(MiniAppManifest), grants(MiniAppManifest), versions(MiniAppManifest), homeScreen(MiniAppManifest)
+        case shareLogs(URL)
+        case analyzeLogs(LogExport)
 
         var id: String {
             switch self {
             case .board: "board"
             case .shortcut(let shortcut): "shortcut:\(shortcut?.id ?? "")"
+            case .settings(let app): "settings:\(app.id)"
+            case .grants(let app): "grants:\(app.id)"
+            case .versions(let app): "versions:\(app.id)"
+            case .homeScreen(let app): "homeScreen:\(app.id)"
+            case .shareLogs: "shareLogs"
+            case .analyzeLogs: "analyzeLogs"
+            }
+        }
+
+        var holdsChanges: Bool {
+            switch self {
+            case .board, .shortcut: true
+            default: false
             }
         }
     }
@@ -44,7 +60,7 @@ final class Navigator {
     var query = ""
 
     var sheet: Sheet?
-    var editor: Editor?
+    var panel: Panel?
     var running: Running?
     var notice: String?
 
@@ -63,8 +79,6 @@ final class Navigator {
     var front: Host {
         sheet != nil ? .sheet : running != nil ? .runner : .root
     }
-
-    // MARK: Opening
 
     func launch(_ item: LauncherApp, from source: String? = nil, model: OrbitModel, openURL: OpenURLAction) {
         switch item {
@@ -128,7 +142,7 @@ final class Navigator {
     }
 
     func addShortcut() {
-        next = Next(closesApp: false) { self.editor = .shortcut(nil) }
+        next = Next(closesApp: false) { self.panel = .shortcut(nil) }
         sheet = nil
     }
 
@@ -143,10 +157,12 @@ final class Navigator {
         self.sheet = nil
     }
 
-    // MARK: Links
-
     func open(_ route: OrbitRoute, model: OrbitModel) {
-        guard editor == nil else { return next = Next { self.open(route, model: model) } }
+        if let open = panel {
+            next = Next { self.open(route, model: model) }
+            if !open.holdsChanges { panel = nil }
+            return
+        }
         switch route.destination {
         case .board:
             afterClosing {
@@ -165,8 +181,6 @@ final class Navigator {
         }
     }
 
-    // MARK: Presentation
-
     /// SwiftUI drops a presentation that starts while another one closes, so the action waits for the dismissal.
     private func afterClosing(_ action: @escaping () -> Void) {
         guard sheet != nil || running != nil else { return action() }
@@ -178,15 +192,15 @@ final class Navigator {
         if next?.closesApp == true, running != nil { running = nil } else { runNext() }
     }
 
-    func showLibraryAfterEditor() {
+    func showLibraryAfterPanel() {
         next = next ?? Next { self.showLibrary() }
     }
 
-    func addAfterEditor() {
+    func addAfterPanel() {
         next = next ?? Next { self.add() }
     }
 
-    func editorClosed() {
+    func panelClosed() {
         runNext()
     }
 

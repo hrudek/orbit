@@ -6,6 +6,7 @@ struct BoardEditor: View {
     @State private var draft: BoardState
     @State private var path: [Choice] = []
     @State private var confirmingReset = false
+    @State private var confirmingAdd = false
     @Environment(Navigator.self) private var navigator
     @Environment(\.dismiss) private var dismiss
 
@@ -119,13 +120,18 @@ struct BoardEditor: View {
                 Text("Your apps don’t include Board widgets yet.")
                     .foregroundStyle(.secondary)
                 Button("Add App", systemImage: "plus") {
-                    navigator.addAfterEditor()
-                    dismiss()
+                    if draft != original { confirmingAdd = true } else { addApp() }
                 }
+                .asksToDiscard(isPresented: $confirmingAdd, discard: addApp)
             }
         } header: {
             Text("Widgets")
         }
+    }
+
+    private func addApp() {
+        navigator.addAfterPanel()
+        dismiss()
     }
 
     private var favoriteChoices: some View {
@@ -189,14 +195,18 @@ struct CancelEditing: ToolbarContent {
             Button(role: .cancel) {
                 if dirty { asking = true } else { dismiss() }
             }
-            .confirmationDialog("Discard your changes?", isPresented: $asking, titleVisibility: .visible) {
-                Button("Discard Changes", role: .destructive) { dismiss() }
-            }
+            .asksToDiscard(isPresented: $asking) { dismiss() }
         }
     }
 }
 
 extension View {
+    func asksToDiscard(isPresented: Binding<Bool>, discard: @escaping () -> Void) -> some View {
+        confirmationDialog("Discard your changes?", isPresented: isPresented, titleVisibility: .visible) {
+            Button("Discard Changes", role: .destructive, action: discard)
+        }
+    }
+
     /// SwiftUI shows this dialog only for a swipe, not for `dismiss()`; `CancelEditing` covers the button.
     func confirmsDiscarding(_ dirty: Bool, discard: @escaping () -> Void) -> some View {
         dismissalConfirmationDialog("Discard your changes?", shouldPresent: dirty) {

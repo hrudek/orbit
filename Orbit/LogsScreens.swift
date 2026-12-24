@@ -10,8 +10,7 @@ struct LogsScreen: View {
     @State private var selection = Set<OrbitLogEntry.ID>()
     @State private var editMode = EditMode.inactive
     @State private var importing = false
-    @State private var shared: SharedFile?
-    @State private var analysisExport: PendingExport?
+    @Environment(Navigator.self) private var navigator
     @State private var clipboardHandoff: ClipboardHandoff?
     @State private var confirmClear = false
     @State private var toast: LogToast?
@@ -87,12 +86,6 @@ struct LogsScreen: View {
             if case .success(let urls) = result {
                 Task { await logs.importFiles(urls) }
             }
-        }
-        .sheet(item: $shared) { file in
-            ShareSheet(url: file.url)
-        }
-        .sheet(item: $analysisExport) { pending in
-            LogAnalysisSheet(model: model, export: pending.export)
         }
         .alert("Logs copied", isPresented: Binding { clipboardHandoff != nil } set: { if !$0 { clipboardHandoff = nil } },
                presenting: clipboardHandoff) { handoff in
@@ -223,7 +216,7 @@ struct LogsScreen: View {
                     UIPasteboard.general.string = export().render(.text, maxBytes: LogHandoff.clipboardLimit).text
                     share(.text)
                 }
-                Button("Summarize in Orbit", systemImage: "text.magnifyingglass") { analysisExport = PendingExport(export: export()) }
+                Button("Summarize in Orbit", systemImage: "text.magnifyingglass") { navigator.panel = .analyzeLogs(export()) }
             }
         }
         .disabled(chosen.isEmpty)
@@ -251,7 +244,7 @@ struct LogsScreen: View {
         let url = FileManager.default.temporaryDirectory.appending(path: export.fileName(format))
         do {
             try export.render(format).data.write(to: url, options: .atomic)
-            shared = SharedFile(url: url)
+            navigator.panel = .shareLogs(url)
         } catch {
             OrbitLog(source: .app, category: "logs").error("Writing the export failed: \(error.localizedDescription)")
             exportFailure = ExportFailure(format: format, message: error.localizedDescription)
@@ -268,16 +261,6 @@ struct LogsScreen: View {
             clipboardHandoff = ClipboardHandoff(app: app, url: url)
         }
     }
-}
-
-private struct SharedFile: Identifiable {
-    let url: URL
-    var id: URL { url }
-}
-
-private struct PendingExport: Identifiable {
-    let id = UUID()
-    let export: LogExport
 }
 
 private struct OpenFailure {
@@ -576,7 +559,7 @@ struct TextFileView: View {
     }
 }
 
-private struct ShareSheet: UIViewControllerRepresentable {
+struct ShareSheet: UIViewControllerRepresentable {
     let url: URL
 
     func makeUIViewController(context: Context) -> UIActivityViewController {

@@ -3,18 +3,11 @@ import SwiftUI
 struct AppInfoScreen: View {
     let id: String
     let model: OrbitModel
-    @State private var sheet: InfoSheet?
     @State private var confirmingDelete = false
     @State private var deleting = false
     @State private var failure: String?
     @Environment(Navigator.self) private var navigator
     @Environment(\.dismiss) private var dismiss
-
-    private enum InfoSheet: String, Identifiable {
-        case settings, grants, versions, homeScreen
-
-        var id: Self { self }
-    }
 
     var body: some View {
         if let app = model.manifest(id: id) {
@@ -30,14 +23,6 @@ struct AppInfoScreen: View {
             }
             .navigationTitle("App Info")
             .toolbarTitleDisplayMode(.inline)
-            .sheet(item: $sheet) { sheet in
-                switch sheet {
-                case .settings: MiniAppSettingsSheet(app: app, settings: model.settings[id] ?? MiniAppSettings()) { model.saveSettings($0, for: id) }
-                case .grants: MiniAppGrantsSheet(app: app, runner: model.actions)
-                case .versions: AppVersionsSheet(app: app, executor: model.executor)
-                case .homeScreen: HomeScreenSheet(app: app)
-                }
-            }
             .alert("Couldn’t delete “\(app.name)”", isPresented: Binding { failure != nil } set: { if !$0 { failure = nil } }) {
                 Button("Retry") { delete() }
                 Button("Cancel", role: .cancel) {}
@@ -103,7 +88,7 @@ struct AppInfoScreen: View {
                 }
             }
             if !app.isWidgetOnly {
-                Button("Add to Home Screen", systemImage: "plus.app") { sheet = .homeScreen }
+                Button("Add to Home Screen", systemImage: "plus.app") { navigator.panel = .homeScreen(app) }
             }
         }
     }
@@ -112,7 +97,7 @@ struct AppInfoScreen: View {
         if app.hasSettings || !app.permissions.isEmpty || !app.actionIDs.isEmpty {
             Section {
                 if app.hasSettings {
-                    Button("App Settings", systemImage: "gearshape") { sheet = .settings }
+                    Button("App Settings", systemImage: "gearshape") { navigator.panel = .settings(app) }
                 }
                 if !app.permissions.isEmpty {
                     NavigationLink(value: OrbitPage.setup(.permissions)) {
@@ -124,7 +109,7 @@ struct AppInfoScreen: View {
                     }
                 }
                 if !app.actionIDs.isEmpty {
-                    Button("Action Permissions", systemImage: "checkmark.shield") { sheet = .grants }
+                    Button("Action Permissions", systemImage: "checkmark.shield") { navigator.panel = .grants(app) }
                 }
             }
         }
@@ -134,7 +119,7 @@ struct AppInfoScreen: View {
         Section {
             if !model.isLocal(id) {
                 Button("Change App", systemImage: "wand.and.outline") { navigator.add([.describe(id)]) }
-                Button("Versions", systemImage: "clock.arrow.circlepath") { sheet = .versions }
+                Button("Versions", systemImage: "clock.arrow.circlepath") { navigator.panel = .versions(app) }
                 if let slug = model.executor.slug(of: id) {
                     LabeledContent {
                         Text(slug).textSelection(.enabled)

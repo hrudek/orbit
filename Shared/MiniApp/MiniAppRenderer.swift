@@ -482,7 +482,7 @@ private struct NodeModifiers: ViewModifier {
                 }
             }
             .foregroundStyle(optional: node.color?.color(tint: tint))
-            .contentShape(for: tap)
+            .modifier(TapArea(tap: tap))
             .offset(x: CGFloat(node.offset?.x ?? 0), y: CGFloat(node.offset?.y ?? 0))
             .opacity(node.opacity ?? 1)
             .modifier(TapModifier(tap: tap))
@@ -567,6 +567,45 @@ extension EnvironmentValues {
 
 struct MiniAppTapHandler {
     let run: @MainActor (MiniAppTap) -> Void
+    var outsets: [UUID: EdgeInsets] = [:]
+    static let space = "miniAppTaps"
+}
+
+struct MiniAppTapFrames: PreferenceKey {
+    static let defaultValue: [UUID: CGRect] = [:]
+
+    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+private struct TapArea: ViewModifier {
+    let tap: MiniAppTap?
+    @State private var id = UUID()
+    @Environment(\.miniAppTapHandler) private var handler
+
+    func body(content: Content) -> some View {
+        if tap != nil, let handler {
+            content
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: MiniAppTapFrames.self, value: [id: proxy.frame(in: .named(MiniAppTapHandler.space))])
+                    }
+                }
+                .contentShape([.interaction, .accessibility], OutsetRectangle(outsets: handler.outsets[id] ?? EdgeInsets()))
+        } else {
+            content.contentShape(for: tap)
+        }
+    }
+}
+
+private struct OutsetRectangle: Shape {
+    let outsets: EdgeInsets
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX - outsets.leading, y: rect.minY - outsets.top,
+                    width: rect.width + outsets.leading + outsets.trailing, height: rect.height + outsets.top + outsets.bottom))
+    }
 }
 
 private struct TapModifier: ViewModifier {

@@ -4,7 +4,6 @@ import UIKit
 struct AppRunner: View {
     let id: String
     let model: OrbitModel
-    @State private var settingsShown = false
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
@@ -17,12 +16,6 @@ struct AppRunner: View {
                 .orbitPages(model)
         }
         .accessibilityAction(.escape, close)
-        .sheet(isPresented: $settingsShown) {
-            if let app = model.manifest(id: id) {
-                MiniAppSettingsSheet(app: app, settings: model.settings[id] ?? MiniAppSettings()) { model.saveSettings($0, for: id) }
-            }
-        }
-        .onAppear { if model.manifest(id: id) != nil { model.updateBoard { $0.launched(.miniApp(id)) } } }
     }
 
     private func close() {
@@ -39,7 +32,7 @@ struct AppRunner: View {
                     Button("Widgets", systemImage: "square.grid.2x2") { navigator.runnerPath.append(.widgets(id)) }
                 }
                 if app.hasSettings {
-                    Button("App Settings", systemImage: "gearshape") { settingsShown = true }
+                    Button("App Settings", systemImage: "gearshape") { navigator.panel = .settings(app) }
                 }
                 if !model.isLocal(id) {
                     Button("Change App", systemImage: "wand.and.outline") { navigator.add([.describe(id)]) }
@@ -73,6 +66,13 @@ struct RunningApp: View {
     let close: () -> Void
 
     var body: some View {
+        content
+            .onChange(of: app?.id, initial: true) { _, id in
+                if let id { model.opened(id) }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
         if let app, !app.isWidgetOnly {
             if app.isWebApp {
                 WebAppView(app: app, executor: model.executor, health: model, close: close)

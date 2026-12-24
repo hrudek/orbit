@@ -48,7 +48,7 @@ struct BoardScreen: View {
             RootToolbar(navigator: navigator)
             if !content.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Edit Board", systemImage: "slider.horizontal.3") { navigator.editor = .board }
+                    Button("Edit Board", systemImage: "slider.horizontal.3") { navigator.panel = .board }
                 }
             }
         }
@@ -90,7 +90,7 @@ struct BoardScreen: View {
             Task {
                 do {
                     try await ReminderToggle.shared.tap(id: id, due: due, completed: completed)
-                    await model.systemData.refresh()
+                    await model.systemData.refreshReminders()
                     WidgetCenter.shared.reloadAllTimelines()
                 } catch {
                     tapFailure = error.localizedDescription
@@ -191,7 +191,7 @@ struct ItemMenu: View {
         case .miniApp(let app):
             Button("App Info", systemImage: "info.circle") { navigator.show(.info(app.id), in: navigator.tab) }
         case .shortcut(let shortcut):
-            Button("Edit Shortcut", systemImage: "pencil") { navigator.editor = .shortcut(shortcut) }
+            Button("Edit Shortcut", systemImage: "pencil") { navigator.panel = .shortcut(shortcut) }
         }
         if !item.isWidgetOnly { FavoriteButton(ref: item.ref, model: model) }
     }
@@ -238,19 +238,16 @@ private struct BoardTileView: View {
     @ViewBuilder private func face(_ context: DataContext) -> some View {
         let widget = WidgetFace(app: app, family: tile.family, context: context, size: size)
         if app.hasTaps(tile.family, in: context) {
-            widget.environment(\.miniAppTapHandler, MiniAppTapHandler(run: tapped))
+            widget.modifier(WidgetTaps(size: size, tapped: tapped))
         } else {
+            let link = tile.family == .systemSmall ? app.widgets.systemSmall?.firstLink(in: context) : nil
             Button {
-                if tile.family == .systemSmall, let link = app.widgets.systemSmall?.firstLink(in: context) {
-                    tapped(.open(link))
-                } else {
-                    open()
-                }
+                if let link { tapped(.open(link)) } else { open() }
             } label: {
                 widget
             }
             .buttonStyle(.plain)
-            .accessibilityHint(app.isWidgetOnly ? "Shows the widgets" : "Opens \(app.name)")
+            .accessibilityHint(link != nil ? "Opens the link of the widget" : app.isWidgetOnly ? "Shows the widgets" : "Opens \(app.name)")
         }
     }
 
@@ -304,6 +301,27 @@ private struct BoardTileView: View {
     }
 }
 
+private struct WidgetTaps: ViewModifier {
+    let size: CGSize
+    let tapped: @MainActor (MiniAppTap) -> Void
+    @State private var outsets: [UUID: EdgeInsets] = [:]
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.miniAppTapHandler, MiniAppTapHandler(run: tapped, outsets: outsets))
+            .coordinateSpace(.named(MiniAppTapHandler.space))
+            .onPreferenceChange(MiniAppTapFrames.self) { frames in
+                let ids = Array(frames.keys)
+                let targets = TapTargets.enlarged(ids.map { frames[$0]! }, in: CGRect(origin: .zero, size: size))
+                outsets = Dictionary(uniqueKeysWithValues: zip(ids, targets).map { id, target in
+                    let frame = frames[id]!
+                    return (id, EdgeInsets(top: frame.minY - target.minY, leading: frame.minX - target.minX,
+                                           bottom: target.maxY - frame.maxY, trailing: target.maxX - frame.maxX))
+                })
+            }
+    }
+}
+
 private struct BoardEmptyState: View {
     let model: OrbitModel
     let items: [LauncherApp]
@@ -316,7 +334,7 @@ private struct BoardEmptyState: View {
             ContentUnavailableView {
                 Label("Your Board is empty", systemImage: "rectangle.3.group")
             } actions: {
-                Button("Edit Board") { navigator.editor = .board }
+                Button("Edit Board") { navigator.panel = .board }
                     .orbitProminent()
                 Button("Open Library") { navigator.showLibrary() }
             }

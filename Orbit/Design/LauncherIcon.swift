@@ -64,9 +64,13 @@ struct OrbitAppIcon: View {
     }
 
     private var glyphColor: Color {
-        let color = tint.resolve(in: environment)
-        let luminance = 0.2126 * color.linearRed + 0.7152 * color.linearGreen + 0.0722 * color.linearBlue
-        return (luminance + 0.05) / 0.0585 > 1.05 / (luminance + 0.05) ? Color(hex: 0x17191C) : .white
+        let luminances = [ColorScheme.light, .dark].map { scheme in
+            var values = environment
+            values.colorScheme = scheme
+            let color = tint.resolve(in: values)
+            return Double(0.2126 * color.linearRed + 0.7152 * color.linearGreen + 0.0722 * color.linearBlue)
+        }
+        return IconGlyph.isDark(onLuminances: luminances) ? Color(hex: IconGlyph.dark) : .white
     }
 }
 

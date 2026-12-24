@@ -82,23 +82,30 @@ private struct FrontHost: ViewModifier {
     func body(content: Content) -> some View {
         let front = navigator.front == host
         content
-            .modifier(ExecutorApprovalAlert(executor: model.executor, active: front && !covered && navigator.editor == nil))
+            .modifier(ExecutorApprovalAlert(executor: model.executor, active: front && !covered && navigator.panel == nil && !model.actions.isAsking))
             .alert("Couldn’t open", isPresented: Binding { front && navigator.notice != nil } set: { if !$0 { navigator.notice = nil } }) {
                 Button("OK") {}
             } message: {
                 Text(navigator.notice ?? "")
             }
-            .sheet(item: Binding { front ? navigator.editor : nil } set: { navigator.editor = $0 }, onDismiss: navigator.editorClosed) { editor in
+            .sheet(item: Binding { front ? navigator.panel : nil } set: { navigator.panel = $0 }, onDismiss: navigator.panelClosed) { panel in
                 Group {
-                    switch editor {
+                    switch panel {
                     case .board:
                         BoardEditor(model: model)
                     case .shortcut(let shortcut):
                         ShortcutEditor(original: shortcut, existingIDs: Set(model.shortcuts.map(\.id)),
                                        searchAppIcons: model.searchAppIcons) { saved in
                             try model.saveShortcut(saved)
-                            if shortcut == nil { navigator.showLibraryAfterEditor() }
+                            if shortcut == nil { navigator.showLibraryAfterPanel() }
                         }
+                    case .settings(let app):
+                        MiniAppSettingsSheet(app: app, settings: model.settings[app.id] ?? MiniAppSettings()) { model.saveSettings($0, for: app.id) }
+                    case .grants(let app): MiniAppGrantsSheet(app: app, runner: model.actions)
+                    case .versions(let app): AppVersionsSheet(app: app, executor: model.executor)
+                    case .homeScreen(let app): HomeScreenSheet(app: app)
+                    case .shareLogs(let file): ShareSheet(url: file)
+                    case .analyzeLogs(let export): LogAnalysisSheet(model: model, export: export)
                     }
                 }
                 .modifier(ExecutorApprovalAlert(executor: model.executor, active: !covered))

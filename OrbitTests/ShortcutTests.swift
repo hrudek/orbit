@@ -172,7 +172,7 @@ struct AppStoreIconTests {
             #expect(AppShortcut(id: "x", name: name, target: .url(link)).appIconID == nil, "\(name)")
         }
         #expect(AppShortcut(id: "i", name: "Ivory", target: .shortcut("Ivory")).appIconID == nil)
-        #expect(ShortcutCatalog.entry(id: "app-store")!.shortcut(id: "app-store").appIconID == nil)
+        #expect(AppShortcut(id: "app-store", name: "App Store", icon: "bag", tint: .named(.blue), target: .url("itms-apps://"), catalogID: "app-store").appIconID == nil)
     }
 
     @Test func catalogIDsAreUnique() {

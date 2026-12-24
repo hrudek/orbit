@@ -71,6 +71,9 @@ struct OrbitRoute: Equatable, Sendable {
     init?(url: URL) {
         guard url.scheme == OrbitShared.urlScheme, let host = url.host() else { return nil }
         let id = url.pathComponents.dropFirst().first
+        if ["app", "miniapp", "widgets"].contains(host), let id {
+            guard MiniAppValidator.isValidID(id), url.path(percentEncoded: false) == "/\(id)" else { return nil }
+        }
         switch (host, id) {
         case ("overview", nil), ("home", nil): destination = .board
         case ("apps", nil), ("drawer", nil): destination = .library
@@ -80,9 +83,7 @@ struct OrbitRoute: Equatable, Sendable {
             destination = .describe(question ?? "")
         case ("settings", nil): destination = .settings([])
         case ("logs", nil): destination = .settings([.logs])
-        case ("app", let id?):
-            guard MiniAppValidator.isValidID(id), url.path(percentEncoded: false) == "/\(id)" else { return nil }
-            destination = .standalone(id)
+        case ("app", let id?): destination = .standalone(id)
         case ("miniapp", let id?): destination = .miniApp(id)
         case ("widgets", let id?): destination = .widgets(id)
         case (let name, nil):

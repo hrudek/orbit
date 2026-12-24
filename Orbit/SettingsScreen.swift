@@ -26,7 +26,7 @@ struct SettingsScreen: View {
             Section {
                 row(.ai)
             } footer: {
-                Text("Only for Build in Orbit.")
+                Text("For Build in Orbit and Summarize in Orbit in Logs.")
             }
         }
         .navigationTitle("Settings")

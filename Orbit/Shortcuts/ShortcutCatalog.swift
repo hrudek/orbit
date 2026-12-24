@@ -16,10 +16,6 @@ struct ShortcutCatalogEntry: Hashable, Sendable, Identifiable {
     var scheme: String {
         String(url.prefix { $0 != ":" }).lowercased()
     }
-
-    func shortcut(id: String) -> AppShortcut {
-        AppShortcut(id: id, name: name, icon: symbol, tint: tint, target: .url(url), catalogID: self.id)
-    }
 }
 
 // The schemes are listed in `LSApplicationQueriesSchemes` (project.yml); iOS allows at most 50 there.

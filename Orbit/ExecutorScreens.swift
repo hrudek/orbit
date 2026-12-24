@@ -142,7 +142,7 @@ struct ExecutorScreen: View {
         } header: {
             Text("Apps")
         } footer: {
-            Text("Orbit syncs when it opens. Every app is an Executor app named “Orbit · …”; apps you create, change or delete here change in Executor.")
+            Text("Orbit syncs when it opens. Synced apps are Executor apps named “Orbit · …”; changing or deleting one here changes it in Executor. Apps added to this iPhone from a file stay on it.")
         }
         if !executor.drafts.isEmpty {
             Section {
@@ -152,7 +152,7 @@ struct ExecutorScreen: View {
             } header: {
                 Text("Not saved yet")
             } footer: {
-                Text("Orbit publishes these on the next sync. A draft of an app that changed elsewhere waits for you.")
+                Text("Orbit publishes the ones marked “retrying” on the next sync. The others wait for you.")
             }
         }
         agentSections
