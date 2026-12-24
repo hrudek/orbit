@@ -155,7 +155,6 @@ public final class ReminderCompletionStore: Sendable {
         }
     }
 
-    /// The rows to keep for the queries of a widget or the Board; none while reminders cannot be read.
     public func shown(for queries: [ReminderQuery], reminders: [ReminderItem]?, at date: Date) -> [ReminderCompletion] {
         reminders == nil || queries.isEmpty ? [] : (try? show(at: date)) ?? []
     }

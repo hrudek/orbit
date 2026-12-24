@@ -60,7 +60,7 @@ final class MiniAppBuild: Identifiable {
     fileprivate(set) var notice: String?
     @ObservationIgnored fileprivate var noticeIsTransient = false
 
-    var agentName: String { agentChoice?.agent.title ?? "your coding agent" }
+    var agentName: String { agentChoice?.agent.title ?? "Coding agent" }
 
     @ObservationIgnored fileprivate var generator: MiniAppGenerator?
     @ObservationIgnored fileprivate var task: Task<Void, Never>?

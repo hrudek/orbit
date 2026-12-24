@@ -233,6 +233,10 @@ Each numbered change is a compiling checkpoint. Update callers, manifests and te
 - **New shortcut.** Saving one from Add closes Add and shows the Library, where the shortcut is.
 - **`ShortcutMatching`** is deleted with the chat, its only user.
 - **Wording.** “Stop Build” replaces “Cancel Build”, because Cancel next to a dismiss button is ambiguous.
+- **Touch targets inside widgets.** Links and reminder rows on the Board accept touches in up to 44 pt where there is room, without moving anything. Rows the owner's app places closer together keep that spacing, because a larger area would take taps from the neighbor. The same widget on the Home Screen has the same spacing.
+- **Icon symbol color** is chosen once per tint, so an app icon keeps the same symbol color in light and dark mode.
+- **Builds without a saved agent.** A build saved by an earlier version does not name its agent. If it was not sent yet, Orbit asks which agent to use instead of picking one.
+- **Sheets over App Info and running apps** go through `Navigator` like the editors, so one approval alert always appears in front.
 - **Steps 3 and 4** landed in one commit; the old shell does not compile without its screens.
 
 ## HIG check
