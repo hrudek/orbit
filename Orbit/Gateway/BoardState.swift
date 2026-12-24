@@ -165,6 +165,15 @@ struct BoardStore {
         return board
     }
 
+    static func demo(apps: [MiniAppManifest]) -> BoardState {
+        var board = BoardState(favorites: [.miniApp("steps"), .miniApp("sleep")], apps: apps)
+        let tiles = [BoardTile(appID: "steps", family: .systemMedium), BoardTile(appID: "sleep", family: .systemSmall),
+                     BoardTile(appID: "water", family: .systemSmall)]
+        let shown = tiles.filter { tile in apps.contains { $0.id == tile.appID && $0.boardFamilies.contains(tile.family) } }
+        if shown.count == tiles.count { board.tiles = shown }
+        return board
+    }
+
     func save(_ board: BoardState) {
         if let data = try? JSONEncoder().encode(board) {
             defaults.set(data, forKey: Self.key)

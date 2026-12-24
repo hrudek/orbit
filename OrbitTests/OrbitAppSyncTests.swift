@@ -771,3 +771,42 @@ struct LegacyWipeTests {
         #expect(phone.store.current(orbitID) != nil)
     }
 }
+
+struct LocalAppsTests {
+    @Test func aLocalAppSurvivesReconcileSyncAndTheRemovalOfSyncedApps() async throws {
+        let phone = FakePhone()
+        let app = phone.server.addApp(name: "Orbit · Water", files: try FakePhone.package(FakePhone.webApp()))
+        let orbitID = try #require(OrbitPackage.orbitID(executorAppID: app.id))
+        let syncer = phone.syncer()
+        let local = LocalApps(miniApps: phone.store.manifests, deployments: phone.store)
+        let defaults = try #require(UserDefaults(suiteName: "local-\(UUID())"))
+        let wipe = LegacyWipe(miniApps: phone.store.manifests, installed: phone.store, applicationSupport: phone.root, appGroup: phone.root,
+                              defaults: defaults)
+        #expect(wipe.run())
+
+        let source = try Fixtures.stepsManifest()
+        let first = try local.install(source), second = try local.install(source)
+        #expect(first.id != second.id && LocalApps.isLocal(first.id) && first.name == source.name)
+        #expect(!wipe.run())
+        phone.store.reconcile()
+        _ = try await syncer.sync()
+        #expect(Set(phone.store.manifests.all().map(\.id)) == [first.id, second.id, orbitID])
+        phone.server.removeApp(slug: "orbit-water")
+        _ = try await syncer.sync()
+        #expect(Set(phone.store.manifests.all().map(\.id)) == [first.id, second.id])
+
+        try local.delete(id: first.id)
+        #expect(phone.store.manifests.all().map(\.id) == [second.id])
+    }
+
+    @Test func onlyAppsWithoutADeploymentAreLocal() async throws {
+        let phone = FakePhone()
+        let app = phone.server.addApp(name: "Orbit · Water", files: try FakePhone.package(FakePhone.webApp()))
+        let orbitID = try #require(OrbitPackage.orbitID(executorAppID: app.id))
+        _ = try await phone.syncer().sync()
+        let local = LocalApps(miniApps: phone.store.manifests, deployments: phone.store)
+        #expect(!local.owns(orbitID))
+        #expect(throws: MiniAppFormatError.self) { try local.delete(id: orbitID) }
+        #expect(phone.store.manifests.manifest(id: orbitID) != nil)
+    }
+}

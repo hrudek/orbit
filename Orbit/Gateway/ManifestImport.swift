@@ -1,20 +1,5 @@
 import Foundation
 
-enum LocalApp {
-    static let prefix = "local-"
-
-    static func isLocal(_ id: String) -> Bool {
-        guard id.hasPrefix(prefix), let uuid = UUID(uuidString: String(id.dropFirst(prefix.count))) else { return false }
-        return id == prefix + uuid.uuidString.lowercased()
-    }
-
-    static func makeID(existing: Set<String>) -> String {
-        var id: String
-        repeat { id = prefix + UUID().uuidString.lowercased() } while existing.contains(id)
-        return id
-    }
-}
-
 struct ManifestImportError: Error, Equatable, LocalizedError {
     var path: String?
     var reason: String

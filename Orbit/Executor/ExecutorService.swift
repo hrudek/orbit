@@ -33,6 +33,10 @@ final class ExecutorService {
         case disconnected, oauth, personalToken
     }
 
+    enum SyncFailure: Equatable {
+        case offline, failed, skipped
+    }
+
     private(set) var connection: Connection
     private(set) var needsSignIn = false
     private(set) var account: ExecutorAccount?
@@ -45,6 +49,7 @@ final class ExecutorService {
         didSet { defaults.set(organization, forKey: Self.organizationKey) }
     }
     private(set) var lastError: String?
+    private(set) var syncFailure: SyncFailure?
     private(set) var discovery: ExecutorDiscovery
     var codingAgent: CodingAgent {
         didSet {
@@ -169,6 +174,7 @@ final class ExecutorService {
         discoveryStore.save(nil)
         agentChecks = [:]
         lastError = nil
+        syncFailure = nil
     }
 
     private func connected() async {
@@ -295,8 +301,10 @@ final class ExecutorService {
             defaults.set(lastSync, forKey: Self.lastSyncKey)
             lastError = report.failed.isEmpty ? nil
                 : "Not synced, retried next time: " + report.failed.map { "\($0.name) (\($0.reason))" }.joined(separator: ", ")
+            syncFailure = report.failed.isEmpty ? nil : .skipped
             if report.changedApps { miniAppsChanged() }
         } catch {
+            if case ExecutorError.network = error { syncFailure = .offline } else { syncFailure = .failed }
             report(error)
         }
         drafts = operations.all()

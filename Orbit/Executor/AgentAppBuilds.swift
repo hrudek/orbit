@@ -10,7 +10,7 @@ enum AgentBuildPrompt {
     }
 
     static func prompt(instruction: String, app: MiniAppManifest?, slug: String? = nil, source: String) -> String {
-        var parts = ["Build a web app for Orbit, the owner's iPhone app. The request, as typed on the phone:\n\n\(instruction)"]
+        var parts = ["Build a mini-app or widget for Orbit, the owner's iPhone app. The request, as typed on the phone:\n\n\(instruction)"]
         if let app {
             parts.append("""
             This is an edit of the existing Orbit app “\(app.name)”, the Executor app `\(slug ?? "orbit-…")`. Read its \
@@ -33,7 +33,7 @@ enum AgentBuildPrompt {
         4. Test with the guide's harness (mock `window.orbit`, sample data only) in a headless browser if one runs \
         here; validate with `tools.orbit.validate`.
         5. Deploy with the Executor CLI (`executor apps deploy`). If the CLI is not signed in, use \
-        `tools.executor.appManagement.create` / `source` / `commit` / `deploy` instead. Orbit syncs the app and opens it.
+        `tools.executor.appManagement.create` / `source` / `commit` / `deploy` instead. Orbit syncs the result into its Library.
         6. Do not change Orbit itself. If the app needs an Orbit change (a new bridge call, data source or native \
         feature), deploy the best version that works now and name the change.
         7. Never read or use the owner's real data (calendar, reminders, Health, other apps); there is none in this task.

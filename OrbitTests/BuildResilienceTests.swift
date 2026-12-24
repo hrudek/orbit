@@ -174,6 +174,21 @@ struct BuildResilienceTests {
         #expect(store.records.isEmpty)
     }
 
+    @Test func aRestoredAgentBuildThatCannotStartFails() async throws {
+        let agent = FakeAgent()
+        agent.launchError = ExecutorError.notConnected
+        let store = MemoryBuildStore()
+        store.records = [BuildRecord(id: UUID(), instruction: "A greeting", original: nil, title: "A greeting", route: .agent,
+                                     agentTask: nil, startedAt: .now)]
+        let queue = queue(agent, store: store)
+        queue.makeGenerator = { generator(FakeProvider([AIFixtures.manifestJSON])) }
+        queue.restore()
+        let build = try #require(queue.builds.first)
+        await wait { build.failure != nil }
+        #expect(build.failure?.hasPrefix("T3 Code didn't start the build.") == true)
+        #expect(build.route == .agent)
+    }
+
     @Test func aManualRetryLaunchesWithANewID() async {
         let agent = FakeAgent()
         agent.status = "failed"

@@ -399,15 +399,44 @@ struct AgentBuildQueueTests {
         #expect(provider.conversations.first?.system.contains("hand_off_to_coding_agent") == true)
     }
 
-    @Test func whenT3DoesNotAnswerOrbitBuildsIt() async {
-        let t3 = FakeAgent()
-        t3.launchError = ExecutorError.toolFailed("no such tool")
-        let queue = queue(t3)
-        let build = queue.enqueue(request("a quiz"), original: nil,
-                                  generator: generator(FakeProvider([AIFixtures.manifestJSON])), observer: nil)
+    @Test func aFailedLaunchFailsTheBuildAndNeverBuildsInOrbit() async {
+        let agent = FakeAgent()
+        agent.launchError = ExecutorError.toolFailed("no such tool")
+        let queue = queue(agent)
+        queue.makeGenerator = { Issue.record("An agent build asked for a generator"); throw CancellationError() }
+        let build = queue.enqueueAgent(request("Show my steps"), original: nil)
+        await wait { build.failure != nil }
+        #expect(build.failure == "T3 Code didn't start the build. \(ExecutorError.toolFailed("no such tool").errorDescription!)")
+        #expect(build.route == .agent)
+        agent.launchError = nil
+        queue.retry(build)
+        await wait { build.agentTask != nil }
+        #expect(build.route == .agent && build.state == .handedOff)
+        queue.cancel(build)
+    }
+
+    @Test func aSentRequestGoesToTheAgentWithoutAGenerator() async throws {
+        let agent = FakeAgent()
+        agent.agent = .openCode
+        let queue = queue(agent)
+        queue.installedVersion = { OrbitEditBase(deployment: "dep-\($0)", sourceCommit: nil) }
+        let app = try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
+        let build = queue.enqueueAgent(MiniAppRequest(instruction: "Show my steps", current: app, target: .replace(id: "hello", version: 1)),
+                                       original: app)
+        #expect(build.state == .handedOff && build.inBackground)
+        #expect(build.original == app && build.baseVersion?.deployment == "dep-hello")
+        await wait { build.agentTask != nil }
+        #expect(build.agentName == "OpenCode")
+        agent.publishes = app
         await wait { build.state == .done }
-        #expect(build.route == .orbit)
-        #expect(build.notice != nil)
+        #expect(build.manifest == app)
+    }
+
+    @Test func withoutAnAgentASentRequestFails() async {
+        let queue = BuildQueue()
+        let build = queue.enqueueAgent(request("Show my steps"), original: nil)
+        await wait { build.failure != nil }
+        #expect(build.failure == "No coding agent is connected.")
     }
 
     @Test func editsOfT3AppsGoBackToT3() async throws {

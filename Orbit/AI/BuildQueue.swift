@@ -171,11 +171,25 @@ final class BuildQueue {
         build.baseVersion = original.flatMap { installedVersion($0.id) }
         build.observer = observer
         build.inBackground = observer == nil
+        add(build)
+        return build
+    }
+
+    @discardableResult
+    func enqueueAgent(_ request: MiniAppRequest, original: MiniAppManifest?) -> MiniAppBuild {
+        let build = MiniAppBuild(request: request, original: original, generator: nil)
+        build.baseVersion = original.flatMap { installedVersion($0.id) }
+        build.decision = BuildDecision(route: .agent, reason: .chosen)
+        build.inBackground = true
+        add(build)
+        return build
+    }
+
+    private func add(_ build: MiniAppBuild) {
         builds.append(build)
         log("Build: queued")
-        if observer == nil { movedToBackground() }
+        if build.inBackground { movedToBackground() }
         pump()
-        return build
     }
 
     func moveToBackground(_ build: MiniAppBuild) {
@@ -497,7 +511,7 @@ final class BuildQueue {
     }
 
     private func runAgent(_ build: MiniAppBuild, attempt: Int) async {
-        guard let agent else { return fallBackToOrbit(build, attempt: attempt, notice: "No coding agent is connected, so Orbit builds it.") }
+        guard let agent else { return failAgent(build, message: "No coding agent is connected.") }
         let name = build.agentName
         let source = AgentBuildPrompt.source(buildID: build.id)
         do {
@@ -570,7 +584,10 @@ final class BuildQueue {
             }
         } catch is CancellationError {
         } catch {
-            fallBackToOrbit(build, attempt: attempt, notice: "\(name) didn't answer, so Orbit builds it.")
+            guard build.attempt == attempt else { return }
+            stopThread(of: build, reason: nil)
+            build.agentTask = nil
+            failAgent(build, message: "\(name) didn't start the build. \(MiniAppComposer.message(for: error))")
         }
     }
 
@@ -667,20 +684,5 @@ final class BuildQueue {
     private func cleanUpAgent(of build: MiniAppBuild) {
         guard let task = build.agentTask, let agent else { return }
         agent.end(task, stop: false, reason: nil)
-    }
-
-    private func fallBackToOrbit(_ build: MiniAppBuild, attempt: Int, notice: String) {
-        guard build.attempt == attempt else { return }
-        build.attempt += 1
-        build.task = nil
-        stopThread(of: build, reason: AgentBuildPrompt.switchedToOrbitReason)
-        build.agentTask = nil
-        build.decision = BuildDecision(route: .orbit, reason: .agentUnavailable)
-        build.codingAgent = nil
-        build.notice = notice
-        build.noticeIsTransient = false
-        build.state = .queued
-        log("Build: agent unavailable, building in Orbit")
-        pump()
     }
 }

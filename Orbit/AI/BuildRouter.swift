@@ -8,6 +8,7 @@ enum BuildRoute: String, Codable, Equatable, Sendable {
 struct BuildDecision: Equatable, Sendable {
     enum Reason: Equatable, Sendable {
         case override
+        case chosen
         case agentUnavailable
         case editOfAgentApp, editOfOrbitApp
         case bigRequest(String)

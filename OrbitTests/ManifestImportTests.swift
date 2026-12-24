@@ -70,11 +70,11 @@ struct ManifestImportTests {
     }
 
     @Test func localIDsAreFreshAndRecognized() {
-        let id = LocalApp.makeID(existing: [])
-        #expect(LocalApp.isLocal(id) && MiniAppValidator.isValidID(id))
-        #expect(LocalApp.makeID(existing: [id]) != id)
+        let id = LocalApps.makeID(existing: [])
+        #expect(LocalApps.isLocal(id) && MiniAppValidator.isValidID(id))
+        #expect(LocalApps.makeID(existing: [id]) != id)
         for other in ["local-steps", "steps", UUID().uuidString.lowercased(), "local-\(UUID().uuidString.uppercased())"] {
-            #expect(!LocalApp.isLocal(other), "\(other)")
+            #expect(!LocalApps.isLocal(other), "\(other)")
         }
     }
 

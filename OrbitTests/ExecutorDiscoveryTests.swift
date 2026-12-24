@@ -261,6 +261,19 @@ struct ExecutorDiscoveryTests {
         #expect(!service.canBuildWithAgent)
     }
 
+    @MainActor @Test func aFailedSyncSaysWhetherTheNetworkIsDown() async {
+        let client = FakeExecutorBrowser([], search: Self.search(accounts: nil))
+        let service = Self.service(client)
+        client.executor.failures[ExecutorAppsClient.Tool.context] = ExecutorError.network("offline")
+        await service.sync()
+        #expect(service.syncFailure == .offline && !service.needsSignIn)
+        client.executor.failures[ExecutorAppsClient.Tool.context] = ExecutorError.server(500)
+        await service.sync()
+        #expect(service.syncFailure == .failed)
+        await service.disconnect()
+        #expect(service.syncFailure == nil)
+    }
+
     @MainActor @Test func testingAnAgentReadsThroughItsApp() async {
         let client = FakeExecutorBrowser([.value(["structuredContent": ["threads": []]])],
                                          search: Self.search(accounts: "service: acc_a (devbox) | acc_b (laptop)"))
