@@ -1,12 +1,16 @@
 # Orbit
 
-Orbit is a personal OS in one iOS app: a home screen with a dock and a sidebar, mini-apps, widgets and an
-Apple Watch app. Orbit ships no mini-apps of its own. Each mini-app is an Executor app (`Orbit · <Name>`)
-that Orbit's AI or a coding agent builds and that the phone syncs from [Executor](https://executor.sh) and
-runs offline. Complex apps go to a coding agent (T3 Code or OpenCode, chosen in Settings › Executor); without
-an available agent, Orbit builds them itself (except edits that need server tools or own public files).
-Mini-apps and shortcuts can be pinned to the dock and sidebar (shortcut icons carry a badge for their kind);
-widget-only items can't be pinned.
+Orbit keeps your own mini-apps and widgets in one iOS app and is the way new ones get onto the iPhone, with
+an Apple Watch app beside it. Orbit ships no mini-apps of its own.
+
+- **Board** shows favorites and live widget tiles that work like the Home Screen widgets.
+- **Library** lists every mini-app, widget and shortcut, with search and an App Info page for each.
+- **Add** brings something in: copy a brief for any AI tool and paste or open the JSON it returns, send the idea
+  to a coding agent (T3 Code or OpenCode), or add a shortcut to another app.
+
+A mini-app is either a file kept only on this iPhone or an Executor app (`Orbit · <Name>`) that the phone syncs
+from [Executor](https://executor.sh) and runs offline. Orbit works without Executor; the connection adds sync,
+web apps, versions and coding agents. With an AI provider set up, Orbit can also build simple apps itself.
 
 ## Targets and requirements
 
