@@ -27,18 +27,6 @@ struct ExecutorDiscovery: Codable, Equatable, Sendable {
         accountID(agent) != nil && (agent == .t3Code || openCodeTools != nil)
     }
 
-    func choice(_ agent: CodingAgent) -> AgentChoice? {
-        isReady(agent) ? account(agent).map { AgentChoice(agent: agent, account: $0) } : nil
-    }
-
-    var choices: [AgentChoice] {
-        CodingAgent.allCases.filter(isReady).flatMap { agent in accounts(agent).map { AgentChoice(agent: agent, account: $0) } }
-    }
-
-    func offers(_ choice: AgentChoice) -> Bool {
-        isReady(choice.agent) && accounts(choice.agent).contains { $0.id == choice.account.id }
-    }
-
     mutating func setAccounts(_ accounts: [AgentAccount], for agent: CodingAgent) {
         let chosen = (accounts.first { $0.id == accountID(agent) } ?? accounts.first)?.id
         switch agent {

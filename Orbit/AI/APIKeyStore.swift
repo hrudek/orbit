@@ -114,6 +114,20 @@ struct AISettings {
             defaults.set(trimmed, forKey: "AIModel.\(provider.rawValue)")
         }
     }
+
+    func fastModel(for provider: AIProviderKind, fallback: String) -> String {
+        let stored = defaults.string(forKey: "AIFastModel.\(provider.rawValue)")?.trimmingCharacters(in: .whitespaces) ?? ""
+        return stored.isEmpty ? fallback : stored
+    }
+
+    func setFastModel(_ model: String, for provider: AIProviderKind, fallback: String) {
+        let trimmed = model.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty || trimmed == fallback {
+            defaults.removeObject(forKey: "AIFastModel.\(provider.rawValue)")
+        } else {
+            defaults.set(trimmed, forKey: "AIFastModel.\(provider.rawValue)")
+        }
+    }
 }
 
 struct AIProviderFactory: Sendable {

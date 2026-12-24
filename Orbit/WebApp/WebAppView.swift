@@ -8,8 +8,10 @@ struct WebAppView: View {
     let executor: ExecutorService
     let health: any WebHealth
     let close: () -> Void
+    let exit: () -> Void
+    @Environment(\.orbitTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.layoutDirection) private var direction
+    @Environment(\.orbitSystemColumnWidth) private var systemColumnWidth
     @State private var phase = Phase.loading
     @State private var attempt = 0
     @State private var showsSpinner = false
@@ -30,8 +32,8 @@ struct WebAppView: View {
                         phase = .loading
                         attempt += 1
                     }
-                    .orbitProminent()
-                    Button("Close", action: close)
+                    .buttonStyle(.borderedProminent)
+                    Button("Close", action: exit)
                         .buttonStyle(.bordered)
                 }
             } else {
@@ -52,7 +54,6 @@ struct WebAppView: View {
             try? await Task.sleep(for: .milliseconds(300))
             if !Task.isCancelled { showsSpinner = true }
         }
-        .background(Color.orbitCanvas.ignoresSafeArea())
     }
 
     private func webTheme(_ insets: EdgeInsets) -> WebAppTheme {
@@ -61,15 +62,15 @@ struct WebAppView: View {
         return WebAppTheme(
             dark: dark,
             tint: Self.css(app.tintColor, traits),
-            background: Self.css(.orbitCanvas, traits),
-            surface: Self.css(.orbitSurface, traits),
-            text: Self.css(.orbitInk, traits),
-            secondary: Self.css(.orbitSecondary, traits),
-            radius: 14,
+            background: Self.css(theme.windowFill, traits),
+            surface: Self.css(theme.rowFill, traits),
+            text: Self.css(theme.primary, traits),
+            secondary: Self.css(theme.secondary, traits),
+            radius: Double(theme.panelRadius - 6),
             fontSize: Double(UIFont.preferredFont(forTextStyle: .body).pointSize),
             safeArea: (Double(insets.top),
-                       Double(direction == .leftToRight ? insets.trailing : insets.leading), Double(insets.bottom),
-                       Double(direction == .leftToRight ? insets.leading : insets.trailing))
+                       WebAppTheme.rightInset(safeArea: Double(insets.trailing), systemColumn: Double(systemColumnWidth)),
+                       Double(insets.bottom), Double(insets.leading))
         )
     }
 
@@ -106,6 +107,8 @@ private struct WebAppContainer: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.close = close
         coordinator.update(theme: theme)
+        // The page scrolls in UIKit, out of reach of SwiftUI's `scrollEdgeEffectHidden`: on the Duo no header band.
+        webView.scrollView.topEdgeEffect.isHidden = context.environment.orbitSystemColumn
     }
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: WebAppCoordinator) {
@@ -210,7 +213,6 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
         webView.scrollView.contentInsetAdjustmentBehavior = .never
-        webView.scrollView.topEdgeEffect.style = .soft
         webView.allowsLinkPreview = false
         webView.allowsBackForwardNavigationGestures = false
         #if DEBUG
@@ -241,8 +243,6 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         Self.lockZoom(webView.scrollView)
-        // The safe area can settle while the page loads, and a script sent before that is lost.
-        if let theme { send(theme) }
         ready()
     }
 
@@ -277,10 +277,6 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     func update(theme: WebAppTheme) {
         guard theme != self.theme else { return }
         self.theme = theme
-        send(theme)
-    }
-
-    private func send(_ theme: WebAppTheme) {
         webView?.evaluateJavaScript(WebAppDocument.themeUpdate(theme), in: nil, in: .page) { _ in }
     }
 

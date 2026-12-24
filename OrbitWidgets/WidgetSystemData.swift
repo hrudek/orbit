@@ -47,7 +47,7 @@ enum WidgetSystemData {
             await refreshWeather(&cache, at: now)
         }
 
-        let completions = ReminderCompletionStore.shared.shown(for: reminderQueries, reminders: reminders, at: .now)
+        let completions = reminders == nil || reminderQueries.isEmpty ? [] : (try? ReminderCompletionStore.shared.show(at: .now)) ?? []
 
         var entries: [(Date, DataSnapshot)] = []
         var date = now

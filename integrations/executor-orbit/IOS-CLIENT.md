@@ -230,10 +230,16 @@ and continues with the `resume` tool:
 `{ "requestId": "<id>", "response": { "action": "accept", "content": {} } }` (or `"decline"`,
 `"cancel"`). A pause expires after 15 minutes; never repeat the original call to continue it.
 
-## 4. Send app builds to a coding agent
+## 4. Hand complex app builds to a coding agent
 
-The owner sends an idea or a change to the coding agent chosen in Settings › Executor. Nothing else starts an
-agent, and a build sent to an agent never falls back to the phone.
+Orbit's build queue classifies each app build (`Orbit/AI/BuildRouter.swift`). Simple apps and dashboards
+are generated on the phone. Complex ones go to the coding agent chosen in Settings › Executor: games,
+several screens, external APIs, larger record keeping, very long requests, edits of apps an agent built
+(or with server tools or own files), and requests the in-app model hands over with
+`{"handOff": {"reason"}}`. A request that asks to build in Orbit ("without T3", "without opencode"; German
+aliases such as "selbst bauen" work too) stays on the phone, and "Build in Orbit instead" moves a running agent
+build back. Without an available agent every build stays on the phone. An edit that touches server tools or
+own public files still goes to an agent when it is published. Nothing else starts an agent.
 
 The prompt has the request, for edits the app's slug, and the full build UUID the agent writes to
 `orbit.json` `package.build`. It tells the agent to read the `orbit-app` skill and the app's current
@@ -246,8 +252,8 @@ Executor source first, and to deploy the app as an Executor app.
    without a second thread.
 2. **Poll:** every 15 s, `t3_thread_read` (`{ threadId, limit: 1 }`) for the status, then a sync. Every call
    after the launch, the cleanup too, uses the account the thread was launched with.
-3. **Stop:** stopping a build calls `t3_thread_interrupt` (`{ threadId, stop: true }`).
-4. **Clean up:** when the build ends (published, failed, timed out or stopped),
+3. **Stop:** "Build in Orbit instead" and cancel call `t3_thread_interrupt` (`{ threadId, stop: true }`).
+4. **Clean up:** when the build ends (published, failed, timed out, cancelled or switched),
    `t3_thread_organize` with `{ threadId, action: "archive" }`. T3 Code offers no thread delete. The cleanup
    (interrupt if the build was stopped, then archive) is saved to app defaults (`AgentCleanups`) before the
    build's state changes, and retried after sign-in and whenever Orbit becomes active. It stays until both

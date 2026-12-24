@@ -166,7 +166,8 @@ interface OrbitTheme {
   fontSize: number;
   /**
    * Every CSS variable Orbit sets on <html>, including --orbit-safe-top/right/bottom/left: the space Orbit's
-   * bar and the system keep covered (on the iPhone Duo the bar can sit at the side, left or right). The baseline stylesheet pads <body> by them. Orbit also keeps --orbit-content-width (the width
+   * floating bar and the system keep covered (on the iPhone Duo's unfolded display --orbit-safe-right includes its
+   * system column). The baseline stylesheet pads <body> by them. Orbit also keeps --orbit-content-width (the width
    * between the left and right insets, in px) on <html>, and the class `orbit-wide` when that is 600 px or more
    * (unfolded Duo, landscape); both update on rotate and fold.
    */

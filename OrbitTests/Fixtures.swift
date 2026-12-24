@@ -29,24 +29,3 @@ enum Fixtures {
         FileManager.default.temporaryDirectory.appending(path: "orbit-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
     }
 }
-
-final class FakeBrowser: ExecutorBrowsing, @unchecked Sendable {
-    private let lock = NSLock()
-    private(set) var searches: [JSONValue] = []
-    var result: JSONValue = ["items": [["path": "tools.gmail.readMessage", "input": "{ messageId: string }"]]]
-    var error: ExecutorError?
-    var beforeSearch: (@Sendable () async -> Void)?
-
-    func search(_ input: JSONValue) async throws -> JSONValue {
-        await beforeSearch?()
-        return try lock.withLock {
-            searches.append(input)
-            if let error { throw error }
-            return result
-        }
-    }
-
-    func describe(_ paths: [String]) async throws -> JSONValue {
-        ["items": .array(paths.map { ["path": .string($0), "signature": "(input: { messageId: string }) => unknown"] })]
-    }
-}

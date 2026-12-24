@@ -136,10 +136,10 @@ struct ChatGPTOutput: Equatable {
         }
         guard let final else { throw AIError.unreadableResponse(.chatgpt) }
         self.items = items.isEmpty ? final["output"]?.array ?? [] : items
-        if final["status"]?.string == "incomplete", self.text.isEmpty {
+        if final["status"]?.string == "incomplete", self.text.isEmpty, calls.isEmpty {
             throw final["incomplete_details"]?["reason"]?.string == "content_filter" ? AIError.refused : AIError.truncated
         }
-        if self.text.isEmpty, self.items.contains(where: Self.isRefusal) { throw AIError.refused }
+        if self.text.isEmpty, calls.isEmpty, self.items.contains(where: Self.isRefusal) { throw AIError.refused }
     }
 
     var text: String {
@@ -149,6 +149,14 @@ struct ChatGPTOutput: Equatable {
             .compactMap { $0["text"]?.string }
             .joined(separator: "\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var calls: [ChatToolCall] {
+        items.filter { $0["type"]?.string == "function_call" }.compactMap { item in
+            guard let id = item["call_id"]?.string, let name = item["name"]?.string else { return nil }
+            let arguments = item["arguments"]?.string.flatMap { try? JSONValue.decode(Data($0.utf8)) } ?? [:]
+            return ChatToolCall(id: id, name: name, arguments: arguments)
+        }
     }
 
     private static func isRefusal(_ item: JSONValue) -> Bool {
@@ -162,6 +170,52 @@ struct ChatGPTOutput: Equatable {
         }
         if code == "context_length_exceeded" { return .contextTooLong }
         return .badRequest(.chatgpt, error?["message"]?.string ?? "The response failed.")
+    }
+}
+
+extension ChatGPTProvider: ChatModel {
+    func respond(_ request: ChatModelRequest) async throws -> ChatModelReply {
+        let output = try await stream(chatBody(for: request), timeout: 120)
+        return ChatModelReply(text: output.text, calls: output.calls, content: .array(output.items))
+    }
+
+    func chatBody(for request: ChatModelRequest) -> JSONValue {
+        var input: [JSONValue] = request.context.isEmpty ? [] : [Self.message("developer", request.context)]
+        for item in request.items {
+            switch item {
+            case .user(let text):
+                input.append(Self.message("user", text))
+            case .assistant(let reply):
+                if let items = reply.content?.array {
+                    input += items.map(Self.withoutID)
+                } else {
+                    if !reply.text.isEmpty { input.append(Self.message("assistant", reply.text)) }
+                    input += reply.calls.map { call in
+                        let arguments = (try? call.arguments.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+                        return ["type": "function_call", "call_id": .string(call.id), "name": .string(call.name),
+                                "arguments": .string(arguments)]
+                    }
+                }
+            case .toolOutputs(let outputs):
+                input += outputs.map { ["type": "function_call_output", "call_id": .string($0.callID), "output": .string($0.content)] }
+            }
+        }
+        guard case .object(var body) = baseBody(system: request.system, input: input) else { return [:] }
+        if !request.tools.isEmpty {
+            body["tools"] = .array(request.tools.map {
+                ["type": "function", "name": .string($0.name), "description": .string($0.description),
+                 "parameters": $0.parameters, "strict": false]
+            })
+            body["tool_choice"] = request.allowTools ? "auto" : "none"
+            body["parallel_tool_calls"] = false
+        }
+        return .object(body)
+    }
+
+    static func withoutID(_ item: JSONValue) -> JSONValue {
+        guard case .object(var object) = item else { return item }
+        object["id"] = nil
+        return .object(object)
     }
 }
 

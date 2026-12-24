@@ -1,6 +1,11 @@
 import SwiftUI
 import UIKit
 
+struct ShortcutEditorRequest: Identifiable {
+    let id = UUID()
+    let shortcut: AppShortcut?
+}
+
 struct ShortcutEditor: View {
     enum Kind: Hashable {
         case link, shortcutsApp
@@ -22,7 +27,6 @@ struct ShortcutEditor: View {
     @State private var findingIcon = false
     @State private var search = ""
     @State private var saveError: String?
-    @State private var discarded = false
     @Environment(\.dismiss) private var dismiss
 
     static let colors: [MiniAppColor] = [MiniAppColor.Name.blue, .indigo, .purple, .pink, .red, .orange, .yellow, .green, .mint,
@@ -69,14 +73,15 @@ struct ShortcutEditor: View {
             .navigationTitle(original == nil ? "Add Shortcut" : "Edit Shortcut")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                CancelEditing(dirty: dirty)
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm, action: commit)
+                    Button("Save", action: commit)
                         .disabled(draft == nil)
                 }
             }
-            .confirmsDiscarding(dirty) { discarded = true }
-            .alert("Couldn’t save shortcut", isPresented: Binding { saveError != nil } set: { if !$0 { saveError = nil } }) {
+            .alert("Couldn't save shortcut", isPresented: Binding { saveError != nil } set: { if !$0 { saveError = nil } }) {
                 Button("Retry", action: commit)
                 Button("Cancel", role: .cancel) {}
             } message: {
@@ -89,7 +94,6 @@ struct ShortcutEditor: View {
         guard let draft else { return }
         do {
             try save(draft)
-            discarded = true
             dismiss()
         } catch {
             saveError = error.localizedDescription
@@ -162,14 +166,14 @@ struct ShortcutEditor: View {
             HStack(spacing: 12) {
                 OrbitAppIcon(symbol: AppShortcut.validIcon(icon) ?? AppShortcut.defaultIcon, tint: tint.color(tint: .accentColor),
                              size: 44, artwork: draft?.artwork,
-                             badge: kind == .link ? ShortcutBadge.link : .appleShortcut)
+                             badge: kind == .link ? ShortcutBadge.link : .appleShortcut, badgeSize: 16)
                 TextField("Name", text: $name)
             }
             if let knownArtwork {
                 Toggle(Self.toggleTitle(knownArtwork), isOn: $showsAppIcon)
             }
             Button("Find App Store Icon…", systemImage: "magnifyingglass") { findingIcon = true }
-                .navigationDestination(isPresented: $findingIcon) {
+                .sheet(isPresented: $findingIcon) {
                     AppIconSearch(query: name, search: searchAppIcons) { app in
                         appStoreID = app?.trackId
                         showsAppIcon = app != nil
@@ -214,8 +218,6 @@ struct ShortcutEditor: View {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Enter a shortcut name." }
         return kind == .link ? "Enter a link with a scheme, such as spotify:// or https://." : "Enter the name of the shortcut to run."
     }
-
-    private var dirty: Bool { !discarded && (original == nil ? edited : draft != original) }
 
     private var edited: Bool {
         !(name.isEmpty && link.isEmpty && shortcutName.isEmpty) || original != nil
@@ -285,48 +287,55 @@ struct AppIconSearch: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        List {
-            Section {
-                TextField("App name", text: $query)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .onSubmit(run)
-            }
-            Section {
-                if searching {
-                    Label { Text("Searching App Store …") } icon: { ProgressView() }
-                        .foregroundStyle(.secondary)
-                } else if let failure {
-                    Text(failure)
-                        .foregroundStyle(.secondary)
-                    Button("Retry", systemImage: "arrow.clockwise", action: run)
-                } else if results?.isEmpty == true, let searched {
-                    Text("No apps found for “\(searched)”.")
-                        .foregroundStyle(.secondary)
+        NavigationStack {
+            List {
+                Section {
+                    TextField("App name", text: $query)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .onSubmit(run)
                 }
-                ForEach(results ?? [], id: \.trackId) { app in
-                    Button {
-                        choose(app)
-                        dismiss()
-                    } label: {
-                        AppStoreResultRow(app: app)
+                Section {
+                    if searching {
+                        Label { Text("Searching App Store …") } icon: { ProgressView() }
+                            .foregroundStyle(.secondary)
+                    } else if let failure {
+                        Text(failure)
+                            .foregroundStyle(.secondary)
+                        Button("Retry", systemImage: "arrow.clockwise", action: run)
+                    } else if results?.isEmpty == true, let searched {
+                        Text("No apps found for “\(searched)”.")
+                            .foregroundStyle(.secondary)
                     }
-                    .foregroundStyle(.primary)
+                    ForEach(results ?? [], id: \.trackId) { app in
+                        Button {
+                            choose(app)
+                            dismiss()
+                        } label: {
+                            AppStoreResultRow(app: app)
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                } footer: {
+                    Text("Searches the App Store for the name above. Pick the app whose icon this shortcut shows.")
                 }
-            } footer: {
-                Text("Searches the App Store for the name above. Pick the app whose icon this shortcut shows.")
-            }
-            Section {
-                Button("No App Icon", role: .destructive) {
-                    choose(nil)
-                    dismiss()
+                Section {
+                    Button("No App Icon", role: .destructive) {
+                        choose(nil)
+                        dismiss()
+                    }
                 }
             }
+            .navigationTitle("App Store Icon")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+            .onAppear(perform: run)
+            .onDisappear { running?.cancel() }
         }
-        .navigationTitle("App Store Icon")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear(perform: run)
-        .onDisappear { running?.cancel() }
     }
 
     private func run() {

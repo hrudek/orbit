@@ -55,7 +55,6 @@ final class ActionRunner {
 
     var grantRequest: GrantRequest?
     var confirmation: Confirmation?
-    var isAsking: Bool { grantRequest != nil || confirmation != nil }
     var banner: Banner?
     private(set) var grantsRevision = 0
     private var states: [String: MiniAppStateRecord] = [:]

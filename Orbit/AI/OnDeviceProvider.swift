@@ -32,6 +32,13 @@ protocol OnDeviceLanguageModel: Sendable {
     var availability: OnDeviceAvailability { get }
     func pick(instructions: String, prompt: String, choices: [String], limit: Int) async throws -> [String]
     func draft(instructions: String, prompt: String, schema: OnDeviceDraftSchema) async throws -> String
+    func respond(instructions: String, prompt: String) async throws -> String
+}
+
+extension OnDeviceLanguageModel {
+    func respond(instructions: String, prompt: String) async throws -> String {
+        throw AIError.onDeviceUnavailable(availability)
+    }
 }
 
 struct UnavailableOnDeviceModel: OnDeviceLanguageModel {

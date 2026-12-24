@@ -9,12 +9,12 @@ enum AgentBuildPrompt {
         "Orbit app: \(app?.name ?? MiniAppBuild.shortTitle(instruction))"
     }
 
-    static func prompt(instruction: String, app: MiniAppManifest?, slug: String = "", source: String) -> String {
-        var parts = ["Build a mini-app or widget for Orbit, the owner's iPhone app. The request, as typed on the phone:\n\n\(instruction)"]
+    static func prompt(instruction: String, app: MiniAppManifest?, slug: String? = nil, source: String) -> String {
+        var parts = ["Build a web app for Orbit, the owner's iPhone app. The request, as typed on the phone:\n\n\(instruction)"]
         if let app {
             parts.append("""
-            This is an edit of the existing Orbit app “\(app.name)”, the Executor app `\(slug)`. Read its \
-            current Executor Git source first (`executor apps source \(slug)`, or \
+            This is an edit of the existing Orbit app “\(app.name)”, the Executor app `\(slug ?? "orbit-…")`. Read its \
+            current Executor Git source first (`executor apps source \(slug ?? "<slug>")`, or \
             `tools.executor.appManagement.source`) and change that; never start from an older copy.
             """)
         } else {
@@ -33,7 +33,7 @@ enum AgentBuildPrompt {
         4. Test with the guide's harness (mock `window.orbit`, sample data only) in a headless browser if one runs \
         here; validate with `tools.orbit.validate`.
         5. Deploy with the Executor CLI (`executor apps deploy`). If the CLI is not signed in, use \
-        `tools.executor.appManagement.create` / `source` / `commit` / `deploy` instead. Orbit syncs the result into its Library.
+        `tools.executor.appManagement.create` / `source` / `commit` / `deploy` instead. Orbit syncs the app and opens it.
         6. Do not change Orbit itself. If the app needs an Orbit change (a new bridge call, data source or native \
         feature), deploy the best version that works now and name the change.
         7. Never read or use the owner's real data (calendar, reminders, Health, other apps); there is none in this task.
@@ -41,6 +41,8 @@ enum AgentBuildPrompt {
         """)
         return parts.joined(separator: "\n\n")
     }
+
+    static let switchedToOrbitReason = "The owner built the app in Orbit instead."
 }
 
 enum T3AppBuildRequest {
@@ -61,8 +63,10 @@ enum T3AppBuildRequest {
         wrap(["threadId": .string(threadID), "limit": 1], accountID: accountID)
     }
 
-    static func interruptInput(threadID: String, accountID: String) -> JSONValue {
-        wrap(["threadId": .string(threadID), "stop": true], accountID: accountID)
+    static func interruptInput(threadID: String, accountID: String, reason: String?) -> JSONValue {
+        var input: [String: JSONValue] = ["threadId": .string(threadID), "stop": true]
+        if let reason { input["reason"] = .string(reason) }
+        return wrap(.object(input), accountID: accountID)
     }
 
     static func archiveInput(threadID: String, accountID: String) -> JSONValue {
@@ -177,13 +181,15 @@ enum OpenCodeRequest {
 
 @MainActor
 protocol AgentAppBuilding: AnyObject {
-    var choice: AgentChoice? { get }
-    func create(_ request: MiniAppRequest, choice: AgentChoice, source: String, requestID: UUID) async throws -> AgentTask
+    var agent: CodingAgent { get }
+    var isAvailable: Bool { get }
+    func isBuiltByAgent(_ appID: String) -> Bool
+    func create(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> AgentTask
     func start(_ task: AgentTask, request: MiniAppRequest, source: String) async throws -> AgentTask
     func refresh(_ task: AgentTask) async throws -> AgentTask
     func published(source: String) async -> MiniAppManifest?
     func arrived(source: String) -> MiniAppManifest?
-    func end(_ task: AgentTask, stop: Bool)
+    func end(_ task: AgentTask, stop: Bool, reason: String?)
 }
 
 @MainActor
@@ -196,10 +202,16 @@ final class ExecutorAgentAppBuilds: AgentAppBuilding {
         self.manifest = manifest
     }
 
-    var choice: AgentChoice? { executor.discovery.choice(executor.codingAgent) }
+    var agent: CodingAgent { executor.codingAgent }
 
-    func create(_ request: MiniAppRequest, choice: AgentChoice, source: String, requestID: UUID) async throws -> AgentTask {
-        try await executor.createAppBuild(instruction: request.instruction, app: request.current, choice: choice, source: source, requestID: requestID)
+    var isAvailable: Bool { executor.canBuildWithAgent }
+
+    func isBuiltByAgent(_ appID: String) -> Bool {
+        executor.needsAgent(appID)
+    }
+
+    func create(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> AgentTask {
+        try await executor.createAppBuild(instruction: request.instruction, app: request.current, source: source, requestID: requestID)
     }
 
     func start(_ task: AgentTask, request: MiniAppRequest, source: String) async throws -> AgentTask {
@@ -219,7 +231,7 @@ final class ExecutorAgentAppBuilds: AgentAppBuilding {
         executor.appID(builtBy: source).flatMap(manifest)
     }
 
-    func end(_ task: AgentTask, stop: Bool) {
-        executor.endAppBuild(task, stop: stop)
+    func end(_ task: AgentTask, stop: Bool, reason: String?) {
+        executor.endAppBuild(task, stop: stop, reason: reason)
     }
 }

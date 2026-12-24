@@ -86,10 +86,6 @@ struct ExecutorDiscoveryTests {
                                defaults: defaults, clientVersion: "1")
     }
 
-    static func choice(_ agent: CodingAgent = .t3Code, _ account: String = "acc_a") -> AgentChoice {
-        AgentChoice(agent: agent, account: AgentAccount(id: account, label: "Demo"))
-    }
-
     @MainActor @Test func aT3BuildStartsWithoutAProjectAndItsThreadIsArchived() async throws {
         let launched: JSONValue = ["structuredContent": ["threadId": "th-1", "status": "queued"]]
         let client = FakeExecutorBrowser([.value(launched), .value(["structuredContent": [:]])],
@@ -98,7 +94,7 @@ struct ExecutorDiscoveryTests {
         let service = Self.service(client, defaults: defaults)
         await service.detect()
         #expect(service.canBuildWithAgent)
-        let task = try await service.createAppBuild(instruction: "a quiz", app: nil, choice: Self.choice(), source: "b1", requestID: UUID())
+        let task = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: UUID())
         let launch = try #require(client.executor.calls.last)
         #expect(launch.path == ExecutorConfig.Tool.t3ThreadLaunch)
         #expect(launch.input["accountId"] == "acc_a")
@@ -107,7 +103,7 @@ struct ExecutorDiscoveryTests {
         #expect(launch.input["input"]?["message"]?.string?.contains(#"skills({ app: "orbit", name: "orbit-app" })"#) == true)
         #expect(task.codingAgent == .t3Code)
         service.selectAccount("acc_b", for: .t3Code)
-        service.endAppBuild(task, stop: false)
+        service.endAppBuild(task, stop: false, reason: nil)
         await service.retryCleanups()
         let archive = try #require(client.executor.calls.last)
         #expect(archive.path == ExecutorConfig.Tool.t3ThreadOrganize)
@@ -122,11 +118,11 @@ struct ExecutorDiscoveryTests {
         let defaults = UserDefaults(suiteName: "discovery-\(UUID())")!
         let service = Self.service(client, defaults: defaults)
         await service.detect()
-        let task = try await service.createAppBuild(instruction: "a quiz", app: nil, choice: Self.choice(), source: "b1", requestID: UUID())
+        let task = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: UUID())
         let pending = AgentCleanupStore(defaults: defaults)
 
         client.executor.failures[ExecutorConfig.Tool.t3ThreadInterrupt] = .network("offline")
-        service.endAppBuild(task, stop: true)
+        service.endAppBuild(task, stop: true, reason: nil)
         #expect(pending.load().map(\.stop) == [true])
         await service.retryCleanups()
         #expect(pending.load().map(\.stop) == [true])
@@ -151,9 +147,9 @@ struct ExecutorDiscoveryTests {
         let defaults = UserDefaults(suiteName: "discovery-\(UUID())")!
         let service = Self.service(client, defaults: defaults)
         await service.detect()
-        let task = try await service.createAppBuild(instruction: "a quiz", app: nil, choice: Self.choice(), source: "b1", requestID: UUID())
+        let task = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: UUID())
         client.executor.failures[ExecutorConfig.Tool.t3ThreadInterrupt] = .toolFailed("Upstream timed out")
-        service.endAppBuild(task, stop: true)
+        service.endAppBuild(task, stop: true, reason: nil)
         await service.retryCleanups()
         let pending = AgentCleanupStore(defaults: defaults)
         #expect(pending.load().map(\.stop) == [true])
@@ -168,9 +164,9 @@ struct ExecutorDiscoveryTests {
         let defaults = UserDefaults(suiteName: "discovery-\(UUID())")!
         let service = Self.service(client, defaults: defaults)
         await service.detect()
-        let task = try await service.createAppBuild(instruction: "a quiz", app: nil, choice: Self.choice(), source: "b1", requestID: UUID())
+        let task = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: UUID())
         await service.disconnect()
-        service.endAppBuild(task, stop: true)
+        service.endAppBuild(task, stop: true, reason: nil)
         await service.retryCleanups()
         #expect(AgentCleanupStore(defaults: defaults).load().map(\.task) == [task])
     }
@@ -186,10 +182,10 @@ struct ExecutorDiscoveryTests {
         service.codingAgent = .openCode
         await service.detect()
         #expect(service.canBuildWithAgent)
-        let created = try await service.createAppBuild(instruction: "a quiz", app: nil, choice: Self.choice(.openCode, "acc_o"), source: "b1", requestID: build)
+        let created = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: build)
         #expect(created == AgentTask(threadID: session, title: "Orbit app: a quiz", link: nil, status: AgentTask.created,
                                      createdAt: created.createdAt, agent: .openCode, accountID: "acc_o"))
-        _ = try await service.createAppBuild(instruction: "a quiz", app: nil, choice: Self.choice(.openCode, "acc_o"), source: "b1", requestID: build)
+        _ = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "b1", requestID: build)
         #expect(client.executor.calls.map { $0.input["input"]?["body"]?["id"] } == [.string(session), .string(session)])
         var task = try await service.startAppBuild(created, instruction: "a quiz", app: nil, source: "b1")
         let prompt = client.executor.calls[2]
@@ -200,7 +196,7 @@ struct ExecutorDiscoveryTests {
         #expect(prompt.input["input"]?["body"]?["text"]?.string?.contains("orbit-app") == true)
         task = try await service.refreshAppBuild(task)
         #expect(task.status == "running")
-        service.endAppBuild(task, stop: false)
+        service.endAppBuild(task, stop: false, reason: nil)
         await service.retryCleanups()
         #expect(client.executor.calls.last?.path == "tools.opencode.session.remove")
         #expect(client.executor.calls.last?.input["input"] == ["path": ["sessionID": .string(session)]])
@@ -214,7 +210,7 @@ struct ExecutorDiscoveryTests {
         service.codingAgent = .openCode
         #expect(!service.canBuildWithAgent)
         await #expect(throws: ExecutorError.agentNotLinked(.openCode)) {
-            _ = try await service.createAppBuild(instruction: "a quiz", app: nil, choice: Self.choice(.openCode, "acc_o"), source: "", requestID: UUID())
+            _ = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "", requestID: UUID())
         }
         #expect(client.executor.calls.isEmpty)
     }
@@ -224,13 +220,13 @@ struct ExecutorDiscoveryTests {
         client.browser.error = .network("offline")
         let service = Self.service(client)
         await #expect(throws: ExecutorError.network("offline")) {
-            _ = try await service.createAppBuild(instruction: "a quiz", app: nil, choice: Self.choice(), source: "", requestID: UUID())
+            _ = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "", requestID: UUID())
         }
         #expect(!service.accountsChecked)
         #expect(service.detectionFailure == ExecutorError.network("offline").errorDescription)
         client.browser.error = nil
         await #expect(throws: ExecutorError.agentNotLinked(.t3Code)) {
-            _ = try await service.createAppBuild(instruction: "a quiz", app: nil, choice: Self.choice(), source: "", requestID: UUID())
+            _ = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "", requestID: UUID())
         }
         #expect(service.accountsChecked)
         #expect(service.detectionFailure == nil)
@@ -238,7 +234,7 @@ struct ExecutorDiscoveryTests {
         #expect(!service.accountsChecked)
     }
 
-    @MainActor @Test func buildsWaitUntilTheAgentsAccountIsFound() async {
+    @MainActor @Test func buildsMayGoToTheAgentWhileTheAccountIsStillLookedUp() async {
         let client = FakeExecutorBrowser([], search: Self.search(accounts: "service: acc_a (devbox)"))
         let gate = Gate()
         client.browser.beforeSearch = { await gate.wait() }
@@ -246,7 +242,7 @@ struct ExecutorDiscoveryTests {
         #expect(!service.canBuildWithAgent)
         let detection = Task { await service.detect() }
         while !service.isDetecting { await Task.yield() }
-        #expect(!service.canBuildWithAgent)
+        #expect(service.canBuildWithAgent)
         await gate.open()
         await detection.value
         #expect(service.canBuildWithAgent)
@@ -259,23 +255,10 @@ struct ExecutorDiscoveryTests {
         let service = Self.service(client)
         await service.detect()
         await #expect(throws: unavailable) {
-            _ = try await service.createAppBuild(instruction: "a quiz", app: nil, choice: Self.choice(), source: "", requestID: UUID())
+            _ = try await service.createAppBuild(instruction: "a quiz", app: nil, source: "", requestID: UUID())
         }
         #expect(client.executor.calls.filter { $0.path == ExecutorConfig.Tool.t3ThreadLaunch }.count == 1)
-        #expect(service.canBuildWithAgent)
-    }
-
-    @MainActor @Test func aFailedSyncSaysWhetherTheNetworkIsDown() async {
-        let client = FakeExecutorBrowser([], search: Self.search(accounts: nil))
-        let service = Self.service(client)
-        client.executor.failures[ExecutorAppsClient.Tool.context] = ExecutorError.network("offline")
-        await service.sync()
-        #expect(service.syncFailure == .offline && !service.needsSignIn)
-        client.executor.failures[ExecutorAppsClient.Tool.context] = ExecutorError.server(500)
-        await service.sync()
-        #expect(service.syncFailure == .failed)
-        await service.disconnect()
-        #expect(service.syncFailure == nil)
+        #expect(!service.canBuildWithAgent)
     }
 
     @MainActor @Test func testingAnAgentReadsThroughItsApp() async {
@@ -290,19 +273,5 @@ struct ExecutorDiscoveryTests {
         #expect(client.executor.calls.last?.input == ["accountId": "acc_b", "input": ["limit": 1, "allProjects": true]])
         await service.testAgent(.openCode)
         #expect(service.agentChecks[.openCode] == .failed(ExecutorError.agentNotLinked(.openCode).errorDescription!))
-    }
-
-    @MainActor @Test func aBuildNeverMovesToAnotherAccountOrBecomesANewApp() async throws {
-        let client = FakeExecutorBrowser([], search: Self.search(accounts: "service: acc_b (laptop)"))
-        let service = Self.service(client)
-        await service.detect()
-        await #expect(throws: ExecutorError.agentNotLinked(.t3Code)) {
-            _ = try await service.createAppBuild(instruction: "a quiz", app: nil, choice: Self.choice(), source: "", requestID: UUID())
-        }
-        let gone = try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8))
-        await #expect(throws: OrbitPublishError.self) {
-            _ = try await service.createAppBuild(instruction: "bluer", app: gone, choice: Self.choice(.t3Code, "acc_b"), source: "", requestID: UUID())
-        }
-        #expect(client.executor.calls.isEmpty)
     }
 }

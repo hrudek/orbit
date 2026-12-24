@@ -155,4 +155,12 @@ struct ConnectedToolsTests {
             .generate(MiniAppRequest(instruction: "My events", target: .new(existingIDs: [])))
         #expect(provider.conversations[0].system.hasSuffix("Orbit has no Executor connection right now. \(ConnectedTools.fallbackHint)"))
     }
+
+    @Test func webHandOffKeepsOrdinaryMultiScreenAppsInOrbit() {
+        let web = MiniAppPrompt.handOffRule(format: .web)
+        #expect(!web.contains("several screens or flows"))
+        #expect(web.contains("also with several screens") && web.contains("pushState"))
+        #expect(web.contains("new native iOS features") && web.contains("very large apps"))
+        #expect(MiniAppPrompt.handOffRule(format: .layout).contains("several screens or flows"))
+    }
 }

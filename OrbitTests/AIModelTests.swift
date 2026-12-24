@@ -114,3 +114,25 @@ struct AIModelPickerStateTests {
         #expect(state.selection == .model("claude-opus-5-5"))
     }
 }
+
+@Suite("Fast model")
+struct FastModelTests {
+    @Test func defaultsPerProvider() {
+        #expect(AIProviderKind.anthropic.fastModel(in: []) == "claude-haiku-5-5")
+        #expect(AIProviderKind.deepseek.fastModel(in: []) == AIProviderKind.deepseek.defaultModel)
+        let list = ["gpt-6.1-terra", "gpt-6.1-mini", "gpt-6.1-nano"].map { AIModelInfo(id: $0, displayName: $0) }
+        #expect(AIProviderKind.chatgpt.fastModel(in: list) == "gpt-6.1-nano")
+        #expect(AIProviderKind.chatgpt.fastModel(in: Array(list.prefix(2))) == "gpt-6.1-mini")
+        #expect(AIProviderKind.chatgpt.fastModel(in: []) == AIProviderKind.chatgpt.defaultModel)
+    }
+
+    @Test func storesOnlyAChoiceOtherThanTheDefault() {
+        let settings = AISettings(defaults: UserDefaults(suiteName: "fast-\(UUID())")!)
+        #expect(settings.fastModel(for: .anthropic, fallback: "claude-haiku-5-5") == "claude-haiku-5-5")
+        settings.setFastModel("claude-sonnet-5-5", for: .anthropic, fallback: "claude-haiku-5-5")
+        #expect(settings.fastModel(for: .anthropic, fallback: "claude-haiku-5-5") == "claude-sonnet-5-5")
+        #expect(settings.model(for: .anthropic) == AIProviderKind.anthropic.defaultModel, "The chat's model stays")
+        settings.setFastModel("claude-haiku-5-5", for: .anthropic, fallback: "claude-haiku-5-5")
+        #expect(settings.defaults.string(forKey: "AIFastModel.anthropic") == nil)
+    }
+}

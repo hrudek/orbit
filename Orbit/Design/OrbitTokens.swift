@@ -6,9 +6,13 @@ enum OrbitSpacing {
     static let s: CGFloat = 12
     static let m: CGFloat = 16
     static let l: CGFloat = 20
-    static let xl: CGFloat = 24
 
     static let minTarget: CGFloat = 44
+    static let smallControl: CGFloat = 32
+}
+
+extension OrbitTheme {
+    var messageRadius: CGFloat { 18 }
 }
 
 enum OrbitMotion {
@@ -26,25 +30,5 @@ extension View {
     func orbitHitTarget() -> some View {
         frame(minWidth: OrbitSpacing.minTarget, minHeight: OrbitSpacing.minTarget)
             .contentShape(.rect)
-    }
-}
-
-extension Color {
-    init(hex: UInt32, opacity: Double = 1) {
-        self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255,
-                  blue: Double(hex & 0xFF) / 255, opacity: opacity)
-    }
-
-    static let orbitCanvas = Color(uiColor: .systemGroupedBackground)
-    static let orbitSurface = Color(uiColor: .secondarySystemGroupedBackground)
-    static let orbitInk = Color(uiColor: .label)
-    static let orbitOnInk = Color(uiColor: .systemBackground)
-    static let orbitSecondary = Color(uiColor: .secondaryLabel)
-    static let orbitHairline = Color(uiColor: .separator)
-}
-
-extension View {
-    func orbitProminent() -> some View {
-        buttonStyle(.borderedProminent).foregroundStyle(Color.orbitOnInk)
     }
 }

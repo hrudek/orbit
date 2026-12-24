@@ -17,7 +17,7 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .anthropic: "Anthropic"
         case .deepseek: "DeepSeek"
-        case .chatgpt: "ChatGPT subscription"
+        case .chatgpt: "ChatGPT (Abo)"
         case .appleIntelligence: "Apple Intelligence"
         }
     }
@@ -29,6 +29,21 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
         case .chatgpt: "gpt-6.1-terra"
         case .appleIntelligence: ""
         }
+    }
+
+    var defaultFastModel: String {
+        switch self {
+        case .anthropic: "claude-haiku-5-5"
+        case .deepseek, .chatgpt, .appleIntelligence: defaultModel
+        }
+    }
+
+    func fastModel(in models: [AIModelInfo]) -> String {
+        guard self == .chatgpt else { return defaultFastModel }
+        for tier in ["nano", "mini", "fast", "flash"] {
+            if let model = models.first(where: { $0.id.localizedCaseInsensitiveContains(tier) }) { return model.id }
+        }
+        return defaultFastModel
     }
 }
 
@@ -105,11 +120,11 @@ enum AIError: Error, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingKey(.chatgpt):
-            "Not signed in to ChatGPT. Sign in under Settings › AI Providers."
+            "Not signed in to ChatGPT. Sign in under Settings › AI providers."
         case .unauthorized(.chatgpt):
-            "Your ChatGPT sign-in expired. Sign in again under Settings › AI Providers."
+            "Your ChatGPT sign-in expired. Sign in again under Settings › AI providers."
         case .forbidden(.chatgpt):
-            "ChatGPT doesn't allow this request for your account (403). Check your plan and model under Settings › AI Providers."
+            "ChatGPT doesn't allow this request for your account (403). Check your plan and model under Settings › AI providers."
         case .usageLimit(let resetsAt):
             if let resetsAt {
                 "You've reached your ChatGPT usage limit. Available again \(resetsAt.formatted(.relative(presentation: .named)))."
@@ -117,11 +132,11 @@ enum AIError: Error, Equatable, LocalizedError {
                 "You've reached your ChatGPT usage limit. Try again later."
             }
         case .missingKey(let provider):
-            "No API key for \(provider.title) — add one in Settings › AI Providers."
+            "No API key for \(provider.title) — add one in Settings › AI providers."
         case .unauthorized(let provider):
-            "\(provider.title) rejected the API key (401). Check or replace it in Settings › AI Providers."
+            "\(provider.title) rejected the API key (401). Check or replace it in Settings › AI providers."
         case .forbidden(let provider):
-            "\(provider.title) doesn't allow this request for the API key (403). Check the key's permissions and the model in Settings › AI Providers."
+            "\(provider.title) doesn't allow this request for the API key (403). Check the key's permissions and the model in Settings › AI providers."
         case .insufficientBalance(let provider):
             "Not enough credit at \(provider.title)."
         case .rateLimited(let provider):
