@@ -26,84 +26,70 @@ enum SetupArea: String, CaseIterable, Identifiable {
         case .health: "heart.text.square"
         case .widgets: "square.grid.2x2"
         case .watch: "applewatch"
-        case .permissions: "hand.raised.fill"
+        case .permissions: "hand.raised"
         case .ai: "sparkles"
         case .executor: "arrow.triangle.2.circlepath"
         }
     }
 }
 
-enum OrbitDestination: Hashable {
-    case overview
-    case miniApp(String)
+/// A pushed page. Every navigation stack of the app can show each of them.
+enum OrbitPage: Hashable, Sendable {
+    case info(String)
+    case widgets(String)
+    /// The idea for a new app, or for a change of the app with this ID.
+    case describe(String?)
+    case brief(String?)
+    case importFile
+    case importReview
+    case builds
+    case build(UUID)
     case setup(SetupArea)
-    case apps
-    case settings
     case aiProvider(AIProviderKind)
     case logs
-
-    var isMiniApp: Bool {
-        if case .miniApp = self { true } else { false }
-    }
-
-    var coversSidebar: Bool { isMiniApp }
-
-    var isInSettings: Bool {
-        switch self {
-        case .settings, .setup, .aiProvider: true
-        case .overview, .miniApp, .apps, .logs: false
-        }
-    }
 }
 
-struct OrbitRoute: Equatable {
-    var destination: OrbitDestination
-    private(set) var standaloneAppID: String?
-    var widgetPreview: String?
-    var drawer = false
-    var prompt = false
-    var ask: String?
-
-    init(destination: OrbitDestination, widgetPreview: String? = nil, drawer: Bool = false, prompt: Bool = false,
-         ask: String? = nil) {
-        self.destination = destination
-        self.widgetPreview = widgetPreview
-        self.drawer = drawer
-        self.prompt = prompt
-        self.ask = ask
+struct OrbitRoute: Equatable, Sendable {
+    enum Destination: Equatable, Sendable {
+        case board
+        case library
+        case describe(String)
+        case settings([OrbitPage])
+        case miniApp(String)
+        case widgets(String)
+        case standalone(String)
     }
 
-    var path: [OrbitDestination] {
-        switch destination {
-        case .overview: []
-        case .setup: [.settings, destination]
-        case .aiProvider: [.settings, destination]
-        default: [destination]
-        }
+    var destination: Destination
+
+    var standaloneAppID: String? {
+        if case .standalone(let id) = destination { id } else { nil }
+    }
+
+    init(destination: Destination) {
+        self.destination = destination
     }
 
     init?(url: URL) {
         guard url.scheme == OrbitShared.urlScheme, let host = url.host() else { return nil }
         let id = url.pathComponents.dropFirst().first
         switch (host, id) {
-        case ("overview", nil), ("home", nil): self.init(destination: .overview)
-        case ("drawer", nil): self.init(destination: .overview, drawer: true)
-        case ("prompt", nil): self.init(destination: .overview, prompt: true)
+        case ("overview", nil), ("home", nil): destination = .board
+        case ("apps", nil), ("drawer", nil): destination = .library
+        case ("prompt", nil): destination = .describe("")
         case ("ask", nil):
             let question = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value
-            self.init(destination: .overview, ask: question ?? "")
-        case ("logs", nil): self.init(destination: .logs)
-        case ("apps", nil): self.init(destination: .apps)
-        case ("settings", nil): self.init(destination: .settings)
+            destination = .describe(question ?? "")
+        case ("settings", nil): destination = .settings([])
+        case ("logs", nil): destination = .settings([.logs])
         case ("app", let id?):
             guard MiniAppValidator.isValidID(id), url.path(percentEncoded: false) == "/\(id)" else { return nil }
-            self.init(destination: .overview)
-            standaloneAppID = id
-        case ("miniapp", let id?): self.init(destination: .miniApp(id))
-        case ("widgets", let id?): self.init(destination: .miniApp(id), widgetPreview: id)
+            destination = .standalone(id)
+        case ("miniapp", let id?): destination = .miniApp(id)
+        case ("widgets", let id?): destination = .widgets(id)
         case (let name, nil):
             guard let area = SetupArea(rawValue: name) else { return nil }
-            self.init(destination: .setup(area))
+            destination = .settings([.setup(area)])
         default: return nil
         }
     }

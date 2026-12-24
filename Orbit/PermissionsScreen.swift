@@ -8,7 +8,7 @@ struct PermissionsScreen: View {
     var actions: ActionRunner?
 
     var body: some View {
-        OrbitList {
+        List {
             Section {
                 AllowAllButton(permissions: permissions, changed: changed)
             } footer: {
@@ -33,51 +33,6 @@ struct PermissionsScreen: View {
         }
         .navigationTitle("Data Access")
         .task { await permissions.refresh() }
-    }
-}
-
-struct PermissionsOnboarding: View {
-    let permissions: DataPermissions
-    let changed: () async -> Void
-    let done: () -> Void
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Text("Apps show events, reminders, weather, birthdays, motion and Health data. Orbit needs your permission for each.")
-                }
-                Section {
-                    ForEach(Permission.allCases) { source in
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(source.title)
-                                Text(source.explanation)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: source.symbol)
-                        }
-                    }
-                } footer: {
-                    Text(PermissionsText.intro)
-                }
-            }
-            .navigationTitle("Data Access")
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 12) {
-                    AllowAllButton(permissions: permissions) {
-                        await changed()
-                        done()
-                    }
-                    Button("Later") { done() }
-                }
-                .padding()
-                .background(.bar)
-            }
-        }
-        .interactiveDismissDisabled(permissions.isRequesting)
     }
 }
 
@@ -106,7 +61,7 @@ private struct AllowAllButton: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
+        .orbitProminent()
         .disabled(permissions.isRequesting)
     }
 }

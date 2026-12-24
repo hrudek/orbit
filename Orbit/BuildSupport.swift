@@ -54,7 +54,7 @@ extension OrbitModel {
         let content = UNMutableNotificationContent()
         if build.state == .done {
             content.title = "\(build.title) is ready"
-            content.body = "Your new app is in Apps."
+            content.body = "Open it in Orbit."
         } else {
             content.title = "Building \(build.title) failed"
             content.body = (build.failure.map { $0 + " " } ?? "") + "Open Orbit to retry."

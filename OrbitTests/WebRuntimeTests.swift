@@ -584,13 +584,6 @@ struct WebRuntimeTests {
         #expect(script.contains("\"resize\"") && script.contains("\"orbit-theme\"") && !script.contains("__ORBIT_WIDE__"))
     }
 
-    @Test func rightInsetCoversTheSystemColumn() {
-        #expect(WebAppTheme.rightInset(safeArea: 0, systemColumn: 56) == 56)
-        #expect(WebAppTheme.rightInset(safeArea: 62, systemColumn: 56) == 62)
-        #expect(WebAppTheme.rightInset(safeArea: 0, systemColumn: 0) == 0)
-        #expect(WebAppTheme.rightInset(safeArea: 47, systemColumn: 0) == 47)
-    }
-
     @Test func agentHarnessUsesTheSameKit() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let skill = try String(contentsOf: root.appending(path: "integrations/executor-orbit/skills/orbit-app/references/harness.md"), encoding: .utf8)

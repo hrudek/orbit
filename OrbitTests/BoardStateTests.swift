@@ -45,6 +45,22 @@ struct BoardStateTests {
         #expect(BoardState(apps: [apps[1]]).tiles == [BoardTile(appID: "sleep", family: medium)])
     }
 
+    @Test func editedCopyKeepsHiddenItemsAndWhatHappenedMeanwhile() throws {
+        let agenda = try app("agenda", small), sleep = try app("sleep", small, medium)
+        var board = BoardState(favorites: [.shortcut("gone"), .miniApp("agenda")], apps: [agenda, sleep])
+        board.setTile("missing", family: small)
+        var draft = board
+        draft.setFavorite(.miniApp("sleep"), true)
+        draft.setTile("agenda", family: nil)
+        draft.setTile("sleep", family: medium)
+        board.launched(.miniApp("sleep"))
+        board.apply(draft, items: LauncherApp.all(miniApps: [agenda, sleep], shortcuts: []))
+        #expect(board.favorites == [.miniApp("agenda"), .miniApp("sleep"), .shortcut("gone")])
+        #expect(board.tiles == [BoardTile(appID: "sleep", family: medium), BoardTile(appID: "missing", family: small)])
+        #expect(board.recent == [.miniApp("sleep")])
+        #expect(!board.automatic)
+    }
+
     @Test func automaticModeFillsVacanciesAndACustomBoardStaysAsItIs() throws {
         let agenda = try app("agenda", small), sleep = try app("sleep", small)
         var board = BoardState(apps: [])
@@ -148,5 +164,20 @@ struct BoardStateTests {
         #expect(BoardContent(board, items: [.miniApp(steps)]).launch == [.miniApp(steps)])
         let gone = try app("gone")
         #expect(BoardContent(board, items: [.miniApp(gone), .miniApp(steps)]).launch == [.miniApp(gone), .miniApp(steps)])
+    }
+}
+
+struct BoardLayoutTests {
+    @Test(arguments: [(402, 1, 362, false), (320, 1, 280, true), (440, 1, 388, false), (707, 1, 388, false),
+                      (720, 2, 328, false), (1000, 2, 388, false)] as [(CGFloat, Int, CGFloat, Bool)])
+    func modulesFitTheWindow(_ window: CGFloat, _ columns: Int, _ module: CGFloat, _ single: Bool) {
+        let layout = BoardLayout(width: window, accessibility: false)
+        #expect(layout.columns == columns && layout.module == module && layout.single == single)
+        #expect(layout.width + 2 * layout.inset == window)
+    }
+
+    @Test func accessibilityTextGetsOneColumn() {
+        let layout = BoardLayout(width: 1000, accessibility: true)
+        #expect(layout.columns == 1 && layout.single)
     }
 }

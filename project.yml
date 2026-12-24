@@ -156,9 +156,7 @@ targets:
       - OrbitTests/ReminderEventKitTests.swift
       - Shared
       - Orbit/Navigation.swift
-      - Orbit/Design/Appearance.swift
       - Orbit/Design/AppPins.swift
-      - Orbit/SetupState.swift
       - Orbit/SystemData
       - Orbit/HealthAccess.swift
       - Orbit/AI

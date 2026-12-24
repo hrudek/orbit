@@ -24,8 +24,6 @@ struct AppShortcutTests {
         let apps = pins.apps(.dock, miniApps: [steps], shortcuts: [spotify])
         #expect(apps.map(\.ref) == [.shortcut("spotify"), .miniApp(steps.id)])
         #expect(apps.first?.name == "Spotify")
-        #expect(apps.first?.destination == nil)
-        #expect(apps.last?.destination == .miniApp(steps.id))
     }
 
     @Test func shortcutsCarryABadgeByTarget() throws {

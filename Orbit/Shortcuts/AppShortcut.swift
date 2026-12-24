@@ -143,6 +143,17 @@ enum ShortcutBadge: Sendable {
     }
 }
 
+extension AppShortcut {
+    var openFailure: String {
+        switch target {
+        case .url(let link):
+            "“\(name)” didn’t open. The app may not be installed, or its link (\(link)) is wrong. Change it with Edit Shortcut in the Library."
+        case .shortcut(let shortcut):
+            "Shortcuts couldn’t run “\(shortcut)”. In the Shortcuts app, create a shortcut with that name and the “Open App” action."
+        }
+    }
+}
+
 extension AppShortcut.Target {
     var badge: ShortcutBadge {
         switch self {
@@ -203,11 +214,6 @@ enum LauncherApp: Identifiable, Hashable, Sendable {
         case .miniApp(let app): app.tint
         case .shortcut(let shortcut): shortcut.tint
         }
-    }
-
-    var destination: OrbitDestination? {
-        if case .miniApp(let app) = self { return .miniApp(app.id) }
-        return nil
     }
 
     static func all(miniApps: [MiniAppManifest], shortcuts: [AppShortcut]) -> [LauncherApp] {

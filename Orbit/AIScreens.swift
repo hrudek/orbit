@@ -2,7 +2,7 @@ import SwiftUI
 
 struct AIProvidersScreen: View {
     static let onDeviceHint = "Apple Intelligence runs on this device – free and private, but meant for simple apps. Add an API key for more complex apps."
-    static let footer = "New apps and changes are made with the default provider. Without an API key, Apple Intelligence steps in when it is available."
+    static let footer = "Build in Orbit uses the default provider. Without an API key, Apple Intelligence steps in when it is available."
 
     static var ordered: [AIProviderKind] {
         let known: [AIProviderKind] = [.anthropic, .chatgpt, .deepseek]
@@ -12,7 +12,7 @@ struct AIProvidersScreen: View {
     let model: OrbitModel
 
     var body: some View {
-        OrbitList {
+        List {
             Section {
                 ForEach(Self.ordered) { AIProviderRow(kind: $0, model: model) }
             } footer: {
@@ -23,7 +23,7 @@ struct AIProvidersScreen: View {
                 Text("Keys stay in this iPhone’s Keychain: they are not synced and not shared with widgets. Orbit sends your request straight to the provider.")
             }
         }
-        .navigationTitle("AI Providers")
+        .navigationTitle("AI providers")
     }
 }
 
@@ -34,10 +34,24 @@ struct AIProviderRow: View {
     @State private var isDefault = false
 
     var body: some View {
-        NavigationLink(value: OrbitDestination.aiProvider(kind)) {
-            OrbitSettingsRow(title: kind.title, symbol: kind.symbol, detail: isDefault ? "Default" : nil) {
+        NavigationLink(value: OrbitPage.aiProvider(kind)) {
+            HStack {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(kind.title)
+                        if isDefault {
+                            Text("Default")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } icon: {
+                    Image(systemName: kind.symbol)
+                }
+                Spacer(minLength: OrbitSpacing.xs)
                 if let badge {
-                    OrbitBadge(text: badge.text, color: badge.color)
+                    Text(badge.text)
+                        .foregroundStyle(badge.color)
                 }
             }
         }
@@ -95,13 +109,11 @@ struct AIProviderScreen: View {
     @State private var picker: AIModelPickerState
     @State private var editingCustomID = false
     @State private var customID = ""
-    @State private var fastSelected = ""
     @State private var fetched: Date?
     @State private var loadingModels = false
     @State private var modelError: String?
     @State private var isDefault = false
     @State private var confirmingDeleteKey = false
-    @Environment(\.orbitTheme) private var theme
 
     enum TestState: Equatable {
         case idle, running, passed
@@ -115,19 +127,12 @@ struct AIProviderScreen: View {
     }
 
     var body: some View {
-        OrbitList {
+        List {
             if kind == .appleIntelligence {
                 onDeviceSection
             } else {
                 accountSection
                 Section("Model") { modelRows }
-                Section {
-                    fastModelRow
-                } header: {
-                    Text("Fast Model")
-                } footer: {
-                    Text("Reads what you type on the home screen. The chat continues with the model above.")
-                }
                 if masked != nil {
                     connectionSection
                 }
@@ -135,10 +140,10 @@ struct AIProviderScreen: View {
             defaultSection
             if masked != nil, kind != .chatgpt, kind != .appleIntelligence {
                 Section {
-                    Button("Delete API key", role: .destructive) { confirmingDeleteKey = true }
+                    Button("Delete API Key", role: .destructive) { confirmingDeleteKey = true }
                         .confirmationDialog("Delete the \(kind.title) API key?", isPresented: $confirmingDeleteKey,
                                             titleVisibility: .visible) {
-                            Button("Delete API key", role: .destructive, action: deleteKey)
+                            Button("Delete API Key", role: .destructive, action: deleteKey)
                         } message: {
                             Text("Orbit can’t use \(kind.title) until you add a key again.")
                         }
@@ -155,7 +160,6 @@ struct AIProviderScreen: View {
             fetched = cached?.fetched
             picker.selected = model.aiSettings.model(for: kind)
             customID = picker.selected
-            fastSelected = model.fastModel(for: kind)
             if masked != nil, cached == nil { refreshModels() }
         }
     }
@@ -199,7 +203,7 @@ struct AIProviderScreen: View {
 
     private var connectionSection: some View {
         Section("Connection") {
-            Button("Test connection", systemImage: "network", action: testConnection)
+            Button("Test Connection", systemImage: "network", action: testConnection)
                 .disabled(test == .running)
             switch test {
             case .idle: EmptyView()
@@ -214,12 +218,12 @@ struct AIProviderScreen: View {
         Section {
             if isDefault {
                 Label("Default provider", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(theme.accent)
+                    .foregroundStyle(.secondary)
             } else {
-                Button("Make default", systemImage: "star", action: makeDefault)
+                Button("Make Default", systemImage: "star", action: makeDefault)
             }
         } footer: {
-            Text("New apps and changes are made with the default provider.")
+            Text("Build in Orbit uses the default provider.")
         }
     }
 
@@ -238,7 +242,7 @@ struct AIProviderScreen: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .onSubmit(saveKey)
-        Button(masked == nil ? "Save key" : "Replace key", action: saveKey)
+        Button(masked == nil ? "Save Key" : "Replace Key", action: saveKey)
             .disabled(APIKeyMask.normalized(newKey).isEmpty)
     }
 
@@ -276,25 +280,6 @@ struct AIProviderScreen: View {
         }
     }
 
-    private var fastPicker: AIModelPickerState {
-        AIModelPickerState(defaultModel: kind.fastModel(in: picker.models), models: picker.models, selected: fastSelected)
-    }
-
-    private var fastModelRow: some View {
-        Picker("Fast Model", selection: Binding { fastPicker.selection } set: { selection in
-            model.aiSettings.setFastModel(fastPicker.modelID(for: selection), for: kind, fallback: kind.fastModel(in: picker.models))
-            fastSelected = model.fastModel(for: kind)
-        }) {
-            ForEach(fastPicker.options) { option in
-                Text(option.isDefault ? "\(option.title) (Default)" : option.title).tag(AIModelPickerState.Selection.model(option.id))
-            }
-            if fastPicker.selection == .custom {
-                Text(fastSelected).tag(AIModelPickerState.Selection.custom)
-            }
-        }
-        .pickerStyle(.menu)
-    }
-
     private func selectModel(_ id: String) {
         model.aiSettings.setModel(id, for: kind)
         picker.selected = model.aiSettings.model(for: kind)
@@ -307,7 +292,6 @@ struct AIProviderScreen: View {
         Task {
             do {
                 picker.models = try await model.refreshModels(kind)
-                fastSelected = model.fastModel(for: kind)
                 fetched = .now
             } catch {
                 let reason = AIModelPickerState.message(for: error)
@@ -334,7 +318,6 @@ struct AIProviderScreen: View {
     private func clearModels() {
         model.modelCache.clear(kind)
         picker.models = []
-        fastSelected = model.fastModel(for: kind)
         fetched = nil
         modelError = nil
     }
@@ -403,9 +386,9 @@ private struct ChatGPTSignInRows: View {
             if let plan = account.plan {
                 LabeledContent("Plan", value: plan.capitalized)
             }
-            Button("Sign out", role: .destructive) { confirmingSignOut = true }
+            Button("Sign Out", role: .destructive) { confirmingSignOut = true }
                 .confirmationDialog("Sign out of ChatGPT?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
-                    Button("Sign out", role: .destructive) {
+                    Button("Sign Out", role: .destructive) {
                         changed(.signedOut) { try session.signOut() }
                     }
                 } message: {
@@ -431,8 +414,8 @@ private struct ChatGPTSignInRows: View {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { waker.poke() }
                 }
-                Button("Copy code", systemImage: "doc.on.doc") { UIPasteboard.general.string = code.userCode }
-                Button("Open sign-in page", systemImage: "safari") { openURL(ChatGPTAuth.verificationURL) }
+                Button("Copy Code", systemImage: "doc.on.doc") { UIPasteboard.general.string = code.userCode }
+                Button("Open Sign-In Page", systemImage: "safari") { openURL(ChatGPTAuth.verificationURL) }
                 HStack {
                     ProgressView()
                     Text("Waiting for confirmation …").foregroundStyle(.secondary)
@@ -483,223 +466,5 @@ private struct ChatGPTSignInRows: View {
         guard id != .invalid else { return }
         UIApplication.shared.endBackgroundTask(id)
         id = .invalid
-    }
-}
-
-struct MiniAppComposerSheet: View {
-    @Bindable var composer: MiniAppComposer
-    let provider: AIProviderKind
-    @Bindable var executor: ExecutorService
-    let current: MiniAppManifest?
-    let open: (String) -> Void
-    let home: () -> Void
-    @State private var request = ""
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.orbitTheme) private var theme
-    @Environment(\.orbitSystemColumn) private var hasSystemColumn
-    @FocusState private var focused: Bool
-    private let keyboard = KeyboardState.shared
-
-    var body: some View {
-        NavigationStack {
-            content
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { toolbar }
-                .scrollContentBackground(.hidden)
-        }
-        .presentationBackground {
-            Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
-        }
-        .onChange(of: composer.phase, initial: true) { _, phase in
-            if phase == .generating {
-                request = composer.instruction.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            if case .finished(let id) = phase { open(id) }
-            if phase == .handedOff { dismiss() }
-        }
-        .onDisappear { composer.sheetClosed() }
-    }
-
-    private var title: String {
-        composer.original.map { "Edit \($0.name)" } ?? "New app"
-    }
-
-    private var staleWarning: String? {
-        guard let original = composer.original, current != original else { return nil }
-        return current == nil
-            ? "“\(original.name)” was deleted in the meantime. Saving creates it again."
-            : "“\(original.name)” changed in the meantime, for example by a sync. Saving creates a conflict that you resolve in the Executor settings."
-    }
-
-    @ViewBuilder private var content: some View {
-        switch composer.phase {
-        case .prompting:
-            Form {
-                if let staleWarning {
-                    Label(staleWarning, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
-                }
-                Section {
-                    TextField(composer.original == nil
-                              ? "For example: a ring with my steps and today’s weekday"
-                              : "For example: show the progress as a bar",
-                              text: $composer.instruction, axis: .vertical)
-                        .lineLimit(4...10)
-                        .focused($focused)
-                } header: {
-                    Text(composer.original == nil ? "Ask, tell, or build anything" : "What should change?")
-                } footer: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(executor.isConnected
-                             ? "Simple apps are built right here by \(provider.title) from Orbit’s components. Complex apps go to \(executor.codingAgent.title), which builds and tests them on your server."
-                             : "\(provider.title) builds the app from Orbit’s components. Apps only show data Orbit knows.")
-                        if provider == .appleIntelligence {
-                            Text(AIProvidersScreen.onDeviceHint)
-                        }
-                    }
-                }
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .background { Color.clear.contentShape(.rect).onTapGesture { focused = false } }
-            .onAppear { focused = true }
-        case .generating:
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    RequestBubble(text: request)
-                    Label(generatingHeadline, systemImage: "sparkles")
-                        .font(.subheadline)
-                        .foregroundStyle(theme.primary)
-                    if let decision = composer.build?.decision {
-                        Text(BuildStatusText.explanation(for: decision, agent: composer.build?.codingAgent ?? executor.codingAgent))
-                            .font(.footnote)
-                            .foregroundStyle(theme.secondary)
-                    }
-                    BuildSteps(state: composer.build?.state ?? .queued)
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 10) { generatingActions }
-                        VStack(alignment: .leading, spacing: OrbitSpacing.xs) { generatingActions }
-                    }
-                    Text("You can close this sheet; the build keeps running. Follow progress on Home. Tap the finished build to open it.")
-                        .font(.footnote)
-                        .foregroundStyle(theme.secondary)
-                }
-                .padding()
-            }
-        case .finished, .handedOff:
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .failed(let message):
-            ContentUnavailableView {
-                Label("That didn’t work", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(message)
-            } actions: {
-                HStack {
-                    Button("Edit request") { composer.back() }
-                        .buttonStyle(.bordered)
-                    Button("Retry", systemImage: "arrow.clockwise") { composer.retry() }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!composer.canSubmit)
-                }
-            }
-        case .missingData(let missing):
-            ContentUnavailableView {
-                Label("Orbit doesn’t have this data yet", systemImage: "puzzlepiece.extension")
-            } description: {
-                Text(missing.message)
-            } actions: {
-                Button("Back") { composer.back() }
-                    .buttonStyle(.bordered)
-            }
-        }
-    }
-
-    @ViewBuilder private var generatingActions: some View {
-        Button("Continue in background", systemImage: "arrow.down.right.and.arrow.up.left") {
-            composer.continueInBackground()
-            dismiss()
-        }
-        .buttonStyle(.borderedProminent)
-        Button("Cancel build", role: .destructive) { composer.cancel() }
-            .buttonStyle(.bordered)
-    }
-
-    private var generatingHeadline: String {
-        guard composer.build?.state == .queued else { return "\(provider.title) is building your app …" }
-        return composer.build?.notice ?? "Waiting for another build to finish …"
-    }
-
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) { cancelButton }
-        ToolbarItem(placement: .confirmationAction) { confirmButton }
-        if hasSystemColumn {
-            SheetHomeItems(home: home, keyboardVisible: keyboard.isVisible)
-        }
-    }
-
-    @ViewBuilder private var cancelButton: some View {
-        Button(composer.phase == .generating ? "Close" : "Cancel") { dismiss() }
-    }
-
-    @ViewBuilder private var confirmButton: some View {
-        switch composer.phase {
-        case .prompting where composer.original == nil:
-            Button("Build") {
-                if composer.submitInBackground() { dismiss() }
-            }
-            .disabled(!composer.canSubmit)
-        case .prompting:
-            Button("Change") { composer.submit() }
-                .disabled(!composer.canSubmit)
-        case .generating, .finished, .failed, .missingData, .handedOff:
-            EmptyView()
-        }
-    }
-}
-
-private struct RequestBubble: View {
-    let text: String
-    @Environment(\.orbitTheme) private var theme
-
-    var body: some View {
-        HStack {
-            Spacer(minLength: 40)
-            Text(text)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(theme.onAccent)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(theme.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-    }
-}
-
-struct BuildSteps: View {
-    let state: BuildState
-    @Environment(\.orbitTheme) private var theme
-
-    var body: some View {
-        let done = (state.stepNumber ?? 0) - (state == .done ? 0 : 1)
-        let working = state.isRunning
-        VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
-            ForEach(Array(BuildState.steps.enumerated()), id: \.offset) { index, step in
-                HStack(spacing: 8) {
-                    if index < done {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(theme.ok)
-                    } else if index == done, working {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Image(systemName: "circle")
-                            .foregroundStyle(theme.tertiary)
-                    }
-                    Text(step.title)
-                        .font(.footnote)
-                        .foregroundStyle(index <= done ? theme.primary : theme.secondary)
-                }
-            }
-        }
     }
 }

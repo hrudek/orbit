@@ -6,7 +6,6 @@ import FoundationModels
 struct LogsScreen: View {
     let model: OrbitModel
     let logs: LogsModel
-    let home: () -> Void
     @State private var filter = LogFilter()
     @State private var selection = Set<OrbitLogEntry.ID>()
     @State private var editMode = EditMode.inactive
@@ -19,8 +18,6 @@ struct LogsScreen: View {
     @State private var openFailure: OpenFailure?
     @State private var exportFailure: ExportFailure?
     @Environment(\.openURL) private var openURL
-    @Environment(\.orbitSystemColumn) private var hasSystemColumn
-    private let keyboard = KeyboardState.shared
 
     private var filtered: [OrbitLogEntry] { filter.apply(to: logs.entries, now: .now) }
 
@@ -33,114 +30,112 @@ struct LogsScreen: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List(selection: $selection) {
-                Section {
-                    if filtered.isEmpty && !logs.imports.isEmpty {
-                        emptyState
-                    }
-                    ForEach(filtered) { entry in
-                        NavigationLink {
-                            LogDetailView(entry: entry, imported: logs.importedLog(named: entry.origin))
-                        } label: {
-                            LogRow(entry: entry)
-                        }
-                    }
-                } header: {
-                    Text(editMode.isEditing ? "\(chosen.count) selected" : "\(filtered.count) of \(logs.entries.count) entries")
-                } footer: {
-                    if !filter.isDefault { Text("Filter: \(filter.summary)") }
-                }
-                if !logs.imports.isEmpty {
-                    Section("Imported files") {
-                        ForEach(logs.imports) { item in
-                            NavigationLink {
-                                ImportedLogView(item: item)
-                            } label: {
-                                Label {
-                                    VStack(alignment: .leading) {
-                                        Text(item.name).lineLimit(1)
-                                        Text(item.importedAt, format: .dateTime.day().month(.abbreviated).hour().minute())
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                } icon: {
-                                    Image(systemName: item.kind.symbol)
-                                }
-                            }
-                            .swipeActions {
-                                Button("Delete", systemImage: "trash", role: .destructive) { Task { await logs.remove(item) } }
-                            }
-                        }
-                    }
-                }
-            }
-            .overlay {
-                if filtered.isEmpty && logs.imports.isEmpty {
+        List(selection: $selection) {
+            Section {
+                if filtered.isEmpty && !logs.imports.isEmpty {
                     emptyState
                 }
-            }
-            .logToast($toast)
-            .searchable(text: $filter.text, prompt: "Search messages, categories, files")
-            .environment(\.editMode, $editMode)
-            .navigationTitle("Logs")
-            .toolbar { toolbar }
-            .refreshable { await logs.reload() }
-            .task { await logs.reload() }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.item, .folder], allowsMultipleSelection: true) { result in
-                if case .success(let urls) = result {
-                    Task { await logs.importFiles(urls) }
-                }
-            }
-            .sheet(item: $shared) { file in
-                ShareSheet(url: file.url)
-            }
-            .sheet(item: $analysisExport) { pending in
-                LogAnalysisSheet(model: model, export: pending.export)
-            }
-            .alert("Logs copied", isPresented: Binding { clipboardHandoff != nil } set: { if !$0 { clipboardHandoff = nil } },
-                   presenting: clipboardHandoff) { handoff in
-                Button("Open \(handoff.app.title)") {
-                    open(handoff.url, in: handoff.app, logs: nil)
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: { handoff in
-                Text("The logs are too long for a link to \(handoff.app.title). They are on the clipboard: paste them into the new chat.")
-            }
-            .alert("Import failed", isPresented: Binding { logs.failure != nil } set: { if !$0 { logs.dismissFailure() } }) {
-                Button("OK") {}
-            } message: {
-                Text(logs.failure ?? "")
-            }
-            .alert("Couldn’t open \(openFailure?.app.title ?? "the app")",
-                   isPresented: Binding { openFailure != nil } set: { if !$0 { openFailure = nil } },
-                   presenting: openFailure) { failure in
-                Button("Retry") { open(failure.url, in: failure.app, logs: failure.logs) }
-                if let logs = failure.logs {
-                    Button("Copy logs") {
-                        UIPasteboard.general.string = logs
-                        toast = LogToast("Logs copied")
+                ForEach(filtered) { entry in
+                    NavigationLink {
+                        LogDetailView(entry: entry, imported: logs.importedLog(named: entry.origin))
+                    } label: {
+                        LogRow(entry: entry)
                     }
                 }
-                Button("Cancel", role: .cancel) {}
-            } message: { failure in
-                Text(failure.logs == nil
-                     ? "The logs are still on the clipboard."
-                     : "Retry, or copy the logs and paste them into \(failure.app.title) yourself.")
+            } header: {
+                Text(editMode.isEditing ? "\(chosen.count) selected" : "\(filtered.count) of \(logs.entries.count) entries")
+            } footer: {
+                if !filter.isDefault { Text("Filter: \(filter.summary)") }
             }
-            .alert("Couldn’t export the logs", isPresented: Binding { exportFailure != nil } set: { if !$0 { exportFailure = nil } },
-                   presenting: exportFailure) { failure in
-                Button("Retry") { share(failure.format) }
-                Button("Copy as text") { copy() }
-                Button("Cancel", role: .cancel) {}
-            } message: { failure in
-                Text(failure.message)
+            if !logs.imports.isEmpty {
+                Section("Imported files") {
+                    ForEach(logs.imports) { item in
+                        NavigationLink {
+                            ImportedLogView(item: item)
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading) {
+                                    Text(item.name).lineLimit(1)
+                                    Text(item.importedAt, format: .dateTime.day().month(.abbreviated).hour().minute())
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: item.kind.symbol)
+                            }
+                        }
+                        .swipeActions {
+                            Button("Delete", systemImage: "trash", role: .destructive) { Task { await logs.remove(item) } }
+                        }
+                    }
+                }
             }
-            .confirmationDialog("Clear the Orbit log?", isPresented: $confirmClear, titleVisibility: .visible) {
-                Button("Clear", role: .destructive) { Task { await logs.clearBuffer() } }
-            } message: {
-                Text("Removes what the app and widgets wrote. Imported files and MetricKit reports stay.")
+        }
+        .overlay {
+            if filtered.isEmpty && logs.imports.isEmpty {
+                emptyState
             }
+        }
+        .logToast($toast)
+        .searchable(text: $filter.text, prompt: "Search messages, categories, files")
+        .environment(\.editMode, $editMode)
+        .navigationTitle("Logs")
+        .toolbar { toolbar }
+        .refreshable { await logs.reload() }
+        .task { await logs.reload() }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.item, .folder], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result {
+                Task { await logs.importFiles(urls) }
+            }
+        }
+        .sheet(item: $shared) { file in
+            ShareSheet(url: file.url)
+        }
+        .sheet(item: $analysisExport) { pending in
+            LogAnalysisSheet(model: model, export: pending.export)
+        }
+        .alert("Logs copied", isPresented: Binding { clipboardHandoff != nil } set: { if !$0 { clipboardHandoff = nil } },
+               presenting: clipboardHandoff) { handoff in
+            Button("Open \(handoff.app.title)") {
+                open(handoff.url, in: handoff.app, logs: nil)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { handoff in
+            Text("The logs are too long for a link to \(handoff.app.title). They are on the clipboard: paste them into the new chat.")
+        }
+        .alert("Import failed", isPresented: Binding { logs.failure != nil } set: { if !$0 { logs.dismissFailure() } }) {
+            Button("OK") {}
+        } message: {
+            Text(logs.failure ?? "")
+        }
+        .alert("Couldn’t open \(openFailure?.app.title ?? "the app")",
+               isPresented: Binding { openFailure != nil } set: { if !$0 { openFailure = nil } },
+               presenting: openFailure) { failure in
+            Button("Retry") { open(failure.url, in: failure.app, logs: failure.logs) }
+            if let logs = failure.logs {
+                Button("Copy Logs") {
+                    UIPasteboard.general.string = logs
+                    toast = LogToast("Logs copied")
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { failure in
+            Text(failure.logs == nil
+                 ? "The logs are still on the clipboard."
+                 : "Retry, or copy the logs and paste them into \(failure.app.title) yourself.")
+        }
+        .alert("Couldn’t export the logs", isPresented: Binding { exportFailure != nil } set: { if !$0 { exportFailure = nil } },
+               presenting: exportFailure) { failure in
+            Button("Retry") { share(failure.format) }
+            Button("Copy as Text") { copy() }
+            Button("Cancel", role: .cancel) {}
+        } message: { failure in
+            Text(failure.message)
+        }
+        .confirmationDialog("Clear the Orbit log?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear", role: .destructive) { Task { await logs.clearBuffer() } }
+        } message: {
+            Text("Removes what the app and widgets wrote. Imported files and MetricKit reports stay.")
         }
     }
 
@@ -159,7 +154,7 @@ struct LogsScreen: View {
             } description: {
                 Text(filter.summary)
             } actions: {
-                Button("Reset filters") { filter = LogFilter() }
+                Button("Reset Filters") { filter = LogFilter() }
             }
         }
     }
@@ -176,18 +171,15 @@ struct LogsScreen: View {
         ToolbarItemGroup(placement: .primaryAction) {
             filterMenu
             shareMenu
-            Menu("More", systemImage: "ellipsis.circle") {
-                Button("Import files…", systemImage: "square.and.arrow.down") { importing = true }
-                Button(editMode.isEditing ? "Done selecting" : "Select entries", systemImage: "checkmark.circle") {
+            Menu("More", systemImage: "ellipsis") {
+                Button("Import Files…", systemImage: "square.and.arrow.down") { importing = true }
+                Button(editMode.isEditing ? "Done Selecting" : "Select Entries", systemImage: "checkmark.circle") {
                     editMode = editMode.isEditing ? .inactive : .active
                     if !editMode.isEditing { selection = [] }
                 }
                 Button("Reload", systemImage: "arrow.clockwise") { Task { await logs.reload() } }
-                Button("Clear Orbit log", systemImage: "trash", role: .destructive) { confirmClear = true }
+                Button("Clear Orbit Log", systemImage: "trash", role: .destructive) { confirmClear = true }
             }
-        }
-        if hasSystemColumn {
-            SheetHomeItems(home: home, keyboardVisible: keyboard.isVisible)
         }
     }
 
@@ -210,7 +202,7 @@ struct LogsScreen: View {
                     })
                 }
             }
-            Button("Reset filters", systemImage: "arrow.uturn.backward") { filter = LogFilter() }
+            Button("Reset Filters", systemImage: "arrow.uturn.backward") { filter = LogFilter() }
                 .disabled(filter.isDefault)
         }
     }
@@ -227,11 +219,11 @@ struct LogsScreen: View {
                 ForEach(LogHandoff.ChatApp.allCases) { app in
                     Button(app.title, systemImage: "bubble.left.and.text.bubble.right") { send(to: app) }
                 }
-                Button("Other apps (OpenCode, Codex…)", systemImage: "square.and.arrow.up.on.square") {
+                Button("Other Apps (OpenCode, Codex…)", systemImage: "square.and.arrow.up.on.square") {
                     UIPasteboard.general.string = export().render(.text, maxBytes: LogHandoff.clipboardLimit).text
                     share(.text)
                 }
-                Button("Summarize in Orbit", systemImage: "sparkles") { analysisExport = PendingExport(export: export()) }
+                Button("Summarize in Orbit", systemImage: "text.magnifyingglass") { analysisExport = PendingExport(export: export()) }
             }
         }
         .disabled(chosen.isEmpty)
@@ -309,7 +301,11 @@ private struct LogToastOverlay: ViewModifier {
         content
             .overlay(alignment: .bottom) {
                 if let toast {
-                    OrbitIsland(text: toast.message) { EmptyView() }
+                    Text(toast.message)
+                        .font(.subheadline)
+                        .padding(.horizontal, OrbitSpacing.m)
+                        .padding(.vertical, OrbitSpacing.xs)
+                        .background(.regularMaterial, in: Capsule())
                         .allowsHitTesting(false)
                         .padding(.bottom, OrbitSpacing.m)
                         .transition(.opacity)

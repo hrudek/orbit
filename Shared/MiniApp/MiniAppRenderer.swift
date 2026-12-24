@@ -485,7 +485,7 @@ private struct NodeModifiers: ViewModifier {
             .contentShape(for: tap)
             .offset(x: CGFloat(node.offset?.x ?? 0), y: CGFloat(node.offset?.y ?? 0))
             .opacity(node.opacity ?? 1)
-            .tap(tap)
+            .modifier(TapModifier(tap: tap))
             .layoutPriority(optional: layoutPriority)
     }
 
@@ -562,6 +562,44 @@ extension EnvironmentValues {
     /// Whether a tap on a component with a `link` or `completeReminder` runs it: in the Home Screen widgets that
     /// take taps per element.
     @Entry var miniAppOpensLinks = false
+    /// Runs the taps of an app that draws a widget itself. Without it they run as intents, as in a real widget.
+    @Entry var miniAppTapHandler: MiniAppTapHandler? = nil
+}
+
+struct MiniAppTapHandler {
+    let run: @MainActor (MiniAppTap) -> Void
+}
+
+private struct TapModifier: ViewModifier {
+    let tap: MiniAppTap?
+    @Environment(\.miniAppTapHandler) private var handler
+
+    func body(content: Content) -> some View {
+        if let tap, let handler {
+            Button { handler.run(tap) } label: { content }
+                .buttonStyle(.plain)
+        } else {
+            switch tap {
+            case .open(let url)?:
+                #if os(iOS)
+                Button(intent: OpenLinkIntent(url: url)) { content }
+                    .buttonStyle(.plain)
+                #else
+                Link(destination: url) { content }
+                    .buttonStyle(.plain)
+                #endif
+            case .completeReminder(let id, let due, let completed)?:
+                #if os(iOS)
+                Button(intent: CompleteReminderIntent(id: id, due: due, completed: completed)) { content }
+                    .buttonStyle(.plain)
+                #else
+                content
+                #endif
+            case nil:
+                content
+            }
+        }
+    }
 }
 
 extension View {
@@ -576,28 +614,6 @@ extension View {
     /// Only a set priority: a default of 0 would hide the priority of the view inside, such as a switch's case.
     @ViewBuilder fileprivate func layoutPriority(optional priority: Double?) -> some View {
         if let priority { layoutPriority(priority) } else { self }
-    }
-
-    @ViewBuilder fileprivate func tap(_ tap: MiniAppTap?) -> some View {
-        switch tap {
-        case .open(let url)?:
-            #if os(iOS)
-            Button(intent: OpenLinkIntent(url: url)) { self }
-                .buttonStyle(.plain)
-            #else
-            Link(destination: url) { self }
-                .buttonStyle(.plain)
-            #endif
-        case .completeReminder(let id, let due, let completed)?:
-            #if os(iOS)
-            Button(intent: CompleteReminderIntent(id: id, due: due, completed: completed)) { self }
-                .buttonStyle(.plain)
-            #else
-            self
-            #endif
-        case nil:
-            self
-        }
     }
 
     /// The whole frame of a component that completes a reminder takes the tap, its transparent parts too.

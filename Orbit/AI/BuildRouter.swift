@@ -151,8 +151,8 @@ extension BuildStatusText {
         switch status {
         case "preparing", "queued", "starting": "Starting"
         case "running": "Working"
-        case "waiting": "Waiting for an answer in T3 Code"
-        case "idle", "completed": "Finished"
+        case "waiting": "Waiting for an answer"
+        case "idle", "completed": "Checking for the app…"
         case "interrupted": "Interrupted"
         case "failed": "Failed"
         case "cancelled": "Cancelled"

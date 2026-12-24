@@ -387,10 +387,6 @@ struct WebAppTheme: Equatable {
     var fontSize: Double
     var safeArea: (top: Double, right: Double, bottom: Double, left: Double)
 
-    static func rightInset(safeArea trailing: Double, systemColumn: Double) -> Double {
-        max(trailing, systemColumn)
-    }
-
     static func == (lhs: WebAppTheme, rhs: WebAppTheme) -> Bool {
         lhs.json == rhs.json
     }

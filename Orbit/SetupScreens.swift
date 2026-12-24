@@ -13,36 +13,17 @@ struct SetupStatus {
 
 struct WidgetsScreen: View {
     let apps: [MiniAppManifest]
-    let showPreview: (MiniAppManifest) -> Void
 
     var body: some View {
-        OrbitList {
-            Section {
-                Steps([
-                    "Touch and hold an empty spot on the Home Screen, then tap Edit and Add Widget.",
-                    "Search for Orbit and choose the “App” widget in the size you want.",
-                    "Touch and hold the widget, tap Edit Widget and choose the app.",
-                ])
-            } header: {
-                Text("Home Screen")
-            }
-            Section {
-                Steps([
-                    "Touch and hold the Lock Screen, then tap Customize and Lock Screen.",
-                    "Tap the widget area and, under Orbit, choose the “App” widget.",
-                    "Tap the widget and choose the app.",
-                ])
-            } header: {
-                Text("Lock Screen")
-            }
-            Section("Apps with a widget") {
-                let withWidgets = apps.filter { !$0.widgets.families.isEmpty }
+        let withWidgets = apps.filter { !$0.widgets.families.isEmpty }
+        List {
+            Section("Apps with widgets") {
                 ForEach(withWidgets) { app in
-                    HStack {
-                        MiniAppRow(app: app)
-                        Spacer()
-                        Button("Preview") { showPreview(app) }
-                            .buttonStyle(.bordered)
+                    NavigationLink(value: OrbitPage.widgets(app.id)) {
+                        HStack(spacing: OrbitSpacing.s) {
+                            LauncherIcon(item: .miniApp(app), size: 32)
+                            Text(app.name)
+                        }
                     }
                 }
                 if withWidgets.isEmpty {
@@ -50,6 +31,8 @@ struct WidgetsScreen: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            Section("Home Screen") { Steps(WidgetSteps.home("the app")) }
+            Section("Lock Screen") { Steps(WidgetSteps.lock("the app")) }
         }
         .navigationTitle("Widgets")
     }
@@ -61,7 +44,7 @@ struct WatchScreen: View {
     let leftOut: [String]
 
     var body: some View {
-        OrbitList {
+        List {
             Section {
                 LabeledContent("Status") {
                     Text(status.text)
@@ -118,7 +101,7 @@ struct HealthScreen: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        OrbitList {
+        List {
             Section {
                 LabeledContent("Status") {
                     Text(status.text)
@@ -131,7 +114,7 @@ struct HealthScreen: View {
                         "Tap Allow All Health Data.",
                         "iOS shows its own sheet: tap Turn On All, then Allow.",
                     ])
-                    Button("Allow all Health data", systemImage: "checkmark.shield", action: requestAccess)
+                    Button("Allow All Health Data", systemImage: "checkmark.shield", action: requestAccess)
                 } header: {
                     Text("Allow access")
                 } footer: {
@@ -143,10 +126,10 @@ struct HealthScreen: View {
                             .foregroundStyle(recordsRequested ? .green : .secondary)
                     }
                     Steps([
-                        "Tap Allow medications & vision prescriptions.",
+                        "Tap Allow Medications & Vision Prescriptions.",
                         "iOS shows two sheets: one for medications, one for glasses and contact lens prescriptions. Choose what Orbit may see.",
                     ])
-                    Button("Allow medications & vision prescriptions", systemImage: "pills", action: requestRecords)
+                    Button("Allow Medications & Vision Prescriptions", systemImage: "pills", action: requestRecords)
                 } header: {
                     Text("Medications & vision prescriptions")
                 } footer: {

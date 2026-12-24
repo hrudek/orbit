@@ -146,6 +146,12 @@ final class OrbitModel {
         if !demoMode { BoardStore().save(changed) }
     }
 
+    /// Detached from the caller, so a refresh gesture that ends early does not count as a failed sync.
+    func syncNow() async {
+        guard !demoMode, executor.isConnected else { return }
+        await Task { await executor.sync() }.value
+    }
+
     func viewedLibrary() {
         arrivals = []
     }

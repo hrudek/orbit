@@ -1,11 +1,6 @@
 import SwiftUI
 import UIKit
 
-struct ShortcutEditorRequest: Identifiable {
-    let id = UUID()
-    let shortcut: AppShortcut?
-}
-
 struct ShortcutEditor: View {
     enum Kind: Hashable {
         case link, shortcutsApp
@@ -27,6 +22,7 @@ struct ShortcutEditor: View {
     @State private var findingIcon = false
     @State private var search = ""
     @State private var saveError: String?
+    @State private var discarded = false
     @Environment(\.dismiss) private var dismiss
 
     static let colors: [MiniAppColor] = [MiniAppColor.Name.blue, .indigo, .purple, .pink, .red, .orange, .yellow, .green, .mint,
@@ -74,14 +70,15 @@ struct ShortcutEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: commit)
+                    Button(role: .confirm, action: commit)
                         .disabled(draft == nil)
                 }
             }
-            .alert("Couldn't save shortcut", isPresented: Binding { saveError != nil } set: { if !$0 { saveError = nil } }) {
+            .confirmsDiscarding(dirty) { discarded = true }
+            .alert("Couldn’t save shortcut", isPresented: Binding { saveError != nil } set: { if !$0 { saveError = nil } }) {
                 Button("Retry", action: commit)
                 Button("Cancel", role: .cancel) {}
             } message: {
@@ -94,6 +91,7 @@ struct ShortcutEditor: View {
         guard let draft else { return }
         do {
             try save(draft)
+            discarded = true
             dismiss()
         } catch {
             saveError = error.localizedDescription
@@ -166,7 +164,7 @@ struct ShortcutEditor: View {
             HStack(spacing: 12) {
                 OrbitAppIcon(symbol: AppShortcut.validIcon(icon) ?? AppShortcut.defaultIcon, tint: tint.color(tint: .accentColor),
                              size: 44, artwork: draft?.artwork,
-                             badge: kind == .link ? ShortcutBadge.link : .appleShortcut, badgeSize: 16)
+                             badge: kind == .link ? ShortcutBadge.link : .appleShortcut)
                 TextField("Name", text: $name)
             }
             if let knownArtwork {
@@ -218,6 +216,8 @@ struct ShortcutEditor: View {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Enter a shortcut name." }
         return kind == .link ? "Enter a link with a scheme, such as spotify:// or https://." : "Enter the name of the shortcut to run."
     }
+
+    private var dirty: Bool { !discarded && (original == nil ? edited : draft != original) }
 
     private var edited: Bool {
         !(name.isEmpty && link.isEmpty && shortcutName.isEmpty) || original != nil

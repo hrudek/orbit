@@ -60,48 +60,38 @@ struct OrbitRoot: View {
     }
 }
 
+/// One app without the shell, opened from a Home Screen icon or the Open App intent.
 private struct StandaloneApp: View {
     let model: OrbitModel
     let launch: OrbitLaunch
     let close: () -> Void
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let theme = OrbitTheme(night: colorScheme == .dark)
-        standalone
-            .background(theme.windowFill.ignoresSafeArea())
-            .background(Color(uiColor: .systemBackground).ignoresSafeArea())
-            .environment(\.orbitTheme, theme)
-            .tint(theme.accent)
+        let app = launch.app(in: model.miniApps)
+        RunningApp(app: app, model: model, close: close)
+            .background(Color.orbitCanvas.ignoresSafeArea())
+            .modifier(ExecutorApprovalAlert(executor: model.executor, active: true))
+            .tint(.orbitInk)
+            .accessibilityAction(.escape, close)
             .overlay(alignment: .topLeading) {
-                Button(action: close) {
-                    Image(systemName: "xmark")
-                        .font(.caption.weight(.semibold))
-                        .frame(width: 26, height: 26)
-                        .background(.regularMaterial, in: Circle())
-                        .orbitHitTarget()
+                HStack(spacing: 0) {
+                    control("xmark", label: "Close app", action: close)
+                    if let app, WebAppHistory.shared.canGoBack(app.id) {
+                        control("chevron.backward", label: "Back in \(app.name)") { WebAppHistory.shared.goBack(app.id) }
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close app")
             }
     }
 
-    @ViewBuilder private var standalone: some View {
-        if let app = launch.app(in: model.miniApps) {
-            if app.isWebApp {
-                WebAppView(app: app, executor: model.executor, health: model, close: close, exit: close)
-            } else {
-                MiniAppLayout(app: app, snapshot: model.actions.snapshot(model.snapshot, for: app),
-                              healthNotice: model.healthNotice(for: app), actions: model.actions,
-                              requestAccess: { Task { await model.requestHealthAccess() } },
-                              requestRecords: { Task { await model.requestHealthRecordAccess() } }) {
-                    EmptyView()
-                }
-                .modifier(MiniAppActionPrompts(runner: model.actions))
-            }
-        } else {
-            ContentUnavailableView("App not available", systemImage: "square.dashed",
-                                   description: Text("This app is no longer installed in Orbit."))
+    private func control(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.caption.weight(.semibold))
+                .frame(width: 26, height: 26)
+                .background(.regularMaterial, in: Circle())
+                .orbitHitTarget()
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }
