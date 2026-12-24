@@ -83,4 +83,19 @@ struct ManifestImportTests {
         #expect(water.permissions == [.health])
         #expect(water.actionCategories.contains(.health))
     }
+
+    @Test func theReviewListsWhatEveryWidgetCanDoAndOpen() throws {
+        let json = #"""
+        {"formatVersion":2,"id":"todo","name":"Todo","symbol":"circle","tint":"blue","version":1,"dataBindings":[],
+         "queries":{"todo":{"source":"reminders"}},
+         "widgets":{"systemSmall":{"type":"text","text":"Site","link":"https://example.com"},
+          "systemMedium":{"type":"vstack","children":[
+           {"type":"symbol","name":"circle","completeReminder":"=item('todo', 1, 'id')"},
+           {"type":"text","text":"Site","link":"https://example.com"}]}}}
+        """#
+        let app = try ManifestImport.manifest(from: Data(json.utf8))
+        #expect(app.actionCategories == [.reminders])
+        #expect(app.actionUses == [ManifestUse(what: "reminders.setCompleted", places: ["Medium widget"])])
+        #expect(app.linkUses == [ManifestUse(what: "https://example.com", places: ["Small widget", "Medium widget"])])
+    }
 }

@@ -1,18 +1,6 @@
 import SwiftUI
 
 extension MiniAppWidgetFamily {
-    var title: String {
-        switch self {
-        case .systemSmall: "Small"
-        case .systemMedium: "Medium"
-        case .systemLarge: "Large"
-        case .systemExtraLargePortrait: "Extra large"
-        case .accessoryCircular: "Lock Screen circular"
-        case .accessoryRectangular: "Lock Screen rectangular"
-        case .accessoryInline: "Lock Screen inline"
-        }
-    }
-
     var previewSize: CGSize {
         switch self {
         case .systemSmall: CGSize(width: 170, height: 170)
@@ -171,7 +159,7 @@ struct WidgetsPage: View {
                 }
             }
             .navigationTitle("Widgets")
-            .onAppear { model.updateBoard { $0.seen(id) } }
+            .onAppear { if app.isWidgetOnly { model.opened(id) } else { model.updateBoard { $0.seen(id) } } }
         } else {
             MissingApp()
         }

@@ -155,6 +155,8 @@ struct ImportReviewScreen: View {
             } footer: {
                 Text("Only add files from sources you trust.")
             }
+            uses("Actions", app.actionUses) { ActionCatalog.spec($0)?.title ?? $0 }
+            uses("Opens", app.linkUses) { $0 }
             install(app)
             Section("Preview without data") {
                 VStack(alignment: .leading, spacing: OrbitSpacing.l) {
@@ -175,6 +177,21 @@ struct ImportReviewScreen: View {
             Button("OK") {}
         } message: {
             Text(failure ?? "")
+        }
+    }
+
+    @ViewBuilder private func uses(_ header: String, _ uses: [ManifestUse], title: @escaping (String) -> String) -> some View {
+        if !uses.isEmpty {
+            Section(header) {
+                ForEach(uses, id: \.what) { use in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title(use.what))
+                        Text(use.places.formatted(.list(type: .and)))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
         }
     }
 
@@ -199,7 +216,7 @@ struct ImportReviewScreen: View {
             }
         } footer: {
             VStack(alignment: .leading, spacing: OrbitSpacing.xxs) {
-                if phase == .unsaved { Text("Orbit publishes it on the next sync, or from the draft.") }
+                if phase == .unsaved { Text("Open the draft to see what is missing and to finish publishing.") }
                 if taken { Text("You already have an app named “\(app.name)”.") }
                 if phase != .unsaved, model.executor.isConnected {
                     Text("Executor: \(model.executor.organization ?? "your organization")")

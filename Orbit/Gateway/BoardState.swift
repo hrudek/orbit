@@ -7,6 +7,20 @@ struct BoardTile: Codable, Hashable, Identifiable, Sendable {
     var id: String { appID }
 }
 
+extension MiniAppWidgetFamily {
+    var title: String {
+        switch self {
+        case .systemSmall: "Small"
+        case .systemMedium: "Medium"
+        case .systemLarge: "Large"
+        case .systemExtraLargePortrait: "Extra large"
+        case .accessoryCircular: "Lock Screen circular"
+        case .accessoryRectangular: "Lock Screen rectangular"
+        case .accessoryInline: "Lock Screen inline"
+        }
+    }
+}
+
 extension MiniAppManifest {
     static let boardFamilies: [MiniAppWidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
 

@@ -117,6 +117,11 @@ enum ManifestImport {
     }
 }
 
+struct ManifestUse: Hashable, Sendable {
+    var what: String
+    var places: [String]
+}
+
 extension MiniAppManifest {
     var permissions: [Permission] {
         let needed = Set(dataBindings.compactMap(DataPermissions.permission(for:))).union(queryPermissions)
@@ -124,7 +129,43 @@ extension MiniAppManifest {
     }
 
     var actionCategories: [ActionCategory] {
-        let used = Set(actionIDs.compactMap { ActionCatalog.spec($0)?.category })
+        let used = Set(actionUses.compactMap { ActionCatalog.spec($0.what)?.category })
         return ActionCategory.allCases.filter(used.contains)
+    }
+
+    var actionUses: [ManifestUse] {
+        uses { node in node.invocations.map(\.action) + (node.completeReminder == nil ? [] : ["reminders.setCompleted"]) }
+    }
+
+    var linkUses: [ManifestUse] {
+        uses { node in
+            (node.link.map { [Self.linkText($0.string)] } ?? []) + node.invocations.filter { $0.action == "system.openURL" }.compactMap { invocation in
+                switch invocation.params["url"] {
+                case .literal(let value)?: value.text.map(Self.linkText)
+                case .input?: "A link you type in"
+                case .data(let key)?: "A link from the data: \(key)"
+                case nil: nil
+                }
+            }
+        }
+    }
+
+    private static func linkText(_ link: String) -> String {
+        link.hasPrefix("=") ? "A computed link: \(link.dropFirst())" : link
+    }
+
+    private func uses(_ find: (MiniAppNode) -> [String]) -> [ManifestUse] {
+        let places = [("App", layout)] + widgets.families.compactMap { family in widgets[family].map { ("\(family.title) widget", $0) } }
+        var uses: [ManifestUse] = []
+        for (place, root) in places {
+            for what in root.allNodes.flatMap(find) {
+                if let index = uses.firstIndex(where: { $0.what == what }) {
+                    if !uses[index].places.contains(place) { uses[index].places.append(place) }
+                } else {
+                    uses.append(ManifestUse(what: what, places: [place]))
+                }
+            }
+        }
+        return uses
     }
 }
