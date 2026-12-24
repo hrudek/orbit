@@ -69,9 +69,7 @@ struct ShortcutEditor: View {
             .navigationTitle(original == nil ? "Add Shortcut" : "Edit Shortcut")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .cancel) { dismiss() }
-                }
+                CancelEditing(dirty: dirty)
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm, action: commit)
                         .disabled(draft == nil)

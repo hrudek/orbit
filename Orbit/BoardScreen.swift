@@ -266,6 +266,7 @@ private struct BoardTileView: View {
                     Text(app.name)
                         .foregroundStyle(Color.orbitInk)
                         .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        .minimumScaleFactor(0.8)
                 }
                 .font(.subheadline.weight(.medium))
                 .frame(maxWidth: .infinity, minHeight: OrbitSpacing.minTarget, alignment: .leading)

@@ -50,9 +50,7 @@ struct BoardEditor: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .cancel) { dismiss() }
-                }
+                CancelEditing(dirty: draft != original)
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm) {
                         original = draft
@@ -182,8 +180,26 @@ private struct ChoiceRow: View {
     }
 }
 
+/// Cancel, with a question when changes would be lost.
+struct CancelEditing: ToolbarContent {
+    let dirty: Bool
+    @State private var asking = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button(role: .cancel) {
+                if dirty { asking = true } else { dismiss() }
+            }
+            .confirmationDialog("Discard your changes?", isPresented: $asking, titleVisibility: .visible) {
+                Button("Discard Changes", role: .destructive) { dismiss() }
+            }
+        }
+    }
+}
+
 extension View {
-    /// Asks before unsaved changes are lost, whichever way the editor closes.
+    /// Asks before a swipe closes an editor with unsaved changes; a button closes it without this question.
     func confirmsDiscarding(_ dirty: Bool, discard: @escaping () -> Void) -> some View {
         dismissalConfirmationDialog("Discard your changes?", shouldPresent: dirty) {
             Button("Discard Changes", role: .destructive, action: discard)
