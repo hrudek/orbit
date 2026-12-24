@@ -288,6 +288,9 @@ struct WebAppGenerationTests {
             #expect(system.contains(text), "\(text)")
         }
         #expect(!system.contains(#"toLocaleString("de-DE""#) && !system.contains(#"the locale "de-DE""#))
+        let webHandOff = MiniAppPrompt.handOffRule(format: .web), layoutHandOff = MiniAppPrompt.handOffRule(format: .layout)
+        #expect(webHandOff.contains("orbit.executor") && webHandOff.contains("missing data") && !webHandOff.contains("external APIs"))
+        #expect(layoutHandOff.contains("external APIs") && layoutHandOff.contains("steps from Health"))
         #expect(!system.contains("## Components") && !system.contains("| `health.logWater` |"))
         #expect(system.utf8.count < 21_000)
         let tool = AnthropicProvider.inputSchema(from: prompt.schema(format: .web, interactive: true))
@@ -548,5 +551,73 @@ struct APIKeyTests {
         #expect(settings.model(for: .deepseek) == "deepseek-v4-pro")
         settings.setModel("", for: .deepseek)
         #expect(settings.model(for: .deepseek) == "deepseek-flash")
+    }
+}
+
+@MainActor
+struct MiniAppComposerTests {
+    let prompt = MiniAppPrompt(formatDocument: "FORMAT", schema: ["type": "object"])
+
+    func composer(_ provider: FakeProvider, original: MiniAppManifest? = nil) -> MiniAppComposer {
+        MiniAppComposer(original: original, existingIDs: ["hello"]) { [prompt] in
+            MiniAppGenerator(provider: provider, prompt: prompt)
+        }
+    }
+
+    @Test func finishesWithTheSavedAppsID() async throws {
+        let composer = composer(FakeProvider([AIFixtures.manifestJSON]))
+        #expect(!composer.canSubmit)
+        composer.instruction = "Greeting"
+        let task = composer.submit()
+        #expect(composer.phase == .generating)
+        await task?.value
+        #expect(composer.phase == .finished("hello-2"))
+    }
+
+    @Test func showsErrors() async throws {
+        let composer = MiniAppComposer(original: nil, existingIDs: []) { throw AIError.missingKey(.anthropic) }
+        composer.instruction = "x"
+        composer.submit()
+        #expect(composer.phase == .failed(AIError.missingKey(.anthropic).errorDescription!))
+        composer.back()
+        #expect(composer.phase == .prompting)
+        #expect(composer.instruction == "x")
+    }
+
+    @Test func missingDataShowsTheExplanationAndKeepsTheInstruction() async throws {
+        let provider = FakeProvider([#"{"missingData": {"data": "Weather", "reason": "", "suggestedKey": ""}}"#])
+        let composer = composer(provider)
+        composer.instruction = "The weather today"
+        await composer.submit()?.value
+        #expect(composer.phase == .missingData(MissingData(data: "Weather", reason: "", suggestedKey: nil)))
+        composer.back()
+        #expect(composer.phase == .prompting)
+        #expect(composer.instruction == "The weather today")
+    }
+
+    @Test func cancelReturnsToThePrompt() async throws {
+        let provider = FakeProvider([AIFixtures.manifestJSON])
+        provider.delay = .seconds(30)
+        let composer = composer(provider)
+        composer.instruction = "Greeting"
+        composer.submit()
+        composer.cancel()
+        #expect(composer.phase == .prompting)
+    }
+
+    @Test func aCancelledRunNeverReplacesTheNextOne() async throws {
+        let provider = FakeProvider([AIFixtures.manifestJSON, AIFixtures.manifestJSON])
+        provider.delay = .seconds(30)
+        provider.ignoresCancellation = true
+        let composer = composer(provider)
+        composer.instruction = "Old"
+        let first = composer.submit()
+        composer.cancel()
+        composer.instruction = "New"
+        let second = composer.submit()
+        await first?.value
+        #expect(composer.phase == .generating)
+        composer.cancel()
+        await second?.value
     }
 }

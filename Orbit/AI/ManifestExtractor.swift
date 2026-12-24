@@ -33,6 +33,11 @@ enum ManifestExtractor {
                            suggestedKey: object["suggestedKey"]?.string.flatMap { $0.isEmpty ? nil : $0 })
     }
 
+    static func handOff(from text: String) -> HandOffToAgent? {
+        guard let object = jsonObject(in: text)?["handOff"], object["web"] == nil else { return nil }
+        return HandOffToAgent(reason: object["reason"]?.string ?? "")
+    }
+
     static func jsonObject(in text: String) -> JSONValue? {
         for candidate in fencedBlocks(in: text) + [text[...]] {
             var start = candidate.startIndex

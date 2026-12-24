@@ -87,7 +87,7 @@ struct ActionGrantSheet: View {
                     }
                 }
                 Section {
-                    Text("Orbit checks every value before it is saved and asks again before anything is deleted. You can take this back in App Info or in Settings › Data Access.")
+                    Text("Orbit checks every value before it is saved and asks again before anything is deleted. You can take this back in the app’s More menu or in Settings › Data Access.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -99,7 +99,7 @@ struct ActionGrantSheet: View {
                     Button { answer(true) } label: {
                         Text("Allow").frame(maxWidth: .infinity)
                     }
-                    .orbitProminent()
+                    .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     Button("Don’t Allow") { answer(false) }
                 }

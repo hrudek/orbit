@@ -43,7 +43,7 @@ private struct CalendarSettingsSection: View {
                     row(titles[choice.id] ?? choice.name, selected: picked.contains(choice.id)) { toggle(choice.id) }
                 }
             } else {
-                Text("Orbit has no access to your calendars. Allow it in Orbit’s Settings under Data Access.")
+                Text("Orbit has no access to your calendars. Allow it in Orbit's settings under Permissions.")
                     .foregroundStyle(.secondary)
             }
         } header: {

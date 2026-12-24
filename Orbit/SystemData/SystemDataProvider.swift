@@ -37,15 +37,12 @@ final class SystemDataProvider {
     let readers: any SystemDataReading
     private let weather: WeatherClient
     private let cacheStore: SystemDataCacheStore
-    private let completionStore: ReminderCompletionStore
     private let calendar: Calendar
     private let clock: () -> Date
     private var cache: SystemDataCache
     private var events: [CalendarEvent]?
     private var reminders: [ReminderItem]?
     private var completedReminders: [ReminderItem]?
-    private var completions: [ReminderCompletion] = []
-    private var expiry: Task<Void, Never>?
     private var published: [SystemDataKey.Source: [String: DataPoint]] = [:]
     private var ticker: Task<Void, Never>?
     private var lastRefresh: Date?
@@ -57,11 +54,10 @@ final class SystemDataProvider {
     static let refreshInterval: TimeInterval = 5 * 60
 
     init(readers: any SystemDataReading, weather: WeatherClient = WeatherClient(), cacheStore: SystemDataCacheStore = .shared,
-         completionStore: ReminderCompletionStore = .shared, calendar: Calendar = .autoupdatingCurrent, clock: @escaping () -> Date = { .now }) {
+         calendar: Calendar = .autoupdatingCurrent, clock: @escaping () -> Date = { .now }) {
         self.readers = readers
         self.weather = weather
         self.cacheStore = cacheStore
-        self.completionStore = completionStore
         self.calendar = calendar
         self.clock = clock
         cache = cacheStore.load()
@@ -73,7 +69,13 @@ final class SystemDataProvider {
         events = await readers.access(.calendar).allowsReading
             ? await readers.events(in: Self.eventWindow(apps(), at: now, calendar: calendar)) : nil
         read.insert(.calendar)
-        await readReminders()
+        let open = await readers.access(.reminders).allowsReading ? await readers.openReminders() : nil
+        let completedSince = ReminderQuery.completedSince(for: apps().flatMap { $0.parsedQueries(ReminderQuery.self) }, at: now, calendar: calendar)
+        var completed: [ReminderItem]?
+        if open != nil, let completedSince { completed = await readers.completedReminders(since: completedSince) }
+        reminders = open
+        completedReminders = completed
+        read.insert(.reminders)
         cache.birthdays = await readers.access(.contacts).allowsReading ? await readers.birthdays() : nil
         if await readers.access(.location).allowsReading {
             if let here = await readers.currentLocation() {
@@ -88,46 +90,8 @@ final class SystemDataProvider {
         } catch {
             log("Saving the system data cache failed: \(error.localizedDescription)")
         }
-        showCompletions()
         recompute()
         if executorQueries != nil { Task { await refreshExecutorQueries() } }
-    }
-
-    func refreshReminders() async {
-        await readReminders()
-        showCompletions()
-        recompute()
-    }
-
-    private func readReminders() async {
-        let queries = apps().flatMap { $0.parsedQueries(ReminderQuery.self) }
-        let open = await readers.access(.reminders).allowsReading ? await readers.openReminders() : nil
-        var completed: [ReminderItem]?
-        if open != nil, let since = ReminderQuery.completedSince(for: queries, at: clock(), calendar: calendar) {
-            completed = await readers.completedReminders(since: since)
-        }
-        reminders = open
-        completedReminders = completed
-        read.insert(.reminders)
-    }
-
-    private func showCompletions() {
-        let queries = apps().flatMap { $0.parsedQueries(ReminderQuery.self) }
-        completions = completionStore.shown(for: queries, reminders: reminders, at: clock()).filter { $0.hiddenAt > clock() }
-        hideCompletionsOnTime()
-    }
-
-    private func hideCompletionsOnTime() {
-        expiry?.cancel()
-        guard let end = completions.map(\.hiddenAt).min() else { return }
-        let wait = end.timeIntervalSince(clock())
-        expiry = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(wait))
-            guard !Task.isCancelled, let self else { return }
-            completions.removeAll { $0.hiddenAt <= end }
-            recompute()
-            hideCompletionsOnTime()
-        }
     }
 
     /// Fetches the executor queries that are due and publishes what changed.
@@ -173,7 +137,7 @@ final class SystemDataProvider {
         }
         sources[.battery] = readers.battery().points(at: now)
         let inputs = QueryInputs(events: events, health: health, reminders: reminders.map { $0 + (completedReminders ?? []) },
-                                 completions: completions, birthdays: cache.birthdays, executor: executorQueries?.results)
+                                 birthdays: cache.birthdays, executor: executorQueries?.results)
         let unread = Set<Permission>([.calendar, .reminders]).subtracting(read)
         sources[.queries] = MiniAppQueries.points(for: apps(), inputs: inputs, at: now, calendar: calendar, earlier: storedQueries(),
                                                   keeping: unread.union([.health]), calendars: calendars)

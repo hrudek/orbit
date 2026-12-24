@@ -65,7 +65,7 @@ present. Everything else is as in version 1: `dataBindings`, `widgets` (declarat
 `symbol`. Version 1 manifests must not have `web`. Older apps skip version 2 manifests, and a
 manifest with a newer `web.bridgeVersion` is skipped like a newer `formatVersion`.
 
-Orbit shows the page full screen under its title bar. The page talks to Orbit only through
+Orbit shows the page full screen under its floating bar. The page talks to Orbit only through
 `window.orbit` (bridgeVersion 1, typed in [`orbit.d.ts`](orbit.d.ts)):
 - `orbit.data.get({source: 'reminders'})` returns the open reminders (optionally completed ones too, or
   one list), `orbit.data.get({source: 'calendar', from, to})` the events in a range (default: today and
@@ -98,7 +98,7 @@ navigates away: a tapped link or `window.open` opens in Safari (or the app the U
 to an anchor on the page jumps there, and Orbit's Back steps back through anchors and `history.pushState`.
 JS errors reach Orbit's log as name and position only. AI generation writes version 2 for new apps and
 dashboards, version 1 for widgets, Health logging, counters and edits of version 1 apps; Apple
-Intelligence writes only version 1 and cannot edit a web app (Build in Orbit is hidden for them).
+Intelligence writes only version 1 and cannot edit a web app (Edit with AI is hidden for them).
 [`examples/agenda.miniapp.json`](examples/agenda.miniapp.json)
 is a sample.
 
@@ -109,7 +109,7 @@ is a sample.
 | `actions` | action ids | Reserved: bridge version 1 cannot run actions; leave it out. |
 | `baseStyle` | boolean | Optional. `false` leaves out Orbit's element defaults (body padding, headings, lists, buttons, form fields, details, dialog); the native rules and the component kit stay. |
 
-Every page gets Orbit's native rules: a fixed viewport without zoom, selection only in inputs, no tap highlight or callout. It also gets the `orbit-*` component kit (lists, rows, cards, buttons, inputs, round checkboxes, switches, segmented controls, search fields, stat tiles, badges, sheets, empty states, and `orbit-page`/`orbit-split`/`orbit-columns` layouts that adapt to the unfolded iPhone Duo), listed in [`orbit.d.ts`](orbit.d.ts). `<body>` is padded by `--orbit-safe-*` (on the iPhone Duo they include Orbit's bar when it sits at the side); `<html>` gets the class `orbit-wide` from 600 px content width and `--orbit-content-width`.
+Every page gets Orbit's native rules: a fixed viewport without zoom, selection only in inputs, no tap highlight or callout. It also gets the `orbit-*` component kit (lists, rows, cards, buttons, inputs, round checkboxes, switches, segmented controls, search fields, stat tiles, badges, sheets, empty states, and `orbit-page`/`orbit-split`/`orbit-columns` layouts that adapt to the unfolded iPhone Duo), listed in [`orbit.d.ts`](orbit.d.ts). `<body>` is padded by `--orbit-safe-*` (unfolded, `--orbit-safe-right` covers the Duo's system column); `<html>` gets the class `orbit-wide` from 600 px content width and `--orbit-content-width`.
 
 `MiniAppValidator` rejects pages over the limit and documents without `<html>`/`<body>`, and
 actions outside the list above or listed twice. A page Orbit's AI writes has no files of its own, so link
@@ -1691,8 +1691,7 @@ Long value lists:
 
 ## AI generation
 
-Orbit can create and change apps from a description ("Build in Orbit" under Add › Describe an Idea and
-App Info › Change App), using
+Orbit can create and change apps from a description ("New app", "Edit with AI …"), using
 Anthropic (Messages API, the schema as the input schema of a `save_miniapp` tool), DeepSeek (chat
 completions in JSON mode) or ChatGPT (signed in with the subscription; the reply text is the manifest). The system prompt is this document and the JSON Schema, bundled with the
 app (the schema compact, without line breaks). A request that does not ask to log, track, count, note or
@@ -1704,10 +1703,10 @@ the app explains what is missing and names the available sources. The app decode
 sends the problems back for up to two repair rounds; it also asks for at least a `systemSmall`
 widget layout. The host sets `id` and `version`: a change keeps the id and counts the version up, a
 new app never replaces another. A finished build publishes and syncs the app at once, and the new app is the
-preview; an earlier version comes back through App Info › Versions. API keys stay
+preview; an earlier version comes back through the mini-app's More › Versions … menu. API keys stay
 in the app's Keychain (this device only, not synced, not shared with extensions).
 
-With a key stored, "AI Providers" loads the provider's model list (Anthropic `GET /v1/models`, all
+With a key stored, "AI providers" loads the provider's model list (Anthropic `GET /v1/models`, all
 pages, newest first; DeepSeek `GET /models` without embedding models), marks the default and keeps
 "Custom Model ID …" for any other id. The list is cached per provider and reloads on a new key or
 "Refresh Models"; offline the cached list stays.

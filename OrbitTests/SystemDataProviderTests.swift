@@ -276,23 +276,4 @@ struct SystemDataProviderTests {
         #expect(permissions.readable == Permission.allCases)
         #expect(permissions.requestable.isEmpty)
     }
-
-    @Test func aCompletedRowStaysForTheUndoWindowAndLeavesOnTime() async throws {
-        let completions = ReminderCompletionStore(url: Fixtures.temporaryDirectory().appending(path: "completions.json"))
-        let provider = SystemDataProvider(readers: readers, weather: weather.client, cacheStore: store, completionStore: completions,
-                                          calendar: Calendar(identifier: .gregorian), clock: { now })
-        let published = Published()
-        provider.publish = { published.snapshot.replace($0) }
-        let app = try QueryFixtures.manifest(id: "home", queries: #"{"todo":{"source":"reminders"}}"#)
-        provider.apps = { [app] }
-        readers.access = [.reminders: .granted]
-        let reminder = ReminderItem(title: "Demo", due: nil, dueHasTime: false, list: "List", id: "test")
-        let shown = now.addingTimeInterval(0.2 - ReminderCompletion.visibleTime - ReminderCompletion.renderTime)
-        try completions.add(ReminderCompletion(item: reminder, completedAt: shown, shownAt: shown))
-        await provider.refreshReminders()
-        #expect(published.snapshot.points["query@home.todo.1.id"]?.value == .text("test"))
-        #expect(published.snapshot.points["query@home.todo.1.completed"]?.value == .number(1))
-        for _ in 0..<400 where published.snapshot.points["query@home.todo.1.id"] != nil { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(published.snapshot.points["query@home.todo.1.id"] == nil)
-    }
 }

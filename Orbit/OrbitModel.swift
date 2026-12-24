@@ -12,8 +12,7 @@ final class OrbitModel {
 
     private(set) var miniApps: [MiniAppManifest] = []
     private(set) var shortcuts: [AppShortcut] = []
-    private(set) var board: BoardState
-    private(set) var arrivals: Set<String> = []
+    private(set) var pins = AppPins()
     private(set) var snapshot: DataSnapshot
     private(set) var settings: [String: MiniAppSettings]
     let demoMode: Bool
@@ -51,7 +50,7 @@ final class OrbitModel {
         let stored = miniAppStore.all()
         miniApps = stored
         shortcuts = shortcutStore.all()
-        board = demoMode ? BoardStore.demo(apps: stored) : BoardStore().load(apps: stored)
+        pins = demoMode ? AppPinStore.demo : AppPinStore().load(migrating: stored)
         snapshot = snapshotStore.load()
         settings = settingsStore.all()
         executor = ExecutorService(store: KeychainExecutorCredentialStore(), clientVersion: Bundle.main.marketingVersion)
@@ -75,12 +74,7 @@ final class OrbitModel {
             systemData.executorQueries = ExecutorQueryFetcher { [weak self] in self?.executor.queryCaller() }
             systemData.queriesFetched = { [weak self] in self?.reloadWidgetsIfNeeded(force: true) }
         }
-        executor.miniAppsChanged = { [weak self] in
-            guard let self else { return }
-            let known = Set(miniApps.map(\.id))
-            miniAppsChanged()
-            arrivals.formUnion(miniApps.map(\.id).filter { !known.contains($0) })
-        }
+        executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
         actions.healthWritten = { [weak self] spec, params in self?.healthWritten(spec, params) }
         actions.stateChanged = { _ in WidgetCenter.shared.reloadAllTimelines() }
         actions.prune(keeping: Set(miniApps.map(\.id)))
@@ -94,73 +88,23 @@ final class OrbitModel {
     }
 
     private func removeWebsiteData(keeping apps: [MiniAppManifest]) async {
-        // Listing the stores crashes in a process that has not set up WebKit yet; the default store does that.
-        _ = WKWebsiteDataStore.default()
         let keep = Set(apps.map(WebAppDocument.dataStoreID(for:)))
         for id in await WKWebsiteDataStore.allDataStoreIdentifiers where !keep.contains(id) {
             try? await WKWebsiteDataStore.remove(forIdentifier: id)
         }
     }
 
-    func publish(_ manifest: MiniAppManifest, base: MiniAppManifest?, baseVersion: OrbitEditBase?, draftID: UUID = UUID()) async throws -> MiniAppManifest {
-        let installed = try await executor.publish(manifest, base: base, baseVersion: baseVersion, draftID: draftID)
-        arrivals.remove(installed.id)
-        return installed
-    }
-
-    private var localApps: LocalApps {
-        LocalApps(miniApps: miniAppStore, deployments: .shared)
-    }
-
-    func isLocal(_ id: String) -> Bool {
-        localApps.owns(id)
-    }
-
-    func editSlug(of id: String) -> String? {
-        guard manifest(id: id) != nil else { return nil }
-        return demoMode ? "orbit-\(id)" : executor.slug(of: id)
-    }
-
-    func opened(_ id: String) {
-        updateBoard { $0.launched(.miniApp(id)) }
-        arrivals.remove(id)
-        for build in builds.builds where build.state == .done && build.manifest?.id == id { builds.dismiss(build) }
-    }
-
-    func installLocal(_ manifest: MiniAppManifest) throws -> MiniAppManifest {
-        guard !demoMode else { throw DemoUnavailable() }
-        let app = try localApps.install(manifest)
-        miniAppsChanged()
-        return app
+    func publish(_ manifest: MiniAppManifest, base: MiniAppManifest?, baseVersion: OrbitEditBase?) async throws -> MiniAppManifest {
+        try await executor.publish(manifest, base: base, baseVersion: baseVersion)
     }
 
     func delete(id: String) async throws {
-        guard !demoMode else { throw DemoUnavailable() }
-        if isLocal(id) {
-            try localApps.delete(id: id)
-        } else {
-            try await executor.delete(id: id)
-        }
+        try await executor.delete(id: id)
+        pins.remove(.miniApp(id))
+        savePins()
         if settings[id] != nil { saveSettings(MiniAppSettings(), for: id) }
         miniAppsChanged()
         Task { await removeWebsiteData(keeping: miniApps) }
-    }
-
-    func updateBoard(_ change: (inout BoardState) -> Void) {
-        var changed = board
-        change(&changed)
-        guard changed != board else { return }
-        board = changed
-        if !demoMode { BoardStore().save(changed) }
-    }
-
-    func syncNow() async {
-        guard !demoMode, executor.isConnected else { return }
-        await Task { await executor.sync() }.value
-    }
-
-    func viewedLibrary() {
-        arrivals = []
     }
 
     func saveSettings(_ new: MiniAppSettings, for id: String) {
@@ -185,14 +129,21 @@ final class OrbitModel {
         LauncherApp.all(miniApps: miniApps, shortcuts: shortcuts)
     }
 
+    func pinnedApps(_ place: PinPlace) -> [LauncherApp] {
+        pins.apps(place, miniApps: miniApps, shortcuts: shortcuts)
+    }
+
     func shortcut(id: String) -> AppShortcut? {
         shortcuts.first { $0.id == id }
     }
 
-    func saveShortcut(_ shortcut: AppShortcut) throws {
+    func saveShortcut(_ shortcut: AppShortcut, pin place: PinPlace? = nil) throws {
         try shortcutStore.save(shortcut)
         shortcuts = shortcutStore.all()
         loadAppIcons()
+        if let place {
+            try pin(.shortcut(shortcut.id), to: place)
+        }
     }
 
     private func loadAppIcons() {
@@ -208,15 +159,31 @@ final class OrbitModel {
     func deleteShortcut(id: String) throws {
         try shortcutStore.delete(id: id)
         shortcuts = shortcutStore.all()
-        updateBoard { $0.remove(.shortcut(id)) }
+        pins.remove(.shortcut(id))
+        savePins()
+    }
+
+    func pin(_ ref: PinRef, to place: PinPlace) throws {
+        try pins.pin(ref, to: place, miniApps: miniApps)
+        savePins()
+    }
+
+    func unpin(_ ref: PinRef, from place: PinPlace) {
+        pins.unpin(ref, from: place)
+        savePins()
+    }
+
+    private func savePins() {
+        guard !demoMode else { return }
+        AppPinStore().save(pins)
     }
 
     private func miniAppsChanged() {
-        let old = miniApps
         miniApps = miniAppStore.all()
-        updateBoard { $0.catalogChanged(from: old, to: miniApps) }
-        arrivals.formIntersection(miniApps.map(\.id))
         OrbitAppShortcuts.updateAppShortcutParameters()
+        let pinned = pins
+        pins.removeWidgetOnly(miniApps)
+        if pins != pinned { savePins() }
         actions.prune(keeping: Set(miniApps.map(\.id)))
         WidgetCenter.shared.reloadAllTimelines()
         sendToWatch()
@@ -284,6 +251,33 @@ final class OrbitModel {
         let onDevice = kind == .appleIntelligence
         return MiniAppGenerator(provider: try makeProvider(kind), prompt: try loadPrompt(), maxRepairs: onDevice ? 1 : 2,
                                 webApps: !onDevice, executorTools: executor.toolSearch(), renderProbe: WebRenderProbe())
+    }
+
+    func makeChatEngine(fast: Bool = false) throws -> any ChatEngine {
+        let data = OrbitChatData(model: self)
+        if demoMode { return DemoChat.engine(data: data) }
+        let kind = try factory().resolve(aiSettings.provider).get()
+        let name = fast ? fastModel(for: kind) : aiSettings.model(for: kind)
+        return try factory().chatEngine(kind, model: name, data: data, executor: executor.chatTools())
+    }
+
+    func fastModel(for kind: AIProviderKind) -> String {
+        aiSettings.fastModel(for: kind, fallback: kind.fastModel(in: modelCache.entry(for: kind)?.models ?? []))
+    }
+
+    func readChatData(_ keys: [String]) async -> (readings: [DataReading], context: DataContext) {
+        let known = keys.filter { DataCatalog.binding(for: $0) != nil }
+        if demoMode {
+            if snapshot.points[DataKey.stepsToday] == nil { publish(DataSnapshot.steps(6_843, at: .now)) }
+        } else {
+            await health.updateState()
+            await health.refresh(Set(known))
+            if known.contains(where: { $0.hasPrefix("health.steps.") }) { await steps.refresh() }
+            systemData.recompute()
+        }
+        await permissions.refresh()
+        let context = DataContext(snapshot: snapshot)
+        return (ChatData.read(keys, context: context, access: permissions.access), context)
     }
 
     var onDeviceAvailability: OnDeviceAvailability {
@@ -390,8 +384,16 @@ final class OrbitModel {
     }
 }
 
-struct DemoUnavailable: LocalizedError {
-    var errorDescription: String? { "Not available with demo data." }
+struct OrbitChatData: ChatDataSource {
+    let model: OrbitModel
+
+    func read(_ keys: [String]) async -> [DataReading] {
+        await model.readChatData(keys).readings
+    }
+
+    func toolResult(_ readings: [DataReading]) async -> String {
+        ChatData.toolResult(readings, context: DataContext(snapshot: await model.snapshot))
+    }
 }
 
 private enum DemoAI {

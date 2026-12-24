@@ -155,10 +155,6 @@ public final class ReminderCompletionStore: Sendable {
         }
     }
 
-    public func shown(for queries: [ReminderQuery], reminders: [ReminderItem]?, at date: Date) -> [ReminderCompletion] {
-        reminders == nil || queries.isEmpty ? [] : (try? show(at: date)) ?? []
-    }
-
     @discardableResult
     private func update(at date: Date, _ change: (inout [ReminderCompletion]) -> Void) throws -> [ReminderCompletion] {
         try lock.withLock {

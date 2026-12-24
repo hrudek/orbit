@@ -51,6 +51,18 @@ enum AppStoreIcon {
         return components?.url
     }
 
+    static func letter(_ index: Int) -> String {
+        String(UnicodeScalar(UInt8(65 + index)))
+    }
+
+    static func index(ofLetter reply: String, count: Int) -> Int? {
+        let text = reply.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)).uppercased()
+        guard text.count == 1, let scalar = text.unicodeScalars.first, (65..<65 + count).contains(Int(scalar.value)) else {
+            return nil
+        }
+        return Int(scalar.value) - 65
+    }
+
     static func storefront(_ region: String) -> String {
         let code = region.lowercased()
         return code.count == 2 && code.allSatisfy { $0.isASCII && $0.isLetter } ? code : "us"
@@ -71,5 +83,15 @@ extension AppShortcut {
 
     var appIconID: Int? {
         showsAppIcon ? appStoreID ?? catalogEntry?.appStoreID : nil
+    }
+
+    mutating func useAppIcon(_ id: Int) {
+        appStoreID = id
+        usesOwnIcon = nil
+    }
+
+    mutating func dropAppIcon() {
+        appStoreID = nil
+        usesOwnIcon = true
     }
 }

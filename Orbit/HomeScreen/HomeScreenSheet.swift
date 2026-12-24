@@ -45,7 +45,7 @@ struct HomeScreenSheet: View {
                     if shortcuts {
                         Text("Create a shortcut with Open Orbit App, choose “\(app.name)”, then use the shortcut menu to select Add to Home Screen.")
                         Link("Open Shortcuts", destination: URL(string: "shortcuts://create-shortcut")!)
-                            .orbitProminent()
+                            .buttonStyle(.borderedProminent)
                     } else {
                         Button {
                             Task { await install() }
@@ -53,13 +53,13 @@ struct HomeScreenSheet: View {
                             Text(installing ? "Downloading…" : "Install")
                                 .frame(maxWidth: .infinity)
                         }
-                        .orbitProminent()
+                        .buttonStyle(.borderedProminent)
                         .controlSize(.large)
                         .disabled(installing || png == nil)
                         Text("Allow the download, then Settings → Profile Downloaded → Install.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
-                        Button("Use Shortcuts Instead") { shortcuts = true }
+                        Button("Use Shortcuts instead") { shortcuts = true }
                     }
                 }
                 .multilineTextAlignment(.center)

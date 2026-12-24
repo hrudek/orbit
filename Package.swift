@@ -5,11 +5,12 @@ import PackageDescription
 let logic = [
     "Shared",
     "Orbit/AI",
+    "Orbit/Design/Appearance.swift",
     "Orbit/Design/AppPins.swift",
     "Orbit/Executor",
-    "Orbit/Gateway",
     "Orbit/Logs",
     "Orbit/Navigation.swift",
+    "Orbit/SetupState.swift",
     "Orbit/WebRuntime",
     "Orbit/Shortcuts",
     "Orbit/SystemData/DataPermissions.swift",

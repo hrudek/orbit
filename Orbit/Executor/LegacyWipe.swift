@@ -37,10 +37,13 @@ struct LegacyWipe {
         for item in Self.appGroupItems {
             try? FileManager.default.removeItem(at: appGroup.appending(path: item))
         }
-        if let data = defaults.data(forKey: AppPins.key), var pins = try? JSONDecoder().decode(AppPins.self, from: data) {
-            pins.dock.removeAll { $0.kind == .miniApp && !keep.contains($0.id) }
-            pins.sidebar.removeAll { $0.kind == .miniApp && !keep.contains($0.id) }
-            defaults.set(try? JSONEncoder().encode(pins), forKey: AppPins.key)
+        let pinStore = AppPinStore(defaults: defaults)
+        if defaults.data(forKey: AppPinStore.key) != nil {
+            var pins = pinStore.load(migrating: [])
+            for ref in pins.dock + pins.sidebar where ref.kind == .miniApp && !keep.contains(ref.id) {
+                pins.remove(ref)
+            }
+            pinStore.save(pins)
         }
         for key in ["ExecutorPublishMiniApps"] {
             defaults.removeObject(forKey: key)

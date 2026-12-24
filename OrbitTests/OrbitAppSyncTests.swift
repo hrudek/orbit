@@ -467,7 +467,7 @@ struct OrbitPublishTests {
         var edited = try FakePhone.webApp(html: "<!DOCTYPE html><html><body><p>3</p></body></html>")
         edited.id = orbitID
         await #expect(throws: OrbitPublishError.self) { try await phone.publisher().publishEdit(edited, orbitID: orbitID) }
-        #expect(await phone.publisher().resumeAll().map(\.orbitID) == [orbitID])
+        #expect(await phone.publisher().resumeAll() == [orbitID])
         #expect(phone.store.current(orbitID)?.manifest.web?.html.contains("<p>3</p>") == true)
     }
 
@@ -658,7 +658,7 @@ struct OrbitPublishFixRoundTwoTests {
         let orbitID = try await installed(phone)
         phone.server.loseAnswer = [ExecutorAppsClient.Tool.deploy]
         await #expect(throws: OrbitPublishError.self) { try await phone.publisher().publishEdit(edit(orbitID), orbitID: orbitID) }
-        #expect(await phone.publisher().resumeAll().map(\.orbitID) == [orbitID])
+        #expect(await phone.publisher().resumeAll() == [orbitID])
         #expect(phone.server.app(slug: "orbit-water")?.versions.count == 2)
         #expect(phone.store.current(orbitID)?.manifest.web?.html.contains("<p>2</p>") == true)
         #expect(phone.operations.all().isEmpty)
@@ -671,7 +671,7 @@ struct OrbitPublishFixRoundTwoTests {
         await #expect(throws: OrbitPublishError.self) { try await phone.publisher().publishEdit(edit(orbitID), orbitID: orbitID) }
         #expect(phone.operations.all().first?.deploySent == true)
         #expect(phone.server.app(slug: "orbit-water")?.versions.count == 1)
-        #expect(await phone.publisher().resumeAll().map(\.orbitID) == [orbitID])
+        #expect(await phone.publisher().resumeAll() == [orbitID])
         #expect(phone.server.app(slug: "orbit-water")?.versions.count == 2)
         #expect(phone.store.current(orbitID)?.manifest.web?.html.contains("<p>2</p>") == true)
         #expect(phone.operations.all().isEmpty)
@@ -752,7 +752,7 @@ struct LegacyWipeTests {
         for item in LegacyWipe.applicationSupportItems { try Data("x".utf8).write(to: support.appending(path: item)) }
         for item in LegacyWipe.appGroupItems { try Data("x".utf8).write(to: group.appending(path: item)) }
         let defaults = try #require(UserDefaults(suiteName: "wipe-\(UUID())"))
-        defaults.set(try JSONEncoder().encode(AppPins(dock: [.miniApp("steps"), .shortcut("maps"), .miniApp(orbitID)])), forKey: AppPins.key)
+        AppPinStore(defaults: defaults).save(AppPins(dock: [.miniApp("steps"), .shortcut("maps"), .miniApp(orbitID)]))
         let wipe = LegacyWipe(miniApps: phone.store.manifests, installed: phone.store, applicationSupport: support, appGroup: group,
                               defaults: defaults)
 
@@ -760,7 +760,7 @@ struct LegacyWipeTests {
         #expect(phone.store.manifests.all().map(\.id) == [orbitID])
         for item in LegacyWipe.applicationSupportItems { #expect(!FileManager.default.fileExists(atPath: support.appending(path: item).path)) }
         for item in LegacyWipe.appGroupItems { #expect(!FileManager.default.fileExists(atPath: group.appending(path: item).path)) }
-        #expect(AppPins.favorites(in: defaults) == [.shortcut("maps"), .miniApp(orbitID)])
+        #expect(AppPinStore(defaults: defaults).load(migrating: []).dock == [.shortcut("maps"), .miniApp(orbitID)])
 
         try phone.store.manifests.save(Fixtures.stepsManifest())
         #expect(!wipe.run())
@@ -769,44 +769,5 @@ struct LegacyWipeTests {
         wipe.wipe()
         #expect(phone.store.manifests.all().map(\.id) == [orbitID])
         #expect(phone.store.current(orbitID) != nil)
-    }
-}
-
-struct LocalAppsTests {
-    @Test func aLocalAppSurvivesReconcileSyncAndTheRemovalOfSyncedApps() async throws {
-        let phone = FakePhone()
-        let app = phone.server.addApp(name: "Orbit · Water", files: try FakePhone.package(FakePhone.webApp()))
-        let orbitID = try #require(OrbitPackage.orbitID(executorAppID: app.id))
-        let syncer = phone.syncer()
-        let local = LocalApps(miniApps: phone.store.manifests, deployments: phone.store)
-        let defaults = try #require(UserDefaults(suiteName: "local-\(UUID())"))
-        let wipe = LegacyWipe(miniApps: phone.store.manifests, installed: phone.store, applicationSupport: phone.root, appGroup: phone.root,
-                              defaults: defaults)
-        #expect(wipe.run())
-
-        let source = try Fixtures.stepsManifest()
-        let first = try local.install(source), second = try local.install(source)
-        #expect(first.id != second.id && LocalApps.isLocal(first.id) && first.name == source.name)
-        #expect(!wipe.run())
-        phone.store.reconcile()
-        _ = try await syncer.sync()
-        #expect(Set(phone.store.manifests.all().map(\.id)) == [first.id, second.id, orbitID])
-        phone.server.removeApp(slug: "orbit-water")
-        _ = try await syncer.sync()
-        #expect(Set(phone.store.manifests.all().map(\.id)) == [first.id, second.id])
-
-        try local.delete(id: first.id)
-        #expect(phone.store.manifests.all().map(\.id) == [second.id])
-    }
-
-    @Test func onlyAppsWithoutADeploymentAreLocal() async throws {
-        let phone = FakePhone()
-        let app = phone.server.addApp(name: "Orbit · Water", files: try FakePhone.package(FakePhone.webApp()))
-        let orbitID = try #require(OrbitPackage.orbitID(executorAppID: app.id))
-        _ = try await phone.syncer().sync()
-        let local = LocalApps(miniApps: phone.store.manifests, deployments: phone.store)
-        #expect(!local.owns(orbitID))
-        #expect(throws: MiniAppFormatError.self) { try local.delete(id: orbitID) }
-        #expect(phone.store.manifests.manifest(id: orbitID) != nil)
     }
 }

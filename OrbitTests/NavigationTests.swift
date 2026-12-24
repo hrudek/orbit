@@ -2,16 +2,21 @@ import Foundation
 import Testing
 
 struct NavigationTests {
-    @Test(arguments: [("health", SetupArea.health), ("widgets", .widgets), ("watch", .watch),
-                      ("permissions", .permissions), ("ai", .ai), ("executor", .executor)])
-    func setupRoutesOpenTheirSettingsPage(_ route: String, _ area: SetupArea) {
-        #expect(OrbitRoute(route: route) == OrbitRoute(destination: .settings([.setup(area)])))
+    @Test func parsesSectionRoutes() {
+        #expect(OrbitRoute(route: "overview") == OrbitRoute(destination: .overview))
+        #expect(OrbitRoute(route: "health") == OrbitRoute(destination: .setup(.health)))
+        #expect(OrbitRoute(route: "widgets") == OrbitRoute(destination: .setup(.widgets)))
+        #expect(OrbitRoute(route: "watch") == OrbitRoute(destination: .setup(.watch)))
+        #expect(OrbitRoute(route: "permissions") == OrbitRoute(destination: .setup(.permissions)))
+        #expect(OrbitRoute(route: "ai") == OrbitRoute(destination: .setup(.ai)))
+        #expect(OrbitRoute(route: "executor") == OrbitRoute(destination: .setup(.executor)))
+        #expect(OrbitRoute(route: "logs") == OrbitRoute(destination: .logs))
     }
 
     @Test func parsesMiniAppLinks() {
         #expect(OrbitRoute(url: URL(string: "orbit://miniapp/steps")!) == OrbitRoute(destination: .miniApp("steps")))
-        #expect(OrbitRoute(url: URL(string: "orbit://widgets/steps")!) == OrbitRoute(destination: .widgets("steps")))
-        #expect(OrbitRoute(url: URL(string: "orbit://app/steps")!)?.standaloneAppID == "steps")
+        #expect(OrbitRoute(url: URL(string: "orbit://widgets/steps")!)
+            == OrbitRoute(destination: .miniApp("steps"), widgetPreview: "steps"))
     }
 
     @Test func watchReadsTheMiniAppOfAComplicationLink() {
@@ -109,23 +114,36 @@ struct NavigationTests {
     }
 
     @Test func parsesShellRoutes() {
-        #expect(OrbitRoute(route: "overview") == OrbitRoute(destination: .board))
-        #expect(OrbitRoute(route: "home") == OrbitRoute(destination: .board))
-        #expect(OrbitRoute(route: "apps") == OrbitRoute(destination: .library))
-        #expect(OrbitRoute(route: "drawer") == OrbitRoute(destination: .library))
-        #expect(OrbitRoute(route: "prompt") == OrbitRoute(destination: .describe("")))
-        #expect(OrbitRoute(route: "ask") == OrbitRoute(destination: .describe("")))
+        #expect(OrbitRoute(route: "home") == OrbitRoute(destination: .overview))
+        #expect(OrbitRoute(route: "drawer") == OrbitRoute(destination: .overview, drawer: true))
+        #expect(OrbitRoute(route: "prompt") == OrbitRoute(destination: .overview, prompt: true))
+        #expect(OrbitRoute(route: "ask") == OrbitRoute(destination: .overview, ask: ""))
         #expect(OrbitRoute(route: "ask?q=How%20many%20steps%20did%20I%20take%20today%3F")
-                == OrbitRoute(destination: .describe("How many steps did I take today?")))
-        #expect(OrbitRoute(route: "settings") == OrbitRoute(destination: .settings([])))
-        #expect(OrbitRoute(route: "logs") == OrbitRoute(destination: .settings([.logs])))
+                == OrbitRoute(destination: .overview, ask: "How many steps did I take today?"))
+        #expect(OrbitRoute(route: "apps") == OrbitRoute(destination: .apps))
+        #expect(OrbitRoute(route: "settings") == OrbitRoute(destination: .settings))
+        #expect(OrbitRoute(route: "logs") == OrbitRoute(destination: .logs))
+    }
+
+    @Test func settingsPagesSitOnTopOfSettings() {
+        #expect(OrbitRoute(destination: .overview).path == [])
+        #expect(OrbitRoute(destination: .miniApp("steps")).path == [.miniApp("steps")])
+        #expect(OrbitRoute(destination: .setup(.ai)).path == [.settings, .setup(.ai)])
+        #expect(OrbitRoute(destination: .aiProvider(.anthropic)).path == [.settings, .aiProvider(.anthropic)])
+        #expect(OrbitRoute(destination: .settings).path == [.settings])
+    }
+
+    @Test func onlyMiniAppsCoverTheSidebar() {
+        #expect(OrbitDestination.miniApp("steps").coversSidebar)
+        #expect(!OrbitDestination.settings.coversSidebar)
+        #expect(!OrbitDestination.setup(.ai).coversSidebar)
+        #expect(!OrbitDestination.apps.coversSidebar)
+        #expect(OrbitDestination.aiProvider(.chatgpt).isInSettings)
+        #expect(!OrbitDestination.apps.isInSettings)
     }
 
     @Test func rejectsUnknownLinks() {
         #expect(OrbitRoute(url: URL(string: "https://miniapp/steps")!) == nil)
-        for route in ["miniapp/steps/extra", "widgets/steps/extra", "app/steps/extra", "miniapp/-bad", "widgets/Bad%20ID"] {
-            #expect(OrbitRoute(route: route) == nil, "\(route)")
-        }
         #expect(OrbitRoute(route: "miniapp") == nil)
         #expect(OrbitRoute(route: "settings/steps") == nil)
         #expect(OrbitRoute(route: "watch/steps") == nil)
