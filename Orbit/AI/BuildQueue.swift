@@ -60,7 +60,7 @@ final class MiniAppBuild: Identifiable {
     fileprivate(set) var notice: String?
     @ObservationIgnored fileprivate var noticeIsTransient = false
 
-    var agentName: String { agentChoice?.agent.title ?? "Coding agent" }
+    var agentName: String { (agentChoice?.agent ?? agentTask?.codingAgent)?.title ?? "Coding agent" }
 
     @ObservationIgnored fileprivate var generator: MiniAppGenerator?
     @ObservationIgnored fileprivate var task: Task<Void, Never>?
@@ -228,7 +228,11 @@ final class BuildQueue {
             build.restored(record)
             build.agentTask = record.agentTask
             build.agentChoice = record.agentChoice ?? record.agentTask?.choice
-            build.state = record.route == .agent ? .queued : .paused
+            if record.asksForAgent == true {
+                pauseForAgent(build)
+            } else {
+                build.state = record.route == .agent ? .queued : .paused
+            }
             builds.append(build)
         }
         guard !records.isEmpty else { return }
@@ -280,7 +284,7 @@ final class BuildQueue {
         store?.save(builds.filter { $0.state.isActive }.map { build in
             BuildRecord(id: build.id, instruction: build.request.instruction, original: build.original, title: build.title,
                         route: build.route, agentTask: build.agentTask, startedAt: build.startedAt, baseVersion: build.baseVersion,
-                        launchID: build.launchID, agentChoice: build.agentChoice)
+                        launchID: build.launchID, agentChoice: build.agentChoice, asksForAgent: build.asksForAgent ? true : nil)
         })
     }
 
@@ -388,13 +392,11 @@ final class BuildQueue {
 
     private func runAgent(_ build: MiniAppBuild, attempt: Int) async {
         guard let agent else { return failAgent(build, message: "No coding agent is connected.") }
-        guard let choice = build.agentChoice else {
-            return askForAgent(build, notice: "Orbit doesn’t know which coding agent this was for.")
-        }
         let name = build.agentName
         let source = AgentBuildPrompt.source(buildID: build.id)
         do {
             if build.agentTask == nil {
+                guard let choice = build.agentChoice else { return askForAgent(build) }
                 let created = try await launchAgent(build, attempt: attempt) {
                     try await agent.create(build.request, choice: choice, source: source, requestID: build.launchID)
                 }
@@ -466,18 +468,23 @@ final class BuildQueue {
             stopThread(of: build)
             build.agentTask = nil
             if case ExecutorError.agentNotLinked? = error as? ExecutorError {
-                return askForAgent(build, notice: "\(name) (\(choice.account.label)) isn’t available in Executor.")
+                return askForAgent(build)
             }
             failAgent(build, message: "\(name) didn't start the build. \(BuildStatusText.message(for: error))")
         }
     }
 
-    private func askForAgent(_ build: MiniAppBuild, notice: String) {
-        build.asksForAgent = true
+    private func askForAgent(_ build: MiniAppBuild) {
         build.task = nil
-        pause(build, notice: notice)
+        pauseForAgent(build)
         persist()
         log("Build: waiting for an agent to be chosen")
+    }
+
+    private func pauseForAgent(_ build: MiniAppBuild) {
+        build.asksForAgent = true
+        pause(build, notice: build.agentChoice.map { "\($0.agent.title) (\($0.account.label)) isn’t available in Executor." }
+            ?? "Orbit doesn’t know which coding agent this was for.")
     }
 
     enum ThreadOutcome: Equatable {

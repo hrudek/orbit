@@ -55,9 +55,10 @@ struct BuildRecord: Codable, Equatable, Sendable {
     var baseVersion: OrbitEditBase?
     var launchID: UUID?
     var agentChoice: AgentChoice?
+    var asksForAgent: Bool?
 
     private enum CodingKeys: String, CodingKey {
-        case id, instruction, original, title, route, startedAt, baseVersion, launchID, agentChoice
+        case id, instruction, original, title, route, startedAt, baseVersion, launchID, agentChoice, asksForAgent
         case agentTask = "t3Task"
     }
 }

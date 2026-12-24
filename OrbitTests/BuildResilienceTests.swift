@@ -413,4 +413,50 @@ struct BuildResilienceTests {
         await wait { queue.builds[0].asksForAgent }
         #expect(queue.builds[0].asksForAgent && agent.launched.isEmpty)
     }
+
+    @Test func aRunningBuildSavedWithoutAnAccountIsFollowedAfterARelaunch() async throws {
+        let id = UUID()
+        let saved = #"[{"id":"\#(id.uuidString)","instruction":"quiz","title":"quiz","route":"t3","startedAt":0,"t3Task":{"threadID":"th-1","title":"t","status":"running","createdAt":0}}]"#
+        let agent = FakeAgent()
+        agent.agent = .openCode
+        let store = MemoryBuildStore()
+        store.records = try JSONDecoder().decode([BuildRecord].self, from: Data(saved.utf8))
+        let queue = queue(agent, store: store)
+        queue.restore()
+        let build = try #require(queue.builds.first)
+        await wait { agent.refreshes > 0 || build.asksForAgent }
+        #expect(build.state == .handedOff && !build.asksForAgent && build.agentName == "T3 Code")
+        #expect(agent.launched.isEmpty && agent.stopped.isEmpty)
+        agent.publishes = try app()
+        await wait { build.state == .done }
+        #expect(build.state == .done && agent.launched.isEmpty && agent.cleanedUp == ["th-1"])
+    }
+
+    @Test(arguments: [true, false])
+    func aBuildThatAsksForAnAgentStillAsksAfterARelaunch(knowsAgent: Bool) async throws {
+        let store = MemoryBuildStore()
+        let gone = FakeAgent()
+        gone.unavailable = [.t3Code]
+        store.records = [BuildRecord(id: UUID(), instruction: "quiz", title: "quiz", route: .agent, startedAt: .now,
+                                     agentChoice: knowsAgent ? gone.choice : nil)]
+        let first = queue(gone, store: store)
+        first.restore()
+        await wait { first.builds[0].asksForAgent }
+        store.records = try JSONDecoder().decode([BuildRecord].self, from: try JSONEncoder().encode(store.records))
+
+        let agent = FakeAgent()
+        let second = queue(agent, store: store)
+        second.restore()
+        second.becameActive()
+        let build = try #require(second.builds.first)
+        await wait { !agent.launched.isEmpty || build.asksForAgent }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(build.id == first.builds[0].id && build.state == .paused && build.asksForAgent)
+        #expect(build.notice == first.builds[0].notice && build.notice != nil)
+        #expect(agent.launched.isEmpty && store.records.map(\.id) == [build.id])
+        second.send(build, to: try #require(agent.choice))
+        await wait { build.agentTask != nil }
+        #expect(agent.launched.count == 1 && !build.asksForAgent)
+        second.cancel(build)
+    }
 }
