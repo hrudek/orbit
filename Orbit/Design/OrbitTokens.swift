@@ -44,7 +44,6 @@ extension Color {
 }
 
 extension View {
-    /// The one main action of a screen. The label color follows the ink tint, which is light in dark mode.
     func orbitProminent() -> some View {
         buttonStyle(.borderedProminent).foregroundStyle(Color.orbitOnInk)
     }

@@ -1,7 +1,6 @@
 import SwiftUI
 
 extension OrbitModel {
-    /// What needs attention or is under way. Routine syncs are left out, so the row does not come and go on every launch.
     func activity(arrivals showsArrivals: Bool) -> ActivityStatus? {
         var items: [ActivityStatus.Item] = []
         if executor.needsSignIn {

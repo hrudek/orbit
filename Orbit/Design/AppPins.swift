@@ -40,14 +40,12 @@ struct PinRef: Hashable, Codable, Sendable, CustomStringConvertible {
     }
 }
 
-/// The Dock and sidebar pins Orbit stored before it had a Board.
 struct AppPins: Codable, Equatable, Sendable {
     static let key = "OrbitPins"
 
     var dock: [PinRef] = []
     var sidebar: [PinRef] = []
 
-    /// The Dock pins, then the sidebar pins, each once; a pin that cannot be read is left out.
     static func favorites(in defaults: UserDefaults) -> [PinRef] {
         guard let data = defaults.data(forKey: key), let pins = try? JSONValue.decode(data) else { return [] }
         var seen = Set<PinRef>()

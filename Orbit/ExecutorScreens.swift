@@ -398,7 +398,6 @@ private struct CodingAgentSection: View {
 // SwiftUI dismisses an alert before its button action runs, so only the buttons answer, never the binding's setter.
 struct ExecutorApprovalAlert: ViewModifier {
     let executor: ExecutorService
-    /// Only the view in front asks, so one approval never shows twice.
     let active: Bool
     @Environment(\.openURL) private var openURL
 

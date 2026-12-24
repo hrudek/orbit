@@ -1,6 +1,5 @@
 import Foundation
 
-/// The apps imported on this iPhone. They live next to the synced ones but have no deployment record.
 struct LocalApps {
     static let prefix = "local-"
 

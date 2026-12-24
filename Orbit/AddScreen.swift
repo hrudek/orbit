@@ -40,7 +40,6 @@ struct AddScreen: View {
     }
 }
 
-/// Closes the whole sheet, from a pushed page too.
 struct CloseButton: ToolbarContent {
     let navigator: Navigator
 
@@ -74,7 +73,6 @@ private struct AddRow: View {
     }
 }
 
-/// Connection and last sync in one row, with the step that helps now.
 private struct ExecutorRow: View {
     let model: OrbitModel
 
@@ -161,7 +159,6 @@ struct DescribeScreen: View {
     }
 }
 
-/// Who gets the idea: any tool through a copied brief, the coding agent, or the generator inside Orbit.
 struct BriefScreen: View {
     let target: String?
     let model: OrbitModel
@@ -320,7 +317,6 @@ private struct BriefText: View {
     }
 }
 
-/// The bundled guide and schema, for tools that cannot open the links in the brief.
 private enum FormatFiles {
     static let urls = [("miniapp-format", "md"), ("miniapp.schema", "json")].compactMap {
         Bundle.main.url(forResource: $0.0, withExtension: $0.1)

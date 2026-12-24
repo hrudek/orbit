@@ -562,7 +562,6 @@ extension EnvironmentValues {
     /// Whether a tap on a component with a `link` or `completeReminder` runs it: in the Home Screen widgets that
     /// take taps per element.
     @Entry var miniAppOpensLinks = false
-    /// Runs the taps of an app that draws a widget itself. Without it they run as intents, as in a real widget.
     @Entry var miniAppTapHandler: MiniAppTapHandler? = nil
 }
 

@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// An app opened from Orbit, over the tabs. Close returns to where it was opened; Back only moves inside a web app.
 struct AppRunner: View {
     let id: String
     let model: OrbitModel
@@ -50,7 +49,6 @@ struct AppRunner: View {
     }
 }
 
-/// Close and, inside a web app's subpage, Back.
 struct RunnerControls: ToolbarContent {
     let app: MiniAppManifest?
     let close: () -> Void
@@ -69,7 +67,6 @@ struct RunnerControls: ToolbarContent {
     }
 }
 
-/// The app itself, shared with the standalone launch from a Home Screen icon.
 struct RunningApp: View {
     let app: MiniAppManifest?
     let model: OrbitModel

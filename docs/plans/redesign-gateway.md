@@ -219,3 +219,46 @@ Each numbered change is a compiling checkpoint. Update callers, manifests and te
 - **Design gate.** Before the PR, screenshots of every root screen, sheet and state on the Duo's outer display, plus Board, Library and the runner on the inner display in both orientations, light and dark. The first frame has to look finished with the demo apps: aligned edges, one caption style, no truncated widget text, no empty chrome.
 - **Out of scope** — no bundled starters, chat replacement, third-party client automation, local web execution from files, package/ZIP import, local-to-cloud conversion, local version management, Board cloud sync, canvas editor, custom fold controls, background push service, new manifest format or Watch/widget redesign.
 - **Rollback risk** — revert the squash as one change. Existing pins remain available to the old UI. It can read local declarative manifests but lacks their management controls. Never purge these files on downgrade. Check upgrade and rollback with disposable data. Verify the merged main build live in TestFlight.
+
+## Deviations from this plan
+
+- **Colors.** System semantic colors replace the fixed hex values, so contrast settings and dark mode work without own code.
+- **Margins and Board layout.** The margin is 20 pt, where the large title and the lists start. The Board starts at that edge instead of being centered; two modules fit from 616 pt.
+- **Edit Board** is only in the toolbar. A second text button repeated it.
+- **Runner.** The system overflow menu replaces an own More menu. Standalone apps use the same system bar with Close instead of floating buttons.
+- **Settings** shows the AI providers as one row that opens the list.
+- **Activity row.** Only a first sync appears there; routine syncs would make it flash on every launch.
+- **Add** enqueues a build directly, so `MiniAppComposer` and `BuildObserver` are gone. The ten-minute agent pause after a failed launch is gone too, because no route falls back to another one.
+- **Sending to the agent** needs a found account. While Orbit still looks for one, the action is not offered.
+- **New shortcut.** Saving one from Add closes Add and shows the Library, where the shortcut is.
+- **`ShortcutMatching`** is deleted with the chat, its only user.
+- **Wording.** “Stop Build” replaces “Cancel Build”, because Cancel next to a dismiss button is ambiguous.
+- **Steps 3 and 4** landed in one commit; the old shell does not compile without its screens.
+
+## HIG check
+
+Checked with the final screenshots on the outer display and, for Board, Library and the runner, on the inner display in both orientations, light and dark.
+
+- **Designing for iPhone Duo, Layout:** system bars move to the side or top by themselves; content keeps one leading edge and uses the inner width for two modules.
+- **Tab bars:** two lasting destinations; Add and Settings are actions, so they are not tabs.
+- **Toolbars:** system Close, Cancel and Done roles, one overflow menu, and Add keeps its place when space is short.
+- **Modality, Sheets:** one sheet at a time; a sheet closes before the next opens; editors ask before unsaved changes are lost, by swipe and by button.
+- **Action sheets, Alerts:** destructive choices name the action and use the destructive role; alerts appear only for failures.
+- **Lists and tables, Search fields:** inset grouped lists; the search field stays visible above the Library.
+- **Settings:** connection and access first, details of the device last; everything has a working default.
+- **Buttons, Menus, Context menus:** one prominent action per screen; every context menu action is also in App Info or Edit Board.
+- **Color, Dark Mode, Materials:** semantic colors, glass only from system bars, tint only from the owner's apps.
+- **Typography, Accessibility:** text styles only; at accessibility sizes the launch row becomes a list and captions use the full width. Widget faces keep a fixed frame, so they limit the text size as Home Screen widgets do.
+- **SF Symbols, Icons:** SF Symbols for actions; app icons come from the manifest.
+- **Motion:** short fades and the system zoom; the Board does not animate with Reduce Motion.
+- **Loading, Launching:** cached content appears first; build progress names the real step and shows no invented percentage. Deliberate: the app starts on the Board and does not restore the last tab, because the Board is the overview.
+- **Onboarding, Privacy, Managing notifications:** no onboarding; each permission is asked for when it is needed, and notifications after the first build is queued.
+- **Writing:** title-style capitals for titles and actions; errors say what to do next.
+- **Widgets:** the page advises against copying widgets inside the app. Deliberate: the Board shows the owner's own widgets because opening them there is the purpose of the app, and they react to taps like the originals.
+- **Drag and drop:** dropping a JSON file is left out; Paste, Choose File and opening a file from Files cover the import.
+
+## Review gates that did not run here
+
+- A real Executor account, sign-in expiry against the real server, agent delivery and signed push need the owner's account; tests cover these paths with a fake server.
+- Partly folded poses, real Health data and the App Intents metadata need a device or a Mac.
+- The upgrade and the revert on the owner's data are to be checked in TestFlight; tests cover reading old pins, builds and files.

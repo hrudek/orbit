@@ -27,13 +27,11 @@ extension MiniAppWidgetFamily {
 }
 
 extension MiniAppManifest {
-    /// Whether components of this widget take their own taps with the data it shows now.
     func hasTaps(_ family: MiniAppWidgetFamily, in context: DataContext) -> Bool {
         family.opensLinks && widgets[family]?.visibleNodes(in: context).contains { $0.node.tap(in: $0.context) != nil } == true
     }
 }
 
-/// A Home Screen widget drawn in the app at the given size.
 struct WidgetFace: View {
     let app: MiniAppManifest
     let family: MiniAppWidgetFamily
@@ -61,7 +59,6 @@ struct WidgetFace: View {
     }
 }
 
-/// Every size an app declares, scaled down to the available width, never up.
 private struct WidgetPreview: View {
     let app: MiniAppManifest
     let family: MiniAppWidgetFamily
@@ -108,7 +105,6 @@ private struct ScaledToFit<Content: View>: View {
     }
 }
 
-/// The widgets of an app that is not installed yet, without data, links or actions.
 struct InertWidgets: View {
     let app: MiniAppManifest
 

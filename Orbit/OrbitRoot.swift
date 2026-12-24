@@ -60,7 +60,6 @@ struct OrbitRoot: View {
     }
 }
 
-/// One app without the shell, opened from a Home Screen icon or the Open App intent.
 private struct StandaloneApp: View {
     let model: OrbitModel
     let launch: OrbitLaunch

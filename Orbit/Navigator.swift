@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// What one window shows. Sheets and the running app are presented by whichever of them is in front.
 @MainActor
 @Observable
 final class Navigator {
@@ -14,7 +13,6 @@ final class Navigator {
         var id: Self { self }
     }
 
-    /// Editors hold unsaved changes, so links wait until they close.
     enum Editor: Identifiable {
         case board
         case shortcut(AppShortcut?)
@@ -50,7 +48,6 @@ final class Navigator {
     var running: Running?
     var notice: String?
 
-    /// Unsent text by edited app; "" is the new app.
     var ideas: [String: String] = [:]
     var importText = ""
     var importError: ManifestImportError?
@@ -97,7 +94,6 @@ final class Navigator {
         }
     }
 
-    /// Opens an app or its widgets from a sheet, a build or a link.
     func open(_ app: MiniAppManifest) {
         if app.isWidgetOnly {
             show(.widgets(app.id), in: tab)
@@ -131,7 +127,6 @@ final class Navigator {
         present(.add)
     }
 
-    /// Closes Add first, so no sheet covers another one.
     func addShortcut() {
         next = Next(closesApp: false) { self.editor = .shortcut(nil) }
         sheet = nil

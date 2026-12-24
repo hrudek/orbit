@@ -15,7 +15,6 @@ extension Navigator {
         await review { Data(text.utf8) }
     }
 
-    /// Reads and checks away from the main actor. Nothing is saved and nothing of the file runs.
     private func review(_ data: @escaping @Sendable () throws -> Data) async {
         let result = await Task.detached { () -> Result<MiniAppManifest, ManifestImportError> in
             do {
@@ -230,7 +229,6 @@ struct ImportReviewScreen: View {
             do {
                 finish(try await model.publish(app, base: nil, baseVersion: nil), place: "in \(model.executor.organization ?? "Executor")")
             } catch {
-                // A saved draft resumes this publication; publishing again would create a second app.
                 if model.executor.drafts.contains(where: { !drafts.contains($0.id) }) {
                     phase = .unsaved
                 } else {

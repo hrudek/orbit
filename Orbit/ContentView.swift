@@ -53,7 +53,6 @@ struct ContentView: View {
     }
 }
 
-/// Presents the sheets from the running app when there is one, else from the tabs.
 private struct SheetHost: ViewModifier {
     let host: Navigator.Host
     let model: OrbitModel
@@ -74,7 +73,6 @@ private struct SheetHost: ViewModifier {
     }
 }
 
-/// Editors and alerts, shown by whichever view is in front.
 private struct FrontHost: ViewModifier {
     let host: Navigator.Host
     let model: OrbitModel

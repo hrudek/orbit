@@ -87,7 +87,6 @@ enum ManifestImport {
         }
     }
 
-    // MiniAppManifest reads optional fields leniently, so a wrong type would vanish without a word.
     private static func checkNothingDropped(_ raw: JSONValue, _ manifest: MiniAppManifest) throws(ManifestImportError) {
         let dropped: [(String, Bool)] = [
             ("tint", manifest.tint == .named(.tint) && raw["tint"]?.string != MiniAppColor.Name.tint.rawValue),

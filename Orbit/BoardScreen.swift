@@ -114,7 +114,6 @@ struct RootToolbar: ToolbarContent {
     }
 }
 
-/// The apps to open with one tap. The icons line up with the edge of the tiles below, not with the wider buttons.
 private struct LaunchStrip: View {
     let items: [LauncherApp]
     let favorites: Bool
@@ -182,7 +181,6 @@ private struct LaunchStrip: View {
     }
 }
 
-/// What a favorite offers besides opening it.
 struct ItemMenu: View {
     let item: LauncherApp
     let model: OrbitModel
@@ -216,7 +214,6 @@ private struct BoardTileView: View {
     let model: OrbitModel
     let date: Date
     let size: CGSize
-    /// Large text gets the whole row under a small face.
     let captionWidth: CGFloat?
     let tapped: @MainActor (MiniAppTap) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -339,7 +336,6 @@ private struct BoardEmptyState: View {
     }
 }
 
-/// Nothing is installed: an app to add, or a collection to fetch.
 struct LibraryEmptyState: View {
     let model: OrbitModel
     let title: String

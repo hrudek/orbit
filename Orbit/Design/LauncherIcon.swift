@@ -63,7 +63,6 @@ struct OrbitAppIcon: View {
         }
     }
 
-    /// Dark or white, whichever has more contrast on the tint.
     private var glyphColor: Color {
         let color = tint.resolve(in: environment)
         let luminance = 0.2126 * color.linearRed + 0.7152 * color.linearGreen + 0.0722 * color.linearBlue
@@ -71,7 +70,6 @@ struct OrbitAppIcon: View {
     }
 }
 
-/// The symbol of an app: an SF Symbol or an emoji.
 struct SymbolGlyph: View {
     let symbol: String
 

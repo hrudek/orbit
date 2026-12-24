@@ -24,7 +24,6 @@ extension MiniAppBuild {
 
     var destination: String { route == .agent ? agentName : "Orbit" }
 
-    /// The step the build is really in, without a made-up percentage.
     var stage: String {
         switch state {
         case .handedOff: agentTask.map { BuildStatusText.threadStatus($0.status) } ?? "Starting \(agentName)"

@@ -33,11 +33,9 @@ enum SetupArea: String, CaseIterable, Identifiable {
     }
 }
 
-/// A pushed page. Every navigation stack of the app can show each of them.
 enum OrbitPage: Hashable, Sendable {
     case info(String)
     case widgets(String)
-    /// The idea for a new app, or for a change of the app with this ID.
     case describe(String?)
     case brief(String?)
     case importFile

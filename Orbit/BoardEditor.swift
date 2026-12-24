@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Edits a copy of the Board; Done applies it, Cancel drops it.
 struct BoardEditor: View {
     let model: OrbitModel
     @State private var original: BoardState
@@ -180,7 +179,6 @@ private struct ChoiceRow: View {
     }
 }
 
-/// Cancel, with a question when changes would be lost.
 struct CancelEditing: ToolbarContent {
     let dirty: Bool
     @State private var asking = false
@@ -199,7 +197,7 @@ struct CancelEditing: ToolbarContent {
 }
 
 extension View {
-    /// Asks before a swipe closes an editor with unsaved changes; a button closes it without this question.
+    /// SwiftUI shows this dialog only for a swipe, not for `dismiss()`; `CancelEditing` covers the button.
     func confirmsDiscarding(_ dirty: Bool, discard: @escaping () -> Void) -> some View {
         dismissalConfirmationDialog("Discard your changes?", shouldPresent: dirty) {
             Button("Discard Changes", role: .destructive, action: discard)

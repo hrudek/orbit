@@ -1,17 +1,14 @@
 import Foundation
 
-/// The measures of the Board in a window of a given width: one module, or two side by side, from the leading edge.
 struct BoardLayout: Equatable {
     static let gap: CGFloat = 12
     static let corner: CGFloat = 22
-    /// Where the large title and the lists start.
     static let margin: CGFloat = 20
 
     let accessibility: Bool
     let columns: Int
     let module: CGFloat
     let width: CGFloat
-    /// Whether each tile gets a row of its own.
     let single: Bool
 
     init(width window: CGFloat, accessibility: Bool) {

@@ -86,7 +86,6 @@ struct BoardState: Codable, Equatable, Sendable {
         }
     }
 
-    /// Takes over an edited copy. Items the editor could not show, and what was opened meanwhile, stay.
     mutating func apply(_ draft: BoardState, items: [LauncherApp]) {
         let known = Set(items.map(\.ref))
         favorites = draft.favorites.filter(known.contains) + favorites.filter { !known.contains($0) }
