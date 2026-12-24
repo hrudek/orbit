@@ -16,7 +16,7 @@ enum SetupArea: String, CaseIterable, Identifiable {
         case .widgets: "Widgets"
         case .watch: "Watch"
         case .permissions: "Data Access"
-        case .ai: "AI providers"
+        case .ai: "AI Providers"
         case .executor: "Executor"
         }
     }

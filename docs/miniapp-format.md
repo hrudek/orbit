@@ -1707,7 +1707,7 @@ new app never replaces another. A finished build publishes and syncs the app at 
 preview; an earlier version comes back through App Info › Versions. API keys stay
 in the app's Keychain (this device only, not synced, not shared with extensions).
 
-With a key stored, "AI providers" loads the provider's model list (Anthropic `GET /v1/models`, all
+With a key stored, "AI Providers" loads the provider's model list (Anthropic `GET /v1/models`, all
 pages, newest first; DeepSeek `GET /models` without embedding models), marks the default and keeps
 "Custom Model ID …" for any other id. The list is cached per provider and reloads on a new key or
 "Refresh Models"; offline the cached list stays.

@@ -23,7 +23,7 @@ struct AIProvidersScreen: View {
                 Text("Keys stay in this iPhone’s Keychain: they are not synced and not shared with widgets. Orbit sends your request straight to the provider.")
             }
         }
-        .navigationTitle("AI providers")
+        .navigationTitle("AI Providers")
     }
 }
 

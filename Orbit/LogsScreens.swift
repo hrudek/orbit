@@ -640,9 +640,9 @@ struct LogAnalysisSheet: View {
                 } footer: {
                     switch engine ?? defaultEngine {
                     case .cloud(.chatgpt):
-                        Text("Sends the logs to ChatGPT with your sign-in (Settings › AI providers).")
+                        Text("Sends the logs to ChatGPT with your sign-in (Settings › AI Providers).")
                     case .cloud(let kind):
-                        Text("Sends the logs to \(kind.title) with your API key (Settings › AI providers).")
+                        Text("Sends the logs to \(kind.title) with your API key (Settings › AI Providers).")
                     case .onDevice:
                         Text("Apple Intelligence runs on this iPhone; only the newest logs fit.")
                     }

@@ -105,11 +105,11 @@ enum AIError: Error, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingKey(.chatgpt):
-            "Not signed in to ChatGPT. Sign in under Settings › AI providers."
+            "Not signed in to ChatGPT. Sign in under Settings › AI Providers."
         case .unauthorized(.chatgpt):
-            "Your ChatGPT sign-in expired. Sign in again under Settings › AI providers."
+            "Your ChatGPT sign-in expired. Sign in again under Settings › AI Providers."
         case .forbidden(.chatgpt):
-            "ChatGPT doesn't allow this request for your account (403). Check your plan and model under Settings › AI providers."
+            "ChatGPT doesn't allow this request for your account (403). Check your plan and model under Settings › AI Providers."
         case .usageLimit(let resetsAt):
             if let resetsAt {
                 "You've reached your ChatGPT usage limit. Available again \(resetsAt.formatted(.relative(presentation: .named)))."
@@ -117,11 +117,11 @@ enum AIError: Error, Equatable, LocalizedError {
                 "You've reached your ChatGPT usage limit. Try again later."
             }
         case .missingKey(let provider):
-            "No API key for \(provider.title) — add one in Settings › AI providers."
+            "No API key for \(provider.title) — add one in Settings › AI Providers."
         case .unauthorized(let provider):
-            "\(provider.title) rejected the API key (401). Check or replace it in Settings › AI providers."
+            "\(provider.title) rejected the API key (401). Check or replace it in Settings › AI Providers."
         case .forbidden(let provider):
-            "\(provider.title) doesn't allow this request for the API key (403). Check the key's permissions and the model in Settings › AI providers."
+            "\(provider.title) doesn't allow this request for the API key (403). Check the key's permissions and the model in Settings › AI Providers."
         case .insufficientBalance(let provider):
             "Not enough credit at \(provider.title)."
         case .rateLimited(let provider):

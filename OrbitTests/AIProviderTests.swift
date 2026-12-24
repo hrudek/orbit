@@ -149,7 +149,7 @@ struct AIRequestTests {
         #expect(AIError.from(status: 403, body: Data(), provider: .anthropic) == .forbidden(.anthropic))
         #expect(AIError.forbidden(.anthropic).errorDescription?.contains("403") == true)
         #expect(AIError.forbidden(.anthropic).errorDescription?.contains("401") == false)
-        #expect(AIError.missingKey(.deepseek).errorDescription == "No API key for DeepSeek — add one in Settings › AI providers.")
+        #expect(AIError.missingKey(.deepseek).errorDescription == "No API key for DeepSeek — add one in Settings › AI Providers.")
     }
 }
 
