@@ -54,23 +54,28 @@ struct OrbitAppIcon: View {
                     .clipShape(shape)
             }
         } else {
+            let tile = tile
             SymbolGlyph(symbol: symbol)
                 .font(.system(size: size * 0.44, weight: .semibold))
-                .foregroundStyle(glyphColor)
+                .foregroundStyle(glyphColor(on: tile))
                 .frame(width: size, height: size)
-                .background(tint, in: shape)
-                .overlay { shape.strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5) }
+                .background(Color(tile), in: shape)
+                .overlay { shape.strokeBorder(Color(white: 0.5, opacity: 0.25), lineWidth: 0.5) }
         }
     }
 
-    private var glyphColor: Color {
-        let luminances = [ColorScheme.light, .dark].map { scheme in
-            var values = environment
-            values.colorScheme = scheme
-            let color = tint.resolve(in: values)
-            return Double(0.2126 * color.linearRed + 0.7152 * color.linearGreen + 0.0722 * color.linearBlue)
-        }
-        return IconGlyph.isDark(onLuminances: luminances) ? Color(hex: IconGlyph.dark) : .white
+    private var tile: Color.Resolved {
+        var light = environment
+        light.colorScheme = .light
+        let color = tint.resolve(in: light)
+        let white = 1 - color.opacity
+        return Color.Resolved(red: color.red * color.opacity + white, green: color.green * color.opacity + white,
+                              blue: color.blue * color.opacity + white)
+    }
+
+    private func glyphColor(on tile: Color.Resolved) -> Color {
+        let luminance = Double(0.2126 * tile.linearRed + 0.7152 * tile.linearGreen + 0.0722 * tile.linearBlue)
+        return IconGlyph.isDark(onLuminance: luminance) ? Color(hex: IconGlyph.dark) : .white
     }
 }
 

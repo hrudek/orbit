@@ -195,8 +195,11 @@ struct BoardLayoutTests {
         #expect(targets[1].height == 22 && targets[4].height == 44)
     }
 
-    @Test func aGlyphHasOneColorForBothAppearances() {
-        #expect(!IconGlyph.isDark(onLuminances: [0.13, 0.2]))
-        #expect(IconGlyph.isDark(onLuminances: [0.42, 0.45]))
+    @Test func aGlyphIsWhiteWhereverWhiteReachesThreeToOne() {
+        let indigo = 0.16, green = 0.42
+        #expect(!IconGlyph.isDark(onLuminance: indigo))
+        #expect(IconGlyph.isDark(onLuminance: green))
+        #expect(!IconGlyph.isDark(onLuminance: 0.299))
+        #expect(IconGlyph.isDark(onLuminance: 0.301))
     }
 }
