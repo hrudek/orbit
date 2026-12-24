@@ -257,10 +257,7 @@ struct PromptWords {
 
     init(_ text: String) {
         isQuestion = text.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?")
-        all = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            .replacingOccurrences(of: "ß", with: "ss")
-            .split { !$0.isLetter && !$0.isNumber }
-            .map(String.init)
+        all = ShortcutMatching.words(text)
             .reduce(into: [String]()) { words, word in
                 if word == "app" || word == "apps", words.last == "mini" {
                     words[words.count - 1] = "mini\(word)"
@@ -318,7 +315,7 @@ enum MiniAppResolver {
         let joined = query.joined()
         if names.contains(where: { $0.joined() == joined }) { return 3 }
         let words = Set(names.flatMap { $0 })
-        if query.allSatisfy({ word in words.contains { similar(word, $0) } }) { return 2 }
+        if query.allSatisfy({ word in words.contains { ShortcutMatching.similar(word, $0) } }) { return 2 }
         let queryTopics = Set(query.flatMap(topics))
         if !queryTopics.isEmpty, !queryTopics.isDisjoint(with: words.flatMap(topics)) { return 1 }
         return 0
@@ -326,36 +323,15 @@ enum MiniAppResolver {
 
     static func phraseScore(_ query: [String], _ app: MiniAppRef) -> Int {
         let names = nameWords(app).filter { !$0.isEmpty && query.count >= $0.count }
-        if names.contains(where: { zip(query, $0).allSatisfy { similar($0, $1) } }) { return 2 }
+        if names.contains(where: { zip(query, $0).allSatisfy { ShortcutMatching.similar($0, $1) } }) { return 2 }
         let sameTopic = names.contains { name in
-            zip(query, name).allSatisfy { a, b in similar(a, b) || !Set(topics(a)).isDisjoint(with: topics(b)) }
+            zip(query, name).allSatisfy { a, b in ShortcutMatching.similar(a, b) || !Set(topics(a)).isDisjoint(with: topics(b)) }
         }
         return sameTopic ? 1 : 0
     }
 
     static func nameWords(_ app: MiniAppRef) -> [[String]] {
         [app.name, app.id].map { PromptWords($0).all.filter { !fillers.contains($0) } }.filter { !$0.isEmpty }
-    }
-
-    static func similar(_ a: String, _ b: String) -> Bool {
-        if a == b { return true }
-        if min(a.count, b.count) >= 4, abs(a.count - b.count) <= 3, a.hasPrefix(b) || b.hasPrefix(a) { return true }
-        return min(a.count, b.count) >= 5 && abs(a.count - b.count) <= 1 && distance(a, b) <= 1
-    }
-
-    static func distance(_ a: String, _ b: String) -> Int {
-        let a = Array(a), b = Array(b)
-        var row = Array(0...b.count)
-        for i in 1...max(a.count, 1) where !a.isEmpty {
-            var previous = row[0]
-            row[0] = i
-            for j in 1...max(b.count, 1) where !b.isEmpty {
-                let current = row[j]
-                row[j] = min(row[j] + 1, row[j - 1] + 1, previous + (a[i - 1] == b[j - 1] ? 0 : 1))
-                previous = current
-            }
-        }
-        return row[b.count]
     }
 
     static func topics(_ word: String) -> [String] {

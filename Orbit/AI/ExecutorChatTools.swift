@@ -1,10 +1,5 @@
 import Foundation
 
-protocol ExecutorBrowsing: Sendable {
-    func search(_ input: JSONValue) async throws -> JSONValue
-    func describe(_ paths: [String]) async throws -> JSONValue
-}
-
 struct ChatConfirmation: Equatable, Sendable {
     var path: String
     var summary: String
@@ -17,24 +12,6 @@ struct ChatConfirmation: Equatable, Sendable {
         if !text.hasSuffix("?") && !summary.isEmpty { text += "\n\nRun \(tool) through Executor?" }
         if !details.isEmpty && details != "{}" { text += "\n\n" + details }
         return text
-    }
-}
-
-enum ExecutorChatError: Error, Equatable {
-    case timedOut
-}
-
-func withExecutorTimeout<T: Sendable>(_ timeout: Duration,
-                                      _ operation: @escaping @Sendable () async throws -> T) async throws -> T {
-    try await withThrowingTaskGroup(of: T.self) { group in
-        group.addTask { try await operation() }
-        group.addTask {
-            try await Task.sleep(for: timeout)
-            throw ExecutorChatError.timedOut
-        }
-        defer { group.cancelAll() }
-        guard let first = try await group.next() else { throw ExecutorChatError.timedOut }
-        return first
     }
 }
 
@@ -107,7 +84,7 @@ struct ExecutorChatTools: Sendable {
             }
         } catch is CancellationError {
             return Self.error("Cancelled.")
-        } catch ExecutorChatError.timedOut {
+        } catch is ExecutorTimeoutError {
             return Self.error(toolCall.name == Self.call
                 ? "Executor did not answer in time. The call may still have run: do not repeat it; tell the person."
                 : "Executor did not answer in time.")

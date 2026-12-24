@@ -99,7 +99,7 @@ final class ExecutorQueryFetcher {
                 _ = try? await withExecutorTimeout(timeout) { try await caller.resume(approval, decision: .cancel) }
                 return .paused("Executor asks for approval before running \(query.path); a widget cannot give it, so allow the tool without approval in Executor")
             }
-        } catch ExecutorChatError.timedOut {
+        } catch is ExecutorTimeoutError {
             return .failed("Executor did not answer in time")
         } catch {
             return .failed(ExecutorService.message(for: error))

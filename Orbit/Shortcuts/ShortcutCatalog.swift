@@ -137,7 +137,7 @@ enum ShortcutCatalog {
         guard query.count >= 4 else { return nil }
         let close = entries.filter { entry in
             keys(entry).contains { name in
-                name.count >= 4 && (name.hasPrefix(query) || query.hasPrefix(name) || MiniAppResolver.similar(query, name))
+                name.count >= 4 && (name.hasPrefix(query) || query.hasPrefix(name) || ShortcutMatching.similar(query, name))
             }
         }
         return close.count == 1 ? close[0] : nil
@@ -163,7 +163,7 @@ enum ShortcutCatalog {
     }
 
     static func closest(to text: String, limit: Int = 2) -> [String] {
-        let words = PromptWords(text).all.filter { !ignored.contains($0) }
+        let words = ShortcutMatching.words(text).filter { !ignored.contains($0) }
         let queries = Set([words.joined()] + words).filter { $0.count >= 3 }
         guard !queries.isEmpty else { return [] }
         var found: [(name: String, distance: Int)] = []
@@ -172,7 +172,7 @@ enum ShortcutCatalog {
             for label in [entry.name] + entry.germanAliases + entry.aliases {
                 let name = key(label)
                 for query in queries {
-                    let distance = MiniAppResolver.distance(query, name)
+                    let distance = ShortcutMatching.distance(query, name)
                     if distance <= 2, distance * 3 <= name.count, distance < (best?.distance ?? .max) {
                         best = (label, distance)
                     }
@@ -184,7 +184,7 @@ enum ShortcutCatalog {
     }
 
     static func key(_ text: String) -> String {
-        PromptWords(text).all.filter { !ignored.contains($0) }.joined()
+        ShortcutMatching.words(text).filter { !ignored.contains($0) }.joined()
     }
 
     private static let ignored = Set(["app", "apps", "the", "a", "an", "my", "ios", "ipados", "iphone", "ipad"]).union(germanIgnored)

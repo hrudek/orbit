@@ -145,5 +145,13 @@ struct AppPinStore {
         }
     }
 
+    /// The Dock pins, then the sidebar pins, each once; a pin that cannot be read is left out.
+    func legacyFavorites() -> [PinRef] {
+        guard let data = defaults.data(forKey: Self.key), let pins = try? JSONValue.decode(data) else { return [] }
+        var seen = Set<PinRef>()
+        return ["dock", "sidebar"].flatMap { pins[$0]?.array ?? [] }
+            .compactMap { $0.string.flatMap(PinRef.init) }.filter { seen.insert($0).inserted }
+    }
+
     static let demo = AppPins(dock: [.miniApp("steps")], sidebar: [.miniApp("sleep")])
 }

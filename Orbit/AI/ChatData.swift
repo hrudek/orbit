@@ -33,19 +33,7 @@ enum ChatData {
     static let maxKeysPerRead = 24
 
     static func permission(for key: String) -> Permission? {
-        switch DataCatalog.binding(for: key)?.source {
-        case .steps, .health: .health
-        case .system(let source):
-            switch source {
-            case .calendar, .upcoming, .shifts: .calendar
-            case .reminders: .reminders
-            case .contacts: .contacts
-            case .location, .weather: .location
-            case .motion: .motion
-            case .battery, .queries, .appCalendars: nil
-            }
-        case .clock, nil: nil
-        }
+        DataPermissions.permission(for: key)
     }
 
     static func read(_ keys: [String], context: DataContext, access: [Permission: DataAccess]) -> [DataReading] {

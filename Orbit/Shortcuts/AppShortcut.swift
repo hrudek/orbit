@@ -165,6 +165,10 @@ enum LauncherApp: Identifiable, Hashable, Sendable {
 
     var id: String { ref.description }
 
+    var miniApp: MiniAppManifest? {
+        if case .miniApp(let app) = self { app } else { nil }
+    }
+
     var name: String {
         switch self {
         case .miniApp(let app): app.name
