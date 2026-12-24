@@ -9,17 +9,21 @@ extension OrbitModel {
     func configureBuilds() {
         let log = OrbitLog(source: .app, category: "builds")
         builds.log = { log.info($0) }
-        builds.save = { [weak self] manifest, base, baseVersion in
+        builds.save = { [weak self] manifest, base, baseVersion, id in
             guard let self else { throw CancellationError() }
-            return try await publish(manifest, base: base, baseVersion: baseVersion)
+            return try await publish(manifest, base: base, baseVersion: baseVersion, draftID: id)
+        }
+        builds.hasDraft = { [weak self] in self?.executor.hasDraft($0) ?? false }
+        executor.draftPublished = { [weak self] draft, id in
+            guard let self, let app = manifest(id: id) else { return }
+            builds.published(draft, app)
         }
         builds.installedVersion = { [weak self] id in self?.executor.editBase(of: id) }
         builds.takenIDs = { [weak self] in self?.reservedMiniAppIDs ?? [] }
         builds.missingAccess = { [weak self] manifest in
             guard let self, !demoMode else { return [] }
             await permissions.refresh()
-            let needed = Set(manifest.dataBindings.compactMap(ChatData.permission(for:))).union(manifest.queryPermissions)
-            return Permission.allCases.filter { needed.contains($0) && !(permissions.access[$0]?.allowsReading ?? true) }
+            return manifest.permissions.filter { !(permissions.access[$0]?.allowsReading ?? true) }
         }
         builds.beginBackgroundWork = { title, expired in
             BuildBackgroundTask.begin(title: title, log: log, expired: expired)
@@ -29,7 +33,7 @@ extension OrbitModel {
             guard let self else { throw CancellationError() }
             return try makeGenerator()
         }
-        builds.movedToBackground = { [weak self] in self?.askForBuildNotificationsOnce() }
+        builds.enqueued = { [weak self] in self?.askForBuildNotificationsOnce() }
         if !demoMode {
             builds.agent = ExecutorAgentAppBuilds(executor: executor, manifest: { [weak self] id in self?.manifest(id: id) })
         }
@@ -55,7 +59,7 @@ extension OrbitModel {
         let content = UNMutableNotificationContent()
         if build.state == .done {
             content.title = "\(build.title) is ready"
-            content.body = "Your new app is in Apps."
+            content.body = "Open it in Orbit."
         } else {
             content.title = "Building \(build.title) failed"
             content.body = (build.failure.map { $0 + " " } ?? "") + "Open Orbit to retry."

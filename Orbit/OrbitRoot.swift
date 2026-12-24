@@ -64,44 +64,17 @@ private struct StandaloneApp: View {
     let model: OrbitModel
     let launch: OrbitLaunch
     let close: () -> Void
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let theme = OrbitTheme(night: colorScheme == .dark)
-        standalone
-            .background(theme.windowFill.ignoresSafeArea())
-            .background(Color(uiColor: .systemBackground).ignoresSafeArea())
-            .environment(\.orbitTheme, theme)
-            .tint(theme.accent)
-            .overlay(alignment: .topLeading) {
-                Button(action: close) {
-                    Image(systemName: "xmark")
-                        .font(.caption.weight(.semibold))
-                        .frame(width: 26, height: 26)
-                        .background(.regularMaterial, in: Circle())
-                        .orbitHitTarget()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close app")
-            }
-    }
-
-    @ViewBuilder private var standalone: some View {
-        if let app = launch.app(in: model.miniApps) {
-            if app.isWebApp {
-                WebAppView(app: app, executor: model.executor, health: model, close: close, exit: close)
-            } else {
-                MiniAppLayout(app: app, snapshot: model.actions.snapshot(model.snapshot, for: app),
-                              healthNotice: model.healthNotice(for: app), actions: model.actions,
-                              requestAccess: { Task { await model.requestHealthAccess() } },
-                              requestRecords: { Task { await model.requestHealthRecordAccess() } }) {
-                    EmptyView()
-                }
-                .modifier(MiniAppActionPrompts(runner: model.actions))
-            }
-        } else {
-            ContentUnavailableView("App not available", systemImage: "square.dashed",
-                                   description: Text("This app is no longer installed in Orbit."))
+        let app = launch.app(in: model.miniApps)
+        NavigationStack {
+            RunningApp(app: app, model: model, close: close)
+                .navigationTitle(app?.name ?? "")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { RunnerControls(app: app, close: close) }
         }
+        .modifier(ExecutorApprovalAlert(executor: model.executor, active: !model.actions.isAsking))
+        .tint(.orbitInk)
+        .accessibilityAction(.escape, close)
     }
 }

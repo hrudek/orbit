@@ -11,12 +11,11 @@ struct BuildQueueTests {
         var finished: [MiniAppBuild] = []
         var backgroundTasks = 0
         var endedTasks = 0
-        var movedToBackground = 0
     }
 
     func queue(_ recorder: Recorder, missing: [Permission] = []) -> BuildQueue {
         let queue = BuildQueue()
-        queue.save = { manifest, base, _ in
+        queue.save = { manifest, base, _, _ in
             recorder.saved.append((manifest, base))
             return manifest
         }
@@ -38,16 +37,15 @@ struct BuildQueueTests {
         MiniAppGenerator(provider: provider, prompt: prompt, maxRepairs: 0)
     }
 
-    @Test func backgroundBuildRunsThroughEveryStepAndSaves() async {
+    @Test func aBuildRunsThroughEveryStepAndSaves() async {
         let recorder = Recorder()
         let queue = queue(recorder, missing: [.health])
-        let build = queue.enqueue(request(), original: nil, generator: generator(FakeProvider([AIFixtures.manifestJSON])), observer: nil)
+        let build = queue.enqueue(request(), original: nil, generator: generator(FakeProvider([AIFixtures.manifestJSON])))
         #expect(build.state == .writing)
         #expect(build.title == "A greeting")
-        #expect(queue.background.map(\.id) == [build.id])
+        #expect(queue.builds.map(\.id) == [build.id])
         await queue.task(of: build)?.value
         #expect(build.state == .done)
-        #expect(build.state.stepNumber == 4)
         #expect(build.title == "Hello")
         #expect(build.manifest?.id == "hello")
         #expect(build.missingAccess == [.health])
@@ -62,12 +60,10 @@ struct BuildQueueTests {
     @Test func buildsWaitForEachOther() async {
         let recorder = Recorder()
         let queue = queue(recorder)
-        let first = queue.enqueue(request("one"), original: nil, generator: generator(FakeProvider([AIFixtures.manifestJSON])), observer: nil)
-        let second = queue.enqueue(request("two"), original: nil, generator: generator(FakeProvider([AIFixtures.manifestJSON])), observer: nil)
+        let first = queue.enqueue(request("one"), original: nil, generator: generator(FakeProvider([AIFixtures.manifestJSON])))
+        let second = queue.enqueue(request("two"), original: nil, generator: generator(FakeProvider([AIFixtures.manifestJSON])))
         #expect(first.state == .writing)
         #expect(second.state == .queued)
-        #expect(BuildState.writing.stepNumber == 1)
-        #expect(BuildState.queued.stepNumber == nil)
         await queue.task(of: first)?.value
         #expect(first.state == .done)
         #expect(second.state.isActive)
@@ -81,12 +77,12 @@ struct BuildQueueTests {
         let recorder = Recorder()
         let queue = queue(recorder)
         let provider = FakeProvider(["not json", AIFixtures.manifestJSON])
-        let build = queue.enqueue(request(), original: nil, generator: generator(provider), observer: nil)
+        let build = queue.enqueue(request(), original: nil, generator: generator(provider))
         await queue.task(of: build)?.value
         #expect(build.failure != nil)
         #expect(recorder.saved.isEmpty)
         #expect(recorder.finished.count == 1)
-        #expect(queue.background.count == 1)
+        #expect(queue.builds.count == 1)
 
         queue.retry(build)
         #expect(build.state == .writing)
@@ -99,15 +95,9 @@ struct BuildQueueTests {
         let recorder = Recorder()
         let queue = queue(recorder)
         let provider = FakeProvider([#"{"missingData": {"data": "Weather", "reason": "", "suggestedKey": ""}}"#])
-        let build = queue.enqueue(request(), original: nil, generator: generator(provider), observer: nil)
+        let build = queue.enqueue(request(), original: nil, generator: generator(provider))
         await queue.task(of: build)?.value
         #expect(build.failure?.contains("Weather") == true)
-        #expect(build.missingData?.data == "Weather")
-
-        let composer = MiniAppComposer(failed: build, queue: queue, existingIDs: []) { throw AIError.refused }
-        #expect(composer.phase == .missingData(MissingData(data: "Weather", reason: "", suggestedKey: nil)))
-        #expect(composer.instruction == "A greeting")
-        #expect(queue.builds.isEmpty)
     }
 
     @Test func cancelStopsAndStartsTheNext() async {
@@ -115,9 +105,9 @@ struct BuildQueueTests {
         let queue = queue(recorder)
         let slow = FakeProvider([AIFixtures.manifestJSON])
         slow.delay = .seconds(30)
-        let first = queue.enqueue(request("one"), original: nil, generator: generator(slow), observer: nil)
+        let first = queue.enqueue(request("one"), original: nil, generator: generator(slow))
         let firstTask = queue.task(of: first)
-        let second = queue.enqueue(request("two"), original: nil, generator: generator(FakeProvider([AIFixtures.manifestJSON])), observer: nil)
+        let second = queue.enqueue(request("two"), original: nil, generator: generator(FakeProvider([AIFixtures.manifestJSON])))
         queue.cancel(first)
         #expect(first.state == .cancelled)
         #expect(queue.builds.map(\.id) == [second.id])
@@ -127,68 +117,65 @@ struct BuildQueueTests {
         #expect(recorder.saved.count == 1)
         #expect(recorder.finished.map(\.id) == [second.id])
     }
-
-    @Test func aWatchedBuildSavesAndHandsTheSheetTheApp() async {
+    @Test func aCancelledRunNeverSavesItsApp() async {
         let recorder = Recorder()
         let queue = queue(recorder)
-        let composer = MiniAppComposer(original: nil, existingIDs: [], queue: queue) { [prompt] in
-            MiniAppGenerator(provider: FakeProvider([AIFixtures.manifestJSON]), prompt: prompt)
-        }
-        composer.instruction = "Hello"
-        await composer.submit()?.value
-        #expect(composer.phase == .finished("hello"))
-        #expect(recorder.saved.count == 1)
-        #expect(recorder.finished.isEmpty)
-        #expect(queue.builds.isEmpty)
-    }
-
-    @Test func aNewBuildCanStartBehindThePill() async {
-        let recorder = Recorder()
-        let queue = queue(recorder)
-        queue.movedToBackground = { recorder.movedToBackground += 1 }
-        let composer = MiniAppComposer(original: nil, existingIDs: [], queue: queue) { [prompt] in
-            MiniAppGenerator(provider: FakeProvider([AIFixtures.manifestJSON]), prompt: prompt)
-        }
-        composer.instruction = "Hello"
-        #expect(composer.submitInBackground())
-        #expect(composer.phase == .prompting)
-        #expect(queue.background.count == 1)
-        #expect(recorder.movedToBackground == 1)
-        await queue.task(of: queue.background[0])?.value
-        #expect(queue.background.first?.state == .done)
-        #expect(recorder.saved.count == 1)
-    }
-
-    @Test func closingTheSheetContinuesInTheBackground() async {
-        let recorder = Recorder()
-        let queue = queue(recorder)
-        let provider = FakeProvider([AIFixtures.manifestJSON])
-        provider.delay = .milliseconds(200)
-        let composer = MiniAppComposer(original: nil, existingIDs: [], queue: queue) { [prompt] in
-            MiniAppGenerator(provider: provider, prompt: prompt)
-        }
-        composer.instruction = "Hello"
-        let task = composer.submit()
-        #expect(queue.background.isEmpty)
-        composer.sheetClosed()
-        #expect(queue.background.count == 1)
+        let slow = FakeProvider([AIFixtures.manifestJSON])
+        slow.delay = .milliseconds(50)
+        slow.ignoresCancellation = true
+        let build = queue.enqueue(request(), original: nil, generator: generator(slow))
+        let task = queue.task(of: build)
+        queue.cancel(build)
         await task?.value
-        #expect(queue.background.first?.state == .done)
-        #expect(recorder.saved.first?.0.name == "Hello")
-        #expect(composer.phase == .prompting)
+        #expect(build.state == .cancelled)
+        #expect(recorder.saved.isEmpty && recorder.finished.isEmpty)
     }
 
-    @Test func reopeningASheetTakesTheBuildBack() async {
-        let recorder = Recorder()
-        let queue = queue(recorder)
-        let provider = FakeProvider([AIFixtures.manifestJSON])
-        provider.delay = .milliseconds(200)
-        let build = queue.enqueue(request(), original: nil, generator: generator(provider), observer: nil)
-        let composer = MiniAppComposer(watching: build, queue: queue, existingIDs: []) { throw AIError.refused }
-        #expect(composer.phase == .generating)
-        #expect(queue.background.isEmpty)
+    @Test func everyBuildIsAnnouncedOnce() {
+        let queue = queue(Recorder())
+        var announced = 0
+        queue.enqueued = { announced += 1 }
+        let build = queue.enqueue(request(), original: nil, generator: generator(FakeProvider([AIFixtures.manifestJSON])))
+        #expect(announced == 1)
+        queue.cancel(build)
+    }
+
+    @Test func aBuildWithAPendingPublicationLeadsToItsDraftAndNeverPublishesTwice() async throws {
+        let phone = FakePhone()
+        let publisher = phone.publisher()
+        let queue = queue(Recorder())
+        queue.save = { app, _, _, id in try await publisher.publishNew(app, id: id).manifest }
+        queue.hasDraft = { phone.operations.load($0) != nil }
+        phone.server.failBefore[ExecutorAppsClient.Tool.deployedSource] = .network("offline")
+        let provider = FakeProvider([AIFixtures.manifestJSON, AIFixtures.manifestJSON])
+        let build = queue.enqueue(request(), original: nil, generator: generator(provider))
         await queue.task(of: build)?.value
-        #expect(composer.phase == .finished("hello"))
-        #expect(recorder.saved.count == 1)
+        #expect(build.failure != nil)
+        #expect(phone.operations.all().map(\.id) == [build.id])
+        queue.retry(build)
+        #expect(build.failure != nil && queue.task(of: build) == nil)
+
+        let resumed = await publisher.resumeAll()
+        #expect(resumed.map(\.draft) == [build.id])
+        #expect(phone.server.apps.count == 1)
+        queue.published(build.id, try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8)))
+        #expect(build.state == .done)
+    }
+
+    @Test func aRestoredBuildWithADraftIsNotWrittenAgain() async throws {
+        let queue = queue(Recorder())
+        let store = MemoryBuildStore()
+        store.records = [BuildRecord(id: UUID(), instruction: "steps", title: "steps", route: .orbit, startedAt: .now)]
+        queue.store = store
+        queue.hasDraft = { _ in true }
+        queue.makeGenerator = {
+            Issue.record("wrote the app again")
+            throw CancellationError()
+        }
+        queue.restore()
+        let build = try #require(queue.builds.first)
+        queue.resume(build)
+        await queue.task(of: build)?.value
+        #expect(build.failure?.contains("not published yet") == true)
     }
 }

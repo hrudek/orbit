@@ -143,6 +143,17 @@ enum ShortcutBadge: Sendable {
     }
 }
 
+extension AppShortcut {
+    var openFailure: String {
+        switch target {
+        case .url(let link):
+            "“\(name)” didn’t open. The app may not be installed, or its link (\(link)) is wrong. Change it with Edit Shortcut in the Library."
+        case .shortcut(let shortcut):
+            "Shortcuts couldn’t run “\(shortcut)”. In the Shortcuts app, create a shortcut with that name and the “Open App” action."
+        }
+    }
+}
+
 extension AppShortcut.Target {
     var badge: ShortcutBadge {
         switch self {
@@ -164,6 +175,10 @@ enum LauncherApp: Identifiable, Hashable, Sendable {
     }
 
     var id: String { ref.description }
+
+    var miniApp: MiniAppManifest? {
+        if case .miniApp(let app) = self { app } else { nil }
+    }
 
     var name: String {
         switch self {
@@ -201,11 +216,6 @@ enum LauncherApp: Identifiable, Hashable, Sendable {
         }
     }
 
-    var destination: OrbitDestination? {
-        if case .miniApp(let app) = self { return .miniApp(app.id) }
-        return nil
-    }
-
     static func all(miniApps: [MiniAppManifest], shortcuts: [AppShortcut]) -> [LauncherApp] {
         (miniApps.map(LauncherApp.miniApp) + shortcuts.map(LauncherApp.shortcut))
             .sorted { ($0.name.localizedLowercase, $0.id) < ($1.name.localizedLowercase, $1.id) }
@@ -221,31 +231,5 @@ enum LauncherApp: Identifiable, Hashable, Sendable {
         if query.isEmpty || name.localizedStandardContains(query) { return true }
         if case .miniApp(let manifest) = self { return manifest.summary?.localizedStandardContains(query) ?? false }
         return false
-    }
-}
-
-struct LauncherSections: Equatable, Sendable {
-    var apps: [LauncherApp]
-    var widgets: [LauncherApp]
-
-    init(_ all: [LauncherApp], query: String = "") {
-        let matches = all.filter { $0.matches(query) }
-        apps = matches.filter { !$0.isWidgetOnly }
-        widgets = matches.filter(\.isWidgetOnly)
-    }
-
-    var all: [LauncherApp] { apps + widgets }
-}
-
-extension AppPins {
-    func apps(_ place: PinPlace, miniApps: [MiniAppManifest], shortcuts: [AppShortcut]) -> [LauncherApp] {
-        let apps = Dictionary(miniApps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let links = Dictionary(shortcuts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return ids(place).compactMap { ref in
-            switch ref.kind {
-            case .miniApp: apps[ref.id].flatMap { $0.isWidgetOnly ? nil : LauncherApp.miniApp($0) }
-            case .shortcut: links[ref.id].map(LauncherApp.shortcut)
-            }
-        }
     }
 }

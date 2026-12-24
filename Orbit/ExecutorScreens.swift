@@ -9,7 +9,7 @@ struct ExecutorScreen: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     var body: some View {
-        OrbitList {
+        List {
             Section {
                 LabeledContent("Status") {
                     Text(statusText)
@@ -26,7 +26,7 @@ struct ExecutorScreen: View {
                         .foregroundStyle(.red)
                 }
             } footer: {
-                Text("Orbit gets your apps from Executor (from its Orbit app) and hands complex apps to a coding agent. The sign-in stays in this iPhone’s keychain.")
+                Text("Orbit syncs the apps you deploy from Executor and can send ideas to your coding agent. The sign-in stays in this iPhone’s keychain.")
             }
             if executor.isConnected {
                 connectedSections
@@ -48,7 +48,7 @@ struct ExecutorScreen: View {
     @ViewBuilder private var agentSections: some View {
         Section {
             LabeledContent("Organization", value: executor.discovery.organizationSlug ?? "–")
-            Picker("Complex apps go to", selection: $executor.codingAgent) {
+            Picker("Agent", selection: $executor.codingAgent) {
                 ForEach(CodingAgent.allCases) { Text($0.title).tag($0) }
             }
             if let failure = executor.detectionFailure, !executor.isDetecting {
@@ -58,7 +58,7 @@ struct ExecutorScreen: View {
         } header: {
             Text("Coding agent")
         } footer: {
-            Text("Orbit builds simple apps itself. Complex apps go to this agent, which builds them as Executor apps without a project and publishes them; Orbit then syncs them. When the build ends, its thread or session is cleaned up.")
+            Text("When you send an idea, this agent builds it as an Executor app and publishes it. Orbit then syncs it, and cleans up the thread or session of the build.")
         }
         ForEach(CodingAgent.allCases) { agent in
             CodingAgentSection(agent: agent, executor: executor)
@@ -88,13 +88,13 @@ struct ExecutorScreen: View {
                 .disabled(signingIn)
             if signingIn { Self.checking("Waiting for sign-in…") }
         } footer: {
-            Text("When signing in, allow every app, so chat and web apps can use all your Executor apps (Gmail, Home Assistant, …).")
+            Text("When signing in, allow every app, so web apps can use all your Executor apps (Gmail, Home Assistant, …).")
         }
         Section {
             SecureField("Paste token", text: $token)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            Button("Save token") {
+            Button("Save Token") {
                 let value = APIKeyMask.normalized(token)
                 token = ""
                 Task { await executor.usePersonalToken(value) }
@@ -109,7 +109,7 @@ struct ExecutorScreen: View {
 
     @ViewBuilder private var connectedSections: some View {
         Section {
-            Button("Sync now", systemImage: "arrow.triangle.2.circlepath") {
+            Button("Sync Now", systemImage: "arrow.triangle.2.circlepath") {
                 Task { await executor.sync() }
             }
             .disabled(executor.isSyncing)
@@ -142,7 +142,7 @@ struct ExecutorScreen: View {
         } header: {
             Text("Apps")
         } footer: {
-            Text("Orbit syncs when it opens. Every app is an Executor app named “Orbit · …”; apps you create, change or delete here change in Executor.")
+            Text("Orbit syncs when it opens. Synced apps are Executor apps named “Orbit · …”; changing or deleting one here changes it in Executor. Apps added to this iPhone from a file stay on it.")
         }
         if !executor.drafts.isEmpty {
             Section {
@@ -152,7 +152,7 @@ struct ExecutorScreen: View {
             } header: {
                 Text("Not saved yet")
             } footer: {
-                Text("Orbit publishes these on the next sync. A draft of an app that changed elsewhere waits for you.")
+                Text("Orbit publishes the ones marked “retrying” on the next sync. The others wait for you.")
             }
         }
         agentSections
@@ -205,7 +205,7 @@ private struct DraftRow: View {
                 if working {
                     ProgressView()
                 } else {
-                    OrbitBadge(text: badge, color: .orange)
+                    Text(badge).font(.footnote).foregroundStyle(.orange)
                 }
             }
             if let detail = failure ?? draft.lastError {
@@ -215,10 +215,10 @@ private struct DraftRow: View {
             }
             HStack {
                 if !otherAccount {
-                    Button(executor.isUnbound(draft) ? "Save" : "Try again") { retry() }
+                    Button(executor.isUnbound(draft) ? "Save" : "Try Again") { retry() }
                         .orbitHitTarget()
                 }
-                Button(executor.isUnbound(draft) ? "Verwerfen" : "Discard", role: .destructive) { executor.discardDraft(draft.id) }
+                Button("Discard", role: .destructive) { executor.discardDraft(draft.id) }
                     .orbitHitTarget()
             }
             .buttonStyle(.borderless)
@@ -300,7 +300,7 @@ struct AppVersionsSheet: View {
             }
             .confirmationDialog("Use this version?", isPresented: Binding { confirming != nil } set: { if !$0 { confirming = nil } },
                                 titleVisibility: .visible, presenting: confirming) { version in
-                Button("Use version from \(version.createdAt)") { rollback(to: version) }
+                Button("Use Version from \(version.createdAt)") { rollback(to: version) }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
                 Text("Executor makes it the active version again; the newer ones stay in the list.")
@@ -369,7 +369,7 @@ private struct CodingAgentSection: View {
             case nil:
                 EmptyView()
             }
-            Button("Test connection", systemImage: "arrow.clockwise") {
+            Button("Test Connection", systemImage: "arrow.clockwise") {
                 Task { await executor.testAgent(agent) }
             }
             .disabled(executor.isDetecting || executor.agentChecks[agent] == .testing)
@@ -398,16 +398,17 @@ private struct CodingAgentSection: View {
 // SwiftUI dismisses an alert before its button action runs, so only the buttons answer, never the binding's setter.
 struct ExecutorApprovalAlert: ViewModifier {
     let executor: ExecutorService
+    let active: Bool
     @Environment(\.openURL) private var openURL
 
     func body(content: Content) -> some View {
         content
             .alert("Approval in Executor", isPresented: Binding {
-                executor.pendingApproval != nil && !executor.approvalOpenedInBrowser
+                active && executor.pendingApproval != nil && !executor.approvalOpenedInBrowser
             } set: { _ in }, presenting: executor.pendingApproval) { approval in
                 Button("Allow") { executor.answer(.accept) }
                 if let url = approval.approvalURL {
-                    Button("Approve in browser") {
+                    Button("Approve in Browser") {
                         executor.openedApprovalInBrowser()
                         openURL(url)
                     }
@@ -418,12 +419,12 @@ struct ExecutorApprovalAlert: ViewModifier {
             }
             .background {
                 Color.clear.alert("Approved in the browser?", isPresented: Binding {
-                    executor.pendingApproval != nil && executor.approvalOpenedInBrowser
+                    active && executor.pendingApproval != nil && executor.approvalOpenedInBrowser
                 } set: { _ in }) {
-                    Button("Approved, continue") { executor.answer(.accept) }
+                    Button("Continue") { executor.answer(.accept) }
                     Button("Cancel", role: .cancel) { executor.answer(.cancel) }
                 } message: {
-                    Text("Confirm the request in Executor in the browser, then tap “Approved, continue”.")
+                    Text("Confirm the request in Executor in the browser, then tap Continue.")
                 }
             }
     }

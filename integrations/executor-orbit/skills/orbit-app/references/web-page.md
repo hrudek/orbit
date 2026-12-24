@@ -18,8 +18,8 @@ is documented in [`docs/orbit.d.ts`](https://github.com/hrudek/orbit/blob/main/d
 
 Orbit injects `window.orbit` before the page's scripts run and sets CSS variables on `<html>`:
 `--orbit-bg`, `--orbit-surface`, `--orbit-text`, `--orbit-secondary`, `--orbit-tint`, `--orbit-radius`,
-`--orbit-font-size`, `--orbit-safe-top/right/bottom/left` (the space Orbit's floating bar and the Duo's
-system column cover) and `--orbit-content-width`. A baseline stylesheet pads `<body>` by the safe area;
+`--orbit-font-size`, `--orbit-safe-top/right/bottom/left` (the space Orbit's bar and the system cover,
+on the Duo also at the side) and `--orbit-content-width`. A baseline stylesheet pads `<body>` by the safe area;
 `web.baseStyle: false` drops it. Use the variables so the app follows dark mode.
 
 ### Feel like an Orbit app, not a website
@@ -82,9 +82,9 @@ data would be, and name the missing source in your report.
 
 ### iPhone and the unfolded iPhone Duo
 
-The same page runs on the phone (393 px wide) and unfolded on the Duo (about 1000×700 or 700×1000) with a
-system column on the right. Orbit pads `<body>` by `--orbit-safe-top/right/bottom/left`, which cover its
-floating bar and that column: keep that padding when you style `body`. Nothing scrolls sideways. One column
+The same page runs on the phone (393 px wide) and unfolded on the Duo (about 1000×700 or 700×1000), where
+the bar can sit at the side. Orbit pads `<body>` by `--orbit-safe-top/right/bottom/left`, which cover the
+bar wherever it is: keep that padding when you style `body`. Nothing scrolls sideways. One column
 on the phone; unfolded, use the width instead of a stretched phone column. `<html>` gets the class
 `orbit-wide` from 600 px content width and `--orbit-content-width` in px; prefer the kit's layouts to your
 own breakpoints.

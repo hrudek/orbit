@@ -33,6 +33,11 @@ struct AgentAccount: Codable, Equatable, Hashable, Identifiable, Sendable {
     var label: String
 }
 
+struct AgentChoice: Codable, Hashable, Sendable {
+    var agent: CodingAgent
+    var account: AgentAccount
+}
+
 struct AgentTask: Codable, Equatable, Sendable {
     var threadID: String
     var title: String
@@ -43,6 +48,10 @@ struct AgentTask: Codable, Equatable, Sendable {
     var accountID: String?
 
     var codingAgent: CodingAgent { agent ?? .t3Code }
+
+    var choice: AgentChoice? {
+        accountID.map { AgentChoice(agent: codingAgent, account: AgentAccount(id: $0, label: $0)) }
+    }
 
     static let created = "created"
 }
