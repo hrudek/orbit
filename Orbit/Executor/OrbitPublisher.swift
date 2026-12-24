@@ -150,8 +150,8 @@ final class OrbitPublisher: Sendable {
 
     @discardableResult
     func saveDraft(_ manifest: MiniAppManifest, orbitID: String?, base: OrbitEditBase? = nil,
-                   organization: String?) throws -> OrbitPublishOperation {
-        var operation = OrbitPublishOperation(id: UUID(), kind: orbitID == nil ? .create : .edit, stage: .draft, name: manifest.name,
+                   organization: String?, id: UUID = UUID()) throws -> OrbitPublishOperation {
+        var operation = OrbitPublishOperation(id: id, kind: orbitID == nil ? .create : .edit, stage: .draft, name: manifest.name,
                                               manifest: manifest, orbitID: orbitID, createdAt: now())
         operation.organization = organization
         if let orbitID {
@@ -168,25 +168,25 @@ final class OrbitPublisher: Sendable {
         return operation
     }
 
-    func publishNew(_ manifest: MiniAppManifest) async throws -> OrbitInstalledApp {
+    func publishNew(_ manifest: MiniAppManifest, id: UUID = UUID()) async throws -> OrbitInstalledApp {
         let organization: String
         do {
             organization = try await apps.organization()
         } catch {
-            try saveDraft(manifest, orbitID: nil, organization: nil)
+            try saveDraft(manifest, orbitID: nil, organization: nil, id: id)
             throw OrbitPublishError.pending(ExecutorService.message(for: error))
         }
-        return try await run(saveDraft(manifest, orbitID: nil, organization: organization).id)
+        return try await run(saveDraft(manifest, orbitID: nil, organization: organization, id: id).id)
     }
 
-    func publishEdit(_ manifest: MiniAppManifest, orbitID: String, base: OrbitEditBase? = nil) async throws -> OrbitInstalledApp {
-        try await run(saveDraft(manifest, orbitID: orbitID, base: base, organization: nil).id)
+    func publishEdit(_ manifest: MiniAppManifest, orbitID: String, base: OrbitEditBase? = nil, id: UUID = UUID()) async throws -> OrbitInstalledApp {
+        try await run(saveDraft(manifest, orbitID: orbitID, base: base, organization: nil, id: id).id)
     }
 
-    func resumeAll() async -> [String] {
-        var installed: [String] = []
+    func resumeAll() async -> [(draft: UUID, orbitID: String)] {
+        var installed: [(draft: UUID, orbitID: String)] = []
         for operation in operations.all() where operation.blocked == nil && operation.organization != nil {
-            if let app = try? await run(operation.id) { installed.append(app.orbitID) }
+            if let app = try? await run(operation.id) { installed.append((operation.id, app.orbitID)) }
         }
         return installed
     }

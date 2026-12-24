@@ -467,7 +467,7 @@ struct OrbitPublishTests {
         var edited = try FakePhone.webApp(html: "<!DOCTYPE html><html><body><p>3</p></body></html>")
         edited.id = orbitID
         await #expect(throws: OrbitPublishError.self) { try await phone.publisher().publishEdit(edited, orbitID: orbitID) }
-        #expect(await phone.publisher().resumeAll() == [orbitID])
+        #expect(await phone.publisher().resumeAll().map(\.orbitID) == [orbitID])
         #expect(phone.store.current(orbitID)?.manifest.web?.html.contains("<p>3</p>") == true)
     }
 
@@ -658,7 +658,7 @@ struct OrbitPublishFixRoundTwoTests {
         let orbitID = try await installed(phone)
         phone.server.loseAnswer = [ExecutorAppsClient.Tool.deploy]
         await #expect(throws: OrbitPublishError.self) { try await phone.publisher().publishEdit(edit(orbitID), orbitID: orbitID) }
-        #expect(await phone.publisher().resumeAll() == [orbitID])
+        #expect(await phone.publisher().resumeAll().map(\.orbitID) == [orbitID])
         #expect(phone.server.app(slug: "orbit-water")?.versions.count == 2)
         #expect(phone.store.current(orbitID)?.manifest.web?.html.contains("<p>2</p>") == true)
         #expect(phone.operations.all().isEmpty)
@@ -671,7 +671,7 @@ struct OrbitPublishFixRoundTwoTests {
         await #expect(throws: OrbitPublishError.self) { try await phone.publisher().publishEdit(edit(orbitID), orbitID: orbitID) }
         #expect(phone.operations.all().first?.deploySent == true)
         #expect(phone.server.app(slug: "orbit-water")?.versions.count == 1)
-        #expect(await phone.publisher().resumeAll() == [orbitID])
+        #expect(await phone.publisher().resumeAll().map(\.orbitID) == [orbitID])
         #expect(phone.server.app(slug: "orbit-water")?.versions.count == 2)
         #expect(phone.store.current(orbitID)?.manifest.web?.html.contains("<p>2</p>") == true)
         #expect(phone.operations.all().isEmpty)

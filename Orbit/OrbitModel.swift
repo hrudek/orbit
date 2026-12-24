@@ -102,8 +102,8 @@ final class OrbitModel {
         }
     }
 
-    func publish(_ manifest: MiniAppManifest, base: MiniAppManifest?, baseVersion: OrbitEditBase?) async throws -> MiniAppManifest {
-        let installed = try await executor.publish(manifest, base: base, baseVersion: baseVersion)
+    func publish(_ manifest: MiniAppManifest, base: MiniAppManifest?, baseVersion: OrbitEditBase?, draftID: UUID = UUID()) async throws -> MiniAppManifest {
+        let installed = try await executor.publish(manifest, base: base, baseVersion: baseVersion, draftID: draftID)
         arrivals.remove(installed.id)
         return installed
     }
@@ -114,6 +114,17 @@ final class OrbitModel {
 
     func isLocal(_ id: String) -> Bool {
         localApps.owns(id)
+    }
+
+    func editSlug(of id: String) -> String? {
+        guard manifest(id: id) != nil else { return nil }
+        return demoMode ? "orbit-\(id)" : executor.slug(of: id)
+    }
+
+    func opened(_ id: String) {
+        updateBoard { $0.launched(.miniApp(id)) }
+        arrivals.remove(id)
+        for build in builds.builds where build.state == .done && build.manifest?.id == id { builds.dismiss(build) }
     }
 
     func installLocal(_ manifest: MiniAppManifest) throws -> MiniAppManifest {

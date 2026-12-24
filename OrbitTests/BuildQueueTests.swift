@@ -15,7 +15,7 @@ struct BuildQueueTests {
 
     func queue(_ recorder: Recorder, missing: [Permission] = []) -> BuildQueue {
         let queue = BuildQueue()
-        queue.save = { manifest, base, _ in
+        queue.save = { manifest, base, _, _ in
             recorder.saved.append((manifest, base))
             return manifest
         }
@@ -98,7 +98,6 @@ struct BuildQueueTests {
         let build = queue.enqueue(request(), original: nil, generator: generator(provider))
         await queue.task(of: build)?.value
         #expect(build.failure?.contains("Weather") == true)
-        #expect(build.missingData?.data == "Weather")
     }
 
     @Test func cancelStopsAndStartsTheNext() async {
@@ -139,5 +138,44 @@ struct BuildQueueTests {
         let build = queue.enqueue(request(), original: nil, generator: generator(FakeProvider([AIFixtures.manifestJSON])))
         #expect(announced == 1)
         queue.cancel(build)
+    }
+
+    @Test func aBuildWithAPendingPublicationLeadsToItsDraftAndNeverPublishesTwice() async throws {
+        let phone = FakePhone()
+        let publisher = phone.publisher()
+        let queue = queue(Recorder())
+        queue.save = { app, _, _, id in try await publisher.publishNew(app, id: id).manifest }
+        queue.hasDraft = { phone.operations.load($0) != nil }
+        phone.server.failBefore[ExecutorAppsClient.Tool.deployedSource] = .network("offline")
+        let provider = FakeProvider([AIFixtures.manifestJSON, AIFixtures.manifestJSON])
+        let build = queue.enqueue(request(), original: nil, generator: generator(provider))
+        await queue.task(of: build)?.value
+        #expect(build.failure != nil)
+        #expect(phone.operations.all().map(\.id) == [build.id])
+        queue.retry(build)
+        #expect(build.failure != nil && queue.task(of: build) == nil)
+
+        let resumed = await publisher.resumeAll()
+        #expect(resumed.map(\.draft) == [build.id])
+        #expect(phone.server.apps.count == 1)
+        queue.published(build.id, try MiniAppManifest.decode(Data(AIFixtures.manifestJSON.utf8)))
+        #expect(build.state == .done)
+    }
+
+    @Test func aRestoredBuildWithADraftIsNotWrittenAgain() async throws {
+        let queue = queue(Recorder())
+        let store = MemoryBuildStore()
+        store.records = [BuildRecord(id: UUID(), instruction: "steps", title: "steps", route: .orbit, startedAt: .now)]
+        queue.store = store
+        queue.hasDraft = { _ in true }
+        queue.makeGenerator = {
+            Issue.record("wrote the app again")
+            throw CancellationError()
+        }
+        queue.restore()
+        let build = try #require(queue.builds.first)
+        queue.resume(build)
+        await queue.task(of: build)?.value
+        #expect(build.failure?.contains("not published yet") == true)
     }
 }

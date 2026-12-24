@@ -77,7 +77,7 @@ struct BuildResilienceTests {
         queue.store = store
         queue.isAppActive = { active }
         queue.finished = { recorder.finished.append($0) }
-        queue.save = { manifest, _, _ in
+        queue.save = { manifest, _, _, _ in
             recorder.saved += 1
             return manifest
         }
@@ -179,7 +179,7 @@ struct BuildResilienceTests {
         agent.launchError = ExecutorError.notConnected
         let store = MemoryBuildStore()
         store.records = [BuildRecord(id: UUID(), instruction: "A greeting", original: nil, title: "A greeting", route: .agent,
-                                     agentTask: nil, startedAt: .now)]
+                                     agentTask: nil, startedAt: .now, agentChoice: agent.choice)]
         let queue = queue(agent, store: store)
         queue.makeGenerator = { generator(FakeProvider([AIFixtures.manifestJSON])) }
         queue.restore()
@@ -237,6 +237,7 @@ struct BuildResilienceTests {
         let record = try JSONDecoder().decode(BuildRecord.self, from: Data(saved.utf8))
         #expect(record.route == .agent)
         #expect(record.agentTask?.codingAgent == .t3Code)
+        #expect(record.agentChoice == nil)
         #expect(String(decoding: try JSONEncoder().encode(record), as: UTF8.self).contains(#""t3Task""#))
     }
 
@@ -350,5 +351,66 @@ struct BuildResilienceTests {
         store.save([])
         #expect(store.load().isEmpty)
         #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test func aRetryGoesToTheAgentAndAccountChosenAtFirst() async throws {
+        let agent = FakeAgent()
+        agent.launchError = ExecutorError.notConnected
+        let queue = queue(agent)
+        let build = queue.enqueueAgent(request("Build me a card game"), original: nil)
+        let choice = build.agentChoice
+        await queue.task(of: build)?.value
+        #expect(build.failure != nil)
+        agent.launchError = nil
+        agent.agent = .openCode
+        queue.retry(build)
+        await wait { build.agentTask != nil }
+        #expect(build.agentChoice == choice)
+        #expect(build.agentTask?.choice?.agent == .t3Code)
+        queue.cancel(build)
+    }
+
+    @Test func aRestartKeepsTheChosenAgentBeforeItsThreadExists() async throws {
+        let store = MemoryBuildStore()
+        let first = queue(FakeAgent(), store: store)
+        let build = first.enqueueAgent(request("Build me a card game"), original: nil)
+        let saved = try JSONEncoder().encode(store.records)
+        first.cancel(build)
+        store.records = try JSONDecoder().decode([BuildRecord].self, from: saved)
+        let agent = FakeAgent()
+        agent.agent = .openCode
+        let second = queue(agent, store: store)
+        second.restore()
+        let restored = try #require(second.builds.first)
+        await wait { restored.agentTask != nil }
+        #expect(restored.agentTask?.agent == .t3Code)
+        second.cancel(restored)
+    }
+
+    @Test func anUnavailableAgentPausesTheBuildUntilAnotherIsChosen() async throws {
+        let agent = FakeAgent()
+        agent.unavailable = [.t3Code]
+        let queue = queue(agent)
+        let build = queue.enqueueAgent(request("Build me a card game"), original: nil)
+        await wait { build.asksForAgent }
+        #expect(build.state == .paused && build.agentTask == nil)
+        agent.agent = .openCode
+        queue.becameActive()
+        #expect(build.state == .paused && agent.launched.count == 1)
+        queue.send(build, to: try #require(agent.choice))
+        await wait { build.agentTask != nil }
+        #expect(build.agentTask?.agent == .openCode && !build.asksForAgent)
+        #expect(agent.requestIDs[0] != agent.requestIDs[1])
+        queue.cancel(build)
+    }
+
+    @Test func aSavedBuildWithoutAnAgentAsksForOne() async throws {
+        let agent = FakeAgent()
+        let store = MemoryBuildStore()
+        store.records = [BuildRecord(id: UUID(), instruction: "quiz", title: "quiz", route: .agent, startedAt: .now)]
+        let queue = queue(agent, store: store)
+        queue.restore()
+        await wait { queue.builds[0].asksForAgent }
+        #expect(queue.builds[0].asksForAgent && agent.launched.isEmpty)
     }
 }

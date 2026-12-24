@@ -9,7 +9,7 @@ extension MiniAppBuild {
         case .cancelled: nil
         case .failed: .failed
         case .done: .ready
-        default: waitsForAnswer ? .waiting : .active
+        default: waitsForAnswer || asksForAgent ? .waiting : .active
         }
     }
 
@@ -17,7 +17,7 @@ extension MiniAppBuild {
         switch state {
         case .done: "\(title) is ready"
         case .failed: "“\(title)” failed"
-        case .paused: "“\(title)” is paused"
+        case .paused: asksForAgent ? "Choose an agent for “\(title)”" : "“\(title)” is paused"
         default: waitsForAnswer ? "Answer in \(agentName)" : "Building “\(title)”"
         }
     }
@@ -93,10 +93,12 @@ struct BuildScreen: View {
                 Section("Request") {
                     Text(build.request.instruction)
                         .textSelection(.enabled)
-                    Button(copied ? "Brief Copied" : "Copy Brief", systemImage: copied ? "checkmark" : "doc.on.doc") {
-                        UIPasteboard.general.string = brief(build)
-                        copied = true
-                        AccessibilityNotification.Announcement("Brief copied").post()
+                    if let brief = brief(build) {
+                        Button(copied ? "Brief Copied" : "Copy Brief", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                            UIPasteboard.general.string = brief
+                            copied = true
+                            AccessibilityNotification.Announcement("Brief copied").post()
+                        }
                     }
                 }
             }
@@ -160,7 +162,6 @@ struct BuildScreen: View {
         case .done:
             if let app = build.manifest.flatMap({ model.manifest(id: $0.id) }) {
                 Button(app.isWidgetOnly ? "View Widgets" : "Open", systemImage: app.isWidgetOnly ? "square.grid.2x2" : "arrow.up.forward.app") {
-                    model.builds.dismiss(build)
                     navigator.open(app)
                 }
             }
@@ -169,9 +170,22 @@ struct BuildScreen: View {
             }
             dismissButton(build)
         case .failed:
-            Button("Retry with \(build.destination)", systemImage: "arrow.clockwise") { model.builds.retry(build) }
-                .disabled(model.demoMode)
+            if model.executor.drafts.contains(where: { $0.id == build.id }) {
+                NavigationLink(value: OrbitPage.setup(.executor)) { Label("Finish Publishing", systemImage: "arrow.up.circle") }
+            } else {
+                Button("Retry with \(build.destination)", systemImage: "arrow.clockwise") { model.builds.retry(build) }
+                    .disabled(model.demoMode)
+            }
             dismissButton(build)
+        case .paused where build.asksForAgent:
+            if let choice = build.agentChoice {
+                Button("Try \(choice.agent.title) Again", systemImage: "arrow.clockwise") { model.builds.resume(build) }
+            }
+            ForEach(model.executor.discovery.choices.filter { $0 != build.agentChoice }, id: \.self) { choice in
+                Button("Send to \(choice.agent.title) (\(choice.account.label))", systemImage: "paperplane") { model.builds.send(build, to: choice) }
+            }
+            NavigationLink(value: OrbitPage.setup(.executor)) { Label("Set Up Coding Agents", systemImage: "gearshape") }
+            cancelButton
         case .paused:
             Button("Resume", systemImage: "play") { model.builds.resume(build) }
             cancelButton
@@ -194,12 +208,12 @@ struct BuildScreen: View {
         }
     }
 
-    private func brief(_ build: MiniAppBuild) -> String {
-        let brief: GatewayBrief = if let original = build.original {
-            .deploy(slug: model.executor.slug(of: original.id))
+    private func brief(_ build: MiniAppBuild) -> String? {
+        let brief: GatewayBrief? = if let original = build.original {
+            model.editSlug(of: original.id).map { .edit(slug: $0) }
         } else {
-            build.route == .agent ? .deploy(slug: nil) : .file
+            build.route == .agent ? .create : .file
         }
-        return brief.text(for: build.request.instruction)
+        return brief?.text(for: build.request.instruction)
     }
 }

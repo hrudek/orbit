@@ -78,9 +78,10 @@ final class ExecutorService {
     @ObservationIgnored private var cleanupRun: Task<Void, Never>?
     @ObservationIgnored private let discoveryStore: ExecutorDiscoveryStore
     @ObservationIgnored private var detection: Task<Void, Never>?
-    @ObservationIgnored private var detectionError: (any Error)?
+    @ObservationIgnored private var detectionErrors: [CodingAgent: any Error] = [:]
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored var miniAppsChanged: @MainActor () -> Void = {}
+    @ObservationIgnored var draftPublished: @MainActor (UUID, String) -> Void = { _, _ in }
     @ObservationIgnored private var approvalContinuation: CheckedContinuation<ExecutorApproval.Decision, Never>?
 
     var isConnected: Bool { connection != .disconnected && !needsSignIn }
@@ -223,18 +224,18 @@ final class ExecutorService {
                 let result = try await browser.search(ExecutorDiscoveryParser.searchInput(agent))
                 discovery.setAccounts(ExecutorDiscoveryParser.accounts(fromSearch: result, agent: agent), for: agent)
                 if agent == .openCode { discovery.openCodeTools = OpenCodeRequest.tools(fromSearch: result) }
+                detectionErrors[agent] = nil
             } catch {
+                detectionErrors[agent] = error
                 failure = failure ?? error
                 report(error)
             }
         }
         discoveryStore.save(discovery)
         if let failure, discovery.accountID(codingAgent) == nil {
-            detectionError = failure
             detectionFailure = Self.message(for: failure)
         } else {
             accountsChecked = true
-            detectionError = nil
             detectionFailure = nil
         }
     }
@@ -267,7 +268,7 @@ final class ExecutorService {
     private func agentAccountID(_ agent: CodingAgent) async throws -> String {
         if !discovery.isReady(agent) { await detect() }
         guard discovery.isReady(agent), let id = discovery.accountID(agent) else {
-            throw detectionError ?? ExecutorError.agentNotLinked(agent)
+            throw detectionErrors[agent] ?? ExecutorError.agentNotLinked(agent)
         }
         return id
     }
@@ -292,7 +293,8 @@ final class ExecutorService {
         do {
             var report = try await appSyncer.sync()
             organization = try await appSyncer.apps.organization()
-            report.published = await publisher.resumeAll()
+            let published = await publisher.resumeAll()
+            report.published = published.map(\.orbitID)
             lastReport = report
             lastSync = .now
             defaults.set(lastSync, forKey: Self.lastSyncKey)
@@ -300,6 +302,7 @@ final class ExecutorService {
                 : "Not synced, retried next time: " + report.failed.map { "\($0.name) (\($0.reason))" }.joined(separator: ", ")
             syncFailure = report.failed.isEmpty ? nil : .skipped
             if report.changedApps { miniAppsChanged() }
+            for item in published { draftPublished(item.draft, item.orbitID) }
         } catch {
             if case ExecutorError.network = error { syncFailure = .offline } else { syncFailure = .failed }
             report(error)
@@ -312,16 +315,17 @@ final class ExecutorService {
         await sync()
     }
 
-    func publish(_ manifest: MiniAppManifest, base: MiniAppManifest?, baseVersion: OrbitEditBase? = nil) async throws -> MiniAppManifest {
+    func publish(_ manifest: MiniAppManifest, base: MiniAppManifest?, baseVersion: OrbitEditBase? = nil,
+                 draftID: UUID = UUID()) async throws -> MiniAppManifest {
         defer { drafts = operations.all() }
         guard isConnected else {
-            try publisher.saveDraft(manifest, orbitID: base?.id, base: baseVersion, organization: organization)
+            try publisher.saveDraft(manifest, orbitID: base?.id, base: baseVersion, organization: organization, id: draftID)
             throw OrbitPublishError.pending(ExecutorError.notConnected.localizedDescription)
         }
         let installed = if let base {
-            try await publisher.publishEdit(manifest, orbitID: base.id, base: baseVersion)
+            try await publisher.publishEdit(manifest, orbitID: base.id, base: baseVersion, id: draftID)
         } else {
-            try await publisher.publishNew(manifest)
+            try await publisher.publishNew(manifest, id: draftID)
         }
         miniAppsChanged()
         return installed.manifest
@@ -329,8 +333,13 @@ final class ExecutorService {
 
     func retryDraft(_ id: UUID) async throws {
         defer { drafts = operations.all() }
-        _ = try await publisher.retry(id)
+        let app = try await publisher.retry(id)
         miniAppsChanged()
+        draftPublished(id, app.orbitID)
+    }
+
+    func hasDraft(_ id: UUID) -> Bool {
+        operations.load(id) != nil
     }
 
     func isUnbound(_ draft: OrbitPublishOperation) -> Bool {
@@ -390,13 +399,15 @@ final class ExecutorService {
         isConnected && discovery.isReady(codingAgent)
     }
 
-    func createAppBuild(instruction: String, app: MiniAppManifest?, source: String, requestID: UUID) async throws -> AgentTask {
-        let agent = codingAgent
-        let accountID = try await agentAccountID(agent)
+    func createAppBuild(instruction: String, app: MiniAppManifest?, choice: AgentChoice, source: String, requestID: UUID) async throws -> AgentTask {
+        guard isConnected else { throw ExecutorError.notConnected }
+        let message = try buildPrompt(instruction: instruction, app: app, source: source)
+        if !discovery.offers(choice) { await detect() }
+        guard discovery.offers(choice) else { throw detectionErrors[choice.agent] ?? ExecutorError.agentNotLinked(choice.agent) }
+        let accountID = choice.account.id
         let title = AgentBuildPrompt.title(instruction: instruction, app: app)
-        switch agent {
+        switch choice.agent {
         case .t3Code:
-            let message = buildPrompt(instruction: instruction, app: app, source: source)
             let value = try await performAgent(ExecutorConfig.Tool.t3ThreadLaunch, input: T3AppBuildRequest.launchInput(
                 title: title, message: message, accountID: accountID, clientRequestID: requestID))
             return try T3AppBuildRequest.task(fromLaunch: value, title: title, accountID: accountID, now: .now)
@@ -413,15 +424,17 @@ final class ExecutorService {
         let tools = try openCodeTools()
         let accountID = try await accountID(of: task)
         _ = try ExecutorClient.mcpToolValue(try await performAgent(tools.prompt, input: OpenCodeRequest.promptInput(
-            sessionID: task.threadID, message: buildPrompt(instruction: instruction, app: app, source: source),
+            sessionID: task.threadID, message: try buildPrompt(instruction: instruction, app: app, source: source),
             tools: tools, accountID: accountID)))
         var started = task
         started.status = "running"
         return started
     }
 
-    private func buildPrompt(instruction: String, app: MiniAppManifest?, source: String) -> String {
-        AgentBuildPrompt.prompt(instruction: instruction, app: app, slug: app.flatMap { slug(of: $0.id) }, source: source)
+    private func buildPrompt(instruction: String, app: MiniAppManifest?, source: String) throws -> String {
+        guard let app else { return AgentBuildPrompt.prompt(instruction: instruction, app: nil, source: source) }
+        guard let slug = slug(of: app.id) else { throw OrbitPublishError.failed("“\(app.name)” is no longer in Orbit, so it can’t be changed.") }
+        return AgentBuildPrompt.prompt(instruction: instruction, app: app, slug: slug, source: source)
     }
 
     private func accountID(of task: AgentTask) async throws -> String {

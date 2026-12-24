@@ -2,15 +2,18 @@ import Foundation
 
 enum GatewayBrief: Equatable, Sendable {
     case file
-    case deploy(slug: String?)
+    case create
+    case edit(slug: String)
 
     func text(for idea: String) -> String {
         let idea = idea.trimmingCharacters(in: .whitespacesAndNewlines)
         switch self {
         case .file:
             return Self.fileBrief + "\n" + idea
-        case .deploy(let slug):
-            return Self.deployBrief(slug: slug) + "\n" + idea
+        case .create:
+            return Self.deployBrief("Create a new Executor app named Orbit · <Name> with an orbit- slug.") + "\n" + idea
+        case .edit(let slug):
+            return Self.deployBrief("Edit the existing Executor app `\(slug)`. Read its current Git source first, preserve its identity and files, and commit against the current base.") + "\n" + idea
         }
     }
 
@@ -23,11 +26,8 @@ enum GatewayBrief: Equatable, Sendable {
     My request follows.
     """
 
-    private static func deployBrief(slug: String?) -> String {
-        let target = slug.map {
-            "Edit the existing Executor app `\($0)`. Read its current Git source first, preserve its identity and files, and commit against the current base."
-        } ?? "Create a new Executor app named Orbit · <Name> with an orbit- slug."
-        return """
+    private static func deployBrief(_ target: String) -> String {
+        """
         Build and deploy an Orbit mini-app or widget for my iPhone using my connected Executor organization.
         \(target)
         Read skills({app:"orbit",name:"orbit-app"}). Follow its package guide. Put the manifest without id in orbit.json, and any web page in ui/index.html.

@@ -9,9 +9,14 @@ extension OrbitModel {
     func configureBuilds() {
         let log = OrbitLog(source: .app, category: "builds")
         builds.log = { log.info($0) }
-        builds.save = { [weak self] manifest, base, baseVersion in
+        builds.save = { [weak self] manifest, base, baseVersion, id in
             guard let self else { throw CancellationError() }
-            return try await publish(manifest, base: base, baseVersion: baseVersion)
+            return try await publish(manifest, base: base, baseVersion: baseVersion, draftID: id)
+        }
+        builds.hasDraft = { [weak self] in self?.executor.hasDraft($0) ?? false }
+        executor.draftPublished = { [weak self] draft, id in
+            guard let self, let app = manifest(id: id) else { return }
+            builds.published(draft, app)
         }
         builds.installedVersion = { [weak self] id in self?.executor.editBase(of: id) }
         builds.takenIDs = { [weak self] in self?.reservedMiniAppIDs ?? [] }

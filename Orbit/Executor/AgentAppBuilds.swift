@@ -9,12 +9,12 @@ enum AgentBuildPrompt {
         "Orbit app: \(app?.name ?? MiniAppBuild.shortTitle(instruction))"
     }
 
-    static func prompt(instruction: String, app: MiniAppManifest?, slug: String? = nil, source: String) -> String {
+    static func prompt(instruction: String, app: MiniAppManifest?, slug: String = "", source: String) -> String {
         var parts = ["Build a mini-app or widget for Orbit, the owner's iPhone app. The request, as typed on the phone:\n\n\(instruction)"]
         if let app {
             parts.append("""
-            This is an edit of the existing Orbit app “\(app.name)”, the Executor app `\(slug ?? "orbit-…")`. Read its \
-            current Executor Git source first (`executor apps source \(slug ?? "<slug>")`, or \
+            This is an edit of the existing Orbit app “\(app.name)”, the Executor app `\(slug)`. Read its \
+            current Executor Git source first (`executor apps source \(slug)`, or \
             `tools.executor.appManagement.source`) and change that; never start from an older copy.
             """)
         } else {
@@ -177,8 +177,8 @@ enum OpenCodeRequest {
 
 @MainActor
 protocol AgentAppBuilding: AnyObject {
-    var agent: CodingAgent { get }
-    func create(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> AgentTask
+    var choice: AgentChoice? { get }
+    func create(_ request: MiniAppRequest, choice: AgentChoice, source: String, requestID: UUID) async throws -> AgentTask
     func start(_ task: AgentTask, request: MiniAppRequest, source: String) async throws -> AgentTask
     func refresh(_ task: AgentTask) async throws -> AgentTask
     func published(source: String) async -> MiniAppManifest?
@@ -196,10 +196,10 @@ final class ExecutorAgentAppBuilds: AgentAppBuilding {
         self.manifest = manifest
     }
 
-    var agent: CodingAgent { executor.codingAgent }
+    var choice: AgentChoice? { executor.discovery.choice(executor.codingAgent) }
 
-    func create(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> AgentTask {
-        try await executor.createAppBuild(instruction: request.instruction, app: request.current, source: source, requestID: requestID)
+    func create(_ request: MiniAppRequest, choice: AgentChoice, source: String, requestID: UUID) async throws -> AgentTask {
+        try await executor.createAppBuild(instruction: request.instruction, app: request.current, choice: choice, source: source, requestID: requestID)
     }
 
     func start(_ task: AgentTask, request: MiniAppRequest, source: String) async throws -> AgentTask {

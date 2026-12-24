@@ -6,7 +6,7 @@ extension OrbitModel {
         if executor.needsSignIn {
             items.append(.init(kind: .signIn, title: "Sign in again to sync", target: .executor))
         }
-        items += builds.builds.compactMap { build in
+        items += builds.builds.filter { build in !executor.drafts.contains { $0.id == build.id } }.compactMap { build in
             build.activity.map { .init(kind: $0, title: build.headline, target: .build(build.id)) }
         }
         if !executor.drafts.isEmpty {

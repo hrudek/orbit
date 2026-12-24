@@ -17,7 +17,7 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .anthropic: "Anthropic"
         case .deepseek: "DeepSeek"
-        case .chatgpt: "ChatGPT (Abo)"
+        case .chatgpt: "ChatGPT subscription"
         case .appleIntelligence: "Apple Intelligence"
         }
     }

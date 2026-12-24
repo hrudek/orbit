@@ -44,14 +44,18 @@ final class FakeAgent: AgentAppBuilding {
     var publishes: MiniAppManifest?
     var synced: MiniAppManifest?
 
-    func create(_ request: MiniAppRequest, source: String, requestID: UUID) async throws -> AgentTask {
+    var choice: AgentChoice? { AgentChoice(agent: agent, account: AgentAccount(id: "acc_a", label: "Demo")) }
+    var unavailable: Set<CodingAgent> = []
+
+    func create(_ request: MiniAppRequest, choice: AgentChoice, source: String, requestID: UUID) async throws -> AgentTask {
         launched.append(request)
         sources.append(source)
         requestIDs.append(requestID)
         if !launchErrors.isEmpty { throw launchErrors.removeFirst() }
         if let launchError { throw launchError }
+        if unavailable.contains(choice.agent) { throw ExecutorError.agentNotLinked(choice.agent) }
         return AgentTask(threadID: "thread-\(launched.count)", title: "t", link: nil, status: twoSteps ? AgentTask.created : "starting",
-                         createdAt: .now, agent: agent, accountID: "acc_a")
+                         createdAt: .now, agent: choice.agent, accountID: choice.account.id)
     }
 
     func start(_ task: AgentTask, request: MiniAppRequest, source: String) async throws -> AgentTask {
@@ -94,7 +98,7 @@ struct AgentBuildQueueTests {
         queue.agent = t3
         queue.agentPollInterval = .milliseconds(1)
         queue.finished = { record.builds.append($0) }
-        queue.save = { manifest, _, _ in
+        queue.save = { manifest, _, _, _ in
             record.saved += 1
             return manifest
         }
@@ -259,7 +263,7 @@ struct AgentBuildQueueTests {
     @Test func anAppOnlyTheAgentCanChangeFailsTheOrbitBuild() async {
         let agent = FakeAgent()
         let queue = queue(agent)
-        queue.save = { _, _, _ in throw OrbitPublishError.needsT3 }
+        queue.save = { _, _, _, _ in throw OrbitPublishError.needsT3 }
         let generator = MiniAppGenerator(provider: FakeProvider([AIFixtures.manifestJSON]),
                                          prompt: MiniAppPrompt(formatDocument: "FORMAT", schema: ["type": "object"]), maxRepairs: 0)
         let build = queue.enqueue(request("Make it blue"), original: nil, generator: generator)

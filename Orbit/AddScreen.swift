@@ -132,21 +132,23 @@ struct DescribeScreen: View {
         let app = target.flatMap(model.manifest(id:))
         let text = Binding { navigator.ideas[target ?? "", default: ""] } set: { navigator.ideas[target ?? ""] = $0 }
         let empty = text.wrappedValue.allSatisfy(\.isWhitespace)
+        let lost = target != nil && target.flatMap(model.editSlug(of:)) == nil
         List {
+            if lost { LostTarget(text: text.wrappedValue) }
             Section {
-                TextField("Your idea", text: text, prompt: Text(app == nil ? "Show my next meeting and how long I have to get there." : "Show the progress as a bar."),
+                TextField("Your idea", text: text, prompt: Text(target == nil ? "Show my next meeting and how long I have to get there." : "Show the progress as a bar."),
                           axis: .vertical)
                     .lineLimit(5...14)
                     .focused($focused)
             } header: {
-                Text(app == nil ? "What should it show or do?" : "What should change?")
+                Text(target == nil ? "What should it show or do?" : "What should change?")
                     .font(.headline)
                     .foregroundStyle(.primary)
                     .textCase(nil)
             }
             Section {
                 NavigationLink("Continue", value: OrbitPage.brief(target))
-                    .disabled(empty)
+                    .disabled(empty || lost)
                 if !empty {
                     Button("Discard Text", role: .destructive) { text.wrappedValue = "" }
                         .foregroundStyle(.red)
@@ -154,8 +156,19 @@ struct DescribeScreen: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(app.map { "Change \($0.name)" } ?? "Describe an Idea")
+        .navigationTitle(target == nil ? "Describe an Idea" : app.map { "Change \($0.name)" } ?? "Change App")
         .onAppear { if empty { focused = true } }
+    }
+}
+
+private struct LostTarget: View {
+    let text: String
+
+    var body: some View {
+        Section {
+            Label("This app is no longer in Orbit, so it can’t be changed. Your text is still here.", systemImage: "exclamationmark.triangle")
+            Button("Copy Text", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
+        }
     }
 }
 
@@ -179,52 +192,63 @@ struct BriefScreen: View {
     private var app: MiniAppManifest? { target.flatMap(model.manifest(id:)) }
     private var idea: String { navigator.ideas[target ?? "", default: ""] }
     private var executor: ExecutorService { model.executor }
-    private var brief: String { (deploys ? GatewayBrief.deploy(slug: target.flatMap(executor.slug(of:))) : .file).text(for: idea) }
+    private var brief: String? {
+        let brief: GatewayBrief? = if let target { model.editSlug(of: target).map { .edit(slug: $0) } } else { deploys ? .create : .file }
+        return brief?.text(for: idea)
+    }
 
     var body: some View {
         List {
-            Section {
-                if executor.isConnected, target == nil {
-                    Picker("The tool returns", selection: $deploys) {
-                        Text("JSON file").tag(false)
-                        Text("Deployed app").tag(true)
-                    }
-                    .onChange(of: deploys) { copied = false }
-                }
-                Button(copied ? "Brief Copied" : "Copy Brief", systemImage: copied ? "checkmark" : "doc.on.doc", action: copy)
-                    .fontWeight(.semibold)
-                ShareLink(item: brief) { Label("Share", systemImage: "square.and.arrow.up") }
-                Button("View Brief", systemImage: "doc.text") { briefShown = true }
-                if !deploys, !FormatFiles.urls.isEmpty {
-                    ShareLink(items: FormatFiles.urls) { Label("Share Format Files", systemImage: "curlybraces") }
-                }
-            } header: {
-                Text("Use any tool")
-            } footer: {
-                Text(deploys
-                     ? "Paste this into a tool that is linked to your Executor, and approve the deployment there. Then sync; it appears under New in the Library."
-                     : "Paste this into Claude, ChatGPT, T3 Code, or another tool. Bring the JSON back here.")
+            if let brief {
+                tools(brief)
+                agent
+                generator
+            } else {
+                LostTarget(text: idea)
             }
-            if copied {
-                Section("When it is done") {
-                    if deploys {
-                        Button("Sync Now", systemImage: "arrow.triangle.2.circlepath") { Task { await model.syncNow() } }
-                            .disabled(executor.isSyncing)
-                    } else {
-                        NavigationLink(value: OrbitPage.importFile) { Label("Paste JSON", systemImage: "doc.on.clipboard") }
-                        ChooseFileButton { Label("Choose File", systemImage: "folder") }
-                    }
-                }
-            }
-            agent
-            generator
         }
-        .navigationTitle(app.map { "Change \($0.name)" } ?? "Make It")
-        .navigationDestination(isPresented: $briefShown) { BriefText(text: brief) }
+        .navigationTitle(target == nil ? "Choose a Tool" : app.map { "Change \($0.name)" } ?? "Change App")
+        .navigationDestination(isPresented: $briefShown) { BriefText(text: brief ?? "") }
         .alert("Couldn’t start the build", isPresented: Binding { failure != nil } set: { if !$0 { failure = nil } }) {
             Button("OK") {}
         } message: {
             Text(failure ?? "")
+        }
+    }
+
+    @ViewBuilder private func tools(_ brief: String) -> some View {
+        Section {
+            if executor.isConnected, target == nil {
+                Picker("The tool returns", selection: $deploys) {
+                    Text("JSON file").tag(false)
+                    Text("Deployed app").tag(true)
+                }
+                .onChange(of: deploys) { copied = false }
+            }
+            Button(copied ? "Brief Copied" : "Copy Brief", systemImage: copied ? "checkmark" : "doc.on.doc") { copy(brief) }
+                .fontWeight(.semibold)
+            ShareLink(item: brief) { Label("Share", systemImage: "square.and.arrow.up") }
+            Button("View Brief", systemImage: "doc.text") { briefShown = true }
+            if !deploys, !FormatFiles.urls.isEmpty {
+                ShareLink(items: FormatFiles.urls) { Label("Share Format Files", systemImage: "curlybraces") }
+            }
+        } header: {
+            Text("Use any tool")
+        } footer: {
+            Text(deploys
+                 ? "Paste this into a tool that is linked to your Executor, and approve the deployment there. Then sync; it appears under New in the Library."
+                 : "Paste this into Claude, ChatGPT, T3 Code, or another tool. Bring the JSON back here.")
+        }
+        if copied {
+            Section("When it is done") {
+                if deploys {
+                    Button("Sync Now", systemImage: "arrow.triangle.2.circlepath") { Task { await model.syncNow() } }
+                        .disabled(executor.isSyncing)
+                } else {
+                    NavigationLink(value: OrbitPage.importFile) { Label("Paste JSON", systemImage: "doc.on.clipboard") }
+                    ChooseFileButton { Label("Choose File", systemImage: "folder") }
+                }
+            }
         }
     }
 
@@ -285,7 +309,7 @@ struct BriefScreen: View {
         return !executor.needsAgent(app.id) && (provider != .appleIntelligence || !(app.isWebApp || app.isWidgetOnly))
     }
 
-    private func copy() {
+    private func copy(_ brief: String) {
         UIPasteboard.general.string = brief
         copied = true
         AccessibilityNotification.Announcement("Brief copied").post()
@@ -293,7 +317,7 @@ struct BriefScreen: View {
 
     private func send(_ enqueue: (MiniAppRequest) -> MiniAppBuild) {
         let text = idea.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty, brief != nil else { return }
         let build = enqueue(MiniAppRequest(instruction: text, current: app,
                                            target: app.map { .replace(id: $0.id, version: $0.version) } ?? .new(existingIDs: model.reservedMiniAppIDs)))
         navigator.ideas[target ?? ""] = nil

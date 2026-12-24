@@ -50,17 +50,17 @@ final class MiniAppBuild: Identifiable {
     fileprivate(set) var state = BuildState.queued
     fileprivate(set) var manifest: MiniAppManifest?
     fileprivate(set) var missingAccess: [Permission] = []
-    fileprivate(set) var missingData: MissingData?
     fileprivate(set) var startedAt = Date()
     fileprivate(set) var finishedAt: Date?
     @ObservationIgnored fileprivate var handedOffAt = Date()
     fileprivate(set) var agentTask: AgentTask?
     fileprivate(set) var launchID: UUID
-    fileprivate(set) var codingAgent: CodingAgent?
+    fileprivate(set) var agentChoice: AgentChoice?
+    fileprivate(set) var asksForAgent = false
     fileprivate(set) var notice: String?
     @ObservationIgnored fileprivate var noticeIsTransient = false
 
-    var agentName: String { (codingAgent ?? .t3Code).title }
+    var agentName: String { agentChoice?.agent.title ?? "your coding agent" }
 
     @ObservationIgnored fileprivate var generator: MiniAppGenerator?
     @ObservationIgnored fileprivate var task: Task<Void, Never>?
@@ -119,9 +119,10 @@ final class BuildQueue {
     private(set) var builds: [MiniAppBuild] = []
     @ObservationIgnored var maxConcurrent = 1
 
-    @ObservationIgnored var save: @MainActor (MiniAppManifest, MiniAppManifest?, OrbitEditBase?) async throws -> MiniAppManifest = { manifest, _, _ in
+    @ObservationIgnored var save: @MainActor (MiniAppManifest, MiniAppManifest?, OrbitEditBase?, UUID) async throws -> MiniAppManifest = { manifest, _, _, _ in
         manifest
     }
+    @ObservationIgnored var hasDraft: @MainActor (UUID) -> Bool = { _ in false }
     @ObservationIgnored var installedVersion: @MainActor (String) -> OrbitEditBase? = { _ in nil }
     @ObservationIgnored var takenIDs: @MainActor () -> Set<String> = { [] }
     @ObservationIgnored var missingAccess: @MainActor (MiniAppManifest) async -> [Permission] = { _ in [] }
@@ -149,7 +150,9 @@ final class BuildQueue {
 
     @discardableResult
     func enqueueAgent(_ request: MiniAppRequest, original: MiniAppManifest?) -> MiniAppBuild {
-        add(MiniAppBuild(request: request, original: original, route: .agent))
+        let build = MiniAppBuild(request: request, original: original, route: .agent)
+        build.agentChoice = agent?.choice
+        return add(build)
     }
 
     private func add(_ build: MiniAppBuild) -> MiniAppBuild {
@@ -174,10 +177,9 @@ final class BuildQueue {
     }
 
     func retry(_ build: MiniAppBuild) {
-        guard case .failed = build.state else { return }
+        guard case .failed = build.state, !hasDraft(build.id) else { return }
         build.transientFailures = 0
         build.notBefore = nil
-        build.missingData = nil
         build.finishedAt = nil
         build.attempt += 1
         build.agentTask = nil
@@ -190,13 +192,21 @@ final class BuildQueue {
     func resume(_ build: MiniAppBuild) {
         guard build.state == .paused else { return }
         build.notBefore = nil
+        build.asksForAgent = false
         build.state = .queued
         log("Build: resumed")
         pump()
     }
 
+    func send(_ build: MiniAppBuild, to choice: AgentChoice) {
+        guard build.asksForAgent else { return }
+        build.agentChoice = choice
+        build.launchID = UUID()
+        resume(build)
+    }
+
     func becameActive() {
-        for build in builds {
+        for build in builds where !build.asksForAgent {
             if build.state == .paused {
                 build.transientFailures = 0
                 resume(build)
@@ -217,6 +227,7 @@ final class BuildQueue {
                                      original: record.original, route: record.route)
             build.restored(record)
             build.agentTask = record.agentTask
+            build.agentChoice = record.agentChoice ?? record.agentTask?.choice
             build.state = record.route == .agent ? .queued : .paused
             builds.append(build)
         }
@@ -269,7 +280,7 @@ final class BuildQueue {
         store?.save(builds.filter { $0.state.isActive }.map { build in
             BuildRecord(id: build.id, instruction: build.request.instruction, original: build.original, title: build.title,
                         route: build.route, agentTask: build.agentTask, startedAt: build.startedAt, baseVersion: build.baseVersion,
-                        launchID: build.launchID)
+                        launchID: build.launchID, agentChoice: build.agentChoice)
         })
     }
 
@@ -287,6 +298,7 @@ final class BuildQueue {
             pump()
         }
         do {
+            guard !hasDraft(build.id) else { throw OrbitPublishError.failed("The app is written, but not published yet.") }
             if build.generator == nil {
                 guard let makeGenerator else { throw CancellationError() }
                 build.generator = try makeGenerator()
@@ -309,28 +321,35 @@ final class BuildQueue {
             guard build.attempt == attempt, build.state == .dataAccess else { return }
             build.state = .adding
             work.progress(0.9, BuildState.adding.title)
-            manifest = try await save(manifest, build.original, build.baseVersion)
-            guard build.attempt == attempt, build.state == .adding else { return }
-            build.named(manifest)
-            build.manifest = manifest
-            build.finishedAt = Date()
-            build.state = .done
-            build.clearTransientNotice()
+            manifest = try await save(manifest, build.original, build.baseVersion, build.id)
             work.progress(1, BuildState.done.title)
-            log("Build: finished")
-            finished(build)
+            published(build.id, manifest)
         } catch is CancellationError {
         } catch where TransientFailure.isTransient(error) && build.attempt == attempt && build.state.isActive {
             retryLater(build, error: error, step: build.state)
         } catch {
             guard build.attempt == attempt, build.state.isActive else { return }
-            build.missingData = error as? MissingData
             build.finishedAt = Date()
-            build.state = .failed(build.missingData?.message
+            build.state = .failed((error as? MissingData)?.message
                 ?? BuildStatusText.failure(step: build.state, error: error))
             log("Build: failed")
             finished(build)
         }
+    }
+
+    func published(_ id: UUID, _ manifest: MiniAppManifest) {
+        guard let build = builds.first(where: { $0.id == id }), build.state != .done else { return }
+        build.attempt += 1
+        build.task?.cancel()
+        build.task = nil
+        build.named(manifest)
+        build.manifest = manifest
+        build.finishedAt = Date()
+        build.state = .done
+        build.clearTransientNotice()
+        log("Build: finished")
+        finished(build)
+        pump()
     }
 
     private func retryLater(_ build: MiniAppBuild, error: any Error, step: BuildState) {
@@ -363,27 +382,27 @@ final class BuildQueue {
     private func startAgent(_ build: MiniAppBuild) {
         build.state = .handedOff
         build.handedOffAt = now()
-        build.missingData = nil
-        build.codingAgent = build.agentTask?.codingAgent ?? agent?.agent
         let attempt = build.attempt
         build.task = Task { [weak self] in await self?.runAgent(build, attempt: attempt) }
     }
 
     private func runAgent(_ build: MiniAppBuild, attempt: Int) async {
         guard let agent else { return failAgent(build, message: "No coding agent is connected.") }
+        guard let choice = build.agentChoice else {
+            return askForAgent(build, notice: "Orbit doesn’t know which coding agent this was for.")
+        }
         let name = build.agentName
         let source = AgentBuildPrompt.source(buildID: build.id)
         do {
             if build.agentTask == nil {
                 let created = try await launchAgent(build, attempt: attempt) {
-                    try await agent.create(build.request, source: source, requestID: build.launchID)
+                    try await agent.create(build.request, choice: choice, source: source, requestID: build.launchID)
                 }
                 guard build.attempt == attempt else {
                     agent.end(created, stop: true)
                     return
                 }
                 build.agentTask = created
-                build.codingAgent = created.codingAgent
                 persist()
                 log("Build: \(name) \(created.codingAgent.taskNoun) created")
             }
@@ -446,8 +465,19 @@ final class BuildQueue {
             guard build.attempt == attempt else { return }
             stopThread(of: build)
             build.agentTask = nil
+            if case ExecutorError.agentNotLinked? = error as? ExecutorError {
+                return askForAgent(build, notice: "\(name) (\(choice.account.label)) isn’t available in Executor.")
+            }
             failAgent(build, message: "\(name) didn't start the build. \(BuildStatusText.message(for: error))")
         }
+    }
+
+    private func askForAgent(_ build: MiniAppBuild, notice: String) {
+        build.asksForAgent = true
+        build.task = nil
+        pause(build, notice: notice)
+        persist()
+        log("Build: waiting for an agent to be chosen")
     }
 
     enum ThreadOutcome: Equatable {
