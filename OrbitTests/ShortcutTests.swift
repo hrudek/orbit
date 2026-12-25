@@ -84,7 +84,7 @@ struct ShortcutStoreTests {
         var renamed = t3
         renamed.name = "Code"
         try store.save(renamed)
-        #expect(store.all().map(\.name) == ["Bank", "Code"])
+        #expect(store.all() == [run, renamed])
         try store.delete(id: "bank")
         #expect(store.all() == [renamed])
     }
