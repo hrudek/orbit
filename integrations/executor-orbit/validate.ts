@@ -154,13 +154,6 @@ function schemaIssues(root: Schema, errors: OutputUnit[], base: string): Issue[]
   return issues;
 }
 
-/** The data keys a template reads, or why it does not parse. */
-export function templateKeys(text: string): string[] | string {
-  const parts = parseTemplate(text);
-  if (typeof parts === "string") return parts;
-  return parts.flatMap((part) => (typeof part === "object" && "key" in part ? [part.key] : []));
-}
-
 type InputKind = "text" | "number" | "bool";
 type Scope = {
   declared: Set<string>; state: Record<string, { kind?: unknown }>; queries: Record<string, unknown>; inputs: Map<string, InputKind>; allInputs: Map<string, InputKind>;

@@ -1,7 +1,7 @@
 import catalog from "./catalog.json" with { type: "json" };
 import { fit, pointSize, type Category, type TextOptions } from "./font.js";
 import { colorValue, plainText } from "../expression.js";
-import { defaultTimeZone, format, formatOperand, operand, rawText, shown, template, withIndex, type Data } from "./data.js";
+import { defaultTimeZone, formatOperand, operand, rawText, shown, template, withIndex, type Data } from "./data.js";
 import { glyphNames, squareScales } from "../icons.js";
 
 export type Fill = string | { colors: string[]; direction?: string };
