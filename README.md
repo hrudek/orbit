@@ -121,9 +121,54 @@ build skips the rest. `WATCH` overrides the watch's name.
 
 The three scripts build and run under `flock` on `~/.cache/ios-sim.lock` (`ORBIT_SIM_LOCK` or `IOS_SIM_LOCK`), the
 lock `ios-sim` uses too, so simulator jobs of all projects run one at a time (a build beside a running simulator needs most of the memory); each waits up to 45 minutes for the
-lock. They share the DerivedData of a checkout, `~/.cache/orbit-derived/<hash of its path>`, so worktrees do not
+lock and names the job that holds it. Queue one simulator job at a time. `swift test`, `.github/orbit/linux-test.sh`
+and `.github/orbit/checks.sh` need no simulator lock; check `free -m` before a Swift build beside a running simulator.
+The scripts share the DerivedData of a checkout, `~/.cache/orbit-derived/<hash of its path>`, so worktrees do not
 overwrite each other's builds. After removing a worktree, delete its DerivedData:
 `rm -rf ~/.cache/orbit-derived/$(sha256sum <<< /path/to/worktree | cut -c1-12)` (the path as `pwd` prints it).
+
+To keep a long run alive when the shell or agent that started it stops, use `systemd-run`; it needs the script's
+absolute path. It waits for the script and exits with its status; the output goes to the journal. Leave out `-P`
+(`--pipe`): with it, the script fails at its next output once the reader is gone.
+
+```sh
+unit=orbit-$(date +%s)
+systemd-run --user --wait --collect --unit="$unit" -p WorkingDirectory="$PWD" "$PWD/scripts/local-extended.sh"
+journalctl --user -u "$unit" -o cat | tail -n 40   # also while it runs
+```
+
+### Drive the app
+
+After `scripts/local-simulator.sh` the app stays installed on `iphone-duo`. A cold start on a route is faster and
+safer than tapping there:
+
+```sh
+phone() { timeout 120 x86sim --phone iphone-duo "$@"; }
+app=dev.rudek.orbit
+ready="$(phone get_app_container "$app" data)/tmp/orbit-ready"
+
+rm -f "$ready"
+phone launch --terminate-running-process "$app" -OrbitDemoData YES \
+  -OrbitDemoMiniApps "/Volumes/SystemRoot$PWD/docs/examples" -OrbitRoute settings
+timeout 90 bash -c 'until [[ -f "$1" ]]; do sleep 1; done' _ "$ready"
+
+phone ui appearance dark                     # or light; the device is shared, so set it back
+phone snapshot | head -n 40                  # labels and @refs of what is on screen
+phone tap 'button:Default' && phone tap 'button:Home' && phone snapshot | head -n 40
+phone openurl orbit://miniapp/steps          # a route in the running app
+phone screenshot build/screen.png
+```
+
+- `-OrbitDemoData YES` shows fixed data and skips the data access prompt. With it, `-OrbitDemoMiniApps`
+  replaces the installed mini-apps with those of a folder; alone it does nothing. The device sees the host's files
+  under `/Volumes/SystemRoot`.
+- `-OrbitRoute` takes the part of an `orbit://` link after the scheme: `overview`, `drawer`, `apps`, `settings`,
+  `miniapp/<id>` and more (`OrbitRoute` in `Orbit/Navigation.swift`). `app/<id>`, a mini-app on its own, opens only
+  with `openurl`; as `-OrbitRoute` it shows the overview.
+- The app writes `tmp/orbit-ready` only with `-OrbitDemoData YES`, about a second after its first screen. Delete the
+  file before each launch.
+- Take a snapshot before you tap and use its labels. Join taps with `&&`: a tap that matches nothing exits 1, and
+  the taps after it would hit the wrong screen.
 
 ## Docs
 
