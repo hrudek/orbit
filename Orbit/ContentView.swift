@@ -273,7 +273,6 @@ struct ContentView: View {
                           sidebarVisible: shown,
                           executorConnected: model.executor.isConnected,
                           actions: HomeActions(openDrawer: { openOrbit(pinnable: pinnable) }, open: navigate, launch: launch,
-                                               newMiniApp: { compose(nil) },
                                                submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
                                                unpinFromDock: { unpin($0, from: .dock) }))
                     .overlay(alignment: .top) {

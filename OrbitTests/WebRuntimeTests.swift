@@ -148,7 +148,7 @@ struct WebRuntimeTests {
     }
 
     static func bridge(_ system: FakeWebSystem, confirm: @escaping @MainActor (WebConfirmation) async -> Bool = { _ in true }) throws -> WebBridge {
-        let bridge = WebBridge(app: try agenda(), system: system, calendar: berlin, confirm: confirm)
+        let bridge = WebBridge(system: system, calendar: berlin, confirm: confirm)
         bridge.now = { now }
         return bridge
     }

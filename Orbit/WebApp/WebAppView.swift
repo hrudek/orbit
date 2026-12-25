@@ -168,8 +168,8 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     init(app: MiniAppManifest, executor: ExecutorService, health: any WebHealth) {
         self.app = app
-        resources = PackageSchemeHandler(WebAppResources(host: app.id, deploymentID: nil, web: app.web, files: [:]))
-        bridge = WebBridge(app: app, system: WebEventKitSystem(appID: app.id)) { _ in false }
+        resources = PackageSchemeHandler(WebAppResources(host: app.id, web: app.web, files: [:]))
+        bridge = WebBridge(system: WebEventKitSystem(appID: app.id)) { _ in false }
         super.init()
         bridge.executor = { [weak executor] in executor?.webExecutor() }
         bridge.health = { [weak health] in health }

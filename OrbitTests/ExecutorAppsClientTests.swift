@@ -49,7 +49,7 @@ struct ExecutorAppsClientTests {
         let working = try await client.workingSource(app: Self.appID)
         #expect(working == ExecutorWorkingSource(commit: Self.commit, files: [
             .text(path: "index.ts", content: "x"), .text(path: "ui/public/a.js", content: "1"),
-        ], canEdit: true))
+        ]))
         let deployed = try await client.deployedSource(app: Self.appID, version: "dpl_1")
         #expect(deployed == ExecutorDeployedSource(id: "dpl_1", sourceCommit: Self.commit,
                                                    files: [.text(path: "orbit.json", content: "{}")]))
@@ -73,12 +73,11 @@ struct ExecutorAppsClientTests {
         let client = ExecutorAppsClient(client: executor, organization: "hrudek")
         let files: [ExecutorSourceFile] = [.text(path: "index.ts", content: "x")]
         #expect(try await client.commit(app: Self.appID, expected: "c0", files: files, message: "Edit")
-                == ExecutorCommitResult(commit: Self.commit, removedCount: 1, removedPaths: ["old.js"]))
+                == ExecutorCommitResult(commit: Self.commit))
         let deployed = try await client.deploy(app: Self.appID, commit: Self.commit)
         #expect(deployed.version == "dpl_3")
-        #expect(deployed.sourceCommit == Self.commit)
         #expect(try await client.deploy(app: Self.appID, files: files).version == "dpl_3")
-        #expect(try await client.versions(app: Self.appID) == [ExecutorAppVersion(id: "dpl_3", createdAt: "2026-12-15T11:00:00Z", fileCount: 4)])
+        #expect(try await client.versions(app: Self.appID) == [ExecutorAppVersion(id: "dpl_3", createdAt: "2026-12-15T11:00:00Z")])
         #expect(try await client.activate(app: Self.appID, version: "dpl_1", expectedVersion: "dpl_3").activeVersion == "dpl_2")
         try await client.remove(app: Self.appID)
 

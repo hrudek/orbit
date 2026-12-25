@@ -298,10 +298,8 @@ struct WebAppResourcesTests {
         let open = WebAppResources.resolve(first.manifest, store: box.store)
         let second = try box.store.install(Apps.files(script: "n.textContent = 2"), as: Apps.install("dpl_2"))
         #expect(box.packages() == ["current.json", "dpl_2.pkg"])
-        #expect(open.deploymentID == "dpl_1")
         #expect(open.respond(method: "GET", url: URL(string: "orbit-app://\(Apps.id)/app.js")).body == Data("n.textContent = 1".utf8))
         let reloaded = WebAppResources.resolve(second.manifest, store: box.store)
-        #expect(reloaded.deploymentID == "dpl_2")
         #expect(reloaded.respond(method: "GET", url: URL(string: "orbit-app://\(Apps.id)/app.js")).body == Data("n.textContent = 2".utf8))
     }
 
@@ -310,7 +308,6 @@ struct WebAppResourcesTests {
         let store = OrbitAppStore(directory: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID().uuidString)"),
                                   manifests: MiniAppStore(directory: FileManager.default.temporaryDirectory.appending(path: "none-m-\(UUID().uuidString)")))
         let resources = WebAppResources.resolve(app, store: store)
-        #expect(resources.deploymentID == nil)
         #expect(resources.web == app.web)
         #expect(resources.respond(method: "GET", url: URL(string: "orbit-app://agenda/")).status == 404)
     }

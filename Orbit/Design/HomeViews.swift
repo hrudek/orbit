@@ -4,7 +4,6 @@ struct HomeActions {
     let openDrawer: () -> Void
     let open: (OrbitDestination) -> Void
     let launch: (LauncherApp) -> Void
-    let newMiniApp: () -> Void
     let submit: () -> Void
     let connectExecutor: () -> Void
     let unpinFromDock: (PinRef) -> Void

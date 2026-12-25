@@ -115,8 +115,6 @@ final class MiniAppComposer: Identifiable, BuildObserver {
         phase = .prompting
     }
 
-    func buildProgressed(_ build: MiniAppBuild) {}
-
     func buildFinished(_ build: MiniAppBuild, manifest: MiniAppManifest) {
         guard build === self.build, phase == .generating else { return }
         phase = .finished(manifest.id)

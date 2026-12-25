@@ -17,7 +17,6 @@ struct ChatToolCall: Equatable, Sendable {
 
 struct ChatToolOutput: Equatable, Sendable {
     var callID: String
-    var name: String
     var content: String
 }
 

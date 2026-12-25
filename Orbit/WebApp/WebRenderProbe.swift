@@ -62,10 +62,10 @@ private final class RenderProbePage: NSObject, WKNavigationDelegate, WKUIDelegat
     init(app: MiniAppManifest, viewport: RenderProbeViewport, rules: WKContentRuleList, files: [String: OrbitPackage.PublicFile]) {
         self.app = app
         self.viewport = viewport
-        bridge = WebBridge(app: app, system: ProbeWebSystem()) { _ in false }
+        bridge = WebBridge(system: ProbeWebSystem()) { _ in false }
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        configuration.setURLSchemeHandler(PackageSchemeHandler(WebAppResources(host: app.id, deploymentID: nil, web: app.web, files: files)),
+        configuration.setURLSchemeHandler(PackageSchemeHandler(WebAppResources(host: app.id, web: app.web, files: files)),
                                          forURLScheme: WebAppDocument.scheme)
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.preferences.isFraudulentWebsiteWarningEnabled = false

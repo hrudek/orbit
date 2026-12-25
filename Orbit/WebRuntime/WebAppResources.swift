@@ -2,16 +2,14 @@ import Foundation
 
 struct WebAppResources: Equatable, Sendable {
     var host: String
-    var deploymentID: String?
     var web: MiniAppWeb?
     var files: [String: OrbitPackage.PublicFile]
 
     static func resolve(_ app: MiniAppManifest, store: OrbitAppStore) -> WebAppResources {
         if let installed = store.current(app.id) {
-            return WebAppResources(host: app.id, deploymentID: installed.install.deploymentID, web: installed.manifest.web,
-                                   files: installed.publicFiles)
+            return WebAppResources(host: app.id, web: installed.manifest.web, files: installed.publicFiles)
         }
-        return WebAppResources(host: app.id, deploymentID: nil, web: app.web, files: [:])
+        return WebAppResources(host: app.id, web: app.web, files: [:])
     }
 
     struct Response: Equatable, Sendable {

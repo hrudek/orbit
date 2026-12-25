@@ -56,7 +56,6 @@ struct ExecutorApp: Equatable, Sendable {
 struct ExecutorWorkingSource: Equatable, Sendable {
     var commit: String
     var files: [ExecutorSourceFile]
-    var canEdit: Bool
 }
 
 struct ExecutorDeployedSource: Equatable, Sendable {
@@ -67,20 +66,16 @@ struct ExecutorDeployedSource: Equatable, Sendable {
 
 struct ExecutorCommitResult: Equatable, Sendable {
     var commit: String
-    var removedCount: Int
-    var removedPaths: [String]
 }
 
 struct ExecutorDeployResult: Equatable, Sendable {
     var app: ExecutorApp
     var version: String
-    var sourceCommit: String?
 }
 
 struct ExecutorAppVersion: Equatable, Sendable {
     var id: String
     var createdAt: String
-    var fileCount: Int
 }
 
 actor ExecutorAppsClient {
@@ -138,8 +133,7 @@ actor ExecutorAppsClient {
     func workingSource(app: String) async throws -> ExecutorWorkingSource {
         let value = try await value(Tool.workingSource, input: try await appPath(app))
         guard let commit = value["revision"]?["commit"]?.string else { throw ExecutorError.unreadableResponse("source without revision") }
-        return ExecutorWorkingSource(commit: commit, files: try ExecutorSourceFile.files(value["files"]),
-                                     canEdit: value["canEdit"]?.bool ?? false)
+        return ExecutorWorkingSource(commit: commit, files: try ExecutorSourceFile.files(value["files"]))
     }
 
     func deployedSource(app: String, version: String? = nil) async throws -> ExecutorDeployedSource {
@@ -156,8 +150,7 @@ actor ExecutorAppsClient {
             "expected": .string(expected), "files": .array(files.map(\.json)), "message": .string(message),
         ]]))
         guard let commit = value["revision"]?["commit"]?.string else { throw ExecutorError.unreadableResponse("commit without revision") }
-        return ExecutorCommitResult(commit: commit, removedCount: value["removed"]?["count"]?.int ?? 0,
-                                    removedPaths: value["removed"]?["paths"]?.array?.compactMap(\.string) ?? [])
+        return ExecutorCommitResult(commit: commit)
     }
 
     func deploy(app: String, files: [ExecutorSourceFile]) async throws -> ExecutorDeployResult {
@@ -172,8 +165,7 @@ actor ExecutorAppsClient {
         let value = try await value(Tool.deploy, input: merged(try await appPath(app), ["body": body]))
         let version = value["version"] ?? value["deployment"]
         guard let id = version?["id"]?.string else { throw ExecutorError.unreadableResponse("deploy without version") }
-        return ExecutorDeployResult(app: try ExecutorApp(json: value["app"] ?? .null), version: id,
-                                    sourceCommit: version?["sourceCommit"]?.string)
+        return ExecutorDeployResult(app: try ExecutorApp(json: value["app"] ?? .null), version: id)
     }
 
     func versions(app: String) async throws -> [ExecutorAppVersion] {
@@ -181,7 +173,7 @@ actor ExecutorAppsClient {
         guard let versions = value.array else { throw ExecutorError.unreadableResponse("versions") }
         return try versions.map { version in
             guard let id = version["id"]?.string else { throw ExecutorError.unreadableResponse("version without id") }
-            return ExecutorAppVersion(id: id, createdAt: version["createdAt"]?.string ?? "", fileCount: version["fileCount"]?.int ?? 0)
+            return ExecutorAppVersion(id: id, createdAt: version["createdAt"]?.string ?? "")
         }
     }
 

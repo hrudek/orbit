@@ -202,12 +202,12 @@ struct ToolChatEngine: ChatEngine {
                        let name = call.arguments["name"]?.string, !name.isEmpty {
                         return .manage(action, name: name)
                     }
-                    outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: "{\"error\": \"Give action and name.\"}"))
+                    outputs.append(ChatToolOutput(callID: call.id, content: "{\"error\": \"Give action and name.\"}"))
                 case "manage_shortcut":
                     if let command = ShortcutCommand(arguments: call.arguments) {
                         return .shortcut(command)
                     }
-                    outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: "{\"error\": \"Give action and name.\"}"))
+                    outputs.append(ChatToolOutput(callID: call.id, content: "{\"error\": \"Give action and name.\"}"))
                 case "find_app_icon", "set_app_icon":
                     let shortcut = call.arguments["shortcut"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                     let value = call.arguments[call.name == "find_app_icon" ? "query" : "choice"]?.string?
@@ -220,24 +220,23 @@ struct ToolChatEngine: ChatEngine {
                     }
                     let missing = call.name == "find_app_icon" ? "Give the shortcut's name."
                         : "Give the shortcut's name and the letter the person picked from the open choices, or none."
-                    outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: "{\"error\": \"\(missing)\"}"))
+                    outputs.append(ChatToolOutput(callID: call.id, content: "{\"error\": \"\(missing)\"}"))
                 case "read_data":
                     let keys = call.arguments["keys"]?.array?.compactMap(\.string) ?? []
                     progress(.reading(keys.filter { DataCatalog.binding(for: $0) != nil }.map(ChatData.label)))
                     let read = await data.read(keys)
                     readings += read
-                    outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: await data.toolResult(read)))
+                    outputs.append(ChatToolOutput(callID: call.id, content: await data.toolResult(read)))
                 case "list_data_keys":
-                    outputs.append(ChatToolOutput(callID: call.id, name: call.name,
-                                                  content: ChatData.searchResult(call.arguments["query"]?.string ?? "")))
+                    outputs.append(ChatToolOutput(callID: call.id, content: ChatData.searchResult(call.arguments["query"]?.string ?? "")))
                 case let name where ExecutorChatTools.names.contains(name) && executor != nil:
                     executorCalls += 1
                     let content = executorCalls > executor!.maxCalls
                         ? ExecutorChatTools.error("Too many Executor calls for one question. Answer with what you have.")
                         : await executor!.run(call, confirm: context.confirm, progress: progress)
-                    outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: content))
+                    outputs.append(ChatToolOutput(callID: call.id, content: content))
                 default:
-                    outputs.append(ChatToolOutput(callID: call.id, name: call.name, content: "{\"error\": \"Unknown tool.\"}"))
+                    outputs.append(ChatToolOutput(callID: call.id, content: "{\"error\": \"Unknown tool.\"}"))
                 }
             }
             items.append(.assistant(reply))

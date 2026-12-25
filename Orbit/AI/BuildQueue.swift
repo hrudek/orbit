@@ -47,7 +47,6 @@ enum BuildState: Equatable, Sendable {
 
 @MainActor
 protocol BuildObserver: AnyObject {
-    func buildProgressed(_ build: MiniAppBuild)
     func buildFinished(_ build: MiniAppBuild, manifest: MiniAppManifest)
     func buildFailed(_ build: MiniAppBuild, error: any Error)
     func buildHandedOff(_ build: MiniAppBuild)
@@ -341,7 +340,6 @@ final class BuildQueue {
             guard running < maxConcurrent else { break }
             running += 1
             build.state = .writing
-            build.observer?.buildProgressed(build)
             build.task = Task { [weak self] in await self?.run(build) }
         }
         persist()
@@ -380,7 +378,6 @@ final class BuildQueue {
                     guard build.attempt == attempt, build.state == .writing || build.state == .validating else { return }
                     build.state = generatorStep == .writing ? .writing : .validating
                     work.progress(build.state == .writing ? 0.1 : 0.6, build.state.title)
-                    build.observer?.buildProgressed(build)
                 }
             }
             guard build.attempt == attempt, build.state.isActive else { return }
@@ -390,7 +387,6 @@ final class BuildQueue {
             build.named(manifest)
             build.state = .dataAccess
             work.progress(0.8, BuildState.dataAccess.title)
-            build.observer?.buildProgressed(build)
             build.missingAccess = await missingAccess(manifest)
             guard build.attempt == attempt, build.state == .dataAccess else { return }
             build.state = .adding
