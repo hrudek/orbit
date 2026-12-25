@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Validator, type Schema } from "@cfworker/json-schema";
+import { parseTemplate } from "../expression.js";
 import { manifestSchema } from "../schema.js";
 import { assemblePackage } from "../package.js";
 import { titleMatch } from "../queries.js";
@@ -142,6 +143,15 @@ test("rejects a whitespace-only name like MiniAppValidator", () => {
   const manifest = hello();
   manifest.name = "  \t";
   assert.deepEqual(validateManifest(manifest), [{ path: "name", message: "must not be only whitespace" }]);
+});
+
+test("parses templates like TextTemplate.swift", () => {
+  assert.deepEqual(parseTemplate("{{x}} {a} {b:number}"), [
+    "{x} ", { key: "a", format: undefined }, " ", { key: "b", format: "number" },
+  ]);
+  assert.match(parseTemplate("{a") as string, /unclosed/);
+  assert.match(parseTemplate("a}") as string, /unmatched/);
+  assert.match(parseTemplate("{ }") as string, /empty/);
 });
 
 test("the skill's example is examples/hello-orbit.json as orbit.json", () => {
