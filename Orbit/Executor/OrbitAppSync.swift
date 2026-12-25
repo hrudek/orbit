@@ -30,10 +30,6 @@ struct ApprovingToolCaller: ExecutorToolCalling {
 struct OrbitAppTraits: Codable, Equatable, Sendable {
     var needsT3: Bool
 
-    init(needsT3: Bool) {
-        self.needsT3 = needsT3
-    }
-
     init(files: [ExecutorSourceFile]) {
         needsT3 = files.contains { file in
             if file.path == OrbitPackage.indexPath {
@@ -173,10 +169,9 @@ final class OrbitAppSyncer: Sendable {
     @discardableResult
     func install(_ app: ExecutorApp, version: String, organization: String? = nil) async throws -> OrbitInstalledApp {
         let source = try await apps.deployedSource(app: app.id, version: version)
-        var org = organization
-        if org == nil { org = try await apps.organization() }
+        let organization = if let organization { organization } else { try await apps.organization() }
         let installed = try store.install(source.files, as: OrbitInstall(
-            organization: org ?? "", executorAppID: app.id, slug: app.slug,
+            organization: organization, executorAppID: app.id, slug: app.slug,
             deploymentID: source.id, sourceCommit: source.sourceCommit))
         traits.set(OrbitAppTraits(files: source.files), for: installed.orbitID)
         return installed

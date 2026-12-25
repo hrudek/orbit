@@ -2,12 +2,11 @@ import EventKit
 import Foundation
 
 final class WebEventKitSystem: WebSystem, @unchecked Sendable {
-    private let store: EKEventStore
+    private let store = EKEventStore()
     private let appID: String
 
-    init(appID: String, store: EKEventStore = EKEventStore()) {
+    init(appID: String) {
         self.appID = appID
-        self.store = store
     }
 
     private func access(_ type: EKEntityType) async throws {

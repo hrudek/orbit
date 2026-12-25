@@ -125,18 +125,16 @@ final class OrbitPublisher: Sendable {
     let syncer: OrbitAppSyncer
     let operations: OrbitPublishStore
     private let download: @Sendable (URL) async throws -> String
-    private let now: @Sendable () -> Date
 
     static let namePrefix = "Orbit · "
     static let maxNameAttempts = 20
 
     init(apps: ExecutorAppsClient, syncer: OrbitAppSyncer, operations: OrbitPublishStore,
-         download: @escaping @Sendable (URL) async throws -> String, now: @escaping @Sendable () -> Date = { .now }) {
+         download: @escaping @Sendable (URL) async throws -> String) {
         self.apps = apps
         self.syncer = syncer
         self.operations = operations
         self.download = download
-        self.now = now
     }
 
     static func downloader(_ http: any HTTPClient) -> @Sendable (URL) async throws -> String {
@@ -152,7 +150,7 @@ final class OrbitPublisher: Sendable {
     func saveDraft(_ manifest: MiniAppManifest, orbitID: String?, base: OrbitEditBase? = nil,
                    organization: String?) throws -> OrbitPublishOperation {
         var operation = OrbitPublishOperation(id: UUID(), kind: orbitID == nil ? .create : .edit, stage: .draft, name: manifest.name,
-                                              manifest: manifest, orbitID: orbitID, createdAt: now())
+                                              manifest: manifest, orbitID: orbitID, createdAt: .now)
         operation.organization = organization
         if let orbitID {
             guard let installed = syncer.store.current(orbitID) else { throw OrbitPublishError.failed("The app is not installed.") }
