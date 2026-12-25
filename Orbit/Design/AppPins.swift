@@ -82,11 +82,6 @@ struct AppPins: Codable, Equatable, Sendable {
         ids(place).contains(ref)
     }
 
-    func miniApps(_ place: PinPlace, from apps: [MiniAppManifest]) -> [MiniAppManifest] {
-        let byID = Dictionary(apps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return ids(place).compactMap { $0.kind == .miniApp ? byID[$0.id] : nil }.filter { !$0.isWidgetOnly }
-    }
-
     mutating func removeWidgetOnly(_ apps: [MiniAppManifest]) {
         for app in apps where app.isWidgetOnly {
             remove(.miniApp(app.id))

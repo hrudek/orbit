@@ -319,12 +319,6 @@ private struct CardButtons<Primary: View, Cancel: View>: View {
     }
 }
 
-extension CardButtons where Cancel == EmptyView {
-    init(@ViewBuilder primary: () -> Primary) {
-        self.init(primary: primary) { EmptyView() }
-    }
-}
-
 private struct SourceLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 4) {

@@ -205,7 +205,7 @@ struct MiniAppGeneratorTests {
     @Test func systemPromptCarriesTheDocsTheSchemaAndTheDataKeys() throws {
         let prompt = MiniAppPrompt(formatDocument: try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8),
                                    schema: try AIFixtures.schema())
-        let system = prompt.system
+        let system = prompt.system(interactive: true)
         #expect(system.contains("# App format (formatVersion 1, revision 1.2)"))
         #expect(system.contains("\"$defs\""))
         for binding in DataCatalog.sourceKeys {

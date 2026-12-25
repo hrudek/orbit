@@ -133,7 +133,6 @@ struct WidgetOnlyTests {
         var pins = AppPins(dock: [.miniApp(widget.id), .miniApp(steps.id)], sidebar: [.miniApp(widget.id)])
         #expect(pins.apps(.dock, miniApps: [widget, steps], shortcuts: []) == [.miniApp(steps)])
         #expect(pins.apps(.sidebar, miniApps: [widget, steps], shortcuts: []).isEmpty)
-        #expect(pins.miniApps(.dock, from: [widget, steps]).map(\.id) == [steps.id])
         pins.removeWidgetOnly([widget, steps])
         #expect(pins == AppPins(dock: [.miniApp(steps.id)], sidebar: []))
         #expect(throws: PinError.widgetOnly) { try pins.pin(.miniApp(widget.id), to: .sidebar, miniApps: [widget, steps]) }

@@ -11,8 +11,6 @@ enum AIProviderKind: String, CaseIterable, Identifiable, Sendable {
 
     var id: Self { self }
 
-    static let remote: [AIProviderKind] = [.anthropic, .deepseek]
-
     var title: String {
         switch self {
         case .anthropic: "Anthropic"

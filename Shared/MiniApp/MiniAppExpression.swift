@@ -174,22 +174,6 @@ public struct MiniAppExpression: Codable, Hashable, Sendable {
         root.flatMap { Self.text(of: $0, in: context, as: format) }
     }
 
-    /// Every data key or state value the expression reads.
-    public var keys: [String] {
-        func keys(_ node: Node) -> [String] {
-            switch node {
-            case .literal: []
-            case .name(let name): name == "now" || name == "index" ? [] : [name]
-            case .call("has", let args): if case .literal(.text(let key)) = args[0], key != "now", key != "index" { [key] } else { [] }
-            case .negate(let operand), .not(let operand): keys(operand)
-            case .binary(_, let left, let right): keys(left) + keys(right)
-            case .conditional(let test, let then, let otherwise): keys(test) + keys(then) + keys(otherwise)
-            case .call(_, let args): args.flatMap(keys)
-            }
-        }
-        return root.map(keys) ?? []
-    }
-
     /// The text literals the expression can return as they are, such as both branches of a condition.
     public var resultTexts: [String] {
         func texts(_ node: Node) -> [String] {

@@ -94,16 +94,6 @@ public struct TextTemplate: Hashable, Sendable {
         }
     }
 
-    public var keys: [String] {
-        parts.flatMap { part -> [String] in
-            switch part {
-            case .literal: []
-            case .value(let key, _): [key]
-            case .expression(let expression, _): expression.keys
-            }
-        }
-    }
-
     /// How often the text changes with the clock alone.
     public var clock: MiniAppExpression.Clock {
         parts.map { part -> MiniAppExpression.Clock in

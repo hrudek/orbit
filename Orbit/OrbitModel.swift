@@ -133,10 +133,6 @@ final class OrbitModel {
         pins.apps(place, miniApps: miniApps, shortcuts: shortcuts)
     }
 
-    func shortcut(id: String) -> AppShortcut? {
-        shortcuts.first { $0.id == id }
-    }
-
     func saveShortcut(_ shortcut: AppShortcut, pin place: PinPlace? = nil) throws {
         try shortcutStore.save(shortcut)
         shortcuts = shortcutStore.all()

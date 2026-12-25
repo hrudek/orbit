@@ -206,12 +206,6 @@ extension LauncherApp {
     }
 }
 
-extension AppShortcut {
-    var tintColor: Color {
-        tint.color(tint: .accentColor)
-    }
-}
-
 struct OrbitSystemIcon: View {
     let symbol: String
     var size: CGFloat = 44
