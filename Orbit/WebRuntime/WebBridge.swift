@@ -285,7 +285,6 @@ extension WebDataSource {
 
 @MainActor
 final class WebBridge {
-    let app: MiniAppManifest
     let system: any WebSystem
     var confirm: @MainActor (WebConfirmation) async -> Bool
     var executor: @MainActor () -> WebExecutor? = { nil }
@@ -303,9 +302,8 @@ final class WebBridge {
         case close
     }
 
-    init(app: MiniAppManifest, system: any WebSystem, calendar: Calendar = .current,
+    init(system: any WebSystem, calendar: Calendar = .current,
          confirm: @escaping @MainActor (WebConfirmation) async -> Bool) {
-        self.app = app
         self.system = system
         self.calendar = calendar
         self.confirm = confirm

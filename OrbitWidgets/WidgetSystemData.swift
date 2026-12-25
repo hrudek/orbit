@@ -19,27 +19,27 @@ enum WidgetSystemData {
             .map { ($0.0, $0.1.forApp(manifest.id)) }
     }
 
-    private static func entries(for sources: Set<SystemDataKey.Source>, app: MiniAppManifest?, stored: DataSnapshot, at now: Date,
+    private static func entries(for sources: Set<SystemDataKey.Source>, app: MiniAppManifest, stored: DataSnapshot, at now: Date,
                                 calendars: CalendarSelection?) async -> [(Date, DataSnapshot)] {
         guard !sources.isEmpty else { return [(now, stored)] }
         let calendar = Calendar.autoupdatingCurrent
         let reader = EventKitReader()
         let window = DateInterval(start: calendar.startOfDay(for: now), duration: 3 * 86_400)
-        let queryWindow = CalendarQuery.window(for: app?.parsedQueries(CalendarQuery.self) ?? [], at: now, calendar: calendar)
+        let queryWindow = CalendarQuery.window(for: app.parsedQueries(CalendarQuery.self), at: now, calendar: calendar)
         var readWindow = !sources.isDisjoint(with: [.upcoming, .shifts]) ? ShiftData.window(at: now, calendar: calendar) : window
         if let queryWindow, queryWindow.end > readWindow.end { readWindow = queryWindow }
         let events = (!sources.isDisjoint(with: SystemDataKey.Source.calendarEvents) || queryWindow != nil) && EventKitReader.calendarAccess == .granted
             ? reader.events(in: readWindow, calendars: calendars) : nil
-        let reminderQueries = app?.parsedQueries(ReminderQuery.self) ?? []
+        let reminderQueries = app.parsedQueries(ReminderQuery.self)
         let reminders = (sources.contains(.reminders) || !reminderQueries.isEmpty) && EventKitReader.reminderAccess == .granted
             ? await reader.openReminders() : nil
         let completedSince = ReminderQuery.completedSince(for: reminderQueries, at: now, calendar: calendar)
         var completed: [ReminderItem] = []
         if reminders != nil, let completedSince { completed = await reader.completedReminders(since: completedSince) }
-        let executor = app?.parsedQueries(ExecutorQuery.self).isEmpty == false ? ExecutorQueryStore.shared.load() : nil
+        let executor = app.parsedQueries(ExecutorQuery.self).isEmpty ? nil : ExecutorQueryStore.shared.load()
         let battery = sources.contains(.battery) ? await MainActor.run { BatteryReader.current() } : nil
         // HealthKit cannot be read while the phone is locked; the queries then keep the values the app stored.
-        let healthQueries = HealthQueryRequest(app.map { [$0] } ?? [], at: now, calendar: calendar)
+        let healthQueries = HealthQueryRequest([app], at: now, calendar: calendar)
         let health = !healthQueries.isEmpty && HealthReader.isAvailable
             ? await HealthReader().queryInputs(for: healthQueries, now: now, calendar: calendar) : nil
         var cache = SystemDataCacheStore.shared.load()
@@ -61,7 +61,7 @@ enum WidgetSystemData {
             }
             if let reminders { points[.reminders] = ReminderData.points(reminders, at: date, calendar: calendar) }
             if let battery { points[.battery] = battery.points(at: now) }
-            if let app, sources.contains(.queries) {
+            if sources.contains(.queries) {
                 let inputs = QueryInputs(events: events, health: health, reminders: reminders.map { $0 + completed },
                                          completions: completions, birthdays: cache.birthdays, executor: executor)
                 let queries = MiniAppQueries.points(for: app, inputs: inputs, at: date, calendar: calendar, earlier: stored.points)

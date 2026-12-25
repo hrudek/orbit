@@ -73,10 +73,6 @@ struct AppShortcut: Codable, Hashable, Sendable, Identifiable {
         return isScheme(text) ? URL(string: "\(text.lowercased())://") : nil
     }
 
-    var scheme: String? {
-        url?.scheme?.lowercased()
-    }
-
     static func isScheme(_ text: String) -> Bool {
         guard let first = text.unicodeScalars.first, CharacterSet.letters.contains(first), first.isASCII else { return false }
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-.")

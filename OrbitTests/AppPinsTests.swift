@@ -50,7 +50,7 @@ struct AppPinsTests {
         try pins.pin(PinRef(kind: .shortcut, id: "steps"), to: .sidebar)
         try pins.pin(.miniApp("steps"), to: .sidebar)
         let apps = [try app("steps"), try app("water")]
-        #expect(pins.miniApps(.sidebar, from: apps).map(\.id) == ["water", "steps"])
+        #expect(pins.apps(.sidebar, miniApps: apps, shortcuts: []).map(\.ref.id) == ["water", "steps"])
     }
 
     @Test func pinChangesSayWhatMovedWhere() {

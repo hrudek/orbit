@@ -48,7 +48,6 @@ struct AppShortcutTests {
         #expect(AppShortcut.link("1x://") == nil)
         let run = AppShortcut(id: "a", name: "A", target: .shortcut("Open T3 & Co"))
         #expect(run.url?.absoluteString == "shortcuts://run-shortcut?name=Open%20T3%20%26%20Co")
-        #expect(run.scheme == "shortcuts")
     }
 
     @Test func icons() {
@@ -85,8 +84,7 @@ struct ShortcutStoreTests {
         var renamed = t3
         renamed.name = "Code"
         try store.save(renamed)
-        #expect(store.all().map(\.name) == ["Bank", "Code"])
-        #expect(store.shortcut(id: "bank")?.target == .shortcut("Open Bank"))
+        #expect(store.all() == [run, renamed])
         try store.delete(id: "bank")
         #expect(store.all() == [renamed])
     }

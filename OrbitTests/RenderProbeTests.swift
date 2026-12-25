@@ -123,7 +123,7 @@ struct RenderProbeTests {
     }
 
     @MainActor @Test func probeDataIsGrantedAndEmpty() async throws {
-        let bridge = WebBridge(app: try WebRuntimeTests.agenda(), system: ProbeWebSystem()) { _ in false }
+        let bridge = WebBridge(system: ProbeWebSystem()) { _ in false }
         let reminders = try await WebRuntimeTests.reply(bridge, "data.get", ["source": "reminders"]).get()
         #expect(reminders["access"]?.string == "granted")
         #expect(reminders["items"]?.array == [])

@@ -147,8 +147,8 @@ struct WebRuntimeTests {
             ])
     }
 
-    static func bridge(_ system: FakeWebSystem, confirm: @escaping @MainActor (WebConfirmation) async -> Bool = { _ in true }) throws -> WebBridge {
-        let bridge = WebBridge(app: try agenda(), system: system, calendar: berlin, confirm: confirm)
+    static func bridge(_ system: FakeWebSystem, confirm: @escaping @MainActor (WebConfirmation) async -> Bool = { _ in true }) -> WebBridge {
+        let bridge = WebBridge(system: system, calendar: berlin, confirm: confirm)
         bridge.now = { now }
         return bridge
     }
@@ -221,7 +221,7 @@ struct WebRuntimeTests {
     }
 
     @Test func healthReadsOrbitsValuesAndAsksThroughOrbit() async throws {
-        let bridge = try Self.bridge(Self.system())
+        let bridge = Self.bridge(Self.system())
         let health = FakeWebHealth()
         health.points = [
             "health.steps.today": DataPoint(.number(6_843), updatedAt: Self.now),
@@ -256,7 +256,7 @@ struct WebRuntimeTests {
         #expect(snapshot.points["health.steps.today"] != nil)
         #expect(snapshot.replace(covered, with: ["health.heartRate.latest": DataPoint(.number(64), updatedAt: Self.now)]).isEmpty)
 
-        let bridge = try Self.bridge(Self.system())
+        let bridge = Self.bridge(Self.system())
         let health = FakeWebHealth()
         health.points = snapshot.points
         bridge.health = { health }
@@ -278,7 +278,7 @@ struct WebRuntimeTests {
     }
 
     @Test func healthWithoutHealthKitIsUnavailableNotAnError() async throws {
-        let bridge = try Self.bridge(Self.system())
+        let bridge = Self.bridge(Self.system())
         let reply = try await Self.reply(bridge, "data.get", ["source": "health", "keys": ["health.steps.today"]]).get()
         #expect(reply["access"] == "unavailable")
         #expect(reply["values"]?["health.steps.today"] == .null)
@@ -286,7 +286,7 @@ struct WebRuntimeTests {
     }
 
     @Test func remindersComeWhole() async throws {
-        let bridge = try Self.bridge(Self.system())
+        let bridge = Self.bridge(Self.system())
         let value = try await Self.reply(bridge, "data.get", ["source": "reminders"]).get()
         #expect(value["access"] == .string("granted"))
         #expect(value["counts"] == .object(["open": .double(3), "today": .double(2), "overdue": .double(1)]))
@@ -303,7 +303,7 @@ struct WebRuntimeTests {
     }
 
     @Test func calendarReadsARange() async throws {
-        let bridge = try Self.bridge(Self.system())
+        let bridge = Self.bridge(Self.system())
         let week = try await Self.reply(bridge, "data.get", ["source": "calendar"]).get()
         #expect(week["today"] == .object(["count": .double(1), "remaining": .double(1)]))
         #expect(week["freeUntil"] == .string("2026-12-14T11:00:00+01:00"))
@@ -323,7 +323,7 @@ struct WebRuntimeTests {
     @Test func withoutAccessReadsAreEmptyAndWritesReject() async throws {
         let system = Self.system()
         await system.deny()
-        let bridge = try Self.bridge(system)
+        let bridge = Self.bridge(system)
         let value = try await Self.reply(bridge, "data.get", ["source": "reminders"]).get()
         #expect(value["access"] == .string("denied"))
         #expect(value["counts"]?["open"] == .null)
@@ -338,7 +338,7 @@ struct WebRuntimeTests {
     @Test func writesRunAtOnce() async throws {
         let system = Self.system()
         let answers = Answers()
-        let bridge = try Self.bridge(system) { answers.questions.append($0); return true }
+        let bridge = Self.bridge(system) { answers.questions.append($0); return true }
         let done = try await Self.reply(bridge, "reminders.update", ["id": "a", "patch": ["completed": true]]).get()
         #expect(done["completed"] == .bool(true))
         let created = try await Self.reply(bridge, "reminders.create", ["title": "Bread", "due": "2026-12-15", "priority": 5]).get()
@@ -359,7 +359,7 @@ struct WebRuntimeTests {
         let system = Self.system()
         let answers = Answers()
         answers.answer = false
-        let bridge = try Self.bridge(system) { answers.questions.append($0); return answers.answer }
+        let bridge = Self.bridge(system) { answers.questions.append($0); return answers.answer }
         guard case .failure(let error) = await Self.reply(bridge, "reminders.delete", ["id": "a"]) else {
             Issue.record("deleted without a yes")
             return
@@ -376,7 +376,7 @@ struct WebRuntimeTests {
     }
 
     @Test func callsAreRateLimited() async throws {
-        let bridge = try Self.bridge(Self.system())
+        let bridge = Self.bridge(Self.system())
         let clock = Clock()
         bridge.now = { clock.now }
         for _ in 0..<60 {
@@ -706,7 +706,7 @@ struct WebRuntimeTests {
             }
             #expect(error.code == .invalidParams)
         }
-        let bridge = try Self.bridge(Self.system())
+        let bridge = Self.bridge(Self.system())
         #expect(await bridge.handle(Self.message(["method": "haptic", "params": ["style": "success"]])) == .success(.haptic(.success)))
         let script = WebAppDocument.bootstrapScript(app: try Self.agenda(), theme: WebAppTheme(
             dark: false, tint: "#000", background: "#fff", surface: "#fff", text: "#000", secondary: "#888", radius: 12, fontSize: 17,
@@ -790,7 +790,7 @@ struct WebRuntimeTests {
     }
 
     @Test func executorReachesAppTools() async throws {
-        let bridge = try Self.bridge(Self.system())
+        let bridge = Self.bridge(Self.system())
         let (caller, browser, access, _) = Self.executor([.value(["messages": [["id": "m1"]]])])
         bridge.executor = { access }
         let value = try await Self.reply(bridge, "executor.call", ["path": "tools.gmail.listMessages", "input": ["max": 5]]).get()
@@ -806,7 +806,7 @@ struct WebRuntimeTests {
 
     @Test func executorApprovalsAskTheUser() async throws {
         let approval = ExecutorApproval(requestID: "r1", message: "Send an e-mail?")
-        let bridge = try Self.bridge(Self.system())
+        let bridge = Self.bridge(Self.system())
         let (caller, _, access, asked) = Self.executor([.approvalRequired(approval), .value(["sent": true])])
         bridge.executor = { access }
         #expect(try await Self.reply(bridge, "executor.call", ["path": "tools.gmail.send", "input": [:]]).get() == ["sent": true])
@@ -824,7 +824,7 @@ struct WebRuntimeTests {
     }
 
     @Test func executorFailuresAreUnavailable() async throws {
-        let bridge = try Self.bridge(Self.system())
+        let bridge = Self.bridge(Self.system())
         guard case .failure(let offline) = await Self.reply(bridge, "executor.search", ["query": "gmail"]) else {
             Issue.record("answered without Executor")
             return

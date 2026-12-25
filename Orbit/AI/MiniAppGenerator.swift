@@ -132,10 +132,6 @@ struct MiniAppPrompt: Sendable {
                              schema: try JSONValue.decode(Data(contentsOf: schemaURL)))
     }
 
-    var system: String {
-        system(interactive: true)
-    }
-
     func system(format: MiniAppFormat, interactive: Bool) -> String {
         switch format {
         case .layout: system(interactive: interactive)

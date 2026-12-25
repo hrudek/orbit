@@ -12,7 +12,6 @@ struct SettingsScreen: View {
     @State private var photoError: String?
     @State private var loadingPhoto = false
     @State private var device = DeviceInfo.current
-    @Environment(\.orbitTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.orbitSystemColumn) private var hasSystemColumn
     private let photo = WallpaperPhoto.shared

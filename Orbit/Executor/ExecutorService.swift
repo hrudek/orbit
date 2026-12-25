@@ -274,11 +274,11 @@ final class ExecutorService {
         return tools
     }
 
-    private func report(_ error: any Error, prefix: String? = nil) {
+    private func report(_ error: any Error) {
         if error as? ExecutorError == .unauthorized {
             needsSignIn = true
         }
-        lastError = [prefix, Self.message(for: error)].compactMap { $0 }.joined(separator: " ")
+        lastError = Self.message(for: error)
         OrbitLog(source: .app, category: "executor").error(String(describing: error))
     }
 

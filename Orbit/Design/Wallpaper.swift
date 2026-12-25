@@ -10,10 +10,9 @@ final class WallpaperPhoto {
     static let shared = WallpaperPhoto()
 
     private(set) var image: UIImage?
-    @ObservationIgnored private let store: WallpaperPhotoStore
+    @ObservationIgnored private let store = WallpaperPhotoStore.standard
 
-    init(store: WallpaperPhotoStore = .standard) {
-        self.store = store
+    init() {
         image = store.load().flatMap(UIImage.init(data:))
     }
 

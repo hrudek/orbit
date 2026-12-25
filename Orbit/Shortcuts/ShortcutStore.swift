@@ -50,10 +50,6 @@ struct ShortcutStore: Sendable {
         }
     }
 
-    func shortcut(id: String) -> AppShortcut? {
-        all().first { $0.id == id }
-    }
-
     func save(_ shortcut: AppShortcut) throws {
         var shortcuts = all()
         if let index = shortcuts.firstIndex(where: { $0.id == shortcut.id }) {

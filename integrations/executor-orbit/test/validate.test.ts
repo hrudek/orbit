@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Validator, type Schema } from "@cfworker/json-schema";
+import { parseTemplate } from "../expression.js";
 import { manifestSchema } from "../schema.js";
 import { assemblePackage } from "../package.js";
 import { titleMatch } from "../queries.js";
-import { hasDocumentTag, maxWebHtmlBytes, templateKeys, validateManifest } from "../validate.js";
+import { hasDocumentTag, maxWebHtmlBytes, validateManifest } from "../validate.js";
 
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const hello = () => read("examples/hello-orbit.json");
@@ -145,10 +146,12 @@ test("rejects a whitespace-only name like MiniAppValidator", () => {
 });
 
 test("parses templates like TextTemplate.swift", () => {
-  assert.deepEqual(templateKeys("{{x}} {a} {b:number}"), ["a", "b"]);
-  assert.match(templateKeys("{a") as string, /unclosed/);
-  assert.match(templateKeys("a}") as string, /unmatched/);
-  assert.match(templateKeys("{ }") as string, /empty/);
+  assert.deepEqual(parseTemplate("{{x}} {a} {b:number}"), [
+    "{x} ", { key: "a", format: undefined }, " ", { key: "b", format: "number" },
+  ]);
+  assert.match(parseTemplate("{a") as string, /unclosed/);
+  assert.match(parseTemplate("a}") as string, /unmatched/);
+  assert.match(parseTemplate("{ }") as string, /empty/);
 });
 
 test("the skill's example is examples/hello-orbit.json as orbit.json", () => {

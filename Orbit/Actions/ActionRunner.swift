@@ -60,8 +60,8 @@ final class ActionRunner {
     private var states: [String: MiniAppStateRecord] = [:]
 
     @ObservationIgnored let grants: ActionGrantStore
-    @ObservationIgnored let journal: ActionJournal
-    @ObservationIgnored private let stateStore: MiniAppStateStore
+    @ObservationIgnored let journal = ActionJournal.shared
+    @ObservationIgnored private let stateStore = MiniAppStateStore.shared
     @ObservationIgnored private let performer: any ActionPerforming
     @ObservationIgnored private let demoMode: Bool
     @ObservationIgnored private var limiter = ActionRateLimiter()
@@ -70,12 +70,9 @@ final class ActionRunner {
     @ObservationIgnored var healthWritten: (ActionSpec, [String: ActionValue]) -> Void = { _, _ in }
     @ObservationIgnored var stateChanged: (String) -> Void = { _ in }
 
-    init(demoMode: Bool, grants: ActionGrantStore = ActionGrantStore(), journal: ActionJournal = .shared,
-         stateStore: MiniAppStateStore = .shared) {
+    init(demoMode: Bool) {
         self.demoMode = demoMode
-        self.grants = demoMode ? ActionGrantStore(defaults: UserDefaults(suiteName: "orbit.demo.grants") ?? .standard) : grants
-        self.journal = journal
-        self.stateStore = stateStore
+        grants = demoMode ? ActionGrantStore(defaults: UserDefaults(suiteName: "orbit.demo.grants") ?? .standard) : ActionGrantStore()
         performer = demoMode ? DemoActionPerformer() : LiveActionPerformer()
     }
 

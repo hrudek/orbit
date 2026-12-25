@@ -368,7 +368,7 @@ struct ChatWireTests {
     let request = ChatModelRequest(system: "S", context: "C", items: [
         .user("How many steps?"),
         .assistant(ChatModelReply(text: "", calls: [ChatToolCall(id: "c1", name: "read_data", arguments: ["keys": ["health.steps.today"]])])),
-        .toolOutputs([ChatToolOutput(callID: "c1", name: "read_data", content: "{}")]),
+        .toolOutputs([ChatToolOutput(callID: "c1", content: "{}")]),
     ], tools: ChatPrompt.tools)
 
     @Test func anthropic() throws {

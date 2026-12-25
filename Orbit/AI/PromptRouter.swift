@@ -270,8 +270,6 @@ struct PromptWords {
             }
     }
 
-    var phrase: String { " " + all.joined(separator: " ") + " " }
-
     func phraseStart(_ phrases: [String]) -> Int? {
         phrases.compactMap { phraseIndex($0.replacingOccurrences(of: "mini app", with: "miniapp")) }.min()
     }

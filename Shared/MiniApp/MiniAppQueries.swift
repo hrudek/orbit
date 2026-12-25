@@ -314,10 +314,6 @@ public enum MiniAppQueries {
         }
     }
 
-    public static func storedKey(_ key: String, app: String) -> String {
-        storedPrefix + app + "." + key.dropFirst(prefix.count)
-    }
-
     /// The app whose query value a snapshot key holds.
     public static func app(ofStoredKey key: String) -> String? {
         guard key.hasPrefix(storedPrefix) else { return nil }

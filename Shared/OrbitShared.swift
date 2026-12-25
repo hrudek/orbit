@@ -4,10 +4,6 @@ public enum OrbitShared {
     public static let appGroup = "group.dev.rudek.orbit"
     public static let urlScheme = "orbit"
 
-    public static var defaults: UserDefaults? {
-        UserDefaults(suiteName: appGroup)
-    }
-
     // Unsigned simulator builds have no App Group; they fall back to Application Support.
     public static var containerURL: URL {
         #if canImport(Darwin)

@@ -17,16 +17,6 @@ enum OrbitWallpaper: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var summary: String {
-        switch self {
-        case .bergsee: "Lake and mountains at dusk and blue hour"
-        case .orbit: "Ringed planet and moon, like the app icon"
-        case .dunes: "Dunes at golden hour, moonlit at night"
-        case .coast: "Sea cliff with a sun or moon path"
-        case .aurora: "Pastel by day, northern lights at night"
-        }
-    }
-
     func assetName(display: WallpaperDisplay, night: Bool) -> String {
         "wallpaper-\(rawValue)-\(display.rawValue)-\(night ? "night" : "light")"
     }
