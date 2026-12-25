@@ -64,10 +64,6 @@ struct ExecutorDeployedSource: Equatable, Sendable {
     var files: [ExecutorSourceFile]
 }
 
-struct ExecutorCommitResult: Equatable, Sendable {
-    var commit: String
-}
-
 struct ExecutorDeployResult: Equatable, Sendable {
     var app: ExecutorApp
     var version: String
@@ -145,12 +141,12 @@ actor ExecutorAppsClient {
                                       files: try ExecutorSourceFile.files(value["files"]))
     }
 
-    func commit(app: String, expected: String, files: [ExecutorSourceFile], message: String) async throws -> ExecutorCommitResult {
+    func commit(app: String, expected: String, files: [ExecutorSourceFile], message: String) async throws -> String {
         let value = try await value(Tool.commit, input: merged(try await appPath(app), ["body": [
             "expected": .string(expected), "files": .array(files.map(\.json)), "message": .string(message),
         ]]))
         guard let commit = value["revision"]?["commit"]?.string else { throw ExecutorError.unreadableResponse("commit without revision") }
-        return ExecutorCommitResult(commit: commit)
+        return commit
     }
 
     func deploy(app: String, files: [ExecutorSourceFile]) async throws -> ExecutorDeployResult {

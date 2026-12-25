@@ -72,8 +72,7 @@ struct ExecutorAppsClientTests {
         ])
         let client = ExecutorAppsClient(client: executor, organization: "hrudek")
         let files: [ExecutorSourceFile] = [.text(path: "index.ts", content: "x")]
-        #expect(try await client.commit(app: Self.appID, expected: "c0", files: files, message: "Edit")
-                == ExecutorCommitResult(commit: Self.commit))
+        #expect(try await client.commit(app: Self.appID, expected: "c0", files: files, message: "Edit") == Self.commit)
         let deployed = try await client.deploy(app: Self.appID, commit: Self.commit)
         #expect(deployed.version == "dpl_3")
         #expect(try await client.deploy(app: Self.appID, files: files).version == "dpl_3")

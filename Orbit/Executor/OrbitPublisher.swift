@@ -440,8 +440,7 @@ final class OrbitPublisher: Sendable {
         }
         operation.stage = .commitSent
         try save(operation)
-        let result = try await apps.commit(app: app, expected: base, files: operation.sourceFiles, message: "Orbit: \(operation.name)")
-        operation.commit = result.commit
+        operation.commit = try await apps.commit(app: app, expected: base, files: operation.sourceFiles, message: "Orbit: \(operation.name)")
         operation.stage = .committed
         try save(operation)
     }
