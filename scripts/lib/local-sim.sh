@@ -29,14 +29,32 @@ require_tools() {
   done
 }
 
+# Prints "PID: command" of a process that holds the simulator lock, or nothing when none can be read. /proc/locks is no
+# help: it names the process that took the lock, which can be gone while a child still holds it.
+sim_lock_holder() {
+  local fd pid command
+  while IFS= read -r fd; do
+    pid=${fd#/proc/}
+    pid=${pid%%/*}
+    grep -qs '^lock:.*FLOCK' "/proc/$pid/fdinfo/${fd##*/}" || continue
+    command=$(tr '\0\n' '  ' 2>/dev/null < "/proc/$pid/cmdline" | cut -c1-200) || continue
+    [[ -n "$command" ]] || continue
+    echo "$pid: ${command% }"
+    return
+  done < <(find -L /proc/[0-9]*/fd -maxdepth 1 -samefile "$lock" 2>/dev/null | sort -t / -k 3n)
+}
+
 # Runs the script again with its arguments under the simulator lock, unless this run holds it already. Builds and
 # simulators share the machine's memory with the other local jobs, so they take turns. flock -o keeps the lock out
 # of the processes the script starts, so a device that stays booted does not hold it.
 hold_sim_lock() {
-  local status=0
+  local status=0 holder
   if [[ -z "${ORBIT_SIM_LOCKED_SINCE:-}" ]]; then
     mkdir -p "$(dirname "$lock")"
-    flock -n "$lock" true || echo "Waiting for another simulator job ($lock)"
+    if ! flock -n "$lock" true; then
+      holder=$(sim_lock_holder || true)
+      echo "Waiting for another simulator job ($lock)${holder:+, held by PID $holder}"
+    fi
     OUT=$out ORBIT_SIM_LOCKED_SINCE=$(date +%s) flock -o -w 2700 -E 75 "$lock" bash "$script" "$@" || status=$?
     (( status != 75 )) || echo "Another simulator job still holds $lock after 45 minutes" >&2
     exit "$status"
