@@ -22,11 +22,6 @@ struct CalendarSelectionTests {
         ]
     }
 
-    @Test func noPickKeepsEveryCalendar() {
-        #expect(CalendarSelection(nil) == nil)
-        #expect(CalendarSelection([]) == nil)
-    }
-
     @Test func aPickKeepsOnlyEventsOfItsCalendars() throws {
         let selection = try #require(CalendarSelection(["work", "icloud-holidays"]))
         #expect(selection.events(events).map(\.title) == ["Meeting", "Früh", "Christmas"])

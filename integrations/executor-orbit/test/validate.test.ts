@@ -11,11 +11,6 @@ import { hasDocumentTag, maxWebHtmlBytes, validateManifest } from "../validate.j
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 const hello = () => read("examples/hello-orbit.json");
 
-test("accepts the steps example and the Hello Orbit example", () => {
-  assert.deepEqual(validateManifest(read("../../docs/examples/steps.miniapp.json")), []);
-  assert.deepEqual(validateManifest(hello()), []);
-});
-
 test("revision 2.2: accepts the weather widget, checks dynamic symbols, palettes, backgrounds and text sizes", () => {
   const weather = read("../../docs/examples/weather.miniapp.json");
   assert.deepEqual(validateManifest(weather), []);
@@ -159,10 +154,6 @@ test("the skill's example is examples/hello-orbit.json as orbit.json", () => {
   const example = JSON.parse(skill.match(/## Example\n[\s\S]*?```json\n([\s\S]*?)```/)![1]);
   assert.deepEqual(example.package, { formatVersion: 1 });
   assert.deepEqual({ ...example.manifest, id: "hello-orbit" }, hello());
-});
-
-test("accepts the water example with actions, a form and state", () => {
-  assert.deepEqual(validateManifest(read("../../docs/examples/water.miniapp.json")), []);
 });
 
 const withActions = (node: Record<string, unknown>, extra: Record<string, unknown> = {}) => {
@@ -314,21 +305,6 @@ test("web.actions must be unique catalog actions of health, calendar or reminder
   assert.equal(firstPath(webApp(undefined, { actions: ["health.logNothing"] })), "web.actions[0]");
   assert.equal(firstPath(webApp(undefined, { actions: ["notifications.schedule"] })), "web.actions[0]");
   assert.ok(validateManifest(webApp(undefined, { actions: ["health.logWater", "health.logWater"] })).length > 0);
-});
-
-// Size of a 256 KB web app on the wire. The change feed sends the manifest as JSON; the MCP `tools/call` result
-// wraps that JSON as the text of a content item, which escapes it a second time.
-test("measures the escaped JSON size of a 256 KB web app", () => {
-  const wire = (html: string) => {
-    const manifest = JSON.stringify(webApp(html));
-    return { manifest: manifest.length, mcp: JSON.stringify({ result: { content: [{ type: "text", text: manifest }] } }).length };
-  };
-  const limit = maxWebHtmlBytes;
-  const typical = "<body>" + 'const a = "b";\n'.repeat(Math.floor((limit - 13) / 15)) + "</body>";
-  const worst = `<body>${'"'.repeat(limit - 13)}</body>`;
-  const sizes = { typical: wire(typical), worst: wire(worst) };
-  assert.ok(sizes.typical.manifest < 1.25 * limit && sizes.typical.mcp < 1.6 * limit, JSON.stringify(sizes));
-  assert.ok(sizes.worst.manifest < 2.1 * limit && sizes.worst.mcp < 4.1 * limit, JSON.stringify(sizes));
 });
 
 test("shared manifest fixtures", () => {

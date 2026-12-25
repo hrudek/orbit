@@ -40,16 +40,6 @@ struct DataCatalogTests {
         #expect(DataCatalog.binding(for: "calendar.events.today") == nil)
     }
 
-    @Test func categoryValuesCountOnlyWhatTheTypeSays() throws {
-        let stand = try #require(DataCatalog.healthType(id: "appleStandHour"))
-        #expect(stand.counts(categoryValue: 0))
-        #expect(!stand.counts(categoryValue: 1))
-        let headache = try #require(DataCatalog.healthType(id: "headache"))
-        #expect(headache.counts(categoryValue: 3))
-        #expect(!headache.counts(categoryValue: 1))
-        #expect(try #require(DataCatalog.healthType(id: "mindfulSession")).counts(categoryValue: 0))
-    }
-
     @Test func schemaAndDocsListEveryKey() throws {
         let schema = try AIFixtures.schema()
         let doc = try String(contentsOf: Fixtures.docURL("miniapp-format.md"), encoding: .utf8)

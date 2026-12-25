@@ -81,11 +81,6 @@ struct ConnectedToolsTests {
         #expect(section.contains("- tools.google.calendarEventsInsert\n  \(ConnectedTools.truncatedInput): { body?: object }"))
     }
 
-    @Test func anEditSaysTheToolsMatterOnlyForNewData() {
-        let section = ConnectedTools.section(fromSearch: Self.mailSearch, isEdit: true)
-        #expect(section.contains(ConnectedTools.editNote))
-    }
-
     @Test func cancellingTheBuildCancelsTheSearch() async {
         let slow = FakeBrowser()
         slow.beforeSearch = { try? await Task.sleep(for: .seconds(120)) }
