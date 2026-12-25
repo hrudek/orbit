@@ -119,8 +119,8 @@ scripts, styles and data over https (Orbit allows the network). `web.actions` ma
 (`versionOne`), so version 1 issues stay as before (`test/v1-issues.golden.json`); version 1 may not carry
 `web`. The shared fixtures in `docs/fixtures/manifests` run in both test suites. [`examples/web-hello.json`](examples/web-hello.json) is a minimal web app.
 
-On the wire a 256 KB page grows with JSON escaping (measured in `test/validate.test.ts`): typical code about
-1.2× in the manifest and 1.5× in an MCP `tools/call` result (escaped twice); worst case, all quotes, 2× and 4×.
+On the wire a 256 KB page grows with JSON escaping: typical code about 1.2× in the manifest and 1.5× in an MCP
+`tools/call` result (escaped twice); a page of only quotes, 2× and 4×.
 
 The schema has one source, `docs/miniapp.schema.json`. [`schema.ts`](schema.ts) is generated from
 it, and the data keys, formats and component types the validator uses are read from it. The data
