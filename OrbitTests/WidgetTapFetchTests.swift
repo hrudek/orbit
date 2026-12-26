@@ -88,13 +88,18 @@ struct WidgetTapFetchTests {
         fake.beforeCall = { await gate.wait() }
         let provider = provider([app], fake)
         var reloads = 0
+        let backgroundTimeEnded = Gate()
+        var held = 0
         provider.queriesFetched = { reloads += 1 }
-        let fetch = try #require(provider.tapFetch(of: app))
-        await fetch.wait(atMost: .milliseconds(20))
-        #expect(reloads == 0)
+        provider.holdBackgroundTime = {
+            held += 1
+            return { held -= 1; Task { await backgroundTimeEnded.open() } }
+        }
+        await provider.widgetTapped(app, wait: .milliseconds(20))
+        #expect(reloads == 0 && held == 1)
         await gate.open()
-        await fetch.wait(atMost: .seconds(600))
-        #expect(reloads == 1)
+        await backgroundTimeEnded.wait()
+        #expect(reloads == 1 && held == 0)
         #expect(try subject(app) == .text("New"))
     }
 
