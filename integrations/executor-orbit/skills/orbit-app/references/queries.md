@@ -110,7 +110,8 @@ Sleep of the last 7 nights as rings:
 ## Executor
 
 `"source": "executor"` shows an Executor tool's result. The app fetches it at most every `refreshMinutes` (when
-it opens, while open, in the background as iOS allows) and keeps it: widgets show the last result offline.
+it opens, while open, in the background as iOS allows) and keeps it: widgets show the last result offline. A tap that
+refreshes a Home Screen widget fetches all of its app's executor queries at once; keep their tools fast, a tool gets about 8 seconds.
 
 - `path` (required): `tools.<app>.<tool>` or `tools["<app>"].<tool>`, not `tools.executor.*`.
 - `input` (default `{}`): the tool's input as `search` shows it, fixed, ≤ 4096 bytes. Tools of MCP-backed apps

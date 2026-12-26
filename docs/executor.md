@@ -31,6 +31,24 @@ resumes only after the owner taps "Approved, continue". Orbit continues with `re
 repeats the original call. If the refresh token is rejected (`invalid_grant`), Executor shows
 "Not connected – sign in again".
 
+## Queries
+
+`ExecutorQueryFetcher` fetches the apps' `"source": "executor"` queries when they are due: when Orbit opens, while it is
+open, and in a background task. Widgets read the stored results.
+
+A refreshing tap on a Home Screen widget of an app with such queries runs `RefreshQueriesIntent`. Its
+`allowedExecutionTargets` is `.main`, so iOS runs it in Orbit's process, in the background, where the sign-in is
+and only one process ever refreshes the tokens. The intent:
+
+1. flips the `tapToggle` flag, if the app has one, and reloads the widgets;
+2. fetches all executor queries of that app, due or not, with 8 seconds per query. A token refresh is
+   never cut off, because that could lose the new refresh token, so a fetch that needs one can take longer. Taps during the fetch flip the flag and join it;
+3. returns after the fetch, or after 3 seconds at the latest. iOS always reloads the widget then; a slower fetch goes on
+   in background time and reloads the widgets when it is done.
+
+A failed fetch keeps the last values, sets `error` and does not postpone the next regular fetch. Widgets of apps
+without executor queries refresh in the extension and never start Orbit.
+
 ## Apps in Executor
 
 An Orbit app is an Executor app named `Orbit · <Name>` whose slug starts with `orbit-` and whose source has
