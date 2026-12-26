@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         QueryRefreshTask.register()
-        RefreshQueriesIntent.fetch = { await OrbitModel.shared.widgetTapped($0) }
+        RefreshQueriesIntent.fetch = { await OrbitModel.shared.systemData.widgetTapped($0) }
         OrbitModel.shared.launched()
         MetricKitCollector.shared.start()
         return true

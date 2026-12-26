@@ -33,6 +33,8 @@ final class SystemDataProvider {
     var executorQueries: ExecutorQueryFetcher?
     /// After executor query results changed and were published.
     var queriesFetched: () -> Void = {}
+    /// Keeps the app running in the background until the returned closure is called.
+    var holdBackgroundTime: () -> @MainActor () -> Void = { {} }
 
     let readers: any SystemDataReading
     private let weather: WeatherClient
@@ -55,6 +57,9 @@ final class SystemDataProvider {
     static let refreshInterval: TimeInterval = 5 * 60
     /// How long a tapped widget's queries may take.
     static let tapFetchTimeout: Duration = .seconds(8)
+    /// How long a tap waits for its fetch. The widget may not redraw before the tap's intent returns, so a slower fetch
+    /// goes on in the background and reloads the widgets once it is done.
+    static let tapWait: Duration = .seconds(3)
 
     init(readers: any SystemDataReading, weather: WeatherClient = WeatherClient(), cacheStore: SystemDataCacheStore = .shared,
          calendar: Calendar = .autoupdatingCurrent, clock: @escaping () -> Date = { .now }) {
@@ -102,6 +107,16 @@ final class SystemDataProvider {
         guard let executorQueries, await executorQueries.fetch(apps()) else { return }
         recompute()
         queriesFetched()
+    }
+
+    func widgetTapped(_ app: MiniAppManifest, wait: Duration = tapWait) async {
+        guard let fetch = tapFetch(of: app) else { return }
+        let end = holdBackgroundTime()
+        Task {
+            await fetch.value
+            end()
+        }
+        await fetch.wait(atMost: wait)
     }
 
     /// Fetches the executor queries of the app whose widget was tapped, due or not, and publishes what changed. A tap

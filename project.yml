@@ -154,6 +154,7 @@ targets:
       - OrbitTests/PermissionMappingTests.swift
       - OrbitTests/MiniAppRendererTests.swift
       - OrbitTests/ReminderEventKitTests.swift
+      - OrbitTests/RefreshQueriesIntentTests.swift
       - Shared
       - Orbit/Navigation.swift
       - Orbit/Design/Appearance.swift
