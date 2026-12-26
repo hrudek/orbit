@@ -80,9 +80,9 @@ public struct MiniAppManifest: Codable, Hashable, Sendable, Identifiable {
         try JSONDecoder().decode(MiniAppManifest.self, from: data)
     }
 
-    public func encoded() throws -> Data {
+    public func encoded(pretty: Bool = true) throws -> Data {
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.outputFormatting = pretty ? [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes] : [.sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(self)
     }
 }
