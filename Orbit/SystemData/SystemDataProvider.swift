@@ -33,6 +33,8 @@ final class SystemDataProvider {
     var executorQueries: ExecutorQueryFetcher?
     /// After executor query results changed and were published.
     var queriesFetched: () -> Void = {}
+    /// Keeps the app running in the background until the returned closure is called.
+    var holdBackgroundTime: () -> @MainActor () -> Void = { {} }
 
     let readers: any SystemDataReading
     private let weather: WeatherClient
@@ -46,12 +48,18 @@ final class SystemDataProvider {
     private var published: [SystemDataKey.Source: [String: DataPoint]] = [:]
     private var ticker: Task<Void, Never>?
     private var lastRefresh: Date?
+    private var tapFetches: [String: Task<Void, Never>] = [:]
     /// The inputs read in this process; until then, such as in a background launch, their stored values stay.
     private var read: Set<Permission> = []
 
     static let placeDistance: Double = 500
     static let placeLifetime: TimeInterval = 60 * 60
     static let refreshInterval: TimeInterval = 5 * 60
+    /// How long a tapped widget's queries may take.
+    static let tapFetchTimeout: Duration = .seconds(8)
+    /// How long a tap waits for its fetch. The widget may not redraw before the tap's intent returns, so a slower fetch
+    /// goes on in the background and reloads the widgets once it is done.
+    static let tapWait: Duration = .seconds(3)
 
     init(readers: any SystemDataReading, weather: WeatherClient = WeatherClient(), cacheStore: SystemDataCacheStore = .shared,
          calendar: Calendar = .autoupdatingCurrent, clock: @escaping () -> Date = { .now }) {
@@ -99,6 +107,32 @@ final class SystemDataProvider {
         guard let executorQueries, await executorQueries.fetch(apps()) else { return }
         recompute()
         queriesFetched()
+    }
+
+    func widgetTapped(_ app: MiniAppManifest, wait: Duration = tapWait) async {
+        guard let fetch = tapFetch(of: app) else { return }
+        let end = holdBackgroundTime()
+        Task {
+            await fetch.value
+            end()
+        }
+        await fetch.wait(atMost: wait)
+    }
+
+    /// Fetches the executor queries of the app whose widget was tapped, due or not, and publishes what changed. A tap
+    /// during that fetch gets the same task; nil when there is nothing to fetch.
+    func tapFetch(of app: MiniAppManifest, timeout: Duration = tapFetchTimeout) -> Task<Void, Never>? {
+        guard let executorQueries, !app.parsedQueries(ExecutorQuery.self).isEmpty else { return nil }
+        if let running = tapFetches[app.id] { return running }
+        let task = Task {
+            let changed = await executorQueries.fetchNow(app, timeout: timeout)
+            tapFetches[app.id] = nil
+            guard changed else { return }
+            recompute()
+            queriesFetched()
+        }
+        tapFetches[app.id] = task
+        return task
     }
 
     private func update(place here: Place, at now: Date) async {
@@ -202,5 +236,16 @@ final class SystemDataProvider {
         #if canImport(os)
         Logger.orbit.error("\(message, privacy: .public)")
         #endif
+    }
+}
+
+extension Task where Success == Void, Failure == Never {
+    /// Waits for the task, but not longer than `limit`; the task goes on after that.
+    func wait(atMost limit: Duration) async {
+        let (ended, end) = AsyncStream<Void>.makeStream()
+        let timer = Task { try? await Task<Never, Never>.sleep(for: limit); end.finish() }
+        Task { await value; end.finish() }
+        for await _ in ended {}
+        timer.cancel()
     }
 }

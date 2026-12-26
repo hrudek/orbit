@@ -783,7 +783,8 @@ calshow:, weather:, x-apple-reminderkit:) or an expression that computes one; `"
 event row so a tap opens the Calendar app at that event's start:
 `"link": "=calendarURL(item('events', index + 1, 'start'))"` in a repeat over a calendar query, or
 `"=calendarURL(calendar.next.start)"` for a key. Medium and larger widgets open the tapped
-component's link (don't nest links) and refresh their data on a tap anywhere else, without opening Orbit; a
+component's link (don't nest links) and refresh their data on a tap anywhere else, without opening Orbit (executor
+queries are fetched live, whatever their `refreshMinutes`); a
 small widget opens its first drawn link wherever it is tapped, else refreshes; Lock Screen widgets ignore
 `link` and open the app. In `layout` it is an error: use a button with `system.openURL`.
 
@@ -798,8 +799,8 @@ reminder with `"link": "=reminderURL(item('todo', index + 1, 'id'))"`. Small wid
 would only refresh flips that flag first. Give each view its `when`:
 `"state": { "costs": { "kind": "flag" } }`, `"widgets": { "tapToggle": "costs", … }`, `"when": "=state.costs == 0"` on
 the first view and `"when": "=state.costs == 1"` on the second. All of the app's widgets on the phone share the flag, and
-the Watch shows only the `initial` view. A tap on a link or a `completeReminder` does not flip it, so a small
-widget that should switch needs to be without links. Check the second view with `preview` and `data: { "state.costs": 1 }`.
+the Watch shows only the `initial` view. A tap on a link or a `completeReminder` does not flip it. A small
+widget with a drawn link opens the link, so leave links out of both views: with one only in the second, it cannot switch back. Check the second view with `preview` and `data: { "state.costs": 1 }`.
 
 | `type` | Fields (required in bold) |
 |---|---|

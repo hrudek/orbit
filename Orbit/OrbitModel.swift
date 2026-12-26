@@ -72,6 +72,7 @@ final class OrbitModel {
         }
         if !demoMode {
             systemData.executorQueries = ExecutorQueryFetcher { [weak self] in self?.executor.queryCaller() }
+            systemData.holdBackgroundTime = { BackgroundAssertion(name: "Widget queries").end }
             systemData.queriesFetched = { [weak self] in self?.reloadWidgetsIfNeeded(force: true) }
         }
         executor.miniAppsChanged = { [weak self] in self?.miniAppsChanged() }
