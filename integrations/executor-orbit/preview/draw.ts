@@ -4,6 +4,7 @@ import { operand, template } from "./data.js";
 import { contrast, painted, type Finding } from "./findings.js";
 import { advance, ascent, decompress, glyphHeight, glyphs, interAdvance, width } from "./font.js";
 import { align, type Box, type Fill, type Rect } from "./layout.js";
+import { barPieces } from "./segments.js";
 import { inside, mix, raster, type Paint, type RGB } from "./raster.js";
 
 const palette: Record<string, string> = {
@@ -72,13 +73,13 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
       let x = r.x + align(box.node.alignment ?? "leading", "w") * (r.w - width(font, line));
       const y = r.y + i * lineHeight + font.size * ascent;
       for (const c of line) {
-        const step = advance(font, c);
+        const glyph = advance(font, c);
         if (c.trim()) {
-          ratio = Math.min(ratio, contrast(seen(canvas.sample(x + step / 2, y)), seen(fg), opacity));
+          ratio = Math.min(ratio, contrast(seen(canvas.sample(x + glyph / 2, y)), seen(fg), opacity));
           const natural = interAdvance(font, c);
-          add(ink, canvas.path(paths[c] ?? paths["?"], x + (step - natural) / 2, y, scale, -scale * glyphHeight(font.size), fg, opacity, visible));
+          add(ink, canvas.path(paths[c] ?? paths["?"], x + (glyph - natural) / 2, y, scale, -scale * glyphHeight(font.size), fg, opacity, visible));
         }
-        x += step;
+        x += glyph + (font.tracking ?? 0);
       }
     });
     masked(box, ink);
@@ -116,6 +117,14 @@ export function draw(root: Box, bounds: Rect, background: Fill | undefined, tint
       const inset = node.stroke ? node.lineWidth ?? 1 : 0;
       const inner = { x: shape.x + inset, y: shape.y + inset, w: shape.w - 2 * inset, h: shape.h - 2 * inset };
       canvas.rect(inner, Math.max(0, radius - inset), node.fill ? paint(node.fill, shape) : fg, opacity);
+    }
+    if (node.type === "segmentedBar") {
+      const segments = node.segments!, radius = node.cornerRadius ?? Infinity;
+      const pieces = barPieces(segments, box.data, r.w, node.spacing, node.minLength);
+      for (const { index, start, length } of pieces) {
+        canvas.rect({ ...r, x: r.x + start, w: length }, 0, color(segments[index].color), opacity, (x, y) => inside(r, radius, x, y));
+      }
+      if (!pieces.length && node.track) canvas.rect(r, radius, color(node.track), opacity);
     }
     if (["progress", "ring", "gauge"].includes(node.type)) {
       const value = (key: string | number) => {

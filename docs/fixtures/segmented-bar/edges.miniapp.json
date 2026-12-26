@@ -1,0 +1,536 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-segmented-bar-edges",
+  "name": "Segmented bar",
+  "symbol": "chart.bar.fill",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "widgets": {
+    "background": "#000000",
+    "systemMedium": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 4,
+      "color": "white",
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 4,
+          "alignment": "firstTextBaseline",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "background": "#803030",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "1118",
+                  "size": 40,
+                  "lineLimit": 1,
+                  "tracking": -1.8,
+                  "weight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "background": "#305080",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "111",
+                  "size": 18,
+                  "lineLimit": 1
+                }
+              ]
+            },
+            {
+              "type": "shape",
+              "shape": "rectangle",
+              "fill": "#30A050",
+              "frame": {
+                "width": 10,
+                "height": 10
+              }
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "background": "#803030",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "1118",
+                  "size": 20,
+                  "lineLimit": 1
+                }
+              ]
+            },
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "background": "#305080",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "1118",
+                  "size": 20,
+                  "lineLimit": 1,
+                  "tracking": 4
+                }
+              ]
+            },
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "background": "#30A050",
+              "children": [
+                {
+                  "type": "number",
+                  "value": 1118,
+                  "size": 20,
+                  "tracking": -1,
+                  "design": "default"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 4,
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "background": "#803030",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "11181118",
+                  "size": 20,
+                  "lineLimit": 1,
+                  "tracking": 6,
+                  "minScale": 0.5
+                }
+              ],
+              "frame": {
+                "width": 90
+              }
+            },
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "background": "#305080",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "11181118",
+                  "size": 20,
+                  "lineLimit": 1,
+                  "minScale": 0.5
+                }
+              ],
+              "frame": {
+                "width": 60
+              }
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 4,
+          "alignment": "firstTextBaseline",
+          "children": [
+            {
+              "type": "vstack",
+              "spacing": 0,
+              "alignment": "leading",
+              "background": "#803030",
+              "padding": 3,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "111",
+                  "size": 12,
+                  "lineLimit": 1
+                },
+                {
+                  "type": "text",
+                  "text": "111",
+                  "size": 20,
+                  "lineLimit": 1
+                }
+              ]
+            },
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "background": "#305080",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "111",
+                  "size": 24,
+                  "lineLimit": 1
+                }
+              ]
+            },
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "background": "#30A050",
+              "children": [
+                {
+                  "type": "symbol",
+                  "name": "star.fill",
+                  "size": 24
+                }
+              ]
+            },
+            {
+              "type": "hstack",
+              "spacing": 0,
+              "background": "#803030",
+              "children": [
+                {
+                  "type": "symbol",
+                  "name": "cloud.fill",
+                  "size": 17
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "systemLarge": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 8,
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "type": "segmentedBar",
+          "segments": [
+            {
+              "value": 31.6,
+              "color": "#338CED"
+            },
+            {
+              "value": 12.4,
+              "color": "#E76624"
+            },
+            {
+              "value": 4.15,
+              "color": "#00A888"
+            },
+            {
+              "value": 2.05,
+              "color": "#D28E05"
+            }
+          ],
+          "height": 12
+        },
+        {
+          "type": "segmentedBar",
+          "segments": [
+            {
+              "value": 96,
+              "color": "#338CED"
+            },
+            {
+              "value": 2,
+              "color": "#E76624"
+            },
+            {
+              "value": 1,
+              "color": "#00A888"
+            },
+            {
+              "value": 0.4,
+              "color": "#D28E05"
+            }
+          ],
+          "height": 12,
+          "minLength": 5
+        },
+        {
+          "type": "segmentedBar",
+          "segments": [
+            {
+              "value": 1000,
+              "color": "#338CED"
+            },
+            {
+              "value": 0.001,
+              "color": "#E76624"
+            },
+            {
+              "value": 0.001,
+              "color": "#00A888"
+            },
+            {
+              "value": 0.001,
+              "color": "#D28E05"
+            },
+            {
+              "value": 0.001,
+              "color": "#338CED"
+            },
+            {
+              "value": 0.001,
+              "color": "#E76624"
+            },
+            {
+              "value": 0.001,
+              "color": "#00A888"
+            },
+            {
+              "value": 0.001,
+              "color": "#D28E05"
+            },
+            {
+              "value": 0.001,
+              "color": "#338CED"
+            },
+            {
+              "value": 0.001,
+              "color": "#E76624"
+            }
+          ],
+          "height": 12,
+          "spacing": 1,
+          "minLength": 3
+        },
+        {
+          "type": "segmentedBar",
+          "segments": [
+            {
+              "value": 0,
+              "color": "#338CED"
+            },
+            {
+              "value": 7,
+              "color": "#E76624"
+            },
+            {
+              "value": 0,
+              "color": "#00A888"
+            }
+          ],
+          "height": 12
+        },
+        {
+          "type": "segmentedBar",
+          "segments": [
+            {
+              "value": 5,
+              "color": "#338CED"
+            },
+            {
+              "value": 0,
+              "color": "#E76624"
+            },
+            {
+              "value": -3,
+              "color": "#00A888"
+            },
+            {
+              "value": "=1 / 0",
+              "color": "#D28E05"
+            },
+            {
+              "value": 5,
+              "color": "#338CED"
+            }
+          ],
+          "height": 12,
+          "spacing": 6
+        },
+        {
+          "type": "segmentedBar",
+          "segments": [
+            {
+              "value": 0,
+              "color": "#338CED"
+            },
+            {
+              "value": 0,
+              "color": "#E76624"
+            }
+          ],
+          "height": 12,
+          "track": "#7F849C"
+        },
+        {
+          "type": "segmentedBar",
+          "segments": [
+            {
+              "value": 0,
+              "color": "#338CED"
+            },
+            {
+              "value": 0,
+              "color": "#E76624"
+            }
+          ],
+          "height": 12
+        },
+        {
+          "type": "segmentedBar",
+          "segments": [
+            {
+              "value": 1,
+              "color": "#338CED"
+            },
+            {
+              "value": 2,
+              "color": "#E76624"
+            },
+            {
+              "value": 3,
+              "color": "#00A888"
+            }
+          ],
+          "height": 20,
+          "cornerRadius": 4,
+          "spacing": 3
+        },
+        {
+          "type": "segmentedBar",
+          "segments": [
+            {
+              "value": 1,
+              "color": "#338CED"
+            },
+            {
+              "value": 1,
+              "color": "#E76624"
+            }
+          ],
+          "height": 12,
+          "cornerRadius": 0,
+          "spacing": 0
+        },
+        {
+          "type": "segmentedBar",
+          "segments": [
+            {
+              "value": 1,
+              "color": "#338CED"
+            },
+            {
+              "value": 1,
+              "color": "#E76624"
+            },
+            {
+              "value": 1,
+              "color": "#00A888"
+            },
+            {
+              "value": 1,
+              "color": "#D28E05"
+            },
+            {
+              "value": 1,
+              "color": "#338CED"
+            },
+            {
+              "value": 1,
+              "color": "#E76624"
+            },
+            {
+              "value": 1,
+              "color": "#00A888"
+            },
+            {
+              "value": 1,
+              "color": "#D28E05"
+            },
+            {
+              "value": 1,
+              "color": "#338CED"
+            },
+            {
+              "value": 1,
+              "color": "#E76624"
+            },
+            {
+              "value": 1,
+              "color": "#00A888"
+            },
+            {
+              "value": 1,
+              "color": "#D28E05"
+            },
+            {
+              "value": 1,
+              "color": "#338CED"
+            },
+            {
+              "value": 1,
+              "color": "#E76624"
+            },
+            {
+              "value": 1,
+              "color": "#00A888"
+            },
+            {
+              "value": 1,
+              "color": "#D28E05"
+            },
+            {
+              "value": 1,
+              "color": "#338CED"
+            },
+            {
+              "value": 1,
+              "color": "#E76624"
+            },
+            {
+              "value": 1,
+              "color": "#00A888"
+            },
+            {
+              "value": 1,
+              "color": "#D28E05"
+            }
+          ],
+          "height": 12
+        },
+        {
+          "type": "segmentedBar",
+          "segments": [
+            {
+              "value": 3,
+              "color": "#338CED"
+            },
+            {
+              "value": 1,
+              "color": "#E76624"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

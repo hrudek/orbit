@@ -3,7 +3,7 @@ export const manifestSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit app manifest",
-  "description": "formatVersion 1 and 2, revision 2.9. See docs/miniapp-format.md.",
+  "description": "formatVersion 1 and 2, revision 2.10. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -1310,6 +1310,17 @@ export const manifestSchema = {
         "bottomTrailing"
       ]
     },
+    "stackAlignment": {
+      "description": "An alignment, or (revision 2.10, hstack only) firstTextBaseline: the first lines of text share a baseline.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/alignment"
+        },
+        {
+          "const": "firstTextBaseline"
+        }
+      ]
+    },
     "length": {
       "type": "number",
       "minimum": 0
@@ -1417,6 +1428,12 @@ export const manifestSchema = {
       "maximum": 1,
       "description": "Shrink to this fraction before truncating (revision 2.3)."
     },
+    "tracking": {
+      "type": "number",
+      "minimum": -20,
+      "maximum": 20,
+      "description": "Letter spacing: points added after every character (revision 2.10)."
+    },
     "iconName": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9.-]*$",
@@ -1447,6 +1464,9 @@ export const manifestSchema = {
         },
         {
           "$ref": "#/$defs/shape"
+        },
+        {
+          "$ref": "#/$defs/segmentedBar"
         },
         {
           "$ref": "#/$defs/switch"
@@ -1487,6 +1507,23 @@ export const manifestSchema = {
         "type",
         "children"
       ],
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "vstack",
+              "zstack"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "alignment": {
+            "$ref": "#/$defs/alignment"
+          }
+        }
+      },
       "properties": {
         "type": {
           "enum": [
@@ -1507,7 +1544,7 @@ export const manifestSchema = {
           "description": "Negative spacing overlaps children (revision 2.3)."
         },
         "alignment": {
-          "$ref": "#/$defs/alignment"
+          "$ref": "#/$defs/stackAlignment"
         },
         "background": {
           "$ref": "#/$defs/nodeFill"
@@ -1598,6 +1635,9 @@ export const manifestSchema = {
         "design": {
           "$ref": "#/$defs/fontDesign"
         },
+        "tracking": {
+          "$ref": "#/$defs/tracking"
+        },
         "padding": {
           "$ref": "#/$defs/length"
         },
@@ -1679,6 +1719,9 @@ export const manifestSchema = {
         "design": {
           "$ref": "#/$defs/fontDesign",
           "description": "Default rounded."
+        },
+        "tracking": {
+          "$ref": "#/$defs/tracking"
         },
         "padding": {
           "$ref": "#/$defs/length"
@@ -2125,6 +2168,107 @@ export const manifestSchema = {
         "cornerRadius": {
           "$ref": "#/$defs/length",
           "description": "roundedRectangle only."
+        },
+        "padding": {
+          "$ref": "#/$defs/length"
+        },
+        "color": {
+          "$ref": "#/$defs/nodeColor"
+        },
+        "expand": {
+          "$ref": "#/$defs/expand"
+        },
+        "frame": {
+          "$ref": "#/$defs/frame"
+        },
+        "fixedSize": {
+          "$ref": "#/$defs/axes",
+          "description": "Ideal size on true or the given axis instead of the proposed one (revision 2.3)."
+        },
+        "layoutPriority": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10,
+          "description": "Higher priority children get space first (revision 2.3)."
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "link": {
+          "$ref": "#/$defs/link"
+        },
+        "completeReminder": {
+          "$ref": "#/$defs/completeReminder"
+        },
+        "when": {
+          "$ref": "#/$defs/condition"
+        }
+      }
+    },
+    "segmentedBar": {
+      "description": "A bar over the full width, split into segments as long as their values' shares, with transparent gaps (revision 2.10). A value of 0, below 0 or missing draws no segment and no gap.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "segments"
+      ],
+      "properties": {
+        "type": {
+          "const": "segmentedBar"
+        },
+        "segments": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "value",
+              "color"
+            ],
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/operand"
+              },
+              "color": {
+                "$ref": "#/$defs/nodeColor"
+              },
+              "label": {
+                "$ref": "#/$defs/template",
+                "minLength": 1,
+                "description": "What VoiceOver reads before the segment's share, such as its name."
+              }
+            }
+          }
+        },
+        "height": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 200,
+          "description": "Points, default 8."
+        },
+        "spacing": {
+          "$ref": "#/$defs/length",
+          "description": "The gap between segments, default 2."
+        },
+        "cornerRadius": {
+          "$ref": "#/$defs/length",
+          "description": "Of the bar's ends, default round."
+        },
+        "minLength": {
+          "$ref": "#/$defs/length",
+          "description": "The shortest a segment with a value above 0 gets, default 0."
+        },
+        "track": {
+          "$ref": "#/$defs/nodeColor",
+          "description": "Fills the bar while no value is above 0; without it nothing is drawn."
         },
         "padding": {
           "$ref": "#/$defs/length"

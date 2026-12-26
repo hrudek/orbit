@@ -27,7 +27,7 @@ export const ascent = 1950 / 2048;
 export const glyphHeight = (size: number) => size < 20 ? 1 : 1443 / 1490;
 // Text frames round up to whole device pixels (3x).
 const pixels = (n: number) => Math.ceil(n * 3 - 1e-6) / 3;
-export type Font = { size: number; weight: string; design?: string; monospacedDigit?: boolean };
+export type Font = { size: number; weight: string; design?: string; monospacedDigit?: boolean; tracking?: number };
 export type TextOptions = Partial<Font> & {
   type: string; style?: string; minScale?: number; lineLimit?: number;
 };
@@ -86,9 +86,11 @@ export function advance(font: Font, c: string) {
   return interAdvance(font, mono ? "0" : c);
 }
 
+export const step = (font: Font, c: string) => advance(font, c) + (font.tracking ?? 0);
+
 export function width(font: Font, text: string) {
   let total = 0;
-  for (const c of text) total += advance(font, c);
+  for (const c of text) total += step(font, c);
   return total;
 }
 
@@ -108,7 +110,7 @@ function wrap(font: Font, text: string, available: number) {
         used = 0;
       }
       for (const c of word) {
-        const w = advance(font, c);
+        const w = step(font, c);
         if (used && used + w > available) {
           if (!c.trim()) continue;
           lines.push(line);
@@ -128,7 +130,7 @@ export function fit(node: TextOptions, text: string, w: number, h: number, categ
   const number = node.type === "number";
   const size = pointSize(node, category);
   const font: Font = {
-    size, design: node.design, monospacedDigit: node.monospacedDigit ?? number,
+    size, design: node.design, monospacedDigit: node.monospacedDigit ?? number, tracking: node.tracking,
     weight: node.weight ?? (number || (!node.size && node.style === "headline") ? "semibold" : "regular"),
   };
   const limit = node.lineLimit ?? (number ? 1 : Infinity);
@@ -172,8 +174,8 @@ export function fit(node: TextOptions, text: string, w: number, h: number, categ
   const truncated = all.length > capacity || lines.some(line => width(font, line) > w + 0.01);
   if (truncated) {
     const chars = Array.from(lines[last]);
-    let used = width(font, lines[last]) + advance(font, "…");
-    while (chars.length && used > w) used -= advance(font, chars.pop()!);
+    let used = width(font, lines[last]) + step(font, "…");
+    while (chars.length && used > w) used -= step(font, chars.pop()!);
     lines[last] = used <= w ? chars.join("").trimEnd() + "…" : "";
   }
   const measured = widest(lines);

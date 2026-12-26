@@ -240,6 +240,7 @@ struct NodeView: View {
             }
         case .text(let text):
             Text(TextTemplate.render(text.text, in: context))
+                .tracking(optional: text.tracking)
                 .font(text.size.map { Font.system(size: CGFloat($0), weight: text.weight?.weight, design: text.design?.design) }
                     ?? font(text.style, text.weight, design: text.design?.design))
                 .monospacedDigit(text.monospacedDigit == true)
@@ -249,6 +250,7 @@ struct NodeView: View {
         case .number(let number):
             let design = number.design?.design ?? .rounded
             Text(context.format(number.value, as: number.format ?? .number))
+                .tracking(optional: number.tracking)
                 .font(number.size.map { Font.system(size: CGFloat($0), weight: (number.weight ?? .semibold).weight, design: design) }
                     ?? font(number.style ?? .title, number.weight ?? .semibold, design: design))
                 .monospacedDigit(number.monospacedDigit ?? true)
@@ -272,6 +274,8 @@ struct NodeView: View {
                 .accentable()
         case .shape(let shape):
             ShapeNodeView(shape: shape, tint: tint)
+        case .segmentedBar(let bar):
+            SegmentedBarView(bar: bar, context: context, tint: tint)
         case .switch(let choice):
             if let selected = choice.selected(in: context) {
                 AnyView(NodeView(node: selected, context: context))
@@ -464,6 +468,59 @@ private struct ShapeNodeView: View {
     }
 }
 
+private struct SegmentedBarView: View {
+    let bar: MiniAppNode.SegmentedBar
+    let context: DataContext
+    let tint: Color
+    #if canImport(WidgetKit)
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    #endif
+
+    var body: some View {
+        let shares = bar.shares(in: context)
+        let height = CGFloat(bar.height ?? MiniAppNode.SegmentedBar.defaultHeight)
+        let isEmpty = shares.allSatisfy { $0 == 0 }
+        ZStack {
+            if isEmpty, let track = bar.track {
+                Rectangle()
+                    .fill(track.color(tint: tint))
+                    .opacity(isMonochrome ? 0.2 : 1)
+            }
+            ForEach(bar.segments.indices, id: \.self) { index in
+                SegmentShape(index: index, shares: shares, spacing: bar.spacing ?? MiniAppNode.SegmentedBar.defaultSpacing, minLength: bar.minLength ?? 0)
+                    .fill(bar.segments[index].color.color(tint: tint))
+                    .opacity(isMonochrome ? MiniAppNode.SegmentedBar.monochromeOpacity(of: index, count: shares.count) : 1)
+            }
+        }
+        .frame(height: height)
+        .clipShape(RoundedRectangle(cornerRadius: min(bar.cornerRadius.map { CGFloat($0) } ?? .infinity, height / 2), style: .circular))
+        .accessibilityElement()
+        .accessibilityLabel(bar.accessibilityText(in: context))
+        .accessibilityHidden(isEmpty)
+    }
+
+    private var isMonochrome: Bool {
+        #if canImport(WidgetKit)
+        renderingMode == .accented
+        #else
+        false
+        #endif
+    }
+}
+
+private struct SegmentShape: Shape {
+    let index: Int
+    let shares: [Double]
+    let spacing: Double
+    let minLength: Double
+
+    func path(in rect: CGRect) -> Path {
+        let pieces = MiniAppNode.SegmentedBar.pieces(shares: shares, width: Double(rect.width), spacing: spacing, minLength: minLength)
+        guard let piece = pieces.first(where: { $0.index == index }) else { return Path() }
+        return Path(CGRect(x: rect.minX + CGFloat(piece.start), y: rect.minY, width: CGFloat(piece.length), height: rect.height))
+    }
+}
+
 private struct NodeModifiers: ViewModifier {
     let node: MiniAppNode
     let tint: Color
@@ -554,6 +611,12 @@ private struct GaugeView: View {
             }
         }
         .gaugeStyle(.accessoryCircularCapacity)
+    }
+}
+
+private extension Text {
+    func tracking(optional tracking: Double?) -> Text {
+        if let tracking { self.tracking(CGFloat(tracking)) } else { self }
     }
 }
 
@@ -684,7 +747,7 @@ private extension MiniAppAlignment {
         switch self {
         case .leading, .topLeading, .bottomLeading: .leading
         case .trailing, .topTrailing, .bottomTrailing: .trailing
-        case .center, .top, .bottom: .center
+        case .center, .top, .bottom, .firstTextBaseline: .center
         }
     }
 
@@ -693,6 +756,7 @@ private extension MiniAppAlignment {
         case .top, .topLeading, .topTrailing: .top
         case .bottom, .bottomLeading, .bottomTrailing: .bottom
         case .center, .leading, .trailing: .center
+        case .firstTextBaseline: .firstTextBaseline
         }
     }
 
@@ -704,7 +768,7 @@ private extension MiniAppAlignment {
         switch self {
         case .leading, .topLeading, .bottomLeading: .leading
         case .trailing, .topTrailing, .bottomTrailing: .trailing
-        case .center, .top, .bottom: .center
+        case .center, .top, .bottom, .firstTextBaseline: .center
         }
     }
 }

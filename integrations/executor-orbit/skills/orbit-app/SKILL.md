@@ -405,9 +405,8 @@ Set `size` explicitly in widgets (fixed points, predictable layout) instead of `
   gets no `minScale`. Only heroes of 28 pt or more may go lower (0.6 for a step count). When a value still
   does not fit at 0.9, restructure: give it its own row, shorten the label beside it, or move detail to a
   larger family. A deliberate two-line title is the only exception to one line.
-- **Baselines.** Stacks align frames, not baselines. For a big number next to a small unit, use
-  `alignment: "bottom"` and lift the small text by about 0.24 × the difference in drawn size:
-  `offset: { "y": -8 }` for 15 pt next to 48 pt.
+- **Baselines.** For a big number next to a small unit, give the `hstack` `alignment: "firstTextBaseline"`; every
+  other alignment aligns frames, not baselines.
 - **Heroes keep their size.** `number` (and text with `minScale`) also shrinks to fit a short height, down
   to its `minScale` (0.5 for `number`), and a stack squeezes it against a `spacer`. Give the hero
   `layoutPriority: 1` (or `minScale: 1` when it is short) and budget its full height.
@@ -806,14 +805,15 @@ widget that should switch needs to be without links. Check the second view with 
 | `type` | Fields (required in bold) |
 |---|---|
 | `vstack`, `hstack`, `zstack` | **`children`**, `spacing` (down to -40), `alignment`, `background` (a fill), `cornerRadius` |
-| `text` | **`text`** (a template), `style`, `weight`, `alignment`, `lineLimit`, `size` (6–120 points, overrides `style`), `minScale` (0.3–1), `monospacedDigit`, `design` (`default`, `rounded`, `monospaced`, `serif`) |
-| `number` | **`value`** (operand), `format`, `style`, `weight`, `size`, `minScale`, `monospacedDigit`, `design` |
+| `text` | **`text`** (a template), `style`, `weight`, `alignment`, `lineLimit`, `size` (6–120 points, overrides `style`), `minScale` (0.3–1), `monospacedDigit`, `design` (`default`, `rounded`, `monospaced`, `serif`), `tracking` (letter spacing, -20 to 20 points) |
+| `number` | **`value`** (operand), `format`, `style`, `weight`, `size`, `minScale`, `monospacedDigit`, `design`, `tracking` |
 | `ring` | **`value`**, **`goal`** (operands), `lineWidth`, `size` |
 | `progress` | **`value`**, **`goal`** |
 | `gauge` | **`value`**, **`goal`**, `text`, `symbol`: the lock screen gauge |
 | `symbol` | **`name`**, `style`, `size`, `renderingMode`, `colors`, `fallback` |
 | `icon` | **`name`**, `weight`, `size` (default 17), `colors` (layer role → color), `fallback` (default `question`), `matchSymbol` (weather glyphs: `true` draws them as large as the matching SF Symbol; set it on every weather glyph) |
 | `shape` | **`shape`** (`rectangle`, `roundedRectangle`, `capsule`, `circle`), `fill`, `stroke`, `lineWidth`, `cornerRadius`: fills its space, size it with `frame` |
+| `segmentedBar` | **`segments`** (1–20, each **`value`** (operand), **`color`** and `label`, a template for VoiceOver), `height` (default 8), `spacing` (default 2), `cornerRadius` (default round ends), `minLength`, `track` |
 | `switch` | **`value`** (a data key, `state.<name>` or an expression, no braces), **`cases`** (text → component), `default`, `missing` |
 | `repeat` | **`count`** (1–60 or an expression), **`item`**, `columns`, `direction` (`horizontal`, `vertical`), `spacing`, `rowSpacing`, `alignment` |
 | `spacer` | `minLength` |
@@ -842,7 +842,11 @@ widget that should switch needs to be without links. Check the second view with 
   not set) it draws `missing` instead, if set.
 - `repeat` draws `item` once per `index` from 0 to `count` − 1: a row, a column with `"direction": "vertical"`,
   or a grid with `columns` where every cell keeps its place.
-- `alignment`: `leading`, `center`, `trailing`, `top`, `bottom`, `topLeading`, `topTrailing`, `bottomLeading`, `bottomTrailing`.
+- `segmentedBar` splits the full width by the values' shares, with transparent gaps. A value of 0, below 0 or missing draws no
+  segment and no gap; `minLength` keeps small ones visible; `track` colors the bar while all are 0. Use it for every
+  bar split into parts, never stacked shapes. Phones with an Orbit older than format revision 2.10 keep the app's previous version.
+- `alignment`: `leading`, `center`, `trailing`, `top`, `bottom`, `topLeading`, `topTrailing`, `bottomLeading`, `bottomTrailing`,
+  in an `hstack` also `firstTextBaseline`.
 
 Interactive components (in `layout` only, never in `widgets`):
 
@@ -865,7 +869,7 @@ A fill (`widgets.background`, a stack's `background`) is a color, or a gradient
 `vertical` (default), `horizontal` or `diagonal`. On a dark fill, set `"color": "white"` on the root
 stack so text stays readable in light mode.
 
-A component's `color`, a stack's `background` and a shape's `fill` and `stroke` can be computed: an
+A component's `color`, a stack's `background`, a shape's `fill` and `stroke` and a segmented bar's segment colors and `track` can be computed: an
 expression whose value is a color above, `"=index + 1 == weekday() ? '#CBA6F7' : '#1E1E2E'"`. A value that
 is no color draws the default. `tint`, gradients, symbol and icon `colors` and `widgets.background` stay fixed.
 

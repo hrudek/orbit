@@ -81,8 +81,8 @@ public enum MiniAppValidator {
     }
 
     /// The same limits as the Executor app's validator and widget preview: a component tree (the layout or one widget
-    /// family) with an icon, shape, switch or repeat nests at most 12 levels and holds at most 400 components. Trees without
-    /// them could be valid before revision 2.3 at any size, so they have no limits.
+    /// family) with an icon, shape, segmented bar, switch or repeat nests at most 12 levels and holds at most 400 components.
+    /// Trees without them could be valid before revision 2.3 at any size, so they have no limits.
     public static let treeLimits = (depth: 12, nodes: 400)
 
     /// A repeat's item counts once per cell it can draw (60 items for a computed count); a grid's rows and the hidden
@@ -94,7 +94,7 @@ public enum MiniAppValidator {
         var issue: Issue?
         while let (node, at, depth, copies) = pending.popLast() {
             switch node.content {
-            case .icon, .shape, .switch, .repeat: limited = true
+            case .icon, .shape, .segmentedBar, .switch, .repeat: limited = true
             default: break
             }
             var inner = copies, level = depth + 1
@@ -532,6 +532,10 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).\(field)", message: "\"\(text)\" is not a color; use a name such as red or #RRGGBB"))
             }
         }
+        func edgeAlignment(_ alignment: MiniAppAlignment?, _ field: String) {
+            if alignment == .firstTextBaseline { issues.append(Issue(path: "\(path).\(field)", message: "firstTextBaseline only works in an hstack")) }
+        }
+        edgeAlignment(node.frame?.alignment, "frame.alignment")
         func fixedColors(_ colors: [MiniAppColor], _ field: String) {
             if colors.contains(where: \.isComputed) { issues.append(Issue(path: "\(path).\(field)", message: MiniAppColor.computedOnly)) }
         }
@@ -541,6 +545,7 @@ public enum MiniAppValidator {
                 issues.append(Issue(path: "\(path).spacing", message: "must be -40 or more"))
             }
             length(stack.cornerRadius, "cornerRadius")
+            if case .hstack = node.content {} else { edgeAlignment(stack.alignment, "alignment") }
             checkFill(stack.background, path: "\(path).background", into: &issues)
             for (index, child) in stack.children.enumerated() {
                 check(child, path: "\(path).children[\(index)]", scope: scope, interactive: interactive, into: &issues)
@@ -584,10 +589,13 @@ public enum MiniAppValidator {
             }
             within(text.size, MiniAppNode.Text.sizeRange, "size", unit: " points")
             within(text.minScale, MiniAppNode.Text.minScaleRange, "minScale")
+            within(text.tracking, MiniAppNode.Text.trackingRange, "tracking", unit: " points")
+            edgeAlignment(text.alignment, "alignment")
         case .number(let number):
             operand(number.value, "value")
             within(number.size, MiniAppNode.Text.sizeRange, "size", unit: " points")
             within(number.minScale, MiniAppNode.Text.minScaleRange, "minScale")
+            within(number.tracking, MiniAppNode.Text.trackingRange, "tracking", unit: " points")
         case .ring(let meter), .progress(let meter):
             operand(meter.value, "value")
             operand(meter.goal, "goal")
@@ -636,6 +644,20 @@ public enum MiniAppValidator {
             checkFill(shape.fill, path: "\(path).fill", into: &issues)
             length(shape.lineWidth, "lineWidth")
             length(shape.cornerRadius, "cornerRadius")
+        case .segmentedBar(let bar):
+            let count = MiniAppNode.SegmentedBar.segmentCount
+            if !count.contains(bar.segments.count) {
+                issues.append(Issue(path: "\(path).segments", message: "needs \(count.lowerBound) to \(count.upperBound) segments"))
+            }
+            for (index, segment) in bar.segments.enumerated() {
+                operand(segment.value, "segments[\(index)].value")
+                if let label = segment.label { template(label, "segments[\(index)].label") }
+                nonEmpty(segment.label, "segments[\(index)].label")
+            }
+            within(bar.height, MiniAppNode.SegmentedBar.heightRange, "height", unit: " points")
+            length(bar.spacing, "spacing")
+            length(bar.cornerRadius, "cornerRadius")
+            length(bar.minLength, "minLength")
         case .switch(let choice):
             if let computed = choice.expression {
                 expression(computed, "value")
@@ -669,6 +691,7 @@ public enum MiniAppValidator {
             for (field, spacing) in [("spacing", repeated.spacing), ("rowSpacing", repeated.rowSpacing)] {
                 if let spacing, spacing < -40 { issues.append(Issue(path: "\(path).\(field)", message: "must be -40 or more")) }
             }
+            edgeAlignment(repeated.alignment, "alignment")
             var inner = scope
             inner.inRepeat = true
             check(repeated.item, path: "\(path).item", scope: inner, interactive: interactive, into: &issues)

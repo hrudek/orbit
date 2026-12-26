@@ -234,6 +234,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case symbol(Symbol)
         case icon(Icon)
         case shape(Shape)
+        case segmentedBar(SegmentedBar)
         case `switch`(Switch)
         case `repeat`(Repeat)
         case spacer(Spacer)
@@ -260,6 +261,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
             case .symbol: "symbol"
             case .icon: "icon"
             case .shape: "shape"
+            case .segmentedBar: "segmentedBar"
             case .switch: "switch"
             case .repeat: "repeat"
             case .spacer: "spacer"
@@ -338,6 +340,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     public struct Text: Codable, Hashable, Sendable {
         public static let sizeRange: ClosedRange<Double> = 6...120
         public static let minScaleRange: ClosedRange<Double> = 0.3...1
+        public static let trackingRange: ClosedRange<Double> = -20...20
 
         public var text: String
         public var style: MiniAppTextStyle?
@@ -348,6 +351,8 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         public var minScale: Double?
         public var monospacedDigit: Bool?
         public var design: MiniAppFontDesign?
+        /// Points added after every character (revision 2.10).
+        public var tracking: Double?
     }
 
     public struct Number: Codable, Hashable, Sendable {
@@ -359,6 +364,8 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         public var minScale: Double?
         public var monospacedDigit: Bool?
         public var design: MiniAppFontDesign?
+        /// Points added after every character (revision 2.10).
+        public var tracking: Double?
     }
 
     public struct Meter: Codable, Hashable, Sendable {
@@ -516,6 +523,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case expand, frame, fixedSize, layoutPriority, offset, opacity, link, completeReminder, when
         case background, cornerRadius, size, renderingMode, colors, fallback, minScale, monospacedDigit, design
         case weight, fill, stroke, lineWidth
+        case tracking, segments, height, minLength, track
         case columns, direction, spacing, rowSpacing, alignment, matchSymbol
     }
 
@@ -572,6 +580,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         ]
         let typography: [(OptionKeys, any Decodable.Type)] = [
             (.size, Double.self), (.minScale, Double.self), (.monospacedDigit, Bool.self), (.design, MiniAppFontDesign.self),
+            (.tracking, Double.self),
         ]
         let options: [(OptionKeys, any Decodable.Type)] = switch content {
         case .vstack, .hstack, .zstack: [(.background, MiniAppFill.self), (.cornerRadius, Double.self)]
@@ -580,6 +589,8 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .icon: [(.weight, MiniAppIconWeight.self), (.size, Double.self), (.colors, [String: MiniAppColor].self), (.fallback, String.self),
                      (.matchSymbol, Bool.self)]
         case .shape: [(.fill, MiniAppFill.self), (.stroke, MiniAppColor.self), (.lineWidth, Double.self), (.cornerRadius, Double.self)]
+        case .segmentedBar: [(.segments, [SegmentedBar.Segment].self), (.height, Double.self), (.spacing, Double.self), (.cornerRadius, Double.self),
+                             (.minLength, Double.self), (.track, MiniAppColor.self)]
         case .repeat: [(.columns, Int.self), (.direction, MiniAppRepeatDirection.self), (.spacing, Double.self), (.rowSpacing, Double.self),
                        (.alignment, MiniAppAlignment.self)]
         default: []
@@ -639,6 +650,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case "symbol": .symbol(try Symbol(from: decoder))
         case "icon": .icon(try Icon(from: decoder))
         case "shape": .shape(try Shape(from: decoder))
+        case "segmentedBar": .segmentedBar(try SegmentedBar(from: decoder))
         case "switch": .switch(try Switch(from: decoder))
         case "repeat": .repeat(try Repeat(from: decoder))
         case "spacer": .spacer(try Spacer(from: decoder))
@@ -657,7 +669,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
     private static func reason(_ error: any Error) -> String {
         switch error {
         case DecodingError.keyNotFound(let key, _): "missing \(key.stringValue)"
-        case DecodingError.typeMismatch(_, let context), DecodingError.valueNotFound(_, let context):
+        case DecodingError.typeMismatch(_, let context), DecodingError.valueNotFound(_, let context), DecodingError.dataCorrupted(let context):
             "unreadable \(context.codingPath.last?.stringValue ?? "value")"
         default: "\(error)"
         }
@@ -686,6 +698,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .symbol(let symbol): try symbol.encode(to: encoder)
         case .icon(let icon): try icon.encode(to: encoder)
         case .shape(let shape): try shape.encode(to: encoder)
+        case .segmentedBar(let bar): try bar.encode(to: encoder)
         case .switch(let choice): try choice.encode(to: encoder)
         case .repeat(let repeated): try repeated.encode(to: encoder)
         case .spacer(let spacer): try spacer.encode(to: encoder)
@@ -769,6 +782,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .number(let number): add(number.value)
         case .ring(let meter), .progress(let meter): add(meter.value); add(meter.goal)
         case .gauge(let gauge): add(gauge.value); add(gauge.goal); add(gauge.text)
+        case .segmentedBar(let bar): for segment in bar.segments { add(segment.value); add(segment.label) }
         case .switch(let choice): found += choice.expression.map { [$0.clock] } ?? []
         case .repeat(let repeated): add(repeated.count)
         case .button(let button): add(button.title)
@@ -780,7 +794,8 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         return (found + computedColors.map(\.expression.clock)).max() ?? .none
     }
 
-    /// The computed colors of `color`, a stack's `background` and a shape's `fill` and `stroke`, with their fields.
+    /// The computed colors of `color`, a stack's `background`, a shape's `fill` and `stroke` and a segmented
+    /// bar's segments and `track`, with their fields.
     public var computedColors: [(field: String, expression: MiniAppExpression)] {
         var found: [(String, MiniAppExpression)] = []
         if case .computed(let expression)? = color { found.append(("color", expression)) }
@@ -790,6 +805,11 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
         case .shape(let shape):
             if case .color(.computed(let expression))? = shape.fill { found.append(("fill", expression)) }
             if case .computed(let expression)? = shape.stroke { found.append(("stroke", expression)) }
+        case .segmentedBar(let bar):
+            for (index, segment) in bar.segments.enumerated() {
+                if case .computed(let expression) = segment.color { found.append(("segments[\(index)].color", expression)) }
+            }
+            if case .computed(let expression)? = bar.track { found.append(("track", expression)) }
         default: break
         }
         return found
@@ -814,6 +834,10 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
             shape.fill = shape.fill?.resolved(in: context)
             shape.stroke = shape.stroke?.resolved(in: context)
             node.content = .shape(shape)
+        case .segmentedBar(var bar):
+            for index in bar.segments.indices { bar.segments[index].color = bar.segments[index].color.resolved(in: context) ?? .named(.tint) }
+            bar.track = bar.track?.resolved(in: context)
+            node.content = .segmentedBar(bar)
         default: break
         }
         return node
@@ -896,7 +920,8 @@ extension MiniAppNode.Text {
             size: container.lenient(Double.self, forKey: .size),
             minScale: container.lenient(Double.self, forKey: .minScale),
             monospacedDigit: container.lenient(Bool.self, forKey: .monospacedDigit),
-            design: container.lenient(MiniAppFontDesign.self, forKey: .design)
+            design: container.lenient(MiniAppFontDesign.self, forKey: .design),
+            tracking: container.lenient(Double.self, forKey: .tracking)
         )
     }
 }
@@ -912,7 +937,8 @@ extension MiniAppNode.Number {
             size: container.lenient(Double.self, forKey: .size),
             minScale: container.lenient(Double.self, forKey: .minScale),
             monospacedDigit: container.lenient(Bool.self, forKey: .monospacedDigit),
-            design: container.lenient(MiniAppFontDesign.self, forKey: .design)
+            design: container.lenient(MiniAppFontDesign.self, forKey: .design),
+            tracking: container.lenient(Double.self, forKey: .tracking)
         )
     }
 }
@@ -1195,11 +1221,11 @@ public enum MiniAppValueFormat: String, Codable, CaseIterable, Sendable {
 public enum MiniAppColor: Codable, Hashable, Sendable {
     case named(Name)
     case hex(UInt32)
-    /// Revision 2.4: an expression that computes a color name or #RRGGBB, in `color`, a stack's `background` and a
-    /// shape's `fill` and `stroke`.
+    /// Revision 2.4: an expression that computes a color name or #RRGGBB, in `color`, a stack's `background`, a
+    /// shape's `fill` and `stroke` and a segmented bar's segments and `track`.
     case computed(MiniAppExpression)
 
-    public static let computedOnly = "a computed color works only in color, a stack's background and a shape's fill and stroke"
+    public static let computedOnly = "a computed color works only in color, a stack's background, a shape's fill and stroke and a segmented bar's segments and track"
 
     public enum Name: String, Sendable {
         case tint, primary, secondary, tertiary
@@ -1436,4 +1462,6 @@ public enum MiniAppFill: Codable, Hashable, Sendable {
 public enum MiniAppAlignment: String, Codable, Sendable {
     case leading, center, trailing, top, bottom
     case topLeading, topTrailing, bottomLeading, bottomTrailing
+    /// Only in an `hstack` (revision 2.10).
+    case firstTextBaseline
 }

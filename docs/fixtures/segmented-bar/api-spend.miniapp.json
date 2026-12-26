@@ -1,0 +1,393 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-api-spend",
+  "name": "API-Verbrauch",
+  "symbol": "chart.bar.fill",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [],
+  "state": {
+    "anthropic": {
+      "kind": "number",
+      "initial": 31.6
+    },
+    "openai": {
+      "kind": "number",
+      "initial": 12.4
+    },
+    "gemini": {
+      "kind": "number",
+      "initial": 4.15
+    },
+    "deepseek": {
+      "kind": "number",
+      "initial": 2.05
+    }
+  },
+  "widgets": {
+    "background": {
+      "colors": [
+        "#1E1E2E",
+        "#181825"
+      ]
+    },
+    "systemMedium": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 0,
+      "color": "#CDD6F4",
+      "frame": {
+        "maxWidth": "infinity",
+        "maxHeight": "infinity",
+        "alignment": "topLeading"
+      },
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 0,
+          "frame": {
+            "height": 17
+          },
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "zstack",
+                  "frame": {
+                    "width": 17,
+                    "height": 17
+                  },
+                  "children": [
+                    {
+                      "type": "shape",
+                      "shape": "circle",
+                      "fill": "#1B1B2A",
+                      "frame": {
+                        "width": 16.64,
+                        "height": 16.64
+                      },
+                      "stroke": "#CDD6F4",
+                      "lineWidth": 1.28
+                    },
+                    {
+                      "type": "shape",
+                      "shape": "circle",
+                      "fill": "#CDD6F4",
+                      "frame": {
+                        "width": 6.14,
+                        "height": 6.14
+                      },
+                      "offset": {
+                        "x": 0.0,
+                        "y": 0.0
+                      }
+                    },
+                    {
+                      "type": "shape",
+                      "shape": "circle",
+                      "fill": "#1B1B2A",
+                      "frame": {
+                        "width": 4.4,
+                        "height": 4.4
+                      },
+                      "offset": {
+                        "x": 5.89,
+                        "y": -4.94
+                      }
+                    },
+                    {
+                      "type": "shape",
+                      "shape": "circle",
+                      "fill": "#CDD6F4",
+                      "frame": {
+                        "width": 2.97,
+                        "height": 2.97
+                      },
+                      "offset": {
+                        "x": 5.89,
+                        "y": -4.94
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "API-Verbrauch",
+                  "size": 13,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "fixedSize": "horizontal"
+                }
+              ]
+            },
+            {
+              "type": "spacer",
+              "minLength": 0,
+              "layoutPriority": -1
+            },
+            {
+              "type": "text",
+              "text": "Diesen Monat",
+              "size": 12,
+              "weight": "medium",
+              "lineLimit": 1,
+              "fixedSize": "horizontal",
+              "color": "#A6ADC8"
+            }
+          ]
+        },
+        {
+          "type": "spacer",
+          "minLength": 0,
+          "layoutPriority": -1
+        },
+        {
+          "type": "hstack",
+          "alignment": "firstTextBaseline",
+          "spacing": 5.2,
+          "frame": {
+            "height": 40
+          },
+          "children": [
+            {
+              "type": "text",
+              "text": "{=floor(round((state.anthropic + state.openai + state.gemini + state.deepseek) * 100) / 100)},{=pad(round((state.anthropic + state.openai + state.gemini + state.deepseek) * 100) - floor(round((state.anthropic + state.openai + state.gemini + state.deepseek) * 100) / 100) * 100, 2)}",
+              "size": 40,
+              "weight": "bold",
+              "lineLimit": 1,
+              "fixedSize": "horizontal",
+              "tracking": -1.8
+            },
+            {
+              "type": "text",
+              "text": "$ verbraucht",
+              "size": 18,
+              "weight": "semibold",
+              "lineLimit": 1,
+              "fixedSize": "horizontal",
+              "color": "#A6ADC8"
+            }
+          ]
+        },
+        {
+          "type": "spacer",
+          "minLength": 0,
+          "layoutPriority": -1
+        },
+        {
+          "type": "segmentedBar",
+          "height": 12,
+          "minLength": 3,
+          "track": "#313244",
+          "segments": [
+            {
+              "value": "state.anthropic",
+              "color": "#338CED",
+              "label": "Anthropic"
+            },
+            {
+              "value": "state.openai",
+              "color": "#E76624",
+              "label": "OpenAI"
+            },
+            {
+              "value": "state.gemini",
+              "color": "#00A888",
+              "label": "Gemini"
+            },
+            {
+              "value": "state.deepseek",
+              "color": "#D28E05",
+              "label": "DeepSeek"
+            }
+          ]
+        },
+        {
+          "type": "spacer",
+          "minLength": 0,
+          "layoutPriority": -1
+        },
+        {
+          "type": "hstack",
+          "alignment": "top",
+          "spacing": 0,
+          "children": [
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 2,
+              "children": [
+                {
+                  "type": "hstack",
+                  "spacing": 5,
+                  "children": [
+                    {
+                      "type": "shape",
+                      "shape": "circle",
+                      "fill": "#338CED",
+                      "frame": {
+                        "width": 8,
+                        "height": 8
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": "Anthropic",
+                      "size": 12,
+                      "weight": "medium",
+                      "lineLimit": 1,
+                      "fixedSize": "horizontal",
+                      "color": "#A6ADC8"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "{=floor(round(state.anthropic * 100) / 100)},{=pad(round(state.anthropic * 100) - floor(round(state.anthropic * 100) / 100) * 100, 2)} $",
+                  "size": 15,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "fixedSize": "horizontal"
+                }
+              ]
+            },
+            {
+              "type": "spacer",
+              "minLength": 8,
+              "layoutPriority": -1
+            },
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 2,
+              "children": [
+                {
+                  "type": "hstack",
+                  "spacing": 5,
+                  "children": [
+                    {
+                      "type": "shape",
+                      "shape": "circle",
+                      "fill": "#E76624",
+                      "frame": {
+                        "width": 8,
+                        "height": 8
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": "OpenAI",
+                      "size": 12,
+                      "weight": "medium",
+                      "lineLimit": 1,
+                      "fixedSize": "horizontal",
+                      "color": "#A6ADC8"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "{=floor(round(state.openai * 100) / 100)},{=pad(round(state.openai * 100) - floor(round(state.openai * 100) / 100) * 100, 2)} $",
+                  "size": 15,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "fixedSize": "horizontal"
+                }
+              ]
+            },
+            {
+              "type": "spacer",
+              "minLength": 8,
+              "layoutPriority": -1
+            },
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 2,
+              "children": [
+                {
+                  "type": "hstack",
+                  "spacing": 5,
+                  "children": [
+                    {
+                      "type": "shape",
+                      "shape": "circle",
+                      "fill": "#00A888",
+                      "frame": {
+                        "width": 8,
+                        "height": 8
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": "Gemini",
+                      "size": 12,
+                      "weight": "medium",
+                      "lineLimit": 1,
+                      "fixedSize": "horizontal",
+                      "color": "#A6ADC8"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "{=floor(round(state.gemini * 100) / 100)},{=pad(round(state.gemini * 100) - floor(round(state.gemini * 100) / 100) * 100, 2)} $",
+                  "size": 15,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "fixedSize": "horizontal"
+                }
+              ]
+            },
+            {
+              "type": "spacer",
+              "minLength": 8,
+              "layoutPriority": -1
+            },
+            {
+              "type": "vstack",
+              "alignment": "leading",
+              "spacing": 2,
+              "children": [
+                {
+                  "type": "hstack",
+                  "spacing": 5,
+                  "children": [
+                    {
+                      "type": "shape",
+                      "shape": "circle",
+                      "fill": "#D28E05",
+                      "frame": {
+                        "width": 8,
+                        "height": 8
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "text": "DeepSeek",
+                      "size": 12,
+                      "weight": "medium",
+                      "lineLimit": 1,
+                      "fixedSize": "horizontal",
+                      "color": "#A6ADC8"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "{=floor(round(state.deepseek * 100) / 100)},{=pad(round(state.deepseek * 100) - floor(round(state.deepseek * 100) / 100) * 100, 2)} $",
+                  "size": 15,
+                  "weight": "semibold",
+                  "lineLimit": 1,
+                  "fixedSize": "horizontal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
