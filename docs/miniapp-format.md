@@ -441,8 +441,8 @@ What a tap on a widget does:
 
 - Medium, large and extra large: a component with a link opens it, one with `completeReminder` completes its
   reminder (don't nest such components); a tap anywhere else refreshes the widget in place: it reads the calendar,
-  reminders, Health and the executor
-  query results again, and the weather once it is older than 30 minutes. It does not open Orbit.
+  reminders and Health again, and the weather once it is older than 30 minutes, and fetches the app's
+  [executor queries](#executor-source-executor), whatever their `refreshMinutes`. It does not open Orbit.
 - Small: iOS gives it one tap target, so it opens its first drawn link wherever it is tapped, or refreshes
   without one. It never completes a reminder.
 - Lock Screen and Watch: open the app; `link` and `completeReminder` are ignored.
@@ -465,8 +465,9 @@ flips the flag first, so one tap shows the other view with its data read again, 
 ```
 
 `initial` picks the view before the first tap. All widgets of the app on the iPhone share the flag; the Apple Watch
-always shows the `initial` view. A tap that opens a link or completes a reminder does not flip it, so a small widget
-with a drawn link never switches. Older apps ignore `tapToggle` and keep showing the `initial` view.
+always shows the `initial` view. A tap that opens a link or completes a reminder does not flip it. A small
+widget with a drawn link opens the link, so if only the second view has a link, the widget cannot switch back. The
+view switches even when an executor query cannot be fetched; the last values then stay. Older apps ignore `tapToggle` and keep showing the `initial` view.
 
 ### Interactive components
 
@@ -806,7 +807,8 @@ that ended today. A night is the longest sleep that ended on that day, its phase
 The result of an Executor tool, such as a server tool of the app's own Executor app or a tool of a connected
 service. The app fetches it when it opens, while it is open and in the background as iOS allows, at most
 every `refreshMinutes`, and keeps it in the App Group: widgets show the last result offline and never fetch
-themselves. Queries with the same `path`, `input`, `rows` and `fields` share one fetch. The tool must run
+themselves. A tap that refreshes a Home Screen widget has the app fetch all executor queries of the widget's app at once,
+in the background and for at most 8 seconds. Queries with the same `path`, `input`, `rows` and `fields` share one fetch. The tool must run
 without approval: when Executor asks for approval or input, Orbit cancels the request, the query has no rows
 and `error` says why. Any other failure (offline, a failed tool) keeps the last rows and sets `error`.
 
