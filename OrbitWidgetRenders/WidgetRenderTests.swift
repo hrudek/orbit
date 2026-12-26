@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import Testing
 import UIKit
+import WidgetKit
 
 /// Renders each manifest's widget families with the app's own renderer to PNG, with the sample data in
 /// docs/fixtures/sample-data.json. Run by scripts/local-widget-renders.sh, which passes `ORBIT_RENDER_INPUT`,
@@ -110,6 +111,51 @@ struct WidgetRenderTests {
                                   fixture: fixture, in: scene).final
         let bytes = image.rgba(), width = image.cgImage!.width, center = (width / 2 * width + width / 2) * 4
         #expect(bytes[0] == 0 && bytes[center] == 255, "corner \(bytes[0]), center \(bytes[center])")
+    }
+
+    /// The shared layout cases as drawn: every segment within a pixel of its place, the gaps transparent.
+    @Test func segmentedBarDrawsTheSharedLayout() throws {
+        struct Index: Decodable {
+            struct Case: Decodable {
+                var note: String
+                var values: [Double?]
+                var width: Double
+                var spacing: Double?
+                var minLength: Double?
+                var pieces: [[Double]]
+            }
+            var cases: [Case]
+        }
+        let (fixture, scene) = try Self.setup()
+        let context = try fixture.context(for: try Self.manifest(widgets: "{}"))
+        let url = Self.repo.appending(path: "docs/fixtures/segmented-bar-layout.json")
+        for layout in try JSONDecoder().decode(Index.self, from: Data(contentsOf: url)).cases where layout.width > 0 {
+            let bar = MiniAppNode(content: .segmentedBar(.init(
+                segments: layout.values.map { .init(value: $0.map(MiniAppOperand.constant) ?? .binding("missing"), color: .named(.white)) },
+                height: 12, spacing: layout.spacing, cornerRadius: 0, minLength: layout.minLength)))
+            let image = render(MiniAppView(node: bar, context: context, tint: .blue), size: CGSize(width: layout.width, height: 12), scale: 3, in: scene)
+            let bytes = image.rgba(), width = image.cgImage!.width, row = width * (image.cgImage!.height / 2)
+            for column in 0..<width {
+                let from = Double(column) / 3, to = Double(column + 1) / 3
+                let covered = layout.pieces.reduce(0) { $0 + max(0, min(to, $1[1] + $1[2]) - max(from, $1[1])) * 3 }
+                let alpha = Double(bytes[(row + column) * 4 + 3]) / 255
+                #expect(abs(alpha - covered) < 0.05, "\(layout.note): \(alpha) instead of \(covered) at \(from) pt")
+            }
+        }
+    }
+
+    /// The tinted and clear styles replace the colors, so each segment draws with its own opacity.
+    @Test func segmentedBarKeepsItsSegmentsApartWithoutColors() throws {
+        let (fixture, scene) = try Self.setup()
+        let node = try JSONDecoder().decode(MiniAppNode.self, from: Data("""
+        {"type": "segmentedBar", "height": 12, "spacing": 0, "segments": [{"value": 1, "color": "red"}, {"value": 1, "color": "blue"}, {"value": 1, "color": "green"}]}
+        """.utf8))
+        let context = try fixture.context(for: try Self.manifest(widgets: "{}"))
+        let image = render(MiniAppView(node: node, context: context, tint: .blue).environment(\.widgetRenderingMode, .accented),
+                           size: CGSize(width: 90, height: 12), scale: 3, in: scene)
+        let bytes = image.rgba(), width = image.cgImage!.width, row = width * (image.cgImage!.height / 2)
+        let alphas = [1, 3, 5].map { Double(bytes[(row + width * $0 / 6) * 4 + 3]) / 255 }
+        #expect(zip(alphas, [1, 0.65, 0.3]).allSatisfy { abs($0 - $1) < 0.02 }, "\(alphas)")
     }
 
     @Test func duplicateOutputNamesAreReported() {

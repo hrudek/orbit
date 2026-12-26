@@ -703,6 +703,65 @@
       "valid": false,
       "path": "widgets",
       "note": "2.9: tapToggle is not a widget family"
+    },
+    {
+      "file": "v2-format-2-10.json",
+      "valid": true,
+      "note": "every 2.10 option at least once"
+    },
+    {
+      "file": "v2-segmented-bar-empty.json",
+      "valid": false,
+      "path": "widgets.systemMedium.segments",
+      "note": "2.10: a bar needs a segment"
+    },
+    {
+      "file": "v2-segmented-bar-undeclared-key.json",
+      "valid": false,
+      "path": "widgets.systemMedium.segments[1].value",
+      "note": "2.10: a segment's key goes into dataBindings"
+    },
+    {
+      "file": "v2-segmented-bar-text-value.json",
+      "valid": false,
+      "path": "widgets.systemMedium.segments[0].value",
+      "note": "2.10: a segment's value is a number"
+    },
+    {
+      "file": "v2-segmented-bar-bad-computed-color.json",
+      "valid": false,
+      "path": "widgets.systemMedium.segments[0].color",
+      "note": "2.10: a computed segment color returns colors"
+    },
+    {
+      "file": "v2-segmented-bar-label-null.json",
+      "valid": false,
+      "path": "widgets.systemMedium.segments[0].label",
+      "note": "2.10: null is no label"
+    },
+    {
+      "file": "v2-segmented-bar-height-zero.json",
+      "valid": false,
+      "path": "widgets.systemMedium.height",
+      "note": "2.10: height is 1 to 200"
+    },
+    {
+      "file": "v2-tracking-out-of-range.json",
+      "valid": false,
+      "path": "widgets.systemMedium.tracking",
+      "note": "2.10: tracking is -20 to 20"
+    },
+    {
+      "file": "v2-text-baseline-in-vstack.json",
+      "valid": false,
+      "path": "widgets.systemMedium.alignment",
+      "note": "2.10: firstTextBaseline only in an hstack"
+    },
+    {
+      "file": "v2-text-baseline-in-frame.json",
+      "valid": false,
+      "path": "widgets.systemMedium.frame.alignment",
+      "note": "2.10: firstTextBaseline is no frame alignment"
     }
   ],
   "generated": [

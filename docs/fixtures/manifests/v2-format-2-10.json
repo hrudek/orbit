@@ -1,0 +1,65 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-format-210",
+  "name": "Fixture",
+  "symbol": "chart.bar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "health.steps.today",
+    "health.steps.goal"
+  ],
+  "state": {
+    "left": {
+      "kind": "number",
+      "initial": 3
+    }
+  },
+  "widgets": {
+    "systemMedium": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "hstack",
+          "alignment": "firstTextBaseline",
+          "children": [
+            {
+              "type": "text",
+              "text": "{health.steps.today:number}",
+              "size": 40,
+              "tracking": -1.8
+            },
+            {
+              "type": "number",
+              "value": "health.steps.goal",
+              "tracking": 0.5
+            }
+          ]
+        },
+        {
+          "type": "segmentedBar",
+          "segments": [
+            {
+              "value": "health.steps.today",
+              "color": "#338CED",
+              "label": "Heute, {health.steps.today:number}"
+            },
+            {
+              "value": "=max(0, health.steps.goal - health.steps.today)",
+              "color": "=day() > 15 ? 'orange' : 'gray'"
+            },
+            {
+              "value": "state.left",
+              "color": "tint"
+            }
+          ],
+          "height": 12,
+          "spacing": 2,
+          "cornerRadius": 6,
+          "minLength": 4,
+          "track": "gray"
+        }
+      ]
+    }
+  }
+}

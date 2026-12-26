@@ -1,0 +1,18 @@
+{
+  "$comment": "Segments of a segmentedBar as [index, start, length] in points. Shared by OrbitTests/FormatRevision210Tests.swift and integrations/executor-orbit/test/segments.test.ts.",
+  "cases": [
+    {"note": "lengths are the shares of the width after the gaps", "values": [50, 30, 20], "width": 104, "spacing": 2, "minLength": 0, "pieces": [[0, 0, 50], [1, 52, 30], [2, 84, 20]]},
+    {"note": "the default gap is 2 and there is no minimum", "values": [1, 999], "width": 102, "pieces": [[0, 0, 0.1], [1, 2.1, 99.9]]},
+    {"note": "no gap", "values": [1, 3], "width": 100, "spacing": 0, "pieces": [[0, 0, 25], [1, 25, 75]]},
+    {"note": "one segment at 100 % fills the bar", "values": [0, 7, 0], "width": 100, "spacing": 2, "minLength": 4, "pieces": [[1, 0, 100]]},
+    {"note": "zero, negative and missing values take no segment and no gap", "values": [1, 0, null, -5, 1], "width": 102, "spacing": 2, "minLength": 4, "pieces": [[0, 0, 50], [4, 52, 50]]},
+    {"note": "nothing to draw", "values": [0, null, -1], "width": 100, "spacing": 2, "minLength": 4, "pieces": []},
+    {"note": "a short segment gets the minimum, the others share the rest", "values": [1, 33, 66], "width": 104, "spacing": 2, "minLength": 4, "pieces": [[0, 0, 4], [1, 6, 32], [2, 40, 64]]},
+    {"note": "a segment that falls below the minimum only after the others took theirs gets it too", "values": [1, 11, 88], "width": 100, "spacing": 0, "minLength": 11, "pieces": [[0, 0, 11], [1, 11, 11], [2, 22, 78]]},
+    {"note": "many tiny segments keep the minimum beside a large one", "values": [1000, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001], "width": 100, "spacing": 1, "minLength": 3, "pieces": [[0, 0, 64], [1, 65, 3], [2, 69, 3], [3, 73, 3], [4, 77, 3], [5, 81, 3], [6, 85, 3], [7, 89, 3], [8, 93, 3], [9, 97, 3]]},
+    {"note": "a minimum that does not fit becomes an equal part", "values": [1, 2, 1], "width": 32, "spacing": 1, "minLength": 50, "pieces": [[0, 0, 10], [1, 11, 10], [2, 22, 10]]},
+    {"note": "gaps that do not fit take half the bar", "values": [1, 1, 1], "width": 12, "spacing": 10, "minLength": 0, "pieces": [[0, 0, 2], [1, 5, 2], [2, 10, 2]]},
+    {"note": "huge values do not overflow", "values": [1e+308, 1e+308], "width": 102, "spacing": 2, "pieces": [[0, 0, 50], [1, 52, 50]]},
+    {"note": "no width", "values": [1], "width": 0, "pieces": []}
+  ]
+}

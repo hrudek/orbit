@@ -1,4 +1,4 @@
-# App format (formatVersion 1 and 2, revision 2.9)
+# App format (formatVersion 1 and 2, revision 2.10)
 
 An app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
 (`group.dev.rudek.orbit`, folder `MiniApps/<id>.json`) and draws them with one SwiftUI renderer in
@@ -20,12 +20,12 @@ names, data keys and their kinds, templates, number ranges, unknown and invalid 
 values the decoder ignored are only caught by the schema, except the options since revision 2.2
 (`widgets.background` and a stack's `background`, `cornerRadius`, text and number `size`, symbol `renderingMode`, `colors` and `fallback`,
 `expand`, `frame`, `fixedSize`, `layoutPriority`, `offset`, `opacity`, `minScale`, `monospacedDigit`,
-`design`, the `icon`, `shape`, `switch` and `repeat` options, and `when`): the validator reports those as unreadable,
+`design`, `tracking`, the `icon`, `shape`, `segmentedBar`, `switch` and `repeat` options, and `when`): the validator reports those as unreadable,
 and also a `null` anywhere in them or as a switch `default` or `missing`, which the schema never allows either.
-A component tree, the `layout` or one widget family, that contains an `icon`, `shape`, `switch` or `repeat`
+A component tree, the `layout` or one widget family, that contains an `icon`, `shape`, `segmentedBar`, `switch` or `repeat`
 nests at most 12 levels and holds at most 400 components, a `repeat`'s item counted once per cell it can draw
 (60 items for a computed count; a grid's rows, and the hidden cells that fill its last row, count too, and its
-rows add a level); both validators reject larger ones. A tree without these revision 2.3 and 2.4 components
+rows add a level); both validators reject larger ones. A tree without these components, all from revision 2.3 or later,
 has no limit, so a manifest that was valid before 2.3 stays valid. The widget preview draws no family over
 these limits, whatever it contains. Orbit reads JSON nested at most 512 levels deep (about 255 nested
 components); the Executor validator reports a deeper manifest or `orbit.json` instead of checking it.
@@ -182,15 +182,16 @@ space, as if it were not there (`"when": "=daysUntil(nextDate(12, 24)) == 0"`). 
 
 | `type` | Fields | Notes |
 |---|---|---|
-| `vstack`, `hstack`, `zstack` | `children` (required), `spacing`, `alignment`, `background`, `cornerRadius` | `alignment`: `leading`, `center`, `trailing`, `top`, `bottom`, `topLeading`, `topTrailing`, `bottomLeading`, `bottomTrailing`. `spacing` may be negative down to -40 to overlap children (revision 2.3). `background` is a [fill](#colors) behind the stack and its padding, with rounded corners of `cornerRadius` points, for tiles. |
-| `text` | `text` (required), `style`, `weight`, `alignment`, `lineLimit`, `size`, `minScale`, `monospacedDigit`, `design` | `text` is a [template](#templates). `size`: 6 to 120 points, overrides `style` (fixed, not scaled with Dynamic Type). See [Text options](#text-options). |
-| `number` | `value` (required), `format`, `style`, `weight`, `size`, `minScale`, `monospacedDigit`, `design` | One large value. Default format `number`, style `title`, weight `semibold`, design `rounded`, monospaced digits, `minScale` 0.5. |
+| `vstack`, `hstack`, `zstack` | `children` (required), `spacing`, `alignment`, `background`, `cornerRadius` | `alignment`: `leading`, `center`, `trailing`, `top`, `bottom`, `topLeading`, `topTrailing`, `bottomLeading`, `bottomTrailing`; in an `hstack` also `firstTextBaseline` (revision 2.10, see [Text options](#text-options)). `spacing` may be negative down to -40 to overlap children (revision 2.3). `background` is a [fill](#colors) behind the stack and its padding, with rounded corners of `cornerRadius` points, for tiles. |
+| `text` | `text` (required), `style`, `weight`, `alignment`, `lineLimit`, `size`, `minScale`, `monospacedDigit`, `design`, `tracking` | `text` is a [template](#templates). `size`: 6 to 120 points, overrides `style` (fixed, not scaled with Dynamic Type). See [Text options](#text-options). |
+| `number` | `value` (required), `format`, `style`, `weight`, `size`, `minScale`, `monospacedDigit`, `design`, `tracking` | One large value. Default format `number`, style `title`, weight `semibold`, design `rounded`, monospaced digits, `minScale` 0.5. |
 | `ring` | `value`, `goal` (required), `lineWidth`, `size` | Circular progress `value / goal`. Without `size` it fills its space. |
 | `progress` | `value`, `goal` (required) | Linear progress bar. |
 | `gauge` | `value`, `goal` (required), `text`, `symbol` | The system lock screen gauge; center shows `symbol` and/or `text`. |
 | `symbol` | `name` (required), `style`, `size`, `renderingMode`, `colors`, `fallback` | SF Symbol; `size` in points overrides `style`. See [Symbols](#symbols). |
 | `icon` | `name` (required), `weight`, `size`, `colors`, `fallback` | A vector icon from Orbit's icon set, drawn the same on every device (revision 2.3). See [Icons](#icons). |
 | `shape` | `shape` (required), `fill`, `stroke`, `lineWidth`, `cornerRadius` | `rectangle`, `roundedRectangle`, `capsule` or `circle`, filling its proposed space; size it with `frame` (revision 2.3). `fill` is a [fill](#colors), default `color`; `stroke` a color drawn inside the edge, `lineWidth` default 1; `cornerRadius` for `roundedRectangle`. |
+| `segmentedBar` | `segments` (required), `height`, `spacing`, `cornerRadius`, `minLength`, `track` | One bar split into colored segments by their values' shares (revision 2.10). See [Segmented bar](#segmented-bar). |
 | `switch` | `value`, `cases` (required), `default`, `missing` | Draws one of several components by a value (revision 2.3). See [Switch](#switch). |
 | `repeat` | `count`, `item` (required), `columns`, `direction`, `spacing`, `rowSpacing`, `alignment` | Draws `item` `count` times in a row, a column or a grid (revision 2.4). See [Repeat](#repeat). |
 | `spacer` | `minLength` | Flexible space. |
@@ -232,6 +233,21 @@ and `design` (`default`, `rounded`, `monospaced`, `serif`). `number` also takes 
 
 ```json
 { "type": "text", "text": "{weather.condition}", "size": 13, "weight": "semibold", "minScale": 0.9, "lineLimit": 1 }
+```
+
+Both also take (revision 2.10) `tracking`: -20 to 20 points added after every character, the last one included.
+A large number looks right at about -0.045 × its size; much tighter tracking can clip the last character (seen at -2 on
+24 points). The points stay the same when `minScale` shrinks the text, so do not combine the two:
+a `number` with `tracking` needs `"minScale": 1`, as its default is 0.5.
+
+`"alignment": "firstTextBaseline"` (revision 2.10) puts the first lines of text in an `hstack` on one baseline,
+whatever their sizes; a child without text stands on it with its bottom edge. It works only as the alignment of an
+`hstack`, not in other stacks, a `repeat`, a `frame` or a `text`.
+
+```json
+{ "type": "hstack", "alignment": "firstTextBaseline", "spacing": 5, "children": [
+  { "type": "text", "text": "50,20", "size": 40, "weight": "bold", "tracking": -1.8 },
+  { "type": "text", "text": "$ spent", "size": 18, "color": "secondary" } ] }
 ```
 
 ### Symbols
@@ -293,6 +309,37 @@ icons.json is `{ "version": 1, "grid": 256, "license", "icons": { "<name>": { "<
 "opacity" } ] } } }`: each layer is SVG path data in a 256 × 256 grid, filled with the nonzero rule,
 drawn in order. `scripts/generate-icons.mjs` builds it from the pinned npm packages `@phosphor-icons/core`
 and `simple-icons` (24-unit logos scaled to the grid) and the weather glyphs it draws itself, which may leave the grid; tools that preview widgets read the same file.
+
+### Segmented bar
+
+A `segmentedBar` (revision 2.10) shows how a total splits up: one bar over the offered width (narrow it with `frame`),
+cut into 1 to 20 `segments` in the given order, each as long as its value's share of the sum.
+
+| Field | |
+|---|---|
+| `segments` | `value` (required): an operand. `color` (required): a [color](#colors), may be computed. `label`: a [template](#templates) for VoiceOver. |
+| `height` | 1 to 200 points, default 8. |
+| `spacing` | The gap between segments, default 2 points. Gaps are transparent. |
+| `cornerRadius` | Of the bar's two ends, default half the height (round). Segments meet the gaps with straight edges. |
+| `minLength` | The shortest a segment with a value above 0 gets, default 0 points. |
+| `track` | A color that fills the bar while no value is above 0, may be computed. Without it the bar then stays empty but keeps its height. |
+
+A value that is 0, below 0 or missing draws no segment and no gap. The segments share the width that the gaps leave;
+those shorter than `minLength` get it, and the others share the rest in proportion. When the bar is too narrow, the
+gaps take at most half of it and `minLength` at most an equal part of the rest.
+
+In the tinted and clear Home Screen styles, where the system replaces every color with one, the segments keep apart by
+opacity: from 100 % for the first in `segments` to 30 % for the last. VoiceOver reads each drawn segment's `label` and its share
+("Anthropic 63%, OpenAI 25%"), without a `label` only the share.
+
+```json
+{ "type": "segmentedBar", "height": 12, "minLength": 3, "track": "#313244", "segments": [
+  { "value": "state.food", "color": "#338CED", "label": "Food" },
+  { "value": "state.rent", "color": "#E76624", "label": "Rent" },
+  { "value": "=max(0, state.budget - state.food - state.rent)", "color": "gray", "label": "Left" } ] }
+```
+
+A whole widget with a total, a bar and a legend: [`api-spend.miniapp.json`](fixtures/segmented-bar/api-spend.miniapp.json).
 
 ### Switch
 
@@ -486,8 +533,8 @@ A *fill* (revision 2.2; `widgets.background` and a stack's `background`) is a co
 `vertical` (top to bottom, default), `horizontal` (leading to trailing), `diagonal` (top leading to
 bottom trailing).
 
-A component's `color`, a stack's `background` and a shape's `fill` and `stroke` can be computed (revision
-2.4): an [expression](#expressions) whose value is one of the colors above,
+A component's `color`, a stack's `background`, a shape's `fill` and `stroke`, and a segmented bar's segment colors and
+`track` can be computed (revision 2.4): an [expression](#expressions) whose value is one of the colors above,
 `"=index + 1 == weekday() ? '#CBA6F7' : '#1E1E2E'"`. A value that is no color draws the default (the
 inherited color, no background, the default fill or no outline). The validators check that the expression
 computes text and that every color it returns as written (`'#CBA6F7'`, `'red'`) is one. `tint`, gradient
@@ -1697,6 +1744,7 @@ Long value lists:
 (new data keys, formats, optional fields) raise the revision in the title instead and keep
 `formatVersion`. An older app shows a key it does not know as `–` and an unknown format as `plain`.
 
+- 2.10: the component [`segmentedBar`](#segmented-bar); `tracking` for text and numbers and the `hstack` alignment `firstTextBaseline` (see [Text options](#text-options)). Older apps reject an app whose manifest has a `segmentedBar` and keep the version they have; in a manifest without one they ignore `tracking` and center `firstTextBaseline`.
 - 2.9: `widgets.tapToggle`, a flag a tap on a widget flips (see [Two views](#two-views)). Older apps ignore it: a tap only refreshes.
 - 2.8: the reminders query's `location`. Older apps reject an app whose manifest uses it and keep the version they have.
 - 2.7: `completeReminder` on every component in widgets, `reminderURL()` and x-apple-reminderkit: links (see [Links](#links)); the reminders query's `defaultList` and `id`. Older apps ignore `completeReminder`; they reject an app whose manifest uses any of the others and keep the version they have.

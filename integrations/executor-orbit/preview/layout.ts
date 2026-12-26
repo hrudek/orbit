@@ -1,8 +1,9 @@
 import catalog from "./catalog.json" with { type: "json" };
-import { fit, pointSize, type Category, type TextOptions } from "./font.js";
+import { ascent, fit, pointSize, type Category, type TextOptions } from "./font.js";
 import { colorValue, plainText } from "../expression.js";
 import { defaultTimeZone, formatOperand, operand, rawText, shown, template, withIndex, type Data } from "./data.js";
 import { glyphNames, squareScales } from "../icons.js";
+import { defaultHeight, type Segment } from "./segments.js";
 
 export type Fill = string | { colors: string[]; direction?: string };
 type Axes = boolean | "horizontal" | "vertical";
@@ -18,6 +19,7 @@ export type Node = TextOptions & {
   name?: string; fallback?: string; colors?: Record<string, string> | string[]; symbol?: string; matchSymbol?: boolean;
   shape?: string; fill?: Fill; stroke?: string; lineWidth?: number; cornerRadius?: number;
   when?: string; count?: number | string; columns?: number; direction?: string; rowSpacing?: number; item?: Node;
+  segments?: Segment[]; height?: number; track?: string;
   /** A repeat item's data (with its index) and path. */
   scope?: Data; at?: string;
 };
@@ -26,6 +28,8 @@ export type Box = Rect & {
   node: Node; path: string; children: Box[]; content: Rect; text?: ReturnType<typeof fit>; data: Data;
   /** An icon's ink as drawn, relative to `content`. */
   ink?: Rect;
+  /** The first line's baseline below the top; none without text. */
+  baseline?: number;
 };
 type Axis = "w" | "h";
 type Proposal = Pick<Rect, Axis>;
@@ -131,6 +135,12 @@ function position(node: Node, children: Box[], axis: Axis, priorities: number[])
   const leads = sizing(priorities);
   const size = along ? children.reduce((n, c) => n + c[axis], 0) + gap * Math.max(0, children.length - 1)
     : Math.max(0, ...children.filter((_, i) => node.type !== "zstack" || leads(i)).map(c => c[axis]));
+  if (axis === "h" && node.type === "hstack" && node.alignment === "firstTextBaseline") {
+    // Like SwiftUI, a child without text stands on the line with its bottom edge.
+    const line = Math.max(0, ...children.map(c => c.baseline ?? c.h));
+    for (const child of children) child.y = line - (child.baseline ?? child.h);
+    return Math.max(0, ...children.map(c => c.y + c.h));
+  }
   let cursor = 0;
   for (const child of children) {
     child[axis === "w" ? "x" : "y"] = along ? cursor : align(node.alignment, axis) * (size - child[axis]);
@@ -156,17 +166,19 @@ export function selected(node: Node, data: Data) {
   return { child: node.default, suffix: ".default" };
 }
 
-// Like the app's MiniAppNode.resolvingColors: a computed color, background, fill or stroke takes its value when that is a
+// Like the app's MiniAppNode.resolvingColors: a computed color, background, fill, stroke, segment or track color takes its value when that is a
 // color name or #RRGGBB, else the default.
 function colored(node: Node, data: Data): Node {
   const computed = (value: unknown) => typeof value === "string" && value.startsWith("=");
-  if (![node.color, node.background, node.fill, node.stroke].some(computed)) return node;
+  if (![node.color, node.background, node.fill, node.stroke, node.track, ...(node.segments ?? []).map((segment) => segment.color)].some(computed)) return node;
   const resolve = (value: string) => colorValue(operand(data, value));
   const result = { ...node };
   if (computed(node.color)) result.color = resolve(node.color!);
   if (computed(node.background)) result.background = resolve(node.background as string);
   if (computed(node.fill)) result.fill = resolve(node.fill as string);
   if (computed(node.stroke)) result.stroke = resolve(node.stroke!);
+  if (computed(node.track)) result.track = resolve(node.track!);
+  if (node.segments) result.segments = node.segments.map((segment) => (computed(segment.color) ? { ...segment, color: resolve(segment.color) ?? "tint" } : segment));
   return result;
 }
 
@@ -233,16 +245,18 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
       const cached = cache.get(key);
       if (cached) return { ...cached };
       const width = Number.isFinite(w) ? w : 10, height = Number.isFinite(h) ? h : 10;
-      let cw = 0, ch = 0, boxes: Box[] = [], text: Box["text"], ink: Rect | undefined;
+      let cw = 0, ch = 0, boxes: Box[] = [], text: Box["text"], ink: Rect | undefined, baseline: number | undefined;
       switch (node.type) {
         case "vstack": case "hstack": case "zstack": case "switch":
           boxes = stack(node, { w, h }, children, priorities);
           cw = position(node, boxes, "w", priorities);
           ch = position(node, boxes, "h", priorities);
+          for (const box of boxes) if (box.baseline !== undefined) baseline = Math.min(baseline ?? Infinity, box.y + box.baseline);
           break;
         case "text": case "number":
           text = fit(node, label, w, h, category);
           cw = text.w; ch = text.h;
+          baseline = text.font.size * ascent;
           break;
         case "spacer":
           if (parent !== "vstack") cw = Math.max(node.minLength ?? 8, Number.isFinite(w) ? w : 0);
@@ -253,6 +267,7 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
           ch = parent === "hstack" ? height : 0.5;
           break;
         case "shape": cw = width; ch = height; break;
+        case "segmentedBar": cw = width; ch = node.height ?? defaultHeight; break;
         case "progress": cw = width; ch = 4; break;
         case "ring": cw = ch = node.size ?? Math.min(width, height); break;
         case "gauge": {
@@ -283,12 +298,15 @@ export function layout(node: Node, path: string, data: Data, proposal: Proposal,
           const size = pointSize(node, category);
           cw = size;
           ch = size * (symbolHeights.find(([pattern]) => pattern.test(name))?.[1] ?? 1);
+          // A symbol is centered on the capitals beside it, which are 0.705 em tall.
+          baseline = ch / 2 + 0.3525 * size;
           break;
         }
       }
       const x = horizontal.place(cw), y = vertical.place(ch);
       const content = { x: x.origin, y: y.origin, w: cw, h: ch };
-      const result = { x: 0, y: 0, w: x.outer, h: y.outer, content, text, ink, node, path, children: boxes, data };
+      const result = { x: 0, y: 0, w: x.outer, h: y.outer, content, text, ink, node, path, children: boxes, data,
+        baseline: baseline === undefined ? undefined : content.y + baseline };
       cache.set(key, result);
       return { ...result };
     };

@@ -247,11 +247,11 @@ function maximumLayout(component: Record<string, unknown>) {
 }
 
 const treeLimits = { depth: 12, nodes: 400 };
-const limitedTypes = new Set(["icon", "shape", "switch", "repeat"]);
+const limitedTypes = new Set(["icon", "shape", "segmentedBar", "switch", "repeat"]);
 
 /**
- * A tree over the limits. Unless `always`, only a tree with an icon, shape, switch or repeat is limited, as older trees
- * never were. A repeat's item counts once per cell it can draw; a grid's rows count too and add a level.
+ * A tree over the limits. Unless `always`, only a tree with an icon, shape, segmented bar, switch or repeat is limited, as
+ * older trees never were. A repeat's item counts once per cell it can draw; a grid's rows count too and add a level.
  */
 export function oversized(root: unknown, path: string, always = false): Issue | undefined {
   const pending: [unknown, string, number, number][] = [[root, path, 1, 1]];
@@ -367,6 +367,8 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     issues.push({ path: `${path}.type`, message: `"${component.type}" cannot be inside a repeat` });
     return;
   }
+  const segments = component.type === "segmentedBar" && Array.isArray(component.segments)
+    ? component.segments.map((segment) => (typeof segment === "object" && segment !== null ? segment as Record<string, unknown> : {})) : [];
   const { root, validator } = byDefinition.get(definition)!;
   const result = validator.validate(node);
   if (!result.valid) {
@@ -375,6 +377,7 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     if (component.type === "icon" && typeof component.name === "string" && /[{}]/.test(component.name)) keyFields.add(`${path}.name`);
     if (component.type === "repeat") keyFields.add(`${path}.count`);
     if (component.type === "repeat" && typeof component.columns === "number") keyFields.add(`${path}.columns`);
+    segments.forEach((segment, index) => { if (typeof segment.value === "string") keyFields.add(`${path}.segments[${index}].value`); });
     issues.push(...schemaIssues(root, result.errors, path).filter((issue) => !keyFields.has(issue.path)));
   }
 
@@ -454,6 +457,7 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     computedColor(component.fill, "fill");
     computedColor(component.stroke, "stroke");
   }
+  if (component.type === "segmentedBar") computedColor(component.track, "track");
   if (typeof component.when === "string" && component.when) expression(component.when, "when");
   if (typeof component.link === "string" && component.link.startsWith("=")) expression(component.link, "link", false, false, "a link");
   if (component.link !== undefined && interactive) {
@@ -483,20 +487,34 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     else if (/[{}]/.test(key)) issues.push({ path: `${path}.value`, message: "a data key or state.<name> without braces, e.g. weather.condition" });
     else binding(key, field, false);
   }
-  const templateFields = component.type === "text" || component.type === "gauge" ? ["text"] : ["title", "subtitle"];
-  for (const field of templateFields) {
-    if (typeof component[field] !== "string") continue;
-    const parts = parseTemplate(component[field] as string);
+  const checkTemplate = (text: string, field: string) => {
+    const parts = parseTemplate(text);
     if (typeof parts === "string") {
       issues.push({ path: `${path}.${field}`, message: `invalid template: ${parts}` });
-      continue;
+      return;
     }
     for (const part of parts) {
       if (typeof part === "string") continue;
       if ("key" in part) binding(part.key, field, false);
       else for (const message of checkExpression(part.expr, nameType).issues) issues.push({ path: `${path}.${field}`, message });
     }
+  };
+  const templateFields = component.type === "text" || component.type === "gauge" ? ["text"] : ["title", "subtitle"];
+  for (const field of templateFields) {
+    if (typeof component[field] === "string") checkTemplate(component[field], field);
   }
+  segments.forEach(({ value, color, label }, index) => {
+    const at = `segments[${index}]`;
+    if (typeof value === "string") {
+      if (value.startsWith("=")) expression(value, `${at}.value`, true);
+      else binding(value, `${at}.value`, true);
+    }
+    computedColor(color, `${at}.color`);
+    if (typeof label === "string") {
+      if (/^[\p{White_Space}\u200B]+$/u.test(label)) issues.push({ path: `${path}.${at}.label`, message: "must not be empty" });
+      checkTemplate(label, `${at}.label`);
+    }
+  });
   const key = component.type === "symbol" && typeof component.name === "string" ? /^\{([^{}:]+)\}$/.exec(component.name)?.[1] : undefined;
   if (key !== undefined) {
     if (symbolKeys.includes(key)) binding(key, "name", false);
