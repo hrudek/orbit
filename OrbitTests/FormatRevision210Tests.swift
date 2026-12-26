@@ -108,7 +108,7 @@ struct FormatRevision210Tests {
         #expect(try Self.issues(bar(#"{"value": "='a'", "color": "=1"}"#)).map { $0.prefix { $0 != ":" } }
             == ["\(path).segments[0].color", "\(path).segments[0].value"])
         #expect(try Self.issues(bar(#"{"value": 1, "color": "red", "label": null}"#)) == ["\(path).segments[0].label: \(MiniAppValidator.unreadableMessage)"])
-        for blank in ["", " ", #"\n"#] {
+        for blank in ["", " ", #"\n"#, #"\u0085"#] {
             #expect(try Self.issues(bar(#"{"value": 1, "color": "red", "label": "\#(blank)"}"#)) == ["\(path).segments[0].label: must not be empty"])
         }
         #expect(try Self.issues(bar(one, #", "height": 0, "spacing": -1, "cornerRadius": -1, "minLength": -1, "track": "greyish""#)) == [

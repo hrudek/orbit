@@ -511,7 +511,7 @@ function checkNode(node: unknown, path: string, scope: Scope, issues: Issue[], i
     }
     computedColor(color, `${at}.color`);
     if (typeof label === "string") {
-      if (label && !label.trim()) issues.push({ path: `${path}.${at}.label`, message: "must not be empty" });
+      if (/^[\p{White_Space}\u200B]+$/u.test(label)) issues.push({ path: `${path}.${at}.label`, message: "must not be empty" });
       checkTemplate(label, `${at}.label`);
     }
   });

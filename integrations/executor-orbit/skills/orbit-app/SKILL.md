@@ -405,8 +405,7 @@ Set `size` explicitly in widgets (fixed points, predictable layout) instead of `
   gets no `minScale`. Only heroes of 28 pt or more may go lower (0.6 for a step count). When a value still
   does not fit at 0.9, restructure: give it its own row, shorten the label beside it, or move detail to a
   larger family. A deliberate two-line title is the only exception to one line.
-- **Baselines.** For a big number next to a small unit, give the `hstack` `alignment: "firstTextBaseline"`; every
-  other alignment aligns frames, not baselines.
+- **Baselines.** For a big number next to a small unit, give the `hstack` `alignment: "firstTextBaseline"`.
 - **Heroes keep their size.** `number` (and text with `minScale`) also shrinks to fit a short height, down
   to its `minScale` (0.5 for `number`), and a stack squeezes it against a `spacer`. Give the hero
   `layoutPriority: 1` (or `minScale: 1` when it is short) and budget its full height.
@@ -805,15 +804,15 @@ widget that should switch needs to be without links. Check the second view with 
 | `type` | Fields (required in bold) |
 |---|---|
 | `vstack`, `hstack`, `zstack` | **`children`**, `spacing` (down to -40), `alignment`, `background` (a fill), `cornerRadius` |
-| `text` | **`text`** (a template), `style`, `weight`, `alignment`, `lineLimit`, `size` (6–120 points, overrides `style`), `minScale` (0.3–1), `monospacedDigit`, `design` (`default`, `rounded`, `monospaced`, `serif`), `tracking` (letter spacing, -20 to 20 points; about -0.045 × `size` for a hero, much tighter can clip the last character; not with `minScale`, which does not shrink it) |
-| `number` | **`value`** (operand), `format`, `style`, `weight`, `size`, `minScale`, `monospacedDigit`, `design`, `tracking` |
+| `text` | **`text`** (a template), `style`, `weight`, `alignment`, `lineLimit`, `size` (6–120 points, overrides `style`), `minScale` (0.3–1), `monospacedDigit`, `design` (`default`, `rounded`, `monospaced`, `serif`), `tracking` (±20 points; hero about -0.045 × `size`, tighter can clip the last character; not with `minScale`) |
+| `number` | **`value`** (operand), `format`, `style`, `weight`, `size`, `minScale`, `monospacedDigit`, `design`, `tracking` (as for `text`; needs `"minScale": 1`, default 0.5) |
 | `ring` | **`value`**, **`goal`** (operands), `lineWidth`, `size` |
 | `progress` | **`value`**, **`goal`** |
 | `gauge` | **`value`**, **`goal`**, `text`, `symbol`: the lock screen gauge |
 | `symbol` | **`name`**, `style`, `size`, `renderingMode`, `colors`, `fallback` |
 | `icon` | **`name`**, `weight`, `size` (default 17), `colors` (layer role → color), `fallback` (default `question`), `matchSymbol` (weather glyphs: `true` draws them as large as the matching SF Symbol; set it on every weather glyph) |
 | `shape` | **`shape`** (`rectangle`, `roundedRectangle`, `capsule`, `circle`), `fill`, `stroke`, `lineWidth`, `cornerRadius`: fills its space, size it with `frame` |
-| `segmentedBar` | **`segments`** (1–20, each **`value`** (operand), **`color`** and `label`, a template for VoiceOver), `height` (default 8), `spacing` (default 2), `cornerRadius` (default round ends), `minLength`, `track` |
+| `segmentedBar` | **`segments`** (1–20: **`value`**, **`color`**, `label` for VoiceOver), `height` (default 8), `spacing` (default 2), `cornerRadius` (default round ends), `minLength`, `track` |
 | `switch` | **`value`** (a data key, `state.<name>` or an expression, no braces), **`cases`** (text → component), `default`, `missing` |
 | `repeat` | **`count`** (1–60 or an expression), **`item`**, `columns`, `direction` (`horizontal`, `vertical`), `spacing`, `rowSpacing`, `alignment` |
 | `spacer` | `minLength` |
@@ -842,9 +841,8 @@ widget that should switch needs to be without links. Check the second view with 
   not set) it draws `missing` instead, if set.
 - `repeat` draws `item` once per `index` from 0 to `count` − 1: a row, a column with `"direction": "vertical"`,
   or a grid with `columns` where every cell keeps its place.
-- `segmentedBar` splits the full width by the values' shares, with transparent gaps. A value of 0, below 0 or missing draws no
-  segment and no gap; `minLength` keeps small ones visible; `track` colors the bar while all are 0. Use it for every
-  bar split into parts, never stacked shapes. Phones with an Orbit older than format revision 2.10 keep the app's previous version.
+- `segmentedBar` splits the full width by the values' shares. Values of 0 or less and missing ones draw nothing;
+  `minLength` keeps small ones visible; `track` colors an empty bar. Orbit before revision 2.10 keeps the old app version.
 - `alignment`: `leading`, `center`, `trailing`, `top`, `bottom`, `topLeading`, `topTrailing`, `bottomLeading`, `bottomTrailing`,
   in an `hstack` also `firstTextBaseline`.
 

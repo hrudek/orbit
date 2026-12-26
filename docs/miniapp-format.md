@@ -237,7 +237,8 @@ and `design` (`default`, `rounded`, `monospaced`, `serif`). `number` also takes 
 
 Both also take (revision 2.10) `tracking`: -20 to 20 points added after every character, the last one included.
 A large number looks right at about -0.045 × its size; much tighter tracking can clip the last character (seen at -2 on
-24 points). The points stay the same when `minScale` shrinks the text, so do not combine the two.
+24 points). The points stay the same when `minScale` shrinks the text, so do not combine the two:
+a `number` with `tracking` needs `"minScale": 1`, as its default is 0.5.
 
 `"alignment": "firstTextBaseline"` (revision 2.10) puts the first lines of text in an `hstack` on one baseline,
 whatever their sizes; a child without text stands on it with its bottom edge. It works only as the alignment of an
