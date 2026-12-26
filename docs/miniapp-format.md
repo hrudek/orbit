@@ -131,7 +131,8 @@ no full-screen app. `widgets` needs at least one family; everything else (`dataB
 Leave out `state` unless `widgets.tapToggle` flips it (see [Two views](#two-views)): nothing else on a
 widget writes. Orbit lists such an item under "Widgets" on the Apps screen and opens it as a preview of its widget families with a hint how to add it to the Home
 Screen; the widget picker offers it like any app with widgets, and the Apple Watch offers its
-accessory families as complications (opened in the watch app it only says so). When a request asks
+accessory families as complications (opened in the watch app it only says so). The phone sends the watch
+no Home Screen families, `background` or `tapToggle`, so their size does not count toward what fits there. When a request asks
 for a widget and neither an app (App, Webapp, Dashboard …) nor something to log, count or tick off
 ("baue mir ein Widget"), the generator writes one; anything else gets an app with widgets. An edit
 that asks for an app turns it into one.

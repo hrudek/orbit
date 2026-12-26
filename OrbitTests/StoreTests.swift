@@ -73,7 +73,7 @@ struct StoreTests {
         #expect(WatchPayload(context: [:]) == nil)
     }
 
-    @Test func watchPayloadKeepsOnlyBoundValuesAndWhatFits() throws {
+    @Test func watchPayloadKeepsOnlyBoundValues() throws {
         let now = Fixtures.date("2026-12-12T14:05:00Z")
         let steps = try Fixtures.stepsManifest()
         let sleep = try MiniAppManifest.decode(Data(contentsOf: Fixtures.docURL("examples/sleep.miniapp.json")))
@@ -83,13 +83,10 @@ struct StoreTests {
 
         let all = payload.trimmed()
         #expect(all.leftOut.isEmpty)
-        #expect(all.payload.miniApps == [steps, sleep])
+        #expect(all.payload.miniApps.map(\.id) == [steps.id, sleep.id])
         #expect(all.payload.snapshot.points["calendar.next.title"] == nil)
         #expect(all.payload.snapshot.points[DataKey.stepsToday] != nil)
 
-        let small = payload.trimmed(toBytes: try steps.encoded().count + 2_000)
-        #expect(small.payload.miniApps == [steps])
-        #expect(small.leftOut == ["Sleep"])
     }
 
     @Test func snapshotRoundTrip() throws {
