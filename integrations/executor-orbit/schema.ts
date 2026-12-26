@@ -3,7 +3,7 @@ export const manifestSchema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hrudek/orbit/docs/miniapp.schema.json",
   "title": "Orbit app manifest",
-  "description": "formatVersion 1 and 2, revision 2.8. See docs/miniapp-format.md.",
+  "description": "formatVersion 1 and 2, revision 2.9. See docs/miniapp-format.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -150,6 +150,10 @@ export const manifestSchema = {
         "background": {
           "$ref": "#/$defs/fill",
           "description": "Background of the Home Screen families (revision 2.2); lock screen families keep the system's."
+        },
+        "tapToggle": {
+          "$ref": "#/$defs/stateName",
+          "description": "Revision 2.9: the name of a flag in state. A tap that refreshes a Home Screen widget flips it first, so the widget can switch between two views with \"when\": \"=state.<name> == 1\". See Links in docs/miniapp-format.md."
         }
       }
     }

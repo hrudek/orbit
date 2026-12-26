@@ -1,3 +1,5 @@
+import { widgetOptions } from "../validate.js";
+
 type Node = Record<string, unknown> & { type?: string };
 
 const stacks = new Set(["vstack", "hstack", "zstack"]);
@@ -75,6 +77,6 @@ export function lintWidget(family: string, root: Node, { pinRoot = true, ownBack
 export function lintManifest(manifest: { widgets: Record<string, unknown> }): string[] {
   const ownBackground = manifest.widgets.background !== undefined;
   return Object.entries(manifest.widgets)
-    .filter(([family]) => family !== "background")
+    .filter(([family]) => !widgetOptions.has(family))
     .flatMap(([family, root]) => lintWidget(family, root as Node, { ownBackground }));
 }

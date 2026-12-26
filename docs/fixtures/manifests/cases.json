@@ -674,6 +674,35 @@
       "file": "v2-queries-reminders-location.json",
       "valid": true,
       "note": "2.8: a reminder's place"
+    },
+    {
+      "file": "v2-tap-toggle.json",
+      "valid": true,
+      "note": "2.9: a tap flips a flag that picks the view of a widget-only item"
+    },
+    {
+      "file": "v2-tap-toggle-undeclared.json",
+      "valid": false,
+      "path": "widgets.tapToggle",
+      "note": "2.9: tapToggle names a declared state"
+    },
+    {
+      "file": "v2-tap-toggle-not-flag.json",
+      "valid": false,
+      "path": "widgets.tapToggle",
+      "note": "2.9: tapToggle names a flag"
+    },
+    {
+      "file": "v2-tap-toggle-not-text.json",
+      "valid": false,
+      "path": "widgets.tapToggle",
+      "note": "2.9: tapToggle is a name"
+    },
+    {
+      "file": "v2-tap-toggle-no-widgets.json",
+      "valid": false,
+      "path": "widgets",
+      "note": "2.9: tapToggle is not a widget family"
     }
   ],
   "generated": [

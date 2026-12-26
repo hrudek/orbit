@@ -325,6 +325,18 @@ test("a valid tree near the limits previews every family quickly", () => {
   assert.ok(user + system < 5e6, `${(user + system) / 1000} ms CPU`);
 });
 
+test("a tapToggle widget previews its initial view, and the other one with the flag in data", () => {
+  const manifest = read("../../docs/fixtures/manifests/v2-tap-toggle.json");
+  const shown = (data?: Record<string, number>) => {
+    const { issues, previews } = preview({ manifest, data });
+    assert.deepEqual(issues, []);
+    assert.deepEqual(previews.map(p => p.family), ["systemSmall"]);
+    return previews[0].image;
+  };
+  assert.deepEqual(shown({ "state.goal": 0 }), shown());
+  assert.notDeepEqual(shown({ "state.goal": 1 }), shown());
+});
+
 test("undeclared families fall back like MiniAppWidgets.layout(for:): extra large portrait to large to medium to small, the rest to a placeholder", () => {
   const text = (t: string) => ({ type: "text", text: t });
   const app = (widgets: object) => ({ tint: "blue", name: "Probe", symbol: "ruler", widgets });

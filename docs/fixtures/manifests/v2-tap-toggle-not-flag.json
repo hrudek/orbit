@@ -1,0 +1,39 @@
+{
+  "formatVersion": 2,
+  "id": "fixture-tap-toggle",
+  "name": "Fixture",
+  "symbol": "chart.bar",
+  "tint": "blue",
+  "version": 1,
+  "dataBindings": [
+    "health.steps.today",
+    "health.steps.goal"
+  ],
+  "state": {
+    "goal": {
+      "kind": "flag",
+      "initial": false
+    },
+    "count": {
+      "kind": "number"
+    }
+  },
+  "widgets": {
+    "tapToggle": "count",
+    "systemSmall": {
+      "type": "vstack",
+      "children": [
+        {
+          "type": "text",
+          "text": "{health.steps.today:number} steps",
+          "when": "=state.goal == 0"
+        },
+        {
+          "type": "text",
+          "text": "Goal {health.steps.goal:number}",
+          "when": "=state.goal == 1"
+        }
+      ]
+    }
+  }
+}

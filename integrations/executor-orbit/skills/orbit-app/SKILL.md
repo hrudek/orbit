@@ -796,6 +796,13 @@ frame takes the tap, so give a 13 pt circle symbol a 28 pt `frame`. The row then
 `"=item('todo', index + 1, 'completed')"`: case `"1"` a `checkmark.circle.fill` symbol, `default` a `circle`. Beside it, the title opens the
 reminder with `"link": "=reminderURL(item('todo', index + 1, 'id'))"`. Small widgets never complete a reminder.
 
+`widgets.tapToggle` switches a Home Screen widget between two views: it names a `flag` in `state`, and a tap that
+would only refresh flips that flag first. Give each view its `when`:
+`"state": { "costs": { "kind": "flag" } }`, `"widgets": { "tapToggle": "costs", … }`, `"when": "=state.costs == 0"` on
+the first view and `"when": "=state.costs == 1"` on the second. All of the app's widgets on the phone share the flag, and
+the Watch shows only the `initial` view. A tap on a link or a `completeReminder` does not flip it, so a small
+widget that should switch needs to be without links. Check the second view with `preview` and `data: { "state.costs": 1 }`.
+
 | `type` | Fields (required in bold) |
 |---|---|
 | `vstack`, `hstack`, `zstack` | **`children`**, `spacing` (down to -40), `alignment`, `background` (a fill), `cornerRadius` |
@@ -908,7 +915,8 @@ A widget that reads the date redraws at midnight, with `hour()` every hour, with
 `state` declares up to 20 values kept on the phone (not synced): `{"glasses": {"kind": "number",
 "initial": 0, "min": 0, "max": 20, "daily": true}}`. Kinds: `number`, `text`, `flag` (reads 1/0),
 `list` (reads one item per line, plus `state.<name>.count`). `daily` resets at midnight. Read them
-as `state.<name>` in templates and operands; do not list them in `dataBindings`.
+as `state.<name>` in templates and operands; do not list them in `dataBindings`. A widget-only item needs it only
+for `widgets.tapToggle`.
 
 `actions` is a list of 1–5 invocations `{"action": "<id>", "params": {…}}`, run in order. A
 parameter is a literal, `{"input": "<name>"}` (a `field`, `stepper` or `toggle` with that `name`) or

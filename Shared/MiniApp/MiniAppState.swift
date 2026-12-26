@@ -163,6 +163,12 @@ public final class MiniAppStateStore: Sendable {
         }
     }
 
+    /// Flips the app's `widgets.tapToggle` flag, if it has one.
+    public func flipTapToggle(of manifest: MiniAppManifest) throws {
+        guard let name = manifest.widgets.tapToggle else { return }
+        try update(manifest.id) { try $0.apply("state.toggle", ["state": .text(name)], specs: manifest.state ?? [:]) }
+    }
+
     public func ids() -> [String] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         return names.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }.sorted()

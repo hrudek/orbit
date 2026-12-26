@@ -5,6 +5,9 @@ import { binding as catalogBinding } from "./preview/data.js";
 import { queryIssues, queryType } from "./queries.js";
 import { manifestSchema } from "./schema.js";
 
+/** The fields of `widgets` that are not a widget family. */
+export const widgetOptions = new Set(["background", "tapToggle"]);
+
 export type Issue = { path: string; message: string };
 
 const encoder = new TextEncoder();
@@ -588,7 +591,7 @@ function withinTreeLimits(manifest: Record<string, unknown>): Record<string, unk
   const copy = { ...manifest };
   if (layout !== undefined) copy.layout = standIn(layout);
   if (typeof widgets === "object" && widgets !== null && !Array.isArray(widgets)) {
-    copy.widgets = Object.fromEntries(Object.entries(widgets).map(([family, tree]) => [family, family === "background" ? tree : standIn(tree)]));
+    copy.widgets = Object.fromEntries(Object.entries(widgets).map(([family, tree]) => [family, widgetOptions.has(family) ? tree : standIn(tree)]));
   }
   return copy;
 }
@@ -647,9 +650,15 @@ export function validateManifest(manifest: unknown): Issue[] {
     checkNode(layout, "layout", scope, issues);
   }
   if (typeof widgets === "object" && widgets !== null) {
-    const families = Object.entries(widgets).filter(([family]) => family !== "background");
+    const { tapToggle } = widgets as Record<string, unknown>;
+    if (typeof tapToggle === "string") {
+      const kind = declaredKind(scope, tapToggle);
+      if (kind === undefined) issues.push({ path: "widgets.tapToggle", message: `"${tapToggle}" is not declared in state` });
+      else if (kind !== "flag") issues.push({ path: "widgets.tapToggle", message: `"${tapToggle}" is a ${kind} state, not flag` });
+    }
+    const families = Object.entries(widgets).filter(([family]) => !widgetOptions.has(family));
     for (const [family, node] of families) if (fits(node, `widgets.${family}`)) checkNode(node, `widgets.${family}`, scope, issues, false);
-    if (web && record.web === undefined && record.layout === undefined && families.length === 0 && "background" in widgets) {
+    if (web && record.web === undefined && record.layout === undefined && families.length === 0 && Object.keys(widgets).some((key) => widgetOptions.has(key))) {
       issues.push({ path: "widgets", message: "a widget-only manifest needs at least one widget family" });
     }
   }
