@@ -2,9 +2,6 @@ import Foundation
 #if canImport(os)
 import os
 #endif
-#if canImport(Glibc)
-import Glibc
-#endif
 
 public enum OrbitLogLevel: String, Codable, CaseIterable, Comparable, Sendable {
     case debug, info, notice, error, fault
@@ -104,18 +101,7 @@ public final class OrbitLogBuffer: @unchecked Sendable {
     }
 
     private func withFileLock<T>(_ body: () -> T) -> T {
-        lock.lock()
-        defer { lock.unlock() }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let descriptor = open(url.path + ".lock", O_CREAT | O_RDWR, 0o644)
-        if descriptor >= 0 { flock(descriptor, LOCK_EX) }
-        defer {
-            if descriptor >= 0 {
-                flock(descriptor, LOCK_UN)
-                close(descriptor)
-            }
-        }
-        return body()
+        lock.withLock { FileLock.hold(url.appendingPathExtension("lock"), body) }
     }
 
     private static var encoder: JSONEncoder {
