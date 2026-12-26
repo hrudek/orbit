@@ -469,23 +469,6 @@ private struct ChatGPTSignInRows: View {
     }
 }
 
-// iOS ends this background task after about 30 seconds.
-@MainActor private final class BackgroundAssertion {
-    private var id = UIBackgroundTaskIdentifier.invalid
-
-    init(name: String) {
-        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
-            MainActor.assumeIsolated { self?.end() }
-        }
-    }
-
-    func end() {
-        guard id != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(id)
-        id = .invalid
-    }
-}
-
 struct MiniAppComposerSheet: View {
     @Bindable var composer: MiniAppComposer
     let provider: AIProviderKind

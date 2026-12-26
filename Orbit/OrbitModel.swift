@@ -340,7 +340,7 @@ final class OrbitModel {
 
     func widgetTapped(_ app: MiniAppManifest) async {
         guard let fetch = systemData.tapFetch(of: app) else { return }
-        let time = BackgroundTime("Widget queries")
+        let time = BackgroundAssertion(name: "Widget queries")
         Task {
             await fetch.value
             time.end()
