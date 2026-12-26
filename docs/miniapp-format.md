@@ -808,7 +808,7 @@ The result of an Executor tool, such as a server tool of the app's own Executor 
 service. The app fetches it when it opens, while it is open and in the background as iOS allows, at most
 every `refreshMinutes`, and keeps it in the App Group: widgets show the last result offline and never fetch
 themselves. A tap that refreshes a Home Screen widget has the app fetch all executor queries of the widget's app at once,
-in the background and for at most 8 seconds. Queries with the same `path`, `input`, `rows` and `fields` share one fetch. The tool must run
+in the background; a tool gets about 8 seconds, and the fetch can take longer when Orbit has to renew its sign-in. Queries with the same `path`, `input`, `rows` and `fields` share one fetch. The tool must run
 without approval: when Executor asks for approval or input, Orbit cancels the request, the query has no rows
 and `error` says why. Any other failure (offline, a failed tool) keeps the last rows and sets `error`.
 

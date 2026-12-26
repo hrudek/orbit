@@ -41,7 +41,8 @@ A refreshing tap on a Home Screen widget of an app with such queries runs `Refre
 and only one process ever refreshes the tokens. The intent:
 
 1. flips the `tapToggle` flag, if the app has one, and reloads the widgets;
-2. fetches all executor queries of that app, due or not, with 8 seconds per query. Taps during the fetch flip the flag and join it;
+2. fetches all executor queries of that app, due or not, with 8 seconds per query. A token refresh is
+   never cut off, because that could lose the new refresh token, so a fetch that needs one can take longer. Taps during the fetch flip the flag and join it;
 3. returns after the fetch, or after 3 seconds at the latest. iOS always reloads the widget then; a slower fetch goes on
    in background time and reloads the widgets when it is done.
 
