@@ -235,8 +235,9 @@ and `design` (`default`, `rounded`, `monospaced`, `serif`). `number` also takes 
 { "type": "text", "text": "{weather.condition}", "size": 13, "weight": "semibold", "minScale": 0.9, "lineLimit": 1 }
 ```
 
-Both also take (revision 2.10) `tracking`: -20 to 20 points added after every character, the last one included, and
-scaled along when the text shrinks. A large number looks right at about -0.045 × its size.
+Both also take (revision 2.10) `tracking`: -20 to 20 points added after every character, the last one included.
+A large number looks right at about -0.045 × its size; much tighter tracking can clip the last character (seen at -2 on
+24 points). The points stay the same when `minScale` shrinks the text, so do not combine the two.
 
 `"alignment": "firstTextBaseline"` (revision 2.10) puts the first lines of text in an `hstack` on one baseline,
 whatever their sizes; a child without text stands on it with its bottom edge. It works only as the alignment of an

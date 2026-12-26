@@ -652,7 +652,9 @@ public enum MiniAppValidator {
             for (index, segment) in bar.segments.enumerated() {
                 operand(segment.value, "segments[\(index)].value")
                 if let label = segment.label { template(label, "segments[\(index)].label") }
-                nonEmpty(segment.label, "segments[\(index)].label")
+                if segment.label?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true {
+                    issues.append(Issue(path: "\(path).segments[\(index)].label", message: "must not be empty"))
+                }
             }
             within(bar.height, MiniAppNode.SegmentedBar.heightRange, "height", unit: " points")
             length(bar.spacing, "spacing")

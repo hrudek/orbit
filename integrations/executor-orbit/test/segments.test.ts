@@ -71,6 +71,7 @@ test("bar problems name their field", () => {
   assert.deepEqual(issues([{ value: "weather.nothing", color: "red" }]), [".segments[0].value"]);
   assert.deepEqual(issues([{ value: "=1 +", color: "=1" }]), [".segments[0].value", ".segments[0].color"]);
   assert.deepEqual(issues([{ ...one, label: " " }, { ...one, label: "{weather.nothing}" }]), [".segments[0].label", ".segments[1].label"]);
+  for (const label of ["", " ", "\n"]) assert.deepEqual(issues([{ ...one, label }]), [".segments[0].label"], JSON.stringify(label));
   assert.deepEqual(issues([one], { height: 201, spacing: -1, cornerRadius: -1, minLength: -1, track: "greyish" }).sort(),
     [".cornerRadius", ".height", ".minLength", ".spacing", ".track"]);
 });

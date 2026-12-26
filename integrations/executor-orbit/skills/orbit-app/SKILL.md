@@ -805,7 +805,7 @@ widget that should switch needs to be without links. Check the second view with 
 | `type` | Fields (required in bold) |
 |---|---|
 | `vstack`, `hstack`, `zstack` | **`children`**, `spacing` (down to -40), `alignment`, `background` (a fill), `cornerRadius` |
-| `text` | **`text`** (a template), `style`, `weight`, `alignment`, `lineLimit`, `size` (6–120 points, overrides `style`), `minScale` (0.3–1), `monospacedDigit`, `design` (`default`, `rounded`, `monospaced`, `serif`), `tracking` (letter spacing, -20 to 20 points) |
+| `text` | **`text`** (a template), `style`, `weight`, `alignment`, `lineLimit`, `size` (6–120 points, overrides `style`), `minScale` (0.3–1), `monospacedDigit`, `design` (`default`, `rounded`, `monospaced`, `serif`), `tracking` (letter spacing, -20 to 20 points; about -0.045 × `size` for a hero, much tighter can clip the last character; not with `minScale`, which does not shrink it) |
 | `number` | **`value`** (operand), `format`, `style`, `weight`, `size`, `minScale`, `monospacedDigit`, `design`, `tracking` |
 | `ring` | **`value`**, **`goal`** (operands), `lineWidth`, `size` |
 | `progress` | **`value`**, **`goal`** |
