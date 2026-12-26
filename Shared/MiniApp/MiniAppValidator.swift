@@ -54,6 +54,15 @@ public enum MiniAppValidator {
             issues.append(Issue(path: "widgets.\(field)", message: unreadableMessage))
         }
         checkFill(manifest.widgets.background, path: "widgets.background", computed: false, into: &issues)
+        if let name = manifest.widgets.tapToggle {
+            if let kind = state[name]?.kind {
+                if kind != .flag {
+                    issues.append(Issue(path: "widgets.tapToggle", message: "\"\(name)\" is a \(kind.rawValue) state, not flag"))
+                }
+            } else {
+                issues.append(Issue(path: "widgets.tapToggle", message: "\"\(name)\" is not declared in state"))
+            }
+        }
         if manifest.tint.isComputed { issues.append(Issue(path: "tint", message: MiniAppColor.computedOnly)) }
         for family in manifest.widgets.families where fits(manifest.widgets[family]!, "widgets.\(family.rawValue)") {
             check(manifest.widgets[family]!, path: "widgets.\(family.rawValue)", scope: scope, interactive: false, into: &issues)

@@ -172,6 +172,8 @@ public struct MiniAppWidgets: Codable, Hashable, Sendable {
     public var accessoryInline: MiniAppNode?
     /// Home Screen widget background (revision 2.2); lock screen families keep the system's.
     public var background: MiniAppFill?
+    /// Revision 2.9: the `flag` state that a tap which refreshes a Home Screen widget flips first.
+    public var tapToggle: String?
     public var unreadable: [String] = []
 
     public subscript(family: MiniAppWidgetFamily) -> MiniAppNode? {
@@ -830,7 +832,7 @@ public struct MiniAppNode: Codable, Hashable, Sendable {
 extension MiniAppWidgets {
     enum CodingKeys: String, CodingKey {
         case systemSmall, systemMedium, systemLarge, systemExtraLargePortrait
-        case accessoryCircular, accessoryRectangular, accessoryInline, background
+        case accessoryCircular, accessoryRectangular, accessoryInline, background, tapToggle
     }
 
     public init(from decoder: any Decoder) throws {
@@ -843,13 +845,15 @@ extension MiniAppWidgets {
             accessoryCircular: container.lenient(MiniAppNode.self, forKey: .accessoryCircular),
             accessoryRectangular: container.lenient(MiniAppNode.self, forKey: .accessoryRectangular),
             accessoryInline: container.lenient(MiniAppNode.self, forKey: .accessoryInline),
-            background: container.lenient(MiniAppFill.self, forKey: .background)
+            background: container.lenient(MiniAppFill.self, forKey: .background),
+            tapToggle: container.lenient(String.self, forKey: .tapToggle)
         )
+        if tapToggle == nil, container.contains(.tapToggle) { unreadable = ["tapToggle"] }
         guard container.contains(.background) else { return }
         if let legacy = container.lenient(LegacyWallpaperBackground.self, forKey: .background) {
             background = legacy.fallback
         } else if background == nil || MiniAppNode.nullField(in: container, forKey: .background) != nil {
-            unreadable = ["background"]
+            unreadable.append("background")
         }
     }
 
@@ -863,6 +867,7 @@ extension MiniAppWidgets {
         try container.encodeIfPresent(accessoryRectangular, forKey: .accessoryRectangular)
         try container.encodeIfPresent(accessoryInline, forKey: .accessoryInline)
         try container.encodeIfPresent(background, forKey: .background)
+        try container.encodeIfPresent(tapToggle, forKey: .tapToggle)
     }
 }
 

@@ -78,7 +78,7 @@ struct MiniAppPrompt: Sendable {
         guard case .object(var root) = versionOne(schema) else { return schema }
         root["description"] = .string("formatVersion 2 widget-only item. See the Widget-only items section of docs/miniapp-format.md.")
         if case .object(var properties)? = root["properties"] {
-            for key in ["layout", "state"] { properties[key] = nil }
+            properties["layout"] = nil
             properties["formatVersion"] = .object(["const": .int(MiniAppManifest.webFormatVersion)])
             if case .object(var widgets)? = properties["widgets"] {
                 widgets["minProperties"] = .int(1)
@@ -112,7 +112,7 @@ struct MiniAppPrompt: Sendable {
 
     static func versionOne(_ document: String) -> String {
         var text = document
-            .replacingOccurrences(of: "(formatVersion 1 and 2, revision 2.8)", with: "(formatVersion 1, revision 1.2)")
+            .replacingOccurrences(of: "(formatVersion 1 and 2, revision 2.9)", with: "(formatVersion 1, revision 1.2)")
             .replacingOccurrences(of: "; `2` is described under [Web apps](#web-apps)", with: "")
             .split(separator: "\n", omittingEmptySubsequences: false)
             .filter { !$0.hasPrefix("- 2.") }
@@ -199,7 +199,8 @@ struct MiniAppPrompt: Sendable {
         Rules:
         - Reply with exactly one complete manifest as JSON. If the save_miniapp tool is available, call it once with the \
         manifest as its input and write nothing else; otherwise reply with the bare json object, no Markdown.
-        - The manifest must validate against the JSON Schema below: formatVersion 2, no web, no layout, no state. Use \
+        - The manifest must validate against the JSON Schema below: formatVersion 2, no web, no layout, and state only \
+        for the flag widgets.tapToggle names, when a tap should switch the widget between two views. Use \
         only read-only components and only the data keys in the "Data keys" section of the format description. List \
         every data key a widget reads in dataBindings (date.now may be omitted).
         - Write all user-visible text in the language of the request. Never hard-code numbers, units or dates that should follow the device: \

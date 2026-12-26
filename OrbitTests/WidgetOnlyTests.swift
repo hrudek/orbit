@@ -96,7 +96,8 @@ struct WidgetOnlyTests {
         #expect(!prompt.webSystem.contains("## Widget-only items"))
         let tool = AnthropicProvider.inputSchema(from: prompt.schema(format: .widget, interactive: true))
         #expect(tool["properties"]?["formatVersion"] == .object(["const": .int(2)]))
-        #expect(tool["properties"]?["layout"] == nil && tool["properties"]?["state"] == nil && tool["properties"]?["web"] == nil)
+        #expect(tool["properties"]?["layout"] == nil && tool["properties"]?["web"] == nil)
+        #expect(tool["properties"]?["state"] != nil && tool["properties"]?["widgets"]?["properties"]?["tapToggle"] != nil)
         #expect(tool["properties"]?["widgets"]?["minProperties"] == .int(1))
         #expect(tool["$defs"]?["node"] != nil)
         let required = tool["required"]?.array ?? []

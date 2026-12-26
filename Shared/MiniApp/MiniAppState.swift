@@ -132,11 +132,10 @@ public struct MiniAppStateRecord: Codable, Hashable, Sendable {
     }
 }
 
-public final class MiniAppStateStore: @unchecked Sendable {
+public final class MiniAppStateStore: Sendable {
     public static let shared = MiniAppStateStore(directory: OrbitShared.containerURL.appending(path: "MiniAppState", directoryHint: .isDirectory))
 
     public let directory: URL
-    private let lock = NSLock()
 
     public init(directory: URL) {
         self.directory = directory
@@ -146,17 +145,28 @@ public final class MiniAppStateStore: @unchecked Sendable {
         directory.appending(path: "\(id).json")
     }
 
+    private var lockURL: URL {
+        directory.appending(path: "state.lock")
+    }
+
     public func load(_ id: String) -> MiniAppStateRecord {
-        lock.withLock {
-            (try? Data(contentsOf: url(id))).flatMap { try? JSONDecoder().decode(MiniAppStateRecord.self, from: $0) } ?? MiniAppStateRecord()
+        (try? Data(contentsOf: url(id))).flatMap { try? JSONDecoder().decode(MiniAppStateRecord.self, from: $0) } ?? MiniAppStateRecord()
+    }
+
+    /// Changes the stored record. The app and its widget extension both write, so the change starts from what is on
+    /// disk, under a lock that both take.
+    public func update(_ id: String, _ change: (inout MiniAppStateRecord) throws -> Void) throws {
+        try FileLock.hold(lockURL) {
+            var record = load(id)
+            try change(&record)
+            try JSONEncoder().encode(record).write(to: url(id), options: .atomic)
         }
     }
 
-    public func save(_ record: MiniAppStateRecord, for id: String) throws {
-        try lock.withLock {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try JSONEncoder().encode(record).write(to: url(id), options: .atomic)
-        }
+    /// Flips the app's `widgets.tapToggle` flag, if it has one.
+    public func flipTapToggle(of manifest: MiniAppManifest) throws {
+        guard let name = manifest.widgets.tapToggle else { return }
+        try update(manifest.id) { try $0.apply("state.toggle", ["state": .text(name)], specs: manifest.state ?? [:]) }
     }
 
     public func ids() -> [String] {
@@ -165,7 +175,7 @@ public final class MiniAppStateStore: @unchecked Sendable {
     }
 
     public func remove(_ id: String) {
-        lock.withLock { _ = try? FileManager.default.removeItem(at: url(id)) }
+        FileLock.hold(lockURL) { _ = try? FileManager.default.removeItem(at: url(id)) }
     }
 }
 

@@ -1,5 +1,5 @@
 import { assemblePackage } from "../package.js";
-import { oversized, validateManifest, type Issue } from "../validate.js";
+import { oversized, validateManifest, widgetOptions, type Issue } from "../validate.js";
 import { formatOperand, samples, shown, template, withIndex, type Data } from "./data.js";
 import { draw } from "./draw.js";
 import { geometry, limit, place, truncation, type Finding } from "./findings.js";
@@ -92,7 +92,7 @@ function oversizedWidgets(manifest: unknown): Issue | undefined {
   const widgets = (manifest as { widgets?: unknown } | null)?.widgets;
   if (!widgets || typeof widgets !== "object") return;
   for (const [family, root] of Object.entries(widgets)) {
-    if (family === "background") continue;
+    if (widgetOptions.has(family)) continue;
     const issue = oversized(root, "widgets." + family, true);
     if (issue) return issue;
   }

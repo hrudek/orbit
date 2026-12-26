@@ -415,10 +415,10 @@ struct MiniAppStateTests {
 
     @Test func storeRoundTripsPerMiniApp() throws {
         let store = MiniAppStateStore(directory: Fixtures.temporaryDirectory())
-        var record = MiniAppStateRecord()
-        try record.apply("state.setText", ["state": .text("note"), "text": .text("Hello")], specs: specs)
-        try store.save(record, for: "notes")
-        #expect(store.load("notes") == record)
+        try store.update("notes") { try $0.apply("state.setText", ["state": .text("note"), "text": .text("Hello")], specs: specs) }
+        let record = store.load("notes")
+        #expect(record.values == ["note": .text("Hello")])
+        #expect(store.ids() == ["notes"])
         #expect(store.load("other") == MiniAppStateRecord())
         store.remove("notes")
         #expect(store.load("notes") == MiniAppStateRecord())

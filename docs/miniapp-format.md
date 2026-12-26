@@ -1,4 +1,4 @@
-# App format (formatVersion 1 and 2, revision 2.8)
+# App format (formatVersion 1 and 2, revision 2.9)
 
 An app is a JSON manifest, not compiled code. Orbit stores manifests in the App Group
 (`group.dev.rudek.orbit`, folder `MiniApps/<id>.json`) and draws them with one SwiftUI renderer in
@@ -45,7 +45,7 @@ components); the Executor validator reports a deeper manifest or `orbit.json` in
 | `state` | object | Optional values the app keeps on the device (see [State](#state)). |
 | `queries` | object | Optional lists the device computes, such as the next shifts from a calendar or the reminders due today (see [Queries](#queries)). |
 | `layout` | component | The full-screen app. |
-| `widgets` | object | One optional component per family: `systemSmall`, `systemMedium`, `systemLarge`, `systemExtraLargePortrait`, `accessoryCircular`, `accessoryRectangular`, `accessoryInline`; and `background`. |
+| `widgets` | object | One optional component per family: `systemSmall`, `systemMedium`, `systemLarge`, `systemExtraLargePortrait`, `accessoryCircular`, `accessoryRectangular`, `accessoryInline`; and `background` and `tapToggle`. |
 
 A widget family without a layout falls back to the next smaller home screen layout (extra large portrait
 → large → medium → small); lock screen families have no fallback. `systemExtraLargePortrait` (iOS 27)
@@ -56,6 +56,9 @@ line: the first symbol and the text of all `text` and `number` components.
 large, extra large portrait) and their preview in the app, in place of the default background tinted with `tint`. Lock
 screen families and the watch keep the system's background. A fill does not change the text color:
 on a dark fill set `"color": "white"` on the root component.
+
+`widgets.tapToggle` (revision 2.9) names a `flag` in `state` that a tap on a Home Screen widget flips, to switch
+the widget between two views: see [Two views](#two-views).
 
 ## Web apps
 
@@ -125,8 +128,8 @@ widths, fixed locale, hard-coded records, external fetch) are listed by Executor
 A `formatVersion` 2 manifest without `web` and without `layout` (revision 2.1) is only widgets: it has
 no full-screen app. `widgets` needs at least one family; everything else (`dataBindings`, `tint`,
 `symbol`, `summary`) is as in version 1, and the widget layouts are the same read-only components.
-Leave out `state`: nothing on a widget writes. Orbit lists such an item under "Widgets" on the Apps
-screen and opens it as a preview of its widget families with a hint how to add it to the Home
+Leave out `state` unless `widgets.tapToggle` flips it (see [Two views](#two-views)): nothing else on a
+widget writes. Orbit lists such an item under "Widgets" on the Apps screen and opens it as a preview of its widget families with a hint how to add it to the Home
 Screen; the widget picker offers it like any app with widgets, and the Apple Watch offers its
 accessory families as complications (opened in the watch app it only says so). When a request asks
 for a widget and neither an app (App, Webapp, Dashboard …) nor something to log, count or tick off
@@ -399,6 +402,25 @@ What a tap on a widget does:
 
 A computed link with no value or another scheme is no link: a tap there refreshes.
 
+#### Two views
+
+`widgets.tapToggle` (revision 2.9) is the name of a `flag` in [`state`](#state). A tap that refreshes the widget
+flips the flag first, so one tap shows the other view with its data read again, and the next tap goes back:
+
+```json
+"state": { "costs": { "kind": "flag" } },
+"widgets": {
+  "tapToggle": "costs",
+  "systemSmall": { "type": "vstack", "children": [
+    { "type": "text", "text": "{query.usage.1.percent} %", "when": "=state.costs == 0" },
+    { "type": "text", "text": "{query.usage.1.costs} €", "when": "=state.costs == 1" } ] }
+}
+```
+
+`initial` picks the view before the first tap. All widgets of the app on the iPhone share the flag; the Apple Watch
+always shows the `initial` view. A tap that opens a link or completes a reminder does not flip it, so a small widget
+with a drawn link never switches. Older apps ignore `tapToggle` and keep showing the `initial` view.
+
 ### Interactive components
 
 These run [actions](#actions) or change [state](#state). They belong in `layout` only: widgets, the
@@ -451,7 +473,8 @@ can show them. They are not synced to Executor or other devices.
 `initial` is the value before the first change (0, empty, off). `daily: true` returns it to `initial`
 at midnight, for counters such as "glasses today". `state.*` keys work in templates and operands
 like data keys but are not listed in `dataBindings`; they must be declared in `state`. Change them
-with a `stepper` or `toggle` bound to `state`, or with the `state.*` actions.
+with a `stepper` or `toggle` bound to `state`, with the `state.*` actions, or a flag with a tap on a widget
+([`widgets.tapToggle`](#two-views)).
 
 ### Colors
 
@@ -1674,6 +1697,7 @@ Long value lists:
 (new data keys, formats, optional fields) raise the revision in the title instead and keep
 `formatVersion`. An older app shows a key it does not know as `–` and an unknown format as `plain`.
 
+- 2.9: `widgets.tapToggle`, a flag a tap on a widget flips (see [Two views](#two-views)). Older apps ignore it: a tap only refreshes.
 - 2.8: the reminders query's `location`. Older apps reject an app whose manifest uses it and keep the version they have.
 - 2.7: `completeReminder` on every component in widgets, `reminderURL()` and x-apple-reminderkit: links (see [Links](#links)); the reminders query's `defaultList` and `id`. Older apps ignore `completeReminder`; they reject an app whose manifest uses any of the others and keep the version they have.
 - 2.6: [links](#links) in widgets (`link` on every component), `calendarURL()` and calshow: links for `system.openURL`. Older apps ignore `link`; a `calendarURL()` makes the expression invalid there.
