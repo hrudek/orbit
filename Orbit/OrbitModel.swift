@@ -334,6 +334,20 @@ final class OrbitModel {
         systemData.startLiveUpdates()
     }
 
+    /// How long a tap waits for its fetch. The widget may not redraw before the tap's intent returns, so a slower fetch
+    /// goes on in the background and reloads the widgets once it is done.
+    private static let tapWait: Duration = .seconds(3)
+
+    func widgetTapped(_ app: MiniAppManifest) async {
+        guard let fetch = systemData.tapFetch(of: app) else { return }
+        let time = BackgroundTime("Widget queries")
+        Task {
+            await fetch.value
+            time.end()
+        }
+        await fetch.wait(atMost: Self.tapWait)
+    }
+
     func dataAccessChanged() async {
         guard !demoMode else { return }
         await readHealth()

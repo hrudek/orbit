@@ -2,8 +2,8 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// Reloads the app widgets' timelines, which read the calendar, reminders, Health, the executor query results and
-/// (once stale) the weather again. With an app, its `tapToggle` flag flips first.
+/// Reloads the app widgets' timelines, which read the calendar, reminders, Health and (once stale) the weather again.
+/// With an app, its `tapToggle` flag flips first. Widgets of apps with executor queries use `RefreshQueriesIntent`.
 struct RefreshWidgetIntent: AppIntent {
     static var title: LocalizedStringResource { "Refresh Widget" }
     static var isDiscoverable: Bool { false }
@@ -44,6 +44,8 @@ struct WidgetTap: ViewModifier {
             #if os(iOS)
             if family == .systemSmall, let link = manifest.widgets.layout(for: family)?.firstLink(in: context) {
                 wholeWidget(content, intent: OpenLinkIntent(url: link))
+            } else if !manifest.parsedQueries(ExecutorQuery.self).isEmpty {
+                wholeWidget(content, intent: RefreshQueriesIntent(app: manifest.id))
             } else {
                 wholeWidget(content, intent: RefreshWidgetIntent(manifest: manifest))
             }

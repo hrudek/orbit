@@ -40,36 +40,54 @@ final class ExecutorQueryFetcher {
         running = true
         defer { running = false }
         let now = clock()
-        let keys = Set(apps.flatMap { $0.parsedQueries(ExecutorQuery.self) }.map(\.cacheKey))
-        var next = results.filter { keys.contains($0.key) }
         let due = due(apps, at: now)
-        if !due.isEmpty {
-            let caller = caller()
-            let timeout = timeout
-            let fetched = await withTaskGroup(of: (String, Outcome).self) { group in
-                for query in due {
-                    group.addTask { (query.cacheKey, await Self.fetch(query, with: caller, timeout: timeout)) }
-                }
-                var outcomes: [String: Outcome] = [:]
-                for await (key, outcome) in group { outcomes[key] = outcome }
-                return outcomes
+        let outcomes = await outcomes(of: due, timeout: timeout)
+        guard !Task.isCancelled else { return false }
+        let keys = Set(apps.flatMap { $0.parsedQueries(ExecutorQuery.self) }.map(\.cacheKey))
+        return save(merging(outcomes, of: due, startedAt: now).filter { keys.contains($0.key) })
+    }
+
+    /// Fetches all queries of one app, due or not; whether a result changed. A failure does not count as an attempt,
+    /// so the next regular fetch, which waits longer, still comes when it is due.
+    func fetchNow(_ app: MiniAppManifest, timeout: Duration) async -> Bool {
+        let now = clock()
+        let queries = app.parsedQueries(ExecutorQuery.self)
+        let outcomes = await outcomes(of: queries, timeout: timeout)
+        return save(merging(outcomes, of: queries, startedAt: now, failuresCount: false))
+    }
+
+    private func outcomes(of queries: [ExecutorQuery], timeout: Duration) async -> [String: Outcome] {
+        guard !queries.isEmpty else { return [:] }
+        let caller = caller()
+        let byKey = Dictionary(queries.map { ($0.cacheKey, $0) }) { first, _ in first }
+        return await withTaskGroup(of: (String, Outcome).self) { group in
+            for (key, query) in byKey {
+                group.addTask { (key, await Self.fetch(query, with: caller, timeout: timeout)) }
             }
-            guard !Task.isCancelled else { return false }
-            for query in due {
-                guard let outcome = fetched[query.cacheKey] else { continue }
-                let earlier = next[query.cacheKey] ?? ExecutorQueryResult(updated: nil)
-                switch outcome {
-                case .value(let value):
-                    var result = query.extract(value, at: now)
-                    result.attempted = now
-                    next[query.cacheKey] = result
-                case .failed(let message):
-                    next[query.cacheKey] = earlier.failed(message, at: now)
-                case .paused(let message):
-                    next[query.cacheKey] = earlier.failed(message, at: now, clear: true)
-                }
+            var outcomes: [String: Outcome] = [:]
+            for await (key, outcome) in group { outcomes[key] = outcome }
+            return outcomes
+        }
+    }
+
+    /// The results with these outcomes, except where a fetch that started later has already answered.
+    private func merging(_ outcomes: [String: Outcome], of queries: [ExecutorQuery], startedAt now: Date,
+                         failuresCount: Bool = true) -> [String: ExecutorQueryResult] {
+        var next = results
+        for query in queries {
+            let earlier = results[query.cacheKey] ?? ExecutorQueryResult(updated: nil)
+            guard let outcome = outcomes[query.cacheKey], earlier.attempted <= now else { continue }
+            let attempted = failuresCount ? now : earlier.attempted
+            next[query.cacheKey] = switch outcome {
+            case .value(let value): query.extract(value, at: now)
+            case .failed(let message): earlier.failed(message, at: attempted)
+            case .paused(let message): earlier.failed(message, at: attempted, clear: true)
             }
         }
+        return next
+    }
+
+    private func save(_ next: [String: ExecutorQueryResult]) -> Bool {
         guard next != results else { return false }
         results = next
         do {
