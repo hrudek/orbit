@@ -57,7 +57,7 @@ final class ActionRunner {
     var confirmation: Confirmation?
     var banner: Banner?
     private(set) var grantsRevision = 0
-    private var states: [String: MiniAppStateRecord] = [:]
+    private var statesRevision = 0
 
     @ObservationIgnored let grants: ActionGrantStore
     @ObservationIgnored let journal = ActionJournal.shared
@@ -77,8 +77,13 @@ final class ActionRunner {
     }
 
     func state(of app: MiniAppManifest) -> MiniAppStateRecord {
-        if let record = states[app.id] { return record }
+        _ = statesRevision
         return stateStore.load(app.id)
+    }
+
+    /// Draws the state again, which a tap on a widget may have changed.
+    func reloadStates() {
+        statesRevision += 1
     }
 
     func snapshot(_ base: DataSnapshot, for app: MiniAppManifest, now: Date = .now) -> DataSnapshot {
@@ -86,16 +91,14 @@ final class ActionRunner {
     }
 
     private func applyState(_ action: String, _ params: [String: ActionValue], app: MiniAppManifest) throws {
-        var record = state(of: app)
-        try record.apply(action, params, specs: app.state ?? [:])
-        try stateStore.save(record, for: app.id)
-        states[app.id] = record
+        try stateStore.update(app.id) { try $0.apply(action, params, specs: app.state ?? [:]) }
+        statesRevision += 1
         stateChanged(app.id)
     }
 
     func removeState(of appID: String) {
         stateStore.remove(appID)
-        states[appID] = nil
+        statesRevision += 1
         journal.removeAll(app: appID)
         grants.revokeAll(for: appID)
         grantsRevision += 1

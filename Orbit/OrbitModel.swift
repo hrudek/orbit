@@ -309,6 +309,7 @@ final class OrbitModel {
     }
 
     func becameActive() async {
+        actions.reloadStates()
         if demoMode {
             publish(DemoSystemDataReaders.weather(at: .now))
             publish(DataSnapshot.steps(6_843, at: .now))
