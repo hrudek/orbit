@@ -8,6 +8,7 @@ let logic = [
     "Orbit/Design/Appearance.swift",
     "Orbit/Design/AppPins.swift",
     "Orbit/Executor",
+    "Orbit/Fleet",
     "Orbit/Logs",
     "Orbit/Navigation.swift",
     "Orbit/SetupState.swift",
