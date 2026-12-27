@@ -20,11 +20,13 @@ struct OrbitTheme: Equatable {
 
     var panelFill: Color { night ? Color(hex: 0x141838, opacity: 0.52) : Color.white.opacity(0.62) }
 
-    /// Clear enough to show the wallpaper without a blur, which a scrolling grid of tiles would pay for on every frame.
+    /// Clear enough around the picture to show the wallpaper without a blur, which a scrolling grid of tiles would pay
+    /// for on every frame, and denser behind the caption.
     var tileFill: LinearGradient {
-        LinearGradient(colors: night ? [Color(hex: 0x2A3068, opacity: 0.66), Color(hex: 0x141838, opacity: 0.72)]
-                           : [Color.white.opacity(0.74), Color.white.opacity(0.68)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
+        let glass = night ? Color(hex: 0x2A3068, opacity: 0.62) : Color(hex: 0xE4EAF8, opacity: 0.68)
+        let caption = night ? Color(hex: 0x181C40, opacity: 0.93) : Color(hex: 0xF1F4FC, opacity: 0.94)
+        return LinearGradient(stops: [.init(color: glass, location: 0.3), .init(color: caption, location: 0.68)],
+                              startPoint: .top, endPoint: .bottom)
     }
 
     var fieldFill: Color { night ? Color(hex: 0x1E2248, opacity: 0.68) : Color.white.opacity(0.82) }

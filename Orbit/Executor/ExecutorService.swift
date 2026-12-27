@@ -34,6 +34,10 @@ final class ExecutorService {
     }
 
     private(set) var connection: Connection
+    /// Changes with every sign-in and sign-out, so data of one credential is never taken for another's.
+    private(set) var credentialID: String {
+        didSet { defaults.set(credentialID, forKey: Self.credentialIDKey) }
+    }
     private(set) var needsSignIn = false
     private(set) var account: ExecutorAccount?
     private var runningSyncs = 0
@@ -102,6 +106,8 @@ final class ExecutorService {
         discovery = discoveryStore.load()
         self.defaults = defaults
         connection = Self.connection(for: try? store.credential())
+        credentialID = defaults.string(forKey: Self.credentialIDKey) ?? UUID().uuidString
+        defaults.set(credentialID, forKey: Self.credentialIDKey)
         lastSync = defaults.object(forKey: Self.lastSyncKey) as? Date
         organization = defaults.string(forKey: Self.organizationKey)
         drafts = operations.all()
@@ -110,6 +116,7 @@ final class ExecutorService {
 
     private static let lastSyncKey = "ExecutorLastAppSync"
     private static let organizationKey = "ExecutorAppsOrganization"
+    private static let credentialIDKey = "ExecutorCredentialID"
 
     private func makeAppClients() {
         let apps = ExecutorAppsClient(client: ApprovingToolCaller(base: client, approve: approver))
@@ -161,6 +168,7 @@ final class ExecutorService {
         await auth.signOut()
         await session.reset()
         connection = .disconnected
+        credentialID = UUID().uuidString
         needsSignIn = false
         account = nil
         discovery = ExecutorDiscovery()
@@ -175,6 +183,7 @@ final class ExecutorService {
         await session.reset()
         makeAppClients()
         connection = Self.connection(for: await auth.credential())
+        credentialID = UUID().uuidString
         needsSignIn = false
         lastError = nil
         discovery = ExecutorDiscovery()

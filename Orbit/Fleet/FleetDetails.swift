@@ -27,8 +27,8 @@ struct FleetDetails: Equatable, Sendable {
     var facts: [Row]
     var services: [Row]
 
-    init(_ machine: FleetMachine, now: Date, locale: Locale = .current) {
-        var connections = [Self.online(machine, now: now)]
+    init(_ machine: FleetMachine, stale: Bool = false, now: Date, locale: Locale = .current) {
+        var connections = [Self.online(machine, stale: stale, now: now)]
         if let tailscale = machine.tailscale {
             let version = tailscale.version.map { "Version \($0)" }
             let note = [version, tailscale.updateAvailable ? "Update available" : nil].compactMap(\.self).joined(separator: " · ")
@@ -66,11 +66,11 @@ struct FleetDetails: Equatable, Sendable {
         services = machine.services.map { Row(title: $0.name, value: $0.state.title, note: $0.detail, tone: $0.state.tone) }
     }
 
-    private static func online(_ machine: FleetMachine, now: Date) -> Row {
+    private static func online(_ machine: FleetMachine, stale: Bool, now: Date) -> Row {
         let seen = machine.lastSeen.map { "Last seen \(FleetFormat.ago($0, now: now))" }
         return switch machine.online {
-        case true?: Row(title: "Online", value: "Yes", tone: .on)
-        case false?: Row(title: "Online", value: "No", note: seen, tone: .off)
+        case true?: Row(title: "Online", value: stale ? "Was online" : "Yes", note: stale ? seen : nil, tone: .on)
+        case false?: Row(title: "Online", value: stale ? "Was offline" : "No", note: seen, tone: .off)
         case nil: Row(title: "Online", value: "Unknown", note: seen, tone: .unknown)
         }
     }

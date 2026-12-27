@@ -36,9 +36,29 @@ struct Fleet: Equatable, Sendable {
         return parts.joined(separator: " · ")
     }
 
-    /// How many machines have a problem, and whether one of them is critical.
-    func attention(now: Date) -> (text: String, critical: Bool)? {
-        let levels = machines.map { FleetStatus($0, stale: false, now: now).level }.filter { $0 == .warning || $0 == .critical }
+    /// The machines that need attention first (critical, then offline, then warnings) and the other phones last;
+    /// equal ones keep the order of the report.
+    var ordered: [FleetMachine] {
+        let ranks = machines.map { machine in
+            switch machine.attention {
+            case .critical?: 0
+            case .offline?: 1
+            case .some: 2
+            case nil: machine.kind == .phone ? 4 : 3
+            }
+        }
+        return (0...4).flatMap { rank in zip(machines, ranks).filter { $1 == rank }.map(\.0) }
+    }
+
+    /// The machines in a given order, those it does not name last.
+    func machines(in order: [FleetMachine.ID]) -> [FleetMachine] {
+        let named = order.compactMap { id in machines.first { $0.id == id } }
+        return named + ordered.filter { !order.contains($0.id) }
+    }
+
+    /// How many machines need attention, and whether one of them is critical.
+    var attention: (text: String, critical: Bool)? {
+        let levels = machines.compactMap(\.attention)
         guard !levels.isEmpty else { return nil }
         return ("\(levels.count.formatted()) \(levels.count == 1 ? "needs" : "need") attention", levels.contains(.critical))
     }

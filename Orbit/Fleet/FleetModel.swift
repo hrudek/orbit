@@ -9,38 +9,43 @@ final class FleetModel {
     static let interval: Duration = .seconds(60)
     static let retryInterval: Duration = .seconds(10)
 
-    private(set) var fleet: Fleet?
+    /// The last report, only while the credential that loaded it is in use.
+    var fleet: Fleet? { held.flatMap { $0.owner == owner() ? $0.fleet : nil } }
     /// Whether the last load got no answer, so the report cannot count as current.
-    private(set) var failed = false
+    var failed: Bool { failedOwner != nil && failedOwner == owner() }
+
+    private var held: (owner: String, fleet: Fleet)?
+    private var failedOwner: String?
 
     @ObservationIgnored private let store: FleetStore
     @ObservationIgnored private let timeout: Duration
-    @ObservationIgnored private let isConnected: @MainActor () -> Bool
+    @ObservationIgnored private let owner: @MainActor () -> String?
     @ObservationIgnored private let caller: @MainActor () -> (any ExecutorToolCalling)?
-    @ObservationIgnored private var loading: Task<Void, Never>?
+    @ObservationIgnored private var loading: (owner: String, task: Task<Void, Never>)?
 
-    /// `isConnected` says whether the user has an Executor connection at all; `caller` is nil while it cannot be used.
-    init(store: FleetStore = .standard, timeout: Duration = .seconds(20), isConnected: @escaping @MainActor () -> Bool,
+    /// `owner` names the Executor credential in use, nil without a connection; `caller` is nil while it cannot be used.
+    init(store: FleetStore = .standard, timeout: Duration = .seconds(20), owner: @escaping @MainActor () -> String?,
          caller: @escaping @MainActor () -> (any ExecutorToolCalling)?) {
         self.store = store
         self.timeout = timeout
-        self.isConnected = isConnected
+        self.owner = owner
         self.caller = caller
-        if isConnected() { fleet = store.load().flatMap(Fleet.init(json:)) }
+        if let owner = owner(), let fleet = store.load(owner: owner).flatMap(Fleet.init(json:)) { held = (owner, fleet) }
     }
 
     /// Invented machines instead of a connection. `-OrbitDemoFleet` picks `stale` data or `none`.
     static func demo(_ state: String? = UserDefaults.standard.string(forKey: "OrbitDemoFleet")) -> FleetModel {
-        let model = FleetModel(isConnected: { false }, caller: { nil })
+        let model = FleetModel(owner: { demoOwner }, caller: { nil })
         model.demoAge = state == "stale" ? 5_400 : 40
         if state != "none" { model.showDemo() }
         return model
     }
 
+    private static let demoOwner = "demo"
     @ObservationIgnored private var demoAge: TimeInterval?
 
     private func showDemo() {
-        fleet = Fleet(json: FleetDemo.report(now: .now, age: demoAge ?? 0))
+        held = Fleet(json: FleetDemo.report(now: .now, age: demoAge ?? 0)).map { (Self.demoOwner, $0) }
     }
 
     func isStale(at now: Date) -> Bool {
@@ -58,57 +63,56 @@ final class FleetModel {
         }
     }
 
-    /// Loads the report; a call during a load waits for that one.
+    /// Loads the report; a call during a load with the same credential waits for that one.
     func load() async {
         if demoAge != nil {
             if fleet != nil { showDemo() }
             return
         }
-        if let loading { return await loading.value }
-        let task = Task { await fetch() }
-        loading = task
+        guard let owner = owner() else { return forget() }
+        if let loading, loading.owner == owner { return await loading.task.value }
+        let task = Task { await fetch(for: owner) }
+        loading = (owner, task)
         await task.value
-        loading = nil
+        if loading?.task == task { loading = nil }
     }
 
-    private func fetch() async {
-        guard isConnected() else { return forget() }
-        guard let caller = caller() else { return failed = true }
+    /// Drops every answer that arrives after the credential changed.
+    private func fetch(for owner: String) async {
+        guard let caller = caller() else { return failedOwner = owner }
         do {
             let result = try await withExecutorTimeout(timeout) { try await caller.call(Self.tool, input: [:]) }
-            // Disconnected during the load: the answer belongs to an account that is gone.
-            guard isConnected() else { return forget() }
+            guard self.owner() == owner else { return }
             switch result {
-            case .value(let json): try show(json)
+            case .value(let json): try show(json, for: owner)
             case .approvalRequired(let approval):
-                failed = true
+                failedOwner = owner
                 _ = try? await withExecutorTimeout(timeout) { try await caller.resume(approval, decision: .cancel) }
             }
-        } catch ExecutorError.toolFailed(let message) where message.hasPrefix("No tool at") {
-            forget()
         } catch {
-            guard isConnected() else { return forget() }
-            failed = true
+            guard self.owner() == owner else { return }
+            if case ExecutorError.toolFailed(let message) = error, message.hasPrefix("No tool at") { return forget() }
+            failedOwner = owner
             log.info("Loading the fleet failed: \(ExecutorService.message(for: error))")
         }
     }
 
-    private func show(_ json: JSONValue) throws {
+    private func show(_ json: JSONValue, for owner: String) throws {
         if json["available"]?.bool == false || json["machines"]?.array?.isEmpty == true { return forget() }
         guard let next = Fleet(json: json) else { throw ExecutorError.unreadableResponse("no fleet report") }
-        failed = false
+        failedOwner = nil
         guard next != fleet else { return }
-        fleet = next
+        held = (owner, next)
         do {
-            try store.save(json)
+            try store.save(json, owner: owner)
         } catch {
             log.error("Saving the fleet failed: \(error)")
         }
     }
 
     private func forget() {
-        failed = false
-        fleet = nil
+        failedOwner = nil
+        held = nil
         store.remove()
     }
 
@@ -123,13 +127,16 @@ struct FleetStore: Sendable {
             .appending(path: "Fleet", directoryHint: .isDirectory).appending(path: "current.json"))
     }
 
-    func load() -> JSONValue? {
-        (try? Data(contentsOf: url)).flatMap { try? JSONValue.decode($0) }
+    /// The saved report, if this credential loaded it.
+    func load(owner: String) -> JSONValue? {
+        guard let saved = (try? Data(contentsOf: url)).flatMap({ try? JSONValue.decode($0) }),
+              saved["owner"]?.string == owner else { return nil }
+        return saved["report"]
     }
 
-    func save(_ report: JSONValue) throws {
+    func save(_ report: JSONValue, owner: String) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try report.encoded().write(to: url, options: .atomic)
+        try JSONValue.object(["owner": .string(owner), "report": report]).encoded().write(to: url, options: .atomic)
     }
 
     func remove() {

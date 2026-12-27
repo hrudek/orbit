@@ -56,7 +56,7 @@ final class OrbitModel {
         settings = settingsStore.all()
         executor = ExecutorService(store: KeychainExecutorCredentialStore(), clientVersion: Bundle.main.marketingVersion)
         let executor = executor
-        fleet = demoMode ? .demo() : FleetModel(isConnected: { executor.connection != .disconnected },
+        fleet = demoMode ? .demo() : FleetModel(owner: { executor.connection == .disconnected ? nil : executor.credentialID },
                                                 caller: { executor.queryCaller() })
         let live = LiveSystemDataReaders(health: health)
         let readers: any SystemDataReading = demoMode ? DemoSystemDataReaders() : live

@@ -15,32 +15,24 @@ struct FleetStatus: Equatable, Sendable {
 extension FleetStatus {
     init(_ machine: FleetMachine, stale: Bool, now: Date) {
         let ago = machine.lastSeen.map { FleetFormat.ago($0, now: now) }
-        let critical = machine.issues.first?.critical == true
-        if stale {
-            level = .stale
-            line = ago.map { "Seen \($0)" } ?? "State unknown"
-        } else if machine.online == false {
-            if critical, machine.kind != .phone, let problem = Self.headline(machine.issues) {
-                level = .critical
-                line = problem
-            } else {
-                level = .offline
-                line = ["Offline", ago].compactMap(\.self).joined(separator: " · ")
-            }
-        } else if let problem = Self.headline(machine.issues) {
-            level = critical ? .critical : .warning
+        let problem = Self.headline(machine.issues)
+        level = stale ? .stale : machine.level
+        if machine.online == false {
+            line = ["Offline", ago].compactMap(\.self).joined(separator: " · ")
+        } else if let problem {
             line = problem
+        } else if stale {
+            line = ago.map { "Seen \($0)" } ?? "State unknown"
         } else {
-            level = machine.online == nil ? .unknown : .online
             line = Self.connections(machine) ?? machine.os ?? (machine.online == nil ? "State unknown" : "Online")
         }
     }
 
-    /// "5 failed units +1" for "5 failed units: a, b, c" and one more issue.
+    /// "5 failed units · +1" for "5 failed units: a, b, c" and one more issue.
     private static func headline(_ issues: [FleetMachine.Issue]) -> String? {
         guard let text = issues.first?.text else { return nil }
         let start = text.range(of: ": ").map { String(text[..<$0.lowerBound]) } ?? text
-        return issues.count > 1 ? "\(start) +\((issues.count - 1).formatted())" : start
+        return issues.count > 1 ? "\(start) · +\((issues.count - 1).formatted())" : start
     }
 
     /// "Tailscale · T3 running"
@@ -49,8 +41,8 @@ extension FleetStatus {
         switch machine.tailscale?.state {
         case .on: parts.append("Tailscale")
         case .off: parts.append("Tailscale off")
-        case .unknown: parts.append("Tailscale unknown")
-        case nil: break
+        case .unknown where machine.online == true: parts.append("Online")
+        case .unknown, nil: break
         }
         switch machine.t3?.state {
         case .running: parts.append("T3 running")
@@ -62,11 +54,29 @@ extension FleetStatus {
     }
 }
 
+extension FleetMachine {
+    /// What the report says, however old it is.
+    var level: FleetStatus.Level {
+        if online == false { return .offline }
+        if let issue = issues.first { return issue.critical ? .critical : .warning }
+        return online == nil ? .unknown : .online
+    }
+
+    /// The level that makes the machine need attention. A phone is usually asleep, so an offline one does not.
+    var attention: FleetStatus.Level? {
+        switch level {
+        case .critical, .warning: level
+        case .offline: kind == .phone ? nil : .offline
+        case .online, .unknown, .stale: nil
+        }
+    }
+}
+
 extension FleetStatus.Level {
     var title: String {
         switch self {
         case .online: "Online"
-        case .warning: "Online, needs attention"
+        case .warning: "Needs attention"
         case .critical: "Problem"
         case .offline: "Offline"
         case .unknown: "Unknown"

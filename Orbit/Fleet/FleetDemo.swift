@@ -17,7 +17,7 @@ enum FleetDemo {
             ["id": "workbench", "name": "workbench", "kind": "desktop", "model": "Tower 5", "os": "Linux 7.0",
              "online": true, "lastSeen": ago(age),
              "tailscale": ["state": "on", "version": "1.104.7", "updateAvailable": true], "ssh": "on", "t3": t3,
-             "metrics": ["cpu": 0.37, "memory": 0.72, "disk": 0.91, "uptimeSeconds": 1_417_126, "temperatureC": 57],
+             "metrics": ["cpu": 0.37, "memory": 0.72, "disk": 0.91, "uptimeSeconds": 1_036_800, "temperatureC": 57],
              "services": [["name": "Docker", "state": "on", "detail": "6 containers"], ["name": "Backup", "state": "off"]],
              "issues": [["level": "warning", "text": "Disk 91% full"], ["level": "warning", "text": "Restart required"]]],
             ["id": "cloud-one", "name": "cloud-one", "kind": "cloud", "model": "4 vCPU, 8 GB", "os": "Debian 13",

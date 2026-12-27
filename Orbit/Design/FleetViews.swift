@@ -3,8 +3,16 @@ import SwiftUI
 /// The user's machines on home: a title with a summary and a tile per machine.
 struct FleetDashboard: View {
     let model: FleetModel
+    /// Whether the sheet of a machine is open.
+    let machineOpen: Bool
     let open: (FleetMachine) -> Void
+    @State private var order: [FleetMachine.ID] = []
+    @State private var scrolling = false
+    @State private var width: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let bottomFade: CGFloat = 44
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { timeline in
@@ -15,32 +23,44 @@ struct FleetDashboard: View {
                     VStack(alignment: .leading, spacing: OrbitSpacing.s) {
                         FleetHeading(fleet: fleet, stale: stale, now: now)
                         LazyVGrid(columns: columns, spacing: OrbitSpacing.s) {
-                            ForEach(fleet.machines) { machine in
+                            ForEach(fleet.machines(in: order)) { machine in
                                 FleetTile(machine: machine, status: FleetStatus(machine, stale: stale, now: now)) { open(machine) }
                             }
                         }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                     }
                     .padding(.horizontal, OrbitSpacing.l)
                     .padding(.top, OrbitSpacing.xs)
-                    .padding(.bottom, OrbitSpacing.l)
+                    .padding(.bottom, Self.bottomFade)
                 }
                 .scrollIndicators(.hidden)
                 .refreshable { await model.load() }
+                .onScrollPhaseChange { _, phase in scrolling = phase.isScrolling }
+                // Tiles do not move under a finger or behind a sheet.
+                .onChange(of: scrolling || machineOpen ? nil : fleet.ordered.map(\.id), initial: true) { _, next in
+                    guard let next, next != order else { return }
+                    withAnimation(order.isEmpty ? nil : OrbitMotion.animation(reduceMotion: reduceMotion)) { order = next }
+                }
                 .mask { edges }
             }
         }
     }
 
+    /// Two columns on the Duo's outer display, four on the inner one.
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 280 : 150), spacing: OrbitSpacing.s)]
+        let minimum: CGFloat = typeSize.isAccessibilitySize ? 260 : 132
+        let count = Int((width + OrbitSpacing.s) / (minimum + OrbitSpacing.s))
+        return Array(repeating: GridItem(.flexible(), spacing: OrbitSpacing.s), count: min(max(count, 1), 4))
     }
 
-    /// Tiles fade out under the controls above and below.
+    /// Tiles fade out under the controls above and below. The lower fade ends early, so no sliver of a tile shows.
     private var edges: some View {
         VStack(spacing: 0) {
             LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: OrbitSpacing.xs)
             Color.black
-            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: OrbitSpacing.l)
+            LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.35), location: 0.4),
+                                   .init(color: .clear, location: 0.75)], startPoint: .top, endPoint: .bottom)
+                .frame(height: Self.bottomFade)
         }
     }
 }
@@ -65,7 +85,7 @@ private struct FleetHeading: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(theme.warning)
                     .padding(.top, 2)
-            } else if let attention = fleet.attention(now: now) {
+            } else if let attention = fleet.attention {
                 let level: FleetStatus.Level = attention.critical ? .critical : .warning
                 Label(attention.text, systemImage: level.symbol)
                     .font(.subheadline.weight(.medium))
@@ -98,6 +118,7 @@ private struct FleetTile: View {
                     .font(.caption)
                     .foregroundStyle(isProblem ? status.level.color(theme) : theme.primary.opacity(0.74))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
             .padding(OrbitSpacing.s)
             .overlay(alignment: .topLeading) {
@@ -152,8 +173,8 @@ private struct DevicePicture: View {
             .resizable()
             .interpolation(.high)
             .scaledToFit()
-            .saturation(offline ? 0.1 : stale ? 0.6 : 1)
-            .opacity(offline ? 0.45 : stale ? 0.75 : 1)
+            .saturation(offline ? 0.45 : stale ? 0.6 : 1)
+            .opacity(offline ? 0.7 : stale ? 0.75 : 1)
             .accessibilityHidden(true)
     }
 }
@@ -238,11 +259,11 @@ private struct FleetMachineDetail: View {
 
     var body: some View {
         let status = FleetStatus(machine, stale: stale, now: now)
-        let details = FleetDetails(machine, now: now)
+        let details = FleetDetails(machine, stale: stale, now: now)
         VStack(spacing: OrbitSpacing.m) {
             VStack(spacing: OrbitSpacing.xxs) {
                 DevicePicture(machine: machine, stale: status.level == .stale)
-                    .frame(height: 190)
+                    .frame(height: 152)
                 Text(machine.name)
                     .font(.title2.bold())
                     .foregroundStyle(theme.primary)
@@ -258,28 +279,28 @@ private struct FleetMachineDetail: View {
             .multilineTextAlignment(.center)
             if stale {
                 section(nil) {
-                    note("These are the values of the last check, not the current state.", symbol: "clock.badge.exclamationmark", color: theme.warning)
+                    note("Last known values, not the current state.", symbol: "clock.badge.exclamationmark", color: theme.warning)
                 }
             }
             if !machine.issues.isEmpty {
-                section("Issues") {
+                section(heading("Issues")) {
                     ForEach(Array(machine.issues.enumerated()), id: \.offset) { _, issue in
                         note(issue.text, symbol: issue.critical ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill",
-                             color: issue.critical ? theme.critical : theme.warning)
+                             color: stale ? theme.secondary : issue.critical ? theme.critical : theme.warning)
                             .accessibilityLabel("\(issue.critical ? "Critical" : "Warning"): \(issue.text)")
                     }
                 }
             }
-            section("Connections") {
+            section(heading("Connections")) {
                 ForEach(details.connections) { row($0) }
             }
             if !details.meters.isEmpty {
-                section("Usage") {
-                    ForEach(details.meters) { FleetMeter(meter: $0) }
+                section(heading("Usage")) {
+                    ForEach(details.meters) { FleetMeter(meter: $0, stale: stale) }
                 }
             }
             if !details.services.isEmpty {
-                section("Services") {
+                section(heading("Services")) {
                     ForEach(Array(details.services.enumerated()), id: \.offset) { row($1) }
                 }
             }
@@ -292,6 +313,10 @@ private struct FleetMachineDetail: View {
                 .font(.footnote)
                 .foregroundStyle(theme.secondary)
         }
+    }
+
+    private func heading(_ title: String) -> String {
+        stale ? "Last known \(title.lowercased())" : title
     }
 
     private func section(_ title: String?, @ViewBuilder content: () -> some View) -> some View {
@@ -342,7 +367,7 @@ private struct FleetMachineDetail: View {
                         .foregroundStyle(row.tone == .on && !stale ? theme.ok : theme.secondary)
                 }
                 Text(row.value)
-                    .foregroundStyle(row.tone == .on ? theme.primary : theme.secondary)
+                    .foregroundStyle(row.tone == .on && !stale ? theme.primary : theme.secondary)
                     .multilineTextAlignment(.trailing)
             }
         }
@@ -364,6 +389,7 @@ private extension FleetDetails.Row.Tone {
 
 private struct FleetMeter: View {
     let meter: FleetDetails.Meter
+    let stale: Bool
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
@@ -382,7 +408,7 @@ private struct FleetMeter: View {
                     .fill(theme.primary.opacity(0.1))
                     .overlay(alignment: .leading) {
                         Capsule()
-                            .fill(meter.value >= 0.9 ? theme.warning : theme.accent)
+                            .fill(stale ? theme.secondary : meter.value >= 0.9 ? theme.warning : theme.accent)
                             .frame(width: max(5, proxy.size.width * meter.value))
                     }
             }

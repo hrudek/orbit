@@ -21,13 +21,14 @@ struct OrbitHome: View {
     let sidebarVisible: Bool
     let executorConnected: Bool
     let fleet: FleetModel
+    let machineOpen: Bool
     let actions: HomeActions
 
     var body: some View {
         let chrome = HomeChrome(drawerOpen: drawerOpen, showsOrbitButton: !sidebarVisible,
                                 showsExecutorHint: apps.isEmpty && !executorConnected, dockApps: dockApps)
         BergseeHome(wide: wide, prompt: $prompt, promptBusy: promptBusy, needsAttention: needsAttention, chrome: chrome, fleet: fleet,
-                    actions: actions)
+                    machineOpen: machineOpen, actions: actions)
             .ignoresSafeArea(.keyboard)
     }
 }
@@ -64,6 +65,7 @@ private struct BergseeHome: View {
     let needsAttention: Bool
     let chrome: HomeChrome
     let fleet: FleetModel
+    let machineOpen: Bool
     let actions: HomeActions
     @FocusState private var focused: Bool
     @AccessibilityFocusState private var menuFocused: Bool
@@ -75,10 +77,10 @@ private struct BergseeHome: View {
         TimelineView(.everyMinute) { timeline in
             VStack(spacing: 0) {
                 Color.clear
-                    .frame(height: 44)
+                    .frame(height: showsFleet && !chrome.showsOrbitButton ? 0 : 44)
                 if showsFleet {
                     // A drag that opens the drawer can end on a tile.
-                    FleetDashboard(model: fleet) { if !chrome.drawerOpen { actions.openMachine($0) } }
+                    FleetDashboard(model: fleet, machineOpen: machineOpen) { if !chrome.drawerOpen { actions.openMachine($0) } }
                         .padding(.horizontal, -20)
                         .hidesWithKeyboard()
                 } else {

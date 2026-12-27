@@ -92,12 +92,28 @@ struct FleetReportTests {
         let critical: JSONValue = [["level": "critical", "text": "Unreachable"]]
         let one = try #require(Fleet(json: report(["id": "a", "online": true, "issues": warning], ["id": "b", "online": true],
                                                   ["id": "p", "kind": "phone", "online": false, "issues": critical])))
-        #expect(one.attention(now: now)?.text == "1 needs attention")
-        #expect(one.attention(now: now)?.critical == false)
-        let two = try #require(Fleet(json: report(["id": "a", "online": true, "issues": warning], ["id": "b", "online": false, "issues": critical])))
-        #expect(two.attention(now: now)?.text == "2 need attention")
-        #expect(two.attention(now: now)?.critical == true)
-        #expect(try #require(Fleet(json: report(["id": "b", "online": true]))).attention(now: now) == nil)
+        #expect(one.attention?.text == "1 needs attention")
+        #expect(one.attention?.critical == false)
+        let offline = try #require(Fleet(json: report(["id": "a", "online": false], ["id": "p", "kind": "phone", "online": false], ["id": "c"])))
+        #expect(offline.attention?.text == "1 needs attention")
+        #expect(offline.attention?.critical == false)
+        let two = try #require(Fleet(json: report(["id": "a", "online": true, "issues": warning], ["id": "b", "online": true, "issues": critical])))
+        #expect(two.attention?.text == "2 need attention")
+        #expect(two.attention?.critical == true)
+        #expect(try #require(Fleet(json: report(["id": "b", "online": true]))).attention == nil)
+    }
+
+    @Test func machinesThatNeedAttentionComeFirstAndPhonesLast() throws {
+        let warning: JSONValue = [["level": "warning", "text": "Restart required"]]
+        let critical: JSONValue = [["level": "critical", "text": "Backup failed"]]
+        let fleet = try #require(Fleet(json: report(
+            ["id": "phone", "kind": "phone", "online": false], ["id": "fine", "online": true], ["id": "warning", "online": true, "issues": warning],
+            ["id": "unknown"], ["id": "offline", "online": false, "issues": critical], ["id": "critical", "online": true, "issues": critical],
+            ["id": "warning2", "issues": warning], ["id": "critical2", "online": true, "issues": critical])))
+        #expect(fleet.ordered.map(\.id) == ["critical", "critical2", "offline", "warning", "warning2", "fine", "unknown", "phone"])
+        #expect(fleet.machines(in: []).map(\.id) == fleet.ordered.map(\.id))
+        #expect(fleet.machines(in: ["fine", "gone", "phone", "critical", "warning", "unknown", "offline"]).map(\.id)
+            == ["fine", "phone", "critical", "warning", "unknown", "offline", "critical2", "warning2"])
     }
 
     @Test func demoCoversEveryKindAndLevel() throws {
@@ -114,9 +130,12 @@ struct FleetStatusTests {
     @Test func problemsComeFirstAndTheMostSeriousWins() throws {
         #expect(try status(["id": "a", "online": true, "tailscale": ["state": "on"],
                             "issues": [["level": "warning", "text": "Disk 91% full"], ["level": "critical", "text": "Backup failed"]]])
-            == .init(level: .critical, line: "Backup failed +1"))
+            == .init(level: .critical, line: "Backup failed · +1"))
         #expect(try status(["id": "a", "online": true, "issues": [["level": "warning", "text": "Restart required"]]])
             == .init(level: .warning, line: "Restart required"))
+        let unknown = try status(["id": "a", "issues": [["level": "warning", "text": "Restart required"]]])
+        #expect(unknown == .init(level: .warning, line: "Restart required"))
+        #expect(!unknown.level.title.contains("Online"))
     }
 
     @Test func aLongIssueIsCutAtItsColon() throws {
@@ -125,17 +144,18 @@ struct FleetStatusTests {
         #expect(try status(["id": "a", "online": true, "issues": [["level": "warning", "text": "5 failed units: a, b, c +2"],
                                                                    ["level": "warning", "text": "Restart required"],
                                                                    ["level": "warning", "text": "/tmp 81% full"]]]).line
-            == "5 failed units +2")
+            == "5 failed units · +2")
         #expect(try status(["id": "a", "online": true, "issues": [["level": "warning", "text": "Backup due at 21:30"]]]).line
             == "Backup due at 21:30")
     }
 
-    @Test func offlineOutranksWarnings() throws {
+    @Test func offlineComesBeforeTheIssues() throws {
         #expect(try status(["id": "a", "online": false, "lastSeen": "2026-12-27T18:35:00Z",
                             "issues": [["level": "warning", "text": "Restart required"]]])
             == .init(level: .offline, line: "Offline · 3 hr ago"))
         #expect(try status(["id": "a", "online": false]) == .init(level: .offline, line: "Offline"))
-        #expect(try status(["id": "a", "online": false, "issues": [["level": "critical", "text": "Unreachable"]]]).level == .critical)
+        #expect(try status(["id": "a", "online": false, "issues": [["level": "critical", "text": "Unreachable"]]])
+            == .init(level: .offline, line: "Offline"))
     }
 
     @Test func anOfflinePhoneIsNeverAProblem() throws {
@@ -150,16 +170,22 @@ struct FleetStatusTests {
         #expect(try status(["id": "a", "online": true, "tailscale": ["state": "off"], "t3": ["state": "installed"]]).line
             == "Tailscale off · T3 stopped")
         #expect(try status(["id": "a", "online": true, "tailscale": ["state": "unknown"], "t3": ["state": "missing"]]).line
-            == "Tailscale unknown")
+            == "Online")
+        #expect(try status(["id": "a", "online": true, "tailscale": ["state": "unknown"], "t3": ["state": "running"]]).line
+            == "Online · T3 running")
+        #expect(try status(["id": "a", "tailscale": ["state": "unknown"]]).line == "State unknown")
         #expect(try status(["id": "a", "online": true]).line == "Online")
         #expect(try status(["id": "a"]) == .init(level: .unknown, line: "State unknown"))
     }
 
     @Test func aStaleReportNeverReadsAsCurrent() throws {
-        let json: JSONValue = ["id": "a", "online": true, "lastSeen": "2026-12-27T21:05:00Z", "tailscale": ["state": "on"],
-                               "issues": [["level": "critical", "text": "Backup failed"]]]
-        #expect(try status(json, stale: true) == .init(level: .stale, line: "Seen 30 min ago"))
+        #expect(try status(["id": "a", "online": true, "lastSeen": "2026-12-27T21:05:00Z", "tailscale": ["state": "on"]], stale: true)
+            == .init(level: .stale, line: "Seen 30 min ago"))
         #expect(try status(["id": "a", "online": true], stale: true).line == "State unknown")
+        #expect(try status(["id": "a", "online": true, "issues": [["level": "critical", "text": "Backup failed"]]], stale: true)
+            == .init(level: .stale, line: "Backup failed"))
+        #expect(try status(["id": "a", "online": false, "lastSeen": "2026-12-27T18:35:00Z"], stale: true)
+            == .init(level: .stale, line: "Offline · 3 hr ago"))
     }
 }
 
@@ -198,6 +224,16 @@ struct FleetDetailsTests {
         #expect(phone.services.isEmpty)
     }
 
+    @Test func aStaleReportSaysWhatWas() throws {
+        func online(_ value: Bool) throws -> FleetDetails.Row? {
+            FleetDetails(try machine(["id": "a", "online": .bool(value), "lastSeen": "2026-12-27T21:15:00Z"]), stale: true, now: now,
+                         locale: english).connections.first
+        }
+        #expect(try online(true)?.value == "Was online")
+        #expect(try online(true)?.note == "Last seen 20 min ago")
+        #expect(try online(false)?.value == "Was offline")
+    }
+
     @Test func unknownStaysUnknown() throws {
         let details = FleetDetails(try machine(["id": "a", "tailscale": ["state": "unknown"], "ssh": "unknown", "t3": ["state": "unknown"]]),
                                    now: now, locale: english)
@@ -223,8 +259,8 @@ struct FleetModelTests {
     let store = FleetStore(url: Fixtures.temporaryDirectory().appending(path: "current.json"))
     let first = report(["id": "a", "online": true])
 
-    private func model(_ fake: FakeExecutor?, connected: Bool = true) -> FleetModel {
-        FleetModel(store: store, timeout: .seconds(2), isConnected: { connected }, caller: { fake })
+    private func model(_ fake: FakeExecutor?, owner: String? = "a") -> FleetModel {
+        FleetModel(store: store, timeout: .seconds(2), owner: { owner }, caller: { fake })
     }
 
     @Test func showsTheCachedReportAndMarksItOldWhenALoadFails() async throws {
@@ -245,7 +281,7 @@ struct FleetModelTests {
     }
 
     @Test func aLoadAfterAFailureIsCurrentAgain() async throws {
-        try store.save(first)
+        try store.save(first, owner: "a")
         let fake = FakeExecutor([.value(first)])
         fake.failures = [FleetModel.tool: .network("offline")]
         let model = model(fake)
@@ -258,7 +294,7 @@ struct FleetModelTests {
 
     @Test(arguments: [ExecutorError.toolFailed("No tool at tools.orbit-fleet.current. Use search to find exact paths."), nil])
     func anAbsentAppOrReportGoesBackToHomeWithoutAFleet(_ failure: ExecutorError?) async throws {
-        try store.save(first)
+        try store.save(first, owner: "a")
         let fake = FakeExecutor([.value(["available": false])])
         if let failure { fake.failures = [FleetModel.tool: failure] }
         let model = model(fake)
@@ -266,19 +302,19 @@ struct FleetModelTests {
         await model.load()
         #expect(model.fleet == nil)
         #expect(!model.failed)
-        #expect(store.load() == nil)
+        #expect(store.load(owner: "a") == nil)
     }
 
     @Test func aDisconnectedPhoneForgetsTheFleet() async throws {
-        try store.save(first)
-        let model = model(nil, connected: false)
+        try store.save(first, owner: "a")
+        let model = model(nil, owner: nil)
         #expect(model.fleet == nil)
         await model.load()
-        #expect(store.load() == nil)
+        #expect(store.load(owner: "a") == nil)
     }
 
     @Test func anExpiredSignInKeepsTheReportAsOld() async throws {
-        try store.save(first)
+        try store.save(first, owner: "a")
         let model = model(nil)
         await model.load()
         #expect(model.fleet != nil)
@@ -286,7 +322,7 @@ struct FleetModelTests {
     }
 
     @Test func anUnreadableAnswerKeepsTheReportAndAnApprovalIsCancelled() async throws {
-        try store.save(first)
+        try store.save(first, owner: "a")
         let approval = ExecutorApproval(requestID: "r1", message: "Allow?", approvalURL: nil)
         let fake = FakeExecutor([.value("text"), .approvalRequired(approval)])
         let model = model(fake)
@@ -299,7 +335,87 @@ struct FleetModelTests {
     }
 
     @Test func aDamagedCacheIsIgnored() throws {
-        try store.save("text")
+        try store.save("text", owner: "a")
         #expect(model(nil).fleet == nil)
+    }
+
+    @Test func anotherAccountNeverSeesTheFleet() async throws {
+        let session = Session(FakeExecutor([.value(first)]))
+        let model = session.model(store)
+        await model.load()
+        #expect(model.fleet != nil)
+
+        session.owner = "b"
+        session.fake.failures = [FleetModel.tool: .network("offline")]
+        #expect(model.fleet == nil)
+        await model.load()
+        #expect(model.failed)
+        #expect(model.fleet == nil)
+        #expect(session.model(store).fleet == nil)
+    }
+
+    @Test func anAnswerForTheOldAccountIsDropped() async throws {
+        let (gate, started) = (Gate(), Gate())
+        let old = FakeExecutor([.value(first)])
+        old.beforeCall = {
+            await started.open()
+            await gate.wait()
+        }
+        let session = Session(old)
+        let model = session.model(store)
+        let load = Task { await model.load() }
+        await started.wait()
+
+        let second = report(["id": "b", "online": true])
+        session.owner = "b"
+        session.fake = FakeExecutor([.value(second)])
+        await model.load()
+        #expect(model.fleet == Fleet(json: second))
+        await gate.open()
+        await load.value
+        #expect(model.fleet == Fleet(json: second))
+        #expect(!model.failed)
+        #expect(store.load(owner: "a") == nil)
+        #expect(store.load(owner: "b") == second)
+    }
+
+    @Test func everySignInAndSignOutIsAnotherCredential() async throws {
+        let defaults = UserDefaults(suiteName: "fleet-\(UUID())")!
+        let credentials = FakeCredentialStore(.personalToken("t", organization: "acme"))
+        let whoami = #"{"organization":{"id":"o1","slug":"acme","name":"Dev"}}"#
+        func service() -> ExecutorService {
+            let folder = Fixtures.temporaryDirectory()
+            return ExecutorService(store: credentials, http: FakeHTTP(Array(repeating: (200, whoami), count: 8)), client: FakeExecutor([]),
+                                   appStore: OrbitAppStore(directory: folder.appending(path: "apps"),
+                                                           manifests: MiniAppStore(directory: folder.appending(path: "manifests"))),
+                                   traits: OrbitAppTraitsStore(url: folder.appending(path: "traits.json")),
+                                   operations: OrbitPublishStore(directory: folder.appending(path: "operations")),
+                                   defaults: defaults, clientVersion: "1")
+        }
+        let first = service()
+        let atStart = first.credentialID
+        #expect(service().credentialID == atStart)
+        await first.usePersonalToken("other")
+        #expect(first.connection == .personalToken)
+        let afterSignIn = first.credentialID
+        #expect(afterSignIn != atStart)
+        #expect(service().credentialID == afterSignIn)
+        await first.disconnect()
+        #expect(first.credentialID != afterSignIn)
+    }
+}
+
+/// The connection of the phone, which the tests change under a model.
+@MainActor
+private final class Session {
+    var owner: String? = "a"
+    var fake: FakeExecutor
+
+    init(_ fake: FakeExecutor) {
+        self.fake = fake
+    }
+
+    func model(_ store: FleetStore) -> FleetModel {
+        FleetModel(store: store, timeout: .seconds(5), owner: { self.owner }, caller: { self.fake })
     }
 }

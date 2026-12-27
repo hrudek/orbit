@@ -4,8 +4,9 @@ Home shows the user's machines when the connected [Executor](executor.md) has an
 an Executor connection, without that app, or while it answers `{ "available": false }`, home shows the clock.
 
 Orbit only reads: it calls the tool `current` (`tools.orbit-fleet.current`) with an empty input when home opens, on
-return to the foreground, on pull to refresh and every minute while home is visible. The tool must need no approval. The last
-report is kept on the phone, so home shows at once and offline. How the app gets its data is up to you, for example a
+return to the foreground, on pull to refresh and every minute while home is visible; a chat or another sheet over home
+stops it. The tool must need no approval. The last
+report is kept on the phone, so home shows at once and offline. Signing in or out of Executor discards it. How the app gets its data is up to you, for example a
 collector on one of the machines that checks the others and stores the result in the Executor app.
 
 ## What `current` returns
@@ -35,18 +36,19 @@ collector on one of the machines that checks the others and stores the result in
 
 | Field | |
 |---|---|
-| `checked` | Required. When the machines were checked. A report older than 10 minutes, or one that Orbit could not reload, is shown as not current, with this time. |
+| `checked` | Required. When the machines were checked. A report older than 10 minutes, or one that Orbit could not reload, is shown as not current, with this time and the last known problems. |
 | `id` | Required, unique. |
 | `kind` | `laptop`, `desktop`, `mini`, `pi`, `cloud`, `gateway`, `server` or `phone`; it picks the picture. Any other value shows a server. |
 | `online`, `lastSeen` | Without `online` the state is unknown. |
 | `tailscale.state`, `ssh`, `services[].state` | `on`, `off` or `unknown`. |
 | `t3.state` | [T3 Code](https://github.com/pingdotgg/t3code): `running`, `installed` (not running), `missing` or `unknown`. |
 | `metrics` | Fractions from 0 to 1, seconds and °C. Every field is optional. |
-| `issues[].level` | `warning` or `critical`. The tile shows the most serious issue up to its first colon and how many more there are (`5 failed units +1`); the details list all of them in full. |
+| `issues[].level` | `warning` or `critical`. The tile shows the most serious issue up to its first colon and how many more there are (`5 failed units · +1`). An offline machine's tile says only that it is offline. The details list all issues in full. |
 
 Report `unknown` for what could not be checked, never `off` or `missing`. Everything else is optional: a missing field has no
-row in the details. Machines keep the order of the report. A phone is usually asleep, so an offline phone is no problem and phones are
-counted apart from the machines. Orbit ignores unknown fields.
+row in the details. Machines that need attention come first: critical issues, then offline machines, then
+warnings. The rest follow, phones last; equal ones keep the order of the report. A phone is usually asleep, so an offline phone needs no
+attention, and phones are counted apart from the machines. Orbit ignores unknown fields.
 
 The code is in `Orbit/Fleet/` (logic, unit-tested) and `Orbit/Design/FleetViews.swift`. `scripts/devices/render.py` models and
 renders the device pictures.

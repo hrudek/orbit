@@ -211,7 +211,7 @@ struct ContentView: View {
                 .environment(\.orbitSystemColumn, hasSystemColumn)
                 .tint(theme.accent)
         }
-        .task(id: fleetVisible) {
+        .task(id: fleetVisible ? model.executor.credentialID : nil) {
             if fleetVisible { await model.fleet.keepCurrent() }
         }
         .sheet(item: $shortcutEditor) { request in
@@ -284,6 +284,7 @@ struct ContentView: View {
                           sidebarVisible: shown,
                           executorConnected: model.executor.isConnected,
                           fleet: model.fleet,
+                          machineOpen: openMachine != nil,
                           actions: HomeActions(openDrawer: { openOrbit(pinnable: pinnable) }, open: navigate, launch: launch,
                                                submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
                                                unpinFromDock: { unpin($0, from: .dock) }, openMachine: { openMachine = $0 }))
@@ -399,7 +400,7 @@ struct ContentView: View {
     }
 
     private var fleetVisible: Bool {
-        scenePhase == .active && path.isEmpty
+        scenePhase == .active && path.isEmpty && !homeCovered
     }
 
     private var miniAppOpen: Bool {
@@ -949,9 +950,12 @@ struct ContentView: View {
         }
     }
 
-    private var sheetShown: Bool {
+    private var sheetShown: Bool { homeCovered || openMachine != nil }
+
+    /// Whether a sheet hides home; the sheet of a machine shows the same report.
+    private var homeCovered: Bool {
         composer != nil || chat != nil || buildsShown || widgetPreview != nil || agentBuild != nil || logsShown
-            || shortcutEditor != nil || offerDataAccess || homeScreenApp != nil || openMachine != nil
+            || shortcutEditor != nil || offerDataAccess || homeScreenApp != nil || versionsApp != nil
     }
 
     private func showNewFailure() {
