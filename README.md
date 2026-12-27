@@ -6,7 +6,8 @@ that Orbit's AI or a coding agent builds and that the phone syncs from [Executor
 runs offline. Complex apps go to a coding agent (T3 Code or OpenCode, chosen in Settings › Executor); without
 an available agent, Orbit builds them itself (except edits that need server tools or own public files).
 Mini-apps and shortcuts can be pinned to the dock and sidebar (shortcut icons carry a badge for their kind);
-widget-only items can't be pinned.
+widget-only items can't be pinned. Home can show the user's machines and their state
+([where the data comes from](docs/fleet.md)).
 
 ## Targets and requirements
 
@@ -162,6 +163,8 @@ phone screenshot build/screen.png
 - `-OrbitDemoData YES` shows fixed data and skips the data access prompt. With it, `-OrbitDemoMiniApps`
   replaces the installed mini-apps with those of a folder; alone it does nothing. The device sees the host's files
   under `/Volumes/SystemRoot`.
+- Demo data puts invented machines on home. `-OrbitDemoFleet stale` makes their report old, `-OrbitDemoFleet none` shows home
+  without machines.
 - `-OrbitRoute` takes the part of an `orbit://` link after the scheme: `overview`, `drawer`, `apps`, `settings`,
   `miniapp/<id>` and more (`OrbitRoute` in `Orbit/Navigation.swift`). `app/<id>`, a mini-app on its own, opens only
   with `openurl`; as `-OrbitRoute` it shows the overview.
@@ -180,6 +183,7 @@ phone screenshot build/screen.png
 - [Executor client contract](integrations/executor-orbit/IOS-CLIENT.md)
 - [The `orbit` Executor app](integrations/executor-orbit/README.md) and its
   [`orbit-app` skill](integrations/executor-orbit/skills/orbit-app/SKILL.md)
+- [Machines on home](docs/fleet.md): the report Orbit reads and how to supply it
 - [Logs](docs/logs.md)
 - [App links](docs/app-links.md)
 

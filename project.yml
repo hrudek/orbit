@@ -164,6 +164,7 @@ targets:
       - Orbit/HealthAccess.swift
       - Orbit/AI
       - Orbit/Executor
+      - Orbit/Fleet
       - Orbit/Health
       - Orbit/Logs
       - Orbit/Shortcuts

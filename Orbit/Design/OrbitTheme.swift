@@ -9,12 +9,25 @@ struct OrbitTheme: Equatable {
 
     var ok: Color { night ? Color(hex: 0x5BE39A) : Color(hex: 0x1FA463) }
 
+    var warning: Color { night ? Color(hex: 0xFFC46B) : Color(hex: 0x9A4B00) }
+
+    var critical: Color { night ? Color(hex: 0xFF8A8A) : Color(hex: 0xB3202C) }
+
     var primary: Color { night ? Color(hex: 0xF3F1FF) : Color(hex: 0x1D1934) }
 
     var secondary: Color { primary.opacity(night ? 0.72 : 0.62) }
     var tertiary: Color { primary.opacity(0.42) }
 
     var panelFill: Color { night ? Color(hex: 0x141838, opacity: 0.52) : Color.white.opacity(0.62) }
+
+    /// Clear enough around the picture to show the wallpaper without a blur, which a scrolling grid of tiles would pay
+    /// for on every frame, and denser behind the caption.
+    var tileFill: LinearGradient {
+        let glass = night ? Color(hex: 0x2A3068, opacity: 0.62) : Color(hex: 0xE4EAF8, opacity: 0.68)
+        let caption = night ? Color(hex: 0x181C40, opacity: 0.93) : Color(hex: 0xF1F4FC, opacity: 0.94)
+        return LinearGradient(stops: [.init(color: glass, location: 0.3), .init(color: caption, location: 0.68)],
+                              startPoint: .top, endPoint: .bottom)
+    }
 
     var fieldFill: Color { night ? Color(hex: 0x1E2248, opacity: 0.68) : Color.white.opacity(0.82) }
 
@@ -57,7 +70,7 @@ extension Color {
 }
 
 enum OrbitSurfaceKind {
-    case panel, field, window, row
+    case panel, field, window, row, tile
 }
 
 private struct OrbitSurface<S: InsettableShape>: ViewModifier {
@@ -69,22 +82,23 @@ private struct OrbitSurface<S: InsettableShape>: ViewModifier {
         content
             .background {
                 ZStack {
-                    if kind != .row {
+                    if kind != .row && kind != .tile {
                         shape.fill(kind == .window ? Material.regularMaterial : Material.ultraThinMaterial)
                     }
-                    shape.fill(fillColor)
+                    shape.fill(fillStyle)
                 }
             }
             .overlay { shape.strokeBorder(theme.edge, lineWidth: kind == .row ? 0 : 0.75) }
-            .shadow(color: kind == .row ? .clear : theme.shadow, radius: kind == .window ? 32 : 18, y: kind == .window ? 12 : 8)
+            .shadow(color: kind == .row || kind == .tile ? .clear : theme.shadow, radius: kind == .window ? 32 : 18, y: kind == .window ? 12 : 8)
     }
 
-    private var fillColor: Color {
+    private var fillStyle: AnyShapeStyle {
         switch kind {
-        case .panel: theme.panelFill
-        case .field: theme.fieldFill
-        case .window: theme.windowFill
-        case .row: theme.rowFill
+        case .panel: AnyShapeStyle(theme.panelFill)
+        case .field: AnyShapeStyle(theme.fieldFill)
+        case .window: AnyShapeStyle(theme.windowFill)
+        case .row: AnyShapeStyle(theme.rowFill)
+        case .tile: AnyShapeStyle(theme.tileFill)
         }
     }
 }
