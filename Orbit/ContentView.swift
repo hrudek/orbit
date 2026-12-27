@@ -33,6 +33,7 @@ struct ContentView: View {
     @State private var seenFailures: Set<UUID> = []
     @State private var deleting: MiniAppManifest?
     @State private var versionsApp: MiniAppManifest?
+    @State private var openMachine: FleetMachine?
     @State private var failure: String?
     @State private var pinNotice: String?
     @State private var pinNote: PinNote?
@@ -44,6 +45,7 @@ struct ContentView: View {
     @State private var logsShown = false
     @State private var hasSystemColumn = false
     @State private var systemColumnWidth: CGFloat = 0
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var miniAppZoom
@@ -203,6 +205,15 @@ struct ContentView: View {
                 .environment(\.orbitTheme, theme)
                 .tint(theme.accent)
         }
+        .sheet(item: $openMachine) { machine in
+            FleetMachineSheet(model: model.fleet, id: machine.id, home: goHome)
+                .environment(\.orbitTheme, theme)
+                .environment(\.orbitSystemColumn, hasSystemColumn)
+                .tint(theme.accent)
+        }
+        .task(id: fleetVisible) {
+            if fleetVisible { await model.fleet.keepCurrent() }
+        }
         .sheet(item: $shortcutEditor) { request in
             ShortcutEditor(original: request.shortcut, existingIDs: Set(model.shortcuts.map(\.id)),
                            searchAppIcons: model.searchAppIcons) { shortcut in
@@ -272,9 +283,10 @@ struct ContentView: View {
                           drawerOpen: (drawerOpen || drawerPull != nil) && !shown,
                           sidebarVisible: shown,
                           executorConnected: model.executor.isConnected,
+                          fleet: model.fleet,
                           actions: HomeActions(openDrawer: { openOrbit(pinnable: pinnable) }, open: navigate, launch: launch,
                                                submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
-                                               unpinFromDock: { unpin($0, from: .dock) }))
+                                               unpinFromDock: { unpin($0, from: .dock) }, openMachine: { openMachine = $0 }))
                     .overlay(alignment: .top) {
                         Group {
                             if let session = working {
@@ -384,6 +396,10 @@ struct ContentView: View {
                     .ignoresSafeArea()
             }
             .ignoresSafeArea(.keyboard)
+    }
+
+    private var fleetVisible: Bool {
+        scenePhase == .active && path.isEmpty
     }
 
     private var miniAppOpen: Bool {
@@ -648,6 +664,7 @@ struct ContentView: View {
         shortcutEditor = nil
         deleting = nil
         versionsApp = nil
+        openMachine = nil
         deletingShortcut = nil
         setDrawer(false)
         cancelSwipe()
@@ -934,7 +951,7 @@ struct ContentView: View {
 
     private var sheetShown: Bool {
         composer != nil || chat != nil || buildsShown || widgetPreview != nil || agentBuild != nil || logsShown
-            || shortcutEditor != nil || offerDataAccess || homeScreenApp != nil
+            || shortcutEditor != nil || offerDataAccess || homeScreenApp != nil || openMachine != nil
     }
 
     private func showNewFailure() {
@@ -1006,6 +1023,7 @@ struct ContentView: View {
     private func open(_ route: OrbitRoute) {
         path = route.destination == .logs ? [] : route.path
         logsShown = route.destination == .logs
+        openMachine = nil
         if sidebarPinnable {
             drawerOpen = false
             if route.drawer {

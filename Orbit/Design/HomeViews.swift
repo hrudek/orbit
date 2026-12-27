@@ -7,6 +7,7 @@ struct HomeActions {
     let submit: () -> Void
     let connectExecutor: () -> Void
     let unpinFromDock: (PinRef) -> Void
+    let openMachine: (FleetMachine) -> Void
 }
 
 struct OrbitHome: View {
@@ -19,12 +20,14 @@ struct OrbitHome: View {
     let drawerOpen: Bool
     let sidebarVisible: Bool
     let executorConnected: Bool
+    let fleet: FleetModel
     let actions: HomeActions
 
     var body: some View {
         let chrome = HomeChrome(drawerOpen: drawerOpen, showsOrbitButton: !sidebarVisible,
                                 showsExecutorHint: apps.isEmpty && !executorConnected, dockApps: dockApps)
-        BergseeHome(wide: wide, prompt: $prompt, promptBusy: promptBusy, needsAttention: needsAttention, chrome: chrome, actions: actions)
+        BergseeHome(wide: wide, prompt: $prompt, promptBusy: promptBusy, needsAttention: needsAttention, chrome: chrome, fleet: fleet,
+                    actions: actions)
             .ignoresSafeArea(.keyboard)
     }
 }
@@ -60,28 +63,39 @@ private struct BergseeHome: View {
     let promptBusy: Bool
     let needsAttention: Bool
     let chrome: HomeChrome
+    let fleet: FleetModel
     let actions: HomeActions
     @FocusState private var focused: Bool
     @AccessibilityFocusState private var menuFocused: Bool
     @Environment(\.orbitTheme) private var theme
+
+    private var showsFleet: Bool { fleet.fleet != nil }
 
     var body: some View {
         TimelineView(.everyMinute) { timeline in
             VStack(spacing: 0) {
                 Color.clear
                     .frame(height: 44)
-                Spacer(minLength: 8)
-                    .frame(maxHeight: wide ? 70 : 28)
-                ClockText(date: timeline.date, size: wide ? 108 : 88)
-                Text(timeline.date, format: .dateTime.weekday(.wide).month(.wide).day())
-                    .font(.headline)
-                    .foregroundStyle(theme.primary)
+                if showsFleet {
+                    // A drag that opens the drawer can end on a tile.
+                    FleetDashboard(model: fleet) { if !chrome.drawerOpen { actions.openMachine($0) } }
+                        .padding(.horizontal, -20)
+                        .hidesWithKeyboard()
+                } else {
+                    Spacer(minLength: 8)
+                        .frame(maxHeight: wide ? 70 : 28)
+                    ClockText(date: timeline.date, size: wide ? 108 : 88)
+                    Text(timeline.date, format: .dateTime.weekday(.wide).month(.wide).day())
+                        .font(.headline)
+                        .foregroundStyle(theme.primary)
+                }
                 PromptField(placeholder: "Ask, tell, or build anything", text: $prompt, focused: $focused, busy: promptBusy,
                             submit: actions.submit)
                     .frame(maxWidth: 520)
                     .keyboardLiftField()
-                    .padding(.top, 22)
-                Spacer(minLength: 16)
+                    .padding(.top, showsFleet ? 0 : 22)
+                    .padding(.bottom, showsFleet ? 12 : 0)
+                if !showsFleet { Spacer(minLength: 16) }
                 if chrome.showsExecutorHint {
                     ExecutorHint(action: actions.connectExecutor)
                         .padding(.bottom, 12)

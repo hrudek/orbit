@@ -1,0 +1,52 @@
+# Machines on home
+
+Home shows the user's machines when the connected [Executor](executor.md) has an app with the slug `orbit-fleet`. Without
+an Executor connection, without that app, or while it answers `{ "available": false }`, home shows the clock.
+
+Orbit only reads: it calls the tool `current` (`tools.orbit-fleet.current`) with an empty input when home opens, on
+return to the foreground, on pull to refresh and every minute while home is visible. The tool must need no approval. The last
+report is kept on the phone, so home shows at once and offline. How the app gets its data is up to you, for example a
+collector on one of the machines that checks the others and stores the result in the Executor app.
+
+## What `current` returns
+
+```json
+{
+  "available": true,
+  "checked": "2026-12-27T21:30:00Z",
+  "machines": [{
+    "id": "studio-laptop",
+    "name": "studio-laptop",
+    "kind": "laptop",
+    "model": "Fieldbook 14",
+    "os": "Debian 13",
+    "online": true,
+    "lastSeen": "2026-12-27T21:30:00Z",
+    "tailscale": { "state": "on", "version": "1.106.4", "updateAvailable": false },
+    "ssh": "on",
+    "t3": { "state": "running", "version": "0.1.16" },
+    "metrics": { "cpu": 0.14, "memory": 0.61, "disk": 0.72, "uptimeSeconds": 262920,
+                 "temperatureC": 48, "battery": 0.83, "charging": true },
+    "services": [{ "name": "Docker", "state": "on", "detail": "12 containers" }],
+    "issues": [{ "level": "warning", "text": "Disk 91% full" }]
+  }]
+}
+```
+
+| Field | |
+|---|---|
+| `checked` | Required. When the machines were checked. A report older than 10 minutes, or one that Orbit could not reload, is shown as not current, with this time. |
+| `id` | Required, unique. |
+| `kind` | `laptop`, `desktop`, `mini`, `pi`, `cloud`, `gateway`, `server` or `phone`; it picks the picture. Any other value shows a server. |
+| `online`, `lastSeen` | Without `online` the state is unknown. |
+| `tailscale.state`, `ssh`, `services[].state` | `on`, `off` or `unknown`. |
+| `t3.state` | [T3 Code](https://github.com/pingdotgg/t3code): `running`, `installed` (not running), `missing` or `unknown`. |
+| `metrics` | Fractions from 0 to 1, seconds and °C. Every field is optional. |
+| `issues[].level` | `warning` or `critical`. The tile shows the most serious issue up to its first colon and how many more there are (`5 failed units +1`); the details list all of them in full. |
+
+Report `unknown` for what could not be checked, never `off` or `missing`. Everything else is optional: a missing field has no
+row in the details. Machines keep the order of the report. A phone is usually asleep, so an offline phone is no problem and phones are
+counted apart from the machines. Orbit ignores unknown fields.
+
+The code is in `Orbit/Fleet/` (logic, unit-tested) and `Orbit/Design/FleetViews.swift`. `scripts/devices/render.py` models and
+renders the device pictures.

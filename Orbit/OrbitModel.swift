@@ -27,6 +27,7 @@ final class OrbitModel {
     private(set) var aiProvider: AIProviderKind?
     let executor: ExecutorService
     let actions: ActionRunner
+    let fleet: FleetModel
     let builds = BuildQueue()
 
     @ObservationIgnored private let miniAppStore = MiniAppStore.shared
@@ -54,6 +55,9 @@ final class OrbitModel {
         snapshot = snapshotStore.load()
         settings = settingsStore.all()
         executor = ExecutorService(store: KeychainExecutorCredentialStore(), clientVersion: Bundle.main.marketingVersion)
+        let executor = executor
+        fleet = demoMode ? .demo() : FleetModel(isConnected: { executor.connection != .disconnected },
+                                                caller: { executor.queryCaller() })
         let live = LiveSystemDataReaders(health: health)
         let readers: any SystemDataReading = demoMode ? DemoSystemDataReaders() : live
         systemData = SystemDataProvider(readers: readers)
