@@ -6,6 +6,21 @@ options:
     iOS: "27.0"
     watchOS: "27.0"
   xcodeVersion: "2710"
+  # Package.resolved pins the packages below and what they depend on, for Linux and Xcode alike.
+  postGenCommand: >-
+    mkdir -p Orbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm &&
+    cp Package.resolved Orbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+packages:
+  # The same versions as in Package.swift.
+  swift-nio-ssh:
+    url: https://github.com/apple/swift-nio-ssh.git
+    exactVersion: 0.15.5
+  swift-nio:
+    url: https://github.com/apple/swift-nio.git
+    exactVersion: 2.106.1
+  swift-crypto:
+    url: https://github.com/apple/swift-crypto.git
+    exactVersion: 5.4.0
 settings:
   base:
     DEVELOPMENT_TEAM: 2ZNGF24932
@@ -35,6 +50,12 @@ targets:
         copy:
           destination: productsDirectory
           subpath: $(CONTENTS_FOLDER_PATH)/Watch
+      - package: swift-nio-ssh
+        product: NIOSSH
+      - package: swift-nio
+        products: [NIOCore, NIOConcurrencyHelpers, NIOPosix, NIOHTTP1, NIOWebSocket]
+      - package: swift-crypto
+        product: Crypto
     info:
       path: Orbit/Info.plist
       properties:
@@ -168,7 +189,15 @@ targets:
       - Orbit/Health
       - Orbit/Logs
       - Orbit/Shortcuts
+      - Orbit/Terminal
       - Orbit/WebRuntime
+    dependencies:
+      - package: swift-nio-ssh
+        product: NIOSSH
+      - package: swift-nio
+        products: [NIOCore, NIOConcurrencyHelpers, NIOPosix, NIOHTTP1, NIOWebSocket]
+      - package: swift-crypto
+        product: Crypto
     info:
       path: OrbitTests/Info.plist
       properties:
