@@ -15,6 +15,9 @@ struct AcknowledgementsScreen: View {
     private static let packages = [
         Package(name: "libghostty-vt", use: "Terminal emulator", license: "MIT", files: ["libghostty-vt"]),
         Package(name: "simdutf", use: "Part of libghostty-vt", license: "MIT", files: ["simdutf"]),
+        Package(name: "Highway", use: "Part of libghostty-vt", license: "Apache 2.0 or BSD", files: ["highway"]),
+        Package(name: "uucode", use: "Part of libghostty-vt", license: "MIT", files: ["uucode"]),
+        Package(name: "Wuffs", use: "Part of libghostty-vt", license: "MIT", files: ["wuffs"]),
         Package(name: "SwiftNIO SSH", use: "SSH connections", license: "Apache 2.0", files: ["apache-2.0"]),
         Package(name: "SwiftNIO", use: "Network connections", license: "Apache 2.0", files: ["swift-nio-notice", "apache-2.0"]),
         Package(name: "Swift Crypto", use: "Keys and encryption", license: "Apache 2.0", files: ["swift-crypto-notice", "apache-2.0"]),
