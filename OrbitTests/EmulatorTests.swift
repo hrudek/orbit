@@ -114,7 +114,7 @@ struct EmulatorTests {
 
     @Test func pasteIsBracketedWhenAsked() {
         let screen = emulator()
-        #expect(screen.encodePaste("a\nb") == "a\rb")
+        #expect(screen.encodePaste("a\nb") == "a\rb" && screen.encodePaste("a\r\nb") == "a\rb")
         screen.feed(Data("\u{1b}[?2004h".utf8))
         #expect(screen.encodePaste("a\nb") == "\u{1b}[200~a\nb\u{1b}[201~")
         // The end marker inside the text must not end the paste.
@@ -226,6 +226,20 @@ struct EmulatorTests {
         while asked.isEmpty || typed.isEmpty, .now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         #expect(asked == ["one\ntwo"])
         #expect(typed == "ls")
+    }
+
+    /// A correction by the system can bring lines, too.
+    @Test func aReplacementAsksForSeveralLinesToo() throws {
+        let view = TerminalView(emulator: emulator(), fontSize: 12)
+        var asked: [String] = [], typed = ""
+        view.onRiskyPaste = { asked.append($0) }
+        view.onInput = { typed += $0 }
+        view.insertText("abc")
+        let all = try #require(view.textRange(from: view.beginningOfDocument, to: view.endOfDocument))
+        view.replace(all, withText: "one\ntwo\n")
+        #expect(asked == ["one\ntwo\n"] && typed == "abc\u{7f}\u{7f}\u{7f}")
+        view.insertText("\r\n")
+        #expect(typed.hasSuffix("\u{7f}\r") && asked.count == 1)
     }
 }
 #endif

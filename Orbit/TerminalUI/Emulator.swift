@@ -488,9 +488,11 @@ final class Emulator {
 
     /// The library makes control characters harmless, also an end marker inside the text, but not the C1 ones.
     func encodePaste(_ text: String) -> String {
-        let text = String(String.UnicodeScalarView(text.unicodeScalars.map { (0x80...0x9F).contains($0.value) ? " " : $0 }))
-        var bytes = text.utf8.map { CChar(bitPattern: $0) }
         let bracketed = isOn(mode: 2004)
+        var text = String(String.UnicodeScalarView(text.unicodeScalars.map { (0x80...0x9F).contains($0.value) ? " " : $0 }))
+        // Each of the two would become a Return.
+        if !bracketed { text = text.replacing("\r\n", with: "\n") }
+        var bytes = text.utf8.map { CChar(bitPattern: $0) }
         return Self.collect(capacity: bytes.count + 16) { ghostty_paste_encode(&bytes, bytes.count, bracketed, $0, $1, $2) }
     }
 

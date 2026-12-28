@@ -8,6 +8,8 @@ struct TerminalFlow: View {
     let access: TerminalAccess
     @State private var connection: TerminalMachine?
     @State private var editing = false
+    /// A saved login starts anew, also when only the key on the machine changed.
+    @State private var edits = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.orbitTheme) private var theme
 
@@ -20,28 +22,112 @@ struct TerminalFlow: View {
 
     var body: some View {
         NavigationStack {
-            if let connection, !editing {
+            if let connection {
                 MachineTerminalView(connection: connection, name: machine.name, colorScheme: colorScheme, access: access, editLogin: { editing = true })
                     .id(connection)
+                    .id(edits)
             } else {
-                TerminalSetupScreen(machine: machine, access: access, saved: connection) {
-                    connection = $0
-                    editing = false
-                }
-                .background { theme.sheetFill.ignoresSafeArea() }
-                .preferredColorScheme(colorScheme)
-                .navigationTitle("Terminal on \(machine.name)")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Close", systemImage: "xmark") { if editing { editing = false } else { dismiss() } }
-                            .labelStyle(.iconOnly)
-                            .tint(theme.primary)
-                    }
-                    .prefersVerticalBar()
-                }
+                setup { dismiss() }
             }
         }
+        // Over the terminal, which stays as it is when the user cancels.
+        .fullScreenCover(isPresented: $editing) {
+            NavigationStack { setup { editing = false } }
+        }
+    }
+
+    private func setup(close: @escaping () -> Void) -> some View {
+        TerminalSetupScreen(machine: machine, access: access, saved: connection) {
+            connection = $0
+            edits += 1
+            editing = false
+        }
+        .background { theme.sheetFill.ignoresSafeArea() }
+        .preferredColorScheme(colorScheme)
+        .navigationTitle("Terminal on \(machine.name)")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Close", systemImage: "xmark", action: close)
+                    .labelStyle(.iconOnly)
+                    .tint(theme.primary)
+            }
+            .prefersVerticalBar()
+        }
+    }
+}
+
+/// Asks about a text and shows all of it.
+private struct QuestionCard: View {
+    let title: String
+    let text: String
+    let no: String
+    let yes: String
+    var canAccept = true
+    /// Then "yes" waits a moment: a tap meant for what was there before must not take it.
+    var comesUnasked = false
+    let answer: (Bool) -> Void
+    @State private var isReady = false
+    @Environment(\.orbitTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
+            Text(title)
+                .font(.footnote)
+                .opacity(0.8)
+            LegibleTextView(text: text)
+            HStack {
+                Button(no) { answer(false) }.orbitHitTarget()
+                Spacer()
+                Button(yes) { answer(true) }
+                    .fontWeight(.semibold)
+                    .orbitHitTarget()
+                    .disabled(!canAccept || (comesUnasked && !isReady))
+            }
+            .font(.subheadline)
+        }
+        .foregroundStyle(.white)
+        .padding([.top, .horizontal], OrbitSpacing.m)
+        .orbitGlass(radius: theme.panelRadius)
+        .task {
+            try? await Task.sleep(for: .milliseconds(700))
+            isReady = true
+        }
+    }
+}
+
+/// Only depends on the text, so the text is read once.
+private struct LegibleTextView: View {
+    let text: String
+
+    var body: some View {
+        let legible = LegibleText(text)
+        LegibleRows(rows: legible.rows)
+        Text(legible.summary)
+            .font(.caption)
+            .opacity(0.7)
+    }
+}
+
+/// As high as its text, up to a few lines; then it scrolls.
+private struct LegibleRows: View {
+    let rows: [String]
+    @State private var height = Self.maxHeight
+
+    private static let maxHeight: CGFloat = 112
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(rows.indices, id: \.self) { Text(verbatim: rows[$0]) }
+            }
+            .font(.footnote.monospaced())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = min($0, Self.maxHeight) }
+        }
+        .frame(height: height)
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicatorsFlash(onAppear: true)
     }
 }
 
@@ -267,21 +353,18 @@ private struct MachineTerminalView: View {
 
     /// Any output can offer text for the clipboard, so it only gets there with a tap.
     @ViewBuilder private var offer: some View {
-        if let text = surface.offer {
-            card("The program wants to copy this:", text, cancel: "Dismiss") {
-                surface.answerOffer(copies: false)
-            } action: {
-                Button("Copy") { surface.answerOffer(copies: true) }
+        if let offer = surface.offers.current {
+            QuestionCard(title: "The program wants to copy this:", text: offer.text, no: "Dismiss", yes: "Copy", comesUnasked: true) {
+                surface.answer(offer, copies: $0)
             }
+            .id(offer.id)
         }
     }
 
     @ViewBuilder private var riskyPaste: some View {
         if let text = surface.riskyPaste {
-            card("These lines can run at once:", text, cancel: "Cancel") {
-                surface.answerRiskyPaste(pastes: false)
-            } action: {
-                Button("Paste") { surface.answerRiskyPaste(pastes: true) }
+            QuestionCard(title: "These lines can run at once:", text: text, no: "Cancel", yes: "Paste") {
+                surface.answerRiskyPaste(text, pastes: $0)
             }
         }
     }
@@ -329,41 +412,11 @@ private struct MachineTerminalView: View {
 
     @ViewBuilder private var uncertain: some View {
         if !terminal.uncertain.isEmpty {
-            card("The connection dropped. This may not have arrived:", terminal.uncertain.joined(), cancel: "Discard") {
-                terminal.discardUncertain()
-            } action: {
-                Button("Send again") { terminal.resendUncertain() }.disabled(terminal.reconnecting != nil)
+            QuestionCard(title: "The connection dropped. This may not have arrived:", text: terminal.uncertain.joined(),
+                         no: "Discard", yes: "Send again", canAccept: terminal.reconnecting == nil) {
+                if $0 { terminal.resendUncertain() } else { terminal.discardUncertain() }
             }
         }
-    }
-
-    private func card(_ title: String, _ text: String, cancel: String, dismiss: @escaping () -> Void,
-                      @ViewBuilder action: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
-            Text(title)
-                .font(.footnote)
-                .opacity(0.8)
-            Text(Self.legible(text))
-                .font(.footnote.monospaced())
-                .lineLimit(4)
-            HStack {
-                Button(cancel, action: dismiss).orbitHitTarget()
-                Spacer()
-                action().fontWeight(.semibold).orbitHitTarget()
-            }
-            .font(.subheadline)
-        }
-        .foregroundStyle(.white)
-        .padding([.top, .horizontal], OrbitSpacing.m)
-        .orbitGlass(radius: theme.panelRadius)
-    }
-
-    /// The start of a text, with signs for keys and nothing hidden.
-    private static func legible(_ input: String) -> String {
-        let signs: [Unicode.Scalar: String] = ["\r": "⏎", "\n": "⏎\n", "\t": "⇥", "\u{7f}": "⌫", "\u{1b}": "⎋"]
-        return input.replacing("\r\n", with: "\n").unicodeScalars.prefix(1000).map { scalar in
-            signs[scalar] ?? ([.control, .format].contains(scalar.properties.generalCategory) && scalar != "\u{200d}" ? "�" : String(scalar))
-        }.joined()
     }
 
     // MARK: Instead of the terminal

@@ -358,7 +358,7 @@ final class TerminalView: UIScrollView {
         }
         // Several lines at once are not typed but come from the clipboard or dictation.
         if text.count > 1, text.contains(where: \.isNewline) { return checkedPaste(text) }
-        for (index, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+        for (index, line) in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated() {
             if index > 0 { press(TerminalKey(.enter)) }
             guard !line.isEmpty else { continue }
             document.append(String(line))
@@ -565,7 +565,11 @@ extension TerminalView: UITextInput {
     func replace(_ range: UITextRange, withText text: String) {
         guard let span = range as? TextSpan else { return }
         let edit = document.replace(span.range, with: text)
-        type(String(repeating: emulator.encode(TerminalKey(.backspace)), count: edit.deletions) + edit.insertion)
+        let deletions = String(repeating: emulator.encode(TerminalKey(.backspace)), count: edit.deletions)
+        guard edit.insertion.contains(where: \.isNewline) else { return type(deletions + edit.insertion) }
+        type(deletions)
+        forgetTyped()
+        typeText(edit.insertion)
     }
 
     /// The cursor is always at the end; the program decides where it goes.

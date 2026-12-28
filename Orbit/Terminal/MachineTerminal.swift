@@ -62,6 +62,8 @@ final class MachineTerminal {
     private(set) var uncertain: [String] = []
     /// The same for terminals that are not shown; it waits there until they are opened.
     private(set) var unsent: [RexBlockAddress: [String]] = [:]
+    /// Terminals that ended or were closed; nothing can wait for them.
+    private var gone: Set<RexBlockAddress> = []
     private(set) var notice: String?
     private(set) var isBusy = false
     /// Counts the runs; a new value starts one.
@@ -248,6 +250,7 @@ final class MachineTerminal {
     }
 
     private func keep(_ texts: [String], for address: RexBlockAddress) {
+        guard !gone.contains(address) else { return }
         unsent[address, default: []] += texts
         notice = "Text you typed may not have arrived in the terminal you left. It waits there."
     }
@@ -296,6 +299,11 @@ final class MachineTerminal {
         Task { await open(tabs[index + offset].address) }
     }
 
+    private func forget(_ addresses: Set<RexBlockAddress>) {
+        gone.formUnion(addresses)
+        for address in addresses where unsent.removeValue(forKey: address) != nil { notice = nil }
+    }
+
     func createSession() async {
         await act("The session could not be created.") { host in
             let address = try await host.createSession()
@@ -306,8 +314,14 @@ final class MachineTerminal {
 
     func closeSession(_ id: RexSession.ID) async {
         await act("The session could not be closed.") { host in
-            if self.shown?.session == id { self.showSessions() }
+            var closed = Set(self.sessions?.first { $0.id == id }?.windows.flatMap(\.blocks).map { RexBlockAddress(session: id, block: $0.id) } ?? [])
+            if let shown = self.shown, shown.session == id {
+                closed.insert(shown)
+                self.showSessions()
+                self.notice = nil
+            }
             try await host.closeSession(id)
+            self.forget(closed)
             self.sessions = try await host.sessions()
             return nil
         }
@@ -315,8 +329,12 @@ final class MachineTerminal {
 
     func closeBlock(_ address: RexBlockAddress) async {
         await act("The terminal could not be closed.") { host in
-            if self.shown == address { self.showSessions() }
+            if self.shown == address {
+                self.showSessions()
+                self.notice = nil
+            }
             try await host.closeBlock(address)
+            self.forget([address])
             self.sessions = try await host.sessions()
             return nil
         }
@@ -397,10 +415,11 @@ final class MachineTerminal {
         if !isPlain {
             // With a failed connection the run itself says why.
             guard reconnecting == nil, host != nil else { return }
-            uncertain = []
+            let isLost = !uncertain.isEmpty
+            if let shown { forget([shown]) }
             show(nil)
             phase = .sessions
-            notice = "The terminal was closed."
+            notice = isLost ? "The terminal was closed, and with it the text that may not have arrived." : "The terminal was closed."
             reload()
         } else if exited {
             phase = .ended
@@ -460,7 +479,7 @@ final class MachineTerminal {
         // The rest of a line must not arrive without its start, and a new shell gets nothing meant for the old one.
         if !uncertain.isEmpty || (isPlain && reconnecting != nil) { return uncertain.append(text) }
         guard let source else {
-            if phase == .terminal { early += text }
+            if phase == .terminal || (phase == .ended && isBusy) { early += text }
             return
         }
         source.send(text)
