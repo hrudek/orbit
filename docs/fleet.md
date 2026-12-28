@@ -1,7 +1,8 @@
 # Machines in the Library
 
 The Library, Orbit's first tab, shows the user's machines when the connected [Executor](executor.md) has an app with the slug `orbit-fleet`. Without
-an Executor connection, without that app, or while it answers `{ "available": false }`, it shows how to connect.
+an Executor connection it offers to connect. Without that app, or while it answers `{ "available": false }`, it says "No machines yet"
+and offers to check again.
 
 Orbit only reads: it calls the tool `current` (`tools.orbit-fleet.current`) with an empty input when the Library opens, on
 return to the foreground, on pull to refresh and every minute while the Library or Search is visible; a chat or another sheet over it
