@@ -129,7 +129,7 @@ A `formatVersion` 2 manifest without `web` and without `layout` (revision 2.1) i
 no full-screen app. `widgets` needs at least one family; everything else (`dataBindings`, `tint`,
 `symbol`, `summary`) is as in version 1, and the widget layouts are the same read-only components.
 Leave out `state` unless `widgets.tapToggle` flips it (see [Two views](#two-views)): nothing else on a
-widget writes. Orbit lists such an item under "Widgets" on the Apps screen and opens it as a preview of its widget families with a hint how to add it to the Home
+widget writes. Orbit shows such an item in the Widgets tab and under "Only Widgets" in the Apps tab, and opens it as a preview of its widget families with a hint how to add it to the Home
 Screen; the widget picker offers it like any app with widgets, and the Apple Watch offers its
 accessory families as complications (opened in the watch app it only says so). The phone sends the watch
 no Home Screen families, `background` or `tapToggle`, so their size does not count toward what fits there. When a request asks

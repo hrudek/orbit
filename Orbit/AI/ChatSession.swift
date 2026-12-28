@@ -6,10 +6,10 @@ struct ChatActions {
     var open: @MainActor (MiniAppRef) -> Void = { _ in }
     var delete: @MainActor (MiniAppRef) async throws -> Void = { _ in }
     var log: @MainActor (String) -> Void = { _ in }
-    var saveShortcut: @MainActor (AppShortcut, PinPlace?) throws -> Void = { _, _ in }
+    var saveShortcut: @MainActor (AppShortcut) throws -> Void = { _ in }
     var deleteShortcut: @MainActor (AppShortcut) throws -> Void = { _ in }
     var openShortcut: @MainActor (AppShortcut) -> Void = { _ in }
-    var setPin: @MainActor (PinRef, PinPlace, Bool) throws -> Void = { _, _, _ in }
+    var setPin: @MainActor (PinRef, Bool) throws -> Void = { _, _ in }
     var searchAppIcons: @MainActor (String) async throws -> [AppStoreIcon.App] = { _ in [] }
 }
 
@@ -48,7 +48,7 @@ final class ChatSession: Identifiable {
         case choose(MiniAppAction, [MiniAppRef])
         case confirmExecutor(ChatConfirmation)
         case chooseAppIcon(AppShortcut, [AppStoreIcon.App])
-        case confirmFallback(AppShortcut, PinPlace?)
+        case confirmFallback(AppShortcut, pin: Bool)
     }
 
     enum Phase: Equatable {
@@ -451,7 +451,7 @@ final class ChatSession: Identifiable {
 
     private func save(_ shortcut: AppShortcut, app: AppStoreIcon.App?) {
         do {
-            try actions.saveShortcut(shortcut, nil)
+            try actions.saveShortcut(shortcut)
             messages.append(Message(role: .assistant, text: ShortcutReplies.iconSet(shortcut, app: app),
                                     instant: ShortcutReplies.iconSetPill(shortcut)))
         } catch {
@@ -467,19 +467,19 @@ final class ChatSession: Identifiable {
         let all = shortcuts()
         actions.log("Chat: shortcut \(command.action.rawValue)")
         switch ShortcutPlanner.plan(command, shortcuts: all, miniApps: apps()) {
-        case .add(let shortcut, let place):
-            add(shortcut, place)
-        case .unknownApp(let shortcut, let place):
+        case .add(let shortcut, let pinned):
+            add(shortcut, pin: pinned)
+        case .unknownApp(let shortcut, let pinned):
             messages.append(Message(role: .assistant, text: ShortcutReplies.askFallback(shortcut),
-                                    card: .confirmFallback(shortcut, place), question: question))
-        case .exists(let shortcut, let place):
-            guard let place else {
+                                    card: .confirmFallback(shortcut, pin: pinned), question: question))
+        case .exists(let shortcut, let pinned):
+            guard pinned else {
                 return messages.append(Message(role: .assistant, text: ShortcutReplies.exists(shortcut)))
             }
-            pin(.shortcut(shortcut.id), name: shortcut.name, place, on: true)
+            pin(.shortcut(shortcut.id), name: shortcut.name, on: true)
         case .update(let shortcut):
             do {
-                try actions.saveShortcut(shortcut, nil)
+                try actions.saveShortcut(shortcut)
                 messages.append(Message(role: .assistant, text: ShortcutReplies.updated(shortcut),
                                         instant: ShortcutReplies.updatedPill(shortcut)))
             } catch {
@@ -492,10 +492,10 @@ final class ChatSession: Identifiable {
             messages.append(Message(role: .assistant, text: "Opening “\(shortcut.name)” …",
                                     instant: ShortcutReplies.openingPill(shortcut.name)))
             actions.openShortcut(shortcut)
-        case .pin(let ref, let name, let place):
-            pin(ref, name: name, place, on: true)
-        case .unpin(let ref, let name, let place):
-            pin(ref, name: name, place, on: false)
+        case .pin(let ref, let name):
+            pin(ref, name: name, on: true)
+        case .unpin(let ref, let name):
+            pin(ref, name: name, on: false)
         case .notFound(let name):
             messages.append(Message(role: .assistant, text: ShortcutReplies.notFound(name, shortcuts: all)))
         case .badLink(let link):
@@ -503,18 +503,18 @@ final class ChatSession: Identifiable {
         }
     }
 
-    private func add(_ shortcut: AppShortcut, _ place: PinPlace?) {
+    private func add(_ shortcut: AppShortcut, pin: Bool) {
         do {
-            try actions.saveShortcut(shortcut, nil)
+            try actions.saveShortcut(shortcut)
         } catch {
             return fail(error.localizedDescription)
         }
-        var text = ShortcutReplies.added(shortcut, pinned: nil)
+        var text = ShortcutReplies.added(shortcut, pinned: false)
         var pinFailed = false
-        if let place {
+        if pin {
             do {
-                try actions.setPin(.shortcut(shortcut.id), place, true)
-                text = ShortcutReplies.added(shortcut, pinned: place)
+                try actions.setPin(.shortcut(shortcut.id), true)
+                text = ShortcutReplies.added(shortcut, pinned: true)
             } catch {
                 text += " " + error.localizedDescription
                 pinFailed = true
@@ -522,7 +522,7 @@ final class ChatSession: Identifiable {
         }
         var needsSetup = false
         if case .shortcut = shortcut.target { needsSetup = true }
-        let instant = pinFailed || needsSetup ? nil : ShortcutReplies.addedPill(shortcut, pinned: place)
+        let instant = pinFailed || needsSetup ? nil : ShortcutReplies.addedPill(shortcut, pinned: pin)
         messages.append(Message(role: .assistant, text: text, instant: instant))
     }
 
@@ -532,19 +532,18 @@ final class ChatSession: Identifiable {
     }
 
     func confirmFallback(in message: Message) {
-        guard case .confirmFallback(let shortcut, let place) = message.card, resolve(message) else { return }
+        guard case .confirmFallback(let shortcut, let pinned) = message.card, resolve(message) else { return }
         actions.log("Chat: shortcut fallback confirmed")
         var fresh = shortcut
         fresh.id = AppShortcut.makeID(name: shortcut.name, existing: Set(shortcuts().map(\.id)))
-        add(fresh, place)
+        add(fresh, pin: pinned)
     }
 
-    private func pin(_ ref: PinRef, name: String, _ place: PinPlace, on: Bool) {
+    private func pin(_ ref: PinRef, name: String, on: Bool) {
         do {
-            try actions.setPin(ref, place, on)
-            messages.append(Message(role: .assistant, text: on ? ShortcutReplies.pinned(name, to: place)
-                                        : ShortcutReplies.unpinned(name, from: place),
-                                    instant: ShortcutReplies.pinPill(name, place, on: on)))
+            try actions.setPin(ref, on)
+            messages.append(Message(role: .assistant, text: on ? ShortcutReplies.pinned(name) : ShortcutReplies.unpinned(name),
+                                    instant: ShortcutReplies.pinPill(name, on: on)))
         } catch {
             fail(error.localizedDescription)
         }

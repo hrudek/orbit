@@ -105,7 +105,7 @@ final class OrbitModel {
 
     func delete(id: String) async throws {
         try await executor.delete(id: id)
-        pins.remove(.miniApp(id))
+        pins.unpin(.miniApp(id))
         savePins()
         if settings[id] != nil { saveSettings(MiniAppSettings(), for: id) }
         miniAppsChanged()
@@ -134,17 +134,14 @@ final class OrbitModel {
         LauncherApp.all(miniApps: miniApps, shortcuts: shortcuts)
     }
 
-    func pinnedApps(_ place: PinPlace) -> [LauncherApp] {
-        pins.apps(place, miniApps: miniApps, shortcuts: shortcuts)
+    var pinnedApps: [LauncherApp] {
+        pins.apps(miniApps: miniApps, shortcuts: shortcuts)
     }
 
-    func saveShortcut(_ shortcut: AppShortcut, pin place: PinPlace? = nil) throws {
+    func saveShortcut(_ shortcut: AppShortcut) throws {
         try shortcutStore.save(shortcut)
         shortcuts = shortcutStore.all()
         loadAppIcons()
-        if let place {
-            try pin(.shortcut(shortcut.id), to: place)
-        }
     }
 
     private func loadAppIcons() {
@@ -160,17 +157,17 @@ final class OrbitModel {
     func deleteShortcut(id: String) throws {
         try shortcutStore.delete(id: id)
         shortcuts = shortcutStore.all()
-        pins.remove(.shortcut(id))
+        pins.unpin(.shortcut(id))
         savePins()
     }
 
-    func pin(_ ref: PinRef, to place: PinPlace) throws {
-        try pins.pin(ref, to: place, miniApps: miniApps)
+    func pin(_ ref: PinRef) throws {
+        try pins.pin(ref, miniApps: miniApps)
         savePins()
     }
 
-    func unpin(_ ref: PinRef, from place: PinPlace) {
-        pins.unpin(ref, from: place)
+    func unpin(_ ref: PinRef) {
+        pins.unpin(ref)
         savePins()
     }
 

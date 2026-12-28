@@ -111,7 +111,6 @@ struct OrbitMoreLabel: View {
 
 struct SystemColumnToolbar<Leading: View>: ViewModifier {
     let visible: Bool
-    let canGoHome: Bool
     let canGoBack: Bool
     let back: () -> Void
     let home: () -> Void
@@ -124,14 +123,12 @@ struct SystemColumnToolbar<Leading: View>: ViewModifier {
             .toolbar(visible ? .visible : .hidden, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
-                if visible && (canGoHome || keyboard.isVisible) {
+                if visible {
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         leading
-                        if canGoHome {
-                            Button("Home", systemImage: "house", action: home)
-                                .labelStyle(.iconOnly)
-                        }
-                        if canGoHome && canGoBack {
+                        Button("Home", systemImage: "house", action: home)
+                            .labelStyle(.iconOnly)
+                        if canGoBack {
                             Button("Back", systemImage: "chevron.backward", action: back)
                                 .labelStyle(.iconOnly)
                         }
@@ -139,6 +136,7 @@ struct SystemColumnToolbar<Leading: View>: ViewModifier {
                             DismissKeyboardButton()
                         }
                     }
+                    .prefersVerticalBar()
                 }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -161,8 +159,8 @@ struct SheetHomeItems: ToolbarContent {
 }
 
 extension SystemColumnToolbar where Leading == EmptyView {
-    init(visible: Bool, canGoHome: Bool, canGoBack: Bool, back: @escaping () -> Void, home: @escaping () -> Void) {
-        self.init(visible: visible, canGoHome: canGoHome, canGoBack: canGoBack, back: back, home: home,
+    init(visible: Bool, canGoBack: Bool, back: @escaping () -> Void, home: @escaping () -> Void) {
+        self.init(visible: visible, canGoBack: canGoBack, back: back, home: home,
                   leading: { EmptyView() })
     }
 }

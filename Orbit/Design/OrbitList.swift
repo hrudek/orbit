@@ -24,13 +24,13 @@ struct OrbitList<Content: View>: View {
             .environment(\.orbitListHeading, nil)
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .contentMargins(.horizontal, Self.margin, for: .scrollContent)
+            .contentMargins(.leading, Self.margin + proxy.safeAreaInsets.leading, for: .scrollContent)
+            .contentMargins(.trailing, Self.margin + proxy.safeAreaInsets.trailing, for: .scrollContent)
             .contentMargins(.top, Self.topMargin, for: .scrollContent)
             .tint(theme.accent)
-            .padding(.leading, proxy.safeAreaInsets.leading)
-            .padding(.trailing, proxy.safeAreaInsets.trailing)
+            // Inside the safe area a list still runs under a bar beside it and cuts the backgrounds of its rows there.
+            .ignoresSafeArea(.container, edges: .horizontal)
         }
-        .ignoresSafeArea(.container, edges: .horizontal)
     }
 
     static var margin: CGFloat { 16 }

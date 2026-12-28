@@ -6,7 +6,7 @@ struct MiniAppScreen: View {
     let snapshot: DataSnapshot
     let healthNotice: HealthNotice?
     let slug: String?
-    let pinned: Set<PinPlace>
+    let pinned: Bool
     let actions: ActionRunner
     let executor: ExecutorService
     let health: any WebHealth
@@ -24,8 +24,7 @@ struct MiniAppScreen: View {
     @State private var settingsShown = false
 
     enum Action {
-        case showWidgets, edit, delete, showVersions, requestHealth, requestHealthRecords
-        case togglePin(PinPlace)
+        case showWidgets, edit, delete, showVersions, requestHealth, requestHealthRecords, togglePin
         case saveSettings(MiniAppSettings)
     }
 
@@ -38,7 +37,7 @@ struct MiniAppScreen: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .scrollEdgeEffectHidden(hasSystemColumn, for: .top)
-            .modifier(SystemColumnToolbar(visible: hasSystemColumn, canGoHome: true, canGoBack: canGoBack,
+            .modifier(SystemColumnToolbar(visible: hasSystemColumn, canGoBack: canGoBack,
                                           back: close, home: home) { columnActions })
             .background { background }
             .modifier(MiniAppActionPrompts(runner: actions))
@@ -236,7 +235,7 @@ struct MiniAppScreen: View {
                 Button("Widgets", systemImage: "square.grid.2x2") { perform(.showWidgets) }
             }
             if !app.isWidgetOnly {
-                PinMenuItems(app: .miniApp(app), isPinned: { pinned.contains($0) }, toggle: { perform(.togglePin($0)) })
+                PinMenuItems(app: .miniApp(app), pinned: pinned) { perform(.togglePin) }
             }
             if app.hasSettings {
                 Button("Settings …", systemImage: "gearshape") { settingsShown = true }
@@ -249,32 +248,6 @@ struct MiniAppScreen: View {
             Button("Discard", systemImage: "xmark.bin", role: .destructive) { perform(.delete) }
         } else {
             Button("Delete", systemImage: "trash", role: .destructive) { perform(.delete) }
-        }
-    }
-}
-
-extension EnvironmentValues {
-    @Entry var miniAppZoom: Namespace.ID? = nil
-}
-
-extension View {
-    func miniAppZoomSource(_ destination: OrbitDestination?) -> some View {
-        modifier(MiniAppZoomSource(destination: destination))
-    }
-}
-
-private struct MiniAppZoomSource: ViewModifier {
-    let destination: OrbitDestination?
-    @Environment(\.miniAppZoom) private var namespace
-    @Environment(\.orbitTheme) private var theme
-
-    func body(content: Content) -> some View {
-        if let destination, let namespace {
-            content.matchedTransitionSource(id: destination, in: namespace) { source in
-                source.clipShape(RoundedRectangle(cornerRadius: theme.appIconRadius, style: .continuous))
-            }
-        } else {
-            content
         }
     }
 }
@@ -337,7 +310,7 @@ private struct WidgetFrame: View {
     }
 }
 
-private extension MiniAppWidgetFamily {
+extension MiniAppWidgetFamily {
     var title: String {
         switch self {
         case .systemSmall: "Small"

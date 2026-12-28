@@ -41,18 +41,43 @@ enum OrbitDestination: Hashable {
     case settings
     case aiProvider(AIProviderKind)
     case logs
+}
 
-    var isMiniApp: Bool {
-        if case .miniApp = self { true } else { false }
+enum OrbitTab: String, Hashable, CaseIterable, Sendable {
+    case library, widgets, apps, search
+}
+
+/// Where the person is: the selected tab and the screens on top of each tab's first one.
+struct OrbitShell: Equatable {
+    var tab = OrbitTab.library
+    var paths: [OrbitTab: [OrbitDestination]] = [:]
+
+    var path: [OrbitDestination] {
+        get { paths[tab] ?? [] }
+        set { paths[tab] = newValue }
     }
 
-    var coversSidebar: Bool { isMiniApp }
+    /// Whether Back leads anywhere else than Home does.
+    var canGoBack: Bool {
+        path.count > 1 || (tab != .library && !path.isEmpty)
+    }
 
-    var isInSettings: Bool {
-        switch self {
-        case .settings, .setup, .aiProvider: true
-        case .overview, .miniApp, .apps, .logs: false
+    mutating func open(_ destination: OrbitDestination) {
+        switch destination {
+        case .overview: goHome()
+        case .apps:
+            tab = .apps
+            path = []
+        default: path = OrbitRoute(destination: destination).path
         }
+    }
+
+    mutating func goHome() {
+        self = OrbitShell()
+    }
+
+    mutating func close(_ destination: OrbitDestination) {
+        for tab in paths.keys { paths[tab]?.removeAll { $0 == destination } }
     }
 }
 
@@ -60,22 +85,19 @@ struct OrbitRoute: Equatable {
     var destination: OrbitDestination
     private(set) var standaloneAppID: String?
     var widgetPreview: String?
-    var drawer = false
     var prompt = false
     var ask: String?
 
-    init(destination: OrbitDestination, widgetPreview: String? = nil, drawer: Bool = false, prompt: Bool = false,
-         ask: String? = nil) {
+    init(destination: OrbitDestination, widgetPreview: String? = nil, prompt: Bool = false, ask: String? = nil) {
         self.destination = destination
         self.widgetPreview = widgetPreview
-        self.drawer = drawer
         self.prompt = prompt
         self.ask = ask
     }
 
     var path: [OrbitDestination] {
         switch destination {
-        case .overview: []
+        case .overview, .apps, .logs: []
         case .setup: [.settings, destination]
         case .aiProvider: [.settings, destination]
         default: [destination]
@@ -86,8 +108,7 @@ struct OrbitRoute: Equatable {
         guard url.scheme == OrbitShared.urlScheme, let host = url.host() else { return nil }
         let id = url.pathComponents.dropFirst().first
         switch (host, id) {
-        case ("overview", nil), ("home", nil): self.init(destination: .overview)
-        case ("drawer", nil): self.init(destination: .overview, drawer: true)
+        case ("overview", nil), ("home", nil), ("drawer", nil): self.init(destination: .overview)
         case ("prompt", nil): self.init(destination: .overview, prompt: true)
         case ("ask", nil):
             let question = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value

@@ -19,27 +19,12 @@ struct AddToHomeScreenButton: View {
 
 struct PinMenuItems: View {
     let app: LauncherApp
-    let isPinned: (PinPlace) -> Bool
-    let toggle: (PinPlace) -> Void
+    let pinned: Bool
+    let toggle: () -> Void
 
     var body: some View {
-        ForEach(PinPlace.allCases, id: \.self) { place in
-            let pinned = isPinned(place)
-            Button(pinned ? "Unpin from \(place.title)" : "Pin to \(place.title)",
-                   systemImage: pinned ? "pin.slash" : "pin") {
-                toggle(place)
-            }
-        }
+        Button(pinned ? "Unpin" : "Pin to Library", systemImage: pinned ? "pin.slash" : "pin", action: toggle)
         AddToHomeScreenButton(app: app)
-    }
-}
-
-extension View {
-    func unpinMenu(for app: LauncherApp, from place: PinPlace, unpin: @escaping () -> Void) -> some View {
-        contextMenu {
-            AddToHomeScreenButton(app: app)
-            Button("Unpin from \(place.title)", systemImage: "pin.slash", action: unpin)
-        }
     }
 }
 
@@ -51,7 +36,6 @@ struct PinNote: Identifiable {
 
 struct PinConfirmation: View {
     let note: PinNote
-    let edge: Edge
     let dismiss: () -> Void
     @Environment(\.orbitTheme) private var theme
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -63,7 +47,7 @@ struct PinConfirmation: View {
         }
         .frame(maxWidth: 320)
         .allowsHitTesting(false)
-        .transition(reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity))
+        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
         .task(id: note.id) {
             if voiceOver { AccessibilityNotification.Announcement(note.text).post() }
             try? await Task.sleep(for: .seconds(voiceOver ? OrbitMotion.toastAccessible : OrbitMotion.toast))

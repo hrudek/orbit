@@ -1,197 +1,104 @@
 import SwiftUI
 
+struct LauncherActions {
+    let launch: (LauncherApp) -> Void
+    let isPinned: (PinRef) -> Bool
+    let togglePin: (PinRef) -> Void
+    let canEdit: (LauncherApp) -> Bool
+    let edit: (LauncherApp) -> Void
+    let delete: (LauncherApp) -> Void
+    let showVersions: (MiniAppManifest) -> Void
+    let showWidgets: (MiniAppManifest) -> Void
+}
+
 struct AppsScreen: View {
     let apps: [LauncherApp]
-    let close: () -> Void
-    let launch: (LauncherApp) -> Void
-    let newMiniApp: () -> Void
-    let ask: (String) -> Void
-    let isPinned: (PinRef, PinPlace) -> Bool
-    let togglePin: (PinRef, PinPlace) -> Void
-    let editShortcut: (AppShortcut?) -> Void
-    let deleteShortcut: (AppShortcut) -> Void
-    @State private var query = ""
-    @Environment(\.orbitTheme) private var theme
-    @Environment(\.orbitSystemColumn) private var hasSystemColumn
+    let page: PageActions
+    let launcher: LauncherActions
+    @AppStorage("OrbitAppsLayout") private var chosenLayout = GalleryLayout.grid
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var sections: LauncherSections {
-        LauncherSections(apps, query: query)
-    }
-
-    private var matches: [LauncherApp] {
-        sections.all
-    }
+    private var layout: GalleryLayout { typeSize.isAccessibilitySize ? .list : chosenLayout }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                if !sections.widgets.isEmpty { sectionHeader("Apps") }
-                grid {
-                    ForEach(sections.apps, content: appTile)
-                    tile("New", action: newMiniApp) {
-                        OrbitSystemIcon(symbol: "plus", size: 56, dashed: true)
-                    }
-                    .contextMenu {
-                        Button("New Mini-App", systemImage: "sparkles", action: newMiniApp)
-                        Button("Add Shortcut", systemImage: "arrow.up.forward.app") { editShortcut(nil) }
-                    }
-                    .accessibilityAction(named: "Add Shortcut") { editShortcut(nil) }
-                }
-                if !sections.widgets.isEmpty {
-                    sectionHeader("Widgets")
-                        .padding(.top, OrbitSpacing.xs)
-                    grid {
-                        ForEach(sections.widgets, content: appTile)
-                    }
-                }
-                if let searched, matches.isEmpty {
-                    noMatch(searched)
+        let sections = LauncherSections(apps)
+        OrbitPage(title: "Apps", actions: page) {
+            LayoutMenu(layout: $chosenLayout) {}
+        } content: {
+            if apps.isEmpty {
+                GalleryMessage(title: "No apps yet", symbol: "sparkles", text: "Describe an app and Orbit builds it.") {
+                    Button("New App", action: page.newApp)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: OrbitSpacing.xs) {
-                if searched != nil, matches.count > 1 {
-                    Text("\(matches.count) matches")
-                        .font(.caption)
-                        .foregroundStyle(theme.secondary)
-                }
-                searchField
+            grid(sections.apps)
+            if !sections.widgets.isEmpty {
+                GallerySection(title: "Only Widgets") { grid(sections.widgets) }
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 10)
         }
-        .background {
-            Color.clear
-                .orbitSurface(.panel, in: Rectangle())
-                .ignoresSafeArea()
-        }
+        .animation(OrbitMotion.animation(reduceMotion: reduceMotion), value: chosenLayout)
     }
 
-    private func appTile(_ app: LauncherApp) -> some View {
-        tile(app.name, action: { launch(app) }) {
-            OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: 56, artwork: app.artwork, badge: app.badge)
-        }
-        .accessibilityLabel(app.accessibilityName)
-        .contextMenu {
-            if case .shortcut(let shortcut) = app {
-                Button("Edit Shortcut", systemImage: "pencil") { editShortcut(shortcut) }
-            }
-            if !app.isWidgetOnly {
-                PinMenuItems(app: app, isPinned: { isPinned(app.ref, $0) }, toggle: { togglePin(app.ref, $0) })
-            }
-            if case .shortcut(let shortcut) = app {
-                Button("Delete Shortcut", systemImage: "trash", role: .destructive) {
-                    deleteShortcut(shortcut)
-                }
-            }
+    private func grid(_ apps: [LauncherApp]) -> some View {
+        GalleryGrid(layout: layout) {
+            ForEach(apps) { LauncherTile(app: $0, layout: layout, actions: launcher) }
         }
     }
+}
 
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(theme.secondary)
-            .accessibilityAddTraits(.isHeader)
+struct LauncherTile: View {
+    let app: LauncherApp
+    let layout: GalleryLayout
+    let actions: LauncherActions
+
+    var body: some View {
+        GalleryTile(title: app.name, line: app.line(in: layout), symbol: app.lineSymbol, spokenTitle: app.accessibilityName,
+                    zoomID: app.ref.description, layout: layout, action: { actions.launch(app) }) { height in
+            OrbitAppIcon(symbol: app.icon, tint: app.tintColor, size: min(height * 0.8, 112), artwork: app.artwork)
+                .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
+        } items: {
+            LauncherMenuItems(app: app, actions: actions)
+        }
     }
+}
 
-    private var header: some View {
-        HStack(spacing: 10) {
-            Text("Apps")
-                .font(.title2.bold())
-                .foregroundStyle(theme.primary)
-            Spacer(minLength: 4)
-            if !hasSystemColumn {
-                Button(action: close) {
-                    Image(systemName: "xmark")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(theme.primary)
-                        .frame(width: OrbitSpacing.smallControl, height: OrbitSpacing.smallControl)
-                        .background(theme.rowFill, in: Circle())
-                        .orbitHitTarget()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close")
+struct LauncherMenuItems: View {
+    let app: LauncherApp
+    let actions: LauncherActions
+
+    var body: some View {
+        switch app {
+        case .miniApp(let manifest):
+            if actions.canEdit(app) {
+                Button("Edit with AI", systemImage: "sparkles") { actions.edit(app) }
+            }
+            if !app.isWidgetOnly { PinMenuItems(app: app, pinned: actions.isPinned(app.ref)) { actions.togglePin(app.ref) } }
+            if !manifest.widgets.families.isEmpty {
+                Button("Widgets", systemImage: "square.grid.2x2") { actions.showWidgets(manifest) }
+            }
+            Button("Versions", systemImage: "clock.arrow.circlepath") { actions.showVersions(manifest) }
+            Button("Delete", systemImage: "trash", role: .destructive) { actions.delete(app) }
+        case .shortcut:
+            Button("Edit Shortcut", systemImage: "pencil") { actions.edit(app) }
+            PinMenuItems(app: app, pinned: actions.isPinned(app.ref)) { actions.togglePin(app.ref) }
+            Button("Delete Shortcut", systemImage: "trash", role: .destructive) { actions.delete(app) }
+        }
+    }
+}
+
+private extension LauncherApp {
+    func line(in layout: GalleryLayout) -> String {
+        switch self {
+        case .miniApp(let app): (layout == .grid ? nil : app.summary) ?? (app.isWidgetOnly ? "Widget" : "App")
+        case .shortcut(let shortcut):
+            switch shortcut.target {
+            case .url: "Shortcut"
+            case .shortcut: "Apple Shortcut"
             }
         }
     }
 
-    private var searchField: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "sparkles")
-                .foregroundStyle(theme.accent)
-            TextField("Find an app", text: $query,
-                      prompt: Text("Find an app").foregroundStyle(theme.secondary))
-                .submitLabel(.go)
-                .onSubmit(submit)
-                .foregroundStyle(theme.primary)
-            if !query.isEmpty {
-                Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(theme.secondary)
-                        .orbitHitTarget()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear search")
-            }
-        }
-        .padding(.leading, 16)
-        .padding(.trailing, 4)
-        .frame(height: 50)
-        .orbitSurface(.field, radius: theme.fieldRadius)
-    }
-
-    private var searched: String? {
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return query.isEmpty ? nil : query
-    }
-
-    private func submit() {
-        guard searched != nil else { return }
-        if let app = matches.first, matches.count == 1 {
-            launch(app)
-        }
-    }
-
-    private func noMatch(_ query: String) -> some View {
-        VStack(spacing: OrbitSpacing.s) {
-            Text("No matching apps")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(theme.primary)
-            Button { ask(query) } label: {
-                Label("Build “\(query)”", systemImage: "sparkles")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(theme.accent)
-                    .padding(.horizontal, OrbitSpacing.m)
-                    .frame(minHeight: OrbitSpacing.minTarget)
-                    .background(theme.accent.opacity(0.14), in: Capsule())
-            }
-            .buttonStyle(.plain)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, OrbitSpacing.xs)
-    }
-
-    private func grid<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72, maximum: 96), spacing: 12, alignment: .top)],
-                  alignment: .leading, spacing: 16, content: content)
-    }
-
-    private func tile<Icon: View>(_ title: String, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                icon()
-                Text(title)
-                    .font(.caption)
-                    .foregroundStyle(theme.primary)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.plain)
+    var lineSymbol: String {
+        badge?.symbol ?? (isWidgetOnly ? "square.grid.2x2" : "circle.hexagongrid")
     }
 }

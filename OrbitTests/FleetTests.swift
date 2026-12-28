@@ -78,15 +78,6 @@ struct FleetReportTests {
         #expect(fleet.isStale(at: fleet.checked.addingTimeInterval(-601)))
     }
 
-    @Test func summaryCountsMachinesAndNamesPhonesApart() throws {
-        let fleet = try #require(Fleet(json: report(
-            ["id": "a", "online": true], ["id": "b", "online": false], ["id": "c"], ["id": "p", "kind": "phone", "online": false])))
-        #expect(fleet.summary(stale: false) == "3 machines · 1 online · 1 phone")
-        #expect(fleet.summary(stale: true) == "3 machines · 1 phone")
-        #expect(try #require(Fleet(json: report(["id": "c"]))).summary(stale: false) == "1 machine · state unknown")
-        #expect(try #require(Fleet(json: report(["id": "p", "kind": "phone", "online": true]))).summary(stale: false) == "1 phone")
-    }
-
     @Test func countsTheMachinesThatNeedAttention() throws {
         let warning: JSONValue = [["level": "warning", "text": "Restart required"], ["level": "warning", "text": "/tmp 81% full"]]
         let critical: JSONValue = [["level": "critical", "text": "Unreachable"]]
@@ -111,9 +102,17 @@ struct FleetReportTests {
             ["id": "unknown"], ["id": "offline", "online": false, "issues": critical], ["id": "critical", "online": true, "issues": critical],
             ["id": "warning2", "issues": warning], ["id": "critical2", "online": true, "issues": critical])))
         #expect(fleet.ordered.map(\.id) == ["critical", "critical2", "offline", "warning", "warning2", "fine", "unknown", "phone"])
+        #expect(fleet.ordered(by: .problems) == fleet.ordered)
+        #expect(fleet.ordered(by: .name).map(\.id) == fleet.machines.map(\.id).sorted())
         #expect(fleet.machines(in: []).map(\.id) == fleet.ordered.map(\.id))
         #expect(fleet.machines(in: ["fine", "gone", "phone", "critical", "warning", "unknown", "offline"]).map(\.id)
             == ["fine", "phone", "critical", "warning", "unknown", "offline", "critical2", "warning2"])
+    }
+
+    @Test func aSearchReadsNameModelSystemAndKind() throws {
+        let laptop = try machine(["id": "studio-one", "kind": "laptop", "model": "Fieldbook 14", "os": "Linux 7.0"])
+        for query in ["", "STUDIO", " fieldbook ", "linux", "laptop"] { #expect(laptop.matches(query), "\(query)") }
+        #expect(!laptop.matches("cloud"))
     }
 
     @Test func demoCoversEveryKindAndLevel() throws {
@@ -130,11 +129,11 @@ struct FleetStatusTests {
     @Test func problemsComeFirstAndTheMostSeriousWins() throws {
         #expect(try status(["id": "a", "online": true, "tailscale": ["state": "on"],
                             "issues": [["level": "warning", "text": "Disk 91% full"], ["level": "critical", "text": "Backup failed"]]])
-            == .init(level: .critical, line: "Backup failed · +1"))
+            == .init(level: .critical, line: "Backup failed · +1", symbol: "exclamationmark.octagon.fill"))
         #expect(try status(["id": "a", "online": true, "issues": [["level": "warning", "text": "Restart required"]]])
-            == .init(level: .warning, line: "Restart required"))
+            == .init(level: .warning, line: "Restart required", symbol: "exclamationmark.triangle.fill"))
         let unknown = try status(["id": "a", "issues": [["level": "warning", "text": "Restart required"]]])
-        #expect(unknown == .init(level: .warning, line: "Restart required"))
+        #expect(unknown == .init(level: .warning, line: "Restart required", symbol: "exclamationmark.triangle.fill"))
         #expect(!unknown.level.title.contains("Online"))
     }
 
@@ -152,40 +151,40 @@ struct FleetStatusTests {
     @Test func offlineComesBeforeTheIssues() throws {
         #expect(try status(["id": "a", "online": false, "lastSeen": "2026-12-27T18:35:00Z",
                             "issues": [["level": "warning", "text": "Restart required"]]])
-            == .init(level: .offline, line: "Offline · 3 hr ago"))
-        #expect(try status(["id": "a", "online": false]) == .init(level: .offline, line: "Offline"))
+            == .init(level: .offline, line: "Offline · 3 hr ago", symbol: "wifi.slash"))
+        #expect(try status(["id": "a", "online": false]) == .init(level: .offline, line: "Offline", symbol: "wifi.slash"))
         #expect(try status(["id": "a", "online": false, "issues": [["level": "critical", "text": "Unreachable"]]])
-            == .init(level: .offline, line: "Offline"))
+            == .init(level: .offline, line: "Offline", symbol: "wifi.slash"))
     }
 
     @Test func anOfflinePhoneIsNeverAProblem() throws {
         #expect(try status(["id": "p", "kind": "phone", "online": false, "lastSeen": "2026-12-27T21:15:00Z",
                             "issues": [["level": "critical", "text": "Unreachable"]]])
-            == .init(level: .offline, line: "Offline · 20 min ago"))
+            == .init(level: .offline, line: "Offline · 20 min ago", symbol: "wifi.slash"))
     }
 
     @Test func healthyMachinesNameTheirConnections() throws {
         #expect(try status(["id": "a", "online": true, "tailscale": ["state": "on"], "t3": ["state": "running"]])
-            == .init(level: .online, line: "Tailscale · T3 running"))
+            == .init(level: .online, line: "Tailscale · T3", symbol: "point.3.connected.trianglepath.dotted"))
         #expect(try status(["id": "a", "online": true, "tailscale": ["state": "off"], "t3": ["state": "installed"]]).line
-            == "Tailscale off · T3 stopped")
+            == "Tailscale off · T3 off")
         #expect(try status(["id": "a", "online": true, "tailscale": ["state": "unknown"], "t3": ["state": "missing"]]).line
             == "Online")
         #expect(try status(["id": "a", "online": true, "tailscale": ["state": "unknown"], "t3": ["state": "running"]]).line
-            == "Online · T3 running")
+            == "Online · T3")
         #expect(try status(["id": "a", "tailscale": ["state": "unknown"]]).line == "State unknown")
         #expect(try status(["id": "a", "online": true]).line == "Online")
-        #expect(try status(["id": "a"]) == .init(level: .unknown, line: "State unknown"))
+        #expect(try status(["id": "a"]) == .init(level: .unknown, line: "State unknown", symbol: "questionmark.circle"))
     }
 
     @Test func aStaleReportNeverReadsAsCurrent() throws {
         #expect(try status(["id": "a", "online": true, "lastSeen": "2026-12-27T21:05:00Z", "tailscale": ["state": "on"]], stale: true)
-            == .init(level: .stale, line: "Seen 30 min ago"))
+            == .init(level: .stale, line: "Seen 30 min ago", symbol: "clock"))
         #expect(try status(["id": "a", "online": true], stale: true).line == "State unknown")
         #expect(try status(["id": "a", "online": true, "issues": [["level": "critical", "text": "Backup failed"]]], stale: true)
-            == .init(level: .stale, line: "Backup failed"))
+            == .init(level: .stale, line: "Backup failed", symbol: "exclamationmark.octagon.fill"))
         #expect(try status(["id": "a", "online": false, "lastSeen": "2026-12-27T18:35:00Z"], stale: true)
-            == .init(level: .stale, line: "Offline · 3 hr ago"))
+            == .init(level: .stale, line: "Offline · 3 hr ago", symbol: "wifi.slash"))
     }
 }
 
@@ -217,35 +216,36 @@ struct FleetDetailsTests {
     @Test func aPhoneHasOnlyTheRowsItReports() throws {
         let phone = FleetDetails(try machine(["id": "p", "kind": "phone", "online": false, "os": "iOS", "lastSeen": "2026-12-27T21:15:00Z",
                                               "tailscale": ["state": "off"]]), now: now, locale: english)
-        #expect(phone.connections.map(\.title) == ["Online", "Tailscale"])
-        #expect(phone.connections.first?.note == "Last seen 20 min ago")
+        #expect(phone.connections.map(\.title) == ["Tailscale"])
+        #expect(phone.online.note == "Last seen 20 min ago")
         #expect(phone.facts.map(\.title) == ["System"])
         #expect(phone.meters.isEmpty)
         #expect(phone.services.isEmpty)
     }
 
     @Test func aStaleReportSaysWhatWas() throws {
-        func online(_ value: Bool) throws -> FleetDetails.Row? {
+        func online(_ value: Bool) throws -> FleetDetails.Row {
             FleetDetails(try machine(["id": "a", "online": .bool(value), "lastSeen": "2026-12-27T21:15:00Z"]), stale: true, now: now,
-                         locale: english).connections.first
+                         locale: english).online
         }
-        #expect(try online(true)?.value == "Was online")
-        #expect(try online(true)?.note == "Last seen 20 min ago")
-        #expect(try online(false)?.value == "Was offline")
+        #expect(try online(true).value == "Was online")
+        #expect(try online(true).note == "Last seen 20 min ago")
+        #expect(try online(false).value == "Was offline")
     }
 
     @Test func unknownStaysUnknown() throws {
         let details = FleetDetails(try machine(["id": "a", "tailscale": ["state": "unknown"], "ssh": "unknown", "t3": ["state": "unknown"]]),
                                    now: now, locale: english)
-        #expect(details.connections.map(\.value) == ["Unknown", "Unknown", "Unknown", "Unknown"])
-        #expect(details.connections.allSatisfy { $0.tone == .unknown })
+        #expect(details.connections.map(\.title) == ["Tailscale", "T3 Code", "SSH"])
+        #expect(([details.online] + details.connections).map(\.value) == ["Unknown", "Unknown", "Unknown", "Unknown"])
+        #expect(([details.online] + details.connections).allSatisfy { $0.tone == .unknown })
     }
 
     @Test func numbersFollowTheRegion() throws {
         let json: JSONValue = ["id": "a", "online": true, "tailscale": ["state": "on", "version": "1.2", "updateAvailable": true],
                                "metrics": ["disk": 0.5, "uptimeSeconds": 93_600, "temperatureC": 50, "battery": 0.8, "charging": true]]
         let us = FleetDetails(try machine(json), now: now, locale: english)
-        #expect(us.connections[1].note == "Version 1.2 · Update available")
+        #expect(us.connections.first?.note == "Version 1.2 · Update available")
         #expect(us.meters == [.init(title: "Disk", value: 0.5)])
         #expect(us.facts.map(\.value) == ["1 day, 2 hr", "122\u{A0}°F", "80%, charging"])
         let german = FleetDetails(try machine(json), now: now, locale: Fixtures.german)

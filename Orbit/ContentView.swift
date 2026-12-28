@@ -4,20 +4,8 @@ struct ContentView: View {
     let model: OrbitModel
     @Binding var pendingURL: URL?
     let initialLaunch: Bool
-    @State private var path: [OrbitDestination] = []
-    @State private var drawerOpen = false
-    @State private var drawerPull: CGFloat?
-    @GestureState private var homeDragging = false
-    @State private var swipeCancelled = false
-    @State private var pullSettling = false
-    @State private var drawerPush: CGFloat?
-    @GestureState private var drawerPushing = false
-    @State private var appCovering = false
-    @State private var appScreens = 0
-    @State private var sidebarPinnable = false
-    @State private var prompt = ""
+    @State private var shell = OrbitShell()
     @AppStorage(Appearance.wallpaperKey) private var wallpaper = WallpaperChoice.automatic
-    @AppStorage("OrbitSidebarCollapsed") private var sidebarCollapsed = false
     @State private var homeScreenApp: MiniAppManifest?
     @State private var widgetPreview: MiniAppManifest?
     @State private var composer: MiniAppComposer?
@@ -35,7 +23,6 @@ struct ContentView: View {
     @State private var versionsApp: MiniAppManifest?
     @State private var openMachine: FleetMachine?
     @State private var failure: String?
-    @State private var pinNotice: String?
     @State private var pinNote: PinNote?
     @State private var shortcutEditor: ShortcutEditorRequest?
     @State private var deletingShortcut: AppShortcut?
@@ -47,8 +34,7 @@ struct ContentView: View {
     @State private var systemColumnWidth: CGFloat = 0
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var miniAppZoom
+    @Namespace private var zoom
 
     private var theme: OrbitTheme {
         OrbitTheme(night: colorScheme == .dark)
@@ -59,46 +45,20 @@ struct ContentView: View {
             let height = geometry.size.height + geometry.safeAreaInsets.bottom
             let wide = min(geometry.size.width, height) >= 560 && geometry.size.width >= 600
             let innerColumn = wide || (geometry.safeAreaInsets.trailing > 20 && geometry.size.height > geometry.size.width)
-            let column = innerColumn || SystemBar.isDuo
-            let pinnable = wide && geometry.size.width > height
-            shell(wide: wide, pinnable: pinnable, column: column, size: geometry.size, top: geometry.safeAreaInsets.top)
+            tabs(display: WallpaperDisplay(width: geometry.size.width, height: geometry.size.height))
                 .overlay(alignment: .bottom) {
-                    if !path.isEmpty, let note = pinNote {
-                        pinConfirmation(note, from: .bottom)
+                    if !shell.path.isEmpty, let pinNote {
+                        pinConfirmation(pinNote)
                             .padding(.bottom, OrbitSpacing.l)
                     }
                 }
                 .animation(.smooth, value: pinNote?.id)
                 .sensoryFeedback(.selection, trigger: pinNote?.id) { _, new in new != nil }
-                .onChange(of: column, initial: true) { _, visible in hasSystemColumn = visible }
+                .onChange(of: innerColumn || SystemBar.isDuo, initial: true) { _, visible in hasSystemColumn = visible }
                 .onChange(of: columnWidth(geometry, inner: innerColumn), initial: true) { _, width in
                     systemColumnWidth = width
                 }
                 .onChange(of: innerColumn, initial: true) { _, seen in if seen { SystemBar.columnSeen() } }
-                .onChange(of: pinnable, initial: true) { old, new in
-                    sidebarPinnable = new
-                    guard old != new else { return }
-                    drawerOpen = false
-                    cancelSwipe()
-                }
-                .onChange(of: geometry.size.width) { cancelSwipe() }
-                .onChange(of: homeDragging) { _, dragging in
-                    guard !dragging else { return }
-                    swipeCancelled = false
-                    // On a normal release `onEnded` has already decided; this only catches a cancelled drag, in
-                    // whichever order SwiftUI resets the gesture state and calls `onEnded`.
-                    Task { @MainActor in
-                        guard !homeDragging else { return }
-                        settleBackIfPulled()
-                    }
-                }
-                .onChange(of: drawerPushing) { _, pushing in
-                    guard !pushing, drawerPush != nil else { return }
-                    Task { @MainActor in
-                        guard !drawerPushing, drawerPush != nil else { return }
-                        withAnimation(motion) { drawerPush = nil }
-                    }
-                }
         }
         .environment(\.orbitTheme, theme)
         .environment(\.orbitSystemColumn, hasSystemColumn)
@@ -188,8 +148,8 @@ struct ContentView: View {
             .tint(theme.accent)
         }
         .modifier(ExecutorApprovalAlert(executor: model.executor))
-        .onChange(of: path) {
-            if let justBuilt, !path.contains(.miniApp(justBuilt)) { self.justBuilt = nil }
+        .onChange(of: shell) {
+            if let justBuilt, !shell.path.contains(.miniApp(justBuilt)) { self.justBuilt = nil }
         }
         .onChange(of: model.builds.background.filter { $0.failure != nil }.map(\.id)) { showNewFailure() }
         .onChange(of: sheetShown) { showNewFailure() }
@@ -206,9 +166,9 @@ struct ContentView: View {
                 .tint(theme.accent)
         }
         .sheet(item: $openMachine) { machine in
-            FleetMachineSheet(model: model.fleet, id: machine.id, home: goHome)
+            FleetMachineSheet(model: model.fleet, id: machine.id)
+                .navigationTransition(.zoom(sourceID: OrbitZoom.Source(tab: shell.tab, id: OrbitZoom.machine(machine.id)), in: zoom))
                 .environment(\.orbitTheme, theme)
-                .environment(\.orbitSystemColumn, hasSystemColumn)
                 .tint(theme.accent)
         }
         .task(id: fleetVisible ? model.executor.credentialID : nil) {
@@ -234,11 +194,6 @@ struct ContentView: View {
             Button("OK") {}
         } message: {
             Text(launchNotice ?? "")
-        }
-        .alert("Dock full", isPresented: Binding { pinNotice != nil } set: { if !$0 { pinNotice = nil } }) {
-            Button("OK") {}
-        } message: {
-            Text(pinNotice ?? "")
         }
         .alert("Error", isPresented: Binding { failure != nil } set: { if !$0 { failure = nil } }) {
             Button("OK") {}
@@ -267,256 +222,119 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder private func shell(wide: Bool, pinnable inner: Bool, column: Bool, size: CGSize, top: CGFloat) -> some View {
-        let shown = inner && !sidebarCollapsed
-        let pinnable = inner && !miniAppOpen
-        let pinned = pinnable && !sidebarCollapsed
-        let pulled = pinnable && drawerPull != nil
-        let panelWidth = theme.sidebarWidth
-        let inset = shown ? panelWidth : 0
-        ZStack(alignment: .leading) {
-            WallpaperView(choice: wallpaper, display: WallpaperDisplay(width: size.width, height: size.height))
-            NavigationStack(path: $path) {
-                OrbitHome(wide: wide, apps: model.miniApps,
-                          dockApps: model.pinnedApps(.dock), prompt: $prompt, promptBusy: working != nil,
-                          needsAttention: needsAttention,
-                          drawerOpen: (drawerOpen || drawerPull != nil) && !shown,
-                          sidebarVisible: shown,
-                          executorConnected: model.executor.isConnected,
-                          fleet: model.fleet,
-                          machineOpen: openMachine != nil,
-                          actions: HomeActions(openDrawer: { openOrbit(pinnable: pinnable) }, open: navigate, launch: launch,
-                                               submit: submitPrompt, connectExecutor: { navigate(.setup(.executor)) },
-                                               unpinFromDock: { unpin($0, from: .dock) }, openMachine: { openMachine = $0 }))
-                    .overlay(alignment: .top) {
-                        Group {
-                            if let session = working {
-                                WorkingPill(open: {
-                                    working = nil
-                                    chat = session
-                                })
-                            } else if path.isEmpty, let note = pinNote {
-                                pinConfirmation(note, from: .top)
-                            } else if let result = instantResult {
-                                InstantPill(result: result, open: {
-                                    instantResult = nil
-                                    chat = result.session
-                                }, dismiss: {
-                                    if instantResult?.id == result.id { instantResult = nil }
-                                })
-                            } else {
-                                BuildPill(queue: model.builds, open: openBuildPill)
-                            }
-                        }
-                        .frame(maxWidth: 260)
-                        .frame(minHeight: 44)
-                        .padding(.horizontal, shown ? 0 : 72)
-                        .animation(.smooth, value: model.builds.background.map(\.state))
-                        .animation(.smooth, value: instantResult?.id)
-                        .animation(.smooth, value: working?.id)
-                        .onChange(of: working?.messages.last?.card) { _, card in
-                            guard card != nil, let session = working else { return }
-                            working = nil
-                            show(session)
-                        }
-                    }
-                    .padding(.leading, inset)
-                    .overlay(alignment: .leading) {
-                        if shown && appCovering {
-                            pinnedPanel(top: top)
-                        }
-                    }
-                    .containerBackground(.clear, for: .navigation)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .modifier(systemColumn(visible: column))
-                    .environment(\.miniAppZoom, miniAppZoom)
-                    .navigationDestination(for: OrbitDestination.self) { destination in
-                        Group {
-                            if destination.isMiniApp {
-                                screen(for: destination)
-                            } else {
-                                screen(for: destination)
-                                    .padding(.leading, inset)
-                                    .modifier(systemColumn(visible: column))
-                            }
-                        }
-                        .containerBackground(.clear, for: .navigation)
-                    }
-            }
-            .simultaneousGesture(edgeSwipe(width: pinnable ? panelWidth : drawerWidth(size), pinnable: pinnable),
-                                 including: edgeSwipeEnabled(pinnable: pinnable) ? .all : .subviews)
-            .accessibilityHidden(drawerOpen && !pinned)
-            if (shown || pulled) && !appCovering {
-                pinnedPanel(top: top)
-                    .offset(x: pulled ? (drawerPull ?? 0) - panelWidth : 0)
-                    .transition(slide)
-            }
-            if miniAppOpen && !drawerOpen {
-                appEdge(width: drawerWidth(size))
-            }
-            if !pinned || drawerOpen {
-                drawer(width: drawerWidth(size), pulled: pinnable ? nil : drawerPull)
-            }
-        }
-        .animation(motion, value: drawerOpen)
-        .onChange(of: pinned) { _, pinned in
-            if pinned && drawerOpen { setDrawer(false) }
-        }
-        .onChange(of: miniAppOpen) { _, open in
-            if open {
-                setAppCovering(true)
-            } else if appScreens == 0 {
-                setAppCovering(false)
-            }
-        }
-    }
-
-    private func setAppCovering(_ covering: Bool) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { appCovering = covering }
-    }
-
-    private func pinnedPanel(top: CGFloat) -> some View {
-        OrbitSidebar(content: sidebarContent, collapse: { setSidebarCollapsed(true) })
-            .safeAreaPadding(.top, top)
-            .frame(width: theme.sidebarWidth)
-            .frame(maxHeight: .infinity)
-            .ignoresSafeArea(.container, edges: .top)
-            .background {
-                ZStack {
-                    Rectangle().fill(.ultraThinMaterial)
-                    Rectangle().fill(theme.panelFill)
+    private func tabs(display: WallpaperDisplay) -> some View {
+        TabView(selection: $shell.tab) {
+            Tab("Library", systemImage: "square.grid.2x2.fill", value: OrbitTab.library) {
+                stack(.library, display: display) {
+                    LibraryScreen(model: model, machineOpen: openMachine != nil, page: pageActions, launcher: launcher,
+                                  openMachine: { openMachine = $0 }, connectExecutor: { navigate(.setup(.executor)) })
                 }
-                .ignoresSafeArea()
             }
-            .overlay(alignment: .trailing) {
-                Rectangle()
-                    .fill(theme.edge)
-                    .frame(width: 0.75)
-                    .ignoresSafeArea()
+            Tab("Widgets", systemImage: "rectangle.3.group.fill", value: OrbitTab.widgets) {
+                stack(.widgets, display: display) {
+                    WidgetsGalleryScreen(model: model, page: pageActions, actions: widgetActions)
+                }
             }
-            .ignoresSafeArea(.keyboard)
+            Tab("Apps", systemImage: "circle.hexagongrid.fill", value: OrbitTab.apps) {
+                stack(.apps, display: display) {
+                    AppsScreen(apps: model.launcherApps, page: pageActions, launcher: launcher)
+                }
+            }
+            Tab(value: OrbitTab.search, role: .search) {
+                stack(.search, display: display) {
+                    SearchScreen(model: model, page: pageActions, launcher: launcher, widgets: widgetActions,
+                                 openMachine: { openMachine = $0 }, build: { compose(nil, instruction: $0) })
+                }
+            }
+        }
+        .tabViewStyle(.tabBarOnly)
+    }
+
+    private func stack(_ tab: OrbitTab, display: WallpaperDisplay, @ViewBuilder root: () -> some View) -> some View {
+        NavigationStack(path: Binding { shell.paths[tab] ?? [] } set: { shell.paths[tab] = $0 }) {
+            root()
+                .safeAreaInset(edge: .bottom, spacing: 0) { if shell.tab == tab { pill } }
+                .containerBackground(for: .navigation) { WallpaperView(choice: wallpaper, display: display) }
+                .navigationBarTitleDisplayMode(.inline)
+                .navigationDestination(for: OrbitDestination.self) { destination in
+                    screen(for: destination, in: tab)
+                        .containerBackground(for: .navigation) { WallpaperView(choice: wallpaper, display: display) }
+                }
+        }
+        .environment(\.orbitZoom, OrbitZoom(namespace: zoom, tab: tab))
+    }
+
+    private var pill: some View {
+        Group {
+            if let session = working {
+                WorkingPill(open: {
+                    working = nil
+                    chat = session
+                })
+            } else if let pinNote {
+                pinConfirmation(pinNote)
+            } else if let result = instantResult {
+                InstantPill(result: result, open: {
+                    instantResult = nil
+                    chat = result.session
+                }, dismiss: {
+                    if instantResult?.id == result.id { instantResult = nil }
+                })
+            } else {
+                BuildPill(queue: model.builds, open: openBuildPill)
+            }
+        }
+        .frame(maxWidth: 320)
+        .padding(.horizontal, OrbitSpacing.l)
+        .padding(.vertical, OrbitSpacing.xs)
+        .animation(.smooth, value: model.builds.background.map(\.state))
+        .animation(.smooth, value: instantResult?.id)
+        .animation(.smooth, value: working?.id)
+        .onChange(of: working?.messages.last?.card) { _, card in
+            guard card != nil, let session = working else { return }
+            working = nil
+            show(session)
+        }
+    }
+
+    private var pageActions: PageActions {
+        PageActions(needsAttention: model.executor.needsSignIn || model.aiProvider == nil,
+                    openSettings: { navigate(.settings) }, newApp: { compose(nil) },
+                    addShortcut: { shortcutEditor = ShortcutEditorRequest(shortcut: nil) }, ask: { ask("") })
+    }
+
+    private var launcher: LauncherActions {
+        LauncherActions(launch: launch, isPinned: { model.pins.isPinned($0) }, togglePin: togglePin,
+                        canEdit: { if case .miniApp(let app) = $0 { canEdit(app) } else { true } },
+                        edit: { app in
+                            switch app {
+                            case .miniApp(let manifest): compose(manifest)
+                            case .shortcut(let shortcut): shortcutEditor = ShortcutEditorRequest(shortcut: shortcut)
+                            }
+                        },
+                        delete: { app in
+                            switch app {
+                            case .miniApp(let manifest): deleting = manifest
+                            case .shortcut(let shortcut): deletingShortcut = shortcut
+                            }
+                        },
+                        showVersions: { versionsApp = $0 }, showWidgets: { widgetPreview = $0 })
+    }
+
+    private var widgetActions: WidgetGalleryActions {
+        WidgetGalleryActions(open: { app in
+                                 if app.isWidgetOnly { widgetPreview = app } else { navigate(.miniApp(app.id)) }
+                             },
+                             canEdit: canEdit, edit: { compose($0) }, showSizes: { widgetPreview = $0 },
+                             showHowTo: { navigate(.setup(.widgets)) }, delete: { deleting = $0 })
+    }
+
+    private func canEdit(_ app: MiniAppManifest) -> Bool {
+        !((app.isWebApp || app.isWidgetOnly) && model.aiProvider == .appleIntelligence)
     }
 
     private var fleetVisible: Bool {
-        scenePhase == .active && path.isEmpty && !homeCovered
-    }
-
-    private var miniAppOpen: Bool {
-        path.last?.coversSidebar ?? false
-    }
-
-    private func appEdge(width: CGFloat) -> some View {
-        Color.clear
-            .frame(width: OrbitSpacing.s)
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .ignoresSafeArea()
-            .gesture(edgeSwipe(width: width, pinnable: false))
-            .accessibilityElement()
-            .accessibilityLabel("Menu")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { setDrawer(true) }
-    }
-
-    private func drawerWidth(_ size: CGSize) -> CGFloat {
-        min(320, size.width * 0.84)
-    }
-
-    private func edgeSwipeEnabled(pinnable: Bool) -> Bool {
-        (!pinnable || sidebarCollapsed) && !drawerOpen && (path.isEmpty || path == [.apps] || path == [.settings])
-            && composer == nil && widgetPreview == nil
-            && agentBuild == nil && !logsShown && !offerDataAccess
-    }
-
-    private func edgeSwipe(width: CGFloat, pinnable: Bool) -> some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            .updating($homeDragging) { _, dragging, _ in dragging = true }
-            .onChanged { value in
-                guard !swipeCancelled, drawerPull != nil || (value.startLocation.x <= 22
-                    && value.translation.width > abs(value.translation.height)) else { return }
-                drawerPull = min(max(value.translation.width, 0), width)
-            }
-            .onEnded { value in
-                guard !swipeCancelled, drawerPull != nil else { return }
-                let pull = min(max(value.translation.width, 0), width)
-                let flick = value.predictedEndTranslation.width - value.translation.width > 120
-                if pull > width * 0.4 || (flick && pull > 0) {
-                    withAnimation(motion) {
-                        if pinnable {
-                            sidebarCollapsed = false
-                        } else {
-                            drawerOpen = true
-                            drawerPush = nil
-                        }
-                        drawerPull = nil
-                    }
-                } else {
-                    settleBackIfPulled()
-                }
-            }
-    }
-
-    private func cancelSwipe() {
-        drawerPull = nil
-        drawerPush = nil
-        swipeCancelled = homeDragging
-    }
-
-    private func settleBackIfPulled() {
-        guard drawerPull != nil, !pullSettling else { return }
-        pullSettling = true
-        withAnimation(motion) {
-            drawerPull = 0
-        } completion: {
-            if !homeDragging { drawerPull = nil }
-            pullSettling = false
-        }
-    }
-
-    @ViewBuilder private func drawer(width: CGFloat, pulled: CGFloat?) -> some View {
-        if drawerOpen || pulled != nil {
-            let push = drawerPush ?? 0
-            let progress = pulled.map { $0 / width } ?? (1 - push / (width + 6))
-            theme.scrim
-                .ignoresSafeArea()
-                .opacity(progress)
-                .onTapGesture { setDrawer(false) }
-                .transition(.opacity)
-                .zIndex(1)
-            OrbitSidebar(content: sidebarContent) { setDrawer(false) }
-                .accessibilityAddTraits(.isModal)
-                .accessibilityAction(.escape) { setDrawer(false) }
-                .frame(width: width)
-                .frame(maxHeight: .infinity)
-                .orbitSurface(.window, radius: theme.windowRadius)
-                .padding(.vertical, 6)
-                .padding(.leading, 6)
-                .offset(x: pulled.map { $0 - width - 6 } ?? -push)
-                .transition(slide)
-                .zIndex(2)
-                .gesture(drawerPushGesture(width: width))
-        }
-    }
-
-    private func drawerPushGesture(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 8)
-            .updating($drawerPushing) { _, pushing, _ in pushing = true }
-            .onChanged { value in
-                guard drawerOpen, drawerPush != nil || -value.translation.width > abs(value.translation.height) else { return }
-                drawerPush = min(max(-value.translation.width, 0), width + 6)
-            }
-            .onEnded { value in
-                guard let push = drawerPush else { return }
-                let flick = value.translation.width - value.predictedEndTranslation.width > 120
-                withAnimation(motion) {
-                    if push > width * 0.4 || (flick && push > 0) {
-                        drawerOpen = false
-                    }
-                    drawerPush = nil
-                }
-            }
+        scenePhase == .active && (shell.tab == .library || shell.tab == .search) && shell.path.isEmpty && !homeCovered
     }
 
     private func columnWidth(_ geometry: GeometryProxy, inner: Bool) -> CGFloat {
@@ -526,55 +344,29 @@ struct ContentView: View {
     }
 
     private func systemColumn(visible: Bool) -> SystemColumnToolbar<EmptyView> {
-        SystemColumnToolbar(visible: visible, canGoHome: !path.isEmpty, canGoBack: canGoBack, back: goBack, home: goHome)
+        SystemColumnToolbar(visible: visible, canGoBack: canGoBack, back: goBack, home: goHome)
     }
 
-    private var sidebarContent: SidebarContent {
-        SidebarContent(pinned: model.pinnedApps(.sidebar),
-                       needsAttention: needsAttention,
-                       current: path.last.map { $0.isInSettings ? .settings : $0 } ?? .overview,
-                       open: { destination in
-                           setDrawer(false)
-                           navigate(destination)
-                       },
-                       launch: { app in
-                           setDrawer(false)
-                           launch(app)
-                       },
-                       unpin: { unpin($0, from: .sidebar) })
-    }
-
-    private var needsAttention: Bool {
-        model.executor.needsSignIn || model.aiProvider == nil
-    }
-
-    private func togglePin(_ ref: PinRef, _ place: PinPlace) {
-        if model.pins.isPinned(ref, to: place) {
-            unpin(ref, from: place)
+    private func togglePin(_ ref: PinRef) {
+        let pinned = model.pins.isPinned(ref)
+        if pinned {
+            model.unpin(ref)
         } else {
             do {
-                try model.pin(ref, to: place)
-                notePin(ref, place, pinned: true)
+                try model.pin(ref)
             } catch {
-                pinNotice = error.localizedDescription
+                failure = error.localizedDescription
+                return
             }
         }
+        guard let name = model.launcherApps.first(where: { $0.ref == ref })?.name else { return }
+        pinNote = PinNote(text: pinned ? "Unpinned “\(name)”" : "Pinned “\(name)” to Library", pinned: !pinned)
     }
 
-    private func unpin(_ ref: PinRef, from place: PinPlace) {
-        model.unpin(ref, from: place)
-        notePin(ref, place, pinned: false)
-    }
-
-    private func pinConfirmation(_ note: PinNote, from edge: Edge) -> some View {
-        PinConfirmation(note: note, edge: edge) {
+    private func pinConfirmation(_ note: PinNote) -> some View {
+        PinConfirmation(note: note) {
             if pinNote?.id == note.id { pinNote = nil }
         }
-    }
-
-    private func notePin(_ ref: PinRef, _ place: PinPlace, pinned: Bool) {
-        guard let name = model.launcherApps.first(where: { $0.ref == ref })?.name else { return }
-        pinNote = PinNote(text: place.confirmation(name, pinned: pinned), pinned: pinned)
     }
 
     private func launch(_ app: LauncherApp) {
@@ -598,57 +390,28 @@ struct ContentView: View {
         }
     }
 
-    private func openOrbit(pinnable: Bool) {
-        if pinnable && sidebarCollapsed {
-            setSidebarCollapsed(false)
-        } else {
-            setDrawer(true)
-        }
-    }
-
-    private func setSidebarCollapsed(_ collapsed: Bool) {
-        withAnimation(motion) {
-            sidebarCollapsed = collapsed
-        }
-    }
-
-    private var motion: Animation {
-        OrbitMotion.animation(reduceMotion: reduceMotion)
-    }
-
-    private var slide: AnyTransition {
-        reduceMotion ? .opacity : .move(edge: .leading)
-    }
-
-    private func setDrawer(_ open: Bool) {
-        withAnimation(motion) {
-            drawerOpen = open
-            drawerPush = nil
-        }
-    }
-
     private func navigate(_ destination: OrbitDestination) {
         if destination == .logs {
             logsShown = true
         } else {
-            path = OrbitRoute(destination: destination).path
+            shell.open(destination)
         }
     }
 
     private var canGoBack: Bool {
-        webAppWithHistory != nil || path.count >= 2
+        webAppWithHistory != nil || shell.canGoBack
     }
 
     private var webAppWithHistory: String? {
-        guard case .miniApp(let id) = path.last, WebAppHistory.shared.canGoBack(id) else { return nil }
+        guard case .miniApp(let id) = shell.path.last, WebAppHistory.shared.canGoBack(id) else { return nil }
         return id
     }
 
     private func goBack() {
         if let id = webAppWithHistory {
             WebAppHistory.shared.goBack(id)
-        } else if !path.isEmpty {
-            path.removeLast()
+        } else if !shell.path.isEmpty {
+            shell.path.removeLast()
         }
     }
 
@@ -667,32 +430,7 @@ struct ContentView: View {
         versionsApp = nil
         openMachine = nil
         deletingShortcut = nil
-        setDrawer(false)
-        cancelSwipe()
-        path.removeAll()
-    }
-
-    private func submitPrompt() {
-        guard working == nil else { return }
-        let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else {
-            compose(nil)
-            return
-        }
-        prompt = ""
-        if (try? model.makeChatEngine(fast: true))?.callsTools == true {
-            ask(text)
-            return
-        }
-        switch PromptRouter.intent(of: text, apps: model.miniApps.map(MiniAppRef.init),
-                                   shortcuts: model.shortcuts.map { MiniAppRef(id: $0.id, name: $0.name) }) {
-        case .build:
-            compose(nil, instruction: text)
-        case .change(let app):
-            compose(model.manifest(id: app.id), instruction: text)
-        case .answer, .manage, .reply, .shortcut:
-            ask(text)
-        }
+        shell.goHome()
     }
 
     private func ask(_ question: String) {
@@ -718,18 +456,14 @@ struct ContentView: View {
             },
             delete: { app in try await deleteMiniApp(id: app.id) },
             log: { log.info($0) },
-            saveShortcut: { shortcut, place in try model.saveShortcut(shortcut, pin: place) },
+            saveShortcut: { shortcut in try model.saveShortcut(shortcut) },
             deleteShortcut: { shortcut in try model.deleteShortcut(id: shortcut.id) },
             openShortcut: { shortcut in
                 chat = nil
                 openShortcut(shortcut)
             },
-            setPin: { ref, place, on in
-                if on {
-                    try model.pin(ref, to: place)
-                } else {
-                    model.unpin(ref, from: place)
-                }
+            setPin: { ref, on in
+                if on { try model.pin(ref) } else { model.unpin(ref) }
             },
             searchAppIcons: model.searchAppIcons)
         instantResult = nil
@@ -783,39 +517,30 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder private func screen(for destination: OrbitDestination) -> some View {
+    @ViewBuilder private func screen(for destination: OrbitDestination, in tab: OrbitTab) -> some View {
         switch destination {
-        case .overview:
+        case .overview, .apps, .logs:
             EmptyView()
-        case .apps:
-            AppsScreen(apps: model.launcherApps, close: goBack, launch: launch,
-                       newMiniApp: { compose(nil) }, ask: { compose(nil, instruction: $0) },
-                       isPinned: { model.pins.isPinned($0, to: $1) }, togglePin: togglePin,
-                       editShortcut: { shortcutEditor = ShortcutEditorRequest(shortcut: $0) },
-                       deleteShortcut: { deletingShortcut = $0 })
         case .settings:
             SettingsScreen(wallpaper: $wallpaper, model: model,
                            statuses: Dictionary(uniqueKeysWithValues: SetupArea.allCases.map { ($0, status(of: $0)) }),
                            version: Bundle.main.marketingVersion, close: goBack, openLogs: { logsShown = true })
-        case .logs:
-            EmptyView()
+                .modifier(systemColumn(visible: hasSystemColumn))
         case .setup(let area):
             SettingsPageView(title: area.title, subtitle: status(of: area).text, back: goBack) {
                 detail(for: destination)
                     .scrollContentBackground(.hidden)
             }
+            .modifier(systemColumn(visible: hasSystemColumn))
         case .aiProvider(let kind):
             SettingsPageView(title: kind.title, subtitle: AIProviderBadge(kind, model: model).text, back: goBack) {
                 AIProviderScreen(kind: kind, model: model)
             }
-        case .miniApp:
+            .modifier(systemColumn(visible: hasSystemColumn))
+        case .miniApp(let id):
             detail(for: destination)
-                .navigationTransition(.zoom(sourceID: destination, in: miniAppZoom))
-                .onAppear { appScreens += 1 }
-                .onDisappear {
-                    appScreens -= 1
-                    if appScreens == 0 && !miniAppOpen { setAppCovering(false) }
-                }
+                .navigationTransition(.zoom(sourceID: OrbitZoom.Source(tab: tab, id: OrbitZoom.miniApp(id)), in: zoom))
+                .toolbarVisibility(.hidden, for: .tabBar)
         }
     }
 
@@ -825,11 +550,11 @@ struct ContentView: View {
             if let app = model.manifest(id: id) {
                 MiniAppScreen(app: app, snapshot: model.actions.snapshot(model.snapshot, for: app), healthNotice: model.healthNotice(for: app),
                               slug: model.executor.slug(of: app.id),
-                              pinned: Set(PinPlace.allCases.filter { model.pins.isPinned(.miniApp(app.id), to: $0) }),
+                              pinned: model.pins.isPinned(.miniApp(app.id)),
                               actions: model.actions, executor: model.executor, health: model,
-                              settings: model.settings[app.id] ?? MiniAppSettings(), canEdit: !((app.isWebApp || app.isWidgetOnly) && model.aiProvider == .appleIntelligence),
+                              settings: model.settings[app.id] ?? MiniAppSettings(), canEdit: canEdit(app),
                               justBuilt: justBuilt == app.id, canGoBack: canGoBack, close: goBack,
-                              closeApp: { path.removeAll { $0 == .miniApp(app.id) } }, home: goHome) { action in
+                              closeApp: { shell.close(.miniApp(app.id)) }, home: goHome) { action in
                     switch action {
                     case .showWidgets: widgetPreview = app
                     case .edit: compose(app)
@@ -837,7 +562,7 @@ struct ContentView: View {
                     case .showVersions: versionsApp = app
                     case .requestHealth: Task { await model.requestHealthAccess() }
                     case .requestHealthRecords: Task { await model.requestHealthRecordAccess() }
-                    case .togglePin(let place): togglePin(.miniApp(app.id), place)
+                    case .togglePin: togglePin(.miniApp(app.id))
                     case .saveSettings(let settings): model.saveSettings(settings, for: app.id)
                     }
                 }
@@ -1013,7 +738,7 @@ struct ContentView: View {
 
     private func deleteMiniApp(id: String) async throws {
         try await model.delete(id: id)
-        path.removeAll { $0 == .miniApp(id) }
+        shell.close(.miniApp(id))
     }
 
     private func perform(_ change: () throws -> Void) {
@@ -1025,26 +750,20 @@ struct ContentView: View {
     }
 
     private func open(_ route: OrbitRoute) {
-        path = route.destination == .logs ? [] : route.path
+        if route.destination == .logs { shell.path = [] } else { shell.open(route.destination) }
         logsShown = route.destination == .logs
         openMachine = nil
-        if sidebarPinnable {
-            drawerOpen = false
-            if route.drawer {
-                sidebarCollapsed = false
-            }
-        } else {
-            drawerOpen = route.drawer
-            drawerPush = nil
-        }
         if route.prompt {
             compose(nil)
         }
         if let question = route.ask {
-            if working == nil {
-                ask(question)
+            if let session = working {
+                // One question at a time: the next one waits as a draft in the chat of the first.
+                session.input = OrbitRoute.draft(session.input, adding: question)
+                working = nil
+                chat = session
             } else {
-                prompt = OrbitRoute.draft(prompt, adding: question)
+                ask(question)
             }
         }
         widgetPreview = route.widgetPreview.flatMap { model.manifest(id: $0) }

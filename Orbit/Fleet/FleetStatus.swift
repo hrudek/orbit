@@ -10,6 +10,8 @@ struct FleetStatus: Equatable, Sendable {
 
     var level: Level
     var line: String
+    /// An SF Symbol for the line, so a problem never depends on its color.
+    var symbol: String
 }
 
 extension FleetStatus {
@@ -19,12 +21,17 @@ extension FleetStatus {
         level = stale ? .stale : machine.level
         if machine.online == false {
             line = ["Offline", ago].compactMap(\.self).joined(separator: " · ")
+            symbol = "wifi.slash"
         } else if let problem {
             line = problem
+            symbol = machine.issues[0].critical ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill"
         } else if stale {
             line = ago.map { "Seen \($0)" } ?? "State unknown"
+            symbol = "clock"
         } else {
             line = Self.connections(machine) ?? machine.os ?? (machine.online == nil ? "State unknown" : "Online")
+            symbol = machine.tailscale?.state == .on ? "point.3.connected.trianglepath.dotted"
+                : machine.online == nil ? "questionmark.circle" : "wifi"
         }
     }
 
@@ -35,7 +42,6 @@ extension FleetStatus {
         return issues.count > 1 ? "\(start) · +\((issues.count - 1).formatted())" : start
     }
 
-    /// "Tailscale · T3 running"
     private static func connections(_ machine: FleetMachine) -> String? {
         var parts: [String] = []
         switch machine.tailscale?.state {
@@ -45,10 +51,9 @@ extension FleetStatus {
         case .unknown, nil: break
         }
         switch machine.t3?.state {
-        case .running: parts.append("T3 running")
-        case .installed: parts.append("T3 stopped")
-        case .unknown: parts.append("T3 unknown")
-        case .missing, nil: break
+        case .running: parts.append("T3")
+        case .installed: parts.append("T3 off")
+        case .unknown, .missing, nil: break
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

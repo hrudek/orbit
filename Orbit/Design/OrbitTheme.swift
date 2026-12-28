@@ -20,15 +20,6 @@ struct OrbitTheme: Equatable {
 
     var panelFill: Color { night ? Color(hex: 0x141838, opacity: 0.52) : Color.white.opacity(0.62) }
 
-    /// Clear enough around the picture to show the wallpaper without a blur, which a scrolling grid of tiles would pay
-    /// for on every frame, and denser behind the caption.
-    var tileFill: LinearGradient {
-        let glass = night ? Color(hex: 0x2A3068, opacity: 0.62) : Color(hex: 0xE4EAF8, opacity: 0.68)
-        let caption = night ? Color(hex: 0x181C40, opacity: 0.93) : Color(hex: 0xF1F4FC, opacity: 0.94)
-        return LinearGradient(stops: [.init(color: glass, location: 0.3), .init(color: caption, location: 0.68)],
-                              startPoint: .top, endPoint: .bottom)
-    }
-
     var fieldFill: Color { night ? Color(hex: 0x1E2248, opacity: 0.68) : Color.white.opacity(0.82) }
 
     var windowFill: Color { night ? Color(hex: 0x171B3F, opacity: 0.9) : Color(hex: 0xF8F6FF, opacity: 0.92) }
@@ -37,25 +28,16 @@ struct OrbitTheme: Equatable {
 
     var edge: Color { night ? Color.white.opacity(0.14) : Color.white.opacity(0.75) }
 
+    var sheetFill: Color { night ? Color(hex: 0x1B1C25) : Color(hex: 0xEEF0FA) }
+
+    var glassEdge: Color { Color.white.opacity(night ? 0.26 : 0.55) }
+
     var shadow: Color { night ? Color(hex: 0x000014, opacity: 0.35) : Color(hex: 0x463278, opacity: 0.16) }
 
-    var scrim: Color { Color.black.opacity(night ? 0.45 : 0.22) }
-
-    var fieldRadius: CGFloat { 16 }
     var panelRadius: CGFloat { 20 }
-    var dockRadius: CGFloat { 24 }
+    var tileRadius: CGFloat { 26 }
     var windowRadius: CGFloat { 30 }
-    var itemRadius: CGFloat { 10 }
     var appIconRadius: CGFloat { 14 }
-    var sidebarWidth: CGFloat { 236 }
-
-    func clockFont(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .bold)
-    }
-
-    func clockTracking(_ size: CGFloat) -> CGFloat {
-        -size * 0.05
-    }
 }
 
 extension EnvironmentValues {
@@ -70,7 +52,7 @@ extension Color {
 }
 
 enum OrbitSurfaceKind {
-    case panel, field, window, row, tile
+    case panel, field, window, row
 }
 
 private struct OrbitSurface<S: InsettableShape>: ViewModifier {
@@ -82,14 +64,14 @@ private struct OrbitSurface<S: InsettableShape>: ViewModifier {
         content
             .background {
                 ZStack {
-                    if kind != .row && kind != .tile {
+                    if kind != .row {
                         shape.fill(kind == .window ? Material.regularMaterial : Material.ultraThinMaterial)
                     }
                     shape.fill(fillStyle)
                 }
             }
             .overlay { shape.strokeBorder(theme.edge, lineWidth: kind == .row ? 0 : 0.75) }
-            .shadow(color: kind == .row || kind == .tile ? .clear : theme.shadow, radius: kind == .window ? 32 : 18, y: kind == .window ? 12 : 8)
+            .shadow(color: kind == .row ? .clear : theme.shadow, radius: kind == .window ? 32 : 18, y: kind == .window ? 12 : 8)
     }
 
     private var fillStyle: AnyShapeStyle {
@@ -98,7 +80,6 @@ private struct OrbitSurface<S: InsettableShape>: ViewModifier {
         case .field: AnyShapeStyle(theme.fieldFill)
         case .window: AnyShapeStyle(theme.windowFill)
         case .row: AnyShapeStyle(theme.rowFill)
-        case .tile: AnyShapeStyle(theme.tileFill)
         }
     }
 }
@@ -110,45 +91,6 @@ extension View {
 
     func orbitSurface(_ kind: OrbitSurfaceKind, in shape: some InsettableShape) -> some View {
         modifier(OrbitSurface(kind: kind, shape: shape))
-    }
-}
-
-struct OrbitLogo: View {
-    var size: CGFloat = 22
-
-    var body: some View {
-        Image("OrbitIcon")
-            .resizable()
-            .interpolation(.high)
-            .frame(width: size, height: size)
-            .clipShape(.rect(cornerRadius: size * 0.225, style: .continuous))
-            .accessibilityHidden(true)
-    }
-}
-
-struct OrbitButton: View {
-    let needsAttention: Bool
-    let action: () -> Void
-    @Environment(\.orbitTheme) private var theme
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(theme.primary)
-                .frame(width: 40, height: 40)
-                .orbitSurface(.panel, in: Circle())
-                .overlay(alignment: .topTrailing) {
-                    if needsAttention {
-                        Circle()
-                            .fill(theme.accent)
-                            .frame(width: 9, height: 9)
-                            .offset(x: -1, y: 1)
-                    }
-                }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Menu")
     }
 }
 
@@ -223,22 +165,15 @@ extension LauncherApp {
 struct OrbitSystemIcon: View {
     let symbol: String
     var size: CGFloat = 44
-    var dashed = false
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: min(theme.appIconRadius * size / 52, size / 2), style: .continuous)
         Image(systemName: symbol)
             .font(.system(size: size * 0.38, weight: .medium))
-            .foregroundStyle(dashed ? theme.accent : theme.primary)
+            .foregroundStyle(theme.primary)
             .frame(width: size, height: size)
-            .background {
-                if dashed {
-                    shape.strokeBorder(theme.accent.opacity(0.6), style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
-                } else {
-                    shape.fill(theme.rowFill)
-                }
-            }
+            .background(theme.rowFill, in: shape)
     }
 }
 

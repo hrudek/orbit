@@ -1,21 +1,5 @@
 import Foundation
 
-enum PinPlace: String, Codable, CaseIterable, Sendable {
-    case dock
-    case sidebar
-
-    var title: String {
-        switch self {
-        case .dock: "Dock"
-        case .sidebar: "Sidebar"
-        }
-    }
-
-    func confirmation(_ name: String, pinned: Bool) -> String {
-        pinned ? "Pinned “\(name)” to \(title)" : "Unpinned “\(name)” from \(title)"
-    }
-}
-
 struct PinRef: Hashable, Codable, Sendable, CustomStringConvertible {
     enum Kind: String, Sendable {
         case miniApp = "miniapp"
@@ -57,65 +41,48 @@ struct PinRef: Hashable, Codable, Sendable, CustomStringConvertible {
 }
 
 enum PinError: LocalizedError, Equatable {
-    case dockFull
     case widgetOnly
 
     var errorDescription: String? {
-        switch self {
-        case .dockFull: "The Dock is full. Unpin an app first; it holds \(AppPins.dockLimit)."
-        case .widgetOnly: "Widgets can't be pinned. Add them on the Home Screen or Lock Screen instead."
-        }
+        "Widgets can't be pinned. They are in the Widgets tab; you can also add them on the Home Screen or Lock Screen."
     }
 }
 
+/// What is pinned to the Library. It is stored as the two lists of the dock and the sidebar that earlier versions had,
+/// so those can still read it; a new pin goes to the second one, which never had a limit.
 struct AppPins: Codable, Equatable, Sendable {
-    static let dockLimit = 4
-
     var dock: [PinRef] = []
     var sidebar: [PinRef] = []
 
-    func ids(_ place: PinPlace) -> [PinRef] {
-        place == .dock ? dock : sidebar
+    var library: [PinRef] {
+        dock + sidebar.filter { !dock.contains($0) }
     }
 
-    func isPinned(_ ref: PinRef, to place: PinPlace) -> Bool {
-        ids(place).contains(ref)
+    func isPinned(_ ref: PinRef) -> Bool {
+        dock.contains(ref) || sidebar.contains(ref)
     }
 
     mutating func removeWidgetOnly(_ apps: [MiniAppManifest]) {
         for app in apps where app.isWidgetOnly {
-            remove(.miniApp(app.id))
+            unpin(.miniApp(app.id))
         }
     }
 
-    mutating func pin(_ ref: PinRef, to place: PinPlace, miniApps: [MiniAppManifest] = []) throws(PinError) {
+    mutating func pin(_ ref: PinRef, miniApps: [MiniAppManifest] = []) throws(PinError) {
         if ref.kind == .miniApp, miniApps.contains(where: { $0.id == ref.id && $0.isWidgetOnly }) { throw .widgetOnly }
-        guard !isPinned(ref, to: place) else { return }
-        switch place {
-        case .dock:
-            guard dock.count < Self.dockLimit else { throw .dockFull }
-            dock.append(ref)
-        case .sidebar:
-            sidebar.append(ref)
-        }
+        guard !isPinned(ref) else { return }
+        sidebar.append(ref)
     }
 
-    mutating func unpin(_ ref: PinRef, from place: PinPlace) {
-        switch place {
-        case .dock: dock.removeAll { $0 == ref }
-        case .sidebar: sidebar.removeAll { $0 == ref }
-        }
-    }
-
-    mutating func remove(_ ref: PinRef) {
-        for place in PinPlace.allCases {
-            unpin(ref, from: place)
-        }
+    mutating func unpin(_ ref: PinRef) {
+        dock.removeAll { $0 == ref }
+        sidebar.removeAll { $0 == ref }
     }
 }
 
 struct AppPinStore {
     static let key = "OrbitPins"
+    static let firstPins = 4
     let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -129,7 +96,7 @@ struct AppPinStore {
             if pins != stored { save(pins) }
             return pins
         }
-        let pins = AppPins(dock: apps.filter { !$0.isWidgetOnly }.prefix(AppPins.dockLimit).map { .miniApp($0.id) })
+        let pins = AppPins(dock: apps.filter { !$0.isWidgetOnly }.prefix(Self.firstPins).map { .miniApp($0.id) })
         save(pins)
         return pins
     }

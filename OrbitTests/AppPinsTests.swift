@@ -17,63 +17,40 @@ struct AppPinsTests {
         UserDefaults(suiteName: "orbit-pins-\(UUID().uuidString)")!
     }
 
-    @Test func pinsAndUnpinsEachPlaceOnItsOwn() throws {
-        var pins = AppPins()
-        try pins.pin(.miniApp("steps"), to: .dock)
-        try pins.pin(.miniApp("sleep"), to: .sidebar)
-        try pins.pin(.miniApp("steps"), to: .dock)
-        #expect(pins.dock == refs("steps"))
-        #expect(pins.sidebar == refs("sleep"))
-        #expect(pins.isPinned(.miniApp("steps"), to: .dock) && !pins.isPinned(.miniApp("steps"), to: .sidebar))
-        pins.unpin(.miniApp("steps"), from: .dock)
-        #expect(pins.dock.isEmpty)
-        #expect(pins.sidebar == refs("sleep"))
+    @Test func theLibraryShowsTheOldDockThenTheOldSidebarOnce() {
+        let pins = AppPins(dock: refs("steps", "sleep"), sidebar: refs("water", "steps"))
+        #expect(pins.library == refs("steps", "sleep", "water"))
     }
 
-    @Test func theDockHoldsFour() throws {
-        var pins = AppPins()
-        for id in ["a", "b", "c", "d"] {
-            try pins.pin(.miniApp(id), to: .dock)
-        }
-        #expect(throws: PinError.dockFull) { try pins.pin(.miniApp("e"), to: .dock) }
-        #expect(pins.dock == refs("a", "b", "c", "d"))
-        for id in ["a", "b", "c", "d", "e", "f"] {
-            try pins.pin(.miniApp(id), to: .sidebar)
-        }
-        #expect(pins.sidebar.count == 6)
+    @Test func pinsAreUnlimitedAndLeaveTheOldDockAsItWas() throws {
+        var pins = AppPins(dock: refs("a", "b", "c", "d"))
+        for id in ["e", "a", "f", "g", "e"] { try pins.pin(.miniApp(id)) }
+        #expect(pins == AppPins(dock: refs("a", "b", "c", "d"), sidebar: refs("e", "f", "g")))
+    }
+
+    @Test func unpinningRemovesAnAppFromBothLists() {
+        var pins = AppPins(dock: refs("steps", "sleep"), sidebar: refs("sleep"))
+        pins.unpin(.miniApp("sleep"))
+        #expect(pins == AppPins(dock: refs("steps"), sidebar: []))
+        #expect(!pins.isPinned(.miniApp("sleep")) && pins.isPinned(.miniApp("steps")))
     }
 
     @Test func keepsPinOrderAndSkipsMissingApps() throws {
-        var pins = AppPins()
-        try pins.pin(.miniApp("water"), to: .sidebar)
-        try pins.pin(.miniApp("gone"), to: .sidebar)
-        try pins.pin(PinRef(kind: .shortcut, id: "steps"), to: .sidebar)
-        try pins.pin(.miniApp("steps"), to: .sidebar)
+        let pins = AppPins(sidebar: refs("water", "gone") + [PinRef(kind: .shortcut, id: "steps")] + refs("steps"))
         let apps = [try app("steps"), try app("water")]
-        #expect(pins.apps(.sidebar, miniApps: apps, shortcuts: []).map(\.ref.id) == ["water", "steps"])
-    }
-
-    @Test func pinChangesSayWhatMovedWhere() {
-        #expect(PinPlace.dock.confirmation("Steps", pinned: true) == "Pinned “Steps” to Dock")
-        #expect(PinPlace.sidebar.confirmation("Steps", pinned: false) == "Unpinned “Steps” from Sidebar")
-    }
-
-    @Test func deletingAMiniAppRemovesItsPins() throws {
-        var pins = AppPins(dock: refs("steps", "sleep"), sidebar: refs("sleep"))
-        pins.remove(.miniApp("sleep"))
-        #expect(pins == AppPins(dock: refs("steps"), sidebar: []))
+        #expect(pins.apps(miniApps: apps, shortcuts: []).map(\.ref.id) == ["water", "steps"])
     }
 
     @Test func savesRefsAsKindAndID() throws {
         let pins = AppPins(dock: refs("steps"), sidebar: [PinRef(kind: .shortcut, id: "focus")])
         let json = String(decoding: try JSONEncoder().encode(pins), as: UTF8.self)
-        #expect(json.contains("\"miniapp:steps\"") && json.contains("\"shortcut:focus\""))
+        #expect(json.contains("\"dock\":[\"miniapp:steps\"]") && json.contains("\"sidebar\":[\"shortcut:focus\"]"))
         #expect(try JSONDecoder().decode(AppPins.self, from: Data(json.utf8)) == pins)
         #expect(PinRef("miniapp:") == nil)
         #expect(PinRef("widget:steps") == nil)
     }
 
-    @Test func theFirstRunPinsWhatTheDockShowed() throws {
+    @Test func theFirstRunPinsFourApps() throws {
         let store = AppPinStore(defaults: defaults())
         let apps = try ["a", "b", "c", "d", "e"].map(app)
         let widget = try WidgetOnlyTests.fixture()
