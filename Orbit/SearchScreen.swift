@@ -14,10 +14,14 @@ struct SearchScreen: View {
     private var layout: GalleryLayout { typeSize.isAccessibilitySize ? .list : .grid }
     private var searched: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    private var machines: [FleetMachine] { model.fleet.fleet?.ordered.filter { $0.matches(query) } ?? [] }
+    private var apps: [LauncherApp] { LauncherSections(model.launcherApps, query: query).apps }
+    private var matches: [MiniAppManifest] {
+        model.miniApps.filter { !$0.widgets.families.isEmpty && LauncherApp.miniApp($0).matches(query) }
+    }
+
     var body: some View {
-        let machines = model.fleet.fleet?.ordered.filter { $0.matches(query) } ?? []
-        let apps = LauncherSections(model.launcherApps, query: query).apps
-        let matches = model.miniApps.filter { !$0.widgets.families.isEmpty && LauncherApp.miniApp($0).matches(query) }
+        let machines = machines, apps = apps, matches = matches
         OrbitPage(title: "Search", actions: page) {} content: {
             field
             if machines.isEmpty && apps.isEmpty && matches.isEmpty {
@@ -65,7 +69,8 @@ struct SearchScreen: View {
                 .foregroundStyle(theme.primary)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .submitLabel(.search)
+                .submitLabel(.go)
+                .onSubmit(openOnlyMatch)
             if !query.isEmpty {
                 Button("Clear search", systemImage: "xmark.circle.fill") { query = "" }
                     .labelStyle(.iconOnly)
@@ -79,6 +84,17 @@ struct SearchScreen: View {
         .frame(minHeight: 48)
         .frame(maxWidth: 660)
         .orbitGlass(.regular.interactive(), in: Capsule())
+    }
+
+    private func openOnlyMatch() {
+        guard !searched.isEmpty else { return }
+        let machines = machines, apps = apps
+        // An app with a widget is listed twice but is one match.
+        let others = matches.filter { app in !apps.contains { $0.ref == .miniApp(app.id) } }
+        guard machines.count + apps.count + others.count == 1 else { return }
+        machines.first.map(openMachine)
+        apps.first.map(launcher.launch)
+        others.first.map(widgets.open)
     }
 
     private var noMatch: some View {
