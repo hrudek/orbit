@@ -39,7 +39,7 @@ collector on one of the machines that checks the others and stores the result in
 |---|---|
 | `checked` | Required. When the machines were checked. A report older than 10 minutes, or one that Orbit could not reload, is shown as not current, with this time and the last known problems. |
 | `id` | Required, unique. |
-| `kind` | `laptop`, `desktop`, `mini`, `pi`, `cloud`, `gateway`, `server` or `phone`; it picks the picture. Any other value shows a server. |
+| `kind` | `laptop`, `desktop`, `mini`, `pi`, `cloud`, `gateway`, `server`, `phone` or `foldable`; it picks the picture. Any other value, and `foldable` in versions before it, shows a server. |
 | `online`, `lastSeen` | Without `online` the state is unknown. |
 | `tailscale.state`, `ssh`, `services[].state` | `on`, `off` or `unknown`. |
 | `t3.state` | [T3 Code](https://github.com/pingdotgg/t3code): `running`, `installed` (not running), `missing` or `unknown`. |
@@ -48,8 +48,8 @@ collector on one of the machines that checks the others and stores the result in
 
 Report `unknown` for what could not be checked, never `off` or `missing`. Everything else is optional: a missing field has no
 row in the details. Machines that need attention come first: critical issues, then offline machines, then
-warnings. The rest follow, phones last; equal ones keep the order of the report. A phone is usually asleep, so an offline phone needs no
-attention, and phones are counted apart from the machines. Orbit ignores unknown fields.
+warnings. The rest follow, phones last; equal ones keep the order of the report. A phone, also a `foldable`, is usually asleep, so an offline
+one needs no attention. Orbit ignores unknown fields.
 
 The code is in `Orbit/Fleet/` (logic, unit-tested) and `Orbit/Design/FleetViews.swift`. `scripts/devices/render.py` models and
 renders the device pictures.

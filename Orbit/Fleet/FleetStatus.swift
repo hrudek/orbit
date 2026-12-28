@@ -71,7 +71,7 @@ extension FleetMachine {
     var attention: FleetStatus.Level? {
         switch level {
         case .critical, .warning: level
-        case .offline: kind == .phone ? nil : .offline
+        case .offline: kind.isPhone ? nil : .offline
         case .online, .unknown, .stale: nil
         }
     }
