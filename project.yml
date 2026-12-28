@@ -6,6 +6,8 @@ options:
     iOS: "27.0"
     watchOS: "27.0"
   xcodeVersion: "2710"
+  # libghostty-vt: version and checksum of the release's xcframework.
+  preGenCommand: bash scripts/fetch-ghostty-vt.sh 1.1.0 b5f38b438b152a9814ecb17b97b8303e61a56533613034f4486af4395def236a
   # Package.resolved pins the packages below and what they depend on, for Linux and Xcode alike.
   postGenCommand: >-
     mkdir -p Orbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm &&
@@ -56,6 +58,8 @@ targets:
         products: [NIOCore, NIOConcurrencyHelpers, NIOPosix, NIOHTTP1, NIOWebSocket]
       - package: swift-crypto
         product: Crypto
+      - framework: Vendor/ghostty-vt.xcframework
+        embed: false
     info:
       path: Orbit/Info.plist
       properties:
@@ -171,6 +175,7 @@ targets:
     type: bundle.unit-test
     platform: iOS
     sources:
+      - OrbitTests/EmulatorTests.swift
       - OrbitTests/HealthKitTests.swift
       - OrbitTests/PermissionMappingTests.swift
       - OrbitTests/MiniAppRendererTests.swift
@@ -190,6 +195,7 @@ targets:
       - Orbit/Logs
       - Orbit/Shortcuts
       - Orbit/Terminal
+      - Orbit/TerminalUI/Emulator.swift
       - Orbit/WebRuntime
     dependencies:
       - package: swift-nio-ssh
@@ -198,6 +204,8 @@ targets:
         products: [NIOCore, NIOConcurrencyHelpers, NIOPosix, NIOHTTP1, NIOWebSocket]
       - package: swift-crypto
         product: Crypto
+      - framework: Vendor/ghostty-vt.xcframework
+        embed: false
     info:
       path: OrbitTests/Info.plist
       properties:
