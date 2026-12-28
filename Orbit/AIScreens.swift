@@ -126,7 +126,7 @@ struct AIProviderScreen: View {
                 } header: {
                     Text("Fast Model")
                 } footer: {
-                    Text("Reads what you type on the home screen. The chat continues with the model above.")
+                    Text("Reads what you first ask Orbit. The chat continues with the model above.")
                 }
                 if masked != nil {
                     connectionSection
@@ -563,7 +563,7 @@ struct MiniAppComposerSheet: View {
                         HStack(spacing: 10) { generatingActions }
                         VStack(alignment: .leading, spacing: OrbitSpacing.xs) { generatingActions }
                     }
-                    Text("You can close this sheet; the build keeps running. Follow progress on Home. Tap the finished build to open it.")
+                    Text("You can close this sheet; the build keeps running. Follow progress at the bottom of the tabs. Tap the finished build to open it.")
                         .font(.footnote)
                         .foregroundStyle(theme.secondary)
                 }

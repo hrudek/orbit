@@ -12,10 +12,10 @@ struct ShortcutCommand: Equatable, Sendable {
     var newName: String?
     var icon: String?
     var color: String?
-    var pin: PinPlace?
+    var pin = false
 
     init(action: Action, name: String, url: String? = nil, shortcutName: String? = nil, newName: String? = nil,
-         icon: String? = nil, color: String? = nil, pin: PinPlace? = nil) {
+         icon: String? = nil, color: String? = nil, pin: Bool = false) {
         self.action = action
         self.name = name
         self.url = url
@@ -37,12 +37,12 @@ struct ShortcutCommand: Equatable, Sendable {
         let name = text("name") ?? text("new_name") ?? text("shortcut_name") ?? ""
         guard !name.isEmpty || text("url") != nil else { return nil }
         self.init(action: action, name: name, url: text("url"), shortcutName: text("shortcut_name"), newName: text("new_name"),
-                  icon: text("icon"), color: text("color"), pin: text("pin").flatMap(PinPlace.init(rawValue:)))
+                  icon: text("icon"), color: text("color"), pin: arguments["pin"]?.bool ?? text("pin").map(ShortcutRouter.isPinPlace) ?? false)
     }
 
     static let tool = ChatTool(
         name: "manage_shortcut",
-        description: "Adds, edits or deletes a shortcut on Orbit's Apps screen that opens another installed app, or pins one to the Dock or sidebar. Adding needs no confirmation; Orbit asks the person to confirm a delete.",
+        description: "Adds, edits or deletes a shortcut on Orbit's Apps screen that opens another installed app, or pins one to the Library, the first screen. Adding needs no confirmation; Orbit asks the person to confirm a delete.",
         parameters: ["type": "object", "properties": [
             "action": ["type": "string", "enum": ["add", "edit", "delete", "pin", "unpin"]],
             "name": ["type": "string", "description": "The app's name, e.g. T3 Code or Spotify; for edit and delete the shortcut's current name"],
@@ -51,20 +51,20 @@ struct ShortcutCommand: Equatable, Sendable {
             "new_name": ["type": "string", "description": "edit: the new display name"],
             "icon": ["type": "string", "description": "Only when the person asks for a specific icon: an SF Symbol name or one emoji. Leave it out otherwise, so the app's real icon shows."],
             "color": ["type": "string", "description": "red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray or #RRGGBB"],
-            "pin": ["type": "string", "enum": ["dock", "sidebar"], "description": "add: also pin it, only when the person asks; pin and unpin: where"],
+            "pin": ["type": "string", "enum": ["library"], "description": "add: also pin it to the Library, only when the person asks"],
         ], "required": ["action", "name"]])
 }
 
 enum ShortcutPlan: Equatable, Sendable {
-    case add(AppShortcut, pin: PinPlace?)
-    case exists(AppShortcut, pin: PinPlace?)
+    case add(AppShortcut, pin: Bool)
+    case exists(AppShortcut, pin: Bool)
     case update(AppShortcut)
     case confirmDelete(AppShortcut)
     case open(AppShortcut)
-    case pin(PinRef, name: String, PinPlace)
-    case unpin(PinRef, name: String, PinPlace)
+    case pin(PinRef, name: String)
+    case unpin(PinRef, name: String)
     case notFound(String)
-    case unknownApp(AppShortcut, pin: PinPlace?)
+    case unknownApp(AppShortcut, pin: Bool)
     case badLink(String)
 }
 
@@ -91,7 +91,6 @@ enum ShortcutPlanner {
             guard let existing = find(command.name, in: shortcuts) else { return .notFound(command.name) }
             return .open(existing)
         case .pin, .unpin:
-            let place = command.pin ?? .dock
             let pinned: (PinRef, String)?
             if let shortcut = find(command.name, in: shortcuts) {
                 pinned = (.shortcut(shortcut.id), shortcut.name)
@@ -102,12 +101,12 @@ enum ShortcutPlanner {
             }
             if let pinned {
                 let (ref, name) = pinned
-                return command.action == .pin ? .pin(ref, name: name, place) : .unpin(ref, name: name, place)
+                return command.action == .pin ? .pin(ref, name: name) : .unpin(ref, name: name)
             }
             guard command.action == .pin else { return .notFound(command.name) }
             var add = command
             add.action = .add
-            add.pin = place
+            add.pin = true
             return make(add, existing: shortcuts)
         }
     }
@@ -198,20 +197,20 @@ enum ShortcutRouter {
         if let first = words.first, PromptRouter.questionStarts.contains(first) || ["how", "wie"].contains(first) { return nil }
         if words.contains(where: PromptRouter.negations.contains) { return nil }
         let hasNoun = words.contains(where: isNoun)
-        let place = words.lazy.compactMap(placeWord).first
+        let place = words.contains(where: isPinPlace)
         let lead = words.prefix { PromptRouter.politeWords.contains($0) }.count
         let verb = lead < words.count ? words[lead] : nil
         let last = words.last
         let name = nameWords(tokens: tokens, words: words)
 
-        func make(_ action: ShortcutCommand.Action, pin: PinPlace? = nil) -> ShortcutCommand? {
+        func make(_ action: ShortcutCommand.Action, pin: Bool = false) -> ShortcutCommand? {
             guard !name.isEmpty || (action == .add && link != nil) else { return nil }
             return ShortcutCommand(action: action, name: name, url: action == .add ? link : nil, pin: pin)
         }
 
-        if let verb, unpinVerbs.contains(verb) { return make(.unpin, pin: place ?? .dock) }
-        if let place, let verb, PromptRouter.deleteVerbs.contains(verb), words.contains(where: fromWords.contains) {
-            return make(.unpin, pin: place)
+        if let verb, unpinVerbs.contains(verb) { return make(.unpin) }
+        if place, let verb, PromptRouter.deleteVerbs.contains(verb), words.contains(where: fromWords.contains) {
+            return make(.unpin)
         }
         if hasNoun {
             if PromptRouter.namesIcon(words, shortcuts: []) { return nil }
@@ -223,7 +222,7 @@ enum ShortcutRouter {
         let pins = words.contains(where: pinVerbs.contains)
         let nounFirst = verb.map(isNoun) == true && lead + 1 < words.count && ["for", "fur", "to", "zu", "zum", "zur"].contains(words[lead + 1])
         if hasNoun, adds || nounFirst { return make(.add, pin: place) }
-        if let place, pins || adds { return make(.pin, pin: place) }
+        if place, pins || adds { return make(.pin) }
         return nil
     }
 
@@ -237,10 +236,9 @@ enum ShortcutRouter {
         nouns.contains(word) || (word.count > 8 && (word.hasSuffix("shortcut") || word.hasSuffix("verknupfung")))
     }
 
-    static func placeWord(_ word: String) -> PinPlace? {
-        if word == "dock" { return .dock }
-        if ["sidebar", "seitenleiste", "seitenleist", "leiste"].contains(word) { return .sidebar }
-        return nil
+    /// The Library, or the dock and sidebar it replaced.
+    static func isPinPlace(_ word: String) -> Bool {
+        ["library", "bibliothek", "dock", "sidebar", "seitenleiste", "seitenleist", "leiste"].contains(word.lowercased())
     }
 
     static func nameWords(tokens: [String], words: [String]) -> String {
@@ -250,7 +248,7 @@ enum ShortcutRouter {
                 if !clause.isEmpty { break }
                 continue
             }
-            if !stopWords.contains(word) && !isNoun(word) && placeWord(word) == nil {
+            if !stopWords.contains(word) && !isNoun(word) && !isPinPlace(word) {
                 clause.append(token)
             }
         }
@@ -313,10 +311,10 @@ enum ShortcutRouter {
 }
 
 enum ShortcutReplies {
-    static func added(_ shortcut: AppShortcut, pinned place: PinPlace?) -> String {
+    static func added(_ shortcut: AppShortcut, pinned: Bool) -> String {
         var text = "Added “\(shortcut.name)” to your apps"
-        if let place {
-            text += " and pinned it to the \(place.title)"
+        if pinned {
+            text += " and pinned it to the Library"
         }
         text += "."
         if case .shortcut(let name) = shortcut.target {
@@ -341,12 +339,12 @@ enum ShortcutReplies {
         "Delete the shortcut “\(shortcut.name)”? The app itself stays installed."
     }
 
-    static func pinned(_ name: String, to place: PinPlace) -> String {
-        "Pinned “\(name)” to the \(place.title)."
+    static func pinned(_ name: String) -> String {
+        "Pinned “\(name)” to the Library."
     }
 
-    static func unpinned(_ name: String, from place: PinPlace) -> String {
-        "Unpinned “\(name)” from the \(place.title)."
+    static func unpinned(_ name: String) -> String {
+        "Unpinned “\(name)” from the Library."
     }
 
     static func notFound(_ name: String, shortcuts: [AppShortcut]) -> String {
@@ -366,17 +364,17 @@ enum ShortcutReplies {
         }
     }
 
-    static func addedPill(_ shortcut: AppShortcut, pinned place: PinPlace?) -> String {
-        guard let place else { return "Shortcut “\(shortcut.name)” created" }
-        return pinPill(shortcut.name, place, on: true)
+    static func addedPill(_ shortcut: AppShortcut, pinned: Bool) -> String {
+        guard pinned else { return "Shortcut “\(shortcut.name)” created" }
+        return pinPill(shortcut.name, on: true)
     }
 
     static func updatedPill(_ shortcut: AppShortcut) -> String {
         "Updated “\(shortcut.name)”"
     }
 
-    static func pinPill(_ name: String, _ place: PinPlace, on: Bool) -> String {
-        on ? "“\(name)” added to the \(place.title)" : "“\(name)” removed from the \(place.title)"
+    static func pinPill(_ name: String, on: Bool) -> String {
+        on ? "“\(name)” added to the Library" : "“\(name)” removed from the Library"
     }
 
     static func openingPill(_ name: String) -> String {

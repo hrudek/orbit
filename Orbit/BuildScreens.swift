@@ -15,7 +15,7 @@ struct BuildPill: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Shows your app builds")
-            .transition(.move(edge: .top).combined(with: .opacity))
+            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 
@@ -73,7 +73,7 @@ struct OrbitIsland<Icon: View>: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .orbitSurface(.field, in: Capsule())
+        .orbitGlass(in: Capsule())
     }
 }
 
@@ -98,7 +98,7 @@ struct InstantPill: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("Shows the chat")
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .transition(.move(edge: .bottom).combined(with: .opacity))
         .sensoryFeedback(.success, trigger: result.id)
         .task(id: result.id) {
             if voiceOver { AccessibilityNotification.Announcement(result.text).post() }
@@ -119,7 +119,7 @@ struct WorkingPill: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("Shows the chat")
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
 

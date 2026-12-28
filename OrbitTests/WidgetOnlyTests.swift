@@ -132,13 +132,12 @@ struct WidgetOnlyTests {
         let widget = try Self.fixture()
         let steps = try Fixtures.stepsManifest()
         var pins = AppPins(dock: [.miniApp(widget.id), .miniApp(steps.id)], sidebar: [.miniApp(widget.id)])
-        #expect(pins.apps(.dock, miniApps: [widget, steps], shortcuts: []) == [.miniApp(steps)])
-        #expect(pins.apps(.sidebar, miniApps: [widget, steps], shortcuts: []).isEmpty)
+        #expect(pins.apps(miniApps: [widget, steps], shortcuts: []) == [.miniApp(steps)])
         pins.removeWidgetOnly([widget, steps])
         #expect(pins == AppPins(dock: [.miniApp(steps.id)], sidebar: []))
-        #expect(throws: PinError.widgetOnly) { try pins.pin(.miniApp(widget.id), to: .sidebar, miniApps: [widget, steps]) }
+        #expect(throws: PinError.widgetOnly) { try pins.pin(.miniApp(widget.id), miniApps: [widget, steps]) }
         #expect(pins.sidebar.isEmpty)
-        try pins.pin(.miniApp(steps.id), to: .sidebar, miniApps: [widget, steps])
-        #expect(pins.sidebar == [.miniApp(steps.id)])
+        try pins.pin(.miniApp(steps.id), miniApps: [widget, steps])
+        #expect(pins.library == [.miniApp(steps.id)])
     }
 }

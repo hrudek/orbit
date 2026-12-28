@@ -234,10 +234,10 @@ struct LauncherSections: Equatable, Sendable {
 }
 
 extension AppPins {
-    func apps(_ place: PinPlace, miniApps: [MiniAppManifest], shortcuts: [AppShortcut]) -> [LauncherApp] {
+    func apps(miniApps: [MiniAppManifest], shortcuts: [AppShortcut]) -> [LauncherApp] {
         let apps = Dictionary(miniApps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let links = Dictionary(shortcuts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return ids(place).compactMap { ref in
+        return library.compactMap { ref in
             switch ref.kind {
             case .miniApp: apps[ref.id].flatMap { $0.isWidgetOnly ? nil : LauncherApp.miniApp($0) }
             case .shortcut: links[ref.id].map(LauncherApp.shortcut)

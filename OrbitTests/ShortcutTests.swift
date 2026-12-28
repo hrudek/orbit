@@ -21,7 +21,7 @@ struct AppShortcutTests {
     @Test func pinnedAppsMixMiniAppsAndShortcutsInPinOrder() throws {
         let steps = try Fixtures.stepsManifest()
         let pins = AppPins(dock: [.shortcut("spotify"), .miniApp(steps.id), .shortcut("gone")])
-        let apps = pins.apps(.dock, miniApps: [steps], shortcuts: [spotify])
+        let apps = pins.apps(miniApps: [steps], shortcuts: [spotify])
         #expect(apps.map(\.ref) == [.shortcut("spotify"), .miniApp(steps.id)])
         #expect(apps.first?.name == "Spotify")
         #expect(apps.first?.destination == nil)
@@ -162,31 +162,31 @@ struct ShortcutRoutingTests {
     }
 
     @Test("Adding a shortcut never builds", arguments: [
-        ("füge einen Shortcut zu der T3 Code-App hinzu", "T3 Code", nil),
-        ("Füge eine Verknüpfung zu Spotify hinzu", "Spotify", nil),
-        ("add a shortcut to Spotify", "Spotify", nil),
-        ("Add a Spotify shortcut", "Spotify", nil),
-        ("Kannst du bitte einen Shortcut für Google Maps anlegen?", "Google Maps", nil),
-        ("erstelle eine Verknüpfung zur Notizen-App", "Notizen", nil),
-        ("add a shortcut to Spotify and pin it to the dock", "Spotify", PinPlace.dock),
-        ("Füge einen Shortcut zu WhatsApp in der Seitenleiste hinzu", "WhatsApp", PinPlace.sidebar),
-    ] as [(String, String, PinPlace?)])
-    func adds(_ prompt: String, _ name: String, _ pin: PinPlace?) {
+        ("füge einen Shortcut zu der T3 Code-App hinzu", "T3 Code", false),
+        ("Füge eine Verknüpfung zu Spotify hinzu", "Spotify", false),
+        ("add a shortcut to Spotify", "Spotify", false),
+        ("Add a Spotify shortcut", "Spotify", false),
+        ("Kannst du bitte einen Shortcut für Google Maps anlegen?", "Google Maps", false),
+        ("erstelle eine Verknüpfung zur Notizen-App", "Notizen", false),
+        ("add a shortcut to Spotify and pin it to the dock", "Spotify", true),
+        ("Füge einen Shortcut zu WhatsApp in der Seitenleiste hinzu", "WhatsApp", true),
+    ] as [(String, String, Bool)])
+    func adds(_ prompt: String, _ name: String, _ pin: Bool) {
         #expect(command(prompt) == ShortcutCommand(action: .add, name: name, pin: pin))
     }
 
     @Test("Real phrasings name only the app", arguments: [
-        ("erstelle einen Shortcut zu der iOS-Files-App und pinne es im Dock fest", ShortcutCommand.Action.add, "Files", PinPlace?.some(.dock)),
-        ("leg mir Spotify ins Dock", .pin, "Spotify", .dock),
-        ("pinne Claude ans Dock", .pin, "Claude", .dock),
-        ("Shortcut für die Einstellungen-App", .add, "Einstellungen", nil),
-        ("add Files to my dock", .pin, "Files", .dock),
-        ("erstelle eine Verknüpfung zur Dateien-App und leg sie ins Dock", .add, "Dateien", .dock),
-        ("füge einen Shortcut zu Spotify hinzu und pinne ihn in der Seitenleiste fest", .add, "Spotify", .sidebar),
-        ("create a shortcut for the iPhone Notes app and then pin it to the sidebar", .add, "Notes", .sidebar),
-        ("pinne die Apple-Musik-App im Dock fest", .pin, "Musik", .dock),
-    ] as [(String, ShortcutCommand.Action, String, PinPlace?)])
-    func realPhrasings(_ prompt: String, _ action: ShortcutCommand.Action, _ name: String, _ pin: PinPlace?) {
+        ("erstelle einen Shortcut zu der iOS-Files-App und pinne es im Dock fest", ShortcutCommand.Action.add, "Files", true),
+        ("leg mir Spotify ins Dock", .pin, "Spotify", false),
+        ("pinne Claude ans Dock", .pin, "Claude", false),
+        ("Shortcut für die Einstellungen-App", .add, "Einstellungen", false),
+        ("add Files to my dock", .pin, "Files", false),
+        ("erstelle eine Verknüpfung zur Dateien-App und leg sie ins Dock", .add, "Dateien", true),
+        ("füge einen Shortcut zu Spotify hinzu und pinne ihn in der Seitenleiste fest", .add, "Spotify", true),
+        ("create a shortcut for the iPhone Notes app and then pin it to the sidebar", .add, "Notes", true),
+        ("pinne die Apple-Musik-App im Dock fest", .pin, "Musik", false),
+    ] as [(String, ShortcutCommand.Action, String, Bool)])
+    func realPhrasings(_ prompt: String, _ action: ShortcutCommand.Action, _ name: String, _ pin: Bool) {
         #expect(command(prompt) == ShortcutCommand(action: action, name: name, pin: pin))
     }
 
@@ -196,18 +196,20 @@ struct ShortcutRoutingTests {
     }
 
     @Test("Pinning goes to the shortcut path", arguments: [
-        ("pin Spotify to the dock", "Spotify", PinPlace.dock),
-        ("Pinne Spotify ans Dock", "Spotify", .dock),
-        ("add Spotify to the sidebar", "Spotify", .sidebar),
-        ("Hefte T3 Code an die Seitenleiste", "T3 Code", .sidebar),
-    ] as [(String, String, PinPlace)])
-    func pins(_ prompt: String, _ name: String, _ place: PinPlace) {
-        #expect(command(prompt) == ShortcutCommand(action: .pin, name: name, pin: place))
+        ("pin Spotify to the dock", "Spotify"),
+        ("Pinne Spotify ans Dock", "Spotify"),
+        ("add Spotify to the sidebar", "Spotify"),
+        ("pin Spotify to the Library", "Spotify"),
+        ("Pinne Spotify an die Bibliothek", "Spotify"),
+        ("Hefte T3 Code an die Seitenleiste", "T3 Code"),
+    ] as [(String, String)])
+    func pins(_ prompt: String, _ name: String) {
+        #expect(command(prompt) == ShortcutCommand(action: .pin, name: name))
     }
 
     @Test func unpins() {
-        #expect(command("unpin Spotify") == ShortcutCommand(action: .unpin, name: "Spotify", pin: .dock))
-        #expect(command("entferne Spotify aus der Seitenleiste") == ShortcutCommand(action: .unpin, name: "Spotify", pin: .sidebar))
+        #expect(command("unpin Spotify") == ShortcutCommand(action: .unpin, name: "Spotify"))
+        #expect(command("entferne Spotify aus der Seitenleiste") == ShortcutCommand(action: .unpin, name: "Spotify"))
     }
 
     @Test("Deleting a shortcut is not deleting a mini-app", arguments: [
@@ -244,24 +246,24 @@ struct ShortcutRoutingTests {
 @Suite("Shortcut plans")
 struct ShortcutPlannerTests {
     @Test func addUsesTheCatalogElseTheShortcutsApp() throws {
-        guard case .add(let t3, nil) = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "T3 Code"), shortcuts: [], miniApps: []) else {
+        guard case .add(let t3, pin: false) = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "T3 Code"), shortcuts: [], miniApps: []) else {
             Issue.record("no add"); return
         }
         #expect(t3.target == .url("t3code://"))
         #expect(t3.id == "t3-code")
         #expect(t3.catalogID == "t3-code")
-        guard case .unknownApp(let bank, .dock) = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "acme bank", pin: .dock),
+        guard case .unknownApp(let bank, pin: true) = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "acme bank", pin: true),
                                                                        shortcuts: [], miniApps: []) else {
             Issue.record("no proposal"); return
         }
         #expect(bank.name == "Acme Bank")
         #expect(bank.target == .shortcut("Acme Bank"))
-        #expect(ShortcutReplies.added(bank, pinned: .dock).contains("Shortcuts-app shortcut “Acme Bank”"))
+        #expect(ShortcutReplies.added(bank, pinned: true).contains("Shortcuts-app shortcut “Acme Bank”"))
     }
 
     @Test func addTwiceKeepsOne() {
         #expect(ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "spotify"), shortcuts: [spotify], miniApps: [])
-            == .exists(spotify, pin: nil))
+            == .exists(spotify, pin: false))
     }
 
     @Test func linkIconAndColor() {
@@ -286,9 +288,9 @@ struct ShortcutPlannerTests {
             == .confirmDelete(spotify))
         #expect(ShortcutPlanner.plan(ShortcutCommand(action: .delete, name: "Netflix"), shortcuts: [spotify], miniApps: [])
             == .notFound("Netflix"))
-        #expect(ShortcutPlanner.plan(ShortcutCommand(action: .pin, name: "Sleep", pin: .sidebar), shortcuts: [], miniApps: [sleepApp])
-            == .pin(.miniApp("sleep"), name: "Sleep", .sidebar))
-        guard case .add(let added, .dock) = ShortcutPlanner.plan(ShortcutCommand(action: .pin, name: "Netflix", pin: .dock),
+        #expect(ShortcutPlanner.plan(ShortcutCommand(action: .pin, name: "Sleep"), shortcuts: [], miniApps: [sleepApp])
+            == .pin(.miniApp("sleep"), name: "Sleep"))
+        guard case .add(let added, pin: true) = ShortcutPlanner.plan(ShortcutCommand(action: .pin, name: "Netflix"),
                                                                  shortcuts: [], miniApps: []) else {
             Issue.record("no add"); return
         }
@@ -316,17 +318,17 @@ struct ShortcutChatTests {
         session.actions = ChatActions(
             build: { _, _ in recorder.built += 1 },
             delete: { recorder.deletedMiniApps.append($0) },
-            saveShortcut: { shortcut, _ in
+            saveShortcut: { shortcut in
                 recorder.shortcuts.removeAll { $0.id == shortcut.id }
                 recorder.shortcuts.append(shortcut)
             },
             deleteShortcut: { shortcut in
                 recorder.shortcuts.removeAll { $0.id == shortcut.id }
-                recorder.pins.remove(.shortcut(shortcut.id))
+                recorder.pins.unpin(.shortcut(shortcut.id))
             },
             openShortcut: { recorder.opened.append($0) },
-            setPin: { ref, place, on in
-                if on { try recorder.pins.pin(ref, to: place) } else { recorder.pins.unpin(ref, from: place) }
+            setPin: { ref, on in
+                if on { try recorder.pins.pin(ref) } else { recorder.pins.unpin(ref) }
             })
         return session
     }
@@ -342,7 +344,7 @@ struct ShortcutChatTests {
         #expect(chat.messages.last?.text == "Added “T3 Code” to your apps.")
         #expect(chat.messages.last?.card == nil)
         chat.send("pin Spotify to the dock")
-        #expect(recorder.pins.dock == [.shortcut("spotify")])
+        #expect(recorder.pins.library == [.shortcut("spotify")])
     }
 
     @Test func pinningAWidgetSaysWhyAndSavesNothing() throws {
@@ -352,7 +354,7 @@ struct ShortcutChatTests {
         #expect(widget.id == "sleep" && widget.isWidgetOnly)
         let recorder = Recorder()
         let chat = session(ToolChatEngine(model: ScriptedChatModel([]), data: data), recorder)
-        chat.actions.setPin = { ref, place, _ in try recorder.pins.pin(ref, to: place, miniApps: [widget]) }
+        chat.actions.setPin = { ref, _ in try recorder.pins.pin(ref, miniApps: [widget]) }
         chat.send("pin Sleep to the dock")
         #expect(recorder.pins == AppPins())
         #expect(chat.messages.last?.text == PinError.widgetOnly.errorDescription)
@@ -366,8 +368,8 @@ struct ShortcutChatTests {
         let chat = session(ToolChatEngine(model: model, data: data), recorder)
         await chat.send("I'd like to get to Spotify from Orbit's sidebar")?.value
         #expect(recorder.shortcuts.map(\.id) == ["spotify"])
-        #expect(recorder.pins.sidebar == [.shortcut("spotify")])
-        #expect(chat.messages.last?.text == "Added “Spotify” to your apps and pinned it to the Sidebar.")
+        #expect(recorder.pins.library == [.shortcut("spotify")])
+        #expect(chat.messages.last?.text == "Added “Spotify” to your apps and pinned it to the Library.")
         #expect(model.requests.first?.tools.contains { $0.name == "manage_shortcut" } == true)
         #expect(model.requests.first?.system.contains("T3 Code") == true)
     }
@@ -375,7 +377,7 @@ struct ShortcutChatTests {
     @Test func deleteWaitsForConfirmation() async {
         let recorder = Recorder()
         recorder.shortcuts = [spotify]
-        try? recorder.pins.pin(.shortcut("spotify"), to: .dock)
+        try? recorder.pins.pin(.shortcut("spotify"))
         let model = ScriptedChatModel([ChatModelReply(text: "", calls: [ChatToolCall(id: "d", name: "manage_shortcut", arguments: [
             "action": "delete", "name": "spotify",
         ])])])
@@ -387,7 +389,7 @@ struct ShortcutChatTests {
         #expect(recorder.deletedMiniApps.isEmpty)
         chat.confirmDelete(in: card)
         #expect(recorder.shortcuts.isEmpty)
-        #expect(recorder.pins.dock.isEmpty)
+        #expect(recorder.pins.library.isEmpty)
         #expect(chat.messages.last?.text == "“Spotify” deleted.")
         chat.confirmDelete(in: card)
         #expect(chat.messages.last?.text == "“Spotify” deleted.")
@@ -409,8 +411,8 @@ struct ShortcutChatTests {
         let recorder = Recorder()
         let chat = session(DemoChat.engine(data: data), recorder)
         chat.send("erstelle mir einen Shortcut zur ChatGPT-App und lege ihn auf meinen Dock")
-        #expect(recorder.pins.dock == [.shortcut("chatgpt")])
-        #expect(chat.silentSuccess == "“ChatGPT” added to the Dock")
+        #expect(recorder.pins.library == [.shortcut("chatgpt")])
+        #expect(chat.silentSuccess == "“ChatGPT” added to the Library")
         #expect(chat.messages.map(\.role) == [.user, .assistant])
     }
 
@@ -419,7 +421,7 @@ struct ShortcutChatTests {
         recorder.shortcuts = [spotify]
         let pin = session(DemoChat.engine(data: data), recorder)
         pin.send("pin Spotify to the dock")
-        #expect(pin.silentSuccess == "“Spotify” added to the Dock")
+        #expect(pin.silentSuccess == "“Spotify” added to the Library")
         let open = session(DemoChat.engine(data: data), recorder)
         open.send("open Spotify")
         #expect(recorder.opened == [spotify])
@@ -448,7 +450,7 @@ struct ShortcutChatTests {
 
         struct Full: Error {}
         let failing = session(DemoChat.engine(data: data), recorder)
-        failing.actions.setPin = { _, _, _ in throw Full() }
+        failing.actions.setPin = { _, _ in throw Full() }
         failing.send("add a shortcut to ChatGPT and pin it to the dock")
         #expect(recorder.shortcuts.contains { $0.id == "chatgpt" })
         #expect(failing.silentSuccess == nil)
@@ -476,11 +478,11 @@ struct ShortcutChatTests {
 
     @Test func theModelEchoingAKnownAppAsShortcutNameGetsItsLink() {
         let plan = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "Claude", shortcutName: "Claude"), shortcuts: [], miniApps: [])
-        guard case .add(let claude, nil) = plan else { Issue.record("no add"); return }
+        guard case .add(let claude, pin: false) = plan else { Issue.record("no add"); return }
         #expect(claude.target == .url("claude://"))
         let named = ShortcutPlanner.plan(ShortcutCommand(action: .add, name: "Claude", shortcutName: "Open Claude"), shortcuts: [],
                                          miniApps: [])
-        guard case .add(let own, nil) = named else { Issue.record("no add"); return }
+        guard case .add(let own, pin: false) = named else { Issue.record("no add"); return }
         #expect(own.target == .shortcut("Open Claude"))
     }
 
@@ -490,14 +492,14 @@ struct ShortcutChatTests {
         chat.send("erstelle einen Shortcut für Zzyzx Planner und leg ihn ins Dock")
         #expect(recorder.shortcuts.isEmpty)
         let ask = chat.messages.last!
-        guard case .confirmFallback(let proposed, .dock) = ask.card else { Issue.record("no question"); return }
+        guard case .confirmFallback(let proposed, pin: true) = ask.card else { Issue.record("no question"); return }
         #expect(proposed.target == .shortcut("Zzyzx Planner"))
         #expect(ask.text.hasPrefix("I understood “Zzyzx Planner”"))
         #expect(ask.text.contains("Shortcuts-app shortcut “Zzyzx Planner”"))
         #expect(chat.silentSuccess == nil)
         chat.send("ja, mach so")
         #expect(recorder.shortcuts.map(\.target) == [.shortcut("Zzyzx Planner")])
-        #expect(recorder.pins.dock == [.shortcut(recorder.shortcuts[0].id)])
+        #expect(recorder.pins.library == [.shortcut(recorder.shortcuts[0].id)])
         #expect(chat.messages.last?.text.contains("Shortcuts-app shortcut “Zzyzx Planner”") == true)
     }
 
@@ -515,7 +517,7 @@ struct ShortcutChatTests {
         let chat = session(DemoChat.engine(data: data), recorder)
         chat.send("erstelle einen Shortcut zu der iOS-Files-App und pinne es im Dock fest")
         #expect(recorder.shortcuts.map(\.target) == [.url("shareddocuments://")])
-        #expect(recorder.pins.dock == [.shortcut(recorder.shortcuts[0].id)])
+        #expect(recorder.pins.library == [.shortcut(recorder.shortcuts[0].id)])
         #expect(chat.messages.last?.card == nil)
     }
 
@@ -550,7 +552,7 @@ struct ShortcutChatTests {
         #expect(fast.requests.first?.tools.contains { $0.name == "manage_shortcut" } == true)
         #expect(main.requests.isEmpty)
         #expect(recorder.shortcuts.map(\.target) == [.url("shareddocuments://")])
-        #expect(recorder.pins.dock == [.shortcut("files")])
+        #expect(recorder.pins.library == [.shortcut("files")])
         #expect(chat.silentSuccess != nil, "A finished instant action shows only the pill")
     }
 
@@ -574,7 +576,7 @@ struct ShortcutChatTests {
         let chat = session(ToolChatEngine(model: main, data: data), recorder, fast: { ToolChatEngine(model: Offline(), data: self.data) })
         await chat.send(Self.reported)?.value
         #expect(recorder.shortcuts.map(\.catalogID) == ["files"])
-        #expect(recorder.pins.dock == [.shortcut("files")])
+        #expect(recorder.pins.library == [.shortcut("files")])
         #expect(chat.silentSuccess != nil)
     }
 
@@ -634,7 +636,7 @@ struct ShortcutChatTests {
         #expect(corrected.shortcuts.isEmpty)
         other.send("ChatGPT")
         #expect(corrected.shortcuts.map(\.catalogID) == ["chatgpt"])
-        #expect(corrected.pins.dock == [.shortcut("chatgpt")])
+        #expect(corrected.pins.library == [.shortcut("chatgpt")])
         #expect(other.messages.dropLast().last?.card == nil, "The question is answered")
     }
 
@@ -825,7 +827,7 @@ struct AppIconChoiceTests {
         let data = FakeChatData(context: DataContext(snapshot: DataSnapshot(points: [:]), locale: Locale(identifier: "en_US")))
         let session = ChatSession(apps: { [] }, shortcuts: { recorder.shortcuts }) { ToolChatEngine(model: model, data: data) }
         session.actions = ChatActions(
-            saveShortcut: { shortcut, _ in
+            saveShortcut: { shortcut in
                 recorder.shortcuts.removeAll { $0.id == shortcut.id }
                 recorder.shortcuts.append(shortcut)
             },
@@ -928,7 +930,7 @@ struct AppIconChoiceTests {
         var pending: CheckedContinuation<[AppStoreIcon.App], Never>?
         let engine = Gated()
         let chat = ChatSession(apps: { [] }, shortcuts: { shortcuts }) { engine }
-        chat.actions = ChatActions(saveShortcut: { shortcut, _ in shortcuts = [shortcut] },
+        chat.actions = ChatActions(saveShortcut: { shortcut in shortcuts = [shortcut] },
                                    searchAppIcons: { _ in await withCheckedContinuation { pending = $0 } })
         func until(_ condition: () -> Bool) async {
             for _ in 0..<1_000 where !condition() { await Task.yield() }

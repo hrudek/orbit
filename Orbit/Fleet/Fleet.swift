@@ -22,20 +22,6 @@ struct Fleet: Equatable, Sendable {
         abs(now.timeIntervalSince(checked)) > Self.staleAfter
     }
 
-    /// "7 machines · 6 online · 1 phone". Phones sleep most of the time, so they are counted apart.
-    func summary(stale: Bool) -> String {
-        let computers = machines.filter { $0.kind != .phone }
-        var parts: [String] = []
-        if !computers.isEmpty {
-            parts.append(Self.count(computers.count, "machine"))
-            let known = computers.compactMap(\.online)
-            if !stale { parts.append(known.isEmpty ? "state unknown" : "\(known.filter { $0 }.count.formatted()) online") }
-        }
-        let phones = machines.count - computers.count
-        if phones > 0 { parts.append(Self.count(phones, "phone")) }
-        return parts.joined(separator: " · ")
-    }
-
     /// The machines that need attention first (critical, then offline, then warnings) and the other phones last;
     /// equal ones keep the order of the report.
     var ordered: [FleetMachine] {
@@ -50,6 +36,13 @@ struct Fleet: Equatable, Sendable {
         return (0...4).flatMap { rank in zip(machines, ranks).filter { $1 == rank }.map(\.0) }
     }
 
+    func ordered(by sort: FleetSort) -> [FleetMachine] {
+        switch sort {
+        case .problems: ordered
+        case .name: machines.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
+    }
+
     /// The machines in a given order, those it does not name last.
     func machines(in order: [FleetMachine.ID]) -> [FleetMachine] {
         let named = order.compactMap { id in machines.first { $0.id == id } }
@@ -62,9 +55,16 @@ struct Fleet: Equatable, Sendable {
         guard !levels.isEmpty else { return nil }
         return ("\(levels.count.formatted()) \(levels.count == 1 ? "needs" : "need") attention", levels.contains(.critical))
     }
+}
 
-    private static func count(_ number: Int, _ noun: String) -> String {
-        "\(number.formatted()) \(noun)\(number == 1 ? "" : "s")"
+enum FleetSort: String, CaseIterable, Sendable {
+    case problems, name
+
+    var title: String {
+        switch self {
+        case .problems: "Problems First"
+        case .name: "Name"
+        }
     }
 }
 
@@ -161,6 +161,13 @@ struct FleetMachine: Identifiable, Equatable, Sendable {
             value["text"]?.fleetText.map { Issue(critical: value["level"]?.string == "critical", text: $0) }
         }
         self.issues = issues.filter(\.critical) + issues.filter { !$0.critical }
+    }
+}
+
+extension FleetMachine {
+    func matches(_ query: String) -> Bool {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return query.isEmpty || [name, model, os, kind.rawValue].contains { $0?.localizedStandardContains(query) == true }
     }
 }
 

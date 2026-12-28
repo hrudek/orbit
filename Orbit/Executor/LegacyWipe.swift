@@ -40,8 +40,8 @@ struct LegacyWipe {
         let pinStore = AppPinStore(defaults: defaults)
         if defaults.data(forKey: AppPinStore.key) != nil {
             var pins = pinStore.load(migrating: [])
-            for ref in pins.dock + pins.sidebar where ref.kind == .miniApp && !keep.contains(ref.id) {
-                pins.remove(ref)
+            for ref in pins.library where ref.kind == .miniApp && !keep.contains(ref.id) {
+                pins.unpin(ref)
             }
             pinStore.save(pins)
         }

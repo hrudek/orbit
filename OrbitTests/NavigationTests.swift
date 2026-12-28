@@ -115,7 +115,7 @@ struct NavigationTests {
 
     @Test func parsesShellRoutes() {
         #expect(OrbitRoute(route: "home") == OrbitRoute(destination: .overview))
-        #expect(OrbitRoute(route: "drawer") == OrbitRoute(destination: .overview, drawer: true))
+        #expect(OrbitRoute(route: "drawer") == OrbitRoute(destination: .overview))
         #expect(OrbitRoute(route: "prompt") == OrbitRoute(destination: .overview, prompt: true))
         #expect(OrbitRoute(route: "ask") == OrbitRoute(destination: .overview, ask: ""))
         #expect(OrbitRoute(route: "ask?q=How%20many%20steps%20did%20I%20take%20today%3F")
@@ -131,15 +131,33 @@ struct NavigationTests {
         #expect(OrbitRoute(destination: .setup(.ai)).path == [.settings, .setup(.ai)])
         #expect(OrbitRoute(destination: .aiProvider(.anthropic)).path == [.settings, .aiProvider(.anthropic)])
         #expect(OrbitRoute(destination: .settings).path == [.settings])
+        #expect(OrbitRoute(destination: .apps).path == [])
     }
 
-    @Test func onlyMiniAppsCoverTheSidebar() {
-        #expect(OrbitDestination.miniApp("steps").coversSidebar)
-        #expect(!OrbitDestination.settings.coversSidebar)
-        #expect(!OrbitDestination.setup(.ai).coversSidebar)
-        #expect(!OrbitDestination.apps.coversSidebar)
-        #expect(OrbitDestination.aiProvider(.chatgpt).isInSettings)
-        #expect(!OrbitDestination.apps.isInSettings)
+    @Test func screensOpenOnTheSelectedTabAndHomeIsTheLibrary() {
+        var shell = OrbitShell()
+        shell.open(.miniApp("steps"))
+        #expect(shell.tab == .library && shell.path == [.miniApp("steps")])
+        #expect(!shell.canGoBack, "Back would do the same as Home")
+        shell.open(.apps)
+        #expect(shell.tab == .apps && shell.path.isEmpty && !shell.canGoBack)
+        shell.open(.miniApp("sleep"))
+        #expect(shell.tab == .apps && shell.path == [.miniApp("sleep")] && shell.canGoBack)
+        shell.open(.setup(.executor))
+        #expect(shell.path == [.settings, .setup(.executor)] && shell.canGoBack)
+        shell.open(.overview)
+        #expect(shell == OrbitShell())
+    }
+
+    @Test func aDeletedAppClosesOnEveryTab() {
+        var shell = OrbitShell()
+        shell.open(.miniApp("steps"))
+        shell.tab = .search
+        shell.open(.miniApp("steps"))
+        shell.close(.miniApp("steps"))
+        #expect(shell.path.isEmpty)
+        shell.tab = .library
+        #expect(shell.path.isEmpty)
     }
 
     @Test func rejectsUnknownLinks() {
