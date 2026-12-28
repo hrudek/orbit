@@ -1,12 +1,11 @@
 # Orbit
 
-Orbit is a personal OS in one iOS app: a home screen with a dock and a sidebar, mini-apps, widgets and an
-Apple Watch app. Orbit ships no mini-apps of its own. Each mini-app is an Executor app (`Orbit · <Name>`)
+Orbit is a personal OS in one iOS app: a library of your machines and apps, mini-apps, widgets and an
+Apple Watch app. Its four tabs are Library, Widgets, Apps and Search. Orbit ships no mini-apps of its own. Each mini-app is an Executor app (`Orbit · <Name>`)
 that Orbit's AI or a coding agent builds and that the phone syncs from [Executor](https://executor.sh) and
 runs offline. Complex apps go to a coding agent (T3 Code or OpenCode, chosen in Settings › Executor); without
 an available agent, Orbit builds them itself (except edits that need server tools or own public files).
-Mini-apps and shortcuts can be pinned to the dock and sidebar (shortcut icons carry a badge for their kind);
-widget-only items can't be pinned. Home can show the user's machines and their state
+Mini-apps and shortcuts can be pinned to the Library; widget-only items can't be pinned. The Library can show the user's machines and their state
 ([where the data comes from](docs/fleet.md)).
 
 ## Targets and requirements
@@ -49,11 +48,11 @@ GitHub allocates no macOS runner, the TestFlight run fails without a log; rerun 
 Everything that needs a simulator runs on a Linux machine with the scripts below:
 
 - `scripts/local-simulator.sh` before a PR that touches the app, `project.yml` or a widget: it builds, checks
-  the bundle and opens home.
+  the bundle and opens the Library.
 - `scripts/local-widget-renders.sh DIR` after a change to a widget manifest, the renderer or the fixture data,
   to look at the PNGs.
 - `scripts/local-extended.sh` after merges to `main` and before a PR that touches Apple-only code or
-  `OrbitTests/` in `project.yml`: the Apple-only tests, home and the Watch app.
+  `OrbitTests/` in `project.yml`: the Apple-only tests, the Library and the Watch app.
 
 ### Local simulator on Linux
 
@@ -107,7 +106,7 @@ run in this order, alone or all at once, and write logs, `junit.xml` and screens
 scripts/local-extended.sh          # all of the steps below, then a summary with their times
 scripts/local-extended.sh build    # the app as above, plus OrbitTests built for testing
 scripts/local-extended.sh test     # docs/data-bindings.json against the SDK's HealthKit types, then OrbitTests
-scripts/local-extended.sh phone    # scripts/local-simulator.sh on the last build: home with the demo data
+scripts/local-extended.sh phone    # scripts/local-simulator.sh on the last build: the Library with the demo data
 scripts/local-extended.sh watch    # the Watch app with the demo data on apple-watch, then the watch is stopped
 ```
 
@@ -163,9 +162,9 @@ phone screenshot build/screen.png
 - `-OrbitDemoData YES` shows fixed data and skips the data access prompt. With it, `-OrbitDemoMiniApps`
   replaces the installed mini-apps with those of a folder; alone it does nothing. The device sees the host's files
   under `/Volumes/SystemRoot`.
-- Demo data puts invented machines on home. `-OrbitDemoFleet stale` makes their report old, `-OrbitDemoFleet none` shows home
+- Demo data puts invented machines in the Library. `-OrbitDemoFleet stale` makes their report old, `-OrbitDemoFleet none` shows it
   without machines.
-- `-OrbitRoute` takes the part of an `orbit://` link after the scheme: `overview`, `drawer`, `apps`, `settings`,
+- `-OrbitRoute` takes the part of an `orbit://` link after the scheme: `overview`, `apps`, `settings`,
   `miniapp/<id>` and more (`OrbitRoute` in `Orbit/Navigation.swift`). `app/<id>`, a mini-app on its own, opens only
   with `openurl`; as `-OrbitRoute` it shows the overview.
 - The app writes `tmp/orbit-ready` only with `-OrbitDemoData YES`, about a second after its first screen. Delete the
@@ -183,7 +182,7 @@ phone screenshot build/screen.png
 - [Executor client contract](integrations/executor-orbit/IOS-CLIENT.md)
 - [The `orbit` Executor app](integrations/executor-orbit/README.md) and its
   [`orbit-app` skill](integrations/executor-orbit/skills/orbit-app/SKILL.md)
-- [Machines on home](docs/fleet.md): the report Orbit reads and how to supply it
+- [Machines in the Library](docs/fleet.md): the report Orbit reads and how to supply it
 - [Logs](docs/logs.md)
 - [App links](docs/app-links.md)
 

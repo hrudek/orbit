@@ -1,12 +1,12 @@
-# Machines on home
+# Machines in the Library
 
-Home shows the user's machines when the connected [Executor](executor.md) has an app with the slug `orbit-fleet`. Without
-an Executor connection, without that app, or while it answers `{ "available": false }`, home shows the clock.
+The Library, Orbit's first tab, shows the user's machines when the connected [Executor](executor.md) has an app with the slug `orbit-fleet`. Without
+an Executor connection, without that app, or while it answers `{ "available": false }`, it shows how to connect.
 
-Orbit only reads: it calls the tool `current` (`tools.orbit-fleet.current`) with an empty input when home opens, on
-return to the foreground, on pull to refresh and every minute while home is visible; a chat or another sheet over home
+Orbit only reads: it calls the tool `current` (`tools.orbit-fleet.current`) with an empty input when the Library opens, on
+return to the foreground, on pull to refresh and every minute while the Library or Search is visible; a chat or another sheet over it
 stops it. The tool must need no approval. The last
-report is kept on the phone, so home shows at once and offline. Signing in or out of Executor discards it. How the app gets its data is up to you, for example a
+report is kept on the phone, so the Library shows at once and offline. Signing in or out of Executor discards it. How the app gets its data is up to you, for example a
 collector on one of the machines that checks the others and stores the result in the Executor app.
 
 ## What `current` returns
