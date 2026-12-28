@@ -171,26 +171,21 @@ struct SettingsPageView<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.orbitTheme) private var theme
     @Environment(\.orbitSystemColumn) private var hasSystemColumn
-    @Environment(\.orbitSystemColumnWidth) private var columnWidth
 
     var body: some View {
-        GeometryReader { proxy in
-            let inset = proxy.safeAreaInsets.trailing
-            let column = columnWidth > 0 ? max(inset, columnWidth) : 0
-            content
-                .environment(\.orbitListHeading, AnyView(header))
-                .scrollEdgeEffectHidden(hasSystemColumn, for: .top)
-                .frame(maxHeight: .infinity)
-                .frame(maxWidth: 680)
-                .frame(maxWidth: .infinity)
-                .padding(.trailing, max(inset, column))
-                .background {
-                    Color.clear
-                        .orbitSurface(.panel, in: Rectangle())
-                        .ignoresSafeArea()
-                }
-        }
-        .ignoresSafeArea(.container, edges: .trailing)
+        content
+            .environment(\.orbitListHeading, AnyView(header))
+            .scrollEdgeEffectHidden(hasSystemColumn, for: .top)
+            .frame(maxHeight: .infinity)
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
+            .background {
+                Color.clear
+                    .orbitSurface(.panel, in: Rectangle())
+                    .ignoresSafeArea()
+            }
+            .toolbar(removing: .title)
+            .navigationBarTitleDisplayMode(.inline)
     }
 
     private var header: some View {
