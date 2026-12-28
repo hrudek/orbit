@@ -26,6 +26,7 @@ collector on one of the machines that checks the others and stores the result in
     "lastSeen": "2026-12-27T21:30:00Z",
     "tailscale": { "state": "on", "version": "1.106.4", "updateAvailable": false },
     "ssh": "on",
+    "login": { "host": "studio-laptop.example.ts.net", "port": 22, "user": "sam" },
     "t3": { "state": "running", "version": "0.1.16" },
     "metrics": { "cpu": 0.14, "memory": 0.61, "disk": 0.72, "uptimeSeconds": 262920,
                  "temperatureC": 48, "battery": 0.83, "charging": true },
@@ -42,6 +43,7 @@ collector on one of the machines that checks the others and stores the result in
 | `kind` | `laptop`, `desktop`, `mini`, `pi`, `cloud`, `gateway`, `server`, `phone` or `foldable`; it picks the picture. Any other value, and `foldable` in versions before it, shows a server. |
 | `online`, `lastSeen` | Without `online` the state is unknown. |
 | `tailscale.state`, `ssh`, `services[].state` | `on`, `off` or `unknown`. |
+| `login` | How to reach the machine over SSH. Each field is optional, and so is the object. It only fills in the first set-up of a [terminal](terminal.md); without it Orbit suggests `name` and port 22. Phones have no terminal. Never put a password or key here. |
 | `t3.state` | [T3 Code](https://github.com/pingdotgg/t3code): `running`, `installed` (not running), `missing` or `unknown`. |
 | `metrics` | Fractions from 0 to 1, seconds and °C. Every field is optional. |
 | `issues[].level` | `warning` or `critical`. The tile shows the most serious issue up to its first colon and how many more there are (`5 failed units · +1`). An offline machine's tile says only that it is offline. The details list all issues in full. |

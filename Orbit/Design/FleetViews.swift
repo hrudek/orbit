@@ -104,6 +104,8 @@ private extension FleetStatus.Level {
 struct FleetMachineSheet: View {
     let model: FleetModel
     let id: FleetMachine.ID
+    @State private var terminal: FleetMachine?
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.orbitTheme) private var theme
 
@@ -114,7 +116,9 @@ struct FleetMachineSheet: View {
             if let fleet = model.fleet, let machine {
                 let now = max(timeline.date, .now)
                 ScrollView {
-                    FleetMachineDetail(machine: machine, checked: fleet.checked, stale: model.isStale(at: now), now: now)
+                    FleetMachineDetail(machine: machine, checked: fleet.checked, stale: model.isStale(at: now), now: now) {
+                        terminal = machine
+                    }
                         .frame(maxWidth: 560)
                         .padding(.horizontal, OrbitSpacing.m)
                         .padding(.top, OrbitSpacing.l + OrbitSpacing.xs)
@@ -138,6 +142,7 @@ struct FleetMachineSheet: View {
                 .controlSize(.large)
                 .padding(OrbitSpacing.s)
         }
+        .fullScreenCover(item: $terminal) { TerminalFlow(machine: $0, colorScheme: colorScheme) }
         .presentationDetents([.fraction(0.8), .large])
         .presentationDragIndicator(.visible)
         .presentationBackground {
@@ -169,6 +174,7 @@ private struct FleetMachineDetail: View {
     let checked: Date
     let stale: Bool
     let now: Date
+    let openTerminal: () -> Void
     @Environment(\.orbitTheme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 34
@@ -189,6 +195,7 @@ private struct FleetMachineDetail: View {
                     .foregroundStyle(theme.secondary)
             }
             .multilineTextAlignment(.center)
+            if !machine.kind.isPhone { terminalRow }
             if stale {
                 section(nil) {
                     note("Last known values, not the current state.", symbol: "clock.badge.exclamationmark", color: theme.warning)
@@ -209,6 +216,23 @@ private struct FleetMachineDetail: View {
             Text("Last check \(FleetFormat.time(checked, now: now))")
                 .font(.footnote)
                 .foregroundStyle(theme.secondary)
+        }
+    }
+
+    private var terminalRow: some View {
+        section(nil, spacing: 0, padding: 0) {
+            Button(action: openTerminal) {
+                row(FleetDetails.Row(title: "Terminal", symbol: "terminal", value: ""))
+                    .overlay(alignment: .trailing) {
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(theme.tertiary)
+                            .padding(.trailing, OrbitSpacing.m)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
         }
     }
 

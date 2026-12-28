@@ -508,6 +508,9 @@ struct ContentView: View {
         case .setup(let area):
             QuietPage(title: area.title, subtitle: status(of: area).text) { detail(for: destination) }
                 .modifier(pageToolbar)
+        case .acknowledgements:
+            QuietPage(title: "Acknowledgements") { AcknowledgementsScreen() }
+                .modifier(pageToolbar)
         case .aiProvider(let kind):
             QuietPage(title: kind.title, subtitle: AIProviderBadge(kind, model: model).status.text) {
                 AIProviderScreen(kind: kind, model: model)
@@ -567,7 +570,7 @@ struct ContentView: View {
             ExecutorScreen(executor: model.executor)
         case .setup(.ai):
             AIProvidersScreen(model: model)
-        case .overview, .apps, .settings, .aiProvider, .logs:
+        case .overview, .apps, .settings, .aiProvider, .logs, .acknowledgements:
             EmptyView()
         }
     }

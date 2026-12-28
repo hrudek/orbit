@@ -11,6 +11,7 @@ struct NavigationTests {
         #expect(OrbitRoute(route: "ai") == OrbitRoute(destination: .setup(.ai)))
         #expect(OrbitRoute(route: "executor") == OrbitRoute(destination: .setup(.executor)))
         #expect(OrbitRoute(route: "logs") == OrbitRoute(destination: .logs))
+        #expect(OrbitRoute(route: "acknowledgements")?.path == [.settings, .acknowledgements])
     }
 
     @Test func parsesMiniAppLinks() {

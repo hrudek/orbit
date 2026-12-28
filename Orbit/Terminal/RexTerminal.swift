@@ -17,20 +17,22 @@ final class RexTerminal: Sendable {
 
     let address: RexBlockAddress
     /// Typed text whose connection dropped before the server confirmed it. It may or may not have arrived, so it is
-    /// never sent again; show it instead. Text still waiting when the terminal ends comes out here too, then it finishes.
+    /// never sent again; show it instead. All text after it comes out too, until `takeInputAgain`: the rest of a line must
+    /// not arrive without its start. So does text that still waits when the terminal ends.
     let uncertainInput: AsyncStream<String>
 
     private let client: RexClient
     private let stream: RexTerminalReader
-    private let input = RexInputQueue()
-    private let uncertain: AsyncStream<String>.Continuation
+    private let input: RexInputQueue
     private let pump = NIOLockedValueBox<Task<Void, Never>?>(nil)
 
     init(address: RexBlockAddress, client: RexClient, dialer: any RexDialer) {
         self.address = address
         self.client = client
         stream = RexTerminalReader(address: address, client: client, dialer: dialer)
+        let uncertain: AsyncStream<String>.Continuation
         (uncertainInput, uncertain) = AsyncStream.makeStream()
+        input = RexInputQueue(uncertain: uncertain)
     }
 
     /// The next event, or nil once the block closed, the client left or it was detached. Read in one task at a time; while
@@ -46,6 +48,8 @@ final class RexTerminal: Sendable {
         input.append(text)
     }
 
+    func takeInputAgain() { input.takeAgain() }
+
     func resize(_ size: RexSize) async {
         await client.resize(address, to: size)
     }
@@ -57,7 +61,7 @@ final class RexTerminal: Sendable {
     }
 
     func start() {
-        let input = input, client = client, address = address, uncertain = uncertain
+        let input = input, client = client, address = address
         let task = Task {
             sending: while let text = await input.next() {
                 do {
@@ -71,7 +75,7 @@ final class RexTerminal: Sendable {
                         }
                     }
                 } catch {
-                    uncertain.yield(text)
+                    input.giveBack(text)
                     switch error {
                     case RexError.interrupted, RexError.timedOut: continue
                     case RexError.server(_, _, let status) where status != 404: continue
@@ -79,8 +83,7 @@ final class RexTerminal: Sendable {
                     }
                 }
             }
-            while let text = input.take() { uncertain.yield(text) }
-            uncertain.finish()
+            input.close()
         }
         pump.withLockedValue { $0 = task }
     }
@@ -90,7 +93,7 @@ final class RexTerminal: Sendable {
     func end() {
         input.finish()
         // The task hands over what it could not send.
-        pump.withLockedValue { if let task = $0 { task.cancel() } else { uncertain.finish() } }
+        pump.withLockedValue { if let task = $0 { task.cancel() } else { input.close() } }
         Task { [stream] in await stream.stop() }
     }
 }
@@ -100,28 +103,54 @@ private final class RexInputQueue: Sendable {
     /// Well below the smallest message limit of a server, even when every character is escaped.
     static let maxCharacters = 4096
 
-    private let text = NIOLockedValueBox("")
+    private struct State {
+        var text = ""
+        var givesBack = false
+    }
+
+    private let state = NIOLockedValueBox(State())
+    private let uncertain: AsyncStream<String>.Continuation
     private let signal: AsyncStream<Void>
     private let wake: AsyncStream<Void>.Continuation
 
-    init() {
+    init(uncertain: AsyncStream<String>.Continuation) {
+        self.uncertain = uncertain
         (signal, wake) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
     func append(_ more: String) {
         guard !more.isEmpty else { return }
-        text.withLockedValue { $0 += more }
+        state.withLockedValue { state in
+            if state.givesBack { uncertain.yield(more) } else { state.text += more }
+        }
         wake.yield()
+    }
+
+    /// Hands back text that may not have arrived, with all that waits behind it and all that follows.
+    func giveBack(_ lost: String) {
+        state.withLockedValue { state in
+            if !lost.isEmpty { uncertain.yield(lost) }
+            if !state.text.isEmpty { uncertain.yield(state.text) }
+            state = State(givesBack: true)
+        }
+    }
+
+    func takeAgain() { state.withLockedValue { $0.givesBack = false } }
+
+    /// Hands back what still waits; nothing is taken after it.
+    func close() {
+        giveBack("")
+        uncertain.finish()
     }
 
     func finish() { wake.finish() }
 
     /// The next part at once, or nil when nothing waits.
     func take() -> String? {
-        let part = text.withLockedValue { text in
+        let part = state.withLockedValue { state in
             // By scalars: a single character can be made of any number of them.
-            let part = String(text.unicodeScalars.prefix(Self.maxCharacters))
-            text = String(text.unicodeScalars.dropFirst(Self.maxCharacters))
+            let part = String(state.text.unicodeScalars.prefix(Self.maxCharacters))
+            state.text = String(state.text.unicodeScalars.dropFirst(Self.maxCharacters))
             return part
         }
         return part.isEmpty ? nil : part

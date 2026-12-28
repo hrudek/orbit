@@ -44,6 +44,11 @@ struct SettingsScreen: View {
                     .buttonStyle(.plain)
                 }
                 thisIPhone
+                Section("About") {
+                    NavigationLink(value: OrbitDestination.acknowledgements) {
+                        OrbitSettingsRow(title: "Acknowledgements", symbol: "heart") { EmptyView() }
+                    }
+                }
             }
         }
         .onChange(of: photoItem) { _, item in

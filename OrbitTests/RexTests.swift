@@ -327,10 +327,48 @@ struct RexClientTests {
             #expect(text == "rm file\n")
             break
         }
+        terminal.takeInputAgain()
         terminal.send("ls\n")
         try await eventually { await rex.written().contains("ls\n") }
         #expect(await rex.written() == ["rm file\n", "ls\n"])
         await client.close()
+    }
+
+    @Test func textBehindAnUnknownOutcomeIsNotSentWithoutIt() async throws {
+        let client = try await online()
+        let terminal = try await client.attach(address, size: size)
+        await rex.during("com.superlogical.terminal.write") {
+            terminal.send("rest\n")
+            await rex.fail(with: SSHError.unreachable("no network"))
+            await rex.dropAll()
+        }
+        terminal.send("start ")
+        var text = ""
+        for await part in terminal.uncertainInput {
+            text += part
+            if text.hasSuffix("\n") { break }
+        }
+        #expect(text == "start rest\n")
+        #expect(await !rex.written().joined().contains("rest"))
+        await client.close()
+    }
+
+    /// Keys keep coming while the connection drops, faster than the screen can know.
+    @Test(arguments: 0..<10) func nothingIsSentBehindALostStart(_: Int) async throws {
+        let client = try await online()
+        let terminal = try await client.attach(address, size: size)
+        await rex.drop(after: "com.superlogical.terminal.write")
+        terminal.send("rm -r old")
+        for _ in 0..<200 {
+            terminal.send("x")
+            try await Task.sleep(for: .microseconds(500))
+        }
+        try await eventually { await client.state == .online }
+        #expect(await rex.written().dropFirst().joined().isEmpty)
+        await client.close()
+        var shown = ""
+        for await part in terminal.uncertainInput { shown += part }
+        #expect(shown == "rm -r old" + String(repeating: "x", count: 200))
     }
 
     @Test func creatingASessionIsRepeatedWithTheSameKey() async throws {

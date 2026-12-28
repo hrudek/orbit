@@ -172,6 +172,8 @@ phone screenshot build/screen.png
   under `/Volumes/SystemRoot`.
 - Demo data puts invented machines in the Library. `-OrbitDemoFleet stale` makes their report old, `-OrbitDemoFleet none` shows it
   without machines.
+- The demo's machines have a terminal without a network, each in another state ([docs/terminal.md](docs/terminal.md)).
+  `-OrbitDemoTerminal local` gives them real SSH connections instead, with a test key, to try one against a local sshd.
 - `-OrbitRoute` takes the part of an `orbit://` link after the scheme: `overview`, `apps`, `settings`,
   `miniapp/<id>` and more (`OrbitRoute` in `Orbit/Navigation.swift`). `app/<id>`, a mini-app on its own, opens only
   with `openurl`; as `-OrbitRoute` it shows the overview.
@@ -198,4 +200,5 @@ phone screenshot build/screen.png
 ## License
 
 [MIT](LICENSE). The app contains [SwiftNIO](https://github.com/apple/swift-nio), [SwiftNIO SSH](https://github.com/apple/swift-nio-ssh),
-[Swift Crypto](https://github.com/apple/swift-crypto) and the Apple packages they use, all under the Apache License 2.0.
+[Swift Crypto](https://github.com/apple/swift-crypto) and the Apple packages they use, all under the Apache License 2.0. Its terminal is
+[libghostty-vt](https://ghostty.org), under the MIT License. The app shows all licences in Settings, "Acknowledgements".
