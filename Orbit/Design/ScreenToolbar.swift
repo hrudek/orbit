@@ -67,23 +67,6 @@ struct MiniAppToolbar<Title: View, Actions: View>: ViewModifier {
     }
 }
 
-struct SheetHomeItems: ToolbarContent {
-    let home: () -> Void
-    let keyboardVisible: Bool
-    @Environment(\.orbitTheme) private var theme
-
-    var body: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            Button("Home", systemImage: "house", action: home)
-                .labelStyle(.iconOnly)
-                .tint(theme.primary)
-            if keyboardVisible {
-                DismissKeyboardButton()
-            }
-        }
-    }
-}
-
 // iOS has no API that tells an iPhone Duo apart: Orbit matches its hardware identifier and the simulator's name.
 enum SystemBar {
     private static let seenKey = "orbit.systemBarSeen"

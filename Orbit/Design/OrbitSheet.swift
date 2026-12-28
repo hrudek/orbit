@@ -48,10 +48,22 @@ struct OrbitSheet<Content: View>: View {
                     }
                 }
         }
+        .horizontalBars()
         .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         .presentationBackground {
             SheetBackdrop(tint: tint)
+        }
+    }
+}
+
+private extension View {
+    /// Keeps the bars at the top and bottom, where the iPhone Duo's outer display would put them beside the content.
+    @ViewBuilder func horizontalBars() -> some View {
+        if #available(iOS 27.1, *) {
+            toolbarVerticalBehavior(.disabled)
+        } else {
+            self
         }
     }
 }

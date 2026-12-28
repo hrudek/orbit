@@ -469,13 +469,10 @@ struct MiniAppComposerSheet: View {
     @Bindable var executor: ExecutorService
     let current: MiniAppManifest?
     let open: (String) -> Void
-    let home: () -> Void
     @State private var request = ""
     @Environment(\.dismiss) private var dismiss
     @Environment(\.orbitTheme) private var theme
-    @Environment(\.orbitSystemColumn) private var hasSystemColumn
     @FocusState private var focused: Bool
-    private let keyboard = KeyboardState.shared
 
     var body: some View {
         OrbitSheet(title: title, tint: composer.original?.tintColor) {
@@ -604,9 +601,6 @@ struct MiniAppComposerSheet: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .confirmationAction) { confirmButton }
-        if hasSystemColumn {
-            SheetHomeItems(home: home, keyboardVisible: keyboard.isVisible)
-        }
     }
 
     @ViewBuilder private var confirmButton: some View {

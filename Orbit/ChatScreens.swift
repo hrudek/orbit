@@ -5,15 +5,12 @@ struct ChatSheet<Builder: View>: View {
     let provider: AIProviderKind
     @Binding var composer: MiniAppComposer?
     let openDataAccess: () -> Void
-    let home: () -> Void
     @ViewBuilder let builder: (MiniAppComposer) -> Builder
     @Environment(\.orbitTheme) private var theme
-    @Environment(\.orbitSystemColumn) private var hasSystemColumn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
     @State private var followsEnd = true
     @State private var hasUnseenReply = false
-    private let keyboard = KeyboardState.shared
 
     var body: some View {
         OrbitSheet(title: "Orbit") {
@@ -74,11 +71,6 @@ struct ChatSheet<Builder: View>: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { inputBar }
-            .toolbar {
-                if hasSystemColumn {
-                    SheetHomeItems(home: home, keyboardVisible: keyboard.isVisible)
-                }
-            }
         }
         .onDisappear { session.cancel() }
         .sheet(item: $composer) { builder($0) }

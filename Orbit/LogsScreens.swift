@@ -6,7 +6,6 @@ import FoundationModels
 struct LogsScreen: View {
     let model: OrbitModel
     let logs: LogsModel
-    let home: () -> Void
     @State private var filter = LogFilter()
     @State private var selection = Set<OrbitLogEntry.ID>()
     @State private var editMode = EditMode.inactive
@@ -20,8 +19,6 @@ struct LogsScreen: View {
     @State private var exportFailure: ExportFailure?
     @Environment(\.openURL) private var openURL
     @Environment(\.orbitTheme) private var theme
-    @Environment(\.orbitSystemColumn) private var hasSystemColumn
-    private let keyboard = KeyboardState.shared
 
     private var filtered: [OrbitLogEntry] { filter.apply(to: logs.entries, now: .now) }
 
@@ -186,9 +183,6 @@ struct LogsScreen: View {
                 Button("Clear Orbit log", systemImage: "trash", role: .destructive) { confirmClear = true }
             }
             .tint(theme.primary)
-        }
-        if hasSystemColumn {
-            SheetHomeItems(home: home, keyboardVisible: keyboard.isVisible)
         }
     }
 
