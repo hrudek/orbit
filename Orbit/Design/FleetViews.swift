@@ -56,22 +56,6 @@ struct FleetTile: View {
     private var isProblem: Bool { status.level == .warning || status.level == .critical }
 }
 
-private struct DevicePicture: View {
-    let machine: FleetMachine
-    let stale: Bool
-
-    var body: some View {
-        let offline = machine.online == false && !stale
-        Image("device-\(machine.kind.rawValue)")
-            .resizable()
-            .interpolation(.high)
-            .scaledToFit()
-            .saturation(offline ? 0.45 : stale ? 0.6 : 1)
-            .opacity(offline ? 0.7 : stale ? 0.75 : 1)
-            .accessibilityHidden(true)
-    }
-}
-
 private extension FleetStatus.Level {
     var symbol: String {
         switch self {

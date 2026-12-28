@@ -171,7 +171,7 @@ phone screenshot build/screen.png
   replaces the installed mini-apps with those of a folder; alone it does nothing. The device sees the host's files
   under `/Volumes/SystemRoot`.
 - Demo data puts invented machines in the Library. `-OrbitDemoFleet stale` makes their report old, `-OrbitDemoFleet none` shows it
-  without machines.
+  without machines, and `-OrbitDemoFleet DIR` shows the report in `DIR/report.json` with the photos in `DIR/pictures/<id>`.
 - The demo's machines have a terminal without a network, each in another state ([docs/terminal.md](docs/terminal.md)).
   `-OrbitDemoTerminal local` gives them real SSH connections instead, with a test key, to try one against a local sshd.
 - `-OrbitRoute` takes the part of an `orbit://` link after the scheme: `overview`, `apps`, `settings`,

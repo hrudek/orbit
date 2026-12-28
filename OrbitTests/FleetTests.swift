@@ -21,7 +21,7 @@ struct FleetReportTests {
     @Test func decodesTheContract() throws {
         let json = try JSONValue.decode(Data(#"""
         {"available": true, "checked": "2026-12-27T21:30:00Z", "machines": [{
-          "id": "studio-laptop", "name": "Studio", "kind": "laptop", "model": "Fieldbook", "os": "Linux",
+          "id": "studio-laptop", "name": "Studio", "kind": "laptop", "model": "Fieldbook", "os": "Linux", "picture": "fieldbook-0123456789ab",
           "online": true, "lastSeen": "2026-12-27T21:30:00.250Z",
           "tailscale": {"state": "on", "version": "1.106.4", "updateAvailable": true}, "ssh": "on",
           "login": {"host": "studio.example.net", "port": 2222, "user": "sam"},
@@ -36,6 +36,7 @@ struct FleetReportTests {
         let laptop = try #require(fleet.machines.first)
         #expect(laptop.name == "Studio")
         #expect(laptop.kind == .laptop)
+        #expect(laptop.picture == "fieldbook-0123456789ab")
         #expect(laptop.online == true)
         #expect(laptop.lastSeen != nil)
         #expect(laptop.tailscale == .init(state: .on, version: "1.106.4", updateAvailable: true))
@@ -411,6 +412,86 @@ struct FleetModelTests {
         #expect(service().credentialID == afterSignIn)
         await first.disconnect()
         #expect(first.credentialID != afterSignIn)
+    }
+}
+
+@MainActor
+@Suite("Fleet pictures")
+struct FleetPictureTests {
+    let store = FleetStore(url: Fixtures.temporaryDirectory().appending(path: "Fleet/current.json"))
+    let bytes = Data("not a real photo".utf8)
+
+    private func shows(_ ids: String...) -> ExecutorToolResult {
+        .value(["available": true, "checked": "2026-12-27T21:30:00Z",
+                "machines": .array(ids.map { ["id": .string("m-" + $0), "picture": .string($0)] })])
+    }
+
+    private var photo: ExecutorToolResult { .value(["available": true, "data": .string(bytes.base64EncodedString())]) }
+
+    private func load(_ model: FleetModel) async {
+        await model.load()
+        await model.loadingPictures?.value
+    }
+
+    @Test(arguments: ["../current.json", "a/b", "A-1", "", ".", String(repeating: "a", count: 81)])
+    func onlyAPlainNameIsAPicture(_ id: String) throws {
+        #expect(try machine(["id": "a", "picture": .string(id)]).picture == nil)
+    }
+
+    @Test func loadsAPictureOnceAndShowsItOffline() async throws {
+        let session = Session(FakeExecutor([shows("one-1", "one-1"), photo, shows("one-1")]))
+        let model = session.model(store)
+        #expect(model.pictures.file("one-1") == nil)
+        await load(model)
+        await load(model)
+        #expect(session.fake.calls.map(\.path) == [FleetModel.tool, FleetPictures.tool, FleetModel.tool])
+        #expect(session.fake.calls[1].input == ["id": "one-1"])
+        #expect(try Data(contentsOf: #require(model.pictures.file("one-1"))) == bytes)
+        #expect(session.model(store).pictures.file("one-1") != nil)
+    }
+
+    @Test func aNewIDReplacesThePicture() async throws {
+        let session = Session(FakeExecutor([shows("one-1"), photo, shows("one-2"), photo]))
+        let model = session.model(store)
+        await load(model)
+        let old = try #require(model.pictures.file("one-1"))
+        await load(model)
+        #expect(model.pictures.file("one-2") != nil)
+        #expect(model.pictures.file("one-1") == nil)
+        #expect(!FileManager.default.fileExists(atPath: old.path))
+    }
+
+    @Test func aMissingPictureKeepsTheReportAndIsTriedAgain() async throws {
+        let session = Session(FakeExecutor([shows("one-1", "two-1"), .value(["available": false]), photo, shows("one-1", "two-1")]))
+        let model = session.model(store)
+        await load(model)
+        #expect(model.pictures.file("one-1") == nil)
+        #expect(model.pictures.file("two-1") != nil)
+        session.fake.failures = [FleetPictures.tool: .network("offline")]
+        await load(model)
+        #expect(!model.failed)
+        #expect(session.fake.calls.last?.input == ["id": "one-1"])
+        #expect(model.pictures.file("two-1") != nil)
+    }
+
+    @Test func signingOutRemovesThePictures() async throws {
+        let session = Session(FakeExecutor([shows("one-1"), photo]))
+        let model = session.model(store)
+        await load(model)
+        let file = try #require(model.pictures.file("one-1"))
+        session.owner = nil
+        await model.load()
+        #expect(model.pictures.file("one-1") == nil)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func aPictureForTheOldAccountIsDropped() async throws {
+        let session = Session(FakeExecutor([shows("one-1"), photo]))
+        let model = session.model(store)
+        await model.load()
+        session.owner = "b"
+        await model.loadingPictures?.value
+        #expect(model.pictures.file("one-1") == nil)
     }
 }
 
