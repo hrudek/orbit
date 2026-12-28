@@ -34,10 +34,11 @@ struct ContentView: View {
     @State private var systemColumnWidth: CGFloat = 0
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @Namespace private var zoom
 
     private var theme: OrbitTheme {
-        OrbitTheme(night: colorScheme == .dark)
+        OrbitTheme(night: colorScheme == .dark, increasedContrast: contrast == .increased)
     }
 
     var body: some View {
@@ -60,23 +61,12 @@ struct ContentView: View {
                 }
                 .onChange(of: innerColumn, initial: true) { _, seen in if seen { SystemBar.columnSeen() } }
         }
-        .environment(\.orbitTheme, theme)
-        .environment(\.orbitSystemColumn, hasSystemColumn)
-        .environment(\.orbitSystemColumnWidth, systemColumnWidth)
-        .tint(theme.accent)
         .environment(\.homeScreenApp, $homeScreenApp)
         .sheet(item: $homeScreenApp) { app in
             HomeScreenSheet(app: app)
         }
         .sheet(item: $widgetPreview) { app in
-            NavigationStack {
-                WidgetGallery(app: app, snapshot: model.actions.snapshot(model.snapshot, for: app))
-                    .toolbar {
-                        Button("Done") { widgetPreview = nil }
-                    }
-            }
-            .environment(\.orbitTheme, theme)
-            .tint(theme.accent)
+            WidgetGallerySheet(app: app, snapshot: model.actions.snapshot(model.snapshot, for: app))
         }
         .sheet(item: $composer) { composer in
             composerSheet(composer) { id in
@@ -97,9 +87,6 @@ struct ContentView: View {
                 }
             }
             .modifier(ExecutorApprovalAlert(executor: model.executor))
-            .environment(\.orbitTheme, theme)
-            .environment(\.orbitSystemColumn, hasSystemColumn)
-            .tint(theme.accent)
         }
         .sheet(isPresented: $buildsShown) {
             BuildsSheet(queue: model.builds,
@@ -124,14 +111,9 @@ struct ContentView: View {
                     openBuilt(id, new: composer.original == nil)
                 }
             }
-            .environment(\.orbitTheme, theme)
-            .tint(theme.accent)
         }
         .sheet(isPresented: $logsShown) {
             LogsScreen(model: model, logs: .shared, home: goHome)
-                .environment(\.orbitTheme, theme)
-                .environment(\.orbitSystemColumn, hasSystemColumn)
-                .tint(theme.accent)
         }
         .sheet(isPresented: $offerDataAccess) {
             PermissionsOnboarding(permissions: model.permissions, changed: model.dataAccessChanged) {
@@ -144,8 +126,6 @@ struct ContentView: View {
                 model.builds.dismiss(build)
                 openBuilt(id, new: build.original == nil)
             }
-            .environment(\.orbitTheme, theme)
-            .tint(theme.accent)
         }
         .modifier(ExecutorApprovalAlert(executor: model.executor))
         .onChange(of: shell) {
@@ -162,14 +142,10 @@ struct ContentView: View {
         }
         .sheet(item: $versionsApp) { app in
             AppVersionsSheet(app: app, executor: model.executor)
-                .environment(\.orbitTheme, theme)
-                .tint(theme.accent)
         }
         .sheet(item: $openMachine) { machine in
             FleetMachineSheet(model: model.fleet, id: machine.id)
                 .navigationTransition(.zoom(sourceID: OrbitZoom.Source(tab: shell.tab, id: OrbitZoom.machine(machine.id)), in: zoom))
-                .environment(\.orbitTheme, theme)
-                .tint(theme.accent)
         }
         .task(id: fleetVisible ? model.executor.credentialID : nil) {
             if fleetVisible { await model.fleet.keepCurrent() }
@@ -179,8 +155,6 @@ struct ContentView: View {
                            searchAppIcons: model.searchAppIcons) { shortcut in
                 try model.saveShortcut(shortcut)
             }
-            .environment(\.orbitTheme, theme)
-            .tint(theme.accent)
         }
         .confirmationDialog("Delete shortcut?", isPresented: Binding { deletingShortcut != nil } set: { if !$0 { deletingShortcut = nil } },
                             titleVisibility: .visible, presenting: deletingShortcut) { shortcut in
@@ -220,6 +194,11 @@ struct ContentView: View {
                 await ScreenshotReadiness.signal()
             }
         }
+        // After the sheets, which take their environment from here.
+        .environment(\.orbitTheme, theme)
+        .environment(\.orbitSystemColumn, hasSystemColumn)
+        .environment(\.orbitSystemColumnWidth, systemColumnWidth)
+        .tint(theme.accent)
     }
 
     private func tabs(display: WallpaperDisplay) -> some View {
@@ -343,8 +322,8 @@ struct ContentView: View {
         return SystemBar.isDuo ? max(inset, 56) : inset
     }
 
-    private func systemColumn(visible: Bool) -> SystemColumnToolbar<EmptyView> {
-        SystemColumnToolbar(visible: visible, canGoBack: canGoBack, back: goBack, home: goHome)
+    private var pageToolbar: PageToolbar {
+        PageToolbar(showsHome: shell.canGoBack, home: goHome)
     }
 
     private func togglePin(_ ref: PinRef) {
@@ -524,19 +503,16 @@ struct ContentView: View {
         case .settings:
             SettingsScreen(wallpaper: $wallpaper, model: model,
                            statuses: Dictionary(uniqueKeysWithValues: SetupArea.allCases.map { ($0, status(of: $0)) }),
-                           version: Bundle.main.marketingVersion, close: goBack, openLogs: { logsShown = true })
-                .modifier(systemColumn(visible: hasSystemColumn))
+                           version: Bundle.main.marketingVersion, openLogs: { logsShown = true })
+                .modifier(pageToolbar)
         case .setup(let area):
-            SettingsPageView(title: area.title, subtitle: status(of: area).text, back: goBack) {
-                detail(for: destination)
-                    .scrollContentBackground(.hidden)
-            }
-            .modifier(systemColumn(visible: hasSystemColumn))
+            QuietPage(title: area.title, subtitle: status(of: area).text) { detail(for: destination) }
+                .modifier(pageToolbar)
         case .aiProvider(let kind):
-            SettingsPageView(title: kind.title, subtitle: AIProviderBadge(kind, model: model).text, back: goBack) {
+            QuietPage(title: kind.title, subtitle: AIProviderBadge(kind, model: model).status.text) {
                 AIProviderScreen(kind: kind, model: model)
             }
-            .modifier(systemColumn(visible: hasSystemColumn))
+                .modifier(pageToolbar)
         case .miniApp(let id):
             detail(for: destination)
                 .navigationTransition(.zoom(sourceID: OrbitZoom.Source(tab: tab, id: OrbitZoom.miniApp(id)), in: zoom))
@@ -567,15 +543,15 @@ struct ContentView: View {
                     }
                 }
             } else {
-                OrbitWindow(title: "Not found", icon: .system("circle.hexagongrid"), close: goBack) {
+                QuietPage(title: "Not found") {
                     ContentUnavailableView {
                         Label("This app no longer exists", systemImage: "circle.hexagongrid")
                     } actions: {
                         Button("Show Apps") { navigate(.apps) }
-                            .buttonStyle(.borderedProminent)
+                            .orbitProminent()
                     }
                 }
-                .modifier(systemColumn(visible: hasSystemColumn))
+                .modifier(pageToolbar)
             }
         case .setup(.health):
             HealthScreen(state: model.health.state, status: status(of: .health), recordsRequested: model.health.recordsRequested,
@@ -600,35 +576,35 @@ struct ContentView: View {
         switch area {
         case .health:
             switch model.health.state {
-            case .unavailable: SetupStatus("Not available", .secondary)
-            case .notRequested: SetupStatus("Allow", .orange)
-            case .requested: SetupStatus("Requested", .green)
+            case .unavailable: SetupStatus("Not available", .plain)
+            case .notRequested: SetupStatus("Allow", .warning)
+            case .requested: SetupStatus("Requested", .ok)
             }
         case .widgets:
             model.miniApps.contains { !$0.widgets.families.isEmpty }
-                ? SetupStatus("Ready", .green)
-                : SetupStatus("No widgets", .secondary)
+                ? SetupStatus("Ready", .ok)
+                : SetupStatus("No widgets", .plain)
         case .watch:
             switch model.watch.state {
-            case .checking: SetupStatus("Checking", .secondary)
-            case .unsupported: SetupStatus("Not available", .secondary)
-            case .notPaired: SetupStatus("No watch", .secondary)
-            case .appMissing: SetupStatus("Not installed", .orange)
-            case .connected: SetupStatus("Connected", .green)
+            case .checking: SetupStatus("Checking", .plain)
+            case .unsupported: SetupStatus("Not available", .plain)
+            case .notPaired: SetupStatus("No watch", .plain)
+            case .appMissing: SetupStatus("Not installed", .warning)
+            case .connected: SetupStatus("Connected", .ok)
             }
         case .permissions:
             model.permissions.status
         case .ai:
             switch model.aiProvider {
-            case .appleIntelligence: SetupStatus("Apple Intelligence", .green)
-            case .some: SetupStatus("Ready", .green)
-            case nil: SetupStatus(model.aiSettings.provider == .appleIntelligence ? "Not available" : "No key", .orange)
+            case .appleIntelligence: SetupStatus("Apple Intelligence", .ok)
+            case .some: SetupStatus("Ready", .ok)
+            case nil: SetupStatus(model.aiSettings.provider == .appleIntelligence ? "Not available" : "No key", .warning)
             }
         case .executor:
-            model.executor.needsSignIn ? SetupStatus("Sign in again", .orange)
-                : !model.executor.isConnected ? SetupStatus("Not connected", .secondary)
-                : model.executor.lastSync.map { SetupStatus("Synced \($0.formatted(date: .omitted, time: .shortened))", .green) }
-                ?? SetupStatus("Connected", .green)
+            model.executor.needsSignIn ? SetupStatus("Sign in again", .warning)
+                : !model.executor.isConnected ? SetupStatus("Not connected", .plain)
+                : model.executor.lastSync.map { SetupStatus("Synced \($0.formatted(date: .omitted, time: .shortened))", .ok) }
+                ?? SetupStatus("Connected", .ok)
         }
     }
 
@@ -716,9 +692,6 @@ struct ContentView: View {
         MiniAppComposerSheet(composer: composer, provider: model.aiProvider ?? model.aiSettings.provider,
                              executor: model.executor, current: composer.original.flatMap { model.manifest(id: $0.id) },
                              open: open, home: goHome)
-            .environment(\.orbitTheme, theme)
-            .environment(\.orbitSystemColumn, hasSystemColumn)
-            .tint(theme.accent)
     }
 
     private func deleteMessage(for app: MiniAppManifest) -> String {

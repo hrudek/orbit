@@ -7,7 +7,6 @@ struct ChatSheet<Builder: View>: View {
     let openDataAccess: () -> Void
     let home: () -> Void
     @ViewBuilder let builder: (MiniAppComposer) -> Builder
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.orbitTheme) private var theme
     @Environment(\.orbitSystemColumn) private var hasSystemColumn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -17,7 +16,7 @@ struct ChatSheet<Builder: View>: View {
     private let keyboard = KeyboardState.shared
 
     var body: some View {
-        NavigationStack {
+        OrbitSheet(title: "Orbit") {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
@@ -66,7 +65,7 @@ struct ChatSheet<Builder: View>: View {
                                 .foregroundStyle(theme.primary)
                                 .padding(.horizontal, OrbitSpacing.s)
                                 .frame(height: OrbitSpacing.smallControl)
-                                .orbitSurface(.panel, in: Capsule())
+                                .orbitGlass(.regular.interactive(), in: Capsule())
                                 .orbitHitTarget()
                         }
                         .buttonStyle(.plain)
@@ -75,19 +74,11 @@ struct ChatSheet<Builder: View>: View {
                 }
             }
             .safeAreaInset(edge: .bottom) { inputBar }
-            .navigationTitle("Orbit")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
-                }
                 if hasSystemColumn {
                     SheetHomeItems(home: home, keyboardVisible: keyboard.isVisible)
                 }
             }
-        }
-        .presentationBackground {
-            Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
         }
         .onDisappear { session.cancel() }
         .sheet(item: $composer) { builder($0) }
@@ -142,7 +133,7 @@ struct ChatSheet<Builder: View>: View {
         }
         .padding(.leading, OrbitSpacing.m)
         .padding(.trailing, OrbitSpacing.xxs)
-        .orbitSurface(.field, radius: 24)
+        .orbitGlass(.regular.tint(theme.fieldFill).interactive(), radius: 24)
         .padding(.horizontal)
         .padding(.bottom, 8)
     }
@@ -201,7 +192,7 @@ private struct ChatMessageRow: View {
                 if !message.missingAccess.isEmpty {
                     Button("Open Data Access", systemImage: "hand.raised.fill", action: openDataAccess)
                         .font(.footnote)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.glass)
                 }
                 card
                 if message.failed, let question {
@@ -231,7 +222,7 @@ private struct ChatMessageRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             if message.failed {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(OrbitTone.warning)
             }
             Text(message.text)
                 .font(.body)
@@ -240,7 +231,7 @@ private struct ChatMessageRow: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .orbitSurface(.row, radius: theme.messageRadius)
+        .orbitPanel(radius: theme.messageRadius)
         .padding(.trailing, 32)
     }
 
@@ -249,22 +240,22 @@ private struct ChatMessageRow: View {
         case .confirmDelete(let app):
             CardButtons {
                 Button("Delete", role: .destructive) { session.confirmDelete(in: message) }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
+                    .orbitProminent()
+                    .tint(theme.critical)
                     .accessibilityLabel("Delete \(app.name)")
             } cancel: { cancel }
         case .confirmDeleteShortcut(let shortcut):
             CardButtons {
                 Button("Delete", role: .destructive) { session.confirmDelete(in: message) }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
+                    .orbitProminent()
+                    .tint(theme.critical)
                     .accessibilityLabel("Delete the shortcut \(shortcut.name)")
             } cancel: { cancel }
         case .choose(_, let apps):
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(apps) { app in
                     Button(app.name) { session.choose(app, in: message) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.glass)
                 }
                 Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
                     .buttonStyle(.borderless)
@@ -272,7 +263,7 @@ private struct ChatMessageRow: View {
         case .confirmExecutor(let confirmation):
             CardButtons {
                 Button("Run \(confirmation.tool)") { session.confirmExecutor(in: message) }
-                    .buttonStyle(.borderedProminent)
+                    .orbitProminent()
             } cancel: { cancel }
         case .chooseAppIcon(_, let apps):
             VStack(alignment: .leading, spacing: 8) {
@@ -280,7 +271,7 @@ private struct ChatMessageRow: View {
                     Button { session.chooseAppIcon(app, in: message) } label: {
                         AppStoreResultRow(letter: AppStoreIcon.letter(index), app: app)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.glass)
                 }
                 Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
                     .buttonStyle(.borderless)
@@ -288,7 +279,7 @@ private struct ChatMessageRow: View {
         case .confirmFallback(let shortcut, _):
             CardButtons {
                 Button("Add shortcut “\(shortcut.name)”") { session.confirmFallback(in: message) }
-                    .buttonStyle(.borderedProminent)
+                    .orbitProminent()
             } cancel: { cancel }
         case nil:
             EmptyView()
@@ -297,7 +288,7 @@ private struct ChatMessageRow: View {
 
     private var cancel: some View {
         Button("Cancel", role: .cancel) { session.cancelCard(in: message) }
-            .buttonStyle(.bordered)
+            .buttonStyle(.glass)
     }
 }
 

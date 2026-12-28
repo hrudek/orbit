@@ -39,7 +39,6 @@ struct PinConfirmation: View {
     let dismiss: () -> Void
     @Environment(\.orbitTheme) private var theme
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         OrbitIsland(text: note.text) {
@@ -47,7 +46,7 @@ struct PinConfirmation: View {
         }
         .frame(maxWidth: 320)
         .allowsHitTesting(false)
-        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+        .risingTransition()
         .task(id: note.id) {
             if voiceOver { AccessibilityNotification.Announcement(note.text).post() }
             try? await Task.sleep(for: .seconds(voiceOver ? OrbitMotion.toastAccessible : OrbitMotion.toast))

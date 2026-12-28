@@ -12,8 +12,7 @@ struct ExecutorScreen: View {
         OrbitList {
             Section {
                 LabeledContent("Status") {
-                    Text(statusText)
-                        .foregroundStyle(executor.needsSignIn ? Color.orange : executor.isConnected ? Color.green : Color.secondary)
+                    StatusDot(SetupStatus(statusText, executor.needsSignIn ? .warning : executor.isConnected ? .ok : .plain))
                 }
                 if let organization = executor.account?.organization {
                     LabeledContent("Organization", value: organization)
@@ -22,8 +21,7 @@ struct ExecutorScreen: View {
                     LabeledContent("Approvals", value: approvals)
                 }
                 if let error = executor.lastError, error != executor.detectionFailure {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                    OrbitNote(text: error, tone: .critical)
                 }
             } footer: {
                 Text("Orbit gets your apps from Executor (from its Orbit app) and hands complex apps to a coding agent. The sign-in stays in this iPhone’s keychain.")
@@ -34,7 +32,6 @@ struct ExecutorScreen: View {
                 signInSections
             }
         }
-        .navigationTitle("Executor")
         .refreshable { await executor.sync() }
         .task { await executor.refreshAccount() }
         .confirmationDialog("Disconnect from Executor?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
@@ -52,8 +49,7 @@ struct ExecutorScreen: View {
                 ForEach(CodingAgent.allCases) { Text($0.title).tag($0) }
             }
             if let failure = executor.detectionFailure, !executor.isDetecting {
-                Label("Couldn’t check for coding agents. \(failure)", systemImage: "wifi.exclamationmark")
-                    .foregroundStyle(.secondary)
+                OrbitNote(text: "Couldn’t check for coding agents. \(failure)", symbol: "wifi.exclamationmark", tone: .plain)
             }
         } header: {
             Text("Coding agent")
@@ -135,7 +131,7 @@ struct ExecutorScreen: View {
                     } label: {
                         Text(issues.count == 1 ? "1 issue needs attention" : "\(issues.count) issues need attention")
                             .font(.footnote)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(OrbitTone.warning)
                     }
                 }
             }
@@ -205,7 +201,7 @@ private struct DraftRow: View {
                 if working {
                     ProgressView()
                 } else {
-                    OrbitBadge(text: badge, color: .orange)
+                    OrbitBadge(text: badge, tone: .warning)
                 }
             }
             if let detail = failure ?? draft.lastError {
@@ -218,7 +214,7 @@ private struct DraftRow: View {
                     Button(executor.isUnbound(draft) ? "Save" : "Try again") { retry() }
                         .orbitHitTarget()
                 }
-                Button(executor.isUnbound(draft) ? "Verwerfen" : "Discard", role: .destructive) { executor.discardDraft(draft.id) }
+                Button("Discard", role: .destructive) { executor.discardDraft(draft.id) }
                     .orbitHitTarget()
             }
             .buttonStyle(.borderless)
@@ -261,10 +257,11 @@ struct AppVersionsSheet: View {
     @State private var confirming: ExecutorAppVersion?
     @State private var working = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.orbitTheme) private var theme
 
     var body: some View {
-        NavigationStack {
-            List {
+        OrbitSheet(title: "Versions of \(app.name)", tint: app.tintColor) {
+            OrbitList {
                 if let failure {
                     Text(failure)
                         .foregroundStyle(.secondary)
@@ -273,29 +270,26 @@ struct AppVersionsSheet: View {
                     ForEach(versions, id: \.id) { version in
                         Button { confirming = version } label: {
                             HStack {
-                                VStack(alignment: .leading) {
+                                VStack(alignment: .leading, spacing: 1) {
                                     Text(version.createdAt)
+                                        .foregroundStyle(theme.primary)
                                     Text(version.id)
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(theme.secondary)
                                 }
                                 Spacer()
                                 if version.id == executor.installedVersion(of: app.id) {
                                     Image(systemName: "checkmark")
+                                        .foregroundStyle(.tint)
                                 }
                             }
+                            .contentShape(.rect)
                         }
+                        .buttonStyle(.plain)
                         .disabled(working || version.id == executor.installedVersion(of: app.id))
                     }
                 } else if failure == nil {
                     ProgressView()
-                }
-            }
-            .navigationTitle("Versions of \(app.name)")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
                 }
             }
             .confirmationDialog("Use this version?", isPresented: Binding { confirming != nil } set: { if !$0 { confirming = nil } },
@@ -347,7 +341,7 @@ private struct CodingAgentSection: View {
                 if executor.isDetecting && discovery.accountID(agent) == nil {
                     ExecutorScreen.checking("Checking…")
                 } else {
-                    Text(status).foregroundStyle(discovery.isReady(agent) ? Color.green : Color.secondary)
+                    StatusDot(SetupStatus(status, discovery.isReady(agent) ? .ok : .plain))
                 }
             }
             if discovery.accounts(agent).count > 1 {
@@ -361,11 +355,9 @@ private struct CodingAgentSection: View {
             case .testing?:
                 ExecutorScreen.checking("Testing…")
             case .works?:
-                Label("\(agent.title) answered.", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                OrbitNote(text: "\(agent.title) answered.", symbol: "checkmark.circle.fill", tone: .ok)
             case .failed(let message)?:
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
+                OrbitNote(text: message, tone: .critical)
             case nil:
                 EmptyView()
             }

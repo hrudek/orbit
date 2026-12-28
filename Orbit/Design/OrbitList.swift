@@ -1,13 +1,15 @@
 import SwiftUI
 
-struct OrbitList<Content: View>: View {
+/// The grouped rows of settings and sheets, on quiet panels.
+struct OrbitList<Selection: Hashable, Content: View>: View {
+    var selection: Binding<Set<Selection>>?
     @ViewBuilder var content: Content
     @Environment(\.orbitTheme) private var theme
     @Environment(\.orbitListHeading) private var heading
 
     var body: some View {
         GeometryReader { proxy in
-            List {
+            List(selection: selection) {
                 if let heading {
                     Section {
                         heading
@@ -18,10 +20,12 @@ struct OrbitList<Content: View>: View {
                     .listSectionSpacing(0)
                 }
                 Group { content }
+                    .labelStyle(OrbitRowLabelStyle())
                     .listRowBackground(theme.rowFill)
                     .listRowSeparatorTint(theme.primary.opacity(theme.night ? 0.1 : 0.08))
             }
             .environment(\.orbitListHeading, nil)
+            .environment(\.defaultMinListRowHeight, 50)
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .contentMargins(.leading, Self.margin + proxy.safeAreaInsets.leading, for: .scrollContent)
@@ -33,8 +37,14 @@ struct OrbitList<Content: View>: View {
         }
     }
 
-    static var margin: CGFloat { 16 }
-    static var topMargin: CGFloat { 4 }
+    private static var margin: CGFloat { OrbitSpacing.m }
+    private static var topMargin: CGFloat { OrbitSpacing.xxs }
+}
+
+extension OrbitList where Selection == Never {
+    init(@ViewBuilder content: () -> Content) {
+        self.init(selection: nil, content: content)
+    }
 }
 
 extension EnvironmentValues {
@@ -47,56 +57,81 @@ struct OrbitSettingsRow<Trailing: View>: View {
     var detail: String?
     @ViewBuilder var trailing: Trailing
     @Environment(\.orbitTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 12) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: OrbitSpacing.xxs))
+            : AnyLayout(HStackLayout(spacing: OrbitSpacing.xs))
+        HStack(spacing: OrbitSpacing.s) {
             OrbitSymbolTile(symbol: symbol)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .foregroundStyle(theme.primary)
-                if let detail {
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(theme.secondary)
-                        .lineLimit(2)
+            layout {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .foregroundStyle(theme.primary)
+                    if let detail {
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(theme.secondary)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                trailing
+                    .layoutPriority(1)
             }
-            .layoutPriority(1)
-            Spacer(minLength: 8)
-            trailing
-                .lineLimit(1)
         }
-        .padding(.vertical, 2)
         .contentShape(.rect)
+    }
+}
+
+extension OrbitSettingsRow where Trailing == EmptyView {
+    init(title: String, symbol: String, detail: String? = nil) {
+        self.init(title: title, symbol: symbol, detail: detail) { EmptyView() }
     }
 }
 
 struct OrbitSymbolTile: View {
     let symbol: String
-    var size: CGFloat = 30
-    @Environment(\.orbitTheme) private var theme
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: size * 0.5, weight: .semibold))
-            .foregroundStyle(theme.accent)
+            .modifier(SymbolTile())
+    }
+}
+
+private struct SymbolTile: ViewModifier {
+    @Environment(\.orbitTheme) private var theme
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 34
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: size * 0.48, weight: .medium))
+            .foregroundStyle(theme.primary)
             .frame(width: size, height: size)
-            .background(theme.accent.opacity(theme.night ? 0.2 : 0.13),
-                        in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+            .background(theme.primary.opacity(0.09), in: .rect(cornerRadius: size * 0.27, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Puts the symbol of every label in a list on a tile.
+private struct OrbitRowLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: OrbitSpacing.s) {
+            configuration.icon.modifier(SymbolTile())
+            configuration.title
+        }
     }
 }
 
 struct OrbitBadge: View {
     let text: String
-    let color: Color
+    let tone: OrbitTone
 
     var body: some View {
         Text(text)
             .font(.caption.weight(.medium))
-            .foregroundStyle(color)
+            .foregroundStyle(tone)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(color.opacity(0.15), in: Capsule())
+            .background(tone.opacity(0.15), in: Capsule())
     }
 }

@@ -2,7 +2,6 @@ import SwiftUI
 
 struct AIProvidersScreen: View {
     static let onDeviceHint = "Apple Intelligence runs on this device – free and private, but meant for simple apps. Add an API key for more complex apps."
-    static let footer = "New apps and changes are made with the default provider. Without an API key, Apple Intelligence steps in when it is available."
 
     static var ordered: [AIProviderKind] {
         let known: [AIProviderKind] = [.anthropic, .chatgpt, .deepseek]
@@ -16,14 +15,13 @@ struct AIProvidersScreen: View {
             Section {
                 ForEach(Self.ordered) { AIProviderRow(kind: $0, model: model) }
             } footer: {
-                Text(Self.footer)
+                Text("New apps and changes are made with the default provider. Without an API key, Apple Intelligence steps in when it is available.")
             }
             Section {
             } footer: {
                 Text("Keys stay in this iPhone’s Keychain: they are not synced and not shared with widgets. Orbit sends your request straight to the provider.")
             }
         }
-        .navigationTitle("AI Providers")
     }
 }
 
@@ -37,7 +35,7 @@ struct AIProviderRow: View {
         NavigationLink(value: OrbitDestination.aiProvider(kind)) {
             OrbitSettingsRow(title: kind.title, symbol: kind.symbol, detail: isDefault ? "Default" : nil) {
                 if let badge {
-                    OrbitBadge(text: badge.text, color: badge.color)
+                    StatusDot(badge.status)
                 }
             }
         }
@@ -54,11 +52,11 @@ struct AIProviderRow: View {
 
 @MainActor
 struct AIProviderBadge {
-    let text: String
-    let color: Color
+    let status: SetupStatus
 
     init(_ kind: AIProviderKind, model: OrbitModel) {
         let ready: Bool
+        let text: String
         switch kind {
         case .appleIntelligence:
             ready = model.onDeviceAvailability == .available
@@ -70,7 +68,7 @@ struct AIProviderBadge {
             ready = model.apiKeys.maskedKey(for: kind) != nil
             text = ready ? "API key set" : "Not set up"
         }
-        color = ready ? Color.green : model.aiSettings.provider == kind ? Color.red : Color.secondary
+        status = SetupStatus(text, ready ? .ok : model.aiSettings.provider == kind ? .critical : .plain)
     }
 }
 
@@ -101,7 +99,6 @@ struct AIProviderScreen: View {
     @State private var modelError: String?
     @State private var isDefault = false
     @State private var confirmingDeleteKey = false
-    @Environment(\.orbitTheme) private var theme
 
     enum TestState: Equatable {
         case idle, running, passed
@@ -145,7 +142,6 @@ struct AIProviderScreen: View {
                 }
             }
         }
-        .navigationTitle(kind.title)
         .onAppear {
             isDefault = model.aiSettings.provider == kind
             guard kind != .appleIntelligence else { return }
@@ -164,8 +160,7 @@ struct AIProviderScreen: View {
         Section {
             let availability = model.onDeviceAvailability
             LabeledContent("Status") {
-                Text(availability == .available ? "Available" : "Not available")
-                    .foregroundStyle(availability == .available ? Color.green : Color.orange)
+                StatusDot(availability == .available ? SetupStatus("Available", .ok) : SetupStatus("Not available", .warning))
             }
             if let reason = availability.reason {
                 Text(reason).foregroundStyle(.secondary)
@@ -186,7 +181,7 @@ struct AIProviderScreen: View {
                 keyRows
             }
             if let message {
-                Text(message).foregroundStyle(.red)
+                OrbitNote(text: message, tone: .critical)
             }
         } header: {
             Text(kind == .chatgpt ? "Account" : "API key")
@@ -204,8 +199,8 @@ struct AIProviderScreen: View {
             switch test {
             case .idle: EmptyView()
             case .running: ProgressView()
-            case .passed: Label("Connection works", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-            case .failed(let reason): Label(reason, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            case .passed: OrbitNote(text: "Connection works", symbol: "checkmark.circle.fill", tone: .ok)
+            case .failed(let reason): OrbitNote(text: reason, tone: .critical)
             }
         }
     }
@@ -213,8 +208,7 @@ struct AIProviderScreen: View {
     private var defaultSection: some View {
         Section {
             if isDefault {
-                Label("Default provider", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(theme.accent)
+                OrbitNote(text: "Default provider", symbol: "checkmark.circle.fill", tone: .accent)
             } else {
                 Button("Make default", systemImage: "star", action: makeDefault)
             }
@@ -232,7 +226,7 @@ struct AIProviderScreen: View {
     @ViewBuilder private var keyRows: some View {
         LabeledContent("API key") {
             Text(masked ?? "Not set")
-                .foregroundStyle(masked == nil ? Color.orange : Color.secondary)
+                .foregroundStyle(masked == nil ? OrbitTone.warning : .plain)
         }
         SecureField(masked == nil ? "Paste key" : "Paste new key", text: $newKey)
             .textInputAutocapitalization(.never)
@@ -267,7 +261,7 @@ struct AIProviderScreen: View {
             if loadingModels {
                 ProgressView()
             } else if let modelError {
-                Label(modelError, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                OrbitNote(text: modelError)
             } else if let fetched {
                 Text("Updated \(fetched.formatted(date: .abbreviated, time: .shortened))")
                     .font(.footnote)
@@ -416,7 +410,7 @@ private struct ChatGPTSignInRows: View {
             case .idle, .failed:
                 Button("Sign in with ChatGPT", systemImage: "person.crop.circle.badge.checkmark", action: start)
                 if case .failed(let reason) = phase {
-                    Label(reason, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    OrbitNote(text: reason, tone: .critical)
                 }
             case .requesting:
                 ProgressView()
@@ -484,15 +478,8 @@ struct MiniAppComposerSheet: View {
     private let keyboard = KeyboardState.shared
 
     var body: some View {
-        NavigationStack {
-            content
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { toolbar }
-                .scrollContentBackground(.hidden)
-        }
-        .presentationBackground {
-            Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
+        OrbitSheet(title: title, tint: composer.original?.tintColor, closeEdge: prompting ? .leading : .trailing) {
+            content.toolbar { toolbar }
         }
         .onChange(of: composer.phase, initial: true) { _, phase in
             if phase == .generating {
@@ -508,6 +495,8 @@ struct MiniAppComposerSheet: View {
         composer.original.map { "Edit \($0.name)" } ?? "New app"
     }
 
+    private var prompting: Bool { composer.phase == .prompting }
+
     private var staleWarning: String? {
         guard let original = composer.original, current != original else { return nil }
         return current == nil
@@ -518,10 +507,9 @@ struct MiniAppComposerSheet: View {
     @ViewBuilder private var content: some View {
         switch composer.phase {
         case .prompting:
-            Form {
+            OrbitList {
                 if let staleWarning {
-                    Label(staleWarning, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                    OrbitNote(text: staleWarning)
                 }
                 Section {
                     TextField(composer.original == nil
@@ -559,6 +547,9 @@ struct MiniAppComposerSheet: View {
                             .foregroundStyle(theme.secondary)
                     }
                     BuildSteps(state: composer.build?.state ?? .queued)
+                        .padding(OrbitSpacing.m)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .orbitPanel(radius: theme.panelRadius)
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 10) { generatingActions }
                         VStack(alignment: .leading, spacing: OrbitSpacing.xs) { generatingActions }
@@ -580,9 +571,9 @@ struct MiniAppComposerSheet: View {
             } actions: {
                 HStack {
                     Button("Edit request") { composer.back() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.glass)
                     Button("Retry", systemImage: "arrow.clockwise") { composer.retry() }
-                        .buttonStyle(.borderedProminent)
+                        .orbitProminent()
                         .disabled(!composer.canSubmit)
                 }
             }
@@ -593,7 +584,7 @@ struct MiniAppComposerSheet: View {
                 Text(missing.message)
             } actions: {
                 Button("Back") { composer.back() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.glass)
             }
         }
     }
@@ -603,9 +594,9 @@ struct MiniAppComposerSheet: View {
             composer.continueInBackground()
             dismiss()
         }
-        .buttonStyle(.borderedProminent)
+        .orbitProminent()
         Button("Cancel build", role: .destructive) { composer.cancel() }
-            .buttonStyle(.bordered)
+            .buttonStyle(.glass)
     }
 
     private var generatingHeadline: String {
@@ -614,15 +605,10 @@ struct MiniAppComposerSheet: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) { cancelButton }
         ToolbarItem(placement: .confirmationAction) { confirmButton }
         if hasSystemColumn {
             SheetHomeItems(home: home, keyboardVisible: keyboard.isVisible)
         }
-    }
-
-    @ViewBuilder private var cancelButton: some View {
-        Button(composer.phase == .generating ? "Close" : "Cancel") { dismiss() }
     }
 
     @ViewBuilder private var confirmButton: some View {

@@ -54,7 +54,7 @@ enum PromptRouter {
     static func intent(of prompt: String, apps: [MiniAppRef], shortcuts: [MiniAppRef] = []) -> PromptIntent {
         let words = PromptWords(prompt)
         guard !words.all.isEmpty else { return .answer }
-        if let command = ShortcutRouter.command(in: prompt) { return .shortcut(command) }
+        if let command = ShortcutRouter.command(in: prompt, known: apps + shortcuts) { return .shortcut(command) }
         if let action = managementAction(in: words) {
             let rest = action.verbIndex < 0 ? Array(words.all.dropLast()) : Array(words.all.dropFirst(action.verbIndex + 1))
             if namesServiceItem(rest) && !namesApp(rest) { return .answer }

@@ -28,6 +28,7 @@ struct ShortcutEditor: View {
     @State private var search = ""
     @State private var saveError: String?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.orbitTheme) private var theme
 
     static let colors: [MiniAppColor] = [MiniAppColor.Name.blue, .indigo, .purple, .pink, .red, .orange, .yellow, .green, .mint,
                                          .teal, .cyan, .brown, .gray].map(MiniAppColor.named)
@@ -62,20 +63,15 @@ struct ShortcutEditor: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
+        OrbitSheet(title: original == nil ? "Add Shortcut" : "Edit Shortcut", closeEdge: .leading) {
+            OrbitList {
                 if original == nil {
                     catalog
                 }
                 opens
                 look
             }
-            .navigationTitle(original == nil ? "Add Shortcut" : "Edit Shortcut")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: commit)
                         .disabled(draft == nil)
@@ -111,18 +107,21 @@ struct ShortcutEditor: View {
                                      artwork: entry.appStoreID.map(Artwork.appStore))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.name)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(theme.primary)
                             Text(status(of: entry))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(theme.secondary)
                         }
                         Spacer(minLength: 0)
                         if catalogID == entry.id {
                             Image(systemName: "checkmark")
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(.tint)
                         }
                     }
+                    .contentShape(.rect)
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(catalogID == entry.id ? .isSelected : [])
             }
         } header: {
             Text("Known apps")
@@ -151,7 +150,7 @@ struct ShortcutEditor: View {
         } header: {
             Text("Opens")
         } footer: {
-            if let missing { Text(missing).foregroundStyle(.orange) }
+            if let missing { Text(missing).foregroundStyle(OrbitTone.warning) }
             switch kind {
             case .link:
                 Text("An app’s URL scheme such as spotify:// or a web link. If the app isn’t installed or the link is wrong, Orbit says so when you open it.")
@@ -287,8 +286,8 @@ struct AppIconSearch: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            List {
+        OrbitSheet(title: "App Store Icon") {
+            OrbitList {
                 Section {
                     TextField("App name", text: $query)
                         .autocorrectionDisabled()
@@ -313,8 +312,9 @@ struct AppIconSearch: View {
                             dismiss()
                         } label: {
                             AppStoreResultRow(app: app)
+                                .contentShape(.rect)
                         }
-                        .foregroundStyle(.primary)
+                        .buttonStyle(.plain)
                     }
                 } footer: {
                     Text("Searches the App Store for the name above. Pick the app whose icon this shortcut shows.")
@@ -324,13 +324,6 @@ struct AppIconSearch: View {
                         choose(nil)
                         dismiss()
                     }
-                }
-            }
-            .navigationTitle("App Store Icon")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
                 }
             }
             .onAppear(perform: run)

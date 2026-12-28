@@ -6,6 +6,7 @@ extension EnvironmentValues {
 
 struct MiniAppActionPrompts: ViewModifier {
     @Environment(\.orbitCovered) private var covered
+    @Environment(\.orbitTheme) private var theme
     @Bindable var runner: ActionRunner
 
     func body(content: Content) -> some View {
@@ -15,7 +16,6 @@ struct MiniAppActionPrompts: ViewModifier {
                     request.reply(allowed)
                     runner.grantRequest = nil
                 }
-                .presentationDetents([.medium, .large])
             }
             .confirmationDialog(runner.confirmation?.title ?? "", isPresented: Binding {
                 !covered && runner.confirmation != nil
@@ -40,12 +40,12 @@ struct MiniAppActionPrompts: ViewModifier {
                 if let banner = runner.banner {
                     Label(banner.text, systemImage: banner.success ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(banner.success ? Color.primary : Color.orange)
+                        .foregroundStyle(banner.success ? theme.primary : theme.warning)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
-                        .background(.regularMaterial, in: .capsule)
+                        .orbitGlass(in: Capsule())
                         .padding(.bottom, 24)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .risingTransition()
                         .id(banner.id)
                 }
             }
@@ -56,21 +56,21 @@ struct MiniAppActionPrompts: ViewModifier {
 struct ActionGrantSheet: View {
     let request: ActionRunner.GrantRequest
     let answer: (Bool) -> Void
+    @Environment(\.orbitTheme) private var theme
 
     private var categories: [ActionCategory] {
         ActionCategory.allCases.filter { request.actions[$0] != nil }
     }
 
     var body: some View {
-        NavigationStack {
-            List {
+        OrbitSheet(title: "Allow Actions", tint: request.app.tintColor, detents: [.fraction(0.8), .large], close: { answer(false) }) {
+            OrbitList {
                 Section {
                     Label {
                         Text("“\(request.app.name)” wants to:")
                             .font(.headline)
                     } icon: {
                         Image(systemName: request.app.symbol)
-                            .foregroundStyle(request.app.tintColor)
                     }
                 }
                 ForEach(categories, id: \.self) { category in
@@ -78,7 +78,7 @@ struct ActionGrantSheet: View {
                     Section {
                         ForEach(request.actions[category] ?? []) { grant in
                             Label(grant.text, systemImage: grant.spec.destructive ? "trash" : "checkmark")
-                                .foregroundStyle(grant.spec.destructive ? Color.red : Color.primary)
+                                .foregroundStyle(grant.spec.destructive ? theme.critical : theme.primary)
                         }
                     } header: {
                         Label(info.title, systemImage: info.symbol)
@@ -92,19 +92,14 @@ struct ActionGrantSheet: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("Allow Actions")
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 10) {
+            .safeAreaBar(edge: .bottom) {
+                SheetActions {
                     Button { answer(true) } label: {
                         Text("Allow").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                } secondary: {
                     Button("Don’t Allow") { answer(false) }
                 }
-                .padding()
-                .background(.bar)
             }
         }
         .onDisappear { answer(false) }
@@ -148,11 +143,10 @@ struct MiniAppGrantsList: View {
 struct MiniAppGrantsSheet: View {
     let app: MiniAppManifest
     let runner: ActionRunner
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            List {
+        OrbitSheet(title: "Action Permissions", tint: app.tintColor, detents: [.medium, .large]) {
+            OrbitList {
                 Section {
                     MiniAppGrantsList(appID: app.id, appName: app.name, runner: runner)
                 } footer: {
@@ -165,11 +159,6 @@ struct MiniAppGrantsSheet: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-            }
-            .navigationTitle("Action Permissions")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                Button("Done") { dismiss() }
             }
         }
     }

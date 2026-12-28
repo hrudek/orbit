@@ -15,7 +15,7 @@ struct BuildPill: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Shows your app builds")
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .risingTransition()
         }
     }
 
@@ -29,11 +29,11 @@ struct BuildPill: View {
     @ViewBuilder private func icon(for build: MiniAppBuild) -> some View {
         switch build.state {
         case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.ok)
-        case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(OrbitTone.warning)
         case .paused: Image(systemName: "pause.circle").foregroundStyle(theme.secondary)
         case .queued: Image(systemName: "clock").foregroundStyle(theme.secondary)
         case .handedOff where build.waitsForAnswer:
-            Image(systemName: "bubble.left.and.exclamationmark.bubble.right").foregroundStyle(.orange)
+            Image(systemName: "bubble.left.and.exclamationmark.bubble.right").foregroundStyle(OrbitTone.warning)
                 .accessibilityLabel("\(build.agentName) is waiting for an answer")
         default:
             Image(systemName: BuildStatusText.symbol(for: build.route))
@@ -98,7 +98,7 @@ struct InstantPill: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("Shows the chat")
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .risingTransition()
         .sensoryFeedback(.success, trigger: result.id)
         .task(id: result.id) {
             if voiceOver { AccessibilityNotification.Announcement(result.text).post() }
@@ -119,7 +119,7 @@ struct WorkingPill: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("Shows the chat")
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .risingTransition()
     }
 }
 
@@ -131,15 +131,15 @@ struct BuildsSheet<Builder: View>: View {
     let openDataAccess: () -> Void
     @ViewBuilder let builder: (MiniAppComposer) -> Builder
     @State private var agentStatus: MiniAppBuild?
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.orbitTheme) private var theme
 
     var body: some View {
-        NavigationStack {
-            List {
+        OrbitSheet(title: "Builds", detents: [.medium, .large]) {
+            OrbitList {
                 if queue.background.isEmpty {
                     ContentUnavailableView("No builds", systemImage: "hammer",
                                            description: Text("Builds you continue in the background show up here."))
+                        .labelStyle(.automatic)
+                        .listRowBackground(Color.clear)
                 }
                 ForEach(queue.background) { build in
                     BuildRow(build: build, queue: queue, reopen: { build in
@@ -147,22 +147,10 @@ struct BuildsSheet<Builder: View>: View {
                     }, openMiniApp: openMiniApp, openDataAccess: openDataAccess)
                 }
             }
-            .scrollContentBackground(.hidden)
-            .navigationTitle("Builds")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
         }
-        .presentationDetents([.medium, .large])
         .sheet(item: $composer) { builder($0) }
         .sheet(item: $agentStatus) { build in
             AgentBuildSheet(build: build, queue: queue, openMiniApp: openMiniApp)
-        }
-        .presentationBackground {
-            Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
         }
     }
 }
@@ -188,7 +176,7 @@ private struct BuildRow: View {
                         .lineLimit(1)
                 }
                 Spacer()
-                OrbitBadge(text: stateTitle, color: stateColor)
+                OrbitBadge(text: stateTitle, tone: stateTone)
                     .fixedSize()
             }
             if build.waitsForAnswer {
@@ -203,9 +191,7 @@ private struct BuildRow: View {
                 BuildSteps(state: build.state)
             }
             if let failure = build.failure {
-                Text(failure)
-                    .font(.footnote)
-                    .foregroundStyle(.orange)
+                OrbitNote(text: failure)
             } else if let notice = build.notice, build.route == .orbit {
                 Text(notice)
                     .font(.footnote)
@@ -224,7 +210,7 @@ private struct BuildRow: View {
             .buttonStyle(.bordered)
         }
         .padding(.vertical, 4)
-        .listRowBackground(Color.clear)
+        .labelStyle(.titleAndIcon)
         .swipeActions {
             if !build.state.isActive {
                 Button("Remove", role: .destructive) { queue.dismiss(build) }
@@ -243,13 +229,13 @@ private struct BuildRow: View {
         }
     }
 
-    private var stateColor: Color {
+    private var stateTone: OrbitTone {
         switch build.state {
-        case .handedOff where build.waitsForAnswer: .orange
-        case .done: theme.ok
-        case .failed: .orange
-        case .paused, .queued, .cancelled: theme.secondary
-        default: theme.accent
+        case .handedOff where build.waitsForAnswer: .warning
+        case .done: .ok
+        case .failed: .warning
+        case .paused, .queued, .cancelled: .plain
+        default: .accent
         }
     }
 
@@ -264,19 +250,19 @@ private struct BuildRow: View {
             case .done:
                 if let id = build.manifest?.id {
                     Button("Open") { openMiniApp(id) }
-                        .buttonStyle(.borderedProminent)
+                        .orbitProminent(glass: false)
                 }
                 Button("Dismiss") { queue.dismiss(build) }
             case .failed:
                 Button("Retry", systemImage: "arrow.clockwise") { queue.retry(build) }
-                    .buttonStyle(.borderedProminent)
+                    .orbitProminent(glass: false)
                 if build.route == .agent {
                     Button("Details") { reopen(build) }
                 }
                 Button("Remove") { queue.dismiss(build) }
             case .paused:
                 Button("Resume", systemImage: "play.fill") { queue.resume(build) }
-                    .buttonStyle(.borderedProminent)
+                    .orbitProminent(glass: false)
                 Button("Cancel", role: .destructive) { queue.cancel(build) }
             case .queued, .writing, .validating, .handedOff:
                 Button("Show") { reopen(build) }
@@ -296,65 +282,57 @@ struct AgentBuildSheet: View {
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
-        NavigationStack {
+        OrbitSheet(title: build.title, detents: [.medium, .large]) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(build.request.instruction)
                         .font(.callout)
                         .foregroundStyle(theme.primary)
-                        .padding(12)
+                        .padding(OrbitSpacing.m)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .orbitSurface(.field, radius: 14)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Label(headline, systemImage: symbol)
-                            .font(.headline)
-                            .foregroundStyle(theme.primary)
-                        if let decision = build.decision {
-                            Text(BuildStatusText.explanation(for: decision, agent: build.codingAgent ?? .t3Code))
-                                .font(.subheadline)
-                                .foregroundStyle(theme.secondary)
-                        }
-                    }
-                    if let task = build.agentTask {
-                        HStack {
-                            Text(BuildStatusText.threadStatus(task.status))
-                                .font(.footnote)
-                                .foregroundStyle(theme.secondary)
-                            Spacer()
-                            if let link = task.link {
-                                Link("Open in \(build.agentName)", destination: link)
-                                    .font(.footnote)
+                        .orbitPanel(radius: theme.panelRadius)
+                    VStack(alignment: .leading, spacing: OrbitSpacing.s) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label(headline, systemImage: symbol)
+                                .font(.headline)
+                                .foregroundStyle(theme.primary)
+                            if let decision = build.decision {
+                                Text(BuildStatusText.explanation(for: decision, agent: build.codingAgent ?? .t3Code))
+                                    .font(.subheadline)
+                                    .foregroundStyle(theme.secondary)
                             }
                         }
-                    } else if build.state == .handedOff {
-                        ProgressView("Starting \(build.agentName) …")
-                            .font(.footnote)
+                        if let task = build.agentTask {
+                            HStack {
+                                Text(BuildStatusText.threadStatus(task.status))
+                                    .font(.footnote)
+                                    .foregroundStyle(theme.secondary)
+                                Spacer()
+                                if let link = task.link {
+                                    Link("Open in \(build.agentName)", destination: link)
+                                        .font(.footnote)
+                                }
+                            }
+                        } else if build.state == .handedOff {
+                            ProgressView("Starting \(build.agentName) …")
+                                .font(.footnote)
+                        }
+                        if let failure = build.failure {
+                            OrbitNote(text: failure)
+                        }
+                        if let notice = build.notice {
+                            Label(notice, systemImage: "info.circle")
+                                .font(.footnote)
+                                .foregroundStyle(theme.secondary)
+                        }
                     }
-                    if let failure = build.failure {
-                        Text(failure)
-                            .font(.footnote)
-                            .foregroundStyle(.orange)
-                    }
-                    if let notice = build.notice {
-                        Label(notice, systemImage: "info.circle")
-                            .font(.footnote)
-                            .foregroundStyle(theme.secondary)
-                    }
+                    .padding(OrbitSpacing.m)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .orbitPanel(radius: theme.panelRadius)
                     actions
                 }
                 .padding()
             }
-            .navigationTitle(build.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-        .presentationBackground {
-            Rectangle().fill(.regularMaterial).overlay(theme.windowFill)
         }
         .onChange(of: build.route) { _, route in
             if route != .agent { dismiss() }
@@ -384,22 +362,22 @@ struct AgentBuildSheet: View {
                     dismiss()
                     openMiniApp(id)
                 }
-                .buttonStyle(.borderedProminent)
+                .orbitProminent()
             }
             if case .failed = build.state {
                 Button("Retry with \((queue.agent?.agent ?? build.codingAgent ?? .t3Code).title)", systemImage: "arrow.clockwise") { queue.retry(build) }
-                    .buttonStyle(.borderedProminent)
+                    .orbitProminent()
             }
             if queue.canSwitch(build) {
                 Button("Build in Orbit instead", systemImage: "sparkles") { queue.switchRoute(build) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.glass)
             }
             if build.state.isActive {
                 Button("Cancel build", role: .destructive) {
                     queue.cancel(build)
                     dismiss()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.glass)
             }
         }
         .font(.subheadline)

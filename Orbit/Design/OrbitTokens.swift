@@ -26,7 +26,20 @@ enum OrbitMotion {
     }
 }
 
+private struct RisingTransition: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    }
+}
+
 extension View {
+    /// How a note at the bottom of the screen comes and goes.
+    func risingTransition() -> some View {
+        modifier(RisingTransition())
+    }
+
     func orbitHitTarget() -> some View {
         frame(minWidth: OrbitSpacing.minTarget, minHeight: OrbitSpacing.minTarget)
             .contentShape(.rect)

@@ -189,7 +189,8 @@ enum ShortcutPlanner {
 }
 
 enum ShortcutRouter {
-    static func command(in text: String) -> ShortcutCommand? {
+    /// `known` are the person's apps and shortcuts: without a place, "pin X" is a command only for one of them or a catalog app.
+    static func command(in text: String, known: [MiniAppRef] = []) -> ShortcutCommand? {
         let (link, rest) = extractLink(text)
         let tokens = rest.split { !$0.isLetter && !$0.isNumber }.map(String.init)
         let words = tokens.map(fold)
@@ -199,7 +200,7 @@ enum ShortcutRouter {
         let hasNoun = words.contains(where: isNoun)
         let places = Set(words.indices.filter { earlierPlaces.contains(words[$0]) || isLibraryPlace(at: $0, in: words) })
         let place = !places.isEmpty
-        let earlierPlace = words.contains(where: earlierPlaces.contains)
+        let pinPlaces = places.filter { !isSource(at: $0, in: words) }
         let lead = words.prefix { PromptRouter.politeWords.contains($0) }.count
         let verb = lead < words.count ? words[lead] : nil
         let last = words.last
@@ -223,11 +224,21 @@ enum ShortcutRouter {
         let adds = words.contains(where: addVerbs.contains) || words.contains(where: newWords.contains)
         let pins = words.contains(where: pinVerbs.contains)
         let nounFirst = verb.map(isNoun) == true && lead + 1 < words.count && ["for", "fur", "to", "zu", "zum", "zur"].contains(words[lead + 1])
-        if hasNoun, adds || nounFirst { return make(.add, pin: place) }
-        if let verb, ["pin", "pinne", "pinn"].contains(verb) { return make(.pin) }
-        if earlierPlace, pins || adds { return make(.pin) }
-        if place, pins || words.contains(where: putVerbs.contains), !asksToBuild(words) { return make(.pin) }
-        return nil
+        if hasNoun, adds || nounFirst { return make(.add, pin: !pinPlaces.isEmpty) }
+        if let verb, PromptRouter.changeVerbs.contains(verb) { return nil }
+        let pinsFirst = verb.map(pinVerbs.contains) == true
+        if places.isEmpty {
+            return (pinsFirst || last.map(pinVerbs.contains) == true) && isKnown(name, in: known) ? make(.pin) : nil
+        }
+        if pinsFirst { return make(.pin) }
+        guard !pinPlaces.isEmpty, !asksToBuild(words) else { return nil }
+        let puts = pins || words.contains(where: putVerbs.contains) || (adds && pinPlaces.contains { earlierPlaces.contains(words[$0]) })
+        return puts ? make(.pin) : nil
+    }
+
+    private static func isKnown(_ name: String, in known: [MiniAppRef]) -> Bool {
+        if case .one = MiniAppResolver.resolve(name, in: known, minimumScore: 2) { return true }
+        return ShortcutCatalog.entry(exactly: name) != nil
     }
 
     static func hasVerb(_ text: String) -> Bool {
@@ -248,7 +259,7 @@ enum ShortcutRouter {
     /// "to my library" at the end of a clause, but not the subject of an app: "a music library widget".
     private static func isLibraryPlace(at index: Int, in words: [String]) -> Bool {
         guard libraryWords.contains(words[index]),
-              let before = words[..<index].last(where: { !libraryArticles.contains($0) }), placePrepositions.contains(before) else { return false }
+              let before = preposition(before: index, in: words), placePrepositions.contains(before) else { return false }
         guard index + 1 < words.count else { return true }
         let next = words[index + 1]
         return conjunctions.contains(next) || particles.contains(next) || PromptRouter.politeWords.contains(next)
@@ -256,12 +267,26 @@ enum ShortcutRouter {
             || PromptRouter.deleteVerbs.contains(next)
     }
 
-    /// "an app", "a new widget" or "create … app", unlike "add the Sleep app".
+    private static func preposition(before index: Int, in words: [String]) -> String? {
+        words[..<index].last { !libraryArticles.contains($0) }
+    }
+
+    /// "from my library", which a thing comes out of.
+    private static func isSource(at index: Int, in words: [String]) -> Bool {
+        preposition(before: index, in: words).map(fromWords.contains) ?? false
+    }
+
+    /// "an app", "add widget for …" or "create … app", unlike "add the Sleep app" and "add Sleep app to my library".
     private static func asksToBuild(_ words: [String]) -> Bool {
         guard let object = words.firstIndex(where: PromptRouter.isObject) else { return false }
         if words.contains(where: PromptRouter.buildVerbs.subtracting(putVerbs).contains) { return true }
-        let article = words[..<object].last { indefiniteWords.contains($0) || definiteWords.contains($0) }
-        return article.map(indefiniteWords.contains) ?? false
+        let before = words[..<object]
+        if let article = before.last(where: { indefiniteWords.contains($0) || definiteWords.contains($0) }) {
+            return !definiteWords.contains(article) && !(newWords.contains(article) && before.contains(where: definiteWords.contains))
+        }
+        let named = before.contains { !stopWords.contains($0) }
+        let place = words[(object + 1)...].firstIndex { libraryWords.contains($0) || earlierPlaces.contains($0) } ?? words.endIndex
+        return !named || words[(object + 1)..<place].contains { !placePrepositions.contains($0) && !libraryArticles.contains($0) }
     }
 
     static func nameWords(tokens: [String], words: [String], places: Set<Int>) -> String {
