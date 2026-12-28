@@ -41,6 +41,7 @@ enum FleetDemo {
              "services": [["name": "File sharing", "state": "on", "detail": "4 shares"]], "issues": []],
             ["id": "pocket-phone", "name": "pocket-phone", "kind": "phone", "os": "iOS", "online": false,
              "lastSeen": ago(8_400), "tailscale": ["state": "off"]],
+            ["id": "travel-fold", "name": "travel-fold", "kind": "foldable", "os": "Android 16", "online": true, "lastSeen": ago(age)],
         ]]
     }
 }

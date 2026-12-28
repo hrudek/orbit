@@ -94,6 +94,12 @@ struct FleetReportTests {
         #expect(try #require(Fleet(json: report(["id": "b", "online": true]))).attention == nil)
     }
 
+    @Test func anOfflineFoldableIsAPhoneAndNeedsNoAttention() throws {
+        let fleet = try #require(Fleet(json: report(["id": "fold", "kind": "foldable", "online": false], ["id": "a", "online": true])))
+        #expect(fleet.attention == nil)
+        #expect(fleet.ordered.map(\.id) == ["a", "fold"])
+    }
+
     @Test func machinesThatNeedAttentionComeFirstAndPhonesLast() throws {
         let warning: JSONValue = [["level": "warning", "text": "Restart required"]]
         let critical: JSONValue = [["level": "critical", "text": "Backup failed"]]

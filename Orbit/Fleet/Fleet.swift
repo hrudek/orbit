@@ -30,7 +30,7 @@ struct Fleet: Equatable, Sendable {
             case .critical?: 0
             case .offline?: 1
             case .some: 2
-            case nil: machine.kind == .phone ? 4 : 3
+            case nil: machine.kind.isPhone ? 4 : 3
             }
         }
         return (0...4).flatMap { rank in zip(machines, ranks).filter { $1 == rank }.map(\.0) }
@@ -70,7 +70,9 @@ enum FleetSort: String, CaseIterable, Sendable {
 
 struct FleetMachine: Identifiable, Equatable, Sendable {
     enum Kind: String, CaseIterable, Sendable {
-        case laptop, desktop, mini, pi, cloud, gateway, server, phone
+        case laptop, desktop, mini, pi, cloud, gateway, server, phone, foldable
+
+        var isPhone: Bool { self == .phone || self == .foldable }
     }
 
     enum Switch: String, Sendable {

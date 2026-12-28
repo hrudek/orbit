@@ -155,7 +155,7 @@ private extension FleetMachine.Kind {
         switch self {
         case .laptop: Color(hex: 0xE39A78)
         case .desktop: Color(hex: 0x2FA58C)
-        case .mini, .phone: Color(hex: 0x6FA3C4)
+        case .mini, .phone, .foldable: Color(hex: 0x6FA3C4)
         case .pi: Color(hex: 0x4FA277)
         case .cloud: Color(hex: 0x6E9BEA)
         case .gateway: Color(hex: 0x5A8FC0)
