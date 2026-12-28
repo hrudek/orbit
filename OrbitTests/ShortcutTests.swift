@@ -223,6 +223,14 @@ struct ShortcutRoutingTests {
         ("Spotify in meiner Bibliothek anpinnen", .pin, "Spotify"),
         ("füge die App Spotify zur Bibliothek hinzu", .pin, "Spotify"),
         ("Spotify in die Bibliothek legen", .pin, "Spotify"),
+        ("Spotify: in die Bibliothek legen", .pin, "Spotify"),
+        ("Koffer packen in die Bibliothek legen", .pin, "Koffer packen"),
+        ("füge Koffer packen zur Bibliothek hinzu", .pin, "Koffer packen"),
+        ("add the Sleep app and the Books app to my library", .pin, "Sleep"),
+        ("Put the Sleep app and the Books app in my library", .pin, "Sleep"),
+        ("Die Sleep-App und die Books-App zur Bibliothek hinzufügen", .pin, "Sleep"),
+        ("add the habit tracker Streaks to my library", .pin, "habit tracker Streaks"),
+        ("add Zelda: Echoes to my library", .pin, "Zelda Echoes"),
         ("Kannst du Spotify in meine Bibliothek packen", .pin, "Spotify"),
         ("Kannst du Spotify zur Bibliothek hinzufügen, bitte", .pin, "Spotify"),
         ("I want to add Spotify to my library", .pin, "Spotify"),
@@ -265,6 +273,8 @@ struct ShortcutRoutingTests {
         "In the Books app, add books to my library",
         "In der Bücher-App: füge Cover zu meiner Bibliothek hinzu",
         "In der Bücher-App Cover zur Bibliothek hinzufügen",
+        "Verbessere Bücher: Cover in die Bibliothek legen",
+        "Lass die Bücher-App Cover in die Bibliothek legen",
         "Die Bücher-App soll Bücher zu meiner Bibliothek hinzufügen",
         "The Books app should add books to my library",
         "pin the best recipes",
@@ -278,6 +288,14 @@ struct ShortcutRoutingTests {
         #expect(command("pin Library") == nil)
         #expect(command("pin the Library app", shortcuts: [MiniAppRef(id: "library", name: "Library")])
             == ShortcutCommand(action: .pin, name: "Library"))
+    }
+
+    @Test func aVerbInANameStays() {
+        let known = [MiniAppRef(id: "k", name: "Koffer packen")]
+        for (prompt, action) in [("pin Koffer packen", ShortcutCommand.Action.pin), ("Koffer packen anpinnen", .pin),
+                                 ("unpin Koffer packen", .unpin), ("öffne den Shortcut Koffer packen", .open)] {
+            #expect(command(prompt, shortcuts: known) == ShortcutCommand(action: action, name: "Koffer packen"))
+        }
     }
 
     @Test func unpins() {
