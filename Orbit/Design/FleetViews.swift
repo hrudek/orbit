@@ -90,52 +90,34 @@ struct FleetMachineSheet: View {
     let id: FleetMachine.ID
     @State private var terminal: FleetMachine?
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.orbitTheme) private var theme
 
     private var machine: FleetMachine? { model.fleet?.machines.first { $0.id == id } }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 15)) { timeline in
-            if let fleet = model.fleet, let machine {
-                let now = max(timeline.date, .now)
-                ScrollView {
-                    FleetMachineDetail(machine: machine, checked: fleet.checked, stale: model.isStale(at: now), now: now) {
-                        terminal = machine
+        OrbitSheet(title: machine?.name ?? "Machine", tint: machine?.kind.tint, detents: [.fraction(0.8), .large]) {
+            TimelineView(.periodic(from: .now, by: 15)) { timeline in
+                if let fleet = model.fleet, let machine {
+                    let now = max(timeline.date, .now)
+                    ScrollView {
+                        FleetMachineDetail(machine: machine, checked: fleet.checked, stale: model.isStale(at: now), now: now) {
+                            terminal = machine
+                        }
+                            .frame(maxWidth: 560)
+                            .padding(.horizontal, OrbitSpacing.m)
+                            .padding(.top, OrbitSpacing.xs)
+                            .padding(.bottom, OrbitSpacing.l)
+                            .frame(maxWidth: .infinity)
                     }
-                        .frame(maxWidth: 560)
-                        .padding(.horizontal, OrbitSpacing.m)
-                        .padding(.top, OrbitSpacing.l + OrbitSpacing.xs)
-                        .padding(.bottom, OrbitSpacing.l)
-                        .frame(maxWidth: .infinity)
+                    .scrollIndicators(.hidden)
+                    .refreshable { await model.load() }
+                } else {
+                    ContentUnavailableView("Machine not available", systemImage: "desktopcomputer",
+                                           description: Text("The last report no longer lists it."))
                 }
-                .scrollIndicators(.hidden)
-                .refreshable { await model.load() }
-            } else {
-                ContentUnavailableView("Machine not available", systemImage: "desktopcomputer",
-                                       description: Text("The last report no longer lists it."))
             }
-        }
-        .overlay(alignment: .topTrailing) {
-            Button("Close", systemImage: "xmark") { dismiss() }
-                .labelStyle(.iconOnly)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(theme.primary)
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
-                .padding(OrbitSpacing.s)
+            .toolbar(removing: .title)
         }
         .fullScreenCover(item: $terminal) { TerminalFlow(machine: $0, colorScheme: colorScheme) }
-        .presentationDetents([.fraction(0.8), .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground {
-            theme.sheetFill.overlay(alignment: .top) {
-                LinearGradient(colors: [(machine?.kind.tint ?? .clear).opacity(theme.night ? 0.42 : 0.3), .clear],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 420)
-            }
-        }
     }
 }
 

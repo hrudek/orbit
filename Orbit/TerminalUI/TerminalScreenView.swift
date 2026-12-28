@@ -47,9 +47,8 @@ struct TerminalFlow: View {
         .navigationTitle("Terminal on \(machine.name)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .cancellationAction) {
                 Button("Close", systemImage: "xmark", action: close)
-                    .labelStyle(.iconOnly)
                     .tint(theme.primary)
             }
             .prefersVerticalBar()
@@ -269,9 +268,8 @@ private struct MachineTerminalView: View {
     // MARK: Bar
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItem(placement: .cancellationAction) {
             Button("Close", systemImage: "xmark") { dismiss() }
-                .labelStyle(.iconOnly)
                 .tint(barTint)
         }
         .prefersVerticalBar()

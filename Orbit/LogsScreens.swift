@@ -34,7 +34,7 @@ struct LogsScreen: View {
     }
 
     var body: some View {
-        OrbitSheet(title: "Logs", closeEdge: .leading) {
+        OrbitSheet(title: "Logs") {
             OrbitList(selection: $selection) {
                 Section {
                     if filtered.isEmpty && !logs.imports.isEmpty {
@@ -623,7 +623,7 @@ struct LogAnalysisSheet: View {
     }
 
     var body: some View {
-        OrbitSheet(title: "Summarize logs", closeEdge: .leading) {
+        OrbitSheet(title: "Summarize logs") {
             OrbitList {
                 Section {
                     Picker("Model", selection: Binding { engine ?? defaultEngine } set: { engine = $0 }) {

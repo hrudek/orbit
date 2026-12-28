@@ -63,7 +63,7 @@ struct ShortcutEditor: View {
     }
 
     var body: some View {
-        OrbitSheet(title: original == nil ? "Add Shortcut" : "Edit Shortcut", closeEdge: .leading) {
+        OrbitSheet(title: original == nil ? "Add Shortcut" : "Edit Shortcut") {
             OrbitList {
                 if original == nil {
                     catalog

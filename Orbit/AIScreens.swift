@@ -478,7 +478,7 @@ struct MiniAppComposerSheet: View {
     private let keyboard = KeyboardState.shared
 
     var body: some View {
-        OrbitSheet(title: title, tint: composer.original?.tintColor, closeEdge: prompting ? .leading : .trailing) {
+        OrbitSheet(title: title, tint: composer.original?.tintColor) {
             content.toolbar { toolbar }
         }
         .onChange(of: composer.phase, initial: true) { _, phase in
@@ -494,8 +494,6 @@ struct MiniAppComposerSheet: View {
     private var title: String {
         composer.original.map { "Edit \($0.name)" } ?? "New app"
     }
-
-    private var prompting: Bool { composer.phase == .prompting }
 
     private var staleWarning: String? {
         guard let original = composer.original, current != original else { return nil }

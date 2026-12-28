@@ -67,7 +67,7 @@ struct HomeScreenSheet: View {
             }
             .toolbar {
                 if shortcuts {
-                    ToolbarItem(placement: .topBarLeading) {
+                    ToolbarItem(placement: .cancellationAction) {
                         Button("Back", systemImage: "chevron.backward") { shortcuts = false }
                     }
                 }
