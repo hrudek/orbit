@@ -1,14 +1,16 @@
 import Foundation
 
 enum OrbitWallpaper: String, CaseIterable, Identifiable, Sendable {
-    case bergsee, orbit, dunes, coast, aurora
+    case horizon, dusk, bergsee, orbit, dunes, coast, aurora
 
-    static let `default` = OrbitWallpaper.bergsee
+    static let `default` = OrbitWallpaper.horizon
 
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .horizon: "Horizon"
+        case .dusk: "Dusk"
         case .bergsee: "Mountain Lake"
         case .orbit: "Orbit"
         case .dunes: "Dunes"

@@ -5,18 +5,23 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
-import { bergsee, orbit, dunes, coast, aurora } from './wallpapers.mjs';
+import { horizon, dusk, bergsee, orbit, dunes, coast, aurora } from './wallpapers.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const catalog = join(here, '..', '..', 'Orbit', 'Assets.xcassets', 'Wallpapers');
 const SCALE = 3;
 const MAX_KB = Number(process.env.MAX_KB || 600);
 
+// JPEG chroma steps show in the dark gradients of these motifs at the usual 0.86.
+const QUALITY = { horizon: 0.88, dusk: 0.88 };
+
 const displays = [
   { key: 'outer', w: 402, h: 874, bergsee: { hy: 874 * 0.6, sunX: 0.74, sunH: 0.26, ampScale: 0.55 } },
   { key: 'inner', w: 1000, h: 704, bergsee: { hy: 704 * 0.62, sunX: 0.8, sunH: 0.64 } },
 ];
 const motifs = {
+  horizon: (w, h, night) => horizon(w, h, { night, scale: SCALE }),
+  dusk: (w, h, night) => dusk(w, h, { night }),
   bergsee: (w, h, night, d) => bergsee(w, h, { night, ...d.bergsee }),
   orbit: (w, h, night) => orbit(w, h, { night }),
   dunes: (w, h, night) => dunes(w, h, { night }),
@@ -66,7 +71,7 @@ for (const [motif, draw] of Object.entries(motifs)) {
     for (const night of [false, true]) {
       const name = `wallpaper-${motif}-${d.key}-${night ? 'night' : 'light'}`;
       const svg = draw(d.w, d.h, night, d);
-      let quality = 0.86, jpg;
+      let quality = QUALITY[motif] ?? 0.86, jpg;
       for (;;) {
         jpg = render(svg, d.w * SCALE, d.h * SCALE, quality, name);
         if (jpg.length <= MAX_KB * 1024 || quality <= 0.5) break;
