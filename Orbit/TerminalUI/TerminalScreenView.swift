@@ -68,21 +68,31 @@ private struct QuestionCard: View {
     var comesUnasked = false
     let answer: (Bool) -> Void
     @State private var isReady = false
+    /// A long text, read in the background.
+    @State private var read: (text: String, legible: LegibleText)?
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
+        let legible = legible
         VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
             Text(title)
                 .font(.footnote)
                 .opacity(0.8)
-            LegibleTextView(text: text)
+            if let legible {
+                LegibleRows(rows: legible.rows)
+                Text(legible.summary)
+                    .font(.caption)
+                    .opacity(0.7)
+            } else {
+                ProgressView().controlSize(.small)
+            }
             HStack {
                 Button(no) { answer(false) }.orbitHitTarget()
                 Spacer()
                 Button(yes) { answer(true) }
                     .fontWeight(.semibold)
                     .orbitHitTarget()
-                    .disabled(!canAccept || (comesUnasked && !isReady))
+                    .disabled(!canAccept || legible == nil || (comesUnasked && !isReady))
             }
             .font(.subheadline)
         }
@@ -93,19 +103,18 @@ private struct QuestionCard: View {
             try? await Task.sleep(for: .milliseconds(700))
             isReady = true
         }
+        .task(id: text) {
+            guard text.utf8.count > Self.shortText else { return }
+            let legible = await Task.detached { [text] in LegibleText(text) }.value
+            if !Task.isCancelled { read = (text, legible) }
+        }
     }
-}
 
-/// Only depends on the text, so the text is read once.
-private struct LegibleTextView: View {
-    let text: String
+    private static let shortText = 5000
 
-    var body: some View {
-        let legible = LegibleText(text)
-        LegibleRows(rows: legible.rows)
-        Text(legible.summary)
-            .font(.caption)
-            .opacity(0.7)
+    private var legible: LegibleText? {
+        if text.utf8.count <= Self.shortText { return LegibleText(text) }
+        return read?.text == text ? read?.legible : nil
     }
 }
 
@@ -119,7 +128,7 @@ private struct LegibleRows: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(rows.indices, id: \.self) { Text(verbatim: rows[$0]) }
+                ForEach(rows.indices, id: \.self) { Text(verbatim: LegibleText.leftToRight(rows[$0])) }
             }
             .font(.footnote.monospaced())
             .frame(maxWidth: .infinity, alignment: .leading)

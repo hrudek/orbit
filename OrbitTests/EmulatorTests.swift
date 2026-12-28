@@ -1,7 +1,9 @@
 #if canImport(GhosttyVt)
+import CoreText
 import Foundation
 import GhosttyVt
 import Testing
+import UIKit
 
 @MainActor
 struct EmulatorTests {
@@ -240,6 +242,38 @@ struct EmulatorTests {
         #expect(asked == ["one\ntwo\n"] && typed == "abc\u{7f}\u{7f}\u{7f}")
         view.insertText("\r\n")
         #expect(typed.hasSuffix("\u{7f}\r") && asked.count == 1)
+    }
+
+    /// What a card shows as it is must leave ink in the card's font. Not on the main actor, which other tests wait for.
+    @Test nonisolated func everyShownCharacterHasAGlyph() {
+        let font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+        // Of the large blocks that are all alike, every 16th.
+        let large: [ClosedRange<UInt32>] = [0x3400...0x9FFF, 0xAC00...0xD7A3]
+        let shown = (UInt32(0x21)...0x1FFFF).filter { value in value % 16 == 0 || !large.contains { $0.contains(value) } }
+            .compactMap(Unicode.Scalar.init).filter { LegibleText("a\($0)").rows[0].unicodeScalars.contains($0) }
+        var blank: [String] = []
+        for start in stride(from: 0, to: shown.count, by: 200) {
+            let text = NSMutableAttributedString(), part = shown[start..<min(start + 200, shown.count)]
+            var places: [(Unicode.Scalar, NSRange)] = []
+            for scalar in part {
+                places.append((scalar, NSRange(location: text.length, length: String(scalar).utf16.count)))
+                text.append(NSAttributedString(string: "\(scalar) ", attributes: [.font: font]))
+            }
+            var inked = IndexSet()
+            for run in CTLineGetGlyphRuns(CTLineCreateWithAttributedString(text)) as! [CTRun] {
+                let count = CTRunGetGlyphCount(run), all = CFRange(location: 0, length: 0)
+                var glyphs = [CGGlyph](repeating: 0, count: count), indices = [CFIndex](repeating: 0, count: count)
+                var bounds = [CGRect](repeating: .zero, count: count)
+                CTRunGetGlyphs(run, all, &glyphs)
+                CTRunGetStringIndices(run, all, &indices)
+                let used = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as! CTFont
+                CTFontGetBoundingRectsForGlyphs(used, .horizontal, glyphs, &bounds, count)
+                for (index, ink) in zip(indices, bounds) where ink.width >= 0.3 && ink.height >= 0.3 { inked.insert(index) }
+            }
+            blank += places.filter { !inked.intersects(integersIn: Range($0.1)!) }.map { String($0.0.value, radix: 16) }
+        }
+        #expect(shown.count > 5000)
+        #expect(blank.isEmpty)
     }
 }
 #endif

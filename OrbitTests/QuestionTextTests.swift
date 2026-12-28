@@ -12,6 +12,31 @@ struct QuestionTextTests {
         #expect(LegibleText("a\u{202e}b\u{a0}c\u{2800}d\u{3164}e\u{e0041}f\u{fe0f}\u{0}\u{9b}\t\u{1b}").rows
             == ["a⟨U+202E⟩b⟨U+00A0⟩c⟨U+2800⟩d⟨U+3164⟩e⟨U+E0041⟩f⟨U+FE0F⟩⟨U+0000⟩⟨U+009B⟩⇥⎋"])
         #expect(LegibleText("e\u{301}" + String(repeating: "\u{302}", count: 9)).rows == ["e\u{301}\u{302}⟨U+0302 × 8⟩"])
+        // A mark could cover a sign that matters.
+        #expect(LegibleText(";\u{301}=\u{338}a\u{338}").rows == [";⟨U+0301⟩=⟨U+0338⟩a⟨U+0338⟩"])
+        #expect(LegibleText("git status \u{fffc}\u{fffc}|\u{133fa}|\u{13404}").rows == ["git status ⟨U+FFFC × 2⟩|⟨U+133FA⟩|⟨U+13404⟩"])
+        #expect(LegibleText("größe Привет שלום سلام 日本 한글 नमस्ते → € 🎉").rows == ["größe Привет שלום سلام 日本 한글 नमस्ते → € 🎉"])
+    }
+
+    /// Over all of Unicode: a character is shown as it is only when its kind is visible, and otherwise named.
+    @Test func everyCharacterIsVisibleOrNamed() {
+        typealias Category = Unicode.GeneralCategory
+        let hidden: Set<Category> = [.control, .format, .surrogate, .privateUse, .unassigned, .spaceSeparator, .lineSeparator,
+                                     .paragraphSeparator, .enclosingMark]
+        var shown = 0, wrong: [String] = []
+        for value in UInt32(0)...0x10FFFF {
+            guard let scalar = Unicode.Scalar(value), ![" ", "\n", "\r", "\t", "\u{1b}", "\u{7f}"].contains(scalar) else { continue }
+            let code = String(value, radix: 16, uppercase: true)
+            let row = LegibleText("a\(scalar)b").rows.joined()
+            if row.unicodeScalars.elementsEqual("a\(scalar)b".unicodeScalars) {
+                shown += 1
+                if hidden.contains(scalar.properties.generalCategory) || scalar.properties.isDefaultIgnorableCodePoint { wrong.append(code) }
+            } else if row != "a⟨U+\(String(repeating: "0", count: max(0, 4 - code.count)))\(code)⟩b" {
+                wrong.append(code)
+            }
+        }
+        #expect(wrong.isEmpty)
+        #expect(shown > 40_000)
     }
 
     @Test func showsLineEnds() {
@@ -35,7 +60,7 @@ struct QuestionTextTests {
         let first = try #require(offers.current)
         offers.receive("a", at: start)
         #expect(offers.current == first)
-        offers.answer(first, at: start)
+        offers.answer(first, copied: false, at: start)
         for second in 1...20 { offers.receive("a", at: start + .seconds(second)) }
         #expect(offers.current == nil)
         offers.receive("a", at: start + .seconds(30))
@@ -47,7 +72,19 @@ struct QuestionTextTests {
         offers.receive("a")
         let shown = try #require(offers.current)
         offers.receive("b")
-        offers.answer(shown)
+        offers.answer(shown, copied: true)
         #expect(offers.current?.text == "b")
+    }
+
+    @Test func aTextCanBeCopiedAgainAfterAnother() throws {
+        var offers = CopyOffers()
+        for text in ["a", "b", "a"] {
+            offers.receive(text)
+            let offer = try #require(offers.current)
+            #expect(offer.text == text)
+            offers.answer(offer, copied: true)
+        }
+        offers.receive("a")
+        #expect(offers.current == nil)
     }
 }

@@ -6,6 +6,8 @@ import Observation
 protocol TerminalScreen: AnyObject {
     /// An empty screen, for a new shell.
     func startOver()
+    /// Forgets what it asks the user about the terminal it showed.
+    func dropQuestions()
     func expectSnapshot()
     func feed(_ data: Data)
     /// False when the snapshot before it could not be read.
@@ -246,6 +248,7 @@ final class MachineTerminal {
         if let shown, !uncertain.isEmpty { keep(uncertain, for: shown) }
         shown = address
         uncertain = address.flatMap { unsent.removeValue(forKey: $0) } ?? []
+        screen.dropQuestions()
         screen.startOver()
     }
 
@@ -271,6 +274,7 @@ final class MachineTerminal {
         defer { if run == runs { isBusy = false } }
         letGo()
         notice = nil
+        gone.remove(address)
         show(address)
         phase = .terminal
         do {

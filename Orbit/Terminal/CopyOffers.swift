@@ -26,7 +26,9 @@ struct CopyOffers {
     }
 
     /// A newer offer stays: the user has not seen it yet.
-    mutating func answer(_ offer: Offer, at now: ContinuousClock.Instant = .now) {
+    mutating func answer(_ offer: Offer, copied: Bool, at now: ContinuousClock.Instant = .now) {
+        // The clipboard holds this one now, so any other is worth asking about again.
+        if copied { answered = [:] }
         answered[offer.text] = now + Self.pause
         if current == offer { current = nil }
     }
