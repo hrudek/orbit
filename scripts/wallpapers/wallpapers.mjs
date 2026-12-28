@@ -336,3 +336,146 @@ ${starField(r, w, h * 0.75, Math.round(w * h / 2400))}
 ${fr.top}`;
   return svg(w, h, defs, body);
 }
+
+const linear = (c) => hx(c).map((v) => (v / 255) ** 2.2);
+
+/** A BMP data URI from `shade(x, y, out)`, which writes the pixel's linear RGB. `grain` is in 8-bit steps. */
+function bitmap(W, H, grain, shade) {
+  const row = Math.ceil((W * 3) / 4) * 4, data = Buffer.alloc(54 + row * H), r = rng(29), out = [0, 0, 0];
+  data.write('BM');
+  data.writeUInt32LE(data.length, 2);
+  data.writeUInt32LE(54, 10);
+  data.writeUInt32LE(40, 14);
+  data.writeInt32LE(W, 18);
+  data.writeInt32LE(-H, 22);
+  data.writeUInt16LE(1, 26);
+  data.writeUInt16LE(24, 28);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      shade(x, y, out);
+      const n = (r() + r() - 1) * grain, o = 54 + y * row + x * 3;
+      for (let c = 0; c < 3; c++) data[o + 2 - c] = Math.max(0, Math.min(255, Math.round(255 * out[c] ** (1 / 2.2) + n)));
+    }
+  }
+  return `data:image/bmp;base64,${data.toString('base64')}`;
+}
+
+/** Shaded per pixel: Chromium's 8-bit SVG blurs show bands in the dark blues. */
+export function horizon(w, h, { night = false, scale } = {}) {
+  const W = w * scale, H = h * scale, m = Math.min(W, H * 0.7), wide = w > h;
+  // A ribbon hangs from its lit edge `a` (heights at five steps from the left to the right side) and fades over `depth`.
+  const ribbons = (wide
+    ? [{ a: [0.33, 0.44, 0.62, 0.9, 0.74], depth: [0.22, 0.24, 0.16, 0.08, 0.07] },
+       { a: [0.6, 0.58, 0.74, 0.93, 0.8], depth: [0.3, 0.28, 0.2, 0.1, 0.09] },
+       { a: [0.98, 0.84, 0.86, 0.98, 0.87], depth: [0.2, 0.24, 0.24, 0.18, 0.16] }]
+    : [{ a: [0.36, 0.42, 0.6, 0.78, 0.72], depth: [0.24, 0.28, 0.2, 0.12, 0.1] },
+       { a: [0.53, 0.585, 0.7, 0.88, 0.8], depth: [0.32, 0.32, 0.26, 0.14, 0.11] },
+       { a: [0.77, 0.77, 0.85, 0.97, 0.89], depth: [0.28, 0.3, 0.28, 0.24, 0.2] }]
+  ).map((k, i) => ({ ...k, ...[
+    { body: ['#12A5FF', '#1450FF', '#5B22F0'], rim: ['#7DF1FF', '#58C4FF', '#A78CFF'], hot: 0.3 },
+    { body: ['#4A22F2', '#1440FF', '#0BA6F5'], rim: ['#A88CFF', '#6FC0FF', '#8FF6FF'], hot: 0.62 },
+    { body: ['#0B58F0', '#4A1FE0', '#8A24E0'], rim: ['#62D2FF', '#8C8CFF', '#D09BFF'], hot: 0.42 },
+  ][i] }));
+  const pastel = [['#58C4FF', '#6A98FF', '#A78CFF'], ['#9A86FF', '#6394FF', '#52CDF5'], ['#5CAAFF', '#8E88FF', '#C48AF8']];
+
+  const bezier = (v, t) => {
+    let q = v;
+    while (q.length > 1) q = q.slice(1).map((n, i) => q[i] + (n - q[i]) * t);
+    return q[0];
+  };
+  const blend = (stops, t) => [0, 1, 2].map((c) => bezier(stops.map((stop) => stop[c]), t));
+  const columns = ribbons.map((k, i) => {
+    const body = (night ? k.body : pastel[i]).map(linear), rim = k.rim.map(linear);
+    return Array.from({ length: W }, (_, x) => {
+      const t = x / (W - 1), y = H * bezier(k.a, t), slope = (H * (bezier(k.a, t + 1e-3) - bezier(k.a, t - 1e-3))) / (2e-3 * W);
+      return { y, cos: 1 / Math.hypot(1, slope), depth: H * bezier(k.depth, t), body: blend(body, t), rim: blend(rim, t),
+        power: 0.45 + 0.75 * Math.exp(-(((t - k.hot) / 0.38) ** 2)), fold: 0.34 + 0.16 * Math.sin(t * 4 + i * 2) };
+    });
+  });
+  const sky = (night ? ['#0A1A3E', '#050B24', '#01020A'] : ['#DDECFC', '#EDF2FE', '#D6E2FB']).map(linear);
+  const pools = (night
+    ? [['#4B1BB5', 1, 0.48, 0.42, 0.2, 0.42], ['#0A3FA8', 0, 0.34, 0.5, 0.22, 0.16]]
+    : [['#CDB8FF', 0.98, 0.48, 0.6, 0.26, 0.7], ['#FFFFFF', 0.4, 0.26, 0.6, 0.2, 0.5]]
+  ).map(([c, ...rest]) => [linear(c), ...rest]);
+
+  const href = bitmap(W, H, night ? 3.2 : 2.4, (x, y, out) => {
+    const px = x / W, py = y / H, s = blend(sky, py);
+    for (const [c, cx, cy, rx, ry, a] of pools) {
+      const g = a * Math.exp(-(((px - cx) / rx) ** 2) - ((py - cy) / ry) ** 2);
+      for (let j = 0; j < 3; j++) s[j] += night ? c[j] * g : (c[j] - s[j]) * g;
+    }
+    for (const column of columns) {
+      const k = column[x], d = (y - k.y) * k.cos, u = d / m;
+      if (u < -0.6) continue;
+      const inside = Math.max(0, Math.min(1, d / scale + 0.5));
+      const q = Math.max(0, d) / (k.depth * k.cos);
+      const fall = Math.exp(-2.1 * q * q - 0.7 * q), fold = Math.exp(-(((q - k.fold) / 0.1) ** 2)) * (q < k.fold ? 1 : 0.8);
+      const line = Math.exp(-Math.abs(u) / 0.0032), sheen = Math.exp(-Math.abs(u) / 0.022), halo = Math.exp(-Math.abs(u) / 0.075);
+      for (let j = 0; j < 3; j++) {
+        if (night) {
+          s[j] = s[j] * (1 - 0.8 * inside * Math.exp(-0.5 * q))
+            + k.power * (inside * (k.body[j] * (1.15 * fall + 0.2 * fold) + k.rim[j] * (1.9 * line + 0.48 * sheen)) + (1 - inside) * k.body[j] * 0.13 * halo);
+        } else {
+          s[j] += (1 - s[j]) * inside * 0.55 * Math.exp(-1.5 * q);
+          s[j] += (k.body[j] - s[j]) * inside * Math.min(1, 0.6 + 0.4 * k.power) * (0.95 * fall + 0.05 * fold) * (1 - 0.35 * sheen);
+          s[j] += (1 - s[j]) * (inside * (0.95 * line + 0.25 * sheen) + (1 - inside) * 0.4 * halo);
+        }
+      }
+    }
+    for (let j = 0; j < 3; j++) out[j] = night ? 1 - Math.exp(-1.35 * s[j]) : s[j];
+  });
+  return svg(w, h, '', `<image width="${w}" height="${h}" href="${href}"/>`);
+}
+
+function crest(r, points) {
+  let pts = points, a = 0.13;
+  for (let l = 0; l < 6; l++) {
+    pts = pts.flatMap((q, i) => {
+      const n = pts[i + 1];
+      if (!n) return [q];
+      return [q, [(q[0] + n[0]) / 2 + (r() - 0.5) * a * (n[0] - q[0]), (q[1] + n[1]) / 2 + (r() - 0.5) * 2 * a * (n[0] - q[0])]];
+    });
+    a *= 0.93;
+  }
+  return pts;
+}
+
+export function dusk(w, h, { night = false } = {}) {
+  const p = `du${uid++}`, r = rng(173), wide = w > h, m = Math.max(w, h);
+  const fr = frame(p, w, h, { vig: night ? '#120A2E' : '#7A6A9C', vigA: night ? 0.4 : 0.14, grainA: night ? 0.2 : 0.14 });
+  const C = night
+    ? { sky: [[0, '#241C4C'], [0.14, '#40296A'], [0.28, '#74387C'], [0.4, '#B9527C'], [0.5, '#E67A68'], [0.6, '#F7AE72']],
+        sun: '#FFE9CF', glow: '#FFB673', glowA: 0.6, haze: '#F08F78', far: '#C2607C', mid: '#66357A', near: '#140C32' }
+    : { sky: [[0, '#BCD2F0'], [0.2, '#D3DCF4'], [0.36, '#EBDDEE'], [0.5, '#FCE0D8'], [0.6, '#FFEBD0']],
+        sun: '#FFFDF4', glow: '#FFF1D2', glowA: 0.95, haze: '#FFEFE4', far: '#E2C6DA', mid: '#A9A0D0', near: '#6C74B0' };
+  // Crests from far to near as [x, height]. The outer display shows a part of the same range.
+  const range = [
+    [[-0.1, 0.5], [0.09, 0.8], [0.2, 0.42], [0.27, 0.5], [0.385, 0], [0.5, 0.45], [0.6, 1], [0.72, 0.4], [0.79, 0.55], [0.92, 0.15], [1.1, 0.7]],
+    [[-0.1, 0.1], [0.05, 0.35], [0.22, 0.9], [0.31, 0.5], [0.44, 0.15], [0.55, 0.4], [0.68, 0.1], [0.84, 1], [0.95, 0.5], [1.1, 0.6]],
+    [[-0.1, 0.9], [0.02, 0.75], [0.15, 0.2], [0.29, 0], [0.42, 0.55], [0.51, 0.95], [0.6, 0.5], [0.74, 0.1], [0.9, 0.35], [1.1, 0.9]],
+    [[-0.1, 0], [0.08, 0.45], [0.19, 0.95], [0.3, 0.4], [0.43, 0.05], [0.58, 0.3], [0.71, 0.85], [0.8, 0.5], [0.95, 0], [1.1, 0.2]],
+    [[-0.1, 1], [0.03, 0.7], [0.17, 0.15], [0.33, 0.1], [0.5, 0.6], [0.62, 0.3], [0.78, 0], [0.93, 0.8], [1.1, 1]],
+    [[-0.1, 0.3], [0.1, 0.05], [0.25, 0.75], [0.36, 0.3], [0.52, 0], [0.68, 0.2], [0.82, 0.55], [1.1, 0]],
+  ];
+  const from = wide ? 0 : 0.2, span = wide ? 1 : 0.5, N = range.length;
+  const sx = (w * (0.375 - from)) / span, sr = m * 0.042, sy = h * 0.515;
+  let defs = lin(`${p}s`, C.sky), layers = '';
+  range.forEach((points, i) => {
+    const t = i / (N - 1), base = h * (0.57 + 0.4 * t), amp = m * (wide ? 0.105 : 0.1) * (0.85 + 0.3 * t);
+    const pts = crest(r, points.map(([x, y]) => [(w * (x - from)) / span, base - amp * y]));
+    const color = t < 0.5 ? mix(C.far, C.mid, t * 2) : mix(C.mid, C.near, t * 2 - 1);
+    const left = pts[0][0], right = pts.at(-1)[0];
+    defs += `<linearGradient id="${p}l${i}" gradientUnits="userSpaceOnUse" x1="0" y1="${f(base - amp)}" x2="0" y2="${f(base + h * 0.1)}"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="${mix(color, C.haze, 0.62 * (1 - t) ** 1.2)}"/></linearGradient>`;
+    defs += blurF(`${p}f${i}`, 0.8 * (1 - t) + 0.3, 5);
+    layers += `<path d="M${f(left)} ${h + 10} ${pts.map(([x, y]) => `L${f(x)} ${f(y)}`).join(' ')} L${f(right)} ${h + 10} Z" fill="url(#${p}l${i})" filter="url(#${p}f${i})"/>`;
+  });
+  defs += `<radialGradient id="${p}g">${[[0, 1], [0.12, 0.72], [0.3, 0.36], [0.55, 0.11], [0.8, 0.02], [1, 0]].map(([o, a]) => `<stop offset="${o}" stop-color="${C.glow}" stop-opacity="${(C.glowA * a).toFixed(3)}"/>`).join('')}</radialGradient>${blurF(`${p}su`, sr * 0.03)}`;
+  const glow = (k, a) => `<circle cx="${f(sx)}" cy="${f(sy)}" r="${f(m * k)}" fill="url(#${p}g)" opacity="${a}"/>`;
+  const body = `<rect width="${w}" height="${h}" fill="url(#${p}s)"/>
+${glow(0.36, 1)}
+<circle cx="${f(sx)}" cy="${f(sy)}" r="${f(sr)}" fill="${C.sun}" filter="url(#${p}su)"/>
+${layers}
+${glow(0.34, 0.4)}
+${fr.top}`;
+  return svg(w, h, defs + fr.defs, body);
+}

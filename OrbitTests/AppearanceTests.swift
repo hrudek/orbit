@@ -2,17 +2,17 @@ import Foundation
 import Testing
 
 struct AppearanceTests {
-    @Test func bergseeIsTheDefaultAndAnExplicitPickWins() {
-        #expect(Appearance.wallpaper(for: .automatic) == .bergsee)
+    @Test func horizonIsTheDefaultAndAnExplicitPickWins() {
+        #expect(Appearance.wallpaper(for: .automatic) == .horizon)
         #expect(Appearance.wallpaper(for: .motif(.dunes)) == .dunes)
         #expect(Appearance.wallpaper(for: .motif(.orbit)) == .orbit)
     }
 
     @Test func resolvesLightAndNightAssetsPerDisplay() {
         #expect(Appearance.resolve(choice: .automatic, hasPhoto: false, display: .outer, night: false)
-            == .asset("wallpaper-bergsee-outer-light"))
+            == .asset("wallpaper-horizon-outer-light"))
         #expect(Appearance.resolve(choice: .automatic, hasPhoto: false, display: .inner, night: true)
-            == .asset("wallpaper-bergsee-inner-night"))
+            == .asset("wallpaper-horizon-inner-night"))
         #expect(Appearance.resolve(choice: .motif(.aurora), hasPhoto: true, display: .outer, night: true)
             == .asset("wallpaper-aurora-outer-night"))
     }
@@ -20,7 +20,7 @@ struct AppearanceTests {
     @Test func aPhotoPickNeedsASavedPhoto() {
         #expect(Appearance.resolve(choice: .photo, hasPhoto: true, display: .outer, night: false) == .photo)
         #expect(Appearance.resolve(choice: .photo, hasPhoto: false, display: .outer, night: false)
-            == .asset("wallpaper-bergsee-outer-light"))
+            == .asset("wallpaper-horizon-outer-light"))
     }
 
     @Test func wideSizesUseTheInnerImage() {
