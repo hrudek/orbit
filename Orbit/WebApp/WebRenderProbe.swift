@@ -173,8 +173,8 @@ private final class RenderProbePage: NSObject, WKNavigationDelegate, WKUIDelegat
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         let target: WebNavigation.Target = action.targetFrame.map { $0.isMainFrame ? .mainFrame : .subframe } ?? .newWindow
         let kind: WebNavigation.Kind = action.navigationType == .backForward ? .backForward : .other
-        switch WebNavigation.decide(action.request.url, target: target, kind: kind, app: app.id, current: webView.url, loaded: loaded,
-                                    download: action.shouldPerformDownload) {
+        switch WebNavigation.decide(action.request.url, target: target, kind: kind, fromMainFrame: action.sourceFrame.isMainFrame,
+                                    app: app.id, current: webView.url, loaded: loaded, download: action.shouldPerformDownload) {
         case .loadDocument:
             loaded = true
             return .allow

@@ -231,7 +231,7 @@ enum ShortcutRouter {
             return (pinsFirst || last.map(pinVerbs.contains) == true) && isKnown(name, in: known) ? make(.pin) : nil
         }
         if pinsFirst { return make(.pin) }
-        guard !pinPlaces.isEmpty, !asksToBuild(words), !namesSomethingBeforeTheVerb(words) else { return nil }
+        guard !pinPlaces.isEmpty, !asksToBuild(words), !namesAnotherObject(words, places: places) else { return nil }
         let puts = pins || words.contains(where: putVerbs.contains) || (adds && pinPlaces.contains { earlierPlaces.contains(words[$0]) })
         return puts ? make(.pin) : nil
     }
@@ -289,12 +289,11 @@ enum ShortcutRouter {
         return !named || words[(object + 1)..<place].contains { !placePrepositions.contains($0) && !libraryArticles.contains($0) }
     }
 
-    /// "In the Books app, add …" or "Improve Books: put …", unlike "Spotify zur Bibliothek hinzufügen", where the verb comes last.
-    private static func namesSomethingBeforeTheVerb(_ words: [String]) -> Bool {
-        let verbs = addVerbs.union(pinVerbs)
-        guard let verb = words.firstIndex(where: verbs.contains),
-              words[(verb + 1)...].contains(where: { !PromptRouter.politeWords.contains($0) }) else { return false }
-        return words[..<verb].contains { !stopWords.contains($0) }
+    /// "In the Books app, add books …": the verb has an object of its own, unlike "Spotify, add it …".
+    private static func namesAnotherObject(_ words: [String], places: Set<Int>) -> Bool {
+        guard let verb = words.firstIndex(where: addVerbs.union(pinVerbs).contains) else { return false }
+        func names(_ range: Range<Int>) -> Bool { range.contains { !stopWords.contains(words[$0]) && !places.contains($0) } }
+        return names(0..<verb) && names(verb + 1..<words.count)
     }
 
     static func nameWords(tokens: [String], words: [String], places: Set<Int>) -> String {
