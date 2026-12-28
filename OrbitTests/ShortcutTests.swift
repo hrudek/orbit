@@ -207,6 +207,35 @@ struct ShortcutRoutingTests {
         #expect(command(prompt) == ShortcutCommand(action: .pin, name: name))
     }
 
+    @Test("The library is a place only in a clear pin phrase", arguments: [
+        ("pin Spotify", ShortcutCommand.Action.pin, "Spotify"),
+        ("pin the Library app", .pin, "Library"),
+        ("add Spotify to my library", .pin, "Spotify"),
+        ("put Spotify in the library, please", .pin, "Spotify"),
+        ("add the Sleep app to my library", .pin, "Sleep"),
+        ("füge Spotify zur Bibliothek hinzu", .pin, "Spotify"),
+        ("Spotify in der Bibliothek anpinnen", .pin, "Spotify"),
+        ("remove Spotify from my library", .unpin, "Spotify"),
+        ("entferne Spotify aus der Bibliothek", .unpin, "Spotify"),
+        ("make a shortcut to Spotify and pin it to the library", .add, "Spotify"),
+    ] as [(String, ShortcutCommand.Action, String)])
+    func libraryPins(_ prompt: String, _ action: ShortcutCommand.Action, _ name: String) {
+        #expect(command(prompt) == ShortcutCommand(action: action, name: name, pin: action == .add))
+    }
+
+    @Test("A request to build an app about a library builds", arguments: [
+        "Create an app for my book library",
+        "Make a music library widget",
+        "add a new widget for library opening hours",
+        "Create an app that adds books to my library",
+        "add a widget for new books in my library",
+        "Make an app to pin recipes to my library",
+        "Erstelle eine App für meine Bibliothek",
+    ])
+    func libraryBuilds(_ prompt: String) {
+        #expect(PromptRouter.intent(of: prompt, apps: [sleepApp]) == .build)
+    }
+
     @Test func unpins() {
         #expect(command("unpin Spotify") == ShortcutCommand(action: .unpin, name: "Spotify"))
         #expect(command("entferne Spotify aus der Seitenleiste") == ShortcutCommand(action: .unpin, name: "Spotify"))

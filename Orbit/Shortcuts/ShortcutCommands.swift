@@ -197,11 +197,13 @@ enum ShortcutRouter {
         if let first = words.first, PromptRouter.questionStarts.contains(first) || ["how", "wie"].contains(first) { return nil }
         if words.contains(where: PromptRouter.negations.contains) { return nil }
         let hasNoun = words.contains(where: isNoun)
-        let place = words.contains(where: isPinPlace)
+        let places = Set(words.indices.filter { earlierPlaces.contains(words[$0]) || isLibraryPlace(at: $0, in: words) })
+        let place = !places.isEmpty
+        let earlierPlace = words.contains(where: earlierPlaces.contains)
         let lead = words.prefix { PromptRouter.politeWords.contains($0) }.count
         let verb = lead < words.count ? words[lead] : nil
         let last = words.last
-        let name = nameWords(tokens: tokens, words: words)
+        let name = nameWords(tokens: tokens, words: words, places: places)
 
         func make(_ action: ShortcutCommand.Action, pin: Bool = false) -> ShortcutCommand? {
             guard !name.isEmpty || (action == .add && link != nil) else { return nil }
@@ -222,7 +224,9 @@ enum ShortcutRouter {
         let pins = words.contains(where: pinVerbs.contains)
         let nounFirst = verb.map(isNoun) == true && lead + 1 < words.count && ["for", "fur", "to", "zu", "zum", "zur"].contains(words[lead + 1])
         if hasNoun, adds || nounFirst { return make(.add, pin: place) }
-        if place, pins || adds { return make(.pin) }
+        if let verb, ["pin", "pinne", "pinn"].contains(verb) { return make(.pin) }
+        if earlierPlace, pins || adds { return make(.pin) }
+        if place, pins || words.contains(where: putVerbs.contains), !asksToBuild(words) { return make(.pin) }
         return nil
     }
 
@@ -238,17 +242,36 @@ enum ShortcutRouter {
 
     /// The Library, or the dock and sidebar it replaced.
     static func isPinPlace(_ word: String) -> Bool {
-        ["library", "bibliothek", "dock", "sidebar", "seitenleiste", "seitenleist", "leiste"].contains(word.lowercased())
+        libraryWords.union(earlierPlaces).contains(word.lowercased())
     }
 
-    static func nameWords(tokens: [String], words: [String]) -> String {
+    /// "to my library" at the end of a clause, but not the subject of an app: "a music library widget".
+    private static func isLibraryPlace(at index: Int, in words: [String]) -> Bool {
+        guard libraryWords.contains(words[index]),
+              let before = words[..<index].last(where: { !libraryArticles.contains($0) }), placePrepositions.contains(before) else { return false }
+        guard index + 1 < words.count else { return true }
+        let next = words[index + 1]
+        return conjunctions.contains(next) || particles.contains(next) || PromptRouter.politeWords.contains(next)
+            || ["too", "also", "auch"].contains(next) || pinVerbs.contains(next) || putVerbs.contains(next)
+            || PromptRouter.deleteVerbs.contains(next)
+    }
+
+    /// "an app", "a new widget" or "create … app", unlike "add the Sleep app".
+    private static func asksToBuild(_ words: [String]) -> Bool {
+        guard let object = words.firstIndex(where: PromptRouter.isObject) else { return false }
+        if words.contains(where: PromptRouter.buildVerbs.subtracting(putVerbs).contains) { return true }
+        let article = words[..<object].last { indefiniteWords.contains($0) || definiteWords.contains($0) }
+        return article.map(indefiniteWords.contains) ?? false
+    }
+
+    static func nameWords(tokens: [String], words: [String], places: Set<Int>) -> String {
         var clause: [String] = []
-        for (token, word) in zip(tokens, words) {
+        for (index, (token, word)) in zip(tokens, words).enumerated() {
             if conjunctions.contains(word) {
                 if !clause.isEmpty { break }
                 continue
             }
-            if !stopWords.contains(word) && !isNoun(word) && !isPinPlace(word) {
+            if !stopWords.contains(word) && !isNoun(word) && !places.contains(index) {
                 clause.append(token)
             }
         }
@@ -275,6 +298,15 @@ enum ShortcutRouter {
         word.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
             .replacingOccurrences(of: "ß", with: "ss")
     }
+
+    static let libraryWords: Set<String> = ["library", "bibliothek"]
+    static let earlierPlaces: Set<String> = ["dock", "sidebar", "seitenleiste", "seitenleist", "leiste"]
+    static let definiteWords: Set<String> = ["the", "my", "our", "die", "der", "das", "den", "dem", "mein", "meine", "meinen", "meiner",
+        "unsere", "unserer"]
+    static let libraryArticles: Set<String> = definiteWords.union(["orbit", "orbits", "s"])
+    static let indefiniteWords: Set<String> = Set(["a", "an", "another", "ein", "eine", "einen"]).union(newWords)
+    static let placePrepositions: Set<String> = ["to", "in", "into", "on", "onto", "from", "off", "an", "auf", "aus", "von", "zu", "zur"]
+    static let putVerbs: Set<String> = ["add", "put", "fuge", "fug", "hinzufugen", "hinzu", "lege", "leg", "setze", "setz", "pack", "packe"]
 
     static let nouns: Set<String> = Set(["shortcut", "shortcuts", "link", "links", "applink"]).union(germanNouns)
 
