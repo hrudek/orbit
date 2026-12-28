@@ -97,8 +97,8 @@ The page may use the network over https: scripts, styles, fonts, images and data
 anywhere (CDN libraries such as Chart.js, web APIs via `fetch`), plus inline code, `data:` and `blob:`
 (Orbit's Content Security Policy before its markup allows exactly that; plain http is blocked). Each
 app keeps its own `localStorage`, IndexedDB and cookies across launches. The page itself never
-navigates away: a tapped link or `window.open` opens in Safari (or the app the URL belongs to); a link
-to an anchor on the page jumps there, and Orbit's Back steps back through anchors and `history.pushState`.
+navigates away: a tapped link or `window.open` opens in Safari (or the app the URL belongs to). Links
+inside the app (`#notes`, `?item=3`) stay, and Orbit's Back steps through them and `history.pushState`.
 JS errors reach Orbit's log as name and position only. AI generation writes version 2 for new apps and
 dashboards, version 1 for widgets, Health logging, counters and edits of version 1 apps; Apple
 Intelligence writes only version 1 and cannot edit a web app (Edit with AI is hidden for them).
@@ -152,7 +152,7 @@ and invalid cases.
 | `package.json` | `{ name, private, type: "module", dependencies: { apps: <framework.release> } }` |
 | `orbit.json` | `{ "package": { "formatVersion": 1, "build"?, "publishID"? }, "manifest": { … } }` |
 | `ui/index.html` | the page; present exactly when `manifest.web` exists; at most 262144 bytes |
-| `ui/public/**` | optional text files (JS, CSS, JSON, SVG, …), served to the page at `/<path>` |
+| `ui/public/**` | optional text files (JS, CSS, JSON, SVG, …), served to the page at `/<path>`; a link to an HTML file opens it in the app |
 
 - **Assembly:** `package` is dropped; the manifest gets `id` and, for a web app, `web.html` = the text of
   `ui/index.html`. The result must pass this document's schema and checks unchanged (`state`, `layout`,

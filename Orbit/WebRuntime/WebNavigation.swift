@@ -27,8 +27,8 @@ enum WebNavigation {
         case .mainFrame:
             let own = url?.scheme == WebAppDocument.scheme && url?.host == id
             if !loaded, kind == .other, url?.scheme == WebAppDocument.scheme { return .loadDocument }
-            if own, kind == .backForward { return .allow }
-            if own, kind == .link || kind == .other, let url, let current, url.fragment != nil,
+            if own, kind == .backForward || kind == .link { return .allow }
+            if own, kind == .other, let url, let current, url.fragment != nil,
                withoutFragment(url) == withoutFragment(current) {
                 return .allow
             }
@@ -36,7 +36,7 @@ enum WebNavigation {
         }
     }
 
-    private static func withoutFragment(_ url: URL) -> String? {
+    static func withoutFragment(_ url: URL) -> String? {
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         components?.fragment = nil
         return components?.string

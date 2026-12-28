@@ -271,7 +271,8 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
             return
         }
         loaded = false
-        webView.loadHTMLString(WebAppDocument.prepare(web), baseURL: WebAppDocument.baseURL(for: app))
+        // Not `loadHTMLString`: WebKit keeps no history for such a page, so Back would never appear.
+        webView.load(URLRequest(url: WebAppDocument.baseURL(for: app)))
     }
 
     func update(theme: WebAppTheme) {
@@ -441,7 +442,9 @@ final class PackageSchemeHandler: NSObject, WKURLSchemeHandler {
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         let url = task.request.url ?? URL(string: "\(WebAppDocument.scheme)://\(resources.host)/")!
-        let answer = resources.respond(method: task.request.httpMethod, url: task.request.url)
+        let page = task.request.mainDocumentURL.flatMap(WebNavigation.withoutFragment)
+        let answer = resources.respond(method: task.request.httpMethod, url: task.request.url,
+                                       document: page == WebNavigation.withoutFragment(url))
         guard let response = HTTPURLResponse(url: url, statusCode: answer.status, httpVersion: "HTTP/1.1",
                                              headerFields: answer.headers) else {
             task.didFailWithError(URLError(.badServerResponse))

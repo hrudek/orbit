@@ -219,6 +219,8 @@ struct ShortcutRoutingTests {
         ("add my new Sleep widget to the dock", .pin, "Sleep"),
         ("füge Spotify zur Bibliothek hinzu", .pin, "Spotify"),
         ("Spotify in der Bibliothek anpinnen", .pin, "Spotify"),
+        ("Kannst du Spotify zur Bibliothek hinzufügen, bitte", .pin, "Spotify"),
+        ("I want to add Spotify to my library", .pin, "Spotify"),
         ("remove Spotify from my library", .unpin, "Spotify"),
         ("entferne Spotify aus der Bibliothek", .unpin, "Spotify"),
         ("make a shortcut to Spotify and pin it to the library", .add, "Spotify"),
@@ -249,6 +251,9 @@ struct ShortcutRoutingTests {
         "add books from my library",
         "füge Bücher aus der Bibliothek hinzu",
         "add Spotify from the dock",
+        "Improve Books: put covers in my library",
+        "In the Books app, add books to my library",
+        "In der Bücher-App: füge Cover zu meiner Bibliothek hinzu",
         "pin the best recipes",
         "Pinne den Termin an",
     ])

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The bar of a settings page: the system's Back, and Home where that leads elsewhere.
 struct PageToolbar: ViewModifier {
     let showsHome: Bool
     let home: () -> Void
@@ -26,7 +25,6 @@ struct PageToolbar: ViewModifier {
     }
 }
 
-/// The bar of a mini-app. Its Back follows the history of a web app, so it replaces the system's.
 struct MiniAppToolbar<Title: View, Actions: View>: ViewModifier {
     let canGoBack: Bool
     let back: () -> Void

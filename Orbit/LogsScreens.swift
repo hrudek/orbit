@@ -449,8 +449,7 @@ struct LogDetailView: View {
                 }
             }
         }
-        .navigationTitle(entry.level.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .sheetSubpage(entry.level.title)
         .toolbar {
             Button("Copy", systemImage: "doc.on.doc") {
                 UIPasteboard.general.string = LogExport.line(for: entry)
@@ -507,8 +506,7 @@ struct ImportedLogView: View {
                 }
             }
         }
-        .navigationTitle(item.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .sheetSubpage(item.name)
         .task { content = await load() }
     }
 
@@ -572,8 +570,7 @@ struct TextFileView: View {
             }
             .padding(OrbitSpacing.m)
         }
-        .navigationTitle((title as NSString).lastPathComponent)
-        .navigationBarTitleDisplayMode(.inline)
+        .sheetSubpage((title as NSString).lastPathComponent)
         .toolbar {
             Button(truncated ? "Copy visible text" : "Copy", systemImage: "doc.on.doc") {
                 UIPasteboard.general.string = text

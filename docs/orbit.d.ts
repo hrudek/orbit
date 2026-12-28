@@ -177,8 +177,8 @@ interface OrbitTheme {
 /**
  * Subpages: call `history.pushState(state, "")` when opening one and render from `event.state` on the window's
  * "popstate" event. While the page has such history, Orbit's Back steps back inside the page (`history.back()`)
- * instead of closing the app. Links to an anchor on the page (`href="#section"`, `location.hash`) jump there and
- * count as history too; any other change of `location` is blocked, and links to other pages open outside Orbit.
+ * instead of closing the app. Tapped links inside the app (`#section`, or `?id=3`, which reloads it) and
+ * `location.hash` count as history too; any other change of `location` is blocked, and other links open outside Orbit.
  */
 interface Orbit {
   readonly bridgeVersion: 1;
