@@ -1,7 +1,23 @@
 # Terminal
 
 `Orbit/Terminal` connects to the user's machines over SSH and to [Rex](https://www.superlogical.com/rex), a terminal multiplexer whose sessions
-keep running on the machine. It has no screens yet.
+keep running on the machine. `Orbit/TerminalUI` has the screens. They open from the "Terminal" row of a machine's sheet.
+
+## Screens
+
+- `TerminalFlow` asks for the login first (`TerminalSetupScreen`), filled in from the [fleet report](fleet.md)'s `login`. The key gets
+  onto the machine by copying its line, or by logging in once with a password that is not kept: `SSHIdentity.install` adds the line to
+  `authorized_keys` if it is missing.
+- `MachineTerminal` is the logic behind the screen: one `run()` per connection, the sessions, the open terminal, waiting and uncertain
+  input. While uncertain input is shown, more typing joins it until the user sends or discards it. It never waits for `detach()`. Without Rex it opens a plain shell, and a new one after a drop.
+- `Emulator` wraps libghostty-vt, the terminal emulator of [Ghostty](https://ghostty.org), without its renderer. `TerminalCanvas` draws
+  its cells with Core Text, only when something changed and the screen is visible. A Rex terminal keeps the size Rex reports, so nothing
+  is drawn in a size the program does not know yet.
+- `scripts/fetch-ghostty-vt.sh` downloads the library's release into `Vendor/` before the project is generated; version and checksum are
+  in `project.yml`. In the simulator's half it replaces the `XPAC` instructions, which x86sim cannot run; the device's half stays as released.
+- In demo mode `DemoTerminalHost` plays the machines without a network, each with another state. In its shell, `help` lists the
+  commands; `drop` cuts the connection.
+- While the app is not active, a cover hides the terminal, also in the app switcher. Its content is never logged.
 
 ## SSH
 
@@ -33,9 +49,10 @@ await terminal.detach()              // the session keeps running
   ten channels per connection by default: one for the client and one per open terminal.
 - **Reconnecting.** The client resumes with its token and each stream continues after the last byte read. When the server no longer
   has the stream (after 60 seconds), a `reset` event and a new snapshot follow. Call `wake()` when the app returns to the foreground.
+  `attach` throws `offline` while the connection is down, as does every call after `connect()` failed: `connect()` again, then `attach`.
 - **Input.** Text typed while offline waits and is sent in order. Rex cannot tell whether text it was sent just before a drop arrived, so
-  such text is never sent again and comes out of `uncertainInput` for the screen to show. So does text that still waits when the
-  terminal ends.
+  such text is never sent again and comes out of `uncertainInput` for the screen to show. So does text that waited behind it, so the
+  rest of a line never arrives without its start, and text that still waits when the terminal ends.
 - **Size.** `attach` takes over the terminal's size and `detach` gives it back, on the next connection when it is offline. After a longer drop the client asks for the size only if
   nobody else has it.
 - **Older servers.** The client speaks API revisions 0 to 69; titles or program states an older server lacks are nil.
