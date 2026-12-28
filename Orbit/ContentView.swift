@@ -79,7 +79,7 @@ struct ContentView: View {
                       openDataAccess: {
                           chat = nil
                           navigate(.setup(.permissions))
-                      }, home: goHome) { composer in
+                      }) { composer in
                 composerSheet(composer) { id in
                     chatComposer = nil
                     chat = nil
@@ -113,7 +113,7 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $logsShown) {
-            LogsScreen(model: model, logs: .shared, home: goHome)
+            LogsScreen(model: model, logs: .shared)
         }
         .sheet(isPresented: $offerDataAccess) {
             PermissionsOnboarding(permissions: model.permissions, changed: model.dataAccessChanged) {
@@ -695,7 +695,7 @@ struct ContentView: View {
     private func composerSheet(_ composer: MiniAppComposer, open: @escaping (String) -> Void) -> some View {
         MiniAppComposerSheet(composer: composer, provider: model.aiProvider ?? model.aiSettings.provider,
                              executor: model.executor, current: composer.original.flatMap { model.manifest(id: $0.id) },
-                             open: open, home: goHome)
+                             open: open)
     }
 
     private func deleteMessage(for app: MiniAppManifest) -> String {
