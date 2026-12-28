@@ -339,6 +339,47 @@ struct MachineTerminalTests {
         run.cancel()
     }
 
+    @Test func textTypedWhileANewShellOpensArrives() async throws {
+        let host = FakeHost { $0.plain = .notInstalled }
+        let terminal = terminal(host)
+        let run = Task { await terminal.run() }
+        try await eventually { terminal.phase == .terminal }
+        host.opened[0].output.yield(.exited(code: 0))
+        host.opened[0].output.finish()
+        try await eventually { terminal.phase == .ended }
+        terminal.send("nobody reads this")
+        host.state.withLockedValue { $0.isSlow = true }
+        let opening = Task { await terminal.openShell() }
+        try await eventually { terminal.isBusy }
+        terminal.send("git ")
+        host.state.withLockedValue { $0.isSlow = false }
+        await opening.value
+        terminal.send("push\r")
+        #expect(host.opened[1].sent.now.joined() == "git push\r" && terminal.uncertain.isEmpty)
+        run.cancel()
+    }
+
+    @Test(arguments: ["block", "session", "exit"]) func nothingWaitsInAClosedTerminal(_ way: String) async throws {
+        let host = FakeHost { $0.sessions = [session("a", ["1"])] }
+        let terminal = terminal(host), address = RexBlockAddress(session: "a", block: "1")
+        let run = Task { await terminal.run() }
+        try await eventually { terminal.phase == .sessions }
+        await terminal.open(address)
+        host.opened[0].uncertain.yield("rm x\r")
+        try await eventually { !terminal.uncertain.isEmpty }
+        switch way {
+        case "block": await terminal.closeBlock(address)
+        case "session": await terminal.closeSession("a")
+        default: host.opened[0].output.finish()
+        }
+        try await eventually { terminal.phase == .sessions && !terminal.isBusy }
+        host.opened[0].uncertain.yield("late")
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(terminal.unsent.isEmpty && terminal.uncertain.isEmpty)
+        #expect(terminal.notice == (way == "exit" ? "The terminal was closed, and with it the text that may not have arrived." : nil))
+        run.cancel()
+    }
+
     @Test func onlyTheLastOfManySizesIsSent() async throws {
         let host = FakeHost { $0.sessions = [session("a", ["1"])] }
         let terminal = terminal(host)

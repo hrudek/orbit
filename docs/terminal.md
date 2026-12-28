@@ -17,7 +17,8 @@ keep running on the machine. `Orbit/TerminalUI` has the screens. They open from 
   is drawn in a size the program does not know yet. It keeps about 10,000 lines above the
   screen (4 MiB at 50 columns, 17 MiB at 200), in at most 24 MiB.
 - A program's request to copy (OSC 52, up to 100,000 bytes) only shows a card with the text; the clipboard changes when the user taps
-  Copy. Several lines are pasted at once only into a program with bracketed paste, otherwise a card asks first.
+  Copy. An answered text is not asked about again while it keeps coming (`CopyOffers`). Several lines are pasted at once only into a program with bracketed paste, otherwise a card asks first. The cards show
+  the whole text, with gaps and invisible characters named (`LegibleText`).
 - The key bar's Paste is the system's paste control, which needs no permission. x86sim draws it as a grey square and ignores taps on it.
 - `scripts/fetch-ghostty-vt.sh` downloads the library's release into `Vendor/` before the project is generated; version and checksum are
   in `project.yml`. In the simulator's half it replaces the `XPAC` instructions, which x86sim cannot run; the device's half stays as released.

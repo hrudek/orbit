@@ -9,14 +9,14 @@ final class TerminalSurface: TerminalScreen {
     @ObservationIgnored fileprivate(set) weak var view: TerminalView?
     /// The next typed character counts as pressed with control.
     var isControlLatched = false { didSet { view?.isControlLatched = isControlLatched } }
-    /// Text the program offers for the clipboard.
-    fileprivate(set) var offer: String?
+    /// Texts the program offers for the clipboard.
+    fileprivate(set) var offers = CopyOffers()
     /// Pasted lines that would run at once.
     fileprivate(set) var riskyPaste: String?
     private(set) var background = UIColor(Emulator.defaultBackground)
 
     func startOver() {
-        offer = nil
+        offers.clear()
         riskyPaste = nil
         emulator.startOver()
         changed()
@@ -54,13 +54,14 @@ final class TerminalSurface: TerminalScreen {
 
     func type(_ text: String) { view?.insertText(text) }
 
-    func answerOffer(copies: Bool) {
-        if copies { UIPasteboard.general.string = offer }
-        offer = nil
+    /// Takes what the card showed, because a newer offer may have come since.
+    func answer(_ offer: CopyOffers.Offer, copies: Bool) {
+        if copies { UIPasteboard.general.string = offer.text }
+        offers.answer(offer)
     }
 
-    func answerRiskyPaste(pastes: Bool) {
-        if pastes, let riskyPaste { view?.typePaste(riskyPaste) }
+    func answerRiskyPaste(_ text: String, pastes: Bool) {
+        if pastes { view?.typePaste(text) }
         riskyPaste = nil
     }
 
@@ -83,7 +84,7 @@ struct TerminalSurfaceView: UIViewRepresentable {
         view.onSwipe = { terminal.step($0) }
         view.onControlUsed = { surface.isControlLatched = false }
         surface.emulator.onReply = { terminal.reply($0) }
-        surface.emulator.onCopy = { surface.offer = $0 }
+        surface.emulator.onCopy = { surface.offers.receive($0) }
         view.onRiskyPaste = { surface.riskyPaste = $0 }
         return view
     }
