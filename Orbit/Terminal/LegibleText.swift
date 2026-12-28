@@ -1,7 +1,7 @@
 import Foundation
 
-/// A foreign text the user is asked about, written so that nothing in it is hidden: gaps, line ends, and characters
-/// that take no room or reorder others are named.
+/// A foreign text the user is asked about, written so that nothing in it is hidden: only characters known to be visible
+/// are shown as they are, and gaps, line ends and all others are named.
 struct LegibleText: Equatable {
     /// The whole text. A long line continues on the next row; "⏎" ends one.
     private(set) var rows: [String] = []
@@ -20,29 +20,28 @@ struct LegibleText: Equatable {
         let scalars = Array(text.unicodeScalars)
         // Not `text.count`, which takes any number of joiners for one character.
         characters = scalars.count
-        var index = 0, marks = 0
+        var index = 0
+        // How many marks the last letter can still take.
+        var marks = 0
         while index < scalars.count {
             let scalar = scalars[index]
             if Self.isBlank(scalar) {
-                marks = 0
                 index = addBlanks(scalars, from: index)
+                marks = 0
+                continue
+            }
+            let kind = Self.kind(of: scalar)
+            if kind == .shown || kind == .letter || (kind == .mark && marks > 0) {
+                add(String(scalar))
+                marks = kind == .letter ? 2 : kind == .mark ? marks - 1 : 0
+                index += 1
                 continue
             }
             let run = scalars[index...].prefix { $0 == scalar }.count
             if let sign = Self.signs[scalar] {
                 for _ in 0..<run { add(String(sign)) }
-            } else if Self.isHidden(scalar) {
-                add(Self.name(scalar, run))
-            } else if Self.isMark(scalar) {
-                // Many marks on one letter cover the text around it.
-                let shown = min(run, max(0, 2 - marks))
-                for _ in 0..<shown { add(String(scalar)) }
-                if run > shown { add(Self.name(scalar, run - shown)) }
-                marks += run
-                index += run
-                continue
             } else {
-                for _ in 0..<run { add(String(scalar)) }
+                add(Self.name(scalar, run))
             }
             marks = 0
             index += run
@@ -50,6 +49,10 @@ struct LegibleText: Equatable {
         if width > 0 { endRow() }
         if isInLine { lines += 1 }
     }
+
+    /// A row for the screen. Hebrew and Arabic letters would turn the order of what stands around them, so every
+    /// character goes to the right of the one before it.
+    static func leftToRight(_ row: String) -> String { "\u{200e}\u{202d}" + row }
 
     var summary: String {
         "\(lines.formatted()) \(lines == 1 ? "line" : "lines"), \(characters.formatted()) \(characters == 1 ? "character" : "characters")"
@@ -118,17 +121,27 @@ struct LegibleText: Equatable {
 
     private static func isBlank(_ scalar: Unicode.Scalar) -> Bool { scalar == " " || scalar == "\n" || scalar == "\r" }
 
-    private static func isMark(_ scalar: Unicode.Scalar) -> Bool {
-        [.nonspacingMark, .enclosingMark].contains(scalar.properties.generalCategory)
-    }
+    private enum Kind { case shown, letter, mark, named }
 
-    private static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
-        if scalar.properties.isDefaultIgnorableCodePoint { return true }
-        // The empty Braille pattern counts as a symbol.
-        if scalar == "\u{2800}" { return true }
+    /// Scripts and signs the iPhone has glyphs for. A test on Apple's side checks that each one leaves ink.
+    private static let readable: [ClosedRange<UInt32>] = [
+        0x21...0x7E, 0xA1...0xAC, 0xAE...0x52F, 0x531...0x5F4, 0x606...0x6FF, 0x750...0x77F, 0x900...0xDFF, 0xE01...0xE5B,
+        0x10A0...0x10FF, 0x1E00...0x1FFF, 0x2010...0x2027, 0x2030...0x205E, 0x2070...0x209C, 0x20A0...0x20C0,
+        0x2100...0x23FF, 0x2460...0x27FF, 0x2900...0x2BFF, 0x3001...0x303E, 0x3041...0x312F, 0x3131...0x318E,
+        0x3200...0x4DBF, 0x4E00...0x9FFF, 0xAC00...0xD7A3, 0xFF01...0xFF60, 0xFFE0...0xFFE6,
+        0x1F100...0x1F64F, 0x1F680...0x1F6FF, 0x1F900...0x1F9FF, 0x1FA70...0x1FAFF,
+    ]
+
+    private static func kind(of scalar: Unicode.Scalar) -> Kind {
+        if (0x21...0x7E).contains(scalar.value) { return scalar.properties.isAlphabetic ? .letter : .shown }
+        guard readable.contains(where: { $0.contains(scalar.value) }), !scalar.properties.isDefaultIgnorableCodePoint else { return .named }
         return switch scalar.properties.generalCategory {
-        case .control, .format, .spaceSeparator, .lineSeparator, .paragraphSeparator, .unassigned, .privateUse, .surrogate: true
-        default: false
+        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter: .letter
+        // One that strikes the letter out may make another of it.
+        case .nonspacingMark, .spacingMark: scalar.properties.canonicalCombiningClass == .overlay ? .named : .mark
+        case .decimalNumber, .letterNumber, .otherNumber, .connectorPunctuation, .dashPunctuation, .openPunctuation, .closePunctuation,
+             .initialPunctuation, .finalPunctuation, .otherPunctuation, .mathSymbol, .currencySymbol, .modifierSymbol, .otherSymbol: .shown
+        default: .named
         }
     }
 

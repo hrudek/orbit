@@ -15,9 +15,12 @@ final class TerminalSurface: TerminalScreen {
     fileprivate(set) var riskyPaste: String?
     private(set) var background = UIColor(Emulator.defaultBackground)
 
-    func startOver() {
+    func dropQuestions() {
         offers.clear()
         riskyPaste = nil
+    }
+
+    func startOver() {
         emulator.startOver()
         changed()
     }
@@ -57,7 +60,7 @@ final class TerminalSurface: TerminalScreen {
     /// Takes what the card showed, because a newer offer may have come since.
     func answer(_ offer: CopyOffers.Offer, copies: Bool) {
         if copies { UIPasteboard.general.string = offer.text }
-        offers.answer(offer)
+        offers.answer(offer, copied: copies)
     }
 
     func answerRiskyPaste(_ text: String, pastes: Bool) {

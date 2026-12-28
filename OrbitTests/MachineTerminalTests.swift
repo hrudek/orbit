@@ -11,7 +11,9 @@ private final class FakeScreen: TerminalScreen {
     var text = ""
     var size: RexSize?
     var readsSnapshots = true
+    var questionsDropped = 0
     func startOver() { text = "" }
+    func dropQuestions() { questionsDropped += 1 }
     func expectSnapshot() { text = "" }
     func feed(_ data: Data) { text += String(decoding: data, as: UTF8.self) }
     func resized(_ size: RexSize) -> Bool {
@@ -353,7 +355,9 @@ struct MachineTerminalTests {
         try await eventually { terminal.isBusy }
         terminal.send("git ")
         host.state.withLockedValue { $0.isSlow = false }
+        let dropped = screen.questionsDropped
         await opening.value
+        #expect(screen.questionsDropped == dropped)
         terminal.send("push\r")
         #expect(host.opened[1].sent.now.joined() == "git push\r" && terminal.uncertain.isEmpty)
         run.cancel()
@@ -377,6 +381,23 @@ struct MachineTerminalTests {
         try await Task.sleep(for: .milliseconds(20))
         #expect(terminal.unsent.isEmpty && terminal.uncertain.isEmpty)
         #expect(terminal.notice == (way == "exit" ? "The terminal was closed, and with it the text that may not have arrived." : nil))
+        run.cancel()
+    }
+
+    @Test func textWaitsInATerminalThatWasOpenedAgain() async throws {
+        let host = FakeHost { $0.sessions = [session("a", ["1"])] }
+        let terminal = terminal(host), address = RexBlockAddress(session: "a", block: "1")
+        let run = Task { await terminal.run() }
+        try await eventually { terminal.phase == .sessions }
+        await terminal.open(address)
+        // Only its stream failed.
+        host.opened[0].output.finish()
+        try await eventually { terminal.phase == .sessions }
+        await terminal.open(address)
+        host.opened[1].uncertain.yield("rm x\r")
+        try await eventually { !terminal.uncertain.isEmpty }
+        terminal.showSessions()
+        #expect(terminal.unsent == [address: ["rm x\r"]] && terminal.notice != nil)
         run.cancel()
     }
 
