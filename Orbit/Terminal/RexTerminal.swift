@@ -17,7 +17,7 @@ final class RexTerminal: Sendable {
 
     let address: RexBlockAddress
     /// Typed text whose connection dropped before the server confirmed it. It may or may not have arrived, so it is
-    /// never sent again; show it instead.
+    /// never sent again; show it instead. Text still waiting when the terminal ends comes out here too, then it finishes.
     let uncertainInput: AsyncStream<String>
 
     private let client: RexClient
@@ -33,7 +33,7 @@ final class RexTerminal: Sendable {
         (uncertainInput, uncertain) = AsyncStream.makeStream()
     }
 
-    /// The next event, or nil once the block closed, the client left or it was detached. Read in one task only; while
+    /// The next event, or nil once the block closed, the client left or it was detached. Read in one task at a time; while
     /// nobody reads, the server holds the output back. Throws only `CancellationError`, which loses nothing.
     func next() async throws -> Event? {
         let event = try await stream.next()
@@ -59,7 +59,7 @@ final class RexTerminal: Sendable {
     func start() {
         let input = input, client = client, address = address, uncertain = uncertain
         let task = Task {
-            while let text = await input.next() {
+            sending: while let text = await input.next() {
                 do {
                     while true {
                         try await client.waitUntilOnline()
@@ -70,14 +70,17 @@ final class RexTerminal: Sendable {
                             // Nothing was sent; wait for the next connection.
                         }
                     }
-                } catch RexError.interrupted, RexError.timedOut {
-                    uncertain.yield(text)
-                } catch RexError.server(_, _, let status) where status != 404 {
-                    uncertain.yield(text)
                 } catch {
-                    return
+                    uncertain.yield(text)
+                    switch error {
+                    case RexError.interrupted, RexError.timedOut: continue
+                    case RexError.server(_, _, let status) where status != 404: continue
+                    default: break sending // The client or the block is gone.
+                    }
                 }
             }
+            while let text = input.take() { uncertain.yield(text) }
+            uncertain.finish()
         }
         pump.withLockedValue { $0 = task }
     }
@@ -86,8 +89,8 @@ final class RexTerminal: Sendable {
 
     func end() {
         input.finish()
-        uncertain.finish()
-        pump.withLockedValue { $0?.cancel() }
+        // The task hands over what it could not send.
+        pump.withLockedValue { if let task = $0 { task.cancel() } else { uncertain.finish() } }
         Task { [stream] in await stream.stop() }
     }
 }
@@ -113,15 +116,21 @@ private final class RexInputQueue: Sendable {
 
     func finish() { wake.finish() }
 
+    /// The next part at once, or nil when nothing waits.
+    func take() -> String? {
+        let part = text.withLockedValue { text in
+            // By scalars: a single character can be made of any number of them.
+            let part = String(text.unicodeScalars.prefix(Self.maxCharacters))
+            text = String(text.unicodeScalars.dropFirst(Self.maxCharacters))
+            return part
+        }
+        return part.isEmpty ? nil : part
+    }
+
+    /// Waits for the next part; nil once finished or cancelled.
     func next() async -> String? {
         while !Task.isCancelled {
-            let part = text.withLockedValue { text in
-                // By scalars: a single character can be made of any number of them.
-                let part = String(text.unicodeScalars.prefix(Self.maxCharacters))
-                text = String(text.unicodeScalars.dropFirst(Self.maxCharacters))
-                return part
-            }
-            if !part.isEmpty { return part }
+            if let part = take() { return part }
             var signals = signal.makeAsyncIterator()
             guard await signals.next() != nil else { return nil }
         }
@@ -147,6 +156,8 @@ private actor RexTerminalReader {
     /// The server ended the stream and wants a new one; do not ask in a tight loop.
     private var pausesFirst = false
     private var stopped = false
+    private var isReading = false
+    private var nextReaders: [CheckedContinuation<Void, Never>] = []
 
     init(address: RexBlockAddress, client: RexClient, dialer: any RexDialer) {
         self.address = address
@@ -160,6 +171,13 @@ private actor RexTerminalReader {
     }
 
     func next() async throws -> RexTerminal.Event? {
+        // A new reader may start before a cancelled one is gone; both would open a stream.
+        if isReading { await withCheckedContinuation { nextReaders.append($0) } }
+        isReading = true
+        defer {
+            if nextReaders.isEmpty { isReading = false } else { nextReaders.removeFirst().resume() }
+        }
+        try Task.checkCancellation()
         while true {
             if !events.isEmpty { return events.removeFirst() }
             if stopped { return nil }

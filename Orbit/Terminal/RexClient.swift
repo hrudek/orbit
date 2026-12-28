@@ -39,12 +39,20 @@ actor RexClient {
     private(set) var state = State.idle
     private(set) var server: RexServerInfo?
 
-    private struct Attachment {
-        var claim: SizeClaim
+    private final class Attachment {
+        weak var terminal: RexTerminal?
         var size: RexSize
+        /// The size the server confirmed on this connection.
+        var sentSize: RexSize?
+        /// The block was claimed on this connection; before that the server ignores a size.
+        var isClaimed = false
         /// Requests run side by side on the server, so only one size is on its way at a time.
         var sendsSize = false
-        weak var terminal: RexTerminal?
+
+        init(_ terminal: RexTerminal, size: RexSize) {
+            self.terminal = terminal
+            self.size = size
+        }
     }
 
     private let dialer: any RexDialer
@@ -57,6 +65,9 @@ actor RexClient {
     private var pending: [String: CheckedContinuation<JSONValue, any Error>] = [:]
     private var lastID = 0
     private var attachments: [RexBlockAddress: Attachment] = [:]
+    /// Closed here, but the server has not confirmed yet that their size went back.
+    private var leaving: Set<RexBlockAddress> = []
+    private var leaveTask: Task<Void, Never>?
     private var waiters: [UUID: CheckedContinuation<Void, any Error>] = [:]
     private var supervisor: Task<Void, Never>?
     private var pause: Task<Void, any Error>?
@@ -111,6 +122,8 @@ actor RexClient {
 
     private func endTerminals() {
         for attachment in attachments.values { attachment.terminal?.end() }
+        // A later `connect` can resume this client, which would own them again.
+        leaving.formUnion(attachments.keys)
         attachments = [:]
     }
 
@@ -169,6 +182,7 @@ actor RexClient {
 
     private func dropped() {
         socket = nil
+        for attachment in attachments.values { (attachment.isClaimed, attachment.sentSize) = (false, nil) }
         let calls = pending
         pending = [:]
         for call in calls.values { call.resume(throwing: RexError.interrupted) }
@@ -251,15 +265,20 @@ actor RexClient {
                 }
             }
         }
-        for (address, attachment) in attachments {
+        for (address, attachment) in attachments where attachments[address] === attachment {
             do {
                 // A resumed client has its blocks back already. Otherwise do not take the size from whoever works now.
                 if !resumed { try await claim(address, .request) }
-                try await sendSize(attachment.size, to: address)
             } catch RexError.server {
                 // The block closed meanwhile; its stream reports that.
             }
+            attachment.isClaimed = true
+            do {
+                try await sendSize(of: attachment, to: address)
+            } catch RexError.server {}
         }
+        // Last, so it includes what was closed during the steps above.
+        try await leaveBlocks()
     }
 
     // MARK: Messages
@@ -442,13 +461,17 @@ actor RexClient {
     // MARK: Terminals
 
     func attach(_ address: RexBlockAddress, size: RexSize, claim mode: SizeClaim = .take) async throws -> RexTerminal {
+        while state == .online, leaving.contains(where: { $0.session == address.session }) { await leaveInOrder() }
+        guard state == .online else { throw RexError.offline }
         guard attachments[address] == nil else { throw RexError.alreadyAttached }
         let terminal = RexTerminal(address: address, client: self, dialer: dialer)
-        attachments[address] = Attachment(claim: mode, size: size, terminal: terminal)
+        let attachment = Attachment(terminal, size: size)
+        attachments[address] = attachment
         do {
             _ = try await call("session.attach", ["session_id": .string(address.session)])
             try await claim(address, mode)
-            try await sendSize(size, to: address)
+            attachment.isClaimed = true
+            try await sendSize(of: attachment, to: address)
         } catch {
             await release(address, of: terminal)
             throw error
@@ -462,31 +485,59 @@ actor RexClient {
                                                  "mode": .string(mode.rawValue)])
     }
 
-    private func sendSize(_ size: RexSize, to address: RexBlockAddress) async throws {
-        _ = try await callBlock("resize", address, ["columns": .int(max(1, size.columns)), "rows": .int(max(1, size.rows))])
-    }
-
-    /// Remembered across reconnects.
-    func resize(_ address: RexBlockAddress, to size: RexSize) async {
-        guard let attachment = attachments[address], attachment.size != size else { return }
-        attachments[address]?.size = size
+    /// Sends the wanted size until the server has the last one. While one call does that, others leave it to it.
+    private func sendSize(of attachment: Attachment, to address: RexBlockAddress) async throws {
         guard !attachment.sendsSize else { return }
-        attachments[address]?.sendsSize = true
-        var sent: RexSize?
-        while let next = attachments[address]?.size, next != sent {
-            try? await sendSize(next, to: address)
-            sent = next
+        attachment.sendsSize = true
+        defer { attachment.sendsSize = false }
+        while attachment.isClaimed, attachments[address] === attachment, attachment.sentSize != attachment.size {
+            let size = attachment.size
+            attachment.sentSize = nil
+            do {
+                _ = try await callBlock("resize", address, ["columns": .int(max(1, size.columns)), "rows": .int(max(1, size.rows))])
+                if attachment.isClaimed { attachment.sentSize = size }
+            } catch {
+                if attachment.size == size { throw error }
+            }
         }
-        attachments[address]?.sendsSize = false
     }
 
-    /// Gives the size back and leaves the session when no other terminal of it is open here.
+    /// The last size wins, also when it comes while the client is offline or restores the terminal.
+    func resize(_ address: RexBlockAddress, to size: RexSize) async {
+        guard let attachment = attachments[address] else { return }
+        attachment.size = size
+        try? await sendSize(of: attachment, to: address)
+    }
+
+    /// Gives the size back and leaves the session when no other terminal of it is open here. Without a connection that
+    /// happens on the next one.
     func release(_ address: RexBlockAddress, of terminal: RexTerminal) async {
-        guard attachments[address]?.terminal === terminal else { return }
+        guard let attachment = attachments[address], attachment.terminal === terminal else { return }
         attachments[address] = nil
-        _ = try? await call("session.disown_block", ["session_id": .string(address.session), "block_ids": [.string(address.block)]])
-        if !attachments.keys.contains(where: { $0.session == address.session }) {
-            _ = try? await call("session.detach", ["session_id": .string(address.session)])
+        leaving.insert(address)
+        while state == .online, leaving.contains(address) { await leaveInOrder() }
+    }
+
+    private func leaveInOrder() async {
+        let task = leaveTask ?? Task {
+            try? await self.leaveBlocks()
+            self.leaveTask = nil
+        }
+        leaveTask = task
+        await task.value
+    }
+
+    /// Throws when the server did not answer; what is left stays in `leaving`.
+    private func leaveBlocks() async throws {
+        while let address = leaving.first {
+            let session = JSONValue.string(address.session)
+            // A refusal means that the block or session ended, or that this is a new client that never had it.
+            do { _ = try await call("session.disown_block", ["session_id": session, "block_ids": [.string(address.block)]]) }
+            catch RexError.server {}
+            if !attachments.keys.contains(where: { $0.session == address.session }) {
+                do { _ = try await call("session.detach", ["session_id": session]) } catch RexError.server {}
+            }
+            leaving.remove(address)
         }
     }
 

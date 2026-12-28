@@ -114,11 +114,16 @@ private actor FakeRex: RexDialer {
     private var failure: (any Error)?
     private var revision = 69
     private var forgetsStreams = false
+    private var forgetsClients = false
+    private var actions: [String: @Sendable () async -> Void] = [:]
     private var missing: Set<String> = []
 
     func drop(after method: String) { dropsAfter.insert(method) }
     func fail(with error: (any Error)?) { failure = error }
     func speak(revision: Int, without methods: Set<String>) { (self.revision, missing) = (revision, methods) }
+    /// Runs once while the client waits for the answer to this method.
+    func during(_ method: String, _ action: @escaping @Sendable () async -> Void) { actions[method] = action }
+    func forgetClients() { forgetsClients = true }
     func forgetStreams() { forgetsStreams = true }
     func written() -> [String] {
         calls.filter { $0.method.hasSuffix(".write") }.compactMap { $0.payload["args"]?["data"]?.string }
@@ -154,7 +159,7 @@ private actor FakeRex: RexDialer {
         (socket ?? control)?.deliver(.text(String(decoding: try! json.encoded(), as: UTF8.self)))
     }
 
-    private func received(_ message: RexSocketMessage, on socket: FakeSocket, _ endpoint: RexEndpoint) {
+    private func received(_ message: RexSocketMessage, on socket: FakeSocket, _ endpoint: RexEndpoint) async {
         switch message {
         case .text(let text):
             let json = try! JSONValue.decode(Data(text.utf8))
@@ -164,9 +169,9 @@ private actor FakeRex: RexDialer {
                 reply(["type": "welcome", "protocol": "rex.control.v1", "api_revision": .int(revision),
                        "limits": ["max_message_bytes": 1_048_576],
                        "client": ["id": "c", "reconnect_token": .string("token-\(hellos.count)"),
-                                  "resumed": .bool(json["reconnect_token"] != nil)]], on: socket)
+                                  "resumed": .bool(json["reconnect_token"] != nil && !forgetsClients)]], on: socket)
             } else {
-                answer(json, on: socket)
+                await answer(json, on: socket)
             }
         case .binary(let bytes):
             handshakes.append(bytes)
@@ -182,9 +187,10 @@ private actor FakeRex: RexDialer {
         }
     }
 
-    private func answer(_ json: JSONValue, on socket: FakeSocket) {
+    private func answer(_ json: JSONValue, on socket: FakeSocket) async {
         let method = json["method"]!.string!, id = json["id"]!
         calls.append(Call(method: method, payload: json["payload"] ?? .null))
+        if let action = actions.removeValue(forKey: method) { await action() }
         if dropsAfter.remove(method) != nil { return dropAll() }
         if missing.contains(method) {
             return reply(["type": "response", "id": id, "error": ["code": "not_found", "message": "?", "status": 404]], on: socket)
@@ -346,6 +352,125 @@ struct RexClientTests {
         let methods = Set(await rex.calls.map(\.method))
         #expect(methods.isSuperset(of: ["session.disown_block", "session.detach"]))
         #expect(methods.isDisjoint(with: ["session.destroy", "session.close_window", "session.close_layer", "block.close", "server.stop"]))
+    }
+
+    private func columns() async -> [JSONValue?] {
+        await rex.calls.filter { $0.method.hasSuffix(".resize") }.map { $0.payload["args"]?["columns"] }
+    }
+
+    /// Takes the network away and waits until the client noticed.
+    private func goOffline(_ client: RexClient) async throws {
+        await rex.fail(with: SSHError.unreachable("no network"))
+        await rex.dropAll()
+        try await eventually { await client.state != .online }
+    }
+
+    private func goOnline(_ client: RexClient) async throws {
+        await rex.fail(with: nil)
+        try await eventually {
+            await client.wake()
+            return await client.state == .online
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func detachingOfflineGivesTheSizeBackLater(isForgotten: Bool) async throws {
+        let client = try await online()
+        let terminal = try await client.attach(address, size: size)
+        try await goOffline(client)
+        await terminal.detach()
+        #expect(await rex.count("session.disown_block") == 0)
+        if isForgotten { await rex.forgetClients() }
+        try await goOnline(client)
+        #expect(await rex.count("session.disown_block") == 1)
+        #expect(await rex.count("session.detach") == 1)
+        #expect(await rex.count("session.own_block") == 1)
+        let again = try await client.attach(address, size: size)
+        #expect(try await again.next() == .reset)
+        await client.close()
+    }
+
+    @Test func detachingWhileTheTerminalIsRestoredGivesTheSizeBack() async throws {
+        let client = try await online()
+        let terminal = try await client.attach(address, size: size)
+        await rex.forgetClients()
+        await rex.during("session.own_block") { await terminal.detach() }
+        try await goOffline(client)
+        try await goOnline(client)
+        #expect(await rex.calls.last { $0.method.hasSuffix("own_block") }?.method == "session.disown_block")
+        await client.close()
+    }
+
+    @Test func givingTheSizeBackIsRepeatedAfterADrop() async throws {
+        let client = try await online()
+        let terminal = try await client.attach(address, size: size)
+        await rex.drop(after: "session.disown_block")
+        await terminal.detach()
+        try await eventually { await client.state == .online }
+        #expect(await rex.count("session.disown_block") == 2)
+        await client.close()
+    }
+
+    @Test(arguments: ["session.attach_all", "session.own_block", "com.superlogical.terminal.resize"])
+    func aResizeDuringTheRestoreWins(step: String) async throws {
+        let client = try await online()
+        let terminal = try await client.attach(address, size: size)
+        await rex.forgetClients()
+        await rex.during(step) { await terminal.resize(RexSize(columns: 77, rows: 11)) }
+        try await goOffline(client)
+        try await goOnline(client)
+        #expect(await columns().last == 77)
+        await client.close()
+    }
+
+    @Test func aResizeWithoutAnAnswerCanBeRepeated() async throws {
+        let client = try await online()
+        let terminal = try await client.attach(address, size: size)
+        await rex.speak(revision: 69, without: ["com.superlogical.terminal.resize"])
+        await terminal.resize(RexSize(columns: 90, rows: 24))
+        await terminal.resize(RexSize(columns: 90, rows: 24))
+        #expect(await columns() == [80, 90, 90])
+        await client.close()
+    }
+
+    @Test(arguments: [false, true])
+    func waitingTextIsHandedBackAtTheEnd(clientFails: Bool) async throws {
+        let client = try await online()
+        let terminal = try await client.attach(address, size: size)
+        try await goOffline(client)
+        let long = String(repeating: "x", count: 5000)
+        terminal.send("a")
+        terminal.send(long)
+        if clientFails {
+            await rex.fail(with: SSHError.hostKeyRejected)
+            await client.wake()
+        } else {
+            await client.close()
+        }
+        var text = ""
+        for await part in terminal.uncertainInput { text += part }
+        #expect(text == "a" + long)
+        #expect(await rex.written().isEmpty)
+        await client.close()
+    }
+
+    @Test func aNewReaderTakesOverFromACancelledOne() async throws {
+        let client = try await online()
+        let terminal = try await client.attach(address, size: size)
+        let started = AsyncStream<Void>.makeStream()
+        await rex.during("data.connect") {
+            started.continuation.yield()
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        let old = Task { try await terminal.next() }
+        for await _ in started.stream { break }
+        old.cancel()
+        let new = Task { try await terminal.next() }
+        await #expect(throws: CancellationError.self) { try await old.value }
+        #expect(try await new.value == .reset)
+        await rex.print("one")
+        #expect(try await terminal.next() == .output(Data("one".utf8)))
+        await client.close()
     }
 
     @Test func aBlockCanBeOpenedAgainAndKeepsTheLastSize() async throws {

@@ -15,14 +15,15 @@ final class ChannelInbox<Message: Sendable>: ChannelInboundHandler, @unchecked S
     private let eventLoop: any EventLoop
     private var context: ChannelHandlerContext?
     private var messages = CircularBuffer<Message>()
-    private var reader: Reader?
+    /// More than one only for a moment, when a new reader starts before a cancelled one is gone.
+    private var readers = CircularBuffer<Reader>()
     private var end: Result<Message?, any Error>?
 
     init(eventLoop: any EventLoop) {
         self.eventLoop = eventLoop
     }
 
-    /// The next message, or nil once the channel closed. A cancelled read loses nothing. Only one read at a time.
+    /// The next message, or nil once the channel closed. A cancelled read loses nothing.
     func next() async throws -> Message? {
         let reader = Reader()
         return try await withTaskCancellationHandler {
@@ -35,15 +36,14 @@ final class ChannelInbox<Message: Sendable>: ChannelInboundHandler, @unchecked S
         } onCancel: {
             eventLoop.execute {
                 reader.cancelled = true
-                guard self.reader === reader else { return }
-                self.reader = nil
+                guard let index = self.readers.firstIndex(where: { $0 === reader }) else { return }
+                self.readers.remove(at: index)
                 reader.continuation?.resume(throwing: CancellationError())
             }
         }
     }
 
     private func wait(_ reader: Reader) {
-        precondition(self.reader == nil, "one read at a time")
         if reader.cancelled {
             reader.continuation?.resume(throwing: CancellationError())
         } else if let message = messages.popFirst() {
@@ -51,7 +51,7 @@ final class ChannelInbox<Message: Sendable>: ChannelInboundHandler, @unchecked S
         } else if let end {
             reader.continuation?.resume(with: end)
         } else {
-            self.reader = reader
+            readers.append(reader)
             context?.read()
         }
     }
@@ -59,8 +59,7 @@ final class ChannelInbox<Message: Sendable>: ChannelInboundHandler, @unchecked S
     private func finish(_ result: Result<Message?, any Error>) {
         guard end == nil else { return }
         end = result
-        reader?.continuation?.resume(with: result)
-        reader = nil
+        while let reader = readers.popFirst() { reader.continuation?.resume(with: result) }
     }
 
     func handlerAdded(context: ChannelHandlerContext) { self.context = context }
@@ -72,8 +71,7 @@ final class ChannelInbox<Message: Sendable>: ChannelInboundHandler, @unchecked S
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         let message = unwrapInboundIn(data)
-        if let reader {
-            self.reader = nil
+        if let reader = readers.popFirst() {
             reader.continuation?.resume(returning: message)
         } else {
             messages.append(message)
@@ -81,7 +79,7 @@ final class ChannelInbox<Message: Sendable>: ChannelInboundHandler, @unchecked S
     }
 
     func channelReadComplete(context: ChannelHandlerContext) {
-        if reader != nil { context.read() }
+        if !readers.isEmpty { context.read() }
     }
 
     func channelInactive(context: ChannelHandlerContext) {

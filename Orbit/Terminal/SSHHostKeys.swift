@@ -45,8 +45,14 @@ final class SSHHostKeyStore: @unchecked Sendable {
         return known == offered.line ? .trusted : .changed(known: SSHHostKey(line: known))
     }
 
-    func trust(_ hostKey: SSHHostKey, address: String, port: Int) {
-        update { $0[name(address, port)] = hostKey.line }
+    /// Stores the key of an unknown host. Never replaces another key: that one stays and the answer is `changed`.
+    @discardableResult
+    func trust(_ hostKey: SSHHostKey, address: String, port: Int) -> Verdict {
+        update { keys in
+            let known = keys[name(address, port), default: hostKey.line]
+            keys[name(address, port)] = known
+            return known == hostKey.line ? .trusted : .changed(known: SSHHostKey(line: known))
+        }
     }
 
     /// Call only when the user says the host's key was replaced on purpose; the next connection asks again.
@@ -60,11 +66,11 @@ final class SSHHostKeyStore: @unchecked Sendable {
         defaults.dictionary(forKey: key) as? [String: String] ?? [:]
     }
 
-    private func update(_ change: (inout [String: String]) -> Void) {
+    private func update<Result>(_ change: (inout [String: String]) -> Result) -> Result {
         lock.withLock {
             var keys = read()
-            change(&keys)
-            defaults.set(keys, forKey: key)
+            defer { defaults.set(keys, forKey: key) }
+            return change(&keys)
         }
     }
 }

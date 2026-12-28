@@ -62,7 +62,7 @@ final class SSHConnection: Sendable {
     }
 
     /// `confirm` is asked with the key of a host that `hostKeys` does not know. Its yes is stored; a changed key fails
-    /// without asking.
+    /// without asking. The task that asks is cancelled when the connection ends first.
     static func connect(to machine: TerminalMachine, credential: SSHCredential, hostKeys: SSHHostKeyStore,
                         options: Options = Options(), confirm: @escaping HostKeyConfirmation) async throws -> SSHConnection {
         // A name with several addresses can lead to several attempts; only the one that connects counts.
@@ -85,10 +85,20 @@ final class SSHConnection: Sendable {
                     try channel.pipeline.syncOperations.addHandlers(ssh, session)
                 }
             }
+        let attempt = bootstrap.connect(host: machine.address, port: machine.port)
+        // Cancelling does not wait for the address lookup or the network.
+        let connected = attempt.eventLoop.makePromise(of: (any Channel).self)
+        attempt.cascade(to: connected)
         let channel: any Channel
         do {
-            channel = try await bootstrap.connect(host: machine.address, port: machine.port).get()
+            channel = try await withTaskCancellationHandler {
+                try await connected.futureResult.get()
+            } onCancel: {
+                connected.fail(CancellationError())
+                attempt.whenSuccess { $0.close(promise: nil) }
+            }
         } catch {
+            try Task.checkCancellation()
             throw connectFailure(error)
         }
         guard let connection = attempts.withLockedValue({ $0[ObjectIdentifier(channel)] }) else { throw SSHError.closed }
@@ -283,6 +293,7 @@ private final class SSHSessionGuard: ChannelInboundHandler {
     private var acceptedKey: SSHHostKey?
     private var context: ChannelHandlerContext?
     private var deadline: Scheduled<Void>?
+    private var question: Task<Void, Never>?
     private var keepAlive: RepeatedTask?
     private var missedAnswers = 0
     private var finished = false
@@ -332,6 +343,7 @@ private final class SSHSessionGuard: ChannelInboundHandler {
     private func end(_ error: SSHError) {
         deadline?.cancel()
         keepAlive?.cancel()
+        question?.cancel()
         guard !finished else { return }
         finished = true
         ready.fail(error)
@@ -421,7 +433,7 @@ extension SSHSessionGuard: NIOSSHClientServerAuthenticationDelegate {
             deadline?.cancel()
             let bound = NIOLoopBound(self, eventLoop: eventLoop)
             let eventLoop = eventLoop, confirm = confirm
-            Task {
+            question = Task {
                 let accepted = await confirm(offered)
                 eventLoop.execute { bound.value.confirmed(offered, accepted, validationCompletePromise) }
             }
@@ -429,8 +441,14 @@ extension SSHSessionGuard: NIOSSHClientServerAuthenticationDelegate {
     }
 
     private func confirmed(_ key: SSHHostKey, _ accepted: Bool, _ promise: EventLoopPromise<Void>) {
+        question = nil
+        // The connection ended while the question was open.
+        guard !finished else { return promise.fail(SSHError.closed) }
         guard accepted else { return refuse(.hostKeyRejected, promise) }
-        hostKeys.trust(key, address: machine.address, port: machine.port)
+        // Another connection may have stored a key meanwhile.
+        if case .changed(let known) = hostKeys.trust(key, address: machine.address, port: machine.port) {
+            return refuse(.hostKeyChanged(known: known, offered: key), promise)
+        }
         acceptedKey = key
         startDeadline()
         promise.succeed()

@@ -87,7 +87,8 @@ struct TerminalHostTests {
         let client = RexClient(dialer: link, newestRevision: revision)
         try await client.connect()
         let server = try #require(await client.server)
-        #expect(server.revision == revision)
+        // An older server answers with its own, lower revision.
+        #expect(server.revision > 0 && server.revision <= revision)
         say("connected to Rex \(server.version ?? "?") at API revision \(server.revision)")
 
         let address = try await client.createSession(label: "demo-\(revision)")

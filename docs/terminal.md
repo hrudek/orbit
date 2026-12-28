@@ -10,7 +10,8 @@ keep running on the machine. It has no screens yet.
 - `SSHLink` holds the one connection to a machine and opens it again after a drop. `connection()` gives shells (`shell`) and
   commands (`run`).
 - A new host's key goes to the `confirm` closure, which shows its `fingerprint`. A changed key fails with `hostKeyChanged` and never
-  asks; only `SSHHostKeyStore.forget` allows a new one.
+  asks; only `SSHHostKeyStore.forget` allows a new one. `close()` ends an attempt at once, also during the question, and cancels
+  the task that asks.
 - `TerminalMachineStore` saves address, port, user and the fleet machine's id, no secrets.
 - Host keys must be Ed25519 or ECDSA; the library knows no RSA.
 
@@ -33,7 +34,8 @@ await terminal.detach()              // the session keeps running
 - **Reconnecting.** The client resumes with its token and each stream continues after the last byte read. When the server no longer
   has the stream (after 60 seconds), a `reset` event and a new snapshot follow. Call `wake()` when the app returns to the foreground.
 - **Input.** Text typed while offline waits and is sent in order. Rex cannot tell whether text it was sent just before a drop arrived, so
-  such text is never sent again and comes out of `uncertainInput` for the screen to show.
-- **Size.** `attach` takes over the terminal's size and `detach` gives it back. After a longer drop the client asks for the size only if
+  such text is never sent again and comes out of `uncertainInput` for the screen to show. So does text that still waits when the
+  terminal ends.
+- **Size.** `attach` takes over the terminal's size and `detach` gives it back, on the next connection when it is offline. After a longer drop the client asks for the size only if
   nobody else has it.
 - **Older servers.** The client speaks API revisions 0 to 69; titles or program states an older server lacks are nil.

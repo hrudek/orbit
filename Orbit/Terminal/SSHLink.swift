@@ -21,7 +21,7 @@ actor SSHLink: RexDialer {
                 if connection.isOpen { return connection }
             } catch {
                 if self.current == current { self.current = nil }
-                throw error
+                throw closed ? SSHError.closed : error
             }
             if self.current == current { self.current = nil }
             return try await connection()
@@ -41,10 +41,12 @@ actor SSHLink: RexDialer {
         return await connection.check()
     }
 
+    /// Also ends an attempt that still connects or waits for the answer about the host's key.
     func close() async {
         closed = true
-        let connection = try? await current?.value
+        let attempt = current
         current = nil
-        await connection?.close()
+        attempt?.cancel()
+        await (try? attempt?.value)?.close()
     }
 }

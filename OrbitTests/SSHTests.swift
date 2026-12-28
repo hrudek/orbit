@@ -92,6 +92,8 @@ struct SSHStoreTests {
         #expect(store.check(known, address: "host", port: 22) == .trusted)
         #expect(store.check(other, address: "host", port: 22) == .changed(known: known))
         #expect(store.check(known, address: "host", port: 23) == .unknown)
+        #expect(store.trust(other, address: "host", port: 22) == .changed(known: known))
+        #expect(store.check(known, address: "host", port: 22) == .trusted)
         store.forget(address: "host", port: 22)
         #expect(store.check(other, address: "host", port: 22) == .unknown)
     }
@@ -158,6 +160,23 @@ struct SSHConnectionTests {
         await server.stop()
     }
 
+    @Test func aCancelledReaderThatReadsOnceMoreDisturbsNobody() async throws {
+        let server = try await SSHTestServer(hostKey: hostKey())
+        let shell = try await connect(server).shell(columns: 80, rows: 24)
+        _ = try await shell.read()
+        let new = Task { try await shell.read() }
+        try await Task.sleep(for: .milliseconds(100))
+        let old = Task {
+            while !Task.isCancelled { await Task.yield() }
+            return try await shell.read()
+        }
+        old.cancel()
+        await #expect(throws: CancellationError.self) { try await old.value }
+        try await shell.write(Data("kept".utf8))
+        #expect(try await new.value == Data("kept".utf8))
+        await server.stop()
+    }
+
     @Test func rejectedLogins() async throws {
         let server = try await SSHTestServer(hostKey: hostKey(), authorizedKey: SSHIdentity().authorizedKeysLine())
         let rejected = SSHError.loginRejected(allowsPassword: true)
@@ -196,6 +215,20 @@ struct SSHConnectionTests {
         } == .hostKeyChanged(known: SSHHostKey(first.publicKey), offered: SSHHostKey(second.publicKey)))
         #expect(hostKeys.check(SSHHostKey(first.publicKey), address: "127.0.0.1", port: impostor.port) == .trusted)
         await impostor.stop()
+    }
+
+    @Test func aKeyStoredDuringTheQuestionIsNotReplaced() async throws {
+        let offered = hostKey(), stored = SSHHostKey(hostKey().publicKey)
+        let server = try await SSHTestServer(hostKey: offered)
+        #expect(await failure {
+            _ = try await SSHConnection.connect(to: machine(server.port), credential: .password(SSHTestServer.password),
+                                                hostKeys: hostKeys) { _ in
+                hostKeys.trust(stored, address: "127.0.0.1", port: server.port)
+                return true
+            }
+        } == .hostKeyChanged(known: stored, offered: SSHHostKey(offered.publicKey)))
+        #expect(hostKeys.check(stored, address: "127.0.0.1", port: server.port) == .trusted)
+        await server.stop()
     }
 
     @Test func unreachableAndSilentHosts() async throws {
@@ -259,6 +292,24 @@ struct SSHConnectionTests {
         for await _ in asked { break }
         attempt.cancel()
         await #expect(throws: CancellationError.self) { _ = try await attempt.value }
+        await server.stop()
+    }
+
+    @Test func closingTheLinkEndsAnOpenQuestion() async throws {
+        let key = hostKey()
+        let server = try await SSHTestServer(hostKey: key)
+        let (asked, ask) = AsyncStream<Void>.makeStream()
+        let link = SSHLink(machine: machine(server.port), credential: .password(SSHTestServer.password), hostKeys: hostKeys) { _ in
+            ask.yield()
+            // Ends only when it is cancelled; its late yes must not count.
+            try? await Task.sleep(for: .seconds(3600))
+            return true
+        }
+        let attempt = Task { try await link.connection() }
+        for await _ in asked { break }
+        await link.close()
+        await #expect(throws: SSHError.closed) { try await attempt.value }
+        #expect(hostKeys.check(SSHHostKey(key.publicKey), address: "127.0.0.1", port: server.port) == .unknown)
         await server.stop()
     }
 
