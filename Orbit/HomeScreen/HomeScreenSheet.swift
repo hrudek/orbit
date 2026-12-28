@@ -29,7 +29,7 @@ struct HomeScreenSheet: View {
     @State private var failed = false
 
     var body: some View {
-        NavigationStack {
+        OrbitSheet(title: "Add to Home Screen", tint: app.tintColor, detents: [.medium, .large]) {
             ScrollView {
                 VStack(spacing: OrbitSpacing.m) {
                     if let png, let image = UIImage(data: png) {
@@ -45,7 +45,7 @@ struct HomeScreenSheet: View {
                     if shortcuts {
                         Text("Create a shortcut with Open Orbit App, choose “\(app.name)”, then use the shortcut menu to select Add to Home Screen.")
                         Link("Open Shortcuts", destination: URL(string: "shortcuts://create-shortcut")!)
-                            .buttonStyle(.borderedProminent)
+                            .orbitProminent()
                     } else {
                         Button {
                             Task { await install() }
@@ -53,7 +53,7 @@ struct HomeScreenSheet: View {
                             Text(installing ? "Downloading…" : "Install")
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .orbitProminent()
                         .controlSize(.large)
                         .disabled(installing || png == nil)
                         Text("Allow the download, then Settings → Profile Downloaded → Install.")
@@ -65,19 +65,14 @@ struct HomeScreenSheet: View {
                 .multilineTextAlignment(.center)
                 .padding(OrbitSpacing.l)
             }
-            .navigationTitle("Add to Home Screen")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if shortcuts {
+                if shortcuts {
+                    ToolbarItem(placement: .topBarLeading) {
                         Button("Back", systemImage: "chevron.backward") { shortcuts = false }
-                    } else {
-                        Button("Close", systemImage: "xmark") { dismiss() }
                     }
                 }
             }
         }
-        .presentationDetents([.medium, .large])
         .onAppear {
             png = HomeScreenIconRenderer.png(for: app)
             failed = png == nil

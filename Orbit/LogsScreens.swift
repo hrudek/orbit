@@ -19,6 +19,7 @@ struct LogsScreen: View {
     @State private var openFailure: OpenFailure?
     @State private var exportFailure: ExportFailure?
     @Environment(\.openURL) private var openURL
+    @Environment(\.orbitTheme) private var theme
     @Environment(\.orbitSystemColumn) private var hasSystemColumn
     private let keyboard = KeyboardState.shared
 
@@ -33,8 +34,8 @@ struct LogsScreen: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List(selection: $selection) {
+        OrbitSheet(title: "Logs", closeEdge: .leading) {
+            OrbitList(selection: $selection) {
                 Section {
                     if filtered.isEmpty && !logs.imports.isEmpty {
                         emptyState
@@ -83,7 +84,6 @@ struct LogsScreen: View {
             .logToast($toast)
             .searchable(text: $filter.text, prompt: "Search messages, categories, files")
             .environment(\.editMode, $editMode)
-            .navigationTitle("Logs")
             .toolbar { toolbar }
             .refreshable { await logs.reload() }
             .task { await logs.reload() }
@@ -174,8 +174,8 @@ struct LogsScreen: View {
             }
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            filterMenu
-            shareMenu
+            filterMenu.tint(filter.isDefault ? theme.primary : theme.accent)
+            shareMenu.tint(theme.primary)
             Menu("More", systemImage: "ellipsis.circle") {
                 Button("Import files…", systemImage: "square.and.arrow.down") { importing = true }
                 Button(editMode.isEditing ? "Done selecting" : "Select entries", systemImage: "checkmark.circle") {
@@ -185,6 +185,7 @@ struct LogsScreen: View {
                 Button("Reload", systemImage: "arrow.clockwise") { Task { await logs.reload() } }
                 Button("Clear Orbit log", systemImage: "trash", role: .destructive) { confirmClear = true }
             }
+            .tint(theme.primary)
         }
         if hasSystemColumn {
             SheetHomeItems(home: home, keyboardVisible: keyboard.isVisible)
@@ -362,13 +363,12 @@ private extension OrbitLogLevel {
         }
     }
 
-    var color: Color {
+    var tone: OrbitTone {
         switch self {
-        case .debug: .secondary
-        case .info: .blue
-        case .notice: .teal
-        case .error: .orange
-        case .fault: .red
+        case .debug, .info: .plain
+        case .notice: .accent
+        case .error: .warning
+        case .fault: .critical
         }
     }
 }
@@ -379,7 +379,7 @@ struct LogRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: entry.level.symbol)
-                .foregroundStyle(entry.level.color)
+                .foregroundStyle(entry.level.tone)
                 .accessibilityLabel(entry.level.title)
             VStack(alignment: .leading, spacing: 3) {
                 Text(entry.message)
@@ -422,7 +422,7 @@ struct LogDetailView: View {
     @State private var toast: LogToast?
 
     var body: some View {
-        Form {
+        OrbitList {
             Section {
                 Text(entry.message)
                     .textSelection(.enabled)
@@ -430,7 +430,8 @@ struct LogDetailView: View {
             Section {
                 LabeledContent("Time", value: entry.date.formatted(date: .abbreviated, time: .standard))
                 LabeledContent("Level") {
-                    Label(entry.level.title, systemImage: entry.level.symbol).foregroundStyle(entry.level.color)
+                    Label(entry.level.title, systemImage: entry.level.symbol).foregroundStyle(entry.level.tone)
+                        .labelStyle(.titleAndIcon)
                 }
                 LabeledContent("Source", value: entry.source.title)
                 LabeledContent("Subsystem", value: entry.subsystem)
@@ -480,7 +481,7 @@ struct ImportedLogView: View {
             case .failure(let message):
                 ContentUnavailableView("Cannot read \(item.name)", systemImage: "exclamationmark.triangle", description: Text(message))
             case .archive(let archive):
-                List {
+                OrbitList {
                     Section {
                         ForEach(archive.texts) { file in
                             NavigationLink {
@@ -552,6 +553,7 @@ struct TextFileView: View {
     let text: String
     let truncated: Bool
     @State private var toast: LogToast?
+    @Environment(\.orbitTheme) private var theme
 
     var body: some View {
         ScrollView {
@@ -564,9 +566,11 @@ struct TextFileView: View {
                 Text(text)
                     .font(.caption.monospaced())
                     .textSelection(.enabled)
+                    .padding(OrbitSpacing.m)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .orbitPanel(radius: theme.panelRadius)
             }
-            .padding()
+            .padding(OrbitSpacing.m)
         }
         .navigationTitle((title as NSString).lastPathComponent)
         .navigationBarTitleDisplayMode(.inline)
@@ -600,7 +604,6 @@ struct LogAnalysisSheet: View {
     @State private var failure: String?
     @State private var fit: (engine: Engine, included: Int)?
     @State private var toast: LogToast?
-    @Environment(\.dismiss) private var dismiss
 
     enum Engine: Hashable {
         case cloud(AIProviderKind)
@@ -623,8 +626,8 @@ struct LogAnalysisSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
+        OrbitSheet(title: "Summarize logs", closeEdge: .leading) {
+            OrbitList {
                 Section {
                     Picker("Model", selection: Binding { engine ?? defaultEngine } set: { engine = $0 }) {
                         ForEach(Self.cloudKinds) { Text($0.title).tag(Engine.cloud($0)) }
@@ -635,7 +638,7 @@ struct LogAnalysisSheet: View {
                         LabeledContent("Entries", value: included.formatted())
                         if included == 0 {
                             Text("The newest entry alone is larger than this model accepts. Choose another model.")
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(OrbitTone.warning)
                         } else if export.entries.count > included {
                             Text("\((export.entries.count - included).formatted()) older entries are left out to fit the model.")
                                 .foregroundStyle(.secondary)
@@ -662,15 +665,10 @@ struct LogAnalysisSheet: View {
                     }
                 }
                 if let failure {
-                    Label(failure, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    OrbitNote(text: failure, tone: .critical)
                 }
             }
-            .navigationTitle("Summarize logs")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(summary == nil ? "Summarize" : "Again", action: run)
                         .disabled(running || included == nil || included == 0)

@@ -65,9 +65,10 @@ private struct StandaloneApp: View {
     let launch: OrbitLaunch
     let close: () -> Void
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let theme = OrbitTheme(night: colorScheme == .dark)
+        let theme = OrbitTheme(night: colorScheme == .dark, increasedContrast: contrast == .increased)
         standalone
             .background(theme.windowFill.ignoresSafeArea())
             .background(Color(uiColor: .systemBackground).ignoresSafeArea())
@@ -78,7 +79,7 @@ private struct StandaloneApp: View {
                     Image(systemName: "xmark")
                         .font(.caption.weight(.semibold))
                         .frame(width: 26, height: 26)
-                        .background(.regularMaterial, in: Circle())
+                        .orbitGlass(.regular.interactive(), in: Circle())
                         .orbitHitTarget()
                 }
                 .buttonStyle(.plain)

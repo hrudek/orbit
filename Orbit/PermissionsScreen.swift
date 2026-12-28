@@ -11,6 +11,9 @@ struct PermissionsScreen: View {
         OrbitList {
             Section {
                 AllowAllButton(permissions: permissions, changed: changed)
+                    .controlSize(.large)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
             } footer: {
                 Text(PermissionsText.intro)
             }
@@ -31,7 +34,6 @@ struct PermissionsScreen: View {
                 Text(PermissionsText.settings)
             }
         }
-        .navigationTitle("Data Access")
         .task { await permissions.refresh() }
     }
 }
@@ -42,39 +44,28 @@ struct PermissionsOnboarding: View {
     let done: () -> Void
 
     var body: some View {
-        NavigationStack {
-            List {
+        OrbitSheet(title: "Data Access", close: done) {
+            OrbitList {
                 Section {
                     Text("Apps show events, reminders, weather, birthdays, motion and Health data. Orbit needs your permission for each.")
                 }
                 Section {
                     ForEach(Permission.allCases) { source in
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(source.title)
-                                Text(source.explanation)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: source.symbol)
-                        }
+                        OrbitSettingsRow(title: source.title, symbol: source.symbol, detail: source.explanation)
                     }
                 } footer: {
                     Text(PermissionsText.intro)
                 }
             }
-            .navigationTitle("Data Access")
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 12) {
+            .safeAreaBar(edge: .bottom) {
+                SheetActions {
                     AllowAllButton(permissions: permissions) {
                         await changed()
                         done()
                     }
+                } secondary: {
                     Button("Later") { done() }
                 }
-                .padding()
-                .background(.bar)
             }
         }
         .interactiveDismissDisabled(permissions.isRequesting)
@@ -106,7 +97,8 @@ private struct AllowAllButton: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
+        .orbitProminent()
+        .labelStyle(.titleAndIcon)
         .disabled(permissions.isRequesting)
     }
 }
@@ -117,25 +109,12 @@ private struct PermissionRow: View {
     let request: () async -> Void
 
     var body: some View {
-        HStack(alignment: .top) {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(source.title)
-                    Text(source.explanation)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            } icon: {
-                Image(systemName: source.symbol)
-            }
-            Spacer()
+        OrbitSettingsRow(title: source.title, symbol: source.symbol, detail: source.explanation) {
             if let access, access.canRequest {
                 Button("Allow") { Task { await request() } }
                     .buttonStyle(.bordered)
             } else {
-                Text(access?.label ?? "Checking")
-                    .font(.footnote)
-                    .foregroundStyle(access.map(\.color) ?? .secondary)
+                StatusDot(access.map { SetupStatus($0.label, $0.tone) } ?? SetupStatus("Checking", .plain))
             }
         }
     }
@@ -154,23 +133,23 @@ private struct SettingsButton: View {
 }
 
 extension DataAccess {
-    var color: Color {
+    var tone: OrbitTone {
         switch self {
-        case .granted, .requested: .green
-        case .limited, .writeOnly, .notDetermined: .orange
-        case .denied, .restricted: .red
-        case .unavailable: .secondary
+        case .granted, .requested: .ok
+        case .limited, .writeOnly, .notDetermined: .warning
+        case .denied, .restricted: .critical
+        case .unavailable: .plain
         }
     }
 }
 
 extension DataPermissions {
     var status: SetupStatus {
-        guard !access.isEmpty else { return SetupStatus("Checking", .secondary) }
+        guard !access.isEmpty else { return SetupStatus("Checking", .plain) }
         let available = Permission.allCases.filter { access[$0] != .unavailable }
         let readable = readable.count
         return readable == available.count
-            ? SetupStatus("All allowed", .green)
-            : SetupStatus("\(readable) of \(available.count)", .orange)
+            ? SetupStatus("All allowed", .ok)
+            : SetupStatus("\(readable) of \(available.count)", .warning)
     }
 }

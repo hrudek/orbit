@@ -32,9 +32,9 @@ struct WebAppView: View {
                         phase = .loading
                         attempt += 1
                     }
-                    .buttonStyle(.borderedProminent)
+                    .orbitProminent()
                     Button("Close", action: exit)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.glass)
                 }
             } else {
                 WebAppContainer(app: app, executor: executor, health: health, theme: webTheme(proxy.safeAreaInsets), close: close,

@@ -5,11 +5,10 @@ struct MiniAppSettingsSheet: View {
     let app: MiniAppManifest
     let settings: MiniAppSettings
     let save: (MiniAppSettings) -> Void
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            List {
+        OrbitSheet(title: "Settings: \(app.name)", tint: app.tintColor, detents: [.medium, .large]) {
+            OrbitList {
                 if app.readsCalendar {
                     CalendarSettingsSection(calendarIDs: settings.calendarIDs) { ids in
                         var changed = settings
@@ -17,11 +16,6 @@ struct MiniAppSettingsSheet: View {
                         save(changed)
                     }
                 }
-            }
-            .navigationTitle("Settings: \(app.name)")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                Button("Done") { dismiss() }
             }
         }
     }
@@ -43,7 +37,7 @@ private struct CalendarSettingsSection: View {
                     row(titles[choice.id] ?? choice.name, selected: picked.contains(choice.id)) { toggle(choice.id) }
                 }
             } else {
-                Text("Orbit has no access to your calendars. Allow it in Orbit's settings under Permissions.")
+                Text("Orbit has no access to your calendars. Allow it in Orbit's settings under Data Access.")
                     .foregroundStyle(.secondary)
             }
         } header: {

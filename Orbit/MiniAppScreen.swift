@@ -28,18 +28,11 @@ struct MiniAppScreen: View {
         case saveSettings(MiniAppSettings)
     }
 
-    private var status: String { "Executor" }
-
     var body: some View {
         content
-            .safeAreaBar(edge: .top, spacing: 0) {
-                if !hasSystemColumn { bar }
-            }
-            .navigationBarTitleDisplayMode(.inline)
             .scrollEdgeEffectHidden(hasSystemColumn, for: .top)
-            .modifier(SystemColumnToolbar(visible: hasSystemColumn, canGoBack: canGoBack,
-                                          back: close, home: home) { columnActions })
-            .background { background }
+            .modifier(MiniAppToolbar(canGoBack: canGoBack, back: close, home: home) { title } actions: { toolbarActions })
+            .background { QuietBackdrop(tint: app.tintColor) }
             .modifier(MiniAppActionPrompts(runner: actions))
             .sheet(isPresented: $grantsShown) {
                 MiniAppGrantsSheet(app: app, runner: actions)
@@ -98,127 +91,43 @@ struct MiniAppScreen: View {
         }
     }
 
-    private var bar: some View {
+    private var title: some View {
         HStack(spacing: OrbitSpacing.xs) {
-            if canGoBack {
-                barButton("Back", systemImage: "chevron.backward", action: close)
-            }
-            HStack(spacing: OrbitSpacing.xs) {
-                OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 22)
-                Text(app.name)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(theme.primary)
-                    .lineLimit(1)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: OrbitSpacing.xs)
-            ViewThatFits(in: .horizontal) {
-                barActions(showsDiscard: justBuilt)
-                barActions(showsDiscard: false)
-            }
-            barButton("Close", systemImage: "xmark", action: home)
-        }
-        .padding(.horizontal, OrbitSpacing.m)
-        .padding(.vertical, OrbitSpacing.xxs)
-    }
-
-    private func barActions(showsDiscard: Bool) -> some View {
-        HStack(spacing: OrbitSpacing.xs) {
-            if showsDiscard {
-                Button(role: .destructive) { perform(.delete) } label: {
-                    Text("Discard")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.red)
-                        .padding(.horizontal, OrbitSpacing.s)
-                        .frame(height: OrbitSpacing.smallControl)
-                        .orbitSurface(.panel, in: Capsule())
-                        .orbitHitTarget()
-                }
-                .buttonStyle(.plain)
-                .fixedSize()
-            }
-            if canEdit {
-                Button { perform(.edit) } label: {
-                    Image(systemName: "sparkles")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(theme.accent)
-                        .frame(width: OrbitSpacing.smallControl, height: OrbitSpacing.smallControl)
-                        .background(theme.accent.opacity(0.14), in: Circle())
-                        .orbitSurface(.panel, in: Circle())
-                        .orbitHitTarget()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Edit with AI")
-            }
-            Menu {
-                moreItems
-            } label: {
-                OrbitMoreLabel()
-                    .orbitSurface(.panel, in: Circle())
-                    .orbitHitTarget()
-            }
-        }
-    }
-
-    private func barButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.footnote.weight(.semibold))
+            OrbitAppIcon(symbol: app.symbol, tint: app.tintColor, size: 22)
+            Text(app.name)
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(theme.primary)
-                .frame(width: OrbitSpacing.smallControl, height: OrbitSpacing.smallControl)
-                .orbitSurface(.panel, in: Circle())
-                .orbitHitTarget()
+                .lineLimit(1)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-    }
-
-    private var background: some View {
-        ZStack(alignment: .top) {
-            Rectangle().fill(.regularMaterial)
-            theme.windowFill
-            LinearGradient(colors: [app.tintColor.opacity(theme.night ? 0.28 : 0.18), .clear],
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: 260)
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private var widgetsRow: some View {
         Button { perform(.showWidgets) } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "square.grid.2x2")
-                    .foregroundStyle(theme.secondary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Widgets")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(theme.primary)
-                    Text("Preview the Home Screen and Lock Screen sizes")
-                        .font(.caption)
-                        .foregroundStyle(theme.secondary)
-                }
-                Spacer()
+            OrbitSettingsRow(title: "Widgets", symbol: "square.grid.2x2", detail: "Preview the Home Screen and Lock Screen sizes") {
                 Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(theme.tertiary)
+                    .accessibilityHidden(true)
             }
-            .padding(14)
-            .orbitSurface(.row, radius: theme.panelRadius - 6)
+            .padding(.horizontal, OrbitSpacing.m)
+            .padding(.vertical, OrbitSpacing.s)
+            .orbitPanel(radius: theme.panelRadius)
         }
         .buttonStyle(.plain)
         .frame(maxWidth: 560)
         .padding(.horizontal)
     }
 
-    @ViewBuilder private var columnActions: some View {
+    @ViewBuilder private var toolbarActions: some View {
         if canEdit {
             Button("Edit with AI", systemImage: "sparkles") { perform(.edit) }
                 .labelStyle(.iconOnly)
         }
         Menu("More", systemImage: "ellipsis") { moreItems }
             .labelStyle(.iconOnly)
+            .tint(theme.primary)
         if justBuilt {
             Button("Discard", systemImage: "trash", role: .destructive) { perform(.delete) }
                 .labelStyle(.iconOnly)
@@ -226,7 +135,7 @@ struct MiniAppScreen: View {
     }
 
     @ViewBuilder private var moreItems: some View {
-        Section("\(app.name) · \(status)") {
+        Section("\(app.name) · Executor") {
             if canEdit {
                 Button("Edit with AI …", systemImage: "sparkles") { perform(.edit) }
             }
@@ -252,19 +161,19 @@ struct MiniAppScreen: View {
     }
 }
 
-struct WidgetGallery: View {
+struct WidgetGallerySheet: View {
     let app: MiniAppManifest
     let snapshot: DataSnapshot
 
     var body: some View {
-        TimelineView(.everyMinute) { timeline in
-            ScrollView {
-                WidgetPreviews(app: app, context: DataContext(snapshot: snapshot, date: timeline.date))
-                    .padding()
+        OrbitSheet(title: "Widgets: \(app.name)", tint: app.tintColor) {
+            TimelineView(.everyMinute) { timeline in
+                ScrollView {
+                    WidgetPreviews(app: app, context: DataContext(snapshot: snapshot, date: timeline.date))
+                        .padding(OrbitSpacing.m)
+                }
             }
         }
-        .navigationTitle("Widgets: \(app.name)")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -273,7 +182,7 @@ private struct WidgetPreviews: View {
     let context: DataContext
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 380), alignment: .top)], alignment: .leading, spacing: 28) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), alignment: .topLeading)], alignment: .leading, spacing: 28) {
             ForEach(app.widgets.families, id: \.self) { family in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(family.title)
@@ -292,6 +201,19 @@ private struct WidgetFrame: View {
     let context: DataContext
 
     var body: some View {
+        let inset: CGFloat = family.isAccessory ? 10 : 0
+        let size = CGSize(width: family.previewSize.width + 2 * inset, height: family.previewSize.height + 2 * inset)
+        Color.clear
+            .aspectRatio(size.width / size.height, contentMode: .fit)
+            .frame(maxWidth: size.width)
+            .overlay {
+                GeometryReader { proxy in
+                    widget.scaleEffect(proxy.size.width / size.width, anchor: .topLeading)
+                }
+            }
+    }
+
+    @ViewBuilder private var widget: some View {
         let size = family.previewSize
         if family.isAccessory {
             MiniAppWidgetContent(manifest: app, family: family, context: context)
@@ -340,6 +262,7 @@ private struct HealthNoticeView: View {
     let notice: HealthNotice
     let requestAccess: () -> Void
     let requestRecords: () -> Void
+    @Environment(\.orbitTheme) private var theme
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -352,16 +275,16 @@ private struct HealthNoticeView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Button("Allow All Health Data", systemImage: "checkmark.shield", action: requestAccess)
-                    .buttonStyle(.borderedProminent)
+                    .orbitProminent()
             case .shareRecords(let records, let noData):
                 Label(records.joined(separator: ", "), systemImage: "pills")
                     .font(.headline)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(OrbitTone.warning)
                 Text("iOS shares medications and vision prescriptions one by one. Tap “Allow Medications & Vision” and choose in the iOS sheets what Orbit may see. Without access these values stay empty.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Button("Allow Medications & Vision", systemImage: "checkmark.shield", action: requestRecords)
-                    .buttonStyle(.borderedProminent)
+                    .orbitProminent()
                 if !noData.isEmpty {
                     settingsHint(noData)
                 }
@@ -371,7 +294,7 @@ private struct HealthNoticeView: View {
         }
         .frame(maxWidth: 560, alignment: .leading)
         .padding()
-        .background(.background.secondary, in: .rect(cornerRadius: 16))
+        .orbitPanel(radius: theme.panelRadius)
         .frame(maxWidth: .infinity)
     }
 
@@ -379,14 +302,14 @@ private struct HealthNoticeView: View {
     private func settingsHint(_ texts: [String]) -> some View {
         Label(texts.joined(separator: ", ") + " – allow in Health?", systemImage: "exclamationmark.triangle")
             .font(.headline)
-            .foregroundStyle(.orange)
+            .foregroundStyle(OrbitTone.warning)
         Text("iOS doesn’t tell apps whether access was denied. Check in Settings › Apps › Orbit › Health that all data is turned on, or whether Health has data for it at all.")
             .font(.footnote)
             .foregroundStyle(.secondary)
         Button("Open Settings", systemImage: "gear") {
             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.glass)
     }
 }
 

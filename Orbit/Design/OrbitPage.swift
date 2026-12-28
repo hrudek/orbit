@@ -101,7 +101,7 @@ struct GalleryMessage<Actions: View>: View {
                 .font(.subheadline)
                 .foregroundStyle(theme.primary.opacity(0.85))
             actions
-                .buttonStyle(.glassProminent)
+                .orbitProminent()
                 .padding(.top, OrbitSpacing.xs)
         }
         .multilineTextAlignment(.center)

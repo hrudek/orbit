@@ -6,45 +6,44 @@ struct SettingsScreen: View {
     let model: OrbitModel
     let statuses: [SetupArea: SetupStatus]
     let version: String
-    let close: () -> Void
     let openLogs: () -> Void
     @State private var photoItem: PhotosPickerItem?
     @State private var photoError: String?
     @State private var loadingPhoto = false
     @State private var device = DeviceInfo.current
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.orbitTheme) private var theme
     @Environment(\.orbitSystemColumn) private var hasSystemColumn
     private let photo = WallpaperPhoto.shared
 
     var body: some View {
-        SettingsPageView(title: "Settings", subtitle: "Orbit \(version)", close: close) {
+        QuietPage(title: "Settings", subtitle: "Orbit \(version)") {
             OrbitList {
-                Section("Status") {
+                Section("Connections") {
                     link(.executor)
+                    link(.ai)
+                }
+                Section("Your data") {
                     link(.permissions)
-                    link(.watch)
                     link(.health)
-                    link(.widgets)
                 }
                 wallpaperSection
-                Section {
-                    ForEach(AIProvidersScreen.ordered) { AIProviderRow(kind: $0, model: model) }
-                } header: {
-                    Text("AI providers")
-                } footer: {
-                    Text(AIProvidersScreen.footer)
+                Section("Widgets & Watch") {
+                    link(.widgets)
+                    link(.watch)
                 }
-                thisIPhone
                 Section("Diagnostics") {
                     Button(action: openLogs) {
                         OrbitSettingsRow(title: "Logs", symbol: "list.bullet.rectangle") {
                             Image(systemName: "chevron.forward")
                                 .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(theme.tertiary)
+                                .accessibilityHidden(true)
                         }
                     }
                     .buttonStyle(.plain)
                 }
+                thisIPhone
             }
         }
         .onChange(of: photoItem) { _, item in
@@ -82,9 +81,7 @@ struct SettingsScreen: View {
     private func link(_ area: SetupArea) -> some View {
         NavigationLink(value: OrbitDestination.setup(area)) {
             OrbitSettingsRow(title: area.title, symbol: area.symbol) {
-                if let status = statuses[area] {
-                    StatusDot(text: status.text, color: status.color)
-                }
+                if let status = statuses[area] { StatusDot(status) }
             }
         }
     }
@@ -163,72 +160,39 @@ struct SettingsScreen: View {
     }
 }
 
-struct SettingsPageView<Content: View>: View {
+/// A page of settings or details inside a tab.
+struct QuietPage<Content: View>: View {
     let title: String
     var subtitle: String?
-    var back: (() -> Void)?
-    var close: (() -> Void)?
     @ViewBuilder var content: Content
     @Environment(\.orbitTheme) private var theme
     @Environment(\.orbitSystemColumn) private var hasSystemColumn
 
     var body: some View {
         content
-            .environment(\.orbitListHeading, AnyView(header))
+            .environment(\.orbitListHeading, AnyView(heading))
             .scrollEdgeEffectHidden(hasSystemColumn, for: .top)
-            .frame(maxHeight: .infinity)
-            .frame(maxWidth: 680)
+            .frame(maxWidth: 680, maxHeight: .infinity)
             .frame(maxWidth: .infinity)
-            .background {
-                Color.clear
-                    .orbitSurface(.panel, in: Rectangle())
-                    .ignoresSafeArea()
-            }
+            .background { QuietBackdrop() }
+            .navigationTitle(title)
             .toolbar(removing: .title)
             .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var header: some View {
-        HStack(spacing: OrbitSpacing.xxs) {
-            if let back, !hasSystemColumn {
-                circleButton("chevron.backward", label: "Back", action: back)
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.title2.bold())
-                    .foregroundStyle(theme.primary)
-                    .lineLimit(1)
-                    .accessibilityAddTraits(.isHeader)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(theme.secondary)
-                        .lineLimit(2)
-                }
-            }
-            .padding(.leading, back != nil && !hasSystemColumn ? 0 : Self.targetOverhang)
-            Spacer(minLength: OrbitSpacing.xxs)
-            if let close, !hasSystemColumn {
-                circleButton("xmark", label: "Close", action: close)
-            }
-        }
-        .padding(.horizontal, OrbitSpacing.l - Self.targetOverhang - OrbitList<EmptyView>.margin)
-        .padding(.top, OrbitSpacing.s - Self.targetOverhang - OrbitList<EmptyView>.topMargin)
-        .padding(.bottom, OrbitSpacing.xxs)
-    }
-
-    private static var targetOverhang: CGFloat { (OrbitSpacing.minTarget - OrbitSpacing.smallControl) / 2 }
-
-    private func circleButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.footnote.weight(.semibold))
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title)
+                .font(.title2.bold())
                 .foregroundStyle(theme.primary)
-                .frame(width: OrbitSpacing.smallControl, height: OrbitSpacing.smallControl)
-                .background(theme.rowFill, in: Circle())
-                .orbitHitTarget()
+                .accessibilityAddTraits(.isHeader)
+            if let subtitle {
+                Text(subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(theme.secondary)
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        // Clear of the row's round corners, which clip it.
+        .padding(EdgeInsets(top: OrbitSpacing.xxs, leading: OrbitSpacing.xxs, bottom: OrbitSpacing.s, trailing: OrbitSpacing.xxs))
     }
 }

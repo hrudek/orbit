@@ -1,16 +1,6 @@
 import SwiftUI
 import UIKit
 
-struct SetupStatus {
-    let text: String
-    let color: Color
-
-    init(_ text: String, _ color: Color) {
-        self.text = text
-        self.color = color
-    }
-}
-
 struct WidgetsScreen: View {
     let apps: [MiniAppManifest]
     let showPreview: (MiniAppManifest) -> Void
@@ -51,7 +41,6 @@ struct WidgetsScreen: View {
                 }
             }
         }
-        .navigationTitle("Widgets")
     }
 }
 
@@ -63,10 +52,7 @@ struct WatchScreen: View {
     var body: some View {
         OrbitList {
             Section {
-                LabeledContent("Status") {
-                    Text(status.text)
-                        .foregroundStyle(status.color)
-                }
+                LabeledContent("Status") { StatusDot(status) }
                 Text(explanation)
                     .foregroundStyle(.secondary)
             }
@@ -82,8 +68,7 @@ struct WatchScreen: View {
             }
             if !leftOut.isEmpty {
                 Section("Not on the watch") {
-                    Text("Too large to send to the watch: \(leftOut.formatted(.list(type: .and))).")
-                        .foregroundStyle(.orange)
+                    OrbitNote(text: "Too large to send to the watch: \(leftOut.formatted(.list(type: .and))).")
                 }
             }
             if state == .appMissing {
@@ -95,7 +80,6 @@ struct WatchScreen: View {
                 }
             }
         }
-        .navigationTitle("Watch")
     }
 
     private var explanation: String {
@@ -120,10 +104,7 @@ struct HealthScreen: View {
     var body: some View {
         OrbitList {
             Section {
-                LabeledContent("Status") {
-                    Text(status.text)
-                        .foregroundStyle(status.color)
-                }
+                LabeledContent("Status") { StatusDot(status) }
             }
             if state != .unavailable {
                 Section {
@@ -139,8 +120,7 @@ struct HealthScreen: View {
                 }
                 Section {
                     LabeledContent("Status") {
-                        Text(recordsRequested ? "Requested" : "Not allowed")
-                            .foregroundStyle(recordsRequested ? .green : .secondary)
+                        StatusDot(recordsRequested ? SetupStatus("Requested", .ok) : SetupStatus("Not allowed", .plain))
                     }
                     Steps([
                         "Tap Allow medications & vision prescriptions.",
@@ -173,7 +153,6 @@ struct HealthScreen: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("Health")
     }
 }
 
@@ -192,6 +171,7 @@ struct Steps: View {
                 Image(systemName: "\(index + 1).circle.fill")
                     .foregroundStyle(.tint)
             }
+            .labelStyle(.titleAndIcon)
         }
     }
 }

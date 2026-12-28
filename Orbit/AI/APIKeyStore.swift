@@ -18,7 +18,7 @@ extension APIKeyStore {
 
 enum APIKeyMask {
     static func text(for key: String) -> String {
-        key.count >= 8 ? "hinterlegt · …\(key.suffix(4))" : "hinterlegt"
+        key.count >= 8 ? "Saved · …\(key.suffix(4))" : "Saved"
     }
 
     static func normalized(_ key: String) -> String {
