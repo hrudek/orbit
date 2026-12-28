@@ -24,6 +24,7 @@ struct FleetReportTests {
           "id": "studio-laptop", "name": "Studio", "kind": "laptop", "model": "Fieldbook", "os": "Linux",
           "online": true, "lastSeen": "2026-12-27T21:30:00.250Z",
           "tailscale": {"state": "on", "version": "1.106.4", "updateAvailable": true}, "ssh": "on",
+          "login": {"host": "studio.example.net", "port": 2222, "user": "sam"},
           "t3": {"state": "running", "version": "0.1.16"},
           "metrics": {"cpu": 0.14, "memory": 0.61, "disk": 1, "uptimeSeconds": 262920, "temperatureC": 48,
                       "battery": 0.83, "charging": true},
@@ -39,6 +40,7 @@ struct FleetReportTests {
         #expect(laptop.lastSeen != nil)
         #expect(laptop.tailscale == .init(state: .on, version: "1.106.4", updateAvailable: true))
         #expect(laptop.ssh == .on)
+        #expect(laptop.login == .init(host: "studio.example.net", port: 2222, user: "sam"))
         #expect(laptop.t3 == .init(state: .running, version: "0.1.16"))
         #expect(laptop.metrics == .init(cpu: 0.14, memory: 0.61, disk: 1, uptime: 262_920, temperature: 48, battery: 0.83, charging: true))
         #expect(laptop.services == [.init(name: "Docker", state: .on, detail: "12 containers")])
@@ -48,7 +50,7 @@ struct FleetReportTests {
     @Test func toleratesUnknownFieldsKindsAndStates() throws {
         let fleet = try #require(Fleet(json: report(
             ["id": "a", "kind": "mainframe", "online": "maybe", "tailscale": ["state": "paused"], "ssh": 3,
-             "t3": ["state": "updating"], "metrics": ["cpu": "high", "disk": 1.4], "services": [["state": "on"], ["name": "Web"]],
+             "login": ["host": "", "port": 70_000, "user": 7], "t3": ["state": "updating"], "metrics": ["cpu": "high", "disk": 1.4], "services": [["state": "on"], ["name": "Web"]],
              "issues": [["level": "notice", "text": "Hello"], ["level": "critical"]], "color": "red"],
             ["kind": "laptop"], "not a machine", ["id": "a", "kind": "pi"])))
         #expect(fleet.machines.count == 1)
@@ -58,6 +60,7 @@ struct FleetReportTests {
         #expect(first.online == nil)
         #expect(first.tailscale?.state == .unknown)
         #expect(first.ssh == .unknown)
+        #expect(first.login == .init())
         #expect(first.t3?.state == .unknown)
         #expect(first.metrics == .init(disk: 1))
         #expect(first.services == [.init(name: "Web", state: .unknown)])

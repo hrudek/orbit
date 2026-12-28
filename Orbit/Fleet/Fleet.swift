@@ -110,6 +110,13 @@ struct FleetMachine: Identifiable, Equatable, Sendable {
         var detail: String?
     }
 
+    /// How to log in over SSH. Only a suggestion for the first set-up of a terminal.
+    struct Login: Equatable, Sendable {
+        var host: String?
+        var port: Int?
+        var user: String?
+    }
+
     struct Issue: Equatable, Sendable {
         var critical: Bool
         var text: String
@@ -125,6 +132,7 @@ struct FleetMachine: Identifiable, Equatable, Sendable {
     var lastSeen: Date?
     var tailscale: Tailscale?
     var ssh: Switch?
+    var login: Login?
     var t3: T3?
     var metrics: Metrics?
     var services: [Service]
@@ -147,6 +155,12 @@ struct FleetMachine: Identifiable, Equatable, Sendable {
             }
         }
         ssh = json["ssh"].flatMap { $0 == .null ? nil : Switch(json: $0) }
+        login = json["login"].flatMap { value in
+            value.object.map { _ in
+                Login(host: value["host"]?.fleetText, port: value["port"]?.int.flatMap { (1...65535).contains($0) ? $0 : nil },
+                      user: value["user"]?.fleetText)
+            }
+        }
         t3 = json["t3"].flatMap { value in
             value.object.map { _ in
                 T3(state: value["state"]?.string.flatMap(AgentServer.init(rawValue:)) ?? .unknown,
