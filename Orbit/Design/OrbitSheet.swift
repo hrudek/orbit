@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The quiet ground of the screens for reading and settings: the wallpaper shows through softly.
 struct QuietBackdrop: View {
     var tint: Color?
     @Environment(\.orbitTheme) private var theme
@@ -28,8 +27,6 @@ private struct TintWash: View {
     }
 }
 
-/// A sheet with its own navigation bar, a grabber and a round close button. The button stands on the trailing side,
-/// or on the leading side of a sheet that ends with an action such as Save.
 struct OrbitSheet<Content: View>: View {
     let title: String
     var tint: Color?
@@ -56,14 +53,22 @@ struct OrbitSheet<Content: View>: View {
         .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         .presentationBackground {
-            theme.sheetFill.overlay(alignment: .top) {
-                TintWash(tint: tint ?? theme.accent.opacity(0.5))
-            }
+            SheetBackdrop(tint: tint)
         }
     }
 }
 
-/// The answers at the end of a sheet: one that stands out and a quieter one below it.
+private struct SheetBackdrop: View {
+    var tint: Color?
+    @Environment(\.orbitTheme) private var theme
+
+    var body: some View {
+        theme.sheetFill
+            .overlay(alignment: .top) { TintWash(tint: tint ?? theme.accent.opacity(0.5)) }
+            .ignoresSafeArea()
+    }
+}
+
 struct SheetActions<Primary: View, Secondary: View>: View {
     @ViewBuilder let primary: Primary
     @ViewBuilder let secondary: Secondary
@@ -82,14 +87,18 @@ struct SheetActions<Primary: View, Secondary: View>: View {
 }
 
 extension View {
-    /// The one button that stands out; without glass on a row of a panel.
     func orbitProminent(glass: Bool = true) -> some View {
         modifier(ProminentButton(glass: glass))
     }
 
-    /// A quiet panel for text and rows.
     func orbitPanel(radius: CGFloat) -> some View {
         modifier(OrbitPanel(radius: radius))
+    }
+
+    func sheetSubpage(_ title: String) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .containerBackground(for: .navigation) { SheetBackdrop() }
     }
 }
 
@@ -115,7 +124,6 @@ private struct OrbitPanel: ViewModifier {
     }
 }
 
-/// The colour of a state, readable on a panel in light and dark.
 enum OrbitTone: ShapeStyle {
     case accent, ok, warning, critical, plain
 
@@ -162,7 +170,6 @@ struct StatusDot: View {
     }
 }
 
-/// A message in a list or on a sheet; only its symbol carries the colour.
 struct OrbitNote: View {
     let text: String
     var symbol = "exclamationmark.triangle.fill"

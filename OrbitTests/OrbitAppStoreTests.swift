@@ -311,4 +311,22 @@ struct WebAppResourcesTests {
         #expect(resources.web == app.web)
         #expect(resources.respond(method: "GET", url: URL(string: "orbit-app://agenda/")).status == 404)
     }
+
+    @Test func aNavigationGetsThePageUnlessTheAddressHasAFile() throws {
+        func file(_ text: String, _ type: String) -> OrbitPackage.PublicFile {
+            OrbitPackage.PublicFile(data: Data(text.utf8), mimeType: type)
+        }
+        let resources = WebAppResources(host: "agenda", web: MiniAppWeb(html: "<html><body>start</body></html>"),
+                                        files: ["/help.html": file("<html><body>help</body></html>", "text/html; charset=utf-8"),
+                                                "/notes.txt": file("notes", "text/plain; charset=utf-8")])
+        func page(_ path: String) -> String {
+            String(decoding: resources.respond(method: "GET", url: URL(string: "orbit-app://agenda\(path)"), document: true).body, as: UTF8.self)
+        }
+        for path in ["/", "/?item=3", "/items/3"] { #expect(page(path).contains("start"), "\(path)") }
+        #expect(page("/help.html").contains("help"))
+        #expect(page("/help.html").contains("Content-Security-Policy") && page("/").contains("Content-Security-Policy"))
+        #expect(page("/notes.txt") == "notes")
+        #expect(resources.respond(method: "GET", url: URL(string: "orbit-app://other/"), document: true).status == 404)
+        #expect(resources.respond(method: "POST", url: URL(string: "orbit-app://agenda/"), document: true).status == 404)
+    }
 }

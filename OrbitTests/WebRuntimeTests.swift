@@ -655,17 +655,25 @@ struct WebRuntimeTests {
     @Test func pageStaysOnItsDocument() throws {
         let document = URL(string: "orbit-app://agenda/")!
         func decide(_ url: String, _ target: WebNavigation.Target = .mainFrame, _ kind: WebNavigation.Kind = .other,
-                    current: URL? = document, loaded: Bool = true) -> WebNavigation.Decision {
-            WebNavigation.decide(URL(string: url), target: target, kind: kind, app: "agenda", current: current, loaded: loaded)
+                    fromMainFrame: Bool = true, current: URL? = document, loaded: Bool = true) -> WebNavigation.Decision {
+            WebNavigation.decide(URL(string: url), target: target, kind: kind, fromMainFrame: fromMainFrame, app: "agenda", current: current, loaded: loaded)
         }
         #expect(decide("orbit-app://agenda/", loaded: false) == .loadDocument)
+        #expect(decide("orbit-app://agenda/?item=3", .mainFrame, .reload, loaded: false) == .loadDocument, "After a crash")
         #expect(decide("orbit-app://agenda/") == .cancel)
+        for kind in [WebNavigation.Kind.link, .other, .formSubmission] {
+            #expect(decide("orbit-app://agenda/?evil=1", .mainFrame, kind, fromMainFrame: false) == .cancel)
+            #expect(decide("orbit-app://agenda/#evil", .mainFrame, kind, fromMainFrame: false) == .cancel)
+        }
         #expect(decide("orbit-app://agenda/#notes", .mainFrame, .link) == .allow)
         #expect(decide("orbit-app://agenda/#notes") == .allow)
         #expect(decide("orbit-app://agenda/#notes", .mainFrame, .reload, current: URL(string: "orbit-app://agenda/#notes")) == .cancel)
         #expect(decide("orbit-app://agenda/#notes", .mainFrame, .formSubmission) == .cancel)
         #expect(decide("orbit-app://agenda/sub#notes", .mainFrame, .link, current: URL(string: "orbit-app://agenda/sub#top")) == .allow)
-        #expect(decide("orbit-app://agenda/other#notes", .mainFrame, .link) == .openOutside)
+        #expect(decide("orbit-app://agenda/other#notes", .mainFrame, .link) == .allow)
+        #expect(decide("orbit-app://agenda/?item=3", .mainFrame, .link) == .allow)
+        #expect(decide("orbit-app://agenda/?item=3") == .cancel)
+        #expect(decide("orbit-app://other/", .mainFrame, .link) == .openOutside)
         #expect(decide("orbit-app://other/#notes") == .cancel)
         #expect(decide("orbit-app://agenda/sub", .mainFrame, .backForward) == .allow)
         #expect(decide("https://example.com/", .mainFrame, .link) == .openOutside)
@@ -674,7 +682,7 @@ struct WebRuntimeTests {
         #expect(decide("https://example.com/", .subframe) == .allow)
         #expect(decide("orbit-app://agenda/", .subframe) == .cancel)
         #expect(decide("ORBIT-APP://agenda/frame.html", .subframe) == .cancel)
-        #expect(WebNavigation.decide(URL(string: "orbit-app://agenda/#x"), target: .mainFrame, kind: .link, app: "agenda", current: document,
+        #expect(WebNavigation.decide(URL(string: "orbit-app://agenda/#x"), target: .mainFrame, kind: .link, fromMainFrame: true, app: "agenda", current: document,
                                      loaded: true, download: true) == .cancel)
     }
 

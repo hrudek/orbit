@@ -255,6 +255,10 @@ enum WebAppDocument {
         return "<!DOCTYPE html>" + inserted + html
     }
 
+    static func startScripts(app: MiniAppManifest, theme: WebAppTheme) -> [String] {
+        [nativeScript, bootstrapScript(app: app, theme: theme), layoutScript]
+    }
+
     static func bootstrapScript(app: MiniAppManifest, theme: WebAppTheme) -> String {
         let boot = JSONValue.object([
             "app": .object(["id": .string(app.id), "name": .string(app.name), "tint": .string(theme.tint)]),
@@ -289,6 +293,7 @@ enum WebAppDocument {
       };
       applyTheme();
       Object.defineProperty(window, "__orbitSetTheme", { value: (next) => {
+        if (JSON.stringify(next) === JSON.stringify(theme)) return;
         theme = Object.freeze(next);
         applyTheme();
         window.dispatchEvent(new CustomEvent("orbit-theme", { detail: theme }));

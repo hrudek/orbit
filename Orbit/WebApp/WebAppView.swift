@@ -197,12 +197,7 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         configuration.upgradeKnownHostsToHTTPS = false
         configuration.ignoresViewportScaleLimits = false
         let controller = configuration.userContentController
-        controller.addUserScript(WKUserScript(source: WebAppDocument.nativeScript,
-                                              injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
-        controller.addUserScript(WKUserScript(source: WebAppDocument.bootstrapScript(app: app, theme: theme),
-                                              injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
-        controller.addUserScript(WKUserScript(source: WebAppDocument.layoutScript,
-                                              injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        addStartScripts(to: controller, theme: theme)
         controller.addScriptMessageHandler(WeakReplyHandler(self), contentWorld: .page, name: "orbit")
         controller.add(WeakHandler(self), contentWorld: .page, name: "orbitLog")
 
@@ -243,6 +238,8 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         Self.lockZoom(webView.scrollView)
+        // The page may have started with older values, or come back from WebKit's page cache.
+        if let theme { send(theme) }
         ready()
     }
 
@@ -271,13 +268,33 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
             return
         }
         loaded = false
-        webView.loadHTMLString(WebAppDocument.prepare(web), baseURL: WebAppDocument.baseURL(for: app))
+        // Not `loadHTMLString`: WebKit keeps no history for such a page, so Back would never appear.
+        // After a crash the history is still there, and another load would add to it.
+        if webView.backForwardList.currentItem == nil {
+            webView.load(URLRequest(url: WebAppDocument.baseURL(for: app)))
+        } else {
+            webView.reload()
+        }
+    }
+
+    private func addStartScripts(to controller: WKUserContentController, theme: WebAppTheme) {
+        for source in WebAppDocument.startScripts(app: app, theme: theme) {
+            controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+        }
+    }
+
+    private func send(_ theme: WebAppTheme) {
+        webView?.evaluateJavaScript(WebAppDocument.themeUpdate(theme), in: nil, in: .page) { _ in }
     }
 
     func update(theme: WebAppTheme) {
         guard theme != self.theme else { return }
         self.theme = theme
-        webView?.evaluateJavaScript(WebAppDocument.themeUpdate(theme), in: nil, in: .page) { _ in }
+        if let controller = webView?.configuration.userContentController {
+            controller.removeAllUserScripts()
+            addStartScripts(to: controller, theme: theme)
+        }
+        send(theme)
     }
 
     func tearDown() {
@@ -359,12 +376,10 @@ final class WebAppCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         case .formSubmitted, .formResubmitted: .formSubmission
         default: .other
         }
-        switch WebNavigation.decide(action.request.url, target: target, kind: kind, app: app.id, current: webView.url, loaded: loaded,
-                                    download: action.shouldPerformDownload) {
-        case .loadDocument:
+        switch WebNavigation.decide(action.request.url, target: target, kind: kind, fromMainFrame: action.sourceFrame.isMainFrame,
+                                    app: app.id, current: webView.url, loaded: loaded, download: action.shouldPerformDownload) {
+        case .loadDocument, .allow:
             loaded = true
-            return .allow
-        case .allow:
             return .allow
         case .openOutside:
             openOutside(action.request.url)
@@ -441,7 +456,9 @@ final class PackageSchemeHandler: NSObject, WKURLSchemeHandler {
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         let url = task.request.url ?? URL(string: "\(WebAppDocument.scheme)://\(resources.host)/")!
-        let answer = resources.respond(method: task.request.httpMethod, url: task.request.url)
+        let page = task.request.mainDocumentURL.flatMap(WebNavigation.withoutFragment)
+        let answer = resources.respond(method: task.request.httpMethod, url: task.request.url,
+                                       document: page == WebNavigation.withoutFragment(url))
         guard let response = HTTPURLResponse(url: url, statusCode: answer.status, httpVersion: "HTTP/1.1",
                                              headerFields: answer.headers) else {
             task.didFailWithError(URLError(.badServerResponse))
