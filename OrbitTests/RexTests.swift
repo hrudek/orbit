@@ -333,6 +333,25 @@ struct RexClientTests {
         await client.close()
     }
 
+    @Test func textBehindAnUnknownOutcomeIsNotSentWithoutIt() async throws {
+        let client = try await online()
+        let terminal = try await client.attach(address, size: size)
+        await rex.during("com.superlogical.terminal.write") {
+            terminal.send("rest\n")
+            await rex.fail(with: SSHError.unreachable("no network"))
+            await rex.dropAll()
+        }
+        terminal.send("start ")
+        var text = ""
+        for await part in terminal.uncertainInput {
+            text += part
+            if text.hasSuffix("\n") { break }
+        }
+        #expect(text == "start rest\n")
+        #expect(await !rex.written().joined().contains("rest"))
+        await client.close()
+    }
+
     @Test func creatingASessionIsRepeatedWithTheSameKey() async throws {
         let client = try await online()
         await rex.drop(after: "session.create")

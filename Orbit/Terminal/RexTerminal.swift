@@ -17,7 +17,7 @@ final class RexTerminal: Sendable {
 
     let address: RexBlockAddress
     /// Typed text whose connection dropped before the server confirmed it. It may or may not have arrived, so it is
-    /// never sent again; show it instead. Text still waiting when the terminal ends comes out here too, then it finishes.
+    /// never sent again; show it instead. Text that waited behind it, or still waits when the terminal ends, comes out too.
     let uncertainInput: AsyncStream<String>
 
     private let client: RexClient
@@ -72,6 +72,8 @@ final class RexTerminal: Sendable {
                     }
                 } catch {
                     uncertain.yield(text)
+                    // The rest of a line must not arrive without its start.
+                    while let text = input.take() { uncertain.yield(text) }
                     switch error {
                     case RexError.interrupted, RexError.timedOut: continue
                     case RexError.server(_, _, let status) where status != 404: continue
