@@ -41,6 +41,7 @@ enum OrbitDestination: Hashable {
     case settings
     case aiProvider(AIProviderKind)
     case logs
+    case acknowledgements
 }
 
 enum OrbitTab: String, Hashable, CaseIterable, Sendable {
@@ -98,7 +99,7 @@ struct OrbitRoute: Equatable {
     var path: [OrbitDestination] {
         switch destination {
         case .overview, .apps, .logs: []
-        case .setup: [.settings, destination]
+        case .setup, .acknowledgements: [.settings, destination]
         case .aiProvider: [.settings, destination]
         default: [destination]
         }
@@ -114,6 +115,7 @@ struct OrbitRoute: Equatable {
             let question = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value
             self.init(destination: .overview, ask: question ?? "")
         case ("logs", nil): self.init(destination: .logs)
+        case ("acknowledgements", nil): self.init(destination: .acknowledgements)
         case ("apps", nil): self.init(destination: .apps)
         case ("settings", nil): self.init(destination: .settings)
         case ("app", let id?):
