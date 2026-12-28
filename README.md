@@ -38,7 +38,15 @@ runs them on the local simulator (see below).
 .github/orbit/linux-test.sh   # swift build and swift test in the swift:6.4.3 Docker image, as in CI
 swift test                    # with a local Swift 6.4 toolchain
 .github/orbit/checks.sh       # script tests, generated-file checks, ShellCheck, actionlint
+scripts/local-terminal.sh     # the terminal (Orbit/Terminal) against a throwaway sshd and Rex server; not in CI
 ```
+
+`scripts/local-terminal.sh` needs docker, sshd and rex. It prints the round trip it makes: create a session, type, cut the
+connection, reconnect to the same session. It uses its own keys, port and socket and touches neither `~/.ssh` nor a running
+Rex server. `--no-build` runs the tests as `linux-test.sh` built them last. How the terminal works: [docs/terminal.md](docs/terminal.md).
+
+The packages Orbit uses have the same versions in `Package.swift` and `project.yml`; `Package.resolved` pins what they depend
+on, and `xcodegen generate` copies it into the Xcode project. After a version change, run `linux-test.sh` and commit the file.
 
 CI runs on GitHub: `orbit-checks.yml` runs these checks and the Swift logic tests on Linux for every PR and
 `main`, and `orbit-ci.yml` builds and uploads to TestFlight from `main`, the only job on a macOS runner. When
@@ -183,9 +191,11 @@ phone screenshot build/screen.png
 - [The `orbit` Executor app](integrations/executor-orbit/README.md) and its
   [`orbit-app` skill](integrations/executor-orbit/skills/orbit-app/SKILL.md)
 - [Machines in the Library](docs/fleet.md): the report Orbit reads and how to supply it
+- [Terminal](docs/terminal.md): SSH, keys and the Rex client
 - [Logs](docs/logs.md)
 - [App links](docs/app-links.md)
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The app contains [SwiftNIO](https://github.com/apple/swift-nio), [SwiftNIO SSH](https://github.com/apple/swift-nio-ssh),
+[Swift Crypto](https://github.com/apple/swift-crypto) and the Apple packages they use, all under the Apache License 2.0.
