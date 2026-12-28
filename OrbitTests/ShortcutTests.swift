@@ -209,10 +209,14 @@ struct ShortcutRoutingTests {
 
     @Test("The library is a place only in a clear pin phrase", arguments: [
         ("pin Spotify", ShortcutCommand.Action.pin, "Spotify"),
-        ("pin the Library app", .pin, "Library"),
+        ("pin Sleep", .pin, "Sleep"),
+        ("Hefte Sleep an", .pin, "Sleep"),
         ("add Spotify to my library", .pin, "Spotify"),
         ("put Spotify in the library, please", .pin, "Spotify"),
         ("add the Sleep app to my library", .pin, "Sleep"),
+        ("add my new Sleep app to my library", .pin, "Sleep"),
+        ("add Sleep app to my library", .pin, "Sleep"),
+        ("add my new Sleep widget to the dock", .pin, "Sleep"),
         ("füge Spotify zur Bibliothek hinzu", .pin, "Spotify"),
         ("Spotify in der Bibliothek anpinnen", .pin, "Spotify"),
         ("remove Spotify from my library", .unpin, "Spotify"),
@@ -234,6 +238,28 @@ struct ShortcutRoutingTests {
     ])
     func libraryBuilds(_ prompt: String) {
         #expect(PromptRouter.intent(of: prompt, apps: [sleepApp]) == .build)
+    }
+
+    @Test("Changing, describing or taking from a library never pins", arguments: [
+        "Update the Books app: add books from my library",
+        "Please change the Sleep app and add it to my library",
+        "Add widget for books in my library",
+        "App to add books to my library",
+        "Add widget for books in my sidebar",
+        "add books from my library",
+        "füge Bücher aus der Bibliothek hinzu",
+        "add Spotify from the dock",
+        "pin the best recipes",
+        "Pinne den Termin an",
+    ])
+    func neverPins(_ prompt: String) {
+        #expect(command(prompt) == nil)
+    }
+
+    @Test func pinWithoutAPlaceNeedsAKnownApp() {
+        #expect(command("pin Library") == nil)
+        #expect(command("pin the Library app", shortcuts: [MiniAppRef(id: "library", name: "Library")])
+            == ShortcutCommand(action: .pin, name: "Library"))
     }
 
     @Test func unpins() {
