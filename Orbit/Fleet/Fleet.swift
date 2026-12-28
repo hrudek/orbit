@@ -127,6 +127,8 @@ struct FleetMachine: Identifiable, Equatable, Sendable {
     var kind: Kind
     var model: String?
     var os: String?
+    /// The id of its photo in `FleetPictures`.
+    var picture: String?
     /// Nil when the report does not say.
     var online: Bool?
     var lastSeen: Date?
@@ -146,6 +148,7 @@ struct FleetMachine: Identifiable, Equatable, Sendable {
         kind = json["kind"]?.string.flatMap(Kind.init(rawValue:)) ?? .server
         model = json["model"]?.fleetText
         os = json["os"]?.fleetText
+        picture = json["picture"]?.string.flatMap { FleetPictures.isID($0) ? $0 : nil }
         online = json["online"]?.bool
         lastSeen = json["lastSeen"]?.fleetDate
         tailscale = json["tailscale"].flatMap { value in

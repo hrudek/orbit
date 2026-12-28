@@ -14,6 +14,9 @@ final class FleetModel {
     /// Whether the last load got no answer, so the report cannot count as current.
     var failed: Bool { failedOwner != nil && failedOwner == owner() }
 
+    let pictures: FleetPictures
+    @ObservationIgnored private(set) var loadingPictures: Task<Void, Never>?
+
     private var held: (owner: String, fleet: Fleet)?
     private var failedOwner: String?
 
@@ -24,18 +27,22 @@ final class FleetModel {
     @ObservationIgnored private var loading: (owner: String, task: Task<Void, Never>)?
 
     /// `owner` names the Executor credential in use, nil without a connection; `caller` is nil while it cannot be used.
-    init(store: FleetStore = .standard, timeout: Duration = .seconds(20), owner: @escaping @MainActor () -> String?,
+    init(store: FleetStore = .standard, pictures: URL? = nil, timeout: Duration = .seconds(20), owner: @escaping @MainActor () -> String?,
          caller: @escaping @MainActor () -> (any ExecutorToolCalling)?) {
         self.store = store
+        self.pictures = FleetPictures(folder: pictures ?? store.pictures)
         self.timeout = timeout
         self.owner = owner
         self.caller = caller
         if let owner = owner(), let fleet = store.load(owner: owner).flatMap(Fleet.init(json:)) { held = (owner, fleet) }
     }
 
-    /// Invented machines instead of a connection. `-OrbitDemoFleet` picks `stale` data or `none`.
+    /// Invented machines instead of a connection. `-OrbitDemoFleet` picks `stale` data or `none`, or a folder with a
+    /// `report.json` like the answer of `current` and a `pictures` folder with a file per picture id.
     static func demo(_ state: String? = UserDefaults.standard.string(forKey: "OrbitDemoFleet")) -> FleetModel {
-        let model = FleetModel(owner: { demoOwner }, caller: { nil })
+        let folder = state.flatMap { $0.hasPrefix("/") ? URL(filePath: $0, directoryHint: .isDirectory) : nil }
+        let model = FleetModel(pictures: folder?.appending(path: "pictures"), owner: { demoOwner }, caller: { nil })
+        model.demoReport = folder.flatMap { try? JSONValue.decode(Data(contentsOf: $0.appending(path: "report.json"))) }
         model.demoAge = state == "stale" ? 5_400 : 40
         if state != "none" { model.showDemo() }
         return model
@@ -43,9 +50,13 @@ final class FleetModel {
 
     private static let demoOwner = "demo"
     @ObservationIgnored private var demoAge: TimeInterval?
+    @ObservationIgnored private var demoReport: JSONValue?
 
     private func showDemo() {
-        held = Fleet(json: FleetDemo.report(now: .now, age: demoAge ?? 0)).map { (Self.demoOwner, $0) }
+        let age = demoAge ?? 0
+        guard var fleet = Fleet(json: demoReport ?? FleetDemo.report(now: .now, age: age)) else { return }
+        fleet.checked = .now.addingTimeInterval(-age)
+        held = (Self.demoOwner, fleet)
     }
 
     func isStale(at now: Date) -> Bool {
@@ -84,7 +95,9 @@ final class FleetModel {
             let result = try await withExecutorTimeout(timeout) { try await caller.call(Self.tool, input: [:]) }
             guard self.owner() == owner else { return }
             switch result {
-            case .value(let json): try show(json, for: owner)
+            case .value(let json):
+                try show(json, for: owner)
+                loadPictures(for: owner, from: caller)
             case .approvalRequired(let approval):
                 failedOwner = owner
                 _ = try? await withExecutorTimeout(timeout) { try await caller.resume(approval, decision: .cancel) }
@@ -94,6 +107,21 @@ final class FleetModel {
             if case ExecutorError.toolFailed(let message) = error, message.hasPrefix("No tool at") { return forget() }
             failedOwner = owner
             log.info("Loading the fleet failed: \(ExecutorService.message(for: error))")
+        }
+    }
+
+    /// Apart from the report, which never waits for a picture.
+    private func loadPictures(for owner: String, from caller: any ExecutorToolCalling) {
+        loadingPictures = Task {
+            do {
+                try await pictures.load { self.owner() == owner ? Set(fleet?.machines.compactMap(\.picture) ?? []) : [] } get: { id in
+                    try await withExecutorTimeout(timeout) {
+                        try await caller.perform(FleetPictures.tool, input: ["id": .string(id)]) { _ in .cancel }
+                    }
+                }
+            } catch {
+                log.info("Loading a machine picture failed: \(ExecutorService.message(for: error))")
+            }
         }
     }
 
@@ -114,6 +142,7 @@ final class FleetModel {
         failedOwner = nil
         held = nil
         store.remove()
+        pictures.removeAll()
     }
 
     @ObservationIgnored private let log = OrbitLog(source: .app, category: "fleet")
@@ -126,6 +155,8 @@ struct FleetStore: Sendable {
         FleetStore(url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appending(path: "Fleet", directoryHint: .isDirectory).appending(path: "current.json"))
     }
+
+    var pictures: URL { url.deletingLastPathComponent().appending(path: "Pictures", directoryHint: .isDirectory) }
 
     /// The saved report, if this credential loaded it.
     func load(owner: String) -> JSONValue? {

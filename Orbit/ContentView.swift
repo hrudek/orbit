@@ -196,6 +196,7 @@ struct ContentView: View {
         }
         // After the sheets, which take their environment from here.
         .environment(\.orbitTheme, theme)
+        .environment(model.fleet.pictures)
         .environment(\.orbitSystemColumn, hasSystemColumn)
         .environment(\.orbitSystemColumnWidth, systemColumnWidth)
         .tint(theme.accent)
