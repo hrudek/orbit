@@ -7,6 +7,8 @@ protocol TerminalSource: AnyObject, Sendable {
     /// source does none of that.
     var isPlain: Bool { get }
     var uncertainInput: AsyncStream<String> { get }
+    /// After text came out of `uncertainInput`, all that is typed does, until the user has decided about it.
+    func takeInputAgain()
     func next() async throws -> RexTerminal.Event?
     func send(_ text: String)
     func resize(_ size: RexSize) async
@@ -133,11 +135,12 @@ final class ShellTerminal: TerminalSource {
         if let data = try? await shell.read() { return .output(data) }
         try Task.checkCancellation()
         ended.withLockedValue { $0 = true }
-        input.finish()
         return await shell.exitStatus.map { .exited(code: $0) }
     }
 
     func send(_ text: String) { input.yield(text) }
+    /// Its shell is gone then, and a new one gets a terminal of its own.
+    func takeInputAgain() {}
     func resize(_ size: RexSize) async { shell.resize(columns: size.columns, rows: size.rows) }
 
     func detach() async {

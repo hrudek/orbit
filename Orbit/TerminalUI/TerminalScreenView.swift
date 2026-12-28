@@ -3,14 +3,17 @@ import SwiftUI
 /// A machine's terminal, full screen: set up first if needed, then its sessions or its shell.
 struct TerminalFlow: View {
     let machine: FleetMachine
+    /// Of the screen below. A cover that once chose its own does not go back to the system's.
+    let colorScheme: ColorScheme
     let access: TerminalAccess
     @State private var connection: TerminalMachine?
     @State private var editing = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.orbitTheme) private var theme
 
-    init(machine: FleetMachine, access: TerminalAccess = .current) {
+    init(machine: FleetMachine, colorScheme: ColorScheme, access: TerminalAccess = .current) {
         self.machine = machine
+        self.colorScheme = colorScheme
         self.access = access
         _connection = State(initialValue: access.machines.machine(for: machine.id))
     }
@@ -18,7 +21,7 @@ struct TerminalFlow: View {
     var body: some View {
         NavigationStack {
             if let connection, !editing {
-                MachineTerminalView(connection: connection, name: machine.name, access: access, editLogin: { editing = true })
+                MachineTerminalView(connection: connection, name: machine.name, colorScheme: colorScheme, access: access, editLogin: { editing = true })
                     .id(connection)
             } else {
                 TerminalSetupScreen(machine: machine, access: access, saved: connection) {
@@ -26,6 +29,7 @@ struct TerminalFlow: View {
                     editing = false
                 }
                 .background { theme.sheetFill.ignoresSafeArea() }
+                .preferredColorScheme(colorScheme)
                 .navigationTitle("Terminal on \(machine.name)")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -43,6 +47,7 @@ struct TerminalFlow: View {
 
 private struct MachineTerminalView: View {
     let name: String
+    let colorScheme: ColorScheme
     let access: TerminalAccess
     let editLogin: () -> Void
     @State private var surface: TerminalSurface
@@ -70,8 +75,9 @@ private struct MachineTerminalView: View {
         }
     }
 
-    init(connection: TerminalMachine, name: String, access: TerminalAccess, editLogin: @escaping () -> Void) {
+    init(connection: TerminalMachine, name: String, colorScheme: ColorScheme, access: TerminalAccess, editLogin: @escaping () -> Void) {
         self.name = name
+        self.colorScheme = colorScheme
         self.access = access
         self.editLogin = editLogin
         let surface = TerminalSurface()
@@ -95,13 +101,24 @@ private struct MachineTerminalView: View {
                 }
                 TerminalSurfaceView(surface: surface, terminal: terminal, fontSize: $fontSize)
                     .padding(.horizontal, OrbitSpacing.xs)
-                    .overlay(alignment: .top) { connectionNote }
+                    .overlay(alignment: .top) {
+                        VStack(spacing: OrbitSpacing.xs) {
+                            connectionNote
+                            offer
+                        }
+                        .padding([.top, .horizontal], OrbitSpacing.xs)
+                        .environment(\.colorScheme, .dark)
+                    }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if showsTerminal {
                     VStack(spacing: 0) {
                         note.padding(.horizontal, OrbitSpacing.s)
-                        if !terminal.uncertain.isEmpty { uncertain.padding(.top, OrbitSpacing.xs) }
+                        VStack(spacing: OrbitSpacing.xs) {
+                            riskyPaste
+                            uncertain
+                        }
+                        .padding([.top, .horizontal], OrbitSpacing.xs)
                         if terminal.phase == .terminal { TerminalKeyBar(surface: surface) }
                     }
                     .environment(\.colorScheme, .dark)
@@ -122,7 +139,7 @@ private struct MachineTerminalView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .tint(showsTerminal ? .white : theme.accent)
-        .preferredColorScheme(showsTerminal ? .dark : nil)
+        .preferredColorScheme(showsTerminal ? .dark : colorScheme)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .task(id: terminal.attempt) { await terminal.run() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { terminal.wake() } }
@@ -164,7 +181,7 @@ private struct MachineTerminalView: View {
         }
         .prefersVerticalBar()
         if !hasSystemColumn {
-            ToolbarItem(placement: .principal) { if showsTerminal { context } }
+            ToolbarItem(placement: .principal) { if showsTerminal, scenePhase == .active { context } }
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu("Terminal", systemImage: "ellipsis") { menu }
@@ -245,7 +262,27 @@ private struct MachineTerminalView: View {
                     if terminal.hasWaitingInput { Text("Your input waits and is sent then").font(.caption).opacity(0.7) }
                 }
             }
-            .padding(.top, OrbitSpacing.xs)
+        }
+    }
+
+    /// Any output can offer text for the clipboard, so it only gets there with a tap.
+    @ViewBuilder private var offer: some View {
+        if let text = surface.offer {
+            card("The program wants to copy this:", text, cancel: "Dismiss") {
+                surface.answerOffer(copies: false)
+            } action: {
+                Button("Copy") { surface.answerOffer(copies: true) }
+            }
+        }
+    }
+
+    @ViewBuilder private var riskyPaste: some View {
+        if let text = surface.riskyPaste {
+            card("These lines can run at once:", text, cancel: "Cancel") {
+                surface.answerRiskyPaste(pastes: false)
+            } action: {
+                Button("Paste") { surface.answerRiskyPaste(pastes: true) }
+            }
         }
     }
 
@@ -253,9 +290,10 @@ private struct MachineTerminalView: View {
     @ViewBuilder private var note: some View {
         if terminal.phase == .ended {
             pill {
-                Text("The shell ended.")
+                Text(terminal.isBusy ? "Opening a new shell…" : "The shell ended.")
                 Spacer(minLength: 0)
                 Button("New shell") { Task { await terminal.openShell() } }.fontWeight(.semibold).orbitHitTarget()
+                    .disabled(terminal.isBusy)
             }
         } else if !terminal.uncertain.isEmpty {
             // Its card says enough.
@@ -289,33 +327,43 @@ private struct MachineTerminalView: View {
             .orbitGlass(radius: 22)
     }
 
-    private var uncertain: some View {
+    @ViewBuilder private var uncertain: some View {
+        if !terminal.uncertain.isEmpty {
+            card("The connection dropped. This may not have arrived:", terminal.uncertain.joined(), cancel: "Discard") {
+                terminal.discardUncertain()
+            } action: {
+                Button("Send again") { terminal.resendUncertain() }.disabled(terminal.reconnecting != nil)
+            }
+        }
+    }
+
+    private func card(_ title: String, _ text: String, cancel: String, dismiss: @escaping () -> Void,
+                      @ViewBuilder action: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
-            Text("The connection dropped. This may not have arrived:")
+            Text(title)
                 .font(.footnote)
                 .opacity(0.8)
-            Text(Self.legible(terminal.uncertain.joined()))
+            Text(Self.legible(text))
                 .font(.footnote.monospaced())
-                .lineLimit(3)
+                .lineLimit(4)
             HStack {
-                Button("Discard") { terminal.discardUncertain() }.orbitHitTarget()
+                Button(cancel, action: dismiss).orbitHitTarget()
                 Spacer()
-                Button("Send again") { terminal.resendUncertain() }
-                    .fontWeight(.semibold)
-                    .orbitHitTarget()
-                    .disabled(terminal.reconnecting != nil)
+                action().fontWeight(.semibold).orbitHitTarget()
             }
             .font(.subheadline)
         }
         .foregroundStyle(.white)
         .padding([.top, .horizontal], OrbitSpacing.m)
         .orbitGlass(radius: theme.panelRadius)
-        .padding(.horizontal, OrbitSpacing.s)
     }
 
-    /// Keys that are not characters, in their usual signs.
+    /// The start of a text, with signs for keys and nothing hidden.
     private static func legible(_ input: String) -> String {
-        input.replacing("\r", with: "⏎").replacing("\t", with: "⇥").replacing("\u{7f}", with: "⌫").replacing("\u{1b}", with: "⎋")
+        let signs: [Unicode.Scalar: String] = ["\r": "⏎", "\n": "⏎\n", "\t": "⇥", "\u{7f}": "⌫", "\u{1b}": "⎋"]
+        return input.replacing("\r\n", with: "\n").unicodeScalars.prefix(1000).map { scalar in
+            signs[scalar] ?? ([.control, .format].contains(scalar.properties.generalCategory) && scalar != "\u{200d}" ? "�" : String(scalar))
+        }.joined()
     }
 
     // MARK: Instead of the terminal
@@ -476,7 +524,8 @@ private struct SessionList: View {
                     Text(block.name(in: window))
                         .foregroundStyle(theme.primary)
                         .lineLimit(2)
-                    if let note = block.stateText ?? (window.isNamed ? window.label : nil) {
+                    let waits = terminal.unsent[RexBlockAddress(session: session.id, block: block.id)] != nil
+                    if let note = waits ? "Text you typed waits here" : block.stateText ?? (window.isNamed ? window.label : nil) {
                         Text(note)
                             .font(.caption)
                             .foregroundStyle(theme.secondary)

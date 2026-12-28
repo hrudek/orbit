@@ -173,6 +173,8 @@ final class DemoTerminalSource: TerminalSource {
         return nil
     }
 
+    func takeInputAgain() {}
+
     func send(_ text: String) {
         guard program == .shell || program == .agent else { return }
         guard text.first != "\u{1b}" else { return }

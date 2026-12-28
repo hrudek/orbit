@@ -6,13 +6,14 @@ import UIKit
 /// content is as tall as the scrollback, and one canvas of the visible rows moves along in it.
 final class TerminalView: UIScrollView {
     let emulator: Emulator
-    /// Text for the program. False when it cannot be typed now.
+    /// Text for the program.
     var onInput: (String) -> Void = { _ in }
     var onGridSize: (RexSize) -> Void = { _ in }
     var onFontSize: (Double) -> Void = { _ in }
     var onOpenLink: (URL) -> Void = { _ in }
     var onSwipe: (Int) -> Void = { _ in }
     var onControlUsed: () -> Void = {}
+    var onRiskyPaste: (String) -> Void = { _ in }
     var isControlLatched = false
     var accent = UIColor.tintColor {
         didSet {
@@ -74,6 +75,7 @@ final class TerminalView: UIScrollView {
             swipe.direction = direction
             addGestureRecognizer(swipe)
         }
+        pasteConfiguration = UIPasteConfiguration(forAccepting: NSString.self)
         isAccessibilityElement = true
         accessibilityLabel = "Terminal"
         accessibilityTraits = .allowsDirectInteraction
@@ -354,6 +356,8 @@ final class TerminalView: UIScrollView {
                 return
             }
         }
+        // Several lines at once are not typed but come from the clipboard or dictation.
+        if text.count > 1, text.contains(where: \.isNewline) { return checkedPaste(text) }
         for (index, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             if index > 0 { press(TerminalKey(.enter)) }
             guard !line.isEmpty else { continue }
@@ -362,8 +366,11 @@ final class TerminalView: UIScrollView {
         }
     }
 
-    func pasteFromClipboard() {
-        guard let text = UIPasteboard.general.string, !text.isEmpty else { return }
+    private func checkedPaste(_ text: String) {
+        if emulator.canPasteUnasked(text) { typePaste(text) } else { onRiskyPaste(text) }
+    }
+
+    func typePaste(_ text: String) {
         forgetTyped()
         type(emulator.encodePaste(text))
     }
@@ -383,12 +390,24 @@ final class TerminalView: UIScrollView {
         clearSelection()
     }
 
-    override func paste(_ sender: Any?) { pasteFromClipboard() }
+    override func paste(_ sender: Any?) {
+        if let text = UIPasteboard.general.string { checkedPaste(text) }
+    }
+
+    /// From the system's paste button, which needs no permission.
+    override func paste(itemProviders: [NSItemProvider]) {
+        guard let provider = itemProviders.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else { return }
+        _ = provider.loadObject(ofClass: String.self) { text, _ in
+            guard let text else { return }
+            Task { @MainActor [weak self] in self?.checkedPaste(text) }
+        }
+    }
 
     override func selectAll(_ sender: Any?) {
         emulator.selectAll()
         draw()
-        showMenu()
+        // The menu that is closing would take the new one with it.
+        Task { showMenu() }
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
@@ -482,16 +501,8 @@ extension TerminalView: UIScrollViewDelegate {
 extension TerminalView: @MainActor UIEditMenuInteractionDelegate {
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
                              suggestedActions: [UIMenuElement]) -> UIMenu? {
-        var actions: [UIMenuElement] = [
-            UIAction(title: String(localized: "Copy")) { [weak self] _ in self?.copy(nil) },
-            UIAction(title: String(localized: "Select All")) { [weak self] _ in
-                // The menu that is closing would take the new one with it.
-                Task { self?.selectAll(nil) }
-            },
-        ]
-        if UIPasteboard.general.hasStrings {
-            actions.append(UIAction(title: String(localized: "Paste")) { [weak self] _ in self?.pasteFromClipboard() })
-        }
+        // The system's own actions, because only its "Paste" needs no permission.
+        var actions = suggestedActions
         if let menuLink {
             actions.append(UIAction(title: String(localized: "Open Link")) { [weak self] _ in self?.onOpenLink(menuLink) })
         }

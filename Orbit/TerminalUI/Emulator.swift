@@ -52,8 +52,9 @@ final class Emulator {
     enum Change: Equatable { case none, rows(IndexSet), all }
 
     private(set) var size: RexSize
-    /// What the program wants to send back, such as an answer to a query, and the clipboard text it copied.
+    /// What the program wants to send back, such as an answer to a query.
     var onReply: ((Data) -> Void)?
+    /// Text the program offers for the clipboard. Any output can do that, so only the user may put it there.
     var onCopy: ((String) -> Void)?
     var onBell: (() -> Void)?
     private(set) var rows: [Row] = []
@@ -61,6 +62,10 @@ final class Emulator {
     private(set) var background = Emulator.defaultBackground
     private(set) var foreground = Emulator.defaultForeground
     private(set) var cursorColor: RGB?
+
+    private static let maxOfferedBytes = 100_000
+    /// The lines that stay to scroll back to. The bytes limit very wide or colourful ones.
+    private static let scrollbackLines = 10_000, scrollbackBytes = 24 << 20
 
     static let defaultBackground = RGB(r: 0x11, g: 0x14, b: 0x1A)
     static let defaultForeground = RGB(r: 0xD9, g: 0xDF, b: 0xE7)
@@ -114,6 +119,10 @@ final class Emulator {
         var noImages: UInt64 = 0
         ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &noImages)
 
+        var lines = Self.scrollbackLines, bytes = Self.scrollbackBytes
+        ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &lines)
+        ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES, &bytes)
+
         let reply: GhosttyTerminalWritePtyFn = { _, context, bytes, count in
             guard let context, let bytes else { return }
             let data = Data(bytes: bytes, count: count)
@@ -130,15 +139,15 @@ final class Emulator {
             Emulator.with(context) { $0.holdStarted = held ? .now : nil }
         }
         ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_RENDER_HOLD, unsafeBitCast(hold, to: UnsafeRawPointer.self))
-        // A program may set the clipboard; reading it is never answered.
+        // Reading the clipboard is never answered.
         let copy: GhosttyTerminalClipboardWriteFn = { _, context, write in
             guard let context, let write else { return }
             let contents = UnsafeBufferPointer(start: write.pointee.contents, count: write.pointee.contents_len)
-            let text = contents.first { string($0.mime).hasPrefix("text/plain") }.map { string($0.data) }
+            let text = contents.first { string($0.mime).hasPrefix("text/plain") && $0.data.len <= Emulator.maxOfferedBytes }.map { string($0.data) }
             var answer = GhosttyClipboardWriteReply()
             answer.size = MemoryLayout<GhosttyClipboardWriteReply>.size
-            answer.result = text == nil ? GHOSTTY_CLIPBOARD_WRITE_RESULT_UNSUPPORTED : GHOSTTY_CLIPBOARD_WRITE_RESULT_SUCCESS
-            if let text { Emulator.with(context) { $0.onCopy?(text) } }
+            answer.result = text == nil ? GHOSTTY_CLIPBOARD_WRITE_RESULT_UNSUPPORTED : GHOSTTY_CLIPBOARD_WRITE_RESULT_DENIED
+            if let text, !text.isEmpty { Emulator.with(context) { $0.onCopy?(text) } }
             write.pointee.reply(write, &answer)
         }
         ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_CLIPBOARD_WRITE, unsafeBitCast(copy, to: UnsafeRawPointer.self))
@@ -402,6 +411,14 @@ final class Emulator {
         return (Int(bar.total), Int(bar.offset))
     }
 
+    /// Bytes the screen and its scrollback take.
+    var memory: Int {
+        var usage = GhosttyTerminalMemoryUsage()
+        usage.size = MemoryLayout<GhosttyTerminalMemoryUsage>.size
+        ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_MEMORY_USAGE, &usage)
+        return Int(usage.primary_resident_bytes + usage.alternate_resident_bytes)
+    }
+
     /// Shows the part that starts at `row`; the last rows follow new output.
     func scroll(to row: Int) {
         var target = GhosttyTerminalScrollViewport()
@@ -464,7 +481,14 @@ final class Emulator {
         }
     }
 
+    /// False when the program would run the text's lines at once.
+    func canPasteUnasked(_ text: String) -> Bool {
+        isOn(mode: 2004) || ghostty_paste_is_safe(text, text.utf8.count)
+    }
+
+    /// The library makes control characters harmless, also an end marker inside the text, but not the C1 ones.
     func encodePaste(_ text: String) -> String {
+        let text = String(String.UnicodeScalarView(text.unicodeScalars.map { (0x80...0x9F).contains($0.value) ? " " : $0 }))
         var bytes = text.utf8.map { CChar(bitPattern: $0) }
         let bracketed = isOn(mode: 2004)
         return Self.collect(capacity: bytes.count + 16) { ghostty_paste_encode(&bytes, bytes.count, bracketed, $0, $1, $2) }

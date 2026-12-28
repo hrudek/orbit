@@ -45,7 +45,7 @@ struct TerminalKeyBar: View {
                 key(sign, label: sign) { surface.type(sign) }
             }
             divider
-            symbol("doc.on.clipboard", "Paste") { surface.paste() }
+            TerminalPasteButton(surface: surface)
         }
         .padding(.horizontal, OrbitSpacing.xs)
     }

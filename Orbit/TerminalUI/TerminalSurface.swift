@@ -9,9 +9,15 @@ final class TerminalSurface: TerminalScreen {
     @ObservationIgnored fileprivate(set) weak var view: TerminalView?
     /// The next typed character counts as pressed with control.
     var isControlLatched = false { didSet { view?.isControlLatched = isControlLatched } }
+    /// Text the program offers for the clipboard.
+    fileprivate(set) var offer: String?
+    /// Pasted lines that would run at once.
+    fileprivate(set) var riskyPaste: String?
     private(set) var background = UIColor(Emulator.defaultBackground)
 
     func startOver() {
+        offer = nil
+        riskyPaste = nil
         emulator.startOver()
         changed()
     }
@@ -47,7 +53,17 @@ final class TerminalSurface: TerminalScreen {
     }
 
     func type(_ text: String) { view?.insertText(text) }
-    func paste() { view?.pasteFromClipboard() }
+
+    func answerOffer(copies: Bool) {
+        if copies { UIPasteboard.general.string = offer }
+        offer = nil
+    }
+
+    func answerRiskyPaste(pastes: Bool) {
+        if pastes, let riskyPaste { view?.typePaste(riskyPaste) }
+        riskyPaste = nil
+    }
+
     func focus() { view?.becomeFirstResponder() }
 }
 
@@ -67,7 +83,8 @@ struct TerminalSurfaceView: UIViewRepresentable {
         view.onSwipe = { terminal.step($0) }
         view.onControlUsed = { surface.isControlLatched = false }
         surface.emulator.onReply = { terminal.reply($0) }
-        surface.emulator.onCopy = { UIPasteboard.general.string = $0 }
+        surface.emulator.onCopy = { surface.offer = $0 }
+        view.onRiskyPaste = { surface.riskyPaste = $0 }
         return view
     }
 
@@ -80,4 +97,22 @@ struct TerminalSurfaceView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ view: TerminalView, coordinator: ()) { view.resignFirstResponder() }
+}
+
+/// The system's paste button: reading the clipboard any other way asks for permission first.
+struct TerminalPasteButton: UIViewRepresentable {
+    let surface: TerminalSurface
+
+    func makeUIView(context: Context) -> UIPasteControl {
+        let look = UIPasteControl.Configuration()
+        look.displayMode = .iconOnly
+        look.cornerStyle = .capsule
+        look.baseForegroundColor = .white
+        look.baseBackgroundColor = UIColor(white: 0.24, alpha: 1)
+        return UIPasteControl(configuration: look)
+    }
+
+    func updateUIView(_ control: UIPasteControl, context: Context) { control.target = surface.view }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIPasteControl, context: Context) -> CGSize? { CGSize(width: 40, height: 32) }
 }

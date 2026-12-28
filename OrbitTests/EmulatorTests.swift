@@ -118,7 +118,28 @@ struct EmulatorTests {
         screen.feed(Data("\u{1b}[?2004h".utf8))
         #expect(screen.encodePaste("a\nb") == "\u{1b}[200~a\nb\u{1b}[201~")
         // The end marker inside the text must not end the paste.
-        #expect(!screen.encodePaste("x\u{1b}[201~y").dropLast(6).contains("\u{1b}[201~"))
+        let tricky = screen.encodePaste("x\u{1b}[201~\nrm\u{9b}201~\u{3}").dropFirst(6).dropLast(6)
+        #expect(!tricky.unicodeScalars.contains { $0.properties.generalCategory == .control && $0 != "\n" })
+    }
+
+    @Test func severalLinesAreOnlyPastedUnaskedInBrackets() {
+        let screen = emulator()
+        #expect(screen.canPasteUnasked("git status"))
+        #expect(!screen.canPasteUnasked("a\nb") && !screen.canPasteUnasked("a\r"))
+        screen.feed(Data("\u{1b}[?2004h".utf8))
+        #expect(screen.canPasteUnasked("a\nb"))
+        screen.startOver()
+        #expect(!screen.canPasteUnasked("a\nb"))
+    }
+
+    @Test(arguments: [50, 80, 200]) func keepsTenThousandLines(columns: Int) {
+        let screen = emulator(columns: columns, rows: 24)
+        let lines = (1...20000).map { "\u{1b}[3\($0 % 7 + 1)mline \($0)\u{1b}[0m of a build" }.joined(separator: "\r\n")
+        screen.feed(Data(lines.utf8))
+        // Old lines go in whole pages of a few hundred.
+        #expect((9_000...10_100).contains(screen.scroll.total))
+        #expect(screen.memory < 32 << 20)
+        print("scrollback \(columns) columns: \(screen.scroll.total) lines, \(screen.memory / 1024) KiB")
     }
 
     @Test func wheelAndClickGoToAProgramThatWantsThem() {
@@ -165,6 +186,9 @@ struct EmulatorTests {
         screen.feed(Data("\u{1b}[6n\u{1b}]52;c;aGk=\u{7}\u{1b}]52;c;?\u{7}".utf8))
         #expect(String(decoding: replies, as: UTF8.self) == "\u{1b}[1;1R")
         #expect(copied == "hi")
+        copied = nil
+        screen.feed(Data("\u{1b}]52;c;\(Data(repeating: 65, count: 200_000).base64EncodedString())\u{7}".utf8))
+        #expect(copied == nil)
     }
 
     @Test func aThemeColorsTheScreen() {
@@ -188,6 +212,20 @@ struct EmulatorTests {
         }
         print("fast output: \(block.count * 60 / 1_000_000) MB in \(time)")
         #expect(time < .seconds(10))
+    }
+
+    /// What the system's paste button hands over takes the same way as every other paste.
+    @Test func thePasteButtonAsksForSeveralLinesToo() async throws {
+        let view = TerminalView(emulator: emulator(), fontSize: 12)
+        var asked: [String] = [], typed = ""
+        view.onRiskyPaste = { asked.append($0) }
+        view.onInput = { typed += $0 }
+        view.paste(itemProviders: [NSItemProvider(object: "one\ntwo" as NSString)])
+        view.paste(itemProviders: [NSItemProvider(object: "ls" as NSString)])
+        let deadline = ContinuousClock.now + .seconds(10)
+        while asked.isEmpty || typed.isEmpty, .now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(asked == ["one\ntwo"])
+        #expect(typed == "ls")
     }
 }
 #endif

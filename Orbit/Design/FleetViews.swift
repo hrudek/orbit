@@ -105,6 +105,7 @@ struct FleetMachineSheet: View {
     let model: FleetModel
     let id: FleetMachine.ID
     @State private var terminal: FleetMachine?
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.orbitTheme) private var theme
 
@@ -141,7 +142,7 @@ struct FleetMachineSheet: View {
                 .controlSize(.large)
                 .padding(OrbitSpacing.s)
         }
-        .fullScreenCover(item: $terminal) { TerminalFlow(machine: $0) }
+        .fullScreenCover(item: $terminal) { TerminalFlow(machine: $0, colorScheme: colorScheme) }
         .presentationDetents([.fraction(0.8), .large])
         .presentationDragIndicator(.visible)
         .presentationBackground {

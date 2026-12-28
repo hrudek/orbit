@@ -138,7 +138,6 @@ struct TerminalSetupScreen: View {
             } else {
                 Button("Install the key with my password once") {
                     asksPassword = true
-                    focus = .password
                 }
                 .orbitHitTarget()
                 .disabled(connection == nil)
@@ -158,6 +157,7 @@ struct TerminalSetupScreen: View {
                 .textContentType(.password)
                 .focused($focus, equals: .password)
                 .onSubmit(install)
+                .onAppear { focus = .password }
                 .padding(.horizontal, OrbitSpacing.s)
                 .frame(minHeight: OrbitSpacing.minTarget)
                 .background(theme.primary.opacity(0.07), in: .rect(cornerRadius: 12, style: .continuous))
@@ -186,9 +186,10 @@ struct TerminalSetupScreen: View {
 
     private func fill() {
         guard address.isEmpty else { return }
-        address = saved?.address ?? machine.login?.host ?? machine.name
+        address = saved?.address ?? machine.login?.host ?? machine.name.split(whereSeparator: \.isWhitespace).joined(separator: "-")
         port = String(saved?.port ?? machine.login?.port ?? 22)
         user = saved?.user ?? machine.login?.user ?? ""
+        if user.isEmpty { focus = .user }
         do { publicKey = try access.identity().authorizedKeysLine() } catch { keyFailed = true }
     }
 

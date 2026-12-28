@@ -27,12 +27,13 @@ private final class FakeSource: TerminalSource {
     let uncertain: AsyncStream<String>.Continuation
     let output: AsyncStream<RexTerminal.Event>.Continuation
     let sent = NIOLockedValueBox<[String]>([])
-    let size = NIOLockedValueBox<RexSize?>(nil)
+    let size: NIOLockedValueBox<RexSize?>
     let isDetached = NIOLockedValueBox(false)
     private let events: AsyncStream<RexTerminal.Event>
 
-    init(isPlain: Bool) {
+    init(isPlain: Bool, size: RexSize) {
         self.isPlain = isPlain
+        self.size = NIOLockedValueBox(size)
         (events, output) = AsyncStream.makeStream()
         (uncertainInput, uncertain) = AsyncStream.makeStream()
     }
@@ -42,6 +43,7 @@ private final class FakeSource: TerminalSource {
         return nil
     }
     func send(_ text: String) { sent.withLockedValue { $0.append(text) } }
+    func takeInputAgain() {}
     func resize(_ size: RexSize) async { self.size.withLockedValue { $0 = size } }
     func detach() async {
         isDetached.withLockedValue { $0 = true }
@@ -61,6 +63,9 @@ private final class FakeHost: TerminalHost {
         var wakes = 0
         var left = false
         var asks = false
+        /// Opening a terminal takes until this is false.
+        var isSlow = false
+        var lists = 0
     }
 
     let state: NIOLockedValueBox<State>
@@ -85,12 +90,20 @@ private final class FakeHost: TerminalHost {
         return state.withLockedValue(\.plain)
     }
 
-    func sessions() async throws -> [RexSession] { state.withLockedValue(\.sessions) }
+    func sessions() async throws -> [RexSession] {
+        state.withLockedValue { state in
+            state.lists += 1
+            return state.sessions
+        }
+    }
     func createSession() async throws -> RexBlockAddress {
         state.withLockedValue { $0.sessions.append(session("new", ["n"])) }
         return RexBlockAddress(session: "new", block: "n")
     }
-    func attach(_ address: RexBlockAddress, size: RexSize) async throws -> any TerminalSource { open(FakeSource(isPlain: false)) }
+    func attach(_ address: RexBlockAddress, size: RexSize) async throws -> any TerminalSource {
+        await pause()
+        return open(FakeSource(isPlain: false, size: size))
+    }
     func closeSession(_ id: RexSession.ID) async throws {
         state.withLockedValue { state in
             state.closed.append(id)
@@ -100,13 +113,18 @@ private final class FakeHost: TerminalHost {
     func closeBlock(_ address: RexBlockAddress) async throws { state.withLockedValue { $0.closed.append(address.block) } }
     func shell(size: RexSize) async throws -> any TerminalSource {
         let error = state.withLockedValue { $0.shellErrors.isEmpty ? nil : $0.shellErrors.removeFirst() }
+        await pause()
         if let error { throw error }
-        return open(FakeSource(isPlain: true))
+        return open(FakeSource(isPlain: true, size: size))
     }
     func wake() async { state.withLockedValue { $0.wakes += 1 } }
     func leave() async {
         state.withLockedValue { $0.left = true }
         report.finish()
+    }
+
+    private func pause() async {
+        while state.withLockedValue(\.isSlow) { try? await Task.sleep(for: .milliseconds(1)) }
     }
 
     private func open(_ source: FakeSource) -> FakeSource {
@@ -131,7 +149,8 @@ struct MachineTerminalTests {
     private let machine = TerminalMachine(address: "studio.example", user: "sam", machineID: "studio")
 
     private func terminal(_ host: FakeHost) -> MachineTerminal {
-        MachineTerminal(machine: machine, screen: screen, last: last, retryDelay: .milliseconds(1)) { confirm in
+        MachineTerminal(machine: machine, screen: screen, last: last, retryDelay: .milliseconds(1),
+                        reloadPause: .milliseconds(20)) { confirm in
             host.confirm.withLockedValue { $0 = confirm }
             return host
         }
@@ -201,6 +220,67 @@ struct MachineTerminalTests {
         host.opened[0].uncertain.yield("late")
         terminal.send("ls\r")
         #expect(host.opened[1].sent.now == ["ls\r"] && terminal.uncertain.isEmpty)
+        try await eventually { terminal.unsent[RexBlockAddress(session: "a", block: "1")] == ["rm x\r", "late"] }
+        #expect(terminal.notice != nil)
+        await terminal.open(RexBlockAddress(session: "a", block: "1"))
+        #expect(terminal.uncertain == ["rm x\r", "late"] && terminal.unsent.isEmpty)
+        run.cancel()
+    }
+
+    @Test(arguments: [false, true]) func sizeAndTextWhileATerminalOpensArrive(isPlain: Bool) async throws {
+        let host = FakeHost {
+            $0.sessions = [session("a", ["1"])]
+            $0.plain = isPlain ? .notInstalled : nil
+            $0.isSlow = true
+        }
+        let terminal = terminal(host)
+        let run = Task { await terminal.run() }
+        if !isPlain {
+            try await eventually { terminal.phase == .sessions }
+            Task { await terminal.open(RexBlockAddress(session: "a", block: "1")) }
+            try await eventually { terminal.phase == .terminal }
+            terminal.send("git ")
+        } else {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        terminal.fit(RexSize(columns: 50, rows: 20))
+        try await Task.sleep(for: .milliseconds(120))
+        host.state.withLockedValue { $0.isSlow = false }
+        try await eventually { host.opened.first?.size.now == RexSize(columns: 50, rows: 20) }
+        terminal.send("push\r")
+        #expect(host.opened[0].sent.now.joined() == (isPlain ? "push\r" : "git push\r"))
+        run.cancel()
+    }
+
+    @Test func aNewRunIsNotStoppedByTheOldOne() async throws {
+        let old = FakeHost { $0.plain = .notInstalled }, new = FakeHost { $0.plain = .notInstalled }
+        var hosts = [old, new]
+        let terminal = MachineTerminal(machine: machine, screen: screen, last: last, retryDelay: .milliseconds(1)) { _ in hosts.removeFirst() }
+        let first = Task { await terminal.run() }
+        try await eventually { terminal.phase == .terminal }
+        old.state.withLockedValue { $0.shellErrors = [SSHError.hostKeyRejected] }
+        old.opened[0].output.finish()
+        try await eventually { if case .problem = terminal.phase { true } else { false } }
+        // As `.task(id: attempt)` does it: the new run starts while the cancelled one still cleans up.
+        let second = Task { await terminal.run() }
+        first.cancel()
+        try await eventually { terminal.phase == .terminal }
+        await first.value
+        terminal.send("ls\r")
+        #expect(new.opened[0].sent.now == ["ls\r"])
+        second.cancel()
+    }
+
+    @Test func everyChangeReachesTheList() async throws {
+        let host = FakeHost { $0.sessions = [session("a", ["1"])] }
+        let terminal = terminal(host)
+        let run = Task { await terminal.run() }
+        try await eventually { terminal.phase == .sessions }
+        host.report.yield(.sessionsChanged)
+        try await eventually { host.state.now.lists == 2 }
+        host.state.withLockedValue { $0.sessions = [session("a", ["1"]), session("b", ["2"])] }
+        host.report.yield(.sessionsChanged)
+        try await eventually { terminal.sessions?.count == 2 }
         run.cancel()
     }
 
@@ -266,8 +346,7 @@ struct MachineTerminalTests {
         try await eventually { terminal.phase == .sessions }
         await terminal.open(RexBlockAddress(session: "a", block: "1"))
         for rows in 10...30 { terminal.fit(RexSize(columns: 50, rows: rows)) }
-        try await eventually { host.opened[0].size.now != nil }
-        #expect(host.opened[0].size.now == RexSize(columns: 50, rows: 30))
+        try await eventually { host.opened[0].size.now == RexSize(columns: 50, rows: 30) }
         // The picture follows when Rex says so.
         #expect(screen.size == nil)
         run.cancel()

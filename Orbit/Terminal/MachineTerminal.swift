@@ -60,6 +60,8 @@ final class MachineTerminal {
     private(set) var hasWaitingInput = false
     /// Input that may or may not have arrived, and what was typed after it. Only the user sends it again.
     private(set) var uncertain: [String] = []
+    /// The same for terminals that are not shown; it waits there until they are opened.
+    private(set) var unsent: [RexBlockAddress: [String]] = [:]
     private(set) var notice: String?
     private(set) var isBusy = false
     /// Counts the runs; a new value starts one.
@@ -68,24 +70,30 @@ final class MachineTerminal {
     private let makeHost: @MainActor (@escaping SSHConnection.HostKeyConfirmation) throws -> any TerminalHost
     private let last: LastTerminalStore
     private let retryDelay: Duration
+    private let reloadPause: Duration
     private var host: (any TerminalHost)?
     private var source: (any TerminalSource)?
+    /// Typed while the shown terminal opens.
+    private var early = ""
     private var size = RexSize(columns: 80, rows: 24)
     private var reader: Task<Void, Never>?
     private var uncertainReader: Task<Void, Never>?
     private var resizing: Task<Void, Never>?
     private var pause: Task<Void, any Error>?
     private var loading: Task<Void, Never>?
+    private var loadsAgain = false
+    private var runs = 0
     private var question: CheckedContinuation<Bool, Never>?
     var hasNetwork: () -> Bool = { true }
 
     init(machine: TerminalMachine, screen: any TerminalScreen, last: LastTerminalStore = LastTerminalStore(),
-         retryDelay: Duration = .seconds(1),
+         retryDelay: Duration = .seconds(1), reloadPause: Duration = .seconds(2),
          makeHost: @escaping @MainActor (@escaping SSHConnection.HostKeyConfirmation) throws -> any TerminalHost) {
         self.machine = machine
         self.screen = screen
         self.last = last
         self.retryDelay = retryDelay
+        self.reloadPause = reloadPause
         self.makeHost = makeHost
     }
 
@@ -102,11 +110,17 @@ final class MachineTerminal {
     // MARK: Connection
 
     func run() async {
+        runs += 1
+        let run = runs
+        letGo()
+        answer(false)
+        self.host = nil
+        isBusy = false
         phase = .connecting
         reconnecting = nil
         let host: any TerminalHost
         do {
-            host = try makeHost { [weak self] key in await self?.ask(about: key) ?? false }
+            host = try makeHost { [weak self] key in await self?.ask(about: key, in: run) ?? false }
         } catch {
             return fail(error)
         }
@@ -117,10 +131,12 @@ final class MachineTerminal {
             Task { await host.leave() }
         }
         // Whatever ended the run, nothing of it stays. Letting go can take a while without a connection.
+        Task { await host.leave() }
+        // A new run may have started already.
+        guard run == runs else { return }
         letGo()
         answer(false)
         self.host = nil
-        Task { await host.leave() }
     }
 
     func retry() { attempt += 1 }
@@ -173,7 +189,8 @@ final class MachineTerminal {
         Task { await host.wake() }
     }
 
-    private func ask(about key: SSHHostKey) async -> Bool {
+    private func ask(about key: SSHHostKey, in run: Int) async -> Bool {
+        guard run == runs else { return false }
         answer(false)
         phase = .trust(key)
         return await withTaskCancellationHandler {
@@ -198,6 +215,7 @@ final class MachineTerminal {
         if let address = shown ?? last[machine.id], Self.contains(sessions, address) {
             await open(address)
         } else {
+            show(nil)
             phase = .sessions
         }
     }
@@ -208,18 +226,36 @@ final class MachineTerminal {
 
     /// Programs change their titles all the time, so the list is read at most every other second.
     private func reload() {
-        guard loading == nil, let host else { return }
+        loadsAgain = true
+        guard loading == nil else { return }
         loading = Task {
-            if let sessions = try? await host.sessions(), !Task.isCancelled { self.sessions = sessions }
-            try? await Task.sleep(for: .seconds(2))
+            while loadsAgain, let host {
+                loadsAgain = false
+                if let sessions = try? await host.sessions() { self.sessions = sessions }
+                try? await Task.sleep(for: reloadPause)
+            }
             loading = nil
         }
     }
 
+    /// Changes the shown terminal. Text that did not arrive at the old one stays with it.
+    private func show(_ address: RexBlockAddress?) {
+        guard shown != address else { return }
+        if let shown, !uncertain.isEmpty { keep(uncertain, for: shown) }
+        shown = address
+        uncertain = address.flatMap { unsent.removeValue(forKey: $0) } ?? []
+        screen.startOver()
+    }
+
+    private func keep(_ texts: [String], for address: RexBlockAddress) {
+        unsent[address, default: []] += texts
+        notice = "Text you typed may not have arrived in the terminal you left. It waits there."
+    }
+
     func showSessions() {
         letGo()
-        shown = nil
-        uncertain = []
+        notice = nil
+        show(nil)
         last[machine.id] = nil
         phase = .sessions
         reload()
@@ -227,24 +263,27 @@ final class MachineTerminal {
 
     func open(_ address: RexBlockAddress) async {
         guard let host, !isBusy else { return }
+        let run = runs
         isBusy = true
-        defer { isBusy = false }
+        defer { if run == runs { isBusy = false } }
         letGo()
         notice = nil
-        if shown != address { uncertain = [] }
-        shown = address
+        show(address)
         phase = .terminal
         do {
+            let size = size
             let source = try await host.attach(address, size: size)
-            guard shown == address, self.host != nil else {
+            guard shown == address, self.host != nil, run == runs else {
                 Task { await source.detach() }
                 return
             }
             last[machine.id] = address
-            read(source)
+            read(source, openedWith: size)
         } catch {
-            guard shown == address, !Task.isCancelled else { return }
-            shown = nil
+            guard shown == address, self.host != nil, run == runs, !Task.isCancelled else { return }
+            if !early.isEmpty { uncertain.append(early) }
+            early = ""
+            show(nil)
             phase = .sessions
             notice = "The terminal could not be opened. \((error as? RexError)?.localizedDescription ?? "")"
         }
@@ -285,14 +324,17 @@ final class MachineTerminal {
 
     private func act(_ failure: String, _ action: (any TerminalHost) async throws -> RexBlockAddress?) async {
         guard let host, !isBusy else { return }
+        let run = runs
         isBusy = true
         notice = nil
         var address: RexBlockAddress?
         do {
             address = try await action(host)
         } catch {
+            guard run == runs else { return }
             notice = "\(failure) \((error as? RexError)?.localizedDescription ?? "")"
         }
+        guard run == runs else { return }
         isBusy = false
         if let address { await open(address) }
     }
@@ -306,17 +348,22 @@ final class MachineTerminal {
         uncertainReader = nil
         resizing?.cancel()
         hasWaitingInput = false
+        if !early.isEmpty { uncertain.append(early) }
+        early = ""
         if let source { Task { await source.detach() } }
         source = nil
     }
 
-    private func read(_ source: any TerminalSource) {
+    private func read(_ source: any TerminalSource, openedWith size: RexSize) {
         self.source = source
+        if size != self.size { sendSize() }
+        if !early.isEmpty { source.send(early) }
+        early = ""
         // Not cancelled with the terminal: what could not be sent comes out at its end.
         uncertainReader = Task { [weak self, shown] in
             for await text in source.uncertainInput {
-                guard let self, self.shown == shown else { return }
-                uncertain.append(text)
+                guard let self else { return }
+                if self.shown == shown { uncertain.append(text) } else if let shown { keep([text], for: shown) }
             }
         }
         reader = Task { [weak self] in
@@ -346,10 +393,12 @@ final class MachineTerminal {
         guard self.source === source else { return }
         self.source = nil
         reader = nil
+        Task { await source.detach() }
         if !isPlain {
             // With a failed connection the run itself says why.
             guard reconnecting == nil, host != nil else { return }
-            shown = nil
+            uncertain = []
+            show(nil)
             phase = .sessions
             notice = "The terminal was closed."
             reload()
@@ -361,15 +410,20 @@ final class MachineTerminal {
     }
 
     func openShell() async {
-        guard let host else { return }
+        guard let host, !isBusy else { return }
+        let run = runs
+        isBusy = true
+        defer { if run == runs { isBusy = false } }
         do {
+            let size = size
             let source = try await host.shell(size: size)
+            guard run == runs else { return await source.detach() }
             screen.startOver()
             _ = screen.resized(size)
             phase = .terminal
-            read(source)
+            read(source, openedWith: size)
         } catch {
-            if !Task.isCancelled { fail(error) }
+            if run == runs, !Task.isCancelled { fail(error) }
         }
     }
 
@@ -378,6 +432,7 @@ final class MachineTerminal {
         for attempt in 1... {
             reconnecting = attempt
             do {
+                let size = size
                 let source = try await host.shell(size: size)
                 guard !Task.isCancelled else { return await source.detach() }
                 reconnecting = nil
@@ -385,9 +440,10 @@ final class MachineTerminal {
                 screen.feed(Data("\u{1b}[?1049l\u{1b}[?1000;1002;1003;1004;1006;2004l\u{1b}[!p\r\n".utf8))
                 _ = screen.resized(size)
                 notice = "The connection dropped, so this is a new shell."
-                return read(source)
+                return read(source, openedWith: size)
             } catch let error as SSHError where error.needsUser {
-                return fail(error)
+                if !Task.isCancelled { fail(error) }
+                return
             } catch {
                 let pause = Task { [retryDelay] in try await Task.sleep(for: retryDelay * min(1 << min(attempt - 1, 4), 15)) }
                 self.pause = pause
@@ -403,7 +459,10 @@ final class MachineTerminal {
         guard !text.isEmpty else { return }
         // The rest of a line must not arrive without its start, and a new shell gets nothing meant for the old one.
         if !uncertain.isEmpty || (isPlain && reconnecting != nil) { return uncertain.append(text) }
-        guard let source else { return }
+        guard let source else {
+            if phase == .terminal { early += text }
+            return
+        }
         source.send(text)
         if reconnecting != nil { hasWaitingInput = true }
     }
@@ -417,17 +476,26 @@ final class MachineTerminal {
     func resendUncertain() {
         guard reconnecting == nil, source != nil else { return }
         let text = uncertain.joined()
-        uncertain = []
+        discardUncertain()
         send(text)
     }
 
-    func discardUncertain() { uncertain = [] }
+    func discardUncertain() {
+        uncertain = []
+        source?.takeInputAgain()
+    }
+
     func dismissNotice() { notice = nil }
 
     /// The rows and columns that fit now. Turning the phone or opening the keyboard gives many; the last one counts.
     func fit(_ size: RexSize) {
         guard size != self.size else { return }
         self.size = size
+        sendSize()
+    }
+
+    private func sendSize() {
+        let size = size
         resizing?.cancel()
         resizing = Task {
             try? await Task.sleep(for: .milliseconds(80))

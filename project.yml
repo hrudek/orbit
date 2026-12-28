@@ -196,6 +196,8 @@ targets:
       - Orbit/Shortcuts
       - Orbit/Terminal
       - Orbit/TerminalUI/Emulator.swift
+      - Orbit/TerminalUI/TerminalCanvas.swift
+      - Orbit/TerminalUI/TerminalView.swift
       - Orbit/WebRuntime
     dependencies:
       - package: swift-nio-ssh
