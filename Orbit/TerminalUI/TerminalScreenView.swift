@@ -57,7 +57,7 @@ struct TerminalFlow: View {
     }
 }
 
-/// Asks about a text and shows all of it.
+/// Asks about a text and shows all of it: "yes" waits until its end has been on the screen.
 private struct QuestionCard: View {
     let title: String
     let text: String
@@ -68,21 +68,28 @@ private struct QuestionCard: View {
     var comesUnasked = false
     let answer: (Bool) -> Void
     @State private var isReady = false
+    /// The last row on the screen.
+    @State private var bottomRow = -1
+    @State private var hasShownEnd = false
     /// A long text, read in the background.
     @State private var read: (text: String, legible: LegibleText)?
     @Environment(\.orbitTheme) private var theme
 
     var body: some View {
         let legible = legible
+        let accepts = canAccept && hasShownEnd && (isReady || !comesUnasked)
         VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
             Text(title)
                 .font(.footnote)
                 .opacity(0.8)
             if let legible {
-                LegibleRows(rows: legible.rows)
-                Text(legible.summary)
+                LegibleRows(rows: legible.rows, bottomRow: $bottomRow)
+                    .onChange(of: bottomRow) { if bottomRow == legible.rows.count - 1 { hasShownEnd = true } }
+                let below = legible.linesBelow(bottomRow)
+                // First, because large text may cut off the rest.
+                (Text(below == 0 ? "" : "\(below.formatted()) more below · ").fontWeight(.semibold)
+                    + Text(legible.summary).foregroundStyle(.white.opacity(0.7)))
                     .font(.caption)
-                    .opacity(0.7)
             } else {
                 ProgressView().controlSize(.small)
             }
@@ -92,7 +99,8 @@ private struct QuestionCard: View {
                 Button(yes) { answer(true) }
                     .fontWeight(.semibold)
                     .orbitHitTarget()
-                    .disabled(!canAccept || legible == nil || (comesUnasked && !isReady))
+                    .disabled(!accepts)
+                    .opacity(accepts ? 1 : 0.4)
             }
             .font(.subheadline)
         }
@@ -121,6 +129,7 @@ private struct QuestionCard: View {
 /// As high as its text, up to a few lines; then it scrolls.
 private struct LegibleRows: View {
     let rows: [String]
+    @Binding var bottomRow: Int
     @State private var height = Self.maxHeight
 
     private static let maxHeight: CGFloat = 112
@@ -128,7 +137,14 @@ private struct LegibleRows: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(rows.indices, id: \.self) { Text(verbatim: LegibleText.leftToRight(rows[$0])) }
+                ForEach(rows.indices, id: \.self) { row in
+                    Text(verbatim: LegibleText.leftToRight(rows[row]))
+                        .onGeometryChange(for: Bool.self) { proxy in
+                            proxy.bounds(of: .scrollView).map { $0.maxY >= proxy.size.height - 1 } ?? false
+                        } action: { isShown in
+                            bottomRow = isShown ? max(bottomRow, row) : min(bottomRow, row - 1)
+                        }
+                }
             }
             .font(.footnote.monospaced())
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -372,9 +388,10 @@ private struct MachineTerminalView: View {
 
     @ViewBuilder private var riskyPaste: some View {
         if let text = surface.riskyPaste {
-            QuestionCard(title: "These lines can run at once:", text: text, no: "Cancel", yes: "Paste") {
+            QuestionCard(title: "These lines can run at once:", text: text, no: "Cancel", yes: "Paste", canAccept: terminal.takesInput) {
                 surface.answerRiskyPaste(text, pastes: $0)
             }
+            .id(text)
         }
     }
 

@@ -18,6 +18,23 @@ struct QuestionTextTests {
         #expect(LegibleText("größe Привет שלום سلام 日本 한글 नमस्ते → € 🎉").rows == ["größe Привет שלום سلام 日本 한글 नमस्ते → € 🎉"])
     }
 
+    @Test func signsOfTheCardAreNamedInTheText() {
+        #expect(LegibleText("⏎⟨⟩⇥⌫⎋").rows == ["⟨U+23CE⟩⟨U+27E8⟩⟨U+27E9⟩⟨U+21E5⟩⟨U+232B⟩⟨U+238B⟩"])
+        #expect(LegibleText("a\u{674}b\u{d4e}").rows == ["a⟨U+0674⟩b⟨U+0D4E⟩"])
+        // Marks of other scripts, or over two letters, do not belong on a Latin one.
+        #expect(LegibleText("a\u{64b}e\u{93f}o\u{361}é\u{301}").rows == ["a⟨U+064B⟩e⟨U+093F⟩o⟨U+0361⟩é\u{301}"])
+        #expect(LegibleText("\u{628}\u{64b}").rows == ["\u{628}\u{64b}"])
+    }
+
+    @Test func countsTheLinesBelow() {
+        let eight = LegibleText((1...7).map { "echo \($0)\n" }.joined() + "rm -rf ~")
+        #expect(eight.linesBelow(-1) == 8 && eight.linesBelow(6) == 1 && eight.linesBelow(7) == 0)
+        // A long line that goes on below counts, and so do empty ones.
+        let long = LegibleText(String(repeating: "x", count: 1000) + "\n\n\n\n\n\nend")
+        #expect(long.rows.count == 5 && long.lines == 7)
+        #expect((0..<5).map(long.linesBelow) == [7, 7, 6, 1, 0])
+    }
+
     /// Over all of Unicode: a character is shown as it is only when its kind is visible, and otherwise named.
     @Test func everyCharacterIsVisibleOrNamed() {
         typealias Category = Unicode.GeneralCategory

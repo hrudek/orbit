@@ -496,6 +496,15 @@ final class MachineTerminal {
         source.send(String(decoding: data, as: UTF8.self))
     }
 
+    /// After a shell has ended, input goes nowhere until the user asks for a new one.
+    var takesInput: Bool { phase != .ended || isBusy }
+
+    func refusePaste(_ text: String) {
+        notice = "This text is too long to paste (\(Int64(text.utf8.count).formatted(.byteCount(style: .file)))). Up to \(Int64(Self.longestPaste).formatted(.byteCount(style: .file))) fit."
+    }
+
+    static let longestPaste = 1_000_000
+
     func resendUncertain() {
         guard reconnecting == nil, source != nil else { return }
         let text = uncertain.joined()

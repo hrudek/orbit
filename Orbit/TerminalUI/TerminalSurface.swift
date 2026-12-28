@@ -89,6 +89,7 @@ struct TerminalSurfaceView: UIViewRepresentable {
         surface.emulator.onReply = { terminal.reply($0) }
         surface.emulator.onCopy = { surface.offers.receive($0) }
         view.onRiskyPaste = { surface.riskyPaste = $0 }
+        view.onLongPaste = { terminal.refusePaste($0) }
         return view
     }
 
