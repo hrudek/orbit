@@ -31,7 +31,6 @@ struct OrbitSheet<Content: View>: View {
     let title: String
     var tint: Color?
     var detents: Set<PresentationDetent> = [.large]
-    var closeEdge = HorizontalEdge.trailing
     var close: (() -> Void)?
     @ViewBuilder let content: Content
     @Environment(\.dismiss) private var dismiss
@@ -43,9 +42,8 @@ struct OrbitSheet<Content: View>: View {
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: closeEdge == .leading ? .topBarLeading : .topBarTrailing) {
+                    ToolbarItem(placement: .cancellationAction) {
                         Button("Close", systemImage: "xmark") { if let close { close() } else { dismiss() } }
-                            .labelStyle(.iconOnly)
                             .tint(theme.primary)
                     }
                 }
