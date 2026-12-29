@@ -72,11 +72,24 @@ struct FleetDetails: Equatable, Sendable {
     private static func online(_ machine: FleetMachine, stale: Bool, now: Date) -> Row {
         let seen = machine.lastSeen.map { "Last seen \(FleetFormat.ago($0, now: now))" }
         return switch machine.online {
-        case true?: Row(title: "Activity", symbol: "waveform.path.ecg", value: stale ? "Was online" : "Online",
+        case true?: Row(title: "Activity", symbol: "waveform.path.ecg", value: .online(true, stale: stale),
                         note: stale ? seen : nil, tone: .on)
-        case false?: Row(title: "Activity", symbol: "waveform.path.ecg", value: stale ? "Was offline" : "Offline", note: seen, tone: .off)
-        case nil: Row(title: "Activity", symbol: "waveform.path.ecg", value: "Unknown", note: seen, tone: .unknown)
+        case false?: Row(title: "Activity", symbol: "waveform.path.ecg", value: .online(false, stale: stale), note: seen, tone: .off)
+        case nil: Row(title: "Activity", symbol: "waveform.path.ecg", value: .online(nil, stale: stale), note: seen, tone: .unknown)
         }
+    }
+}
+
+extension String {
+    static func online(_ online: Bool?, stale: Bool) -> String {
+        guard let online else { return "Unknown" }
+        return stale ? online ? "Was online" : "Was offline" : online ? "Online" : "Offline"
+    }
+}
+
+extension FleetDetails.Row.Tone {
+    init(online: Bool?) {
+        self = online.map { $0 ? .on : .off } ?? .unknown
     }
 }
 

@@ -21,7 +21,7 @@ struct ContentView: View {
     @State private var seenFailures: Set<UUID> = []
     @State private var deleting: MiniAppManifest?
     @State private var versionsApp: MiniAppManifest?
-    @State private var openMachine: FleetMachine?
+    @State private var openEntry: FleetEntry?
     @State private var failure: String?
     @State private var pinNote: PinNote?
     @State private var shortcutEditor: ShortcutEditorRequest?
@@ -143,9 +143,14 @@ struct ContentView: View {
         .sheet(item: $versionsApp) { app in
             AppVersionsSheet(app: app, executor: model.executor)
         }
-        .sheet(item: $openMachine) { machine in
-            FleetMachineSheet(model: model.fleet, id: machine.id)
-                .navigationTransition(.zoom(sourceID: OrbitZoom.Source(tab: shell.tab, id: OrbitZoom.machine(machine.id)), in: zoom))
+        .sheet(item: $openEntry) { entry in
+            Group {
+                switch entry {
+                case .machine(let machine): FleetMachineSheet(model: model.fleet, id: machine.id)
+                case .network: FleetNetworkSheet(model: model.fleet)
+                }
+            }
+            .navigationTransition(.zoom(sourceID: OrbitZoom.Source(tab: shell.tab, id: OrbitZoom.fleet(entry.id)), in: zoom))
         }
         .task(id: fleetVisible ? model.executor.credentialID : nil) {
             if fleetVisible { await model.fleet.keepCurrent() }
@@ -206,8 +211,8 @@ struct ContentView: View {
         TabView(selection: $shell.tab) {
             Tab("Library", systemImage: "square.grid.2x2.fill", value: OrbitTab.library) {
                 stack(.library, display: display) {
-                    LibraryScreen(model: model, machineOpen: openMachine != nil, page: pageActions, launcher: launcher,
-                                  openMachine: { openMachine = $0 }, connectExecutor: { navigate(.setup(.executor)) })
+                    LibraryScreen(model: model, entryOpen: openEntry != nil, page: pageActions, launcher: launcher,
+                                  openEntry: { openEntry = $0 }, connectExecutor: { navigate(.setup(.executor)) })
                 }
             }
             Tab("Widgets", systemImage: "rectangle.3.group.fill", value: OrbitTab.widgets) {
@@ -223,7 +228,7 @@ struct ContentView: View {
             Tab(value: OrbitTab.search, role: .search) {
                 stack(.search, display: display) {
                     SearchScreen(model: model, page: pageActions, launcher: launcher, widgets: widgetActions,
-                                 openMachine: { openMachine = $0 }, build: { compose(nil, instruction: $0) })
+                                 openEntry: { openEntry = $0 }, build: { compose(nil, instruction: $0) })
                 }
             }
         }
@@ -408,7 +413,7 @@ struct ContentView: View {
         shortcutEditor = nil
         deleting = nil
         versionsApp = nil
-        openMachine = nil
+        openEntry = nil
         deletingShortcut = nil
         shell.goHome()
     }
@@ -655,9 +660,9 @@ struct ContentView: View {
         }
     }
 
-    private var sheetShown: Bool { homeCovered || openMachine != nil }
+    private var sheetShown: Bool { homeCovered || openEntry != nil }
 
-    /// Whether a sheet hides home; the sheet of a machine shows the same report.
+    /// Whether a sheet hides home; the sheet of a machine or the network shows the same report.
     private var homeCovered: Bool {
         composer != nil || chat != nil || buildsShown || widgetPreview != nil || agentBuild != nil || logsShown
             || shortcutEditor != nil || offerDataAccess || homeScreenApp != nil || versionsApp != nil
@@ -729,7 +734,7 @@ struct ContentView: View {
     private func open(_ route: OrbitRoute) {
         if route.destination == .logs { shell.path = [] } else { shell.open(route.destination) }
         logsShown = route.destination == .logs
-        openMachine = nil
+        openEntry = nil
         if route.prompt {
             compose(nil)
         }

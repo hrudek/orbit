@@ -2,15 +2,15 @@ import SwiftUI
 
 struct LibraryScreen: View {
     let model: OrbitModel
-    /// Whether the sheet of a machine is open.
-    let machineOpen: Bool
+    /// Whether the sheet of a machine or the network is open.
+    let entryOpen: Bool
     let page: PageActions
     let launcher: LauncherActions
-    let openMachine: (FleetMachine) -> Void
+    let openEntry: (FleetEntry) -> Void
     let connectExecutor: () -> Void
     @AppStorage("OrbitLibraryLayout") private var chosenLayout = GalleryLayout.grid
     @AppStorage("OrbitLibrarySort") private var sort = FleetSort.problems
-    @State private var order: [FleetMachine.ID] = []
+    @State private var order: [FleetEntry.ID] = []
     @State private var scrolling = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,7 +27,7 @@ struct LibraryScreen: View {
             }
         } content: {
             if let fleet {
-                machines(fleet)
+                entries(fleet)
             } else {
                 noFleet
                 if !model.pinnedApps.isEmpty {
@@ -38,26 +38,25 @@ struct LibraryScreen: View {
         .refreshable { await model.fleet.load() }
         .onScrollPhaseChange { _, phase in scrolling = phase.isScrolling }
         .animation(OrbitMotion.animation(reduceMotion: reduceMotion), value: chosenLayout)
-        // Tiles do not move under a finger or behind a sheet.
-        .onChange(of: scrolling || machineOpen ? nil : fleet?.ordered(by: sort).map(\.id), initial: true) { _, next in
-            guard let next, next != order else { return }
-            withAnimation(order.isEmpty ? nil : OrbitMotion.animation(reduceMotion: reduceMotion)) { order = next }
-        }
     }
 
-    private func machines(_ fleet: Fleet) -> some View {
+    private func entries(_ fleet: Fleet) -> some View {
         TimelineView(.periodic(from: .now, by: 15)) { timeline in
             let now = max(timeline.date, .now)
-            let stale = model.fleet.isStale(at: now)
+            let networkFirst = model.fleet.networkHasProblem(at: now)
             VStack(alignment: .leading, spacing: OrbitSpacing.s) {
-                FleetNotice(fleet: fleet, stale: stale, now: now)
+                FleetNotice(fleet: fleet, stale: model.fleet.isStale(at: now), now: now)
                 GalleryGrid(layout: layout) {
-                    ForEach(fleet.machines(in: order)) { machine in
-                        FleetTile(machine: machine, status: FleetStatus(machine, stale: stale, now: now), layout: layout,
-                                  open: { openMachine(machine) }, refresh: { Task { await model.fleet.load() } })
+                    ForEach(fleet.entries(in: order, networkFirst: networkFirst)) { entry in
+                        FleetEntryTile(entry: entry, model: model.fleet, now: now, layout: layout) { openEntry(entry) }
                     }
                     pinned
                 }
+            }
+            // Tiles do not move under a finger or behind a sheet.
+            .onChange(of: scrolling || entryOpen ? nil : fleet.entries(by: sort, networkFirst: networkFirst).map(\.id), initial: true) { _, next in
+                guard let next, next != order else { return }
+                withAnimation(order.isEmpty ? nil : OrbitMotion.animation(reduceMotion: reduceMotion)) { order = next }
             }
         }
     }

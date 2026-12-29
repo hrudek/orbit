@@ -37,9 +37,9 @@ struct FleetTile: View {
 
     var body: some View {
         GalleryTile(title: machine.name, line: status.line, symbol: status.symbol,
-                    symbolColor: isProblem ? status.level.color(theme) : nil, status: status.level.dot(theme),
+                    symbolColor: status.level.problemColor(theme), status: status.level.dot(theme),
                     dimmed: status.level == .offline, spokenTitle: "\(machine.name), \(status.level.title)",
-                    zoomID: OrbitZoom.machine(machine.id), readings: readings, layout: layout, action: open) { _ in
+                    zoomID: OrbitZoom.fleet(.machine(machine.id)), readings: readings, layout: layout, action: open) { _ in
             DevicePicture(machine: machine, stale: status.level == .stale)
         } items: {
             Button("Details", systemImage: "info.circle", action: open)
@@ -52,11 +52,9 @@ struct FleetTile: View {
         [("CPU", machine.metrics?.cpu), ("RAM", machine.metrics?.memory), ("Disk", machine.metrics?.disk)]
             .compactMap { title, value in value.map { Reading(title: title, value: FleetFormat.percent($0)) } }
     }
-
-    private var isProblem: Bool { status.level == .warning || status.level == .critical }
 }
 
-private extension FleetStatus.Level {
+extension FleetStatus.Level {
     var symbol: String {
         switch self {
         case .online: "circle.fill"
@@ -75,6 +73,10 @@ private extension FleetStatus.Level {
         case .critical: theme.critical
         case .offline, .unknown, .stale: theme.secondary
         }
+    }
+
+    func problemColor(_ theme: OrbitTheme) -> Color? {
+        self == .warning || self == .critical ? color(theme) : nil
     }
 
     func dot(_ theme: OrbitTheme) -> Color {
@@ -98,18 +100,11 @@ struct FleetMachineSheet: View {
             TimelineView(.periodic(from: .now, by: 15)) { timeline in
                 if let fleet = model.fleet, let machine {
                     let now = max(timeline.date, .now)
-                    ScrollView {
+                    FleetDetailScroll(model: model) {
                         FleetMachineDetail(machine: machine, checked: fleet.checked, stale: model.isStale(at: now), now: now) {
                             terminal = machine
                         }
-                            .frame(maxWidth: 560)
-                            .padding(.horizontal, OrbitSpacing.m)
-                            .padding(.top, OrbitSpacing.xs)
-                            .padding(.bottom, OrbitSpacing.l)
-                            .frame(maxWidth: .infinity)
                     }
-                    .scrollIndicators(.hidden)
-                    .refreshable { await model.load() }
                 } else {
                     ContentUnavailableView("Machine not available", systemImage: "desktopcomputer",
                                            description: Text("The last report no longer lists it."))
@@ -121,7 +116,25 @@ struct FleetMachineSheet: View {
     }
 }
 
-private extension FleetMachine.Kind {
+struct FleetDetailScroll<Content: View>: View {
+    let model: FleetModel
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            content
+                .frame(maxWidth: 560)
+                .padding(.horizontal, OrbitSpacing.m)
+                .padding(.top, OrbitSpacing.xs)
+                .padding(.bottom, OrbitSpacing.l)
+                .frame(maxWidth: .infinity)
+        }
+        .scrollIndicators(.hidden)
+        .refreshable { await model.load() }
+    }
+}
+
+extension FleetMachine.Kind {
     var tint: Color {
         switch self {
         case .laptop: Color(hex: 0xE39A78)
@@ -143,52 +156,31 @@ private struct FleetMachineDetail: View {
     let openTerminal: () -> Void
     @Environment(\.orbitTheme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 34
 
     var body: some View {
         let status = FleetStatus(machine, stale: stale, now: now)
         let details = FleetDetails(machine, stale: stale, now: now)
         VStack(spacing: OrbitSpacing.m) {
-            VStack(spacing: OrbitSpacing.xxs) {
-                DevicePicture(machine: machine, stale: status.level == .stale)
-                    .frame(height: 124)
-                Text(machine.name)
-                    .font(.title3.bold())
-                    .foregroundStyle(theme.primary)
-                    .accessibilityAddTraits(.isHeader)
-                Text([status.level.title, machine.model, machine.os].compactMap(\.self).joined(separator: " · "))
-                    .font(.footnote)
-                    .foregroundStyle(theme.secondary)
-            }
-            .multilineTextAlignment(.center)
+            FleetHeader(title: machine.name, line: [status.level.title, machine.model, machine.os].compactMap(\.self).joined(separator: " · "),
+                        picture: DevicePicture(machine: machine, stale: status.level == .stale))
             if !machine.kind.isPhone { terminalRow }
             if stale {
-                section(nil) {
-                    note("Last known values, not the current state.", symbol: "clock.badge.exclamationmark", color: theme.warning)
+                FleetSection {
+                    FleetNote(text: "Last known values, not the current state.", symbol: "clock.badge.exclamationmark", color: theme.warning)
                 }
             }
-            if !machine.issues.isEmpty {
-                section(stale ? "Last known problems" : nil) {
-                    ForEach(Array(machine.issues.enumerated()), id: \.offset) { _, issue in
-                        note(issue.text, symbol: issue.critical ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill",
-                             color: stale ? theme.secondary : issue.critical ? theme.critical : theme.warning)
-                            .accessibilityLabel("\(issue.critical ? "Critical" : "Warning"): \(issue.text)")
-                    }
-                }
-            }
+            FleetIssues(issues: machine.issues, stale: stale)
             activity(details)
-            rows(details.connections + details.services, title: stale ? "Last known status" : nil)
-            rows(details.facts, title: nil)
-            Text("Last check \(FleetFormat.time(checked, now: now))")
-                .font(.footnote)
-                .foregroundStyle(theme.secondary)
+            FleetRows(rows: details.connections + details.services, title: stale ? "Last known status" : nil, stale: stale)
+            FleetRows(rows: details.facts, stale: stale)
+            FleetLastCheck(checked: checked, now: now)
         }
     }
 
     private var terminalRow: some View {
-        section(nil, spacing: 0, padding: 0) {
+        FleetSection(spacing: 0, padding: 0) {
             Button(action: openTerminal) {
-                row(FleetDetails.Row(title: "Terminal", symbol: "terminal", value: ""))
+                FleetRow(row: .init(title: "Terminal", symbol: "terminal", value: ""), stale: stale)
                     .overlay(alignment: .trailing) {
                         Image(systemName: "chevron.forward")
                             .font(.footnote.weight(.semibold))
@@ -203,7 +195,7 @@ private struct FleetMachineDetail: View {
     }
 
     private func activity(_ details: FleetDetails) -> some View {
-        section(nil) {
+        FleetSection {
             HStack(spacing: OrbitSpacing.xs) {
                 Image(systemName: details.online.symbol)
                     .foregroundStyle(theme.accent)
@@ -212,7 +204,7 @@ private struct FleetMachineDetail: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(theme.primary)
                 Spacer(minLength: OrbitSpacing.s)
-                value(details.online)
+                FleetValue(row: details.online, stale: stale)
             }
             .font(.subheadline)
             .accessibilityElement(children: .combine)
@@ -231,22 +223,70 @@ private struct FleetMachineDetail: View {
             }
         }
     }
+}
 
-    @ViewBuilder private func rows(_ rows: [FleetDetails.Row], title: String?) -> some View {
+struct FleetHeader: View {
+    let title: String
+    let line: String
+    let picture: DevicePicture
+    @Environment(\.orbitTheme) private var theme
+
+    var body: some View {
+        VStack(spacing: OrbitSpacing.xxs) {
+            picture
+                .frame(height: 124)
+            Text(title)
+                .font(.title3.bold())
+                .foregroundStyle(theme.primary)
+                .accessibilityAddTraits(.isHeader)
+            Text(line)
+                .font(.footnote)
+                .foregroundStyle(theme.secondary)
+        }
+        .multilineTextAlignment(.center)
+    }
+}
+
+struct FleetLastCheck: View {
+    let checked: Date
+    let now: Date
+    @Environment(\.orbitTheme) private var theme
+
+    var body: some View {
+        Text("Last check \(FleetFormat.time(checked, now: now))")
+            .font(.footnote)
+            .foregroundStyle(theme.secondary)
+    }
+}
+
+struct FleetRows: View {
+    let rows: [FleetDetails.Row]
+    var title: String?
+    let stale: Bool
+    @ScaledMetric(relativeTo: .body) private var iconSize = FleetRow.iconSize
+
+    var body: some View {
         if !rows.isEmpty {
-            section(title, spacing: 0, padding: 0) {
+            FleetSection(title: title, spacing: 0, padding: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, item in
                     if index > 0 {
                         Divider().padding(.leading, OrbitSpacing.m + iconSize + OrbitSpacing.s)
                     }
-                    row(item)
+                    FleetRow(row: item, stale: stale)
                 }
             }
         }
     }
+}
 
-    private func section(_ title: String?, spacing: CGFloat = OrbitSpacing.s, padding: CGFloat = OrbitSpacing.m,
-                         @ViewBuilder content: () -> some View) -> some View {
+struct FleetSection<Content: View>: View {
+    var title: String?
+    var spacing = OrbitSpacing.s
+    var padding = OrbitSpacing.m
+    @ViewBuilder let content: Content
+    @Environment(\.orbitTheme) private var theme
+
+    var body: some View {
         VStack(alignment: .leading, spacing: OrbitSpacing.xs) {
             if let title {
                 Text(title)
@@ -255,15 +295,22 @@ private struct FleetMachineDetail: View {
                     .padding(.leading, OrbitSpacing.xxs)
                     .accessibilityAddTraits(.isHeader)
             }
-            VStack(spacing: spacing) { content() }
+            VStack(spacing: spacing) { content }
                 .padding(padding)
                 .frame(maxWidth: .infinity)
                 .background(theme.night ? Color.white.opacity(0.07) : .white.opacity(0.8),
                             in: .rect(cornerRadius: theme.panelRadius, style: .continuous))
         }
     }
+}
 
-    private func note(_ text: String, symbol: String, color: Color) -> some View {
+struct FleetNote: View {
+    let text: String
+    let symbol: String
+    let color: Color
+    @Environment(\.orbitTheme) private var theme
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: OrbitSpacing.xs) {
             Image(systemName: symbol)
                 .foregroundStyle(color)
@@ -274,8 +321,35 @@ private struct FleetMachineDetail: View {
         .font(.subheadline)
         .accessibilityElement(children: .combine)
     }
+}
 
-    private func row(_ row: FleetDetails.Row) -> some View {
+struct FleetIssues: View {
+    let issues: [FleetMachine.Issue]
+    let stale: Bool
+    @Environment(\.orbitTheme) private var theme
+
+    var body: some View {
+        if !issues.isEmpty {
+            FleetSection(title: stale ? "Last known problems" : nil) {
+                ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
+                    FleetNote(text: issue.text, symbol: issue.critical ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill",
+                              color: stale ? theme.secondary : issue.critical ? theme.critical : theme.warning)
+                        .accessibilityLabel("\(issue.critical ? "Critical" : "Warning"): \(issue.text)")
+                }
+            }
+        }
+    }
+}
+
+struct FleetRow: View {
+    static let iconSize: CGFloat = 34
+
+    let row: FleetDetails.Row
+    let stale: Bool
+    @Environment(\.orbitTheme) private var theme
+    @ScaledMetric(relativeTo: .body) private var iconSize = Self.iconSize
+
+    var body: some View {
         HStack(spacing: OrbitSpacing.s) {
             Image(systemName: row.symbol)
                 .font(.system(size: iconSize * 0.48, weight: .medium))
@@ -294,7 +368,7 @@ private struct FleetMachineDetail: View {
                 }
             }
             Spacer(minLength: OrbitSpacing.s)
-            value(row)
+            FleetValue(row: row, stale: stale)
                 .font(.subheadline)
                 .multilineTextAlignment(.trailing)
         }
@@ -303,8 +377,14 @@ private struct FleetMachineDetail: View {
         .frame(minHeight: 54)
         .accessibilityElement(children: .combine)
     }
+}
 
-    private func value(_ row: FleetDetails.Row) -> some View {
+private struct FleetValue: View {
+    let row: FleetDetails.Row
+    let stale: Bool
+    @Environment(\.orbitTheme) private var theme
+
+    var body: some View {
         HStack(spacing: 6) {
             if let symbol = row.tone.symbol {
                 Image(systemName: symbol)

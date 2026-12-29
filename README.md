@@ -170,7 +170,7 @@ phone screenshot build/screen.png
 - `-OrbitDemoData YES` shows fixed data and skips the data access prompt. With it, `-OrbitDemoMiniApps`
   replaces the installed mini-apps with those of a folder; alone it does nothing. The device sees the host's files
   under `/Volumes/SystemRoot`.
-- Demo data puts invented machines in the Library. `-OrbitDemoFleet stale` makes their report old, `-OrbitDemoFleet none` shows it
+- Demo data puts invented machines and a network in the Library. `-OrbitDemoFleet stale` makes their report old, `-OrbitDemoFleet none` shows it
   without machines, and `-OrbitDemoFleet DIR` shows the report in `DIR/report.json` with the photos in `DIR/pictures/<id>`.
 - The demo's machines have a terminal without a network, each in another state ([docs/terminal.md](docs/terminal.md)).
   `-OrbitDemoTerminal local` gives them real SSH connections instead, with a test key, to try one against a local sshd.
