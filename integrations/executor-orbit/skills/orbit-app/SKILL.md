@@ -792,7 +792,8 @@ small widget opens its first drawn link wherever it is tapped, else refreshes; L
 component is tapped: `"completeReminder": "=item('todo', index + 1, 'id')"` over a reminders query. The whole
 frame takes the tap, so give a 13 pt circle symbol a 28 pt `frame`. The row then stays about 5 seconds with
 `completed` 1, and a second tap undoes it, so put `completeReminder` and the `frame` on a `switch` over
-`"=item('todo', index + 1, 'completed')"`: case `"1"` a `checkmark.circle.fill` symbol, `default` a `circle`. Beside it, the title opens the
+`"=item('todo', index + 1, 'completed')"`: case `"1"` a `checkmark.circle.fill` symbol, `default` a `circle`. The tapped
+component changes at the tap, the rest of the row 1 to 2 seconds later. Beside it, the title opens the
 reminder with `"link": "=reminderURL(item('todo', index + 1, 'id'))"`. Small widgets never complete a reminder.
 
 `widgets.tapToggle` switches a Home Screen widget between two views: it names a `flag` in `state`, and a tap that

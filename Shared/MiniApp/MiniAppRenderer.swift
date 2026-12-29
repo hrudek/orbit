@@ -195,22 +195,53 @@ extension MiniAppColor {
 }
 
 struct NodeView: View {
+    private let source: MiniAppNode
     let node: MiniAppNode
     let context: DataContext
+    private let toggledBy: MiniAppTap?
     @Environment(\.miniAppTint) private var tint
     @Environment(\.miniAppOpensLinks) private var opensLinks
+    @Environment(\.miniAppIsWidget) private var isWidget
 
-    init(node: MiniAppNode, context: DataContext) {
+    /// `toggledBy` draws the node, whatever its `when`, as one state of the toggle for that tap.
+    init(node: MiniAppNode, context: DataContext, toggledBy: MiniAppTap? = nil) {
+        source = node
         self.node = node.resolvingColors(in: context)
         self.context = context
+        self.toggledBy = toggledBy
     }
 
     var body: some View {
-        if context.shows(node.when) {
-            content
-                .modifier(NodeModifiers(node: node, tint: tint, layoutPriority: Self.layoutPriority(of: node, in: context),
-                                        tap: opensLinks ? node.tap(in: context) : nil))
+        if let toggledBy {
+            drawn(toggledBy)
+        } else if context.shows(node.when) {
+            let tap = opensLinks ? node.tap(in: context) : nil
+            tappable(tap).layoutPriority(optional: Self.layoutPriority(of: node, in: context))
         }
+    }
+
+    @ViewBuilder private func tappable(_ tap: MiniAppTap?) -> some View {
+        #if os(iOS)
+        if isWidget, case .completeReminder(let id, let due, let completed)? = tap {
+            Toggle(isOn: completed, intent: CompleteReminderIntent(id: id, due: due, completed: completed)) { EmptyView() }
+                .toggleStyle(ReminderToggleStyle { isOn in
+                    NodeView(node: source, context: isOn == completed ? context : context.settingReminder(id, completed: isOn), toggledBy: tap)
+                })
+                // Without it, the whole widget, a button around this, reads as a switch.
+                .accessibilityRemoveTraits(.isToggle)
+                .accessibilityValue("")
+                // WidgetKit keeps a tapped state at its place, so the reminder that moves up would show it.
+                .id(tap)
+        } else {
+            drawn(tap).tap(tap)
+        }
+        #else
+        drawn(tap).tap(tap)
+        #endif
+    }
+
+    private func drawn(_ tap: MiniAppTap?) -> some View {
+        content.modifier(NodeModifiers(node: node, tint: tint, tap: tap))
     }
 
     /// A switch without its own priority passes on its drawn case's: the switch's modifiers would hide it.
@@ -521,10 +552,20 @@ private struct SegmentShape: Shape {
     }
 }
 
+#if os(iOS)
+/// WidgetKit draws both states ahead of time and switches at the tap, before the intent runs.
+private struct ReminderToggleStyle<Drawing: View>: ToggleStyle {
+    @ViewBuilder let drawing: (Bool) -> Drawing
+
+    func makeBody(configuration: Configuration) -> some View {
+        drawing(configuration.isOn)
+    }
+}
+#endif
+
 private struct NodeModifiers: ViewModifier {
     let node: MiniAppNode
     let tint: Color
-    let layoutPriority: Double?
     let tap: MiniAppTap?
 
     func body(content: Content) -> some View {
@@ -542,8 +583,6 @@ private struct NodeModifiers: ViewModifier {
             .contentShape(for: tap)
             .offset(x: CGFloat(node.offset?.x ?? 0), y: CGFloat(node.offset?.y ?? 0))
             .opacity(node.opacity ?? 1)
-            .tap(tap)
-            .layoutPriority(optional: layoutPriority)
     }
 
     private var stack: MiniAppNode.Stack? {
@@ -625,6 +664,8 @@ extension EnvironmentValues {
     /// Whether a tap on a component with a `link` or `completeReminder` runs it: in the Home Screen widgets that
     /// take taps per element.
     @Entry var miniAppOpensLinks = false
+    /// Whether WidgetKit draws the view. Only there does a toggle with its own style take taps.
+    @Entry public var miniAppIsWidget = false
 }
 
 extension View {

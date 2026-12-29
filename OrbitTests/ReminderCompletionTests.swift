@@ -126,6 +126,22 @@ struct ReminderCompletionTests {
         #expect(effect("milk", due: next.due, now: next, [series], after: 4) == .refresh)
     }
 
+    @Test func aTapDrawsTheRowAsTheQueryHasItAfterwards() throws {
+        let allDay = ReminderItem(title: "Heute", due: calendar.startOfDay(for: now), dueHasTime: false, list: "Home", id: "today")
+        let app = try QueryFixtures.manifest(id: "todo", queries: #"{"todo": {"source": "reminders"}, "all": {"source": "reminders", "completed": "include"}}"#)
+        func context(_ reminders: [ReminderItem], _ completions: [ReminderCompletion]) -> DataContext {
+            let points = MiniAppQueries.points(for: app, inputs: QueryInputs(reminders: reminders, completions: completions), at: now, calendar: calendar)
+            return DataContext(snapshot: DataSnapshot(points: points).forApp("todo"), date: now, timeZone: calendar.timeZone)
+        }
+        let all = [call, allDay, milk, someday]
+        for item in all {
+            let id = try #require(item.id), others = all.filter { $0 != item }
+            let open = context(all, []), completed = context(others, [completion(item)])
+            #expect(open.settingReminder(id, completed: true).snapshot.points.mapValues(\.value) == completed.snapshot.points.mapValues(\.value))
+            #expect(completed.settingReminder(id, completed: false).snapshot.points.mapValues(\.value) == open.snapshot.points.mapValues(\.value))
+        }
+    }
+
     @Test func anEditOfTheScheduleRefusesTheUndo() throws {
         let moved = ReminderCompletion.Schedule(
             due: milk.due, dueHasTime: true, start: milk.due,

@@ -416,7 +416,8 @@ it.
 Its value is an expression that computes the reminder's `id`, a field of a [reminders query](#reminders-source-reminders).
 The row then stays where it is for about 5 seconds with `completed` 1, also in a query without completed reminders,
 and a second tap in that time makes the reminder open again. Draw the circle from `completed`, so the row shows as
-done. `reminderURL(id)` is the link that opens the reminder in the
+done. What the tapped component itself draws from `completed`, `completedAt` and `overdue` changes at the tap; the rest
+of the widget, such as a title beside it, follows a moment later, when the reminder is saved. `reminderURL(id)` is the link that opens the reminder in the
 Reminders app; Apple does not document its scheme, only forum posts describe it. The open reminders of the default
 list, each with a circle that completes it and a title that opens it (`"todo": { "source": "reminders",
 "defaultList": "only" }`):

@@ -288,6 +288,7 @@ struct RenderedWidget: View {
 
     var body: some View {
         MiniAppWidgetContent(manifest: manifest, family: family, context: context)
+            .environment(\.miniAppIsWidget, true)
             .opacity(showsContent ? 1 : 0)
             .padding(size.margin)
             .frame(width: size.width, height: size.height)
