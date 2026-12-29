@@ -59,6 +59,7 @@ struct WidgetTap: ViewModifier {
     private func wholeWidget(_ content: Content, intent: some AppIntent) -> some View {
         Button(intent: intent) {
             content
+                .environment(\.miniAppIsWidget, true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(margins)
                 .contentShape(Rectangle())
