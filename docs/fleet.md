@@ -33,7 +33,23 @@ collector on one of the machines that checks the others and stores the result in
                  "temperatureC": 48, "battery": 0.83, "charging": true },
     "services": [{ "name": "Docker", "state": "on", "detail": "12 containers" }],
     "issues": [{ "level": "warning", "text": "Disk 91% full" }]
-  }]
+  }],
+  "network": {
+    "available": true,
+    "checked": "2026-12-27T21:30:00Z",
+    "internet": { "state": "on", "latencyMs": 12 },
+    "clients": { "wifi": 18, "wired": 7 },
+    "devices": [{
+      "id": "balcony-ap",
+      "name": "Balcony AP",
+      "kind": "accesspoint",
+      "model": "Access Point 6",
+      "online": true,
+      "clients": 3,
+      "uptimeSeconds": 93600,
+      "uplink": { "via": "Workshop Switch", "mbps": 100, "expectedMbps": 1000 }
+    }]
+  }
 }
 ```
 
@@ -55,6 +71,30 @@ row in the details. Machines that need attention come first: critical issues, th
 warnings. The rest follow, phones last; equal ones keep the order of the report. A phone, also a `foldable`, is usually asleep, so an offline
 one needs no attention. Orbit ignores unknown fields.
 
+## The network
+
+The optional `network` describes the user's UniFi network. It has one tile, "Network", with all details in its sheet. It never affects the machines or
+the count of those that need attention. Without `network`, or without `checked` or anything to show in it, there is no tile; it also needs at least one
+machine in the report.
+
+| Field | |
+|---|---|
+| `available` | Whether the last collection from UniFi worked. After a failure, send the last successful values again with their old `checked` and `false`; without any, only `{ "available": false }`. |
+| `checked` | Required for a tile. When the last successful collection was. |
+| `internet.state`, `internet.latencyMs` | `on`, `off` or `unknown`; milliseconds. |
+| `clients.wifi`, `clients.wired` | How many clients are connected. |
+| `devices[].id` | Required, unique and stable. Not a MAC address. |
+| `devices[].kind` | `gateway`, `switch` or `accesspoint`. Any other value shows an unspecified network device. |
+| `devices[].online` | Without it the state is unknown. |
+| `devices[].clients` | Only shown for access points. |
+| `devices[].uplink` | The device it is connected to (`via`), the speed of the link and the speed that both ends support. Leave out `expectedMbps` when one end is unknown or a port speed is set by hand. A slower link is only a hint in the details, never a problem. |
+
+Orbit derives the problems: `internet.state` `off` is critical, a device with `online` `false` is a warning. With a problem the tile comes first,
+otherwise after the machines. The network ages apart from the machines: when it is not available, `checked` is older than 10 minutes or Orbit
+could not reload the report, its values are shown as the last known ones and nothing counts as a current problem.
+
+Never send IP or MAC addresses, serial numbers, keys, or the names of the site or of clients.
+
 ## Photos
 
 Orbit draws a picture of each `kind`. To show a photo instead, give the machine a `picture` id and add a tool `picture` (`tools.orbit-fleet.picture`)
@@ -63,5 +103,5 @@ Orbit loads each id once and keeps it with the report for offline use, so a chan
 or PNG with a transparent background on a canvas of 900 × 660 pixels, the device about 30 pixels above the lower edge. Until a photo is loaded, the machine
 shows the picture of its `kind`.
 
-The code is in `Orbit/Fleet/` (logic, unit-tested), `Orbit/Design/FleetViews.swift` and `Orbit/Design/DevicePicture.swift`. `scripts/devices/render.py` models and
+The code is in `Orbit/Fleet/` (logic, unit-tested), `Orbit/Design/FleetViews.swift`, `Orbit/Design/NetworkViews.swift` and `Orbit/Design/DevicePicture.swift`. `scripts/devices/render.py` models and
 renders the device pictures.

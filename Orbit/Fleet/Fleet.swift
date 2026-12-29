@@ -6,6 +6,7 @@ struct Fleet: Equatable, Sendable {
 
     var checked: Date
     var machines: [FleetMachine]
+    var network: FleetNetwork?
 
     /// Nil for a report that says it is not available, or one without a time or machines.
     init?(json: JSONValue) {
@@ -13,13 +14,16 @@ struct Fleet: Equatable, Sendable {
               let items = json["machines"]?.array else { return nil }
         var ids: Set<String> = []
         self.checked = checked
+        network = json["network"].flatMap(FleetNetwork.init(json:))
         machines = items.compactMap(FleetMachine.init(json:)).filter { ids.insert($0.id).inserted }
         if machines.isEmpty { return nil }
     }
 
-    func isStale(at now: Date) -> Bool {
+    func isStale(at now: Date) -> Bool { Self.isStale(checked, at: now) }
+
+    static func isStale(_ checked: Date, at now: Date) -> Bool {
         // A report from the future comes from a wrong clock and says nothing about now.
-        abs(now.timeIntervalSince(checked)) > Self.staleAfter
+        abs(now.timeIntervalSince(checked)) > staleAfter
     }
 
     /// The machines that need attention first (critical, then offline, then warnings) and the other phones last;
@@ -41,12 +45,6 @@ struct Fleet: Equatable, Sendable {
         case .problems: ordered
         case .name: machines.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
-    }
-
-    /// The machines in a given order, those it does not name last.
-    func machines(in order: [FleetMachine.ID]) -> [FleetMachine] {
-        let named = order.compactMap { id in machines.first { $0.id == id } }
-        return named + ordered.filter { !order.contains($0.id) }
     }
 
     /// How many machines need attention, and whether one of them is critical.
@@ -207,7 +205,7 @@ extension FleetMachine.Metrics {
     }
 }
 
-private extension JSONValue {
+extension JSONValue {
     var fleetText: String? {
         string.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
     }

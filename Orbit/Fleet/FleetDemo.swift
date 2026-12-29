@@ -43,6 +43,21 @@ enum FleetDemo {
             ["id": "pocket-phone", "name": "pocket-phone", "kind": "phone", "os": "iOS", "online": false,
              "lastSeen": ago(8_400), "tailscale": ["state": "off"]],
             ["id": "travel-fold", "name": "travel-fold", "kind": "foldable", "os": "Android 16", "online": true, "lastSeen": ago(age)],
+        ], "network": [
+            "available": true, "checked": ago(age), "internet": ["state": "on", "latencyMs": 12], "clients": ["wifi": 18, "wired": 7],
+            "devices": [
+                ["id": "north-gateway", "name": "North Gateway", "kind": "gateway", "model": "Gateway 2", "online": true, "uptimeSeconds": 1_123_200],
+                ["id": "studio-switch", "name": "Studio Switch", "kind": "switch", "model": "Switch 16", "online": true, "uptimeSeconds": 1_123_200,
+                 "uplink": ["via": "North Gateway", "mbps": 2_500, "expectedMbps": 2_500]],
+                ["id": "workshop-switch", "name": "Workshop Switch", "kind": "switch", "model": "Switch 8", "online": true, "uptimeSeconds": 439_200,
+                 "uplink": ["via": "Studio Switch", "mbps": 1_000, "expectedMbps": 1_000]],
+                ["id": "balcony-ap", "name": "Balcony AP", "kind": "accesspoint", "model": "Access Point 6", "online": true, "clients": 3,
+                 "uptimeSeconds": 93_600, "uplink": ["via": "Workshop Switch", "mbps": 100, "expectedMbps": 1_000]],
+                ["id": "lounge-ap", "name": "Lounge AP", "kind": "accesspoint", "model": "Access Point 7", "online": true, "clients": 11,
+                 "uptimeSeconds": 439_200, "uplink": ["via": "Studio Switch", "mbps": 2_500, "expectedMbps": 2_500]],
+                ["id": "studio-ap", "name": "Studio AP", "kind": "accesspoint", "model": "Access Point 6", "online": true, "clients": 4,
+                 "uptimeSeconds": 439_200, "uplink": ["via": "Studio Switch", "mbps": 1_000, "expectedMbps": 1_000]],
+            ],
         ]]
     }
 }

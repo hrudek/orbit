@@ -55,12 +55,22 @@ final class FleetModel {
     private func showDemo() {
         let age = demoAge ?? 0
         guard var fleet = Fleet(json: demoReport ?? FleetDemo.report(now: .now, age: age)) else { return }
-        fleet.checked = .now.addingTimeInterval(-age)
+        let checked = Date.now.addingTimeInterval(-age)
+        fleet.network?.checked += checked.timeIntervalSince(fleet.checked)
+        fleet.checked = checked
         held = (Self.demoOwner, fleet)
     }
 
     func isStale(at now: Date) -> Bool {
         failed || fleet?.isStale(at: now) ?? false
+    }
+
+    func freshness(of network: FleetNetwork, at now: Date) -> FleetNetwork.Freshness {
+        network.freshness(at: now, loadFailed: failed, reportStale: isStale(at: now))
+    }
+
+    func networkHasProblem(at now: Date) -> Bool {
+        fleet?.network.map { !$0.problems.isEmpty && freshness(of: $0, at: now) == .current } ?? false
     }
 
     /// Loads now and then about every minute until the task is cancelled; only once when there is no fleet.

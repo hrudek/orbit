@@ -5,7 +5,7 @@ struct SearchScreen: View {
     let page: PageActions
     let launcher: LauncherActions
     let widgets: WidgetGalleryActions
-    let openMachine: (FleetMachine) -> Void
+    let openEntry: (FleetEntry) -> Void
     let build: (String) -> Void
     @State private var query = ""
     @Environment(\.orbitTheme) private var theme
@@ -14,7 +14,9 @@ struct SearchScreen: View {
     private var layout: GalleryLayout { typeSize.isAccessibilitySize ? .list : .grid }
     private var searched: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private var machines: [FleetMachine] { model.fleet.fleet?.ordered.filter { $0.matches(query) } ?? [] }
+    private var machines: [FleetEntry] {
+        model.fleet.fleet?.entries(by: .problems, networkFirst: false).filter { $0.matches(query) } ?? []
+    }
     private var apps: [LauncherApp] { LauncherSections(model.launcherApps, query: query).apps }
     private var matches: [MiniAppManifest] {
         model.miniApps.filter { !$0.widgets.families.isEmpty && LauncherApp.miniApp($0).matches(query) }
@@ -32,11 +34,8 @@ struct SearchScreen: View {
                     TimelineView(.periodic(from: .now, by: 15)) { timeline in
                         let now = max(timeline.date, .now)
                         GalleryGrid(layout: layout) {
-                            ForEach(machines) { machine in
-                                FleetTile(machine: machine,
-                                          status: FleetStatus(machine, stale: model.fleet.isStale(at: now), now: now),
-                                          layout: layout, open: { openMachine(machine) },
-                                          refresh: { Task { await model.fleet.load() } })
+                            ForEach(machines) { entry in
+                                FleetEntryTile(entry: entry, model: model.fleet, now: now, layout: layout) { openEntry(entry) }
                             }
                         }
                     }
@@ -92,7 +91,7 @@ struct SearchScreen: View {
         // An app with a widget is listed twice but is one match.
         let others = matches.filter { app in !apps.contains { $0.ref == .miniApp(app.id) } }
         guard machines.count + apps.count + others.count == 1 else { return }
-        machines.first.map(openMachine)
+        machines.first.map(openEntry)
         apps.first.map(launcher.launch)
         others.first.map(widgets.open)
     }

@@ -4,22 +4,23 @@ import UIKit
 
 /// A machine's photo, or the picture of its kind while there is none. Both have the same canvas, so nothing moves when one replaces the other.
 struct DevicePicture: View {
-    let machine: FleetMachine
+    let kind: FleetMachine.Kind
+    var picture: String?
+    var offline = false
     let stale: Bool
     @Environment(FleetPictures.self) private var pictures: FleetPictures?
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        let offline = machine.online == false && !stale
-        let file = pictures?.file(machine.picture)
+        let file = pictures?.file(picture)
         let photo = file.map(DevicePhotos.shared.photo) ?? .unreadable
         Color.clear
             .aspectRatio(DevicePhotos.canvas, contentMode: .fit)
             .overlay {
                 switch photo {
-                case .decoded(let image): picture(Image(uiImage: image))
+                case .decoded(let image): draw(Image(uiImage: image))
                 case .waiting: EmptyView() // for a moment: the drawn picture would only flash up
-                case .unreadable: picture(Image("device-\(machine.kind.rawValue)"))
+                case .unreadable: draw(Image("device-\(kind.rawValue)"))
                 }
             }
             .saturation(offline ? 0.45 : stale ? 0.6 : 1)
@@ -30,8 +31,14 @@ struct DevicePicture: View {
             .accessibilityHidden(true)
     }
 
-    private func picture(_ image: Image) -> some View {
+    private func draw(_ image: Image) -> some View {
         image.resizable().interpolation(.high).scaledToFit()
+    }
+}
+
+extension DevicePicture {
+    init(machine: FleetMachine, stale: Bool) {
+        self.init(kind: machine.kind, picture: machine.picture, offline: machine.online == false && !stale, stale: stale)
     }
 }
 

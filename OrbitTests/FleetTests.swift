@@ -114,9 +114,10 @@ struct FleetReportTests {
         #expect(fleet.ordered.map(\.id) == ["critical", "critical2", "offline", "warning", "warning2", "fine", "unknown", "phone"])
         #expect(fleet.ordered(by: .problems) == fleet.ordered)
         #expect(fleet.ordered(by: .name).map(\.id) == fleet.machines.map(\.id).sorted())
-        #expect(fleet.machines(in: []).map(\.id) == fleet.ordered.map(\.id))
-        #expect(fleet.machines(in: ["fine", "gone", "phone", "critical", "warning", "unknown", "offline"]).map(\.id)
-            == ["fine", "phone", "critical", "warning", "unknown", "offline", "critical2", "warning2"])
+        #expect(fleet.entries(in: [], networkFirst: false).map(\.id) == fleet.ordered.map { .machine($0.id) })
+        let order = ["fine", "gone", "phone", "critical", "warning", "unknown", "offline"].map(FleetEntry.ID.machine)
+        #expect(fleet.entries(in: order, networkFirst: false).map(\.id)
+            == ["fine", "phone", "critical", "warning", "unknown", "offline", "critical2", "warning2"].map(FleetEntry.ID.machine))
     }
 
     @Test func aSearchReadsNameModelSystemAndKind() throws {

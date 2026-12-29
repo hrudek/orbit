@@ -39,7 +39,13 @@ struct OrbitZoom {
 
     func source(_ id: String) -> Source { Source(tab: tab, id: id) }
 
-    static func machine(_ id: FleetMachine.ID) -> String { "machine:\(id)" }
+    static func fleet(_ id: FleetEntry.ID) -> String {
+        switch id {
+        case .machine(let id): "machine:\(id)"
+        case .network: "network"
+        }
+    }
+
     static func miniApp(_ id: String) -> String { PinRef.miniApp(id).description }
 }
 
