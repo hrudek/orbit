@@ -1,0 +1,55 @@
+name: TestFlight retry
+run-name: "TestFlight retry · run ${{ github.event.workflow_run.run_number }} · attempt ${{ github.event.workflow_run.run_attempt }}"
+
+on:
+  workflow_run:
+    workflows: [TestFlight]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+# GitHub gives up on a macOS job after about 15 minutes without a runner. It then reports the job as cancelled, as it
+# does for a build stopped by a newer merge; only the annotation on the job tells them apart.
+
+jobs:
+  retry:
+    name: Rerun when no runner was available
+    if: github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - name: Rerun the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          MAX_ATTEMPTS: 6
+        run: |
+          skip() { echo "No rerun: $1" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+
+          job="$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name == "Build, sign and upload") | select(.conclusion == "cancelled" or .conclusion == "failure") | .id')"
+          [[ -n "$job" ]] || skip 'the build job was not cancelled and did not fail.'
+
+          reason="$(gh api "repos/$REPO/check-runs/$job/annotations" \
+            --jq '[.[] | select(.annotation_level == "failure") | .message] | unique | join("; ")')"
+          [[ "$reason" == 'The job was not acquired by Runner of type hosted even after multiple attempts' ]] ||
+            skip "the build job got a runner or was stopped (${reason:-no annotation})."
+
+          # A rerun of an older run would take the build lock and stop the newer build.
+          newest="$(gh api "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?branch=main&per_page=1" --jq '.workflow_runs[0].id')"
+          [[ "$newest" == "$RUN_ID" ]] || skip "run $newest is newer."
+
+          if (( RUN_ATTEMPT >= MAX_ATTEMPTS )); then
+            echo "::error::No macOS runner after $RUN_ATTEMPT attempts. The build is not on TestFlight. Rerun it with: gh run rerun $RUN_ID --failed"
+            exit 1
+          fi
+
+          gh api --method POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs" --silent
+          echo "No macOS runner in attempt $RUN_ATTEMPT; started attempt $((RUN_ATTEMPT + 1))." | tee -a "$GITHUB_STEP_SUMMARY"
