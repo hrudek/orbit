@@ -50,8 +50,8 @@ on, and `xcodegen generate` copies it into the Xcode project. After a version ch
 
 CI runs on GitHub: `orbit-checks.yml` runs these checks and the Swift logic tests on Linux for every PR and
 `main`, and `orbit-ci.yml` builds and uploads to TestFlight from `main`, the only job on a macOS runner. When
-GitHub allocates no macOS runner, the TestFlight run fails without a log; rerun it with
-`gh run rerun <run id> --failed`.
+GitHub allocates no macOS runner, the TestFlight run fails without a log; `orbit-ci-retry.yml` reruns the newest
+run up to attempt 6 and then fails. After that, rerun it with `gh run rerun <run id> --failed`.
 
 Everything that needs a simulator runs on a Linux machine with the scripts below:
 
