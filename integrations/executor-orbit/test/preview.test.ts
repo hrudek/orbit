@@ -27,9 +27,14 @@ test("preview renders each requested family to a 2x PNG, including medium fallba
 });
 
 test("provider logos validate and draw in their brand colors", () => {
-  const logo = (name: string, main?: string) => ({ type: "icon", name, size: 40, ...(main ? { colors: { main } } : {}) });
-  const manifest = { ...reference, widgets: { systemSmall: { type: "hstack", spacing: 8, children: [
-    logo("brand.claude", "#D97757"), logo("brand.deepseek", "#4D6BFE"), logo("brand.anthropic"),
+  const logo = (name: string, main?: string) => ({ type: "icon", name, size: 32, ...(main ? { colors: { main } } : {}) });
+  const manifest = { ...reference, widgets: { systemSmall: { type: "vstack", spacing: 8, children: [
+    { type: "hstack", spacing: 8, children: [
+      logo("brand.claude", "#D97757"), logo("brand.deepseek", "#4D6BFE"), logo("brand.gemini", "#4285F4"),
+    ] },
+    { type: "hstack", spacing: 8, children: [
+      logo("brand.anthropic"), logo("brand.grok"), logo("brand.openai"),
+    ] },
   ] } } };
   const { previews, issues } = preview({ manifest, families: ["systemSmall"] });
   assert.deepEqual(issues, []);
@@ -42,9 +47,11 @@ test("provider logos validate and draw in their brand colors", () => {
     for (let i = 0; i < png.data.length; i += png.channels) if (near([png.data[i], png.data[i + 1], png.data[i + 2]], hex)) n++;
     return n;
   };
-  assert.ok(count("#D97757") > 1000, "claude");
-  assert.ok(count("#4D6BFE") > 1000, "deepseek");
-  for (const name of ["brand.claude", "brand.openai"]) {
+  assert.ok(count("#D97757") > 600, "claude");
+  assert.ok(count("#4D6BFE") > 600, "deepseek");
+  assert.ok(count("#4285F4") > 600, "gemini");
+  assert.ok(count("#FFFFFF") > 1200, "monochrome brand marks");
+  for (const name of ["brand.claude", "brand.cursor", "brand.gemini", "brand.grok", "brand.openai"]) {
     const shown = widget({ type: "icon", name, size: 40, matchSymbol: true });
     assert.deepEqual(rules(shown), [], name);
   }

@@ -5,7 +5,10 @@ extension MiniAppIcons {
     static let glyphNames: Set<String> = [
         "brand.anthropic",
         "brand.claude",
+        "brand.cursor",
         "brand.deepseek",
+        "brand.gemini",
+        "brand.grok",
         "brand.openai",
         "weather.clear-day",
         "weather.clear-night",
