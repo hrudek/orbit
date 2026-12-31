@@ -19,8 +19,20 @@ const simpleIcons = {
   version: "16.41.0",
   integrity: "sha512-29nOUWjDlGmcPn2IOPbYRsvDDPnQgtI3WHv2Fm/BD4eVe8rtdf+h07v4rAEco0B/jx9H3vsFjPbKZzrbzs/xbQ==",
 };
-const brands = { "brand.anthropic": "anthropic.svg", "brand.claude": "claude.svg", "brand.deepseek": "deepseek.svg" };
+const brands = {
+  "brand.anthropic": "anthropic.svg",
+  "brand.claude": "claude.svg",
+  "brand.cursor": "cursor.svg",
+  "brand.deepseek": "deepseek.svg",
+  "brand.gemini": "googlegemini.svg",
+};
 const phosphorBrands = { "brand.openai": "open-ai-logo" };
+// Official 24x24 vector brand marks not shipped by simple-icons.
+const customBrands = {
+  "brand.grok":
+    "M9.26905 15.284L17.2479 9.36086C17.6391 9.07047 18.1981 9.18374 18.3845 9.63478C19.3655 12.0135 18.9272 14.8721 16.9755 16.8349C15.0238 18.7976 12.3082 19.228 9.8261 18.2477L7.1146 19.5102C11.0037 22.1834 15.7263 21.5223 18.6774 18.5525C21.0182 16.1985 21.7432 12.9897 21.0653 10.0961L21.0714 10.1023C20.0884 5.85143 21.3131 4.15233 23.8218 0.677913C23.8812 0.595532 23.9406 0.513151 24 0.428711L20.6987 3.74866V3.73836L9.267 15.2861Z" +
+    "M7.62249 16.7237C4.83113 14.0422 5.3124 9.89222 7.69417 7.49905C9.45541 5.72786 12.341 5.00497 14.86 6.06768L17.5653 4.81138C17.0779 4.45714 16.4533 4.07613 15.7365 3.80839C12.4966 2.46764 8.6178 3.13492 5.98413 5.78141C3.45081 8.32904 2.65415 12.2463 4.02219 15.5889C5.04412 18.0871 3.36889 19.8541 1.68137 21.6377C1.08337 22.2699 0.483318 22.9022 0 23.5716L7.62045 16.7257Z",
+};
 const weights = ["regular", "fill", "bold"];
 const roles = ["main", "cloud", "sun", "moon", "rain", "snow", "fog", "bolt", "sunrise", "sunset"];
 
@@ -396,6 +408,9 @@ for (const [name, icon] of Object.entries(phosphorBrands)) {
   if (!read.icons[icon]) fail(`${name}: no Phosphor icon ${icon}`);
   brandRead.icons[name] = { fill: read.icons[icon].fill };
 }
+for (const [name, d] of Object.entries(customBrands)) {
+  brandRead.icons[name] = { fill: [{ d: scaledAbsolute(d, grid / 24, name), role: "main", opacity: 1 }] };
+}
 const icons = { ...read.icons };
 for (const [name, glyph] of Object.entries({ ...glyphs, ...brandRead.icons })) {
   if (icons[name]) fail(`${name} is already a Phosphor icon`);
@@ -404,8 +419,8 @@ for (const [name, glyph] of Object.entries({ ...glyphs, ...brandRead.icons })) {
 }
 const names = Object.keys(icons).sort();
 const license = `Phosphor Icons ${phosphor.version} (npm @phosphor-icons/core), MIT, see docs/icons/PHOSPHOR-LICENSE.txt. ` +
-  `The brand.anthropic, brand.claude and brand.deepseek logos are from Simple Icons ${simpleIcons.version} (npm simple-icons), ` +
-  "CC0 1.0, see docs/icons/SIMPLE-ICONS-LICENSE.md; brand.openai is Phosphor's open-ai-logo. The logos are trademarks of their owners. " +
+  `The brand.anthropic, brand.claude, brand.cursor, brand.deepseek and brand.gemini logos are from Simple Icons ${simpleIcons.version} (npm simple-icons), ` +
+  "CC0 1.0, see docs/icons/SIMPLE-ICONS-LICENSE.md; brand.openai is Phosphor's open-ai-logo; brand.grok is xAI's Grok mark. The logos are trademarks of their owners. " +
   "The weather.* glyphs are drawn for Orbit, MIT, see LICENSE.";
 const iconsJSON = [
   "{",

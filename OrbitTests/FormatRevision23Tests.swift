@@ -268,7 +268,7 @@ struct FormatRevision23Tests {
     @Test func theIconsFileHasEveryListedIconAndEveryPathParses() throws {
         let names = Self.icons.names
         #expect(Set(names) == MiniAppIcons.phosphorNames.union(MiniAppIcons.glyphNames))
-        #expect(MiniAppIcons.phosphorNames.count > 1500 && MiniAppIcons.glyphNames.count == 16)
+        #expect(MiniAppIcons.phosphorNames.count > 1500 && MiniAppIcons.glyphNames.count == 19)
         for name in names {
             let bounds = MiniAppIcons.glyphNames.contains(name) ? -64.0...320.0 : -1.0...257.0
             for weight in MiniAppIcons.weights(of: name) {
@@ -290,7 +290,7 @@ struct FormatRevision23Tests {
         #expect(Self.icons.layers("cloud-sun", weight: .duotone) == nil)
         #expect(Self.icons.layers("weather.partly-day", weight: .fill)?.map(\.role) == ["sun", "cloud"])
         #expect(Self.icons.layers("weather.rain", weight: .regular) == nil)
-        for brand in ["brand.anthropic", "brand.claude", "brand.deepseek", "brand.openai"] {
+        for brand in ["brand.anthropic", "brand.claude", "brand.cursor", "brand.deepseek", "brand.gemini", "brand.grok", "brand.openai"] {
             #expect(MiniAppIcons.weights(of: brand) == [.fill], "\(brand)")
             #expect(Self.icons.layers(brand, weight: .fill)?.map(\.role) == ["main"], "\(brand)")
         }

@@ -237,7 +237,7 @@ test("revision 2.3: accepts the widget recipes, checks icons and switches", () =
     { path: "widgets.systemSmall.name", message: 'unknown icon "clowd"; see docs/icons/icons.json' },
   ]);
   assert.deepEqual(widget({ type: "icon", name: "weather.rain", weight: "thin" }), []);
-  for (const name of ["brand.anthropic", "brand.claude", "brand.deepseek", "brand.openai"]) {
+  for (const name of ["brand.anthropic", "brand.claude", "brand.cursor", "brand.deepseek", "brand.gemini", "brand.grok", "brand.openai"]) {
     assert.deepEqual(widget({ type: "icon", name, colors: { main: "#D97757" } }), [], name);
   }
   assert.deepEqual(widget({ type: "icon", name: "sun", weight: "bold" }), []);

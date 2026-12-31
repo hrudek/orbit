@@ -549,11 +549,10 @@ Phosphor set (`footprints`, `drop`, `cake`, `calendar-blank`, `sun-horizon`, `um
 `navigation-arrow`, …; weights `regular`, `fill`, `bold`). Use `weight: "fill"` at small sizes. Use an
 SF `symbol` only where only SF Symbols work: `accessoryInline` and a `gauge`'s `symbol`.
 
-Provider logos are `fill`-only glyphs with one role, `main`, that fill the `size` × `size` square:
-`brand.claude` (Claude, `"colors": { "main": "#D97757" }`), `brand.deepseek` (DeepSeek, `#4D6BFE`),
-`brand.anthropic` (Anthropic) and `brand.openai` (OpenAI), the last two in the text color (no `colors`).
-Use a logo only for the provider it names, e.g. next to that provider's usage. `matchSymbol` does not apply
-to them.
+Provider logos (`fill`-only, role `main`, `size` × `size`): `brand.claude` (`#D97757`), `brand.deepseek`
+(`#4D6BFE`), `brand.gemini` (`#4285F4`), and mono `brand.anthropic`, `brand.cursor`, `brand.grok`,
+`brand.openai` (no `colors`, inheriting text color in light/dark). Always use official `brand.*` logos,
+never generic symbols (add missing marks via `scripts/generate-icons.mjs`); `matchSymbol` does not apply.
 
 Give every weather glyph in a new widget `"matchSymbol": true`. It then draws as large
 as the matching SF Symbol (`weather.partly-day` like `cloud.sun.fill`), the size Apple's weather widgets
@@ -833,9 +832,9 @@ widget with a drawn link opens the link, so leave links out of both views: with 
   `weather.partly-night`, `weather.cloud`, `weather.fog`, `weather.drizzle`, `weather.rain`, `weather.snow`,
   `weather.storm`, `weather.sunrise`, `weather.sunset`; weight `fill` only; layer roles `cloud`, `sun`,
   `moon`, `rain`, `snow`, `fog`, `bolt`, `sunrise`, `sunset`), a [Phosphor](https://phosphoricons.com)
-  icon name (role `main`; weights `regular`, `bold`, `fill`), a provider logo (`brand.claude` in `#D97757`,
-  `brand.deepseek` in `#4D6BFE`, `brand.anthropic` and `brand.openai` in the text color; `fill` only, role
-  `main`; only for the provider it names), or exactly `{key}`
+  icon name (role `main`; weights `regular`, `bold`, `fill`), a provider logo (`brand.claude` `#D97757`,
+  `brand.deepseek` `#4D6BFE`, `brand.gemini` `#4285F4`; mono `brand.anthropic`, `brand.cursor`, `brand.grok`,
+  `brand.openai` with no `colors`; `fill` only; always use original logos), or exactly `{key}`
   for a key marked "icon" (`{weather.icon}`, `{weather.hour1.icon}`). A role without an entry in `colors`
   draws in `color`.
 - `switch` reads its value as text (whole numbers without decimals, flags as `1`/`0`) and draws the matching

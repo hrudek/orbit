@@ -283,9 +283,14 @@ take separate colors.
   see [docs/icons/PHOSPHOR-LICENSE.txt](icons/PHOSPHOR-LICENSE.txt)), or one of Orbit's weather glyphs:
   `weather.clear-day`, `weather.clear-night`, `weather.partly-day`, `weather.partly-night`, `weather.cloud`,
   `weather.fog`, `weather.drizzle`, `weather.rain`, `weather.snow`, `weather.storm`, `weather.sunrise`,
-  `weather.sunset`. Or a provider logo: `brand.anthropic`, `brand.claude`, `brand.deepseek` (from
-  [Simple Icons](https://simpleicons.org), CC0, see [docs/icons/SIMPLE-ICONS-LICENSE.md](icons/SIMPLE-ICONS-LICENSE.md))
-  and `brand.openai` (Phosphor's `open-ai-logo`), each only for the provider it names. Or exactly `{key}` for a data key whose values are icon names, such as
+  `weather.sunset`. Or a provider logo: `brand.anthropic`, `brand.claude`, `brand.cursor`, `brand.deepseek`,
+  `brand.gemini` (from [Simple Icons](https://simpleicons.org), CC0, see
+  [docs/icons/SIMPLE-ICONS-LICENSE.md](icons/SIMPLE-ICONS-LICENSE.md)), `brand.grok` (xAI's Grok mark),
+  and `brand.openai` (Phosphor's `open-ai-logo`), each only for the provider it names. Always use a
+  provider's official `brand.*` logo rather than a generic icon (add missing provider marks via
+  `scripts/generate-icons.mjs`). Monochrome logos (`brand.anthropic`, `brand.cursor`, `brand.grok`,
+  `brand.openai`) omit `colors` so they inherit the foreground color in both light and dark appearances. Or
+  exactly `{key}` for a data key whose values are icon names, such as
   `weather.icon` and `weather.hour1.icon` … `weather.hour6.icon` (the [Data keys](#data-keys) tables mark
   them "text (icon)"); the key goes into `dataBindings`.
 - `weight`: `regular` (default), `bold` or `fill` for Phosphor icons. `thin`, `light` and `duotone`
