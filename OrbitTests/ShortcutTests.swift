@@ -231,6 +231,9 @@ struct ShortcutRoutingTests {
         ("Die Sleep-App und die Books-App zur Bibliothek hinzufügen", .pin, "Sleep"),
         ("add the habit tracker Streaks to my library", .pin, "habit tracker Streaks"),
         ("add Zelda: Echoes to my library", .pin, "Zelda Echoes"),
+        ("Zelda: Echoes in die Bibliothek legen", .pin, "Zelda Echoes"),
+        ("add the calendar app Fantastical to my library", .pin, "Fantastical"),
+        ("füge die Kalender-App Fantastical zur Bibliothek hinzu", .pin, "Fantastical"),
         ("Kannst du Spotify in meine Bibliothek packen", .pin, "Spotify"),
         ("Kannst du Spotify zur Bibliothek hinzufügen, bitte", .pin, "Spotify"),
         ("I want to add Spotify to my library", .pin, "Spotify"),
@@ -273,7 +276,6 @@ struct ShortcutRoutingTests {
         "In the Books app, add books to my library",
         "In der Bücher-App: füge Cover zu meiner Bibliothek hinzu",
         "In der Bücher-App Cover zur Bibliothek hinzufügen",
-        "Verbessere Bücher: Cover in die Bibliothek legen",
         "Lass die Bücher-App Cover in die Bibliothek legen",
         "Die Bücher-App soll Bücher zu meiner Bibliothek hinzufügen",
         "The Books app should add books to my library",
@@ -288,6 +290,28 @@ struct ShortcutRoutingTests {
         #expect(command("pin Library") == nil)
         #expect(command("pin the Library app", shortcuts: [MiniAppRef(id: "library", name: "Library")])
             == ShortcutCommand(action: .pin, name: "Library"))
+    }
+
+    @Test func aKindOfAppIsNotItsName() {
+        let known = [MiniAppRef(id: "s", name: "Streaks"), MiniAppRef(id: "h", name: "Habit Tracker Pro")]
+        #expect(command("add the habit tracker Streaks to my library", shortcuts: known)?.name == "Streaks")
+        #expect(command("pin the habit tracker Streaks", shortcuts: known)?.name == "Streaks")
+        #expect(command("pin Habit Tracker Pro", shortcuts: known)?.name == "Habit Tracker Pro")
+    }
+
+    @Test("An unclear name asks and never takes another app", arguments: [
+        "add the calendar app Fantastical to my library",
+        "add the calendar Fantastical to my library",
+        "Verbessere Kalender: Cover in die Bibliothek legen",
+        "Kalender: Cover in die Bibliothek legen",
+        "add WhatsApp Business to my library",
+    ])
+    func unclearNamesAsk(_ prompt: String) throws {
+        let calendar = AppShortcut(id: "calendar", name: "Calendar", target: .url("calshow://"), catalogID: "calendar")
+        for shortcuts in [[], [calendar]] {
+            let plan = ShortcutPlanner.plan(try #require(command(prompt)), shortcuts: shortcuts, miniApps: [])
+            guard case .unknownApp = plan else { Issue.record("\(plan)"); continue }
+        }
     }
 
     @Test func aVerbInANameStays() {

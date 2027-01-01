@@ -6,6 +6,8 @@ struct LegibleText: Equatable {
     /// The whole text. A long line continues on the next row; "⏎" ends one.
     private(set) var rows: [String] = []
     private(set) var lines = 0
+    /// Per row, how many lines end before it.
+    private var linesBefore: [Int] = []
     let characters: Int
 
     private static let rowLength = 400
@@ -22,7 +24,7 @@ struct LegibleText: Equatable {
         characters = scalars.count
         var index = 0
         // How many marks the last letter can still take.
-        var marks = 0
+        var marks = 0, isLatin = false
         while index < scalars.count {
             let scalar = scalars[index]
             if Self.isBlank(scalar) {
@@ -31,8 +33,9 @@ struct LegibleText: Equatable {
                 continue
             }
             let kind = Self.kind(of: scalar)
-            if kind == .shown || kind == .letter || (kind == .mark && marks > 0) {
+            if kind == .shown || kind == .letter || (kind == .mark && marks > 0 && (!isLatin || Self.latinMarks.contains(scalar.value))) {
                 add(String(scalar))
+                if kind == .letter { isLatin = Self.latin.contains { $0.contains(scalar.value) } }
                 marks = kind == .letter ? 2 : kind == .mark ? marks - 1 : 0
                 index += 1
                 continue
@@ -53,6 +56,9 @@ struct LegibleText: Equatable {
     /// A row for the screen. Hebrew and Arabic letters would turn the order of what stands around them, so every
     /// character goes to the right of the one before it.
     static func leftToRight(_ row: String) -> String { "\u{200e}\u{202d}" + row }
+
+    /// How many lines are not shown to their end when `row` is the last one on the screen.
+    func linesBelow(_ row: Int) -> Int { row + 1 < rows.count ? lines - linesBefore[row + 1] : 0 }
 
     var summary: String {
         "\(lines.formatted()) \(lines == 1 ? "line" : "lines"), \(characters.formatted()) \(characters == 1 ? "character" : "characters")"
@@ -115,6 +121,7 @@ struct LegibleText: Equatable {
 
     private mutating func endRow() {
         rows.append(row)
+        linesBefore.append(lines)
         row = ""
         width = 0
     }
@@ -132,7 +139,14 @@ struct LegibleText: Equatable {
         0x1F100...0x1F64F, 0x1F680...0x1F6FF, 0x1F900...0x1F9FF, 0x1FA70...0x1FAFF,
     ]
 
+    /// What this type writes itself, blank or cut-off letters, and marks that reach over the next letter.
+    private static let unclear: Set<Unicode.Scalar> = ["⏎", "⟨", "⟩", "⇥", "⌫", "⎋", "\u{674}", "\u{d4e}", "\u{35c}", "\u{35d}",
+                                                       "\u{35e}", "\u{35f}", "\u{360}", "\u{361}", "\u{362}"]
+    private static let latin: [ClosedRange<UInt32>] = [0x41...0x5A, 0x61...0x7A, 0xAA...0x2AF, 0x1E00...0x1EFF, 0xFF21...0xFF5A]
+    private static let latinMarks: ClosedRange<UInt32> = 0x300...0x36F
+
     private static func kind(of scalar: Unicode.Scalar) -> Kind {
+        if unclear.contains(scalar) { return .named }
         if (0x21...0x7E).contains(scalar.value) { return scalar.properties.isAlphabetic ? .letter : .shown }
         guard readable.contains(where: { $0.contains(scalar.value) }), !scalar.properties.isDefaultIgnorableCodePoint else { return .named }
         return switch scalar.properties.generalCategory {

@@ -137,7 +137,7 @@ enum ShortcutCatalog {
         guard query.count >= 4 else { return nil }
         let close = entries.filter { entry in
             keys(entry).contains { name in
-                name.count >= 4 && (name.hasPrefix(query) || query.hasPrefix(name) || MiniAppResolver.similar(query, name))
+                name.count >= 4 && (name.hasPrefix(query) || MiniAppResolver.similar(query, name))
             }
         }
         return close.count == 1 ? close[0] : nil

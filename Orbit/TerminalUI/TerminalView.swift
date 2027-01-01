@@ -14,6 +14,7 @@ final class TerminalView: UIScrollView {
     var onSwipe: (Int) -> Void = { _ in }
     var onControlUsed: () -> Void = {}
     var onRiskyPaste: (String) -> Void = { _ in }
+    var onLongPaste: (String) -> Void = { _ in }
     var isControlLatched = false
     var accent = UIColor.tintColor {
         didSet {
@@ -367,6 +368,8 @@ final class TerminalView: UIScrollView {
     }
 
     private func checkedPaste(_ text: String) {
+        // Preparing it would block the app.
+        if text.utf8.count > MachineTerminal.longestPaste { return onLongPaste(text) }
         if emulator.canPasteUnasked(text) { typePaste(text) } else { onRiskyPaste(text) }
     }
 

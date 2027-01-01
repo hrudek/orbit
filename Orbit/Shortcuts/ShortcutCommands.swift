@@ -206,11 +206,10 @@ enum ShortcutRouter {
         // "in die Bibliothek legen", unlike the app "Koffer packen".
         let laid = nouns.map { $0 + 1 }.filter { words.indices.contains($0) && layWords.contains(words[$0]) }
         places.formUnion(laid)
-        let colon = rest.range(of: ": ").map { rest[..<$0.lowerBound].split { !$0.isLetter && !$0.isNumber }.count }
         let lead = words.prefix { PromptRouter.politeWords.contains($0) }.count
         let verb = lead < words.count ? words[lead] : nil
         let last = words.last
-        let name = nameWords(tokens: tokens, words: words, places: places)
+        let name = nameWords(tokens: tokens, words: words, places: places, known: known)
 
         func make(_ action: ShortcutCommand.Action, pin: Bool = false) -> ShortcutCommand? {
             guard !name.isEmpty || (action == .add && link != nil) else { return nil }
@@ -237,7 +236,7 @@ enum ShortcutRouter {
             return (pinsFirst || last.map(pinVerbs.contains) == true) && isKnown(name, in: known) ? make(.pin) : nil
         }
         if pinsFirst { return make(.pin) }
-        guard !pinPlaces.isEmpty, !asksToBuild(words), !namesAnotherObject(words, places: places, colon: colon) else { return nil }
+        guard !pinPlaces.isEmpty, !asksToBuild(words), !namesAnotherObject(words, places: places) else { return nil }
         let puts = pins || !laid.isEmpty || words.contains(where: putVerbs.contains) || (adds && pinPlaces.contains { earlierPlaces.contains(words[$0]) })
         return puts ? make(.pin) : nil
     }
@@ -295,21 +294,21 @@ enum ShortcutRouter {
         return !named || words[(object + 1)..<place].contains { !placePrepositions.contains($0) && !libraryArticles.contains($0) }
     }
 
-    /// "In the Books app, add books …", "The Books app should add books …" or "Books: covers …": what goes to the Library
-    /// is not the app, unlike "Spotify, add it …" and "Add the Sleep app and the Books app …".
-    private static func namesAnotherObject(_ words: [String], places: Set<Int>, colon: Int?) -> Bool {
+    /// "In the Books app, add books …", or "The Books app should add books …": what goes to the Library is not the app, unlike "Spotify, add it …" and "Add the Sleep app and the Books app …".
+    private static func namesAnotherObject(_ words: [String], places: Set<Int>) -> Bool {
         func names(_ range: Range<Int>) -> Bool { range.contains { !stopWords.contains(words[$0]) && !places.contains($0) } }
         let verb = words.firstIndex(where: addVerbs.union(pinVerbs).contains)
-        for end in [words.firstIndex(where: PromptRouter.isObject).map { $0 + 1 }, colon] {
-            guard let end, end <= verb ?? words.count, names(0..<end) else { continue }
-            if names(end..<(words[end...].firstIndex(where: conjunctions.contains) ?? words.count)) { return true }
-        }
+        if let app = words.firstIndex(where: PromptRouter.isObject), app < verb ?? words.count, names(0..<app),
+           names(app + 1..<(words[app...].firstIndex(where: conjunctions.contains) ?? words.count)) { return true }
         guard let verb else { return false }
         return names(0..<verb) && names(verb + 1..<words.count)
     }
 
-    static func nameWords(tokens: [String], words: [String], places: Set<Int>) -> String {
+    /// In "the calendar app Fantastical" the name comes last. "Habit Tracker Pro" is a name itself, so after such a word
+    /// only a known one counts.
+    static func nameWords(tokens: [String], words: [String], places: Set<Int>, known: [MiniAppRef] = []) -> String {
         var clause: [String] = []
+        var object: (end: Int, isApp: Bool)?
         for (index, (token, word)) in zip(tokens, words).enumerated() {
             if conjunctions.contains(word) {
                 if !clause.isEmpty { break }
@@ -318,8 +317,12 @@ enum ShortcutRouter {
             if !stopWords.contains(word) && !isNoun(word) && !places.contains(index) {
                 clause.append(token)
             }
+            if PromptRouter.isObject(word), !clause.isEmpty { object = (clause.count, ["app", "apps"].contains(word)) }
         }
-        return ShortcutPlanner.displayName(clause.joined(separator: " "))
+        let name = ShortcutPlanner.displayName(clause.joined(separator: " "))
+        guard let object, object.end < clause.count, !isKnown(name, in: known) else { return name }
+        let last = ShortcutPlanner.displayName(clause[object.end...].joined(separator: " "))
+        return object.isApp || isKnown(last, in: known) ? last : name
     }
 
     static func extractLink(_ text: String) -> (link: String?, rest: String) {

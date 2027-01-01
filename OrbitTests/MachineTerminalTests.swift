@@ -349,10 +349,12 @@ struct MachineTerminalTests {
         host.opened[0].output.yield(.exited(code: 0))
         host.opened[0].output.finish()
         try await eventually { terminal.phase == .ended }
+        #expect(!terminal.takesInput)
         terminal.send("nobody reads this")
         host.state.withLockedValue { $0.isSlow = true }
         let opening = Task { await terminal.openShell() }
         try await eventually { terminal.isBusy }
+        #expect(terminal.takesInput)
         terminal.send("git ")
         host.state.withLockedValue { $0.isSlow = false }
         let dropped = screen.questionsDropped
